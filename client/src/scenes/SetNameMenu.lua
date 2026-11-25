@@ -1,7 +1,6 @@
 local Scene = require("client.src.scenes.Scene")
 local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
-local input = require("client.src.inputManager")
 local utf8 = require("common.lib.utf8Additions")
 local class = require("common.lib.class")
 local playerName = require("common.lib.playerName")
@@ -40,7 +39,13 @@ function SetNameMenu:load()
     placeholder = "username",
     value = config.name,
     layoutRules = {sizing = Layout.fixedSize(NAME_FIELD_WIDTH, 25), floating = Layout.floatAt("centerTop", 0, y + 50)},
-    charLimit = NAME_LENGTH_LIMIT
+    charLimit = NAME_LENGTH_LIMIT,
+    onConfirm = function() self:confirmName() end,
+    onCancel = function()
+      self:playCancelSfx()
+      self.nameField:stopEditing()
+      GAME.navigationStack:pop()
+    end,
   })
   self.uiRoot:addChild(self.nameField)
 
@@ -83,15 +88,6 @@ end
 
 function SetNameMenu:update(dt)
   self.backgroundImg:play(self.animator)
-
-  if input.allKeys.isDown["return"] then
-    self:confirmName()
-  end
-  if input.allKeys.isDown["escape"] then
-    self:playCancelSfx()
-    self.nameField:stopEditing()
-    GAME.navigationStack:pop()
-  end
 
   if self.nameField.isEditing then
     self.nameLengthLabel:setText("(" .. self.nameField.value:len() .. "/" .. NAME_LENGTH_LIMIT .. ")")

@@ -35,6 +35,9 @@ local function fixedAtLeast(sizing, size)
   return sizing
 end
 
+---@class InputField : UiElement
+---@field onConfirm function? called when return is pressed while the field is edited
+---@field onCancel function? called when escape is pressed while the field is edited
 local InputField = class(
   function(self, options)
     local currentFont = love.graphics.getFont()
@@ -42,6 +45,8 @@ local InputField = class(
     self.value = options.value or ""
     self.charLimit = options.charLimit or NAME_LENGTH_LIMIT
     self.filter = options.filter or InputFieldFilter.ALPHANUMERIC
+    self.onConfirm = options.onConfirm
+    self.onCancel = options.onCancel
 
     self.backgroundColor = options.backgroundColor or {.3, .3, .3, .7}
     self.outlineColor = options.outlineColor or {.5, .5, .5, .7}
@@ -109,6 +114,20 @@ function InputField:startEditing()
   love.keyboard.setTextInput(true)
   self.isEditing = true
   self.offset = utf8.len(self.value)
+end
+
+-- Runs onConfirm, for return pressed while the field is edited
+function InputField:confirm()
+  if self.onConfirm then
+    self.onConfirm()
+  end
+end
+
+-- Runs onCancel, for escape pressed while the field is edited
+function InputField:cancel()
+  if self.onCancel then
+    self.onCancel()
+  end
 end
 
 function InputField:onBackspace()

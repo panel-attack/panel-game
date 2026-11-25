@@ -1,6 +1,8 @@
 local InputField = require("client.src.ui.InputField")
 local Layout = require("client.src.ui.Layout")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
+local inputFieldManager = require("client.src.ui.inputFieldManager")
+local input = require("client.src.inputManager")
 local logger = require("common.lib.logger")
 
 local function typeEach(field, characters)
@@ -75,8 +77,46 @@ local function testCursorIsDrawnAtCursorPos()
   logger.trace("passed test testCursorIsDrawnAtCursorPos")
 end
 
+-- Edits a field whose confirm and cancel are counted, holds the key for one update of the fields and stops editing
+---@param key string
+---@return integer confirmed
+---@return integer cancelled
+local function pressWhileEditing(key)
+  local confirmed, cancelled = 0, 0
+  local field = InputField({
+    onConfirm = function()
+      confirmed = confirmed + 1
+    end,
+    onCancel = function()
+      cancelled = cancelled + 1
+    end,
+  })
+  local keysDown = input.allKeys.isDown
+  input.allKeys.isDown = {[key] = true}
+  field:startEditing()
+  local ok, err = pcall(inputFieldManager.update)
+  field:stopEditing()
+  input.allKeys.isDown = keysDown
+  assert(ok, err)
+  return confirmed, cancelled
+end
+
+local function testReturnConfirmsTheEditedField()
+  local confirmed, cancelled = pressWhileEditing("return")
+  assert(confirmed == 1 and cancelled == 0, "return confirmed " .. confirmed .. " times and cancelled " .. cancelled .. " times")
+  logger.trace("passed test testReturnConfirmsTheEditedField")
+end
+
+local function testEscapeCancelsTheEditedField()
+  local confirmed, cancelled = pressWhileEditing("escape")
+  assert(confirmed == 0 and cancelled == 1, "escape confirmed " .. confirmed .. " times and cancelled " .. cancelled .. " times")
+  logger.trace("passed test testEscapeCancelsTheEditedField")
+end
+
 testDefaultFilterIsAlphanumeric()
 testNumericFilter()
 testNoFilter()
 testCursorHeightDoesNotDependOnText()
 testCursorIsDrawnAtCursorPos()
+testReturnConfirmsTheEditedField()
+testEscapeCancelsTheEditedField()

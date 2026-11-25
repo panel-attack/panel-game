@@ -1,7 +1,6 @@
 local Scene = require("client.src.scenes.Scene")
 local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
-local input = require("client.src.inputManager")
 local utf8 = require("common.lib.utf8Additions")
 local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
@@ -24,6 +23,11 @@ function SetUserIdMenu:load(sceneParams)
     layoutRules = {sizing = Layout.fixedSize(200, 25), floating = Layout.floatAt("leftTop", menuX, menuY + 30)},
     value = save.read_user_id_file(self.serverIp),
     filter = ui.InputField.Filter.NUMERIC,
+    onConfirm = function() self:confirmId() end,
+    onCancel = function()
+      self.idInputField:stopEditing()
+      GAME.navigationStack:pop()
+    end,
   })
 
   self.confirmationButton = ui.TextButton({
@@ -69,15 +73,6 @@ function SetUserIdMenu:confirmId()
     GAME.navigationStack:pop()
   else
     self:playCancelSfx()
-  end
-end
-
-function SetUserIdMenu:updateSelf(dt)
-  if input.allKeys.isDown["return"] then
-    self:confirmId()
-  elseif input.allKeys.isDown["escape"] then
-    self.idInputField:stopEditing()
-    GAME.navigationStack:pop()
   end
 end
 

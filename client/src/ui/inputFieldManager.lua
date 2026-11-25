@@ -23,6 +23,12 @@ function inputFieldManager.update()
   if input.allKeys:isPressedWithRepeat("right") then
     inputFieldManager.selectedInputField:onMoveCursor(1)
   end
+
+  if input.allKeys.isDown["return"] then
+    inputFieldManager.selectedInputField:confirm()
+  elseif input.allKeys.isDown["escape"] then
+    inputFieldManager.selectedInputField:cancel()
+  end
 end
 
 function inputFieldManager.textInput(t)
