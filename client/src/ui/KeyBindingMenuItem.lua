@@ -9,7 +9,6 @@ local logger = require("common.lib.logger")
 
 ---@class KeyBindingMenuItem : MenuItem
 local KeyBindingMenuItem = class(function(self, options)
-  self.selected = false
   self.settingKey = false
   self.TYPE = "KeyBindingMenuItem"
   self.keyName = options and options.keyName or nil
@@ -94,7 +93,7 @@ function KeyBindingMenuItem:drawSelf()
       bgColor[1], bgColor[2], bgColor[3], fillOpacity)
     GraphicsUtil.drawRectangle("line", buttonX, buttonY, buttonRect.width, buttonRect.height,
       borderColor[1], borderColor[2], borderColor[3], borderOpacity)
-  elseif self.selected then
+  elseif self:hasDrawState("selected") then
     -- Normal selection: subtle pulse on button area
     local selectedAdditionalOpacity = 0.1
     local fillOpacity = (math.cos(6 * love.timer.getTime()) + 1) / 16 + baseOpacity + selectedAdditionalOpacity

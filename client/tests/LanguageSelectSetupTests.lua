@@ -28,5 +28,17 @@ local function testShowsTheDisclaimerInATranslatedLanguage()
   end)
 end
 
+-- The highlighted language is tried out as the selection lands on it, without waiting for an update
+local function testSelectingARowSwitchesToItsLanguage()
+  withLanguageSelectSetup(function(scene)
+    scene.menu:setSelectedIndex(Localization:getLanguageIndex("EN"))
+    scene.menu:setSelectedIndex(Localization:getLanguageIndex("FR"))
+
+    assert(Localization:get_language() == "FR", "selecting the French row should switch the game to French")
+    assert(scene.disclaimerLabel.text == "translation_disclaimer", "the translation disclaimer should be shown in French")
+  end)
+end
+
 testHasNoDisclaimerInEnglish()
 testShowsTheDisclaimerInATranslatedLanguage()
+testSelectingARowSwitchesToItsLanguage()

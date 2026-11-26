@@ -9,7 +9,6 @@ local system = require("client.src.system")
 local DebugSettings = require("client.src.debug.DebugSettings")
 
 ---@class MenuItem : UiElement
----@field selected boolean whether this menu item is currently selected
 ---@field TYPE string type identifier for this class
 ---@field textButton TextButton? optional reference to a text button if this item contains one
 ---@field onSelectedFunction function? callback function to execute when the item is selected
@@ -20,7 +19,6 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 ---@overload fun(options: MenuItemOptions): MenuItem
 local MenuItem = class(
   function(self, options)
-  self.selected = false
   self.TYPE = "MenuItem"
 end,
 UiElement)
@@ -238,10 +236,10 @@ function MenuItem:fillMenuWidth()
   end
 end
 
----Sets the selected state of this menu item
+---Sets whether the menu's selection is on this item, which its selected draw state shows
 ---@param selected boolean whether the item should be selected
 function MenuItem:setSelected(selected)
-  self.selected = selected
+  self:setDrawState("selected", selected)
   if selected and self.onSelectedFunction then
     self.onSelectedFunction()
   end
@@ -251,7 +249,7 @@ end
 ---Draws the menu item background and selection highlight
 function MenuItem:drawSelf()
   local baseOpacity = 0.15
-  if self.selected then
+  if self:hasDrawState("selected") then
     local selectedAdditionalOpacity = 0.5
     local fillOpacity = (math.cos(6 * love.timer.getTime()) + 1) / 16 + baseOpacity + selectedAdditionalOpacity
     local borderOpacity = (math.cos(6 * love.timer.getTime()) + 1) / 4 + baseOpacity + selectedAdditionalOpacity

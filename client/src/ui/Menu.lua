@@ -304,12 +304,12 @@ function Menu:setSelectedIndex(index)
   end
 end
 
-function Menu:scrollUp()
+function Menu:selectPreviousItem()
   self:setSelectedIndex(wrap(1, self.selectedIndex - 1, #self.menuItems))
   self:playMoveSfx()
 end
 
-function Menu:scrollDown()
+function Menu:selectNextItem()
   self:setSelectedIndex(wrap(1, self.selectedIndex + 1, #self.menuItems))
   self:playMoveSfx()
 end
@@ -339,9 +339,9 @@ function Menu:receiveInputsSelf(inputSource, dt)
       end
     end
   elseif inputs:isPressedWithRepeat("MenuUp") then
-    self:scrollUp()
+    self:selectPreviousItem()
   elseif inputs:isPressedWithRepeat("MenuDown") then
-    self:scrollDown()
+    self:selectNextItem()
   else
     if inputs.isDown["MenuSelect"] and selectedElement.isFocusable then
       self:focusChild(selectedElement, inputSource)

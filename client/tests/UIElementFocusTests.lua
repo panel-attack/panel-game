@@ -33,6 +33,32 @@ local function createRecordingElement()
   return element
 end
 
+local function testAFocusedChildHasTheFocusedDrawState()
+  local parent = UIElement({})
+  local child = UIElement({})
+  local source = {}
+
+  parent:focusChild(child, source)
+  assert(child:hasDrawState("focused"), "a focused child should have the focused draw state")
+  parent:unfocusChild(source)
+
+  assert(not child:hasDrawState("focused"), "an unfocused child should lose the focused draw state")
+end
+
+local function testAChildKeepsTheFocusedDrawStateUntilNoSourceFocusesIt()
+  local parent = UIElement({})
+  local child = UIElement({})
+  local firstSource, secondSource = {}, {}
+
+  parent:focusChild(child, firstSource)
+  parent:focusChild(child, secondSource)
+  child:yieldFocus(firstSource)
+  assert(child:hasDrawState("focused"), "a child one source still focuses should keep the focused draw state")
+  child:yieldFocus(secondSource)
+
+  assert(not child:hasDrawState("focused"), "a child that yielded for every source should lose the focused draw state")
+end
+
 local function testSetFocusable()
   local element = UIElement({})
   assert(not element.isFocusable, "elements start out not focusable")
@@ -335,5 +361,7 @@ testUnfocusChildReleasesTheWholeChain()
 testFocusingAnotherChildReleasesThePreviousChain()
 testHasFocusPerSource()
 testHasFocusForAnySource()
+testAFocusedChildHasTheFocusedDrawState()
+testAChildKeepsTheFocusedDrawStateUntilNoSourceFocusesIt()
 testWrapperRoutesByPlayer()
 testOneCursorLeavingASharedSelectorKeepsTheOtherInside()

@@ -106,7 +106,18 @@ local function aWheelStepOverAMenuSelectsTheNextItemAndStopsAtTheEnds()
   assert(menu.menuItems[5].isVisible, "the last item should be in view once it is selected")
 end
 
+local function onlyTheSelectedItemHasTheSelectedDrawState()
+  local menu = ui.Menu({menuItems = itemsOfDifferentWidths()})
+
+  menu:setSelectedIndex(2)
+
+  for index, menuItem in ipairs(menu.menuItems) do
+    assert(menuItem:hasDrawState("selected") == (index == 2), "item " .. index .. " has the wrong selected draw state")
+  end
+end
+
 itemsKeepTheirOwnWidthsByDefault()
+onlyTheSelectedItemHasTheSelectedDrawState()
 aWheelStepOverAMenuSelectsTheNextItemAndStopsAtTheEnds()
 selectingAnItemBelowScrollsToItWithoutALayout()
 aMenuScrollsNoFurtherThanItsLastItemWhollyInView()

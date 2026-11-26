@@ -51,7 +51,7 @@ end
 
 function Button:drawBackground()
   if self.backgroundColor[4] > 0 then
-    if self:hasState("pressed") then
+    if self:hasDrawState("pressed") then
       GraphicsUtil.setColor(self.backgroundColor[1], self.backgroundColor[2], self.backgroundColor[3], 1)
     else
       GraphicsUtil.setColor(self.backgroundColor[1], self.backgroundColor[2], self.backgroundColor[3], self.backgroundColor[4])

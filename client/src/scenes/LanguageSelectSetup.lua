@@ -38,6 +38,12 @@ function LanguageSelectSetup:load(sceneParams)
   })
   contentStack:addElement(spacer)
 
+  -- made before the menu, whose first row is selected as the menu is built and shows its disclaimer here
+  self.disclaimerLabel = ui.Label({
+    text = "",
+    translate = false
+  })
+
   -- Language selection menu
   self.menu = self:createLanguageMenu()
   -- the menu takes its place in the stack rather than centering itself on the screen
@@ -48,13 +54,7 @@ function LanguageSelectSetup:load(sceneParams)
     layoutRules = {sizing = Layout.fixedSize(1, 60)}
   }))
 
-  self.disclaimerLabel = ui.Label({
-    text = "",
-    translate = false
-  })
-
   contentStack:addElement(self.disclaimerLabel)
-  self:setLanguage(Localization:get_language())
 end
 
 -- Switches the game to the language and shows its translation disclaimer, which English doesn't have
@@ -77,7 +77,7 @@ function LanguageSelectSetup:createLanguageMenu()
   local languageData, languageLabels = Localization:getLanguageLabelsWithFonts()
 
   for i, language in ipairs(languageData) do
-    table.insert(languageMenuItems, ui.MenuItem.createButtonMenuItemWithLabel(languageLabels[i], function()
+    local menuItem = ui.MenuItem.createButtonMenuItemWithLabel(languageLabels[i], function()
       self:playValidationSfx()
       config.language_code = language.code
       GAME:setLanguage(language.code)
@@ -86,7 +86,12 @@ function LanguageSelectSetup:createLanguageMenu()
       for _, scene in ipairs(GAME.navigationStack.scenes) do
         scene:refreshLocalization()
       end
-    end))
+    end)
+    -- the highlighted language is tried out at once, so the screen and the disclaimer show in it
+    menuItem.onSelectedFunction = function()
+      self:setLanguage(language.code)
+    end
+    table.insert(languageMenuItems, menuItem)
   end
 
   local menu = ui.Menu.createCenteredMenu(languageMenuItems, 0, {supportsBackButton = false})
@@ -95,16 +100,6 @@ end
 
 function LanguageSelectSetup:update(dt)
   GAME.theme.images.bg_main:play(self.animator)
-  
-  for i, menuItem in ipairs(self.menu.menuItems) do
-    if menuItem.selected then
-      local code = Localization:getLanguageCode(menuItem.textButton.label.text)
-      if Localization:get_language() ~= code then
-        self:setLanguage(code)
-      end
-    end
-  end
-  
   self.menu:receiveInputs(InputSource.anyPlayer, dt)
 end
 

@@ -6,7 +6,6 @@ local class = require("common.lib.class")
 
 ---@class SliderMenuItem : MenuItem
 local SliderMenuItem = class(function(self, options)
-  self.selected = false
   self.TYPE = "SliderMenuItem"
   self.labelText = options and options.labelText or nil
   self.slider = options and options.slider or nil
@@ -48,7 +47,7 @@ function SliderMenuItem.create(options)
 end
 
 function SliderMenuItem:drawSelf()
-  if self.selected and self.slider.getSelectedItemRect then
+  if self:hasDrawState("selected") and self.slider.getSelectedItemRect then
     -- Get the rectangle of the currently selected slider item
     local rect = self.slider:getSelectedItemRect()
 

@@ -210,15 +210,6 @@ function Localization:getLanguageIndex(languageCode)
   return 1
 end
 
----@return LanguageCode?
-function Localization:getLanguageCode(languageName)
-  for languageCode, translations in pairs(self.data) do
-    if translations["LANG"] == languageName then
-      return languageCode
-    end
-  end
-end
-
 ---@param languageCode LanguageCode
 ---@param textKey string
 ---@param ... string|number

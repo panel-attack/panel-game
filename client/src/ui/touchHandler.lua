@@ -196,7 +196,7 @@ local function startDrag(x, y)
   if not element then
     return
   end
-  touched:setState("pressed", false)
+  touched:setDrawState("pressed", false)
   if element.onDrag then
     touchHandler.draggingElement = element
     if element.onTouch and element ~= handlerOf(touched, "onTouch") then
@@ -234,7 +234,7 @@ function touchHandler:touch(x, y)
   if element.onDrag then
     self.draggingElement = element
   end
-  element:setState("pressed", true)
+  element:setDrawState("pressed", true)
   selectTouchedChild(element)
   local handler = handlerOf(element, "onTouch")
   if handler then
@@ -279,7 +279,7 @@ function touchHandler:release(x, y)
       handler = handlerOf(self.draggingElement or touched, "onRelease")
     end
   end
-  touched:setState("pressed", false)
+  touched:setDrawState("pressed", false)
   self.touchedElement = nil
   self.draggingElement = nil
   self.scrollingElement = nil

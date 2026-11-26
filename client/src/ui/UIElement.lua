@@ -42,7 +42,7 @@ local LAYOUT_RULE_KEYS = {
 ---@field scrollY number the same vertically, negative to scroll them up
 ---@field childToScrollIntoView UiElement? the child the next layout scrolls into view, asked for while the layout was out of date
 ---@field areaToScrollIntoView LayoutRect? the area the next layout scrolls into view, asked for while the layout was out of date
----@field states table<string, boolean> named flags, such as pressed or selected, that the element's drawing shows
+---@field drawStates table<string, boolean> named flags, such as pressed or selected, that the element's drawing shows
 ---@field [any] any
 
 ---@class UiElementOptions
@@ -98,7 +98,7 @@ local UIElement = class(
     self.scrollY = 0
     self:markLayoutDirty()
 
-    self.states = {}
+    self.drawStates = {}
   end
 )
 
@@ -423,17 +423,17 @@ end
 -- Sets a named state, which the element's drawing shows
 ---@param name string
 ---@param isOn boolean
-function UIElement:setState(name, isOn)
-  if (self.states[name] == true) ~= isOn then
-    self.states[name] = isOn
+function UIElement:setDrawState(name, isOn)
+  if (self.drawStates[name] == true) ~= isOn then
+    self.drawStates[name] = isOn
   end
 end
 
 -- Returns whether the named state is on
 ---@param name string
 ---@return boolean
-function UIElement:hasState(name)
-  return self.states[name] == true
+function UIElement:hasDrawState(name)
+  return self.drawStates[name] == true
 end
 
 -- passes a retranslation request through the tree to reach all Labels
@@ -590,11 +590,13 @@ function UIElement:focusChild(child, inputSource, onYield)
   local previous = self.focusedChild[inputSource]
   if previous then
     previous.focusedBy[inputSource] = nil
+    previous:setDrawState("focused", previous:hasFocus())
     previous:onUnfocus(inputSource)
   end
   self.focusedChild[inputSource] = child
   self.focusCallbacks[inputSource] = onYield
   child.focusedBy[inputSource] = true
+  child:setDrawState("focused", true)
   child.yielded[inputSource] = nil
   child:onFocus(inputSource)
 end
@@ -634,6 +636,7 @@ function UIElement:unfocusChild(inputSource)
     return
   end
   child.focusedBy[inputSource] = nil
+  child:setDrawState("focused", child:hasFocus())
   child.yielded[inputSource] = nil
   local onYield = self.focusCallbacks[inputSource]
   self.focusedChild[inputSource] = nil
@@ -649,6 +652,7 @@ end
 ---@param inputSource InputSource
 function UIElement:yieldFocus(inputSource)
   self.focusedBy[inputSource] = nil
+  self:setDrawState("focused", self:hasFocus())
   self.yielded[inputSource] = true
 end
 
