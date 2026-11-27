@@ -2,7 +2,8 @@ local class = require("common.lib.class")
 local Scene = require("client.src.scenes.Scene")
 local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
-local input = require("client.src.inputManager")
+local InputSource = require("client.src.input.InputSource")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 local DesignHelper = class(function(self, sceneParams)
   self:load(sceneParams)
@@ -67,7 +68,7 @@ function DesignHelper:loadStages()
 end
 
 function DesignHelper:updateSelf()
-  if input.allKeys.isDown["MenuEsc"] then
+  if InputSource.anyPlayer:isPressed(UIKeyPress.BACK) then
     GAME.navigationStack:pop()
   end
 end

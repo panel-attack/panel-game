@@ -3,8 +3,9 @@ local Scene = require("client.src.scenes.Scene")
 local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
 local ModLoader = require("client.src.mods.ModLoader")
-local inputs = require("client.src.inputManager")
+local InputSource = require("client.src.input.InputSource")
 local system = require("client.src.system")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 local SCROLL_STEP = 14
 
@@ -35,24 +36,25 @@ Scene)
 ModValidationScene.name = "ModValidationScene"
 
 function ModValidationScene:updateSelf(dt)
-  if inputs:isPressedWithRepeat("MenuUp", .25, 0.03) then
+  local inputSource = InputSource.anyPlayer
+  if inputSource:isPressedOrRepeating(UIKeyPress.UP, .25, 0.03) then
     self:playMoveSfx()
     self.scrollContainer:scrollBy(0, SCROLL_STEP)
   end
-  if inputs:isPressedWithRepeat("MenuDown", .25, 0.03) then
+  if inputSource:isPressedOrRepeating(UIKeyPress.DOWN, .25, 0.03) then
     self:playMoveSfx()
     self.scrollContainer:scrollBy(0, -SCROLL_STEP)
   end
-  if inputs.isDown.MenuLeft then
+  if inputSource:isPressedOrRepeating(UIKeyPress.SCROLL_PAGE_UP) then
     self:playMoveSfx()
     self.scrollContainer:scrollBy(0, self.scrollContainer.layoutRect.height - SCROLL_STEP)
   end
-  if inputs.isDown.MenuRight then
+  if inputSource:isPressedOrRepeating(UIKeyPress.SCROLL_PAGE_DOWN) then
     self:playMoveSfx()
     self.scrollContainer:scrollBy(0, SCROLL_STEP - self.scrollContainer.layoutRect.height)
   end
-  if inputs.isDown["MenuEsc"] then
-    self:playValidationSfx()
+  if inputSource:isPressed(UIKeyPress.BACK) then
+    self:playCancelSfx()
     GAME.navigationStack:pop()
   end
 end

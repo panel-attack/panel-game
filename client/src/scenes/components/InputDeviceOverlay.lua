@@ -11,6 +11,7 @@ local GraphicsUtil = require("client.src.graphics.graphics_util")
 local consts = require("common.engine.consts")
 local logger = require("common.lib.logger")
 local InputSource = require("client.src.input.InputSource")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 local HOLD_THRESHOLD = 0.25
 local AUTO_CLOSE_DELAY = 0.25
@@ -563,10 +564,9 @@ function InputDeviceOverlay:onRelease()
 end
 
 function InputDeviceOverlay:receiveInputsSelf(inputSource, dt)
-  local input = inputSource:getInputs()
-  if input.isDown["MenuEsc"] then
+  if inputSource:isPressed(UIKeyPress.BACK) then
     self.escapeHoldTime = self.escapeHoldTime + dt
-  elseif input.isPressed["MenuEsc"] and self.escapeHoldTime > 0 then
+  elseif inputSource:isHeld(UIKeyPress.BACK) and self.escapeHoldTime > 0 then
     self.escapeHoldTime = self.escapeHoldTime + dt
     if self.escapeHoldTime >= self.holdThreshold then
       self:onBackPressed()

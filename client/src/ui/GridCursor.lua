@@ -4,6 +4,7 @@ local Layout = require(PATH .. ".Layout")
 local class = require("common.lib.class")
 local consts = require("common.engine.consts")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 -- create a new cursor that can navigate on the specified grid
 -- grid: the target grid that is navigated on
@@ -179,30 +180,29 @@ end
 ---@param inputSource InputSource
 ---@param dt number
 function GridCursor:receiveInputsSelf(inputSource, dt)
-  local inputs = inputSource:getInputs()
   if self.target then
-    if inputs.isDown.Swap2 then
+    if inputSource:isPressed(UIKeyPress.BACK) then
       self:escapeCallback()
-    elseif inputs:isPressedWithRepeat("Left", consts.KEY_DELAY, consts.KEY_REPEAT_PERIOD) then
+    elseif inputSource:isPressedOrRepeating(UIKeyPress.LEFT) then
       self:move(GridCursor.directions.left)
-    elseif inputs:isPressedWithRepeat("Right", consts.KEY_DELAY, consts.KEY_REPEAT_PERIOD) then
+    elseif inputSource:isPressedOrRepeating(UIKeyPress.RIGHT) then
       self:move(GridCursor.directions.right)
-    elseif inputs:isPressedWithRepeat("Up", consts.KEY_DELAY, consts.KEY_REPEAT_PERIOD) then
+    elseif inputSource:isPressedOrRepeating(UIKeyPress.UP) then
       self:move(GridCursor.directions.up)
-    elseif inputs:isPressedWithRepeat("Down", consts.KEY_DELAY, consts.KEY_REPEAT_PERIOD) then
+    elseif inputSource:isPressedOrRepeating(UIKeyPress.DOWN) then
       self:move(GridCursor.directions.down)
-    elseif inputs.isDown.Swap1 or inputs.isDown.Start then
+    elseif inputSource:isPressed(UIKeyPress.SELECT) then
       local element = self:getElementAt(self.selectedGridPos.y, self.selectedGridPos.x)
       if element.onSelect then
         element:onSelect(self, inputSource)
       else
         self:playCancelSfx()
       end
-    elseif inputs.isDown.Raise1 then
+    elseif inputSource:isPressed(UIKeyPress.PREVIOUS_PAGE) then
       if self.raise1Callback then
         self:raise1Callback()
       end
-    elseif inputs.isDown.Raise2 then
+    elseif inputSource:isPressed(UIKeyPress.NEXT_PAGE) then
       if self.raise2Callback then
         self:raise2Callback()
       end

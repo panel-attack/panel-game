@@ -1,11 +1,12 @@
 local GameBase = require("client.src.scenes.GameBase")
-local input = require("client.src.inputManager")
+local InputSource = require("client.src.input.InputSource")
 local consts = require("common.engine.consts")
 local util = require("common.lib.util")
 local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local prof = require("common.lib.zoneProfiler")
 local DebugSettings = require("client.src.debug.DebugSettings")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 local ReplayGame = class(
   function (self, sceneParams)
@@ -83,26 +84,16 @@ function ReplayGame:runGame()
   end
 
   -- Advance one frame
-  if input:isPressedWithRepeat("Swap1", consts.KEY_DELAY, consts.KEY_REPEAT_PERIOD) then
+  local inputSource = InputSource.anyPlayer
+  if inputSource:isPressedOrRepeating(UIKeyPress.REPLAY_ADVANCE_FRAME) then
     self.frameAdvance = true
-  elseif input.isDown["Swap1"] then
-    if self.match.isPaused then
-      self.frameAdvance = true
-    else
-      self.match:togglePause()
-      if self.match.isPaused then
-        SoundController:pauseMusic()
-      else
-        SoundController:playMusic(self.musicSource.stageTrack)
-      end
-    end
-  elseif input:isPressedWithRepeat("MenuRight") then
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.REPLAY_FASTER) then
     self.playbackSpeedIndex = util.bound(1, self.playbackSpeedIndex + 1, #self.playbackSpeeds)
     playbackSpeed = self.playbackSpeeds[self.playbackSpeedIndex]
-  elseif input:isPressedWithRepeat("MenuLeft") then
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.REPLAY_SLOWER) then
     self.playbackSpeedIndex = util.bound(1, self.playbackSpeedIndex - 1, #self.playbackSpeeds)
     playbackSpeed = self.playbackSpeeds[self.playbackSpeedIndex]
-  elseif input.isDown["Swap2"] or input.allKeys.isDown["escape"] then
+  elseif inputSource:isPressed(UIKeyPress.BACK) then
     if self.match.isPaused then
       self:playCancelSfx()
       self.match:abort()
@@ -110,7 +101,7 @@ function ReplayGame:runGame()
     else
       self:togglePause()
     end
-  elseif input.isDown["Start"] then
+  elseif inputSource:isPressed(UIKeyPress.PAUSE) then
     self:togglePause()
   end
 end

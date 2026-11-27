@@ -3,6 +3,7 @@ local UIElement = require(PATH .. ".UIElement")
 local class = require("common.lib.class")
 local util = require("common.lib.util")
 local tableUtils = require("common.lib.tableUtils")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 local BUTTON_PADDING = 5
 
@@ -76,10 +77,9 @@ function ButtonGroup:buttonClicked(button)
 end
 
 function ButtonGroup:receiveInputsSelf(inputSource, dt)
-  local input = inputSource:getInputs()
-  if input:isPressedWithRepeat("Left") then
+  if inputSource:isPressedOrRepeating(UIKeyPress.LEFT) then
     self:setActiveButton(self.selectedIndex - 1)
-  elseif input:isPressedWithRepeat("Right") then
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.RIGHT) then
     self:setActiveButton(self.selectedIndex + 1)
   end
 end

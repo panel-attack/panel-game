@@ -20,7 +20,7 @@ local originalRoom = GAME.battleRoom
 local originalNetState = GAME.netClient.state
 local originalMessageBox = love.window.showMessageBox
 local originalPrint = GraphicsUtil.print
-local originalInputDown = input.isDown
+local originalInputDown = input.everyDevice.isDown
 local originalLastReplayPath = GAME.lastReplayPath
 local replayTestDirectory
 local cancelSounds = 0
@@ -94,7 +94,7 @@ local function resetNavigation()
   GAME.navigationStack:updateSelf(1 / 60)
   GAME.battleRoom = nil
   GAME.netClient.state = NetClient.STATES.OFFLINE
-  input.isDown = {}
+  input.everyDevice.isDown = {}
   cancelSounds = 0
   displayed = {}
   return menu
@@ -111,9 +111,9 @@ local function assertDisplayed(text)
 end
 
 local function confirmReplay(browser)
-  input.isDown.MenuSelect = 1
+  input.everyDevice.isDown.Swap1 = 1
   browser:update()
-  input.isDown.MenuSelect = nil
+  input.everyDevice.isDown.Swap1 = nil
   local scene = finishTransition()
   assert(scene.name == "ReplayGame", "Confirm should start replay playback")
   liveMatches[scene.match] = true
@@ -183,15 +183,15 @@ local function testDropIntoBrowserAndBackNavigation()
     assert(GAME.navigationStack:getActiveScene() == browser)
     assert(#GAME.navigationStack.scenes == 2)
   end
-  input.isDown.MenuBack = 1
+  input.everyDevice.isDown.Swap2 = 1
   browser:update()
-  input.isDown.MenuBack = nil
+  input.everyDevice.isDown.Swap2 = nil
   browser:layOut()
   browser:draw()
   assertDisplayed(loc("rp_browser_header"))
-  input.isDown.MenuEsc = 1
+  input.everyDevice.isDown.Swap2 = 1
   browser:update()
-  input.isDown.MenuEsc = nil
+  input.everyDevice.isDown.Swap2 = nil
   assert(finishTransition() == menu)
 end
 
@@ -395,12 +395,12 @@ local function testBrowserUsesSharedLoading()
     local browser = ReplayBrowser({})
     GAME.navigationStack:push(browser)
     finishTransition()
-    input.isDown.MenuDown = 1
+    input.everyDevice.isDown.Down = 1
     browser:update()
-    input.isDown.MenuDown = nil
-    input.isDown.MenuSelect = 1
+    input.everyDevice.isDown.Down = nil
+    input.everyDevice.isDown.Swap1 = 1
     browser:update()
-    input.isDown.MenuSelect = nil
+    input.everyDevice.isDown.Swap1 = nil
     browser:layOut()
     browser:draw()
     return browser
@@ -502,7 +502,7 @@ GAME.netClient.state = originalNetState
 love.window.showMessageBox = originalMessageBox
 GAME.theme.playCancelSfx = originalCancelSfx
 GraphicsUtil.print = originalPrint
-input.isDown = originalInputDown
+input.everyDevice.isDown = originalInputDown
 if replayTestDirectory then
   assert(love.filesystem.remove(replayTestDirectory .. "/test.json"))
   assert(love.filesystem.remove(replayTestDirectory))

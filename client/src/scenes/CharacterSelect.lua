@@ -1,5 +1,6 @@
 local consts = require("common.engine.consts")
 local input = require("client.src.inputManager")
+local InputSource = require("client.src.input.InputSource")
 local class = require("common.lib.class")
 local logger = require("common.lib.logger")
 local tableUtils = require("common.lib.tableUtils")
@@ -11,6 +12,7 @@ local Character = require("client.src.mods.Character")
 local LevelPresets = require("common.data.LevelPresets")
 local InputDeviceOverlay = require("client.src.scenes.components.InputDeviceOverlay")
 local Layout = require("client.src.ui.Layout")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 -- the sizing of an element that takes its parent's whole size
 local FILLS = {horizontal = Layout.GROW, vertical = Layout.GROW}
@@ -554,14 +556,13 @@ function CharacterSelect.applySuperSelectInteraction(characterButton)
   characterButton.holdTime = 0
   ---@diagnostic disable-next-line: duplicate-set-field
   characterButton.receiveInputsSelf = function(self, inputSource, dt)
-    local inputs = inputSource:getInputs()
-    if inputs.isPressed["Swap1"] then
+    if inputSource:isHeld(UIKeyPress.SELECT) then
       -- measure the time the press is held for
       self.holdTime = self.holdTime + dt
     else
       self:yieldFocus(inputSource)
       -- apply the actual click on release with the held time and reset it afterwards
-      self:onClick(inputs, self.holdTime)
+      self:onClick(inputSource, self.holdTime)
       self.holdTime = 0
     end
     self.updateSuperSelectShader(self.superSelectImage, self.holdTime)
@@ -725,16 +726,15 @@ function CharacterSelect:createLevelSlider(player, imageWidth, height)
   levelSlider:setFocusable(true)
   ---@diagnostic disable-next-line: duplicate-set-field
   levelSlider.receiveInputsSelf = function(self, inputSource, dt)
-    local inputs = inputSource:getInputs()
-    if inputs:isPressedWithRepeat("Left") then
+    if inputSource:isPressedOrRepeating(UIKeyPress.LEFT) then
       self:setValue(self.value - 1)
     end
 
-    if inputs:isPressedWithRepeat("Right") then
+    if inputSource:isPressedOrRepeating(UIKeyPress.RIGHT) then
       self:setValue(self.value + 1)
     end
 
-    if inputs.isDown["Swap2"] then
+    if inputSource:isPressed(UIKeyPress.BACK) then
       if self.onBackCallback then
         self:onBackCallback()
       end
@@ -742,7 +742,7 @@ function CharacterSelect:createLevelSlider(player, imageWidth, height)
       self:yieldFocus(inputSource)
     end
 
-    if inputs.isDown["Swap1"] or inputs.isDown["Start"] then
+    if inputSource:isPressed(UIKeyPress.SELECT) then
       if self.onSelectCallback then
         self:onSelectCallback()
       end
@@ -1099,7 +1099,7 @@ function CharacterSelect:updateSelf(dt)
     end
   end
   if self.battleRoom and self.battleRoom.spectating then
-    if input.isDown["MenuEsc"] then
+    if InputSource.anyPlayer:isPressed(UIKeyPress.BACK) then
       self:playCancelSfx()
       self:leave()
     end

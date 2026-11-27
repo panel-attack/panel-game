@@ -3,6 +3,7 @@ local UiElement = require(PATH .. ".UIElement")
 local Label = require(PATH .. ".Label")
 local class = require("common.lib.class")
 local util = require("common.lib.util")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 local Leaderboard = class(function(self, options)
   self.label = Label({
@@ -65,24 +66,23 @@ function Leaderboard:refreshView()
 end
 
 function Leaderboard:receiveInputsSelf(inputSource, dt)
-  local inputs = inputSource:getInputs()
   if self.data then
-    if inputs:isPressedWithRepeat("MenuUp", .25, 0.03) then
+    if inputSource:isPressedOrRepeating(UIKeyPress.UP, .25, 0.03) then
       self:playMoveSfx()
       self.firstVisibleIndex = util.bound(1, self.firstVisibleIndex - 1, #self.data)
       self.lastVisibleIndex = util.bound(1, self.firstVisibleIndex + self.visibleEntries, #self.data)
       self:refreshView()
-    elseif inputs:isPressedWithRepeat("MenuDown", .25, 0.03) then
+    elseif inputSource:isPressedOrRepeating(UIKeyPress.DOWN, .25, 0.03) then
       self:playMoveSfx()
       self.lastVisibleIndex = util.bound(1, self.lastVisibleIndex + 1, #self.data)
       self.firstVisibleIndex = util.bound(1, self.lastVisibleIndex - self.visibleEntries, #self.data)
       self:refreshView()
-    elseif inputs.isDown["MenuLeft"] then
+    elseif inputSource:isPressedOrRepeating(UIKeyPress.SCROLL_PAGE_UP) then
       self:playMoveSfx()
       self.firstVisibleIndex = util.bound(1, self.firstVisibleIndex - self.visibleEntries, #self.data)
       self.lastVisibleIndex = util.bound(1, self.firstVisibleIndex + self.visibleEntries, #self.data)
       self:refreshView()
-    elseif inputs.isDown["MenuRight"] then
+    elseif inputSource:isPressedOrRepeating(UIKeyPress.SCROLL_PAGE_DOWN) then
       self:playMoveSfx()
       self.lastVisibleIndex = util.bound(1, self.lastVisibleIndex + self.visibleEntries, #self.data)
       self.firstVisibleIndex = util.bound(1, self.lastVisibleIndex - self.visibleEntries, #self.data)
@@ -90,7 +90,7 @@ function Leaderboard:receiveInputsSelf(inputSource, dt)
     end
   end
 
-  if inputs.isDown["MenuEsc"] or inputs.isDown["MenuSelect"] then
+  if inputSource:isPressed(UIKeyPress.BACK) or inputSource:isPressed(UIKeyPress.SELECT) then
     if self:hasFocus(inputSource) then
       self:yieldFocus(inputSource)
     end

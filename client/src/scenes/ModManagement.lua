@@ -11,6 +11,7 @@ local ModFolderTree = require("client.src.mods.ModFolderTree")
 local system = require("client.src.system")
 local consts = require("common.engine.consts")
 local InputSource = require("client.src.input.InputSource")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 local UNIT_SIZE = 40
 local UNIT_MARGIN = 4
@@ -247,12 +248,11 @@ end
 -- the last and the first row
 ---@param inputSource InputSource
 function ModManagement:receiveBackButtonInputs(inputSource)
-  local inputs = inputSource:getInputs()
-  if inputs.isDown.Swap1 or inputs.isDown.Start or inputs.isDown.Swap2 then
+  if inputSource:isPressed(UIKeyPress.SELECT) or inputSource:isPressed(UIKeyPress.BACK) then
     self:pressBackButton()
-  elseif inputs:isPressedWithRepeat("Up", consts.KEY_DELAY, consts.KEY_REPEAT_PERIOD) then
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.UP) then
     self:focusRows(self.cursor.target.gridHeight)
-  elseif inputs:isPressedWithRepeat("Down", consts.KEY_DELAY, consts.KEY_REPEAT_PERIOD) then
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.DOWN) then
     self:focusRows(1)
   end
 end

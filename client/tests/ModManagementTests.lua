@@ -1,6 +1,7 @@
 local ModManagement = require("client.src.scenes.ModManagement")
 local consts = require("common.engine.consts")
 local GridCursor = require("client.src.ui.GridCursor")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 local function testOneModUsesTheSingularText()
   local key = ModManagement.getModCountLocalizationKey(1)
@@ -62,20 +63,17 @@ local function testOpenTabReplacesTheMenuWithACenteredTab()
   assert(loc(scene.titleLabel.text) == "Mod Management", "the title is back once the tab closes")
 end
 
--- Returns an input source where only the named menu inputs are pressed, for driving the scene without a keyboard
----@param pressed table<string, boolean>
-local function fakeInputSource(pressed)
-  local inputs = {
-    isDown = pressed,
-    isPressedWithRepeat = function(_, key)
-      return pressed[key] == true
-    end,
-  }
-  return {
-    getInputs = function()
-      return inputs
-    end,
-  }
+-- Returns an input source where only the given presses are pressed, for driving the scene without a keyboard
+---@param ... UIKeyPress
+local function fakeInputSource(...)
+  local pressed = {}
+  for _, press in ipairs({...}) do
+    pressed[press] = true
+  end
+  local function isPressed(_, press)
+    return pressed[press] == true
+  end
+  return {isPressed = isPressed, isPressedOrRepeating = isPressed}
 end
 
 -- Returns a scene with the Characters tab open and the cursor on its last row
@@ -151,7 +149,7 @@ local function testConfirmingTheFocusedBackButtonReturnsToTheMenu()
   local scene = sceneOnLastRow()
   scene.cursor:move(GridCursor.directions.down)
 
-  scene:receiveBackButtonInputs(fakeInputSource({Swap1 = true}))
+  scene:receiveBackButtonInputs(fakeInputSource(UIKeyPress.SELECT))
 
   assert(scene.tab == nil and scene.menu.isVisible, "confirming back returns to the menu")
 end
@@ -161,7 +159,7 @@ local function testUpFromTheBackButtonReturnsToTheLastRow()
   local lastRow = scene.cursor.target.gridHeight
   scene.cursor:move(GridCursor.directions.down)
 
-  scene:receiveBackButtonInputs(fakeInputSource({Up = true}))
+  scene:receiveBackButtonInputs(fakeInputSource(UIKeyPress.UP))
 
   assert(scene.receiveMode == "Grid" and scene.cursor.isVisible, "up gives the focus back to the rows")
   assert(scene.cursor.selectedGridPos.y == lastRow, "the cursor is back on the last row")

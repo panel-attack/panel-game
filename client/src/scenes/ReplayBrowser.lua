@@ -1,5 +1,5 @@
 local Scene = require("client.src.scenes.Scene")
-local input = require("client.src.inputManager")
+local InputSource = require("client.src.input.InputSource")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local fileUtils = require("client.src.FileUtils")
 local ReplayV3 = require("common.data.ReplayV3")
@@ -8,6 +8,7 @@ local GameModes = require("common.data.GameModes")
 local ReplayGame = require("client.src.scenes.ReplayGame")
 local ClientMatch = require("client.src.ClientMatch")
 local logger = require("common.lib.logger")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 ---@class ReplayBrowser : Scene
 local ReplayBrowser = class(
@@ -186,37 +187,35 @@ function ReplayBrowser:playReplay()
 end
 
 function ReplayBrowser:update()
+  local inputSource = InputSource.anyPlayer
   if state == "browser" then
-    if input.isDown["MenuEsc"] then
+    -- back goes up a folder, and leaves from the top one
+    if inputSource:isPressed(UIKeyPress.BACK) then
       self:playCancelSfx()
-      GAME.navigationStack:pop()
-    end
-    if input.isDown["MenuSelect"] then
-      self:playValidationSfx()
-      selectMenuItem(self)
-    end
-    if input.isDown["MenuBack"] then
       if current_path == "/" then
-        self:playCancelSfx()
+        GAME.navigationStack:pop()
       else
-        self:playValidationSfx()
         setPathToParentDir()
       end
     end
-    if input:isPressedWithRepeat("MenuUp") then
+    if inputSource:isPressed(UIKeyPress.SELECT) then
+      self:playValidationSfx()
+      selectMenuItem(self)
+    end
+    if inputSource:isPressedOrRepeating(UIKeyPress.UP) then
       self:playMoveSfx()
       moveCursor(-1)
     end
-    if input:isPressedWithRepeat("MenuDown") then
+    if inputSource:isPressedOrRepeating(UIKeyPress.DOWN) then
       self:playMoveSfx()
       moveCursor(1)
     end
   elseif state == "info" then
-    if input.isDown["MenuEsc"] or input.isDown["MenuBack"] then
+    if inputSource:isPressed(UIKeyPress.BACK) then
       self:playValidationSfx()
       state = "browser"
     end
-    if input.isDown["MenuSelect"] then
+    if inputSource:isPressed(UIKeyPress.SELECT) then
       self:playReplay()
     end
   end

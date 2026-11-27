@@ -1,8 +1,16 @@
 local class = require("common.lib.class")
 local inputManager = require("client.src.inputManager")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 -- An InputSource is whoever navigates the UI: it owns one focus chain through the UI tree and supplies the presses that drive it.
 -- Every local player owns one for their lifetime; InputSource.anyPlayer drives the UI no single player owns (menus, pause, lobby).
+--
+-- It is the only place the UI reads keys, and it reads them as the presses of UIKeyPress: a player's source reads the
+-- player's own device, the any-player source every device, claimed by a player or not. The any-player source also reads
+-- the fallback keys of the keyboard, each only while no input configuration binds the key.
+--
+-- What still reads keys itself, because it is about the keys and not about a press: typing in a text field, taking the
+-- key to bind in the input configuration, the keyboard shortcuts, the holds that claim a device, and the match.
 ---@class InputSource
 ---@field player Player? the player this source belongs to; nil only for InputSource.anyPlayer
 ---@overload fun(player: Player?): InputSource
@@ -15,14 +23,104 @@ end)
 
 InputSource.TYPE = "InputSource"
 
----The presses to read this frame: the player's claimed device, or for the any-player source the merged global input
----@return InputConfiguration|InputManager
-function InputSource:getInputs()
+---The device a player's source reads
+---@return InputConfiguration
+function InputSource:getDevice()
+  assert(self.player, "the any-player source reads every device")
+  assert(self.player.inputConfiguration, "InputSource of player " .. tostring(self.player.name) .. " has no claimed device")
+  return self.player.inputConfiguration
+end
+
+---Reads the keys of a press
+---@param press UIKeyPress
+---@return boolean startedThisFrame
+---@return number? secondsHeld by its longest held key, nil while none of its keys is held
+function InputSource:readPress(press)
+  assert(type(press) == "table" and press.keyName, "not a UIKeyPress: " .. tostring(press))
+  local keyName = press.keyName
   if self.player then
-    assert(self.player.inputConfiguration, "InputSource of player " .. tostring(self.player.name) .. " has no claimed device")
-    return self.player.inputConfiguration
+    local device = self:getDevice()
+    return device.isDown[keyName] ~= nil and device.isDown[keyName] ~= false, device.isPressed[keyName]
   end
-  return inputManager
+
+  local everyDevice = inputManager.everyDevice
+  local startedThisFrame = everyDevice.isDown[keyName] ~= nil
+  local secondsHeld = everyDevice.isPressed[keyName]
+  local fallbackKeys = press.fallbackKeys
+  if fallbackKeys then
+    local keys = inputManager.mappedKeys
+    for i = 1, #fallbackKeys do
+      local key = fallbackKeys[i]
+      if not inputManager:isBoundInAnyConfiguration(key) then
+        startedThisFrame = startedThisFrame or keys.isDown[key] ~= nil
+        local seconds = keys.isPressed[key]
+        if seconds and (not secondsHeld or seconds > secondsHeld) then
+          secondsHeld = seconds
+        end
+      end
+    end
+  end
+  return startedThisFrame, secondsHeld
+end
+
+---Returns true on the frame the press starts, and not again however long it is held
+---@param press UIKeyPress
+---@return boolean
+function InputSource:isPressed(press)
+  return (self:readPress(press))
+end
+
+---Returns true on the frame the press starts and again at the key repeat rate while it is held
+---@param press UIKeyPress
+---@param delay number? seconds held before the first repeat, the standard key delay by default
+---@param repeatPeriod number? seconds between repeats, the standard repeat period by default
+---@return boolean
+function InputSource:isPressedOrRepeating(press, delay, repeatPeriod)
+  local startedThisFrame, secondsHeld = self:readPress(press)
+  if secondsHeld then
+    return inputManager.heldKeyRepeats(secondsHeld, delay, repeatPeriod)
+  end
+  return startedThisFrame
+end
+
+---Returns true while the press is held, from the frame after it started
+---@param press UIKeyPress
+---@return boolean
+function InputSource:isHeld(press)
+  local _, secondsHeld = self:readPress(press)
+  return secondsHeld ~= nil
+end
+
+---The keys read for any key: the player's device, or for the any-player source every key not ignored until released
+---@return {isDown: table, isPressed: table}
+function InputSource:getAnyKeys()
+  return self.player and self:getDevice() or inputManager.mappedKeys
+end
+
+---Returns true on the frame any key starts: any key of the player's device, or for the any-player source any key of any
+---device but the modifier keys, for screens that go on at any key
+---@return boolean
+function InputSource:isAnyPressed()
+  for key in pairs(self:getAnyKeys().isDown) do
+    if not UIKeyPress.MODIFIER_KEYS[key] then
+      return true
+    end
+  end
+  return false
+end
+
+---Returns the seconds the longest held key has been held, for drawing how far a hold has come
+---The modifier keys are left out as for isAnyPressed, and so is a key held for longer than startedWithinSeconds
+---@param startedWithinSeconds number
+---@return number # 0 while no key is held
+function InputSource:longestHeldKeysSeconds(startedWithinSeconds)
+  local longestHold = 0
+  for key, secondsHeld in pairs(self:getAnyKeys().isPressed) do
+    if not UIKeyPress.MODIFIER_KEYS[key] and secondsHeld <= startedWithinSeconds and secondsHeld > longestHold then
+      longestHold = secondsHeld
+    end
+  end
+  return longestHold
 end
 
 InputSource.anyPlayer = InputSource()

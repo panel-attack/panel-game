@@ -5,6 +5,7 @@ local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local tableUtils = require("common.lib.tableUtils")
 local DebugSettings = require("client.src.debug.DebugSettings")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 local function calculateFontSize(height)
   return math.floor(height / 2) + 1
@@ -132,16 +133,15 @@ end
 
 -- the parent makes sure this is only called while focused
 function Carousel:receiveInputsSelf(inputSource, dt)
-  local inputs = inputSource:getInputs()
-  if inputs:isPressedWithRepeat("Left", 0.25, 0.15) then
+  if inputSource:isPressedOrRepeating(UIKeyPress.LEFT, 0.25, 0.15) then
     self:moveToNextPassenger(-1)
-  elseif inputs:isPressedWithRepeat("Right", 0.25, 0.15) then
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.RIGHT, 0.25, 0.15) then
     self:moveToNextPassenger(1)
-  elseif inputs.isDown["Swap1"] or inputs.isDown["Start"] then
+  elseif inputSource:isPressed(UIKeyPress.SELECT) then
     self:playValidationSfx()
     self:onSelect()
     self:yieldFocus(inputSource)
-  elseif inputs.isDown["Swap2"] or inputs.isDown["Escape"] then
+  elseif inputSource:isPressed(UIKeyPress.BACK) then
     self:playCancelSfx()
     self:onBack()
     self:yieldFocus(inputSource)

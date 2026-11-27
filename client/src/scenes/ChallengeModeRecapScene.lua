@@ -3,6 +3,7 @@ local GraphicsUtil = require("client.src.graphics.graphics_util")
 local Scene = require("client.src.scenes.Scene")
 local class = require("common.lib.class")
 local input = require("client.src.inputManager")
+local InputSource = require("client.src.input.InputSource")
 local tableUtils = require("common.lib.tableUtils")
 local ChallengeModeTimeSplitsUIElement = require("client.src.graphics.ChallengeModeTimeSplitsUIElement")
 local Layout = require("client.src.ui.Layout")
@@ -38,7 +39,7 @@ function ChallengeModeRecapScene:updateSelf(dt)
   local displayTime = love.timer.getTime() - self.recapStartTime
 
   -- if conditions are met, leave the scene
-  local keyPressed = (tableUtils.length(input.isDown) > 0) or (tableUtils.length(input.mouse.isDown) > 0)
+  local keyPressed = InputSource.anyPlayer:isAnyPressed() or (tableUtils.length(input.mouse.isDown) > 0)
 
   if displayTime >= self.minDisplayTime and keyPressed then
     self:playValidationSfx()

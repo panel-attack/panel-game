@@ -4,6 +4,7 @@ local UiElement = require(PATH .. ".UIElement")
 local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local DebugSettings = require("client.src.debug.DebugSettings")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 ---@class BoolSelectorOptions : UiElementOptions
 ---@field startValue boolean?
@@ -46,23 +47,22 @@ function BoolSelector:onSelect(boolSelector, selector)
 end
 
 function BoolSelector:receiveInputsSelf(inputSource, dt)
-  local input = inputSource:getInputs()
   if self.isFocusable then
-    if (input:isPressedWithRepeat("Right") and self.vertical == false) or
-        (input:isPressedWithRepeat("Up") and self.vertical) then
+    if (inputSource:isPressedOrRepeating(UIKeyPress.RIGHT) and self.vertical == false) or
+        (inputSource:isPressedOrRepeating(UIKeyPress.UP) and self.vertical) then
         self:setValue(true)
-    elseif (input:isPressedWithRepeat("Left") and self.vertical == false) or
-    (input:isPressedWithRepeat("Down") and self.vertical) then
+    elseif (inputSource:isPressedOrRepeating(UIKeyPress.LEFT) and self.vertical == false) or
+    (inputSource:isPressedOrRepeating(UIKeyPress.DOWN) and self.vertical) then
       self:setValue(false)
-    elseif input.isDown["Swap1"] then
+    elseif inputSource:isPressed(UIKeyPress.SELECT) then
       self:playValidationSfx()
       self:yieldFocus(inputSource)
-    elseif input.isDown["Swap2"] then
+    elseif inputSource:isPressed(UIKeyPress.BACK) then
       self:playCancelSfx()
       self:yieldFocus(inputSource)
     end
   else 
-    if input.isDown["Swap1"] then
+    if inputSource:isPressed(UIKeyPress.SELECT) then
       self:playValidationSfx()
       self:setValue(not self.value)
     end

@@ -1,6 +1,7 @@
 local PATH = (...):gsub('%.[^%.]+$', '')
 local UiElement = require(PATH .. ".UIElement")
 local class = require("common.lib.class")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 -- technically this value should be derived from the font size set for the label
 local SCROLL_STEP = 14
@@ -21,25 +22,24 @@ end,
 UiElement)
 
 function ScrollText:receiveInputsSelf(inputSource, dt)
-  local inputs = inputSource:getInputs()
   local pageStep = self.layoutRect.height - SCROLL_STEP
-  if inputs:isPressedWithRepeat("MenuUp", .25, 0.03) then
+  if inputSource:isPressedOrRepeating(UIKeyPress.UP, .25, 0.03) then
     self:playMoveSfx()
     self:scrollBy(0, SCROLL_STEP)
   end
-  if inputs:isPressedWithRepeat("MenuDown", .25, 0.03) then
+  if inputSource:isPressedOrRepeating(UIKeyPress.DOWN, .25, 0.03) then
     self:playMoveSfx()
     self:scrollBy(0, -SCROLL_STEP)
   end
-  if inputs.isDown.MenuLeft then
+  if inputSource:isPressedOrRepeating(UIKeyPress.SCROLL_PAGE_UP) then
     self:playMoveSfx()
     self:scrollBy(0, pageStep)
   end
-  if inputs.isDown.MenuRight then
+  if inputSource:isPressedOrRepeating(UIKeyPress.SCROLL_PAGE_DOWN) then
     self:playMoveSfx()
     self:scrollBy(0, -pageStep)
   end
-  if inputs.isDown["MenuEsc"] then
+  if inputSource:isPressed(UIKeyPress.BACK) then
     self:playCancelSfx()
     self:onBack(inputSource)
   end

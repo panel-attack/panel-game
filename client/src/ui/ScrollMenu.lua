@@ -5,6 +5,7 @@ local util = require("common.lib.util")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local tableUtils = require("common.lib.tableUtils")
 local InputSource = require("client.src.input.InputSource")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 ---@class ScrollMenu : ScrollContainer
 local ScrollMenu = class(
@@ -118,22 +119,21 @@ end
 ---@param inputSource InputSource
 ---@param dt number?
 function ScrollMenu:receiveInputsSelf(inputSource, dt)
-  local inputs = inputSource:getInputs()
   local selectedElement = self.children[self.selectedIndex]
 
-  if inputs.isDown["MenuEsc"] then
+  if inputSource:isPressed(UIKeyPress.BACK) then
     if self:getLastIndex() ~= self.selectedIndex then
       self:selectLast()
       self:playCancelSfx()
     else
       selectedElement:receiveInputs(inputSource, dt)
     end
-  elseif inputs:isPressedWithRepeat("MenuUp") then
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.UP) then
     self:selectPrevious()
-  elseif inputs:isPressedWithRepeat("MenuDown") then
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.DOWN) then
     self:selectNext()
   else
-    if inputs.isDown["MenuSelect"] and selectedElement.isFocusable then
+    if inputSource:isPressed(UIKeyPress.SELECT) and selectedElement.isFocusable then
       self:focusChild(selectedElement, inputSource)
     else
       selectedElement:receiveInputs(inputSource, dt)

@@ -2,6 +2,7 @@ local import = require("common.lib.import")
 local IconTextButton = import("./IconTextButton")
 local class = require("common.lib.class")
 local GameModes = require("common.data.GameModes")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 ---@class LobbyChallengeButtonOptions : IconTextButtonOptions
 ---@field proposeImage love.Texture
@@ -66,8 +67,7 @@ function LobbyChallengeButton:onClick()
 end
 
 function LobbyChallengeButton:receiveInputsSelf(inputSource, dt)
-  local input = inputSource:getInputs()
-  if input.isDown["MenuSelect"] then
+  if inputSource:isPressed(UIKeyPress.SELECT) then
     self:onClick()
   end
 end

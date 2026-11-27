@@ -1,6 +1,5 @@
 local GameBase = require("client.src.scenes.GameBase")
 local class = require("common.lib.class")
-local tableUtils = require("common.lib.tableUtils")
 local InputCompression = require("common.data.InputCompression")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local LevelPresets = require("common.data.LevelPresets")
@@ -14,6 +13,7 @@ local Puzzle = require("common.engine.Puzzle")
 local MultibarElement = require("client.src.ui.MultibarElement")
 local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 -- below the goal and help displays, which grow downwards from 358 and 490
 local HINT_BUTTON_Y = 640
@@ -119,7 +119,6 @@ function PuzzleGame:customLoad()
   assert(firstPlayer.human, "PuzzleGame expects a human-controlled player")
   ---@cast firstPlayer Player
   self.player = firstPlayer
-  self.inputConfiguration = self.player.inputConfiguration
   local playerStack = self.player.stack
   assert(playerStack, "PuzzleGame requires an associated player stack")
   self.playerStack = playerStack
@@ -272,38 +271,33 @@ end
 
 function PuzzleGame:customRun()
   -- Reset idle timer and track input for help system
-  if self.puzzleHelpDisplay and self.player.inputConfiguration then
-    local hasInput = tableUtils.trueForAny(self.player.inputConfiguration.isDown, function(key) return key end)
-    if hasInput then
-      self.puzzleHelpDisplay:resetIdleTimer()
-    end
+  if not self.player.inputConfiguration then
+    return
   end
-  
+  local inputSource = self.player.inputSource
+  if self.puzzleHelpDisplay and inputSource:isAnyPressed() then
+    self.puzzleHelpDisplay:resetIdleTimer()
+  end
+
   -- reset level
-  if (self.player.inputConfiguration and self.player.inputConfiguration.isDown["TauntUp"]) then
+  if inputSource:isPressed(UIKeyPress.RESET_PUZZLE) then
     if not self.match.ended and not self.match.isPaused then
       self:playValidationSfx()
       self:resetPuzzle()
     end
   end
   
-  -- Handle TauntDown for help system
-  if (self.player.inputConfiguration and self.player.inputConfiguration.isPressed["TauntDown"]) then
-    if self.puzzleHelpDisplay and not self.match.ended and not self.match.isPaused then
-      self.puzzleHelpDisplay:onTauntDown()
-    end
-  end
-  
-  -- Handle releasing taunt down
-  if (self.player.inputConfiguration and not self.player.inputConfiguration.isPressed["TauntDown"]) then
-    if self.puzzleHelpDisplay then
+  if self.puzzleHelpDisplay then
+    if not inputSource:isHeld(UIKeyPress.SHOW_PUZZLE_HELP) then
       self.puzzleHelpDisplay:onTauntUp()
+    elseif not self.match.ended and not self.match.isPaused then
+      self.puzzleHelpDisplay:onTauntDown()
     end
   end
 end
 
 function PuzzleGame:readyToProceedToNextScene()
-  return tableUtils.trueForAny(self.inputConfiguration.isDown, function(key) return key end)
+  return self.player.inputSource:isAnyPressed()
 end
 
 -- Adds a "Skip for now" pause menu item that moves the current puzzle to the end of the session's queue

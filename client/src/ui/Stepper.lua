@@ -7,6 +7,7 @@ local class = require("common.lib.class")
 local util = require("common.lib.util")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local DebugSettings = require("client.src.debug.DebugSettings")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 local NAV_BUTTON_WIDTH = 25
 local EMPTY_STEPPER_WIDTH = 160
@@ -104,12 +105,11 @@ Stepper.setLabels = setLabels
 Stepper.setState = setState
 
 function Stepper:receiveInputsSelf(inputSource, dt)
-  local input = inputSource:getInputs()
-  if input:isPressedWithRepeat("Left") then
+  if inputSource:isPressedOrRepeating(UIKeyPress.LEFT) then
     self:setState(self.selectedIndex - 1)
-  elseif input:isPressedWithRepeat("Right") then
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.RIGHT) then
     self:setState(self.selectedIndex + 1)
-  elseif input.isDown["Swap2"] and self.isFocusable then
+  elseif inputSource:isPressed(UIKeyPress.BACK) and self.isFocusable then
     self:yieldFocus(inputSource)
   end
 end

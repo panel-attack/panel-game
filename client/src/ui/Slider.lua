@@ -3,6 +3,7 @@ local UIElement = require(PATH .. ".UIElement")
 local class = require("common.lib.class")
 local util = require("common.lib.util")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 local handleRadius = 7.5
 local xPadding = 8
@@ -76,12 +77,11 @@ function Slider:onRelease(x, y)
 end
 
 function Slider:receiveInputsSelf(inputSource, dt)
-  local input = inputSource:getInputs()
-  if input:isPressedWithRepeat("Left") then
+  if inputSource:isPressedOrRepeating(UIKeyPress.LEFT) then
     self:setValue(self.value - self.tickAmount, true)
-  elseif input:isPressedWithRepeat("Right") then
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.RIGHT) then
     self:setValue(self.value + self.tickAmount, true)
-  elseif self.isFocusable and (input.isDown["Swap2"] or input.isDown["Swap1"]) then
+  elseif self.isFocusable and (inputSource:isPressed(UIKeyPress.BACK) or inputSource:isPressed(UIKeyPress.SELECT)) then
     self:yieldFocus(inputSource)
   end
 end

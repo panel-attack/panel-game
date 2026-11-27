@@ -323,12 +323,12 @@ local function testOneCursorLeavingASharedSelectorKeepsTheOtherInside()
   root:focusChild(p1Cursor, p1)
   root:focusChild(p2Cursor, p2)
 
-  p1:getInputs().isDown.Swap1 = true
-  p2:getInputs().isDown.Swap1 = true
+  p1:getDevice().isDown.Swap1 = true
+  p2:getDevice().isDown.Swap1 = true
   root:receiveInputs(p1, 0)
   root:receiveInputs(p2, 0)
-  p1:getInputs().isDown.Swap1 = nil
-  p2:getInputs().isDown.Swap1 = nil
+  p1:getDevice().isDown.Swap1 = nil
+  p2:getDevice().isDown.Swap1 = nil
   assert(p1Selector:hasFocus(p1) and p2Selector:hasFocus(p2), "selecting the shared selector should put each player in their own element")
 
   -- p1 entered first, so p1 leaving is what a single way back shared by both cursors would route to p2's cursor

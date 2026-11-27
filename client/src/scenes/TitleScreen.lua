@@ -1,7 +1,7 @@
 local Scene = require("client.src.scenes.Scene")
 local consts = require("common.engine.consts")
 local input = require("client.src.inputManager")
-local tableUtils = require("common.lib.tableUtils")
+local InputSource = require("client.src.input.InputSource")
 local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local MainMenu = require("client.src.scenes.MainMenu")
@@ -53,8 +53,7 @@ function TitleScreen:update(dt)
   if self.backgroundImg then
     self.backgroundImg:play(self.animator)
   end
-  local keyPressed = tableUtils.trueForAny(input.allKeys.isDown, function(key) return key end)
-  if love.mouse.isDown(1, 2, 3) or #love.touch.getTouches() > 0 or keyPressed then
+  if love.mouse.isDown(1, 2, 3) or #love.touch.getTouches() > 0 or InputSource.anyPlayer:isAnyPressed() then
     self:playValidationSfx()
     -- a direction held from here would otherwise keep scrolling the main menu
     input:ignoreHeldKeysUntilReleased()

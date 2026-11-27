@@ -20,6 +20,7 @@ local ClientStack = require("client.src.ClientStack")
 local MatchRules = require("common.data.MatchRules")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local InputSource = require("client.src.input.InputSource")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 -- Scene template for running any type of game instance (endless, vs-self, replays, etc.)
 ---@class GameBase : Scene
@@ -276,18 +277,9 @@ function GameBase:showLeaveWarning()
   self.pauseMenu:setSelectedIndex(2)
 end
 
-local function playerPressingStart(match)
-  for _, player in ipairs(match.players) do
-    if player.inputConfiguration and player.inputConfiguration.isDown["Start"] then
-      return true
-    end
-  end
-  return false
-end
-
 function GameBase:handlePause()
   if not self.match.isPaused then
-    if self.match.supportsPause and (playerPressingStart(self.match) or input.allKeys.isDown["escape"] or (not GAME.focused and not self.match.isPaused)) then
+    if self.match.supportsPause and (InputSource.anyPlayer:isPressed(UIKeyPress.PAUSE) or (not GAME.focused and not self.match.isPaused)) then
       self.match:togglePause()
       self.pauseMenu:setVisibility(true)
 
@@ -298,7 +290,7 @@ function GameBase:handlePause()
       self:playValidationSfx()
     end
   else
-    if not self.pauseMenu:hasFocus(InputSource.anyPlayer) and playerPressingStart(self.match) == false then
+    if not self.pauseMenu:hasFocus(InputSource.anyPlayer) and not InputSource.anyPlayer:isPressed(UIKeyPress.PAUSE) then
       self.uiRoot:focusChild(self.pauseMenu, InputSource.anyPlayer)
     end
   end
@@ -354,7 +346,7 @@ function GameBase:readyToProceedToNextScene()
   if self.holdToContinue then
     return self:getHoldToContinueProgress() >= 1
   end
-  return (tableUtils.length(input.isDown) > 0) or (tableUtils.length(input.mouse.isDown) > 0)
+  return InputSource.anyPlayer:isAnyPressed() or (tableUtils.length(input.mouse.isDown) > 0)
 end
 
 -- Returns the longest time any of the keys has been held for, ignoring keys held for longer than maxTime
@@ -380,7 +372,7 @@ function GameBase:getHoldToContinueProgress()
   end
 
   local displayTime = love.timer.getTime() - self.gameOverStartTime
-  local longestHold = math.max(getLongestHeldTime(input.allKeys.isPressed, displayTime),
+  local longestHold = math.max(InputSource.anyPlayer:longestHeldKeysSeconds(displayTime),
                                getLongestHeldTime(input.mouse.isPressed, displayTime))
 
   return math.min(longestHold / GameBase.HOLD_TO_CONTINUE_DURATION, 1)
@@ -471,7 +463,7 @@ function GameBase:update(dt)
     self:runGameOver()
   else
     if not self.match:hasLocalPlayer() then
-      if input.isDown["MenuEsc"] then
+      if InputSource.anyPlayer:isPressed(UIKeyPress.BACK) then
         self:playCancelSfx()
         local room = GAME.netClient:isConnected() and GAME.battleRoom
         if room then

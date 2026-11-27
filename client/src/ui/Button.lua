@@ -3,6 +3,7 @@ local UIElement = require(PATH .. ".UIElement")
 local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local input = require("client.src.inputManager")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 ---@class ButtonOptions : UiElementOptions
 ---@field backgroundColor number[]?
@@ -40,12 +41,11 @@ function Button:onRelease(x, y, timeHeld)
 end
 
 function Button:receiveInputsSelf(inputSource, dt)
-  local input = inputSource:getInputs()
-  if input.isDown["MenuSelect"] then
-    self:onClick(input)
+  if inputSource:isPressed(UIKeyPress.SELECT) then
+    self:onClick(inputSource)
     -- this is a really stupid way to make sure you can activate back buttons with escape
-  elseif input.isDown["MenuEsc"] then
-    self:onClick(input)
+  elseif inputSource:isPressed(UIKeyPress.BACK) then
+    self:onClick(inputSource)
   end
 end
 

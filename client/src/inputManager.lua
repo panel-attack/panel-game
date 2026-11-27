@@ -17,17 +17,22 @@ require("client.src.input.JoystickProvider")
 -- Key groups: 
 --   allKeys: every key read in by LOVE (includes keyboard, controller, and joystick) 
 --   inputConfigurations: raw key inputs mapped to internal aliases for that configuration
---   base (top level): the union of all inputConfigurations not already claimed by a player
+--   everyDevice: the union of all inputConfigurations, claimed by a player or not
+--   base (top level): the modifier keys, see updateSystemKeys
 --   mouse: all mouse buttons and the position of the mouse
 --   mappedKeys: allKeys without the keys ignored until released, this is what inputConfigurations and base are built from
 ---@class InputManager
 ---@field isDown table<string, integer>
 ---@field isPressed table<string, number>
 ---@field isUp table<string, integer>
+---@field everyDevice {isDown: table<string, integer>, isPressed: table<string, number>, isUp: table<string, integer>}
+---@field boundKeys table<string, boolean> the keys and buttons a configuration binds, see isBoundInAnyConfiguration
 local inputManager = {
   isDown = {},
   isPressed = {},
   isUp = {},
+  everyDevice = {isDown = {}, isPressed = {}, isUp = {}},
+  boundKeys = {},
   allKeys = {isDown = {}, isPressed = {}, isUp = {}},
   mouse = {isDown = {}, isPressed = {}, isUp = {}, x = 0, y = 0},
   ---@type InputConfiguration[]
@@ -47,39 +52,6 @@ inputManager.ignoredKeys = {}
 local KEY_CHANGE = {NONE = nil, DETECTED = 1, APPLIED = 2}
 
 local currentDt
-
--- map of menu key names (used in inputManager.isDown/Up/Pressed & isPressedWithRepeat)
--- and a tuple of {list of reserved keys, configured game key}
-local menuReservedKeysMap = {
-  MenuUp = {{"up"}, {"Up"}},
-  MenuDown = {{"down"}, {"Down"}},
-  MenuLeft = {{"left"}, {"Left"}},
-  MenuRight = {{"right"}, {"Right"}},
-  MenuEsc = {{"escape", "x"}, {"Swap2"}},
-  MenuNextPage = {{"pageup"}, {"Raise1"}},
-  MenuPrevPage = {{"pagedown"}, {"Raise2"}},
-  MenuBack = {{"backspace"}, {}},
-  MenuSelect = {{"return", "kpenter", "z"}, {"Swap1", "Start"}},
-  FrameAdvance = {{"\\"}, {"TauntUp"}}
-}
-
--- useful alternate representations of the above information
-local menuKeyNames = {}
-local menuReservedKeys = {}
-local keyNameToMenuKeys = {}
-
-for menuKeyName, keys in pairs(menuReservedKeysMap) do
-  menuKeyNames[#menuKeyNames + 1] = menuKeyName
-  for _, key in ipairs(keys[1]) do
-    menuReservedKeys[key] = true
-  end
-end
-
-for menuKeyName, keyNames in pairs(menuReservedKeysMap) do
-  for i, keyName in ipairs(keyNames[2]) do
-    keyNameToMenuKeys[keyName] = menuKeyName
-  end
-end
 
 function inputManager:keyPressed(key, scancode, isrepeat)
   self.allKeys.isDown[key] = KEY_CHANGE.DETECTED
@@ -240,11 +212,16 @@ function inputManager:updateKeyStates(dt, keys)
   end
 end
 
-function inputManager:aliasKey(key, keyAlias)
-  self.isDown[keyAlias] = self.isDown[keyAlias] or self.mappedKeys.isDown[key]
-  self.isUp[keyAlias] = self.isUp[keyAlias] or self.mappedKeys.isUp[key]
-  if self.mappedKeys.isPressed[key] and (not self.isPressed[keyAlias] or self.mappedKeys.isPressed[key] > self.isPressed[keyAlias]) then
-    self.isPressed[keyAlias] = self.mappedKeys.isPressed[key]
+-- Adds the state of a key to what every device together has for the key name
+---@param key string
+---@param keyName string
+function inputManager:addToEveryDevice(key, keyName)
+  local everyDevice = self.everyDevice
+  everyDevice.isDown[keyName] = everyDevice.isDown[keyName] or self.mappedKeys.isDown[key]
+  everyDevice.isUp[keyName] = everyDevice.isUp[keyName] or self.mappedKeys.isUp[key]
+  local seconds = self.mappedKeys.isPressed[key]
+  if seconds and (not everyDevice.isPressed[keyName] or seconds > everyDevice.isPressed[keyName]) then
+    everyDevice.isPressed[keyName] = seconds
   end
 end
 
@@ -285,46 +262,38 @@ function inputManager:updateSystemKeys()
                                     math.min(self.isPressed["Alt"], self.isPressed["Ctrl"], self.isPressed["Shift"])
 end
 
--- copy over specific raw key states into the custom input structures defined in the header
+-- Copies the raw key states into each configuration by key name, and into everyDevice for all of them together
 function inputManager:updateKeyMaps()
-  -- set the reserved key aliases
-  for keyAlias, keys in pairs(menuReservedKeysMap) do
-    self.isDown[keyAlias] = KEY_CHANGE.NONE
-    self.isUp[keyAlias] = KEY_CHANGE.NONE
-    self.isPressed[keyAlias] = KEY_CHANGE.NONE
-    for _, key in ipairs(keys[1]) do
-      self:aliasKey(key, keyAlias)
-    end
+  local everyDevice = self.everyDevice
+  for key in pairs(self.boundKeys) do
+    self.boundKeys[key] = nil
   end
 
-  for _, keyAlias in ipairs(consts.KEY_NAMES) do
-    self.isDown[keyAlias] = KEY_CHANGE.NONE
-    self.isUp[keyAlias] = KEY_CHANGE.NONE
-    self.isPressed[keyAlias] = KEY_CHANGE.NONE
+  for _, keyName in ipairs(consts.KEY_NAMES) do
+    everyDevice.isDown[keyName] = KEY_CHANGE.NONE
+    everyDevice.isUp[keyName] = KEY_CHANGE.NONE
+    everyDevice.isPressed[keyName] = KEY_CHANGE.NONE
     for i = 1, #self.inputConfigurations do
-      local key = self.inputConfigurations[i][keyAlias]
-      self.inputConfigurations[i].isDown[keyAlias] = self.mappedKeys.isDown[key]
-      self.inputConfigurations[i].isUp[keyAlias] = self.mappedKeys.isUp[key]
-      self.inputConfigurations[i].isPressed[keyAlias] = self.mappedKeys.isPressed[key]
-
-      if not self.inputConfigurations[i].claimed then
-        -- the top level inputs only contain unclaimed inputs
-        self:aliasKey(key, keyAlias)
-      end
-
-      -- copy over configured keys into the menu reserved key aliases
-      -- (even if they are not menu reserved keys themselves?) could lead to funky results when binding arrow keys to other stuff
-      -- but the alternative is not being able to bind arrow keys to other stuff whatsoever
-      if keyNameToMenuKeys[keyAlias] --[[and not menuReservedKeys[key]] then
-        local menuKeyAlias = keyNameToMenuKeys[keyAlias]
-        -- but they may contain the generic Menu input representation as these are meant to be used only in non-exclusive ways
-        self:aliasKey(key, menuKeyAlias)
+      local configuration = self.inputConfigurations[i]
+      local key = configuration[keyName]
+      configuration.isDown[keyName] = self.mappedKeys.isDown[key]
+      configuration.isUp[keyName] = self.mappedKeys.isUp[key]
+      configuration.isPressed[keyName] = self.mappedKeys.isPressed[key]
+      if key then
+        self.boundKeys[key] = true
+        self:addToEveryDevice(key, keyName)
       end
     end
   end
 end
 
--- Ignores every key that is currently held for inputConfigurations and the base inputs until it is released
+---@param key string a key or controller button
+---@return boolean # true if an input configuration binds the key to one of its key names
+function inputManager:isBoundInAnyConfiguration(key)
+  return self.boundKeys[key] == true
+end
+
+-- Ignores every key that is currently held for inputConfigurations and everyDevice until it is released
 -- Used when switching scenes on a held key so the next scene does not read it as held, e.g. by repeating a held direction
 function inputManager:ignoreHeldKeysUntilReleased()
   for key, _ in pairs(self.allKeys.isPressed) do
@@ -393,24 +362,22 @@ local function quantize(x, period)
   return math.floor(x / period) * period
 end
 
-local function isPressedWithRepeat(inputs, key, delay, repeatPeriod)
-  if delay == nil then
-    delay = consts.KEY_DELAY
-  end
-  if repeatPeriod == nil then
-    repeatPeriod = consts.KEY_REPEAT_PERIOD
-  end
-  if tableUtils.trueForAny(menuKeyNames, function(k)
-    return k == key
-  end) then
-    -- menu inputs always need to work, override the given (even though it might be the same)
-    inputs = inputManager
-  end
+-- Returns true on the frames a key held for the seconds presses again: after the delay, once every repeat period
+---@param secondsHeld number
+---@param delay number? seconds before the first repeat, the standard key delay by default
+---@param repeatPeriod number? seconds between repeats, the standard repeat period by default
+---@return boolean
+function inputManager.heldKeyRepeats(secondsHeld, delay, repeatPeriod)
+  delay = delay or consts.KEY_DELAY
+  repeatPeriod = repeatPeriod or consts.KEY_REPEAT_PERIOD
+  local prevDuration = quantize(secondsHeld - currentDt, repeatPeriod)
+  local currDuration = quantize(secondsHeld, repeatPeriod)
+  return secondsHeld > delay and prevDuration ~= currDuration
+end
 
+local function isPressedWithRepeat(inputs, key, delay, repeatPeriod)
   if inputs.isPressed[key] then
-    local prevDuration = quantize(inputs.isPressed[key] - currentDt, repeatPeriod)
-    local currDuration = quantize(inputs.isPressed[key], repeatPeriod)
-    return inputs.isPressed[key] > delay and prevDuration ~= currDuration
+    return inputManager.heldKeyRepeats(inputs.isPressed[key], delay, repeatPeriod)
   else
     return inputs.isDown[key]
   end
