@@ -116,6 +116,7 @@ local allTests = {
   "client.tests.ModSettingsTests",
   "client.tests.ModFolderTreeTests",
   "client.tests.ModStatusTests",
+  "client.tests.CarouselTests",
   "client.tests.ModManagementTests",
   "client.tests.PanelStatusTests",
   "client.tests.PanelLoaderTests",

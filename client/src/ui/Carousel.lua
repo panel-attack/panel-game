@@ -147,13 +147,10 @@ function Carousel:onTouch(x, y)
 end
 
 function Carousel:onDrag(x, y)
-  -- let's say 40 pixels are 1 stage
-  local indexOffset = math.floor((x - self.initialTouchX) / 40)
-  local direction = math.sign(indexOffset)
-  local passengerIndex = self.initialTouchPassenger
-  for i = self.initialTouchPassenger, self.initialTouchPassenger + (indexOffset - 1), direction do
-    passengerIndex = wrap(1, passengerIndex + direction, #self.passengers)
-  end
+  -- 40 canvas pixels are 1 passenger, the same to the left as to the right
+  local draggedPassengers = (x - self.initialTouchX) / 40
+  local indexOffset = draggedPassengers < 0 and math.ceil(draggedPassengers) or math.floor(draggedPassengers)
+  local passengerIndex = wrap(1, self.initialTouchPassenger + indexOffset, #self.passengers)
   if passengerIndex ~= self.selectedId then
     self:setPassengerByIndex(passengerIndex)
   end
