@@ -16,42 +16,37 @@ local ScrollText = class(function(self, options)
   self.label = options.label
   self:addChild(self.label)
   self:setLayoutRule("clip", VERTICAL_CLIP)
-
-  self:setFocusable(true)
 end,
 UiElement)
 
-function ScrollText:receiveInputsSelf(inputSource, dt)
+---Up and down scroll by a line, left and right by a page
+---@param inputSource InputSource
+---@param dt number
+---@return boolean
+function ScrollText:handlePress(inputSource, dt)
   local pageStep = self.layoutRect.height - SCROLL_STEP
+  local scroll
   if inputSource:isPressedOrRepeating(UIKeyPress.UP, .25, 0.03) then
-    self:playMoveSfx()
-    self:scrollBy(0, SCROLL_STEP)
+    scroll = SCROLL_STEP
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.DOWN, .25, 0.03) then
+    scroll = -SCROLL_STEP
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.SCROLL_PAGE_UP) then
+    scroll = pageStep
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.SCROLL_PAGE_DOWN) then
+    scroll = -pageStep
+  else
+    return false
   end
-  if inputSource:isPressedOrRepeating(UIKeyPress.DOWN, .25, 0.03) then
-    self:playMoveSfx()
-    self:scrollBy(0, -SCROLL_STEP)
-  end
-  if inputSource:isPressedOrRepeating(UIKeyPress.SCROLL_PAGE_UP) then
-    self:playMoveSfx()
-    self:scrollBy(0, pageStep)
-  end
-  if inputSource:isPressedOrRepeating(UIKeyPress.SCROLL_PAGE_DOWN) then
-    self:playMoveSfx()
-    self:scrollBy(0, -pageStep)
-  end
-  if inputSource:isPressed(UIKeyPress.BACK) then
-    self:playCancelSfx()
-    self:onBack(inputSource)
-  end
+  self:playMoveSfx()
+  self:scrollBy(0, scroll)
+  return true
 end
 
--- this should/may be overwritten by the parent
+---Leaves the text
 ---@param inputSource InputSource
-function ScrollText:onBack(inputSource)
-  if self.onBackCallback then
-    self.onBackCallback()
-  end
-  self:yieldFocus(inputSource)
+function ScrollText:back(inputSource)
+  self:playCancelSfx()
+  self:resignFocus(inputSource)
 end
 
 return ScrollText

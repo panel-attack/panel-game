@@ -112,11 +112,7 @@ function Lobby:initLobbyMenu()
     label = self.leaderboardToggleLabel,
     layoutRules = buttonRules,
     onClick = function()
-      if self.leaderboard:hasFocus(InputSource.anyPlayer) then
-        self.lobbyMenu:unfocusChild(InputSource.anyPlayer)
-      else
-        self:toggleLeaderboard()
-      end
+      self:toggleLeaderboard()
     end
   })
   self.backButton = ui.TextButton({
@@ -152,7 +148,13 @@ function Lobby:initLobbyMenu()
     }
   })
 
+  -- a select or a back on the leaderboard closes it
+  self.leaderboard.back = function()
+    self:closeLeaderboard()
+  end
+
   self.uiRoot:addChild(self.lobbyMenu)
+  self.uiRoot:focusChild(self.lobbyMenu, InputSource.anyPlayer)
   self.uiRoot:addChild(self.roomPanel)
 end
 
@@ -161,16 +163,35 @@ end
 -----------------
 
 function Lobby:toggleLeaderboard()
-  self:playMoveSfx()
-  if not self.leaderboard.isVisible then
-    self.leaderboardToggleLabel:setText("lb_hide_board")
-    GAME.netClient:requestLeaderboard(GameModes.IDs.TWO_PLAYER_VS)
-    self.lobbyMenu:focusChild(self.leaderboard, InputSource.anyPlayer, function() self:toggleLeaderboard() end)
+  if self.leaderboard.isVisible then
+    self:closeLeaderboard()
   else
-    self.leaderboardToggleLabel:setText("lb_show_board")
+    self:openLeaderboard()
   end
-  self.leaderboard:setVisibility(not self.leaderboard.isVisible)
-  self.lobbyMenu:setLayoutRule("floating", Layout.floatAt("centerCenter", self.lobbyMenuXoffsetMap[self.leaderboard.isVisible]))
+end
+
+-- Shows the leaderboard beside the lobby menu and focuses it
+function Lobby:openLeaderboard()
+  if self.playerSubMenu then
+    self:closePlayerSubMenu()
+  end
+  GAME.netClient:requestLeaderboard(GameModes.IDs.TWO_PLAYER_VS)
+  self.uiRoot:focusChild(self.leaderboard, InputSource.anyPlayer)
+  self:setLeaderboardVisible(true)
+end
+
+-- Hides the leaderboard and focuses the lobby menu
+function Lobby:closeLeaderboard()
+  self.uiRoot:focusChild(self.lobbyMenu, InputSource.anyPlayer)
+  self:setLeaderboardVisible(false)
+end
+
+---@param isVisible boolean
+function Lobby:setLeaderboardVisible(isVisible)
+  self:playMoveSfx()
+  self.leaderboardToggleLabel:setText(isVisible and "lb_hide_board" or "lb_show_board")
+  self.leaderboard:setVisibility(isVisible)
+  self.lobbyMenu:setLayoutRule("floating", Layout.floatAt("centerCenter", self.lobbyMenuXoffsetMap[isVisible]))
 end
 
 --------------------------------
@@ -324,7 +345,10 @@ end
 ---@param button Button the button the click that opens this submenu originated from
 function Lobby:openPlayerSubMenu(playerId, button)
   if self.playerSubMenu then
-    self.lobbyMenu:unfocusChild(InputSource.anyPlayer)
+    self:closePlayerSubMenu()
+  end
+  if self.leaderboard.isVisible then
+    self:closeLeaderboard()
   end
 
   local lobbyDataV2 = GAME.netClient.lobbyDataV2
@@ -394,7 +418,7 @@ function Lobby:openPlayerSubMenu(playerId, button)
     layoutRules = SUB_MENU_BUTTON_RULES,
     onClick = function()
       self:playCancelSfx()
-      self.lobbyMenu:unfocusChild(InputSource.anyPlayer)
+      self:closePlayerSubMenu()
     end})
 
   subMenu:addChild(backButton)
@@ -413,19 +437,23 @@ function Lobby:openPlayerSubMenu(playerId, button)
 
   self.playerSubMenuConnectionWarning = self:createChallengeConnectionWarning(playerId)
 
-  self.lobbyMenu:focusChild(subMenu, InputSource.anyPlayer, function()
-    self.playerSubMenu:detach()
-    self.playerSubMenu = nil
-    self.subMenuLine:detach()
-    self.subMenuLine = nil
-    self.playerSubMenuButton = nil
-    self.playerSubMenuConnectionWarning:detach()
-    self.playerSubMenuConnectionWarning = nil
-  end)
+  self.uiRoot:focusChild(subMenu, InputSource.anyPlayer)
 
   self.uiRoot:addChild(subMenu)
   self.uiRoot:addChild(subMenuLine)
   self.uiRoot:addChild(self.playerSubMenuConnectionWarning)
+end
+
+-- Takes the player submenu off the screen and focuses the lobby menu
+function Lobby:closePlayerSubMenu()
+  self.playerSubMenu:detach()
+  self.playerSubMenu = nil
+  self.subMenuLine:detach()
+  self.subMenuLine = nil
+  self.playerSubMenuButton = nil
+  self.playerSubMenuConnectionWarning:detach()
+  self.playerSubMenuConnectionWarning = nil
+  self.uiRoot:focusChild(self.lobbyMenu, InputSource.anyPlayer)
 end
 
 -- A warning card right of the challenge menu, its top level with the menu's, that shows while your or the challenged
@@ -455,7 +483,7 @@ function Lobby:onLobbyStateUpdate(lobbyDataV2)
   local copy = shallowcpy(self.lobbyMenu.children)
   local previousIndex = self.lobbyMenu.selectedIndex
 
-  self.lobbyMenu.selectedIndex = nil
+  self.lobbyMenu:setSelectedIndex(nil)
 
   for i = #self.lobbyMenu.children, 1, -1 do
     self.lobbyMenu.children[i]:detach()
@@ -503,7 +531,7 @@ function Lobby:onLobbyStateUpdate(lobbyDataV2)
         if not found then
           if self.playerSubMenu and previousButton.player.publicId == self.playerSubMenu.playerId then
             -- the player left or started to spectate so if there's still a playerSubMenu
-            self.lobbyMenu:unfocusChild(InputSource.anyPlayer)
+            self:closePlayerSubMenu()
           end
         end
       elseif previousButton.lobbyType == "room" then
@@ -547,7 +575,7 @@ function Lobby:onLobbyStateUpdate(lobbyDataV2)
 
   if self.playerSubMenu then
     if not lobbyDataV2.players[self.playerSubMenu.playerId] or not found then
-      self.lobbyMenu:unfocusChild(InputSource.anyPlayer)
+      self:closePlayerSubMenu()
     else
       for _, button in ipairs(self.playerSubMenu.children) do
         if button.gameModeId then
@@ -574,6 +602,17 @@ end
 -- scene core functionality --
 ------------------------------
 local loginStateLabel = ui.Label({text = loc("lb_login"), translate = false})
+local NO_INPUT_SOURCES = {}
+
+-- Nothing navigates the lobby until the login is through
+---@return InputSource[]
+function Lobby:getInputSources()
+  if GAME.netClient.state == NetClient.STATES.LOGIN then
+    return NO_INPUT_SOURCES
+  end
+  return Scene.getInputSources(self)
+end
+
 function Lobby:updateSelf(dt)
   self.backgroundImg:play(self.animator)
 
@@ -589,7 +628,6 @@ function Lobby:updateSelf(dt)
         self.lobbyMessage:setText("lb_select_player", nil, true)
       end
     end
-    self.lobbyMenu:receiveInputs(InputSource.anyPlayer, dt)
   end
 end
 

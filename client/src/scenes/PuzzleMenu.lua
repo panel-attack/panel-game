@@ -224,6 +224,7 @@ function PuzzleMenu:load(sceneParams)
   )
 
   self.containerStackPanel:addElement(self.menu)
+  self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
 
   local horizontalSpacer = ui.UiElement({layoutRules = {sizing = Layout.fixedSize(20, 1)}})
   self.containerStackPanel:addElement(horizontalSpacer)
@@ -262,6 +263,7 @@ function PuzzleMenu:refreshMenu()
 
   self:loadMenu()
   self.containerStackPanel:insertElementAtIndex(self.menu, 1)
+  self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
 end
 
 function PuzzleMenu:loadMenu()
@@ -677,8 +679,6 @@ function PuzzleMenu:updateSelf(dt)
   if self.inputDeviceOverlay:isActive() then
     return
   end
-
-  self.menu:receiveInputs(InputSource.anyPlayer, dt)
 end
 
 function PuzzleMenu:draw()

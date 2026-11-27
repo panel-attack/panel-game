@@ -26,8 +26,6 @@ end
 -- A carousel with arrow touch buttons that allows to spin a selection of elements around in both directions
 -- This is an "abstract" class, classes should inherit this and overwrite createPassenger and drawPassenger
 local Carousel = class(function(carousel, options)
-  carousel:setFocusable(true)
-
   if options.passengers == nil then
     carousel.passengers = {}
   else
@@ -117,35 +115,26 @@ function Carousel:onPassengerUpdate(selectedPassenger)
   end
 end
 
--- this should/may be overwritten by the parent
-function Carousel:onSelect()
-  if self.onSelectCallback then
-    self.onSelectCallback()
-  end
-end
-
--- this should/may be overwritten by the parent
-function Carousel:onBack()
-  if self.onBackCallback then
-    self.onBackCallback()
-  end
-end
-
--- the parent makes sure this is only called while focused
-function Carousel:receiveInputsSelf(inputSource, dt)
+---A focused carousel takes all four directions: left and right spin it, and up and down do nothing. A select or a back
+---resigns the focus on the passenger it shows
+---@param inputSource InputSource
+---@param dt number
+---@return boolean
+function Carousel:handlePress(inputSource, dt)
   if inputSource:isPressedOrRepeating(UIKeyPress.LEFT, 0.25, 0.15) then
     self:moveToNextPassenger(-1)
   elseif inputSource:isPressedOrRepeating(UIKeyPress.RIGHT, 0.25, 0.15) then
     self:moveToNextPassenger(1)
   elseif inputSource:isPressed(UIKeyPress.SELECT) then
     self:playValidationSfx()
-    self:onSelect()
-    self:yieldFocus(inputSource)
+    self:resignFocus(inputSource)
   elseif inputSource:isPressed(UIKeyPress.BACK) then
     self:playCancelSfx()
-    self:onBack()
-    self:yieldFocus(inputSource)
+    self:resignFocus(inputSource)
+  elseif not (inputSource:isPressedOrRepeating(UIKeyPress.UP) or inputSource:isPressedOrRepeating(UIKeyPress.DOWN)) then
+    return false
   end
+  return true
 end
 
 -- TODO: Interpret touch inputs such as swipes
@@ -176,7 +165,6 @@ function Carousel:onRelease(x, y)
   self.initialTouchX = 0
   self.initialTouchY = 0
   self.initialTouchPassenger = nil
-  self:onSelect()
 end
 
 return Carousel

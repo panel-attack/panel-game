@@ -62,7 +62,7 @@ function EndlessMenu:loadUserInterface()
   })
   self.ui.styleSelection:setTitle("endless_modern")
   local styleContainer, styleSelector = self:createStyleSelection(player, unitSize)
-  self.ui.styleSelection:addElement(styleContainer, player)
+  self.ui.styleSelection:addElement(styleContainer, player, styleContainer.styleSelector)
 
   local styleCell = self.ui.grid:createElementAt(5, 2, 1, 1, "styleSelection", self.ui.styleSelection, nil, true)
   styleCell:setLayoutRule("childAlignment", Layout.CENTER_HORIZONTALLY)
@@ -73,7 +73,7 @@ function EndlessMenu:loadUserInterface()
   })
   self.ui.speedSelection:setTitle("speed")
   local speedSlider = self:createSpeedSlider(player, self:getHeightUnderTitle(self.ui.speedSelection))
-  self.ui.speedSelection:addElement(speedSlider, player)
+  self.ui.speedSelection:addElement(speedSlider, player, speedSlider.speedSlider)
 
   self.ui.difficultySelection = ui.MultiPlayerSelectionWrapper({
     alignment = "top",
@@ -88,7 +88,7 @@ function EndlessMenu:loadUserInterface()
   self.ui.levelSelection = ui.MultiPlayerSelectionWrapper({alignment = "top", layoutRules = {sizing = {horizontal = Layout.GROW}}})
   self.ui.levelSelection:setTitle("level")
   local levelSlider = self:createLevelSlider(player, 20, self:getHeightUnderTitle(self.ui.levelSelection))
-  self.ui.levelSelection:addElement(levelSlider, player)
+  self.ui.levelSelection:addElement(levelSlider, player, levelSlider.levelSlider)
 
   styleSelector.onValueChange = function(boolSelector, value)
     self:playValidationSfx()
@@ -122,12 +122,6 @@ function EndlessMenu:loadUserInterface()
   self.ui.grid:createElementAt(9, 6, 1, 1, "leaveButton", self.ui.leaveButton)
 
   self.ui.cursors[1] = self:createCursor(self.ui.grid, player)
-  self.ui.cursors[1].raise1Callback = function()
-    self.ui.characterGrid:turnPage(-1)
-  end
-  self.ui.cursors[1].raise2Callback = function()
-    self.ui.characterGrid:turnPage(1)
-  end
 
   player:connectSignal("styleChanged", self, self.onStyleChanged)
   self:onStyleChanged(player.settings.style, player)
@@ -144,6 +138,8 @@ function EndlessMenu:onStyleChanged(style, player)
     self.ui.grid:createElementAt(8, 2, 1, 1, "difficultySelection", self.ui.difficultySelection, nil, true)
     self.ui.recordBox:setVisibility(true)
   end
+  -- the cells under the cursor may have been replaced
+  self.ui.cursors[1]:focusCellContent()
 end
 
 function EndlessMenu:initializeFromLocalPlayerSettings(player)

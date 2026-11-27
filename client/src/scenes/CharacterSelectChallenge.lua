@@ -65,12 +65,6 @@ function CharacterSelectChallenge:loadUserInterface()
       self.ui.panelSelection:addElement(panelCarousel, player)
 
       local cursor = self:createCursor(self.ui.grid, player)
-      cursor.raise1Callback = function()
-        self.ui.characterGrid:turnPage(-1)
-      end
-      cursor.raise2Callback = function()
-        self.ui.characterGrid:turnPage(1)
-      end
       self.ui.cursors[i] = cursor
     end
 

@@ -2,7 +2,6 @@ local Scene = require("client.src.scenes.Scene")
 local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
 local class = require("common.lib.class")
-local GraphicsUtil = require("client.src.graphics.graphics_util")
 local consts = require("common.engine.consts")
 local save = require("client.src.save")
 local InputConfigMenu = require("client.src.scenes.InputConfigMenu")
@@ -96,6 +95,7 @@ local DiscordCommunitySetup = class(function(self, sceneParams)
   menu:setLayoutRule("floating", nil)
   contentStack:addElement(menu)
   self.menu = menu
+  self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
 
   self.uiRoot:addChild(contentStack)
 end, Scene)
@@ -104,7 +104,6 @@ DiscordCommunitySetup.name = "DiscordCommunitySetup"
 
 function DiscordCommunitySetup:update(dt)
   GAME.theme.images.bg_main:play(self.animator)
-  self.menu:receiveInputs(InputSource.anyPlayer, dt)
 end
 
 function DiscordCommunitySetup:draw()

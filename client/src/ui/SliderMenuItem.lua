@@ -76,10 +76,8 @@ function SliderMenuItem:drawSelf()
   end
 end
 
-function SliderMenuItem:receiveInputsSelf(inputSource, dt)
-  if self.slider then
-    self.slider:receiveInputs(inputSource, dt)
-  end
+function SliderMenuItem:getControl()
+  return self.slider
 end
 
 return SliderMenuItem

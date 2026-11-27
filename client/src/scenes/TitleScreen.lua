@@ -1,7 +1,6 @@
 local Scene = require("client.src.scenes.Scene")
 local consts = require("common.engine.consts")
 local input = require("client.src.inputManager")
-local InputSource = require("client.src.input.InputSource")
 local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local MainMenu = require("client.src.scenes.MainMenu")
@@ -22,6 +21,9 @@ local TitleScreen = class(
     self.opacity = START_OPACITY
     self.direction = 1
     self:startAnimation()
+    self.uiRoot.activate = function()
+      self:goToMainMenu()
+    end
   end,
   Scene
 )
@@ -53,12 +55,25 @@ function TitleScreen:update(dt)
   if self.backgroundImg then
     self.backgroundImg:play(self.animator)
   end
-  if love.mouse.isDown(1, 2, 3) or #love.touch.getTouches() > 0 or InputSource.anyPlayer:isAnyPressed() then
-    self:playValidationSfx()
-    -- a direction held from here would otherwise keep scrolling the main menu
-    input:ignoreHeldKeysUntilReleased()
-    GAME.navigationStack:replace(MainMenu())
+end
+
+-- Any key goes on to the main menu, as a click or a tap anywhere does
+---@param inputSource InputSource
+---@param dt number
+---@return boolean
+function TitleScreen:handlePress(inputSource, dt)
+  if inputSource:isAnyPressed() then
+    self:goToMainMenu()
+    return true
   end
+  return false
+end
+
+function TitleScreen:goToMainMenu()
+  self:playValidationSfx()
+  -- a direction held from here would otherwise keep scrolling the main menu
+  input:ignoreHeldKeysUntilReleased()
+  GAME.navigationStack:replace(MainMenu())
 end
 
 function TitleScreen:draw()

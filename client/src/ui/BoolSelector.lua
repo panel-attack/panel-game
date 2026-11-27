@@ -4,7 +4,6 @@ local UiElement = require(PATH .. ".UIElement")
 local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local DebugSettings = require("client.src.debug.DebugSettings")
-local UIKeyPress = require("client.src.input.UIKeyPress")
 
 ---@class BoolSelectorOptions : UiElementOptions
 ---@field startValue boolean?
@@ -34,39 +33,11 @@ UiElement)
 
 BoolSelector.TYPE = "BoolSelector"
 
-function BoolSelector:onTouch(x, y)
-end
-
-function BoolSelector:onRelease(x, y)
+---A click, a tap or a select toggles the value
+---@param inputSource InputSource
+function BoolSelector:activate(inputSource)
+  self:playValidationSfx()
   self:setValue(not self.value)
-end
-
-
-function BoolSelector:onSelect(boolSelector, selector)
-  self:setValue(not self.value)
-end
-
-function BoolSelector:receiveInputsSelf(inputSource, dt)
-  if self.isFocusable then
-    if (inputSource:isPressedOrRepeating(UIKeyPress.RIGHT) and self.vertical == false) or
-        (inputSource:isPressedOrRepeating(UIKeyPress.UP) and self.vertical) then
-        self:setValue(true)
-    elseif (inputSource:isPressedOrRepeating(UIKeyPress.LEFT) and self.vertical == false) or
-    (inputSource:isPressedOrRepeating(UIKeyPress.DOWN) and self.vertical) then
-      self:setValue(false)
-    elseif inputSource:isPressed(UIKeyPress.SELECT) then
-      self:playValidationSfx()
-      self:yieldFocus(inputSource)
-    elseif inputSource:isPressed(UIKeyPress.BACK) then
-      self:playCancelSfx()
-      self:yieldFocus(inputSource)
-    end
-  else 
-    if inputSource:isPressed(UIKeyPress.SELECT) then
-      self:playValidationSfx()
-      self:setValue(not self.value)
-    end
-  end
 end
 
 function BoolSelector:setValue(value)

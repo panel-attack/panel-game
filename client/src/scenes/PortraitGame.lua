@@ -3,7 +3,6 @@ local class = require("common.lib.class")
 local consts = require("common.engine.consts")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local ui = require("client.src.ui")
-local input = require("client.src.inputManager")
 local system = require("client.src.system")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local Layout = require("client.src.ui.Layout")
@@ -207,6 +206,8 @@ function PortraitGame:flipToPortrait()
       -- create a raise button that interacts with the touch controller
       local raiseButton = ui.TextButton({
         label = ui.Label({text = "raise", fontSize = 20}),
+        -- the stack raises while the button is touched, so a tap is nothing more
+        onClick = function() end,
         layoutRules = {
           sizing = Layout.fixedSize(70, player.stack:canvasHeight() / 2),
           floating = Layout.floatAt("rightBottom")

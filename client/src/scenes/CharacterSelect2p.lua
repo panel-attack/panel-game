@@ -93,21 +93,15 @@ function CharacterSelect2p:loadUserInterface()
     self.ui.panelSelection:addElement(panelCarousel, player)
 
     local rankedSelector = self:createRankedSelection(player, rankedWidth)
-    self.ui.rankedSelection:addElement(rankedSelector, player)
+    self.ui.rankedSelection:addElement(rankedSelector, player, rankedSelector.rankedSelector)
 
     local stageCarousel = self:createStageCarousel(player, stageWidth)
     self.ui.stageSelection:addElement(stageCarousel, player)
 
     local levelSlider = self:createLevelSlider(player, levelHeight, panelHeight)
-    self.ui.levelSelection:addElement(levelSlider, player)
+    self.ui.levelSelection:addElement(levelSlider, player, levelSlider.levelSlider)
 
     local cursor = self:createCursor(self.ui.grid, player)
-    cursor.raise1Callback = function()
-      self.ui.characterGrid:turnPage(-1)
-    end
-    cursor.raise2Callback = function()
-      self.ui.characterGrid:turnPage(1)
-    end
     self.ui.cursors[i] = cursor
 
     self.ui.characterIcons[i] = self:createPlayerIcon(player)

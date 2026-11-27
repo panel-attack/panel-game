@@ -83,16 +83,20 @@ function ReplayGame:runGame()
     end
   end
 
-  -- Advance one frame
-  local inputSource = InputSource.anyPlayer
+end
+
+-- Select advances a paused replay by a frame, left and right change the playback speed, start pauses and resumes, and a
+-- back pauses and then leaves
+---@param inputSource InputSource
+---@param dt number
+---@return boolean
+function ReplayGame:handlePress(inputSource, dt)
   if inputSource:isPressedOrRepeating(UIKeyPress.REPLAY_ADVANCE_FRAME) then
     self.frameAdvance = true
   elseif inputSource:isPressedOrRepeating(UIKeyPress.REPLAY_FASTER) then
     self.playbackSpeedIndex = util.bound(1, self.playbackSpeedIndex + 1, #self.playbackSpeeds)
-    playbackSpeed = self.playbackSpeeds[self.playbackSpeedIndex]
   elseif inputSource:isPressedOrRepeating(UIKeyPress.REPLAY_SLOWER) then
     self.playbackSpeedIndex = util.bound(1, self.playbackSpeedIndex - 1, #self.playbackSpeeds)
-    playbackSpeed = self.playbackSpeeds[self.playbackSpeedIndex]
   elseif inputSource:isPressed(UIKeyPress.BACK) then
     if self.match.isPaused then
       self:playCancelSfx()
@@ -103,7 +107,10 @@ function ReplayGame:runGame()
     end
   elseif inputSource:isPressed(UIKeyPress.PAUSE) then
     self:togglePause()
+  else
+    return false
   end
+  return true
 end
 
 -- maybe we can rewind from death this way

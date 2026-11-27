@@ -1,7 +1,8 @@
 local ModManagement = require("client.src.scenes.ModManagement")
 local consts = require("common.engine.consts")
 local GridCursor = require("client.src.ui.GridCursor")
-local UIKeyPress = require("client.src.input.UIKeyPress")
+local InputSource = require("client.src.input.InputSource")
+local input = require("client.src.inputManager")
 
 local function testOneModUsesTheSingularText()
   local key = ModManagement.getModCountLocalizationKey(1)
@@ -63,17 +64,19 @@ local function testOpenTabReplacesTheMenuWithACenteredTab()
   assert(loc(scene.titleLabel.text) == "Mod Management", "the title is back once the tab closes")
 end
 
--- Returns an input source where only the given presses are pressed, for driving the scene without a keyboard
----@param ... UIKeyPress
-local function fakeInputSource(...)
-  local pressed = {}
-  for _, press in ipairs({...}) do
-    pressed[press] = true
-  end
-  local function isPressed(_, press)
-    return pressed[press] == true
-  end
-  return {isPressed = isPressed, isPressedOrRepeating = isPressed}
+-- Dispatches one frame to the scene in which a key of every device is down
+---@param scene table
+---@param keyName string
+local function pressKey(scene, keyName)
+  input.everyDevice.isDown[keyName] = 1
+  scene:dispatchPresses(1 / 60)
+  input.everyDevice.isDown[keyName] = nil
+end
+
+---@param scene table
+---@return boolean
+local function backButtonHasTheFocus(scene)
+  return scene.backButton:hasFocus(InputSource.anyPlayer)
 end
 
 -- Returns a scene with the Characters tab open and the cursor on its last row
@@ -113,7 +116,7 @@ local function testDownFromTheLastRowFocusesTheBackButton()
 
   scene.cursor:move(GridCursor.directions.down)
 
-  assert(scene.receiveMode == "Back", "down from the last row moves to the back button, receiving " .. scene.receiveMode)
+  assert(backButtonHasTheFocus(scene), "down from the last row moves to the back button")
   assert(not scene.cursor.isVisible, "the row cursor is hidden while the back button has the focus")
 end
 
@@ -126,7 +129,7 @@ local function testDownFromTheLowestButtonOfEveryColumnFocusesTheBackButton()
   for x = 1, grid.gridWidth do
     local lowestY
     for y = 1, grid.gridHeight do
-      if grid:getElementAt(y, x).onSelect then
+      if grid:getElementAt(y, x):isSelectable() then
         lowestY = y
       end
     end
@@ -137,7 +140,7 @@ local function testDownFromTheLowestButtonOfEveryColumnFocusesTheBackButton()
 
       scene.cursor:move(GridCursor.directions.down)
 
-      assert(scene.receiveMode == "Back", "down from row " .. lowestY .. " of column " .. x .. " stayed on the rows, at row "
+      assert(backButtonHasTheFocus(scene), "down from row " .. lowestY .. " of column " .. x .. " stayed on the rows, at row "
         .. scene.cursor.selectedGridPos.y)
       checkedLowerThanLastRow = checkedLowerThanLastRow or lowestY < grid.gridHeight
     end
@@ -149,7 +152,7 @@ local function testConfirmingTheFocusedBackButtonReturnsToTheMenu()
   local scene = sceneOnLastRow()
   scene.cursor:move(GridCursor.directions.down)
 
-  scene:receiveBackButtonInputs(fakeInputSource(UIKeyPress.SELECT))
+  pressKey(scene, "Swap1")
 
   assert(scene.tab == nil and scene.menu.isVisible, "confirming back returns to the menu")
 end
@@ -159,9 +162,10 @@ local function testUpFromTheBackButtonReturnsToTheLastRow()
   local lastRow = scene.cursor.target.gridHeight
   scene.cursor:move(GridCursor.directions.down)
 
-  scene:receiveBackButtonInputs(fakeInputSource(UIKeyPress.UP))
+  pressKey(scene, "Up")
 
-  assert(scene.receiveMode == "Grid" and scene.cursor.isVisible, "up gives the focus back to the rows")
+  assert(scene.uiRoot.focusedChild[InputSource.anyPlayer] == scene.cursor and scene.cursor.isVisible,
+    "up gives the focus back to the rows")
   assert(scene.cursor.selectedGridPos.y == lastRow, "the cursor is back on the last row")
 end
 

@@ -220,7 +220,7 @@ function GameBase:createPauseMenu()
     ui.MenuItem.createButtonMenuItem("pause_resume", nil, true, function()
       self:playValidationSfx()
       self.pauseMenu:setVisibility(false)
-      self.uiRoot:unfocusChild(InputSource.anyPlayer)
+      self.pauseMenu:resignFocus(InputSource.anyPlayer)
       self.match:togglePause()
       if self.stageTrack and self.pauseState.musicWasPlaying then
         SoundController:playMusic(self.stageTrack)
@@ -277,23 +277,60 @@ function GameBase:showLeaveWarning()
   self.pauseMenu:setSelectedIndex(2)
 end
 
-function GameBase:handlePause()
-  if not self.match.isPaused then
-    if self.match.supportsPause and (InputSource.anyPlayer:isPressed(UIKeyPress.PAUSE) or (not GAME.focused and not self.match.isPaused)) then
-      self.match:togglePause()
-      self.pauseMenu:setVisibility(true)
+-- Pauses the match and shows the pause menu, which the any-player source is then on
+function GameBase:pause()
+  self.match:togglePause()
+  self.pauseMenu:setVisibility(true)
+  self.uiRoot:focusChild(self.pauseMenu, InputSource.anyPlayer)
 
-      if self.stageTrack then
-        self.pauseState.musicWasPlaying = self.stageTrack:isPlaying()
-        SoundController:pauseMusic()
-      end
-      self:playValidationSfx()
-    end
-  else
-    if not self.pauseMenu:hasFocus(InputSource.anyPlayer) and not InputSource.anyPlayer:isPressed(UIKeyPress.PAUSE) then
-      self.uiRoot:focusChild(self.pauseMenu, InputSource.anyPlayer)
-    end
+  if self.stageTrack then
+    self.pauseState.musicWasPlaying = self.stageTrack:isPlaying()
+    SoundController:pauseMusic()
   end
+  self:playValidationSfx()
+end
+
+-- Pauses a match that can pause when the game's window is no longer the focused one
+function GameBase:pauseIfWindowLostFocus()
+  if not self.match.isPaused and self.match.supportsPause and not GAME.focused then
+    self:pause()
+  end
+end
+
+-- While the match runs, start pauses it, and a back leaves a match that has no local player
+---@param inputSource InputSource
+---@param dt number
+---@return boolean
+function GameBase:handlePress(inputSource, dt)
+  if self.match.ended then
+    return false
+  end
+  if not self.match:hasLocalPlayer() and inputSource:isPressed(UIKeyPress.BACK) then
+    self:leaveWatchedMatch()
+    return true
+  end
+  if not self.match.isPaused and self.match.supportsPause and inputSource:isPressed(UIKeyPress.PAUSE) then
+    self:pause()
+    return true
+  end
+  return false
+end
+
+-- Aborts the match the scene only watches and goes back to the lobby
+function GameBase:leaveWatchedMatch()
+  self.hasLeftWatchedMatch = true
+  self:playCancelSfx()
+  local room = GAME.netClient:isConnected() and GAME.battleRoom
+  if room then
+    -- the room is closing rather than going back to character select, so its matchEnded callback must not
+    -- let go of the match before shutdown deinits it
+    self.match:disconnectSignal("matchEnded", room)
+  end
+  self.match:abort()
+  if room then
+    room:shutdown()
+  end
+  GAME.navigationStack:popToName("Lobby")
 end
 
 function GameBase:setupGameOver()
@@ -384,7 +421,7 @@ function GameBase:startNextScene()
 end
 
 function GameBase:runGame(dt)
-  self:handlePause()
+  self:pauseIfWindowLostFocus()
 
   if self.frameInfo.startTime == nil then
     self.frameInfo.startTime = love.timer.getTime()
@@ -459,30 +496,15 @@ function GameBase:updateAnimations(dt)
 end
 
 function GameBase:update(dt)
+  if self.hasLeftWatchedMatch then
+    return
+  end
   if self.match.ended then
     self:runGameOver()
   else
-    if not self.match:hasLocalPlayer() then
-      if InputSource.anyPlayer:isPressed(UIKeyPress.BACK) then
-        self:playCancelSfx()
-        local room = GAME.netClient:isConnected() and GAME.battleRoom
-        if room then
-          -- the room is closing rather than going back to character select, so its matchEnded callback must not
-          -- let go of the match before shutdown deinits it
-          self.match:disconnectSignal("matchEnded", room)
-        end
-        self.match:abort()
-        if room then
-          room:shutdown()
-        end
-        GAME.navigationStack:popToName("Lobby")
-        return
-      end
-    end
     self:runGame(dt)
   end
-  
-  self.uiRoot:receiveInputs(InputSource.anyPlayer, dt)
+
   self.uiRoot:update(dt)
 end
 

@@ -160,12 +160,6 @@ function NotificationCenter:removeFinished()
   end
 end
 
--- Never hands a notification input, so showing one never takes it from the scene
----@param inputSource InputSource
----@param dt number seconds since the last update
-function NotificationCenter:receiveInputs(inputSource, dt)
-end
-
 -- Leaves the notifications out of the next frame, so a screenshot taken at its end doesn't show them
 function NotificationCenter:skipNextDraw()
   self.skippingNextDraw = true

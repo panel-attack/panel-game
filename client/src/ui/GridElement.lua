@@ -25,6 +25,12 @@ local GridElement = class(function(gridElement, options)
   gridElement.TYPE = "GridElement"
 end, UiElement)
 
+---@return boolean # if a cursor can stop on the cell: its content can be activated or has selectors to focus
+function GridElement:isSelectable()
+  local content = self.content
+  return content ~= nil and (content.activate ~= nil or content.selectors ~= nil)
+end
+
 function GridElement:drawSelf()
   if self.drawBorders then
     GraphicsUtil.drawRectangle("line", 0, 0, self.layoutRect.width, self.layoutRect.height)

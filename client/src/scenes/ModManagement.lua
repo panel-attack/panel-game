@@ -82,10 +82,8 @@ local TABS = {
 ---@field tab ModManagementTab? the tab on display
 ---@field collapsedKeys table<ModManagementTab, table<string, boolean>> keys of the collapsed folders per tab
 ---@field backButton TextButton closes the open tab, below its list
----@field receiveMode "Menu" | "Grid" | "Back" what takes the inputs: the menu, the rows or the back button
 local ModManagement = class(function(self, options)
   self.keepMusic = true
-  self.receiveMode = "Menu"
   self.collapsedKeys = {}
   for _, tab in ipairs(TABS) do
     self.collapsedKeys[tab] = {}
@@ -126,6 +124,18 @@ function ModManagement:load()
   self.backButton.onClick = function()
     self:pressBackButton()
   end
+  self.backButton.back = self.backButton.onClick
+  -- up and down from the back button return to the last and the first row
+  self.backButton.handlePress = function(backButton, inputSource)
+    if inputSource:isPressedOrRepeating(UIKeyPress.UP) then
+      self:focusRows(self.cursor.target.gridHeight)
+    elseif inputSource:isPressedOrRepeating(UIKeyPress.DOWN) then
+      self:focusRows(1)
+    else
+      return false
+    end
+    return true
+  end
   self.backButtonColor = self.backButton.backgroundColor
   self.panel:addChild(self.backButton)
 
@@ -136,7 +146,7 @@ function ModManagement:load()
   self.cursor.onMove = function(cursor)
     self.scrollContainer:scrollAreaIntoView(0, UNIT_SIZE * (cursor.selectedGridPos.y - 1), 0, UNIT_SIZE)
   end
-  self.cursor.escapeCallback = function(cursor)
+  self.cursor.back = function(cursor)
     self:pressBackButton()
   end
   -- down from the lowest button of a column goes to the back button below the list instead of wrapping to the first row
@@ -175,6 +185,7 @@ function ModManagement:load()
   })
 
   self.uiRoot:addChild(self.menu)
+  self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
 end
 
 ---@return table grid with the column names
@@ -206,7 +217,7 @@ function ModManagement:openTab(tab)
   self.scrollContainer:setScroll(0, 0)
   self:rebuildRows(nil, STATUS_X.shown)
   self.uiRoot:addChild(self.panel)
-  self.receiveMode = "Grid"
+  self.uiRoot:focusChild(self.cursor, InputSource.anyPlayer)
 end
 
 -- Hides the tab and gives the screen and the inputs back to the menu
@@ -218,7 +229,7 @@ function ModManagement:closeTab()
   self.tab = nil
   self.titleLabel:setText("mod_manage_title")
   self.menu:setVisibility(true)
-  self.receiveMode = "Menu"
+  self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
 end
 
 -- Plays the cancel sound, closes the tab and returns to the menu
@@ -229,7 +240,7 @@ end
 
 -- Moves the focus from the rows to the back button below them
 function ModManagement:focusBackButton()
-  self.receiveMode = "Back"
+  self.uiRoot:focusChild(self.backButton, InputSource.anyPlayer)
   self.cursor:setVisibility(false)
   self.backButton.backgroundColor = PICKED_COLOR
 end
@@ -237,24 +248,11 @@ end
 -- Gives the focus back to the rows, putting the cursor on the row at y
 ---@param y integer
 function ModManagement:focusRows(y)
-  self.receiveMode = "Grid"
+  self.uiRoot:focusChild(self.cursor, InputSource.anyPlayer)
   self.cursor:setVisibility(true)
   self.backButton.backgroundColor = self.backButtonColor
   local grid = self.cursor.target
   self.cursor:updatePosition(ModManagement.findNearestSelectableColumn(grid, y, self.cursor.selectedGridPos.x), y)
-end
-
--- Takes the menu inputs while the back button has the focus: confirm or back closes the tab, up and down return to
--- the last and the first row
----@param inputSource InputSource
-function ModManagement:receiveBackButtonInputs(inputSource)
-  if inputSource:isPressed(UIKeyPress.SELECT) or inputSource:isPressed(UIKeyPress.BACK) then
-    self:pressBackButton()
-  elseif inputSource:isPressedOrRepeating(UIKeyPress.UP) then
-    self:focusRows(self.cursor.target.gridHeight)
-  elseif inputSource:isPressedOrRepeating(UIKeyPress.DOWN) then
-    self:focusRows(1)
-  end
 end
 
 -- Rebuilds the rows of the tab on display, putting the cursor on the row of the node or the first row
@@ -286,7 +284,7 @@ function ModManagement.hasSelectableBelow(cursor)
   local grid = cursor.target
   local x = cursor.selectedGridPos.x
   for y = cursor.selectedGridPos.y + 1, grid.gridHeight do
-    if grid:getElementAt(y, x).onSelect then
+    if grid:getElementAt(y, x):isSelectable() then
       return true
     end
   end
@@ -301,7 +299,7 @@ end
 function ModManagement.findNearestSelectableColumn(grid, y, x)
   for distance = 0, grid.gridWidth do
     for _, column in ipairs({x + distance, x - distance}) do
-      if column >= 1 and column <= grid.gridWidth and grid:getElementAt(y, column).onSelect then
+      if column >= 1 and column <= grid.gridWidth and grid:getElementAt(y, column):isSelectable() then
         return column
       end
     end
@@ -355,7 +353,6 @@ function ModManagement:createExpandButton(node)
     self:rebuildRows(node, self.cursor.selectedGridPos.x)
   end
   button.onClick = toggle
-  button.onSelect = toggle
   return button
 end
 
@@ -429,7 +426,6 @@ end
 local function createTextButton(text, onPress)
   local button = ui.TextButton({label = ui.Label({text = text}), layoutRules = FILL_CELL})
   button.onClick = onPress
-  button.onSelect = onPress
   return button
 end
 
@@ -470,7 +466,6 @@ function ModManagement:addOrderButtons(grid, row, y)
       self:onMoveButtonPressed(node, offset)
     end
     button.onClick = move
-    button.onSelect = move
     grid:createElementAt(x, y, 1, 1, direction, button)
   end
   if row.position > 1 then
@@ -539,13 +534,6 @@ end
 
 function ModManagement:update(dt)
   themes[config.theme].images.bg_main:play(self.animator)
-  if self.receiveMode == "Menu" then
-    self.menu:receiveInputs(InputSource.anyPlayer, dt)
-  elseif self.receiveMode == "Back" then
-    self:receiveBackButtonInputs(InputSource.anyPlayer)
-  else
-    self.cursor:receiveInputs(InputSource.anyPlayer, dt)
-  end
 end
 
 return ModManagement

@@ -2,18 +2,16 @@ local PATH = (...):gsub('%.[^%.]+$', '')
 local UIElement = require(PATH .. ".UIElement")
 local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
-local input = require("client.src.inputManager")
-local UIKeyPress = require("client.src.input.UIKeyPress")
 
 ---@class ButtonOptions : UiElementOptions
 ---@field backgroundColor number[]?
 ---@field outlineColor number[]?
----@field onClick fun(button: Button?, input: table?, timeHeld: number?)?
+---@field onClick fun(button: Button?, inputSource: InputSource?, timeHeld: number?)?
 
 ---@class Button : UiElement
 ---@field backgroundColor number[]
 ---@field outlineColor number []
----@field onClick fun(button: Button?, input: table?, timeHeld: number?)
+---@field onClick fun(button: Button?, inputSource: InputSource?, timeHeld: number?) what activating the button does
 local Button = class(
   function(self, options)
     self.backgroundColor = options.backgroundColor or {.3, .3, .3, .7}
@@ -33,20 +31,11 @@ function Button:onClick()
   self:playValidationSfx()
 end
 
-function Button:onRelease(x, y, timeHeld)
-  if self:inBounds(x, y) then
-    -- first argument non-self of onClick is the input source to accomodate inputs via controllers from different players
-    self:onClick(input.mouse, timeHeld)
-  end
-end
-
-function Button:receiveInputsSelf(inputSource, dt)
-  if inputSource:isPressed(UIKeyPress.SELECT) then
-    self:onClick(inputSource)
-    -- this is a really stupid way to make sure you can activate back buttons with escape
-  elseif inputSource:isPressed(UIKeyPress.BACK) then
-    self:onClick(inputSource)
-  end
+---A select, a click or a tap clicks the button
+---@param inputSource InputSource whose select it was; the any-player source for a click or a tap
+---@param secondsHeld number? how long the click or tap was held
+function Button:activate(inputSource, secondsHeld)
+  self:onClick(inputSource, secondsHeld)
 end
 
 function Button:drawBackground()

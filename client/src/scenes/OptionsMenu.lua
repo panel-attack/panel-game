@@ -79,6 +79,7 @@ end
 function OptionsMenu:switchToScreen(screenName)
   self.menus[self.activeMenuName]:detach()
   self.uiRoot:addChild(self.menus[screenName])
+  self.uiRoot:focusChild(self.menus[screenName], InputSource.anyPlayer)
   self.activeMenuName = screenName
 end
 
@@ -142,7 +143,7 @@ function OptionsMenu:loadInfoScreen(text)
     label = label,
     layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}, padding = {left = 6, top = 6}}
   })
-  infoScreen.onBackCallback = function()
+  infoScreen.back = function()
     self:playCancelSfx()
     self.backgroundImage = themes[config.theme].images.bg_main
     self:switchToScreen("aboutMenu")
@@ -591,11 +592,11 @@ function OptionsMenu:load()
 
   self.backgroundImage = themes[config.theme].images.bg_main
   self.uiRoot:addChild(self.menus.baseMenu)
+  self.uiRoot:focusChild(self.menus.baseMenu, InputSource.anyPlayer)
 end
 
 function OptionsMenu:updateSelf(dt)
   self.backgroundImage:play(self.animator)
-  self.menus[self.activeMenuName]:receiveInputs(InputSource.anyPlayer, dt)
 end
 
 function OptionsMenu:drawSelf()

@@ -1,6 +1,8 @@
 local InputSource = require("client.src.input.InputSource")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local Player = require("client.src.Player")
+local Scene = require("client.src.scenes.Scene")
+local UIElement = require("client.src.ui.UIElement")
 local inputManager = require("client.src.inputManager")
 local consts = require("common.engine.consts")
 local logger = require("common.lib.logger")
@@ -194,6 +196,28 @@ local function testLongestHeldKeysSecondsCountsHoldsStartedWithinTheSeconds()
   logger.trace("passed test testLongestHeldKeysSecondsCountsHoldsStartedWithinTheSeconds")
 end
 
+-- changing the input device in character select releases every player's device from one player's press
+local function testASceneSkipsASourceWhoseDeviceAnEarlierPressReleased()
+  local first, second = createPlayerWithDevice(), createPlayerWithDevice()
+  local scene = Scene({})
+  scene.getInputSources = function()
+    return {first.inputSource, second.inputSource}
+  end
+  local element = UIElement({})
+  element.handlePress = function()
+    second.inputConfiguration = nil
+    return true
+  end
+  scene.uiRoot:focusChild(element, first.inputSource)
+  assert(second.inputSource:shouldDispatchInputs(), "a player with a claimed device should have one to read")
+
+  scene:dispatchPresses(1 / 60)
+
+  assert(not second.inputSource:shouldDispatchInputs(), "a player without a claimed device should have none to read")
+  assert(InputSource.anyPlayer:shouldDispatchInputs(), "the any-player source always has devices to read")
+end
+
+testASceneSkipsASourceWhoseDeviceAnEarlierPressReleased()
 testPlayerSourceReadsClaimedDevice()
 testPlayerSourceKeepsIdentityAcrossDeviceSwap()
 testPlayerSourceWithoutDeviceAsserts()

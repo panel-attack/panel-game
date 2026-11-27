@@ -7,6 +7,7 @@ local tableUtils = require("common.lib.tableUtils")
 local SoundController = require("client.src.music.SoundController")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local Animator = require("client.src.graphics.Animator")
+local InputSource = require("client.src.input.InputSource")
 
 ---@alias sceneMusic ("none" | "main" | "title_screen" | "select_screen")
 
@@ -31,6 +32,11 @@ local Scene = class(
       layoutRules = {sizing = Layout.fixedSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT), floating = Layout.floatAt("leftTop")},
       isVisible = false
     })
+    -- the root is the top of every focus chain of the scene, so the scene gets the presses none of its ui used
+    self.uiRoot.isFocusRoot = true
+    self.uiRoot.handlePress = function(uiRoot, inputSource, dt)
+      return self:handlePress(inputSource, dt)
+    end
     -- scenes may specify theme music to use that is played once they are switched to
     -- eligible labels:
     -- main
@@ -76,6 +82,35 @@ function Scene:updateAnimations(dt)
     self.sceneAnimation:play(self.animator)
   end
   self.animator:update(dt)
+end
+
+-- The input sources that navigate the scene: the any-player source unless the scene is navigated by its players
+local ANY_PLAYER = {InputSource.anyPlayer}
+
+---@return InputSource[]
+function Scene:getInputSources()
+  return ANY_PLAYER
+end
+
+-- Gives what each of the scene's input sources pressed this frame to what it has focused in the scene's ui.
+-- The navigation stack calls it once a frame while the scene is the active one, before the scene's update.
+---@param dt number seconds since the last frame
+function Scene:dispatchPresses(dt)
+  for _, inputSource in ipairs(self:getInputSources()) do
+    -- a press of an earlier source may have released this one's device
+    if inputSource:shouldDispatchInputs() then
+      self.uiRoot:dispatchPresses(inputSource, dt)
+    end
+  end
+end
+
+-- Uses a press nothing the input source has focused in the scene's ui used; scenes override it for the presses that are
+-- the scene's own
+---@param inputSource InputSource
+---@param dt number seconds since the last frame
+---@return boolean # true if the scene used a press
+function Scene:handlePress(inputSource, dt)
+  return false
 end
 
 -- abstract functions to be implemented per scene

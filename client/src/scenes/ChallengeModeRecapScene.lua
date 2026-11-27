@@ -3,7 +3,6 @@ local GraphicsUtil = require("client.src.graphics.graphics_util")
 local Scene = require("client.src.scenes.Scene")
 local class = require("common.lib.class")
 local input = require("client.src.inputManager")
-local InputSource = require("client.src.input.InputSource")
 local tableUtils = require("common.lib.tableUtils")
 local ChallengeModeTimeSplitsUIElement = require("client.src.graphics.ChallengeModeTimeSplitsUIElement")
 local Layout = require("client.src.ui.Layout")
@@ -36,12 +35,26 @@ ChallengeModeRecapScene.name = "ChallengeModeRecapScene"
 
 function ChallengeModeRecapScene:updateSelf(dt)
   self.backgroundImg:play(self.animator)
-  local displayTime = love.timer.getTime() - self.recapStartTime
+  if tableUtils.length(input.mouse.isDown) > 0 then
+    self:leaveIfShownLongEnough()
+  end
+end
 
-  -- if conditions are met, leave the scene
-  local keyPressed = InputSource.anyPlayer:isAnyPressed() or (tableUtils.length(input.mouse.isDown) > 0)
+-- Any key leaves the recap
+---@param inputSource InputSource
+---@param dt number
+---@return boolean
+function ChallengeModeRecapScene:handlePress(inputSource, dt)
+  if inputSource:isAnyPressed() then
+    self:leaveIfShownLongEnough()
+    return true
+  end
+  return false
+end
 
-  if displayTime >= self.minDisplayTime and keyPressed then
+-- Leaves the recap once it has been on display for its minimum time
+function ChallengeModeRecapScene:leaveIfShownLongEnough()
+  if love.timer.getTime() - self.recapStartTime >= self.minDisplayTime then
     self:playValidationSfx()
     -- a direction held from here would otherwise keep scrolling the main menu
     input:ignoreHeldKeysUntilReleased()

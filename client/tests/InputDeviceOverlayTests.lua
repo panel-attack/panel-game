@@ -1,5 +1,6 @@
 local InputDeviceOverlay = require("client.src.scenes.components.InputDeviceOverlay")
 local Player = require("client.src.Player")
+local UIElement = require("client.src.ui.UIElement")
 local consts = require("common.engine.consts")
 local input = require("client.src.inputManager")
 
@@ -29,6 +30,8 @@ local function withOneAssignedPlayer(test)
   player.playerNumber = 1
   player:restrictInputs(configurations[1])
   local overlay = InputDeviceOverlay({players = {player}})
+  -- the overlay takes the focus from the element it is on
+  UIElement({}):addChild(overlay)
 
   local ok, err = pcall(test, overlay, player)
 

@@ -54,17 +54,6 @@ function Grid:createElementAt(x, y, width, height, description, uiElement, noPad
     end
   end
 
-  if gridElement.content.onSelect or gridElement.content.isFocusable then
-    gridElement.onSelect = function(self, selector, inputSource)
-      if self.content.isFocusable then
-        self:playValidationSfx()
-        selector:focusChild(self.content, inputSource)
-      else
-        self.content:onSelect(selector)
-      end
-    end
-  end
-
   return gridElement
 end
 
@@ -128,7 +117,10 @@ function Grid:getElementAt(row, column)
       gridOriginY = row,
       gridWidth = 1,
       gridHeight = 1,
-      content = { TYPE = "GridPlaceholder"}
+      content = { TYPE = "GridPlaceholder"},
+      isSelectable = function()
+        return false
+      end,
     }
     placeholder.getScreenPos = function ()
       local cX, cY = self:getScreenPos()

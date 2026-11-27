@@ -76,12 +76,15 @@ function ButtonGroup:buttonClicked(button)
   self.selectedIndex = i
 end
 
-function ButtonGroup:receiveInputsSelf(inputSource, dt)
+function ButtonGroup:handlePress(inputSource, dt)
   if inputSource:isPressedOrRepeating(UIKeyPress.LEFT) then
     self:setActiveButton(self.selectedIndex - 1)
   elseif inputSource:isPressedOrRepeating(UIKeyPress.RIGHT) then
     self:setActiveButton(self.selectedIndex + 1)
+  else
+    return false
   end
+  return true
 end
 
 -- Marks the selected button and takes its value

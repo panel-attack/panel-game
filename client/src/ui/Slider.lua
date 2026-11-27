@@ -76,14 +76,15 @@ function Slider:onRelease(x, y)
   self:setValueFromPos(x, true)
 end
 
-function Slider:receiveInputsSelf(inputSource, dt)
+function Slider:handlePress(inputSource, dt)
   if inputSource:isPressedOrRepeating(UIKeyPress.LEFT) then
     self:setValue(self.value - self.tickAmount, true)
   elseif inputSource:isPressedOrRepeating(UIKeyPress.RIGHT) then
     self:setValue(self.value + self.tickAmount, true)
-  elseif self.isFocusable and (inputSource:isPressed(UIKeyPress.BACK) or inputSource:isPressed(UIKeyPress.SELECT)) then
-    self:yieldFocus(inputSource)
+  else
+    return false
   end
+  return true
 end
 
 ---@param value number

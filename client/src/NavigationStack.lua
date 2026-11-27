@@ -242,8 +242,10 @@ function NavigationStack:updateSelf(dt)
     if #self.scenes == 0 then
       error("There better be an active scene. We bricked.")
     end
-    self.scenes[#self.scenes]:updateAnimations(dt)
-    self.scenes[#self.scenes]:update(dt)
+    local scene = self.scenes[#self.scenes]
+    scene:updateAnimations(dt)
+    scene:dispatchPresses(dt)
+    scene:update(dt)
   end
 end
 

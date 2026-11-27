@@ -79,6 +79,7 @@ function ChallengeModeMenu:load(sceneParams)
     layoutRules = {floating = Layout.floatAt("centerCenter", -COLUMN_OFFSET)}
   })
   self.uiRoot:addChild(self.menu)
+  self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
   self:showDifficulty(self.difficultyStepper.value)
 end
 
@@ -126,7 +127,6 @@ end
 
 function ChallengeModeMenu:updateSelf(dt)
   self.backgroundImg:play(self.animator)
-  self.menu:receiveInputs(InputSource.anyPlayer, dt)
   self.uiRoot:update(dt)
 end
 

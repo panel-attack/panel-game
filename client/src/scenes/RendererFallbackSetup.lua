@@ -45,6 +45,7 @@ local RendererFallbackSetup = class(function(self, sceneParams)
   -- the menu takes its place in the stack rather than centering itself on the screen
   self.menu:setLayoutRule("floating", nil)
   contentStack:addElement(self.menu)
+  self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
 
   self.uiRoot:addChild(contentStack)
 end, Scene)
@@ -65,7 +66,6 @@ end
 
 function RendererFallbackSetup:update(dt)
   GAME.theme.images.bg_main:update(dt)
-  self.menu:receiveInputs(InputSource.anyPlayer, dt)
 end
 
 function RendererFallbackSetup:draw()

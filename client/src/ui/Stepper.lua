@@ -104,14 +104,15 @@ local Stepper = class(
 Stepper.setLabels = setLabels
 Stepper.setState = setState
 
-function Stepper:receiveInputsSelf(inputSource, dt)
+function Stepper:handlePress(inputSource, dt)
   if inputSource:isPressedOrRepeating(UIKeyPress.LEFT) then
     self:setState(self.selectedIndex - 1)
   elseif inputSource:isPressedOrRepeating(UIKeyPress.RIGHT) then
     self:setState(self.selectedIndex + 1)
-  elseif inputSource:isPressed(UIKeyPress.BACK) and self.isFocusable then
-    self:yieldFocus(inputSource)
+  else
+    return false
   end
+  return true
 end
 
 function Stepper:refreshLocalization()

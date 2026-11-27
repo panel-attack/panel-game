@@ -1,5 +1,4 @@
 local Scene = require("client.src.scenes.Scene")
-local InputSource = require("client.src.input.InputSource")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local fileUtils = require("client.src.FileUtils")
 local ReplayV3 = require("common.data.ReplayV3")
@@ -186,10 +185,13 @@ function ReplayBrowser:playReplay()
   return true
 end
 
-function ReplayBrowser:update()
-  local inputSource = InputSource.anyPlayer
+-- In the list, up and down move, select opens the entry, and a back goes up a folder, leaving from the top one.
+-- On a replay's info, select plays the replay and a back returns to the list.
+---@param inputSource InputSource
+---@param dt number
+---@return boolean
+function ReplayBrowser:handlePress(inputSource, dt)
   if state == "browser" then
-    -- back goes up a folder, and leaves from the top one
     if inputSource:isPressed(UIKeyPress.BACK) then
       self:playCancelSfx()
       if current_path == "/" then
@@ -197,28 +199,27 @@ function ReplayBrowser:update()
       else
         setPathToParentDir()
       end
-    end
-    if inputSource:isPressed(UIKeyPress.SELECT) then
+    elseif inputSource:isPressed(UIKeyPress.SELECT) then
       self:playValidationSfx()
       selectMenuItem(self)
-    end
-    if inputSource:isPressedOrRepeating(UIKeyPress.UP) then
+    elseif inputSource:isPressedOrRepeating(UIKeyPress.UP) then
       self:playMoveSfx()
       moveCursor(-1)
-    end
-    if inputSource:isPressedOrRepeating(UIKeyPress.DOWN) then
+    elseif inputSource:isPressedOrRepeating(UIKeyPress.DOWN) then
       self:playMoveSfx()
       moveCursor(1)
+    else
+      return false
     end
-  elseif state == "info" then
-    if inputSource:isPressed(UIKeyPress.BACK) then
-      self:playValidationSfx()
-      state = "browser"
-    end
-    if inputSource:isPressed(UIKeyPress.SELECT) then
-      self:playReplay()
-    end
+  elseif inputSource:isPressed(UIKeyPress.BACK) then
+    self:playValidationSfx()
+    state = "browser"
+  elseif inputSource:isPressed(UIKeyPress.SELECT) then
+    self:playReplay()
+  else
+    return false
   end
+  return true
 end
 
 function ReplayBrowser:draw()

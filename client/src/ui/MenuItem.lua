@@ -11,6 +11,7 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 ---@class MenuItem : UiElement
 ---@field TYPE string type identifier for this class
 ---@field textButton TextButton? optional reference to a text button if this item contains one
+---@field control UiElement? the item's part that its presses go to
 ---@field onSelectedFunction function? callback function to execute when the item is selected
 
 ---@class MenuItemOptions : UiElementOptions
@@ -70,6 +71,7 @@ function MenuItem.createMenuItem(label, item)
   if mobile then
     raiseToTouchHeight(label)
   end
+  menuItem.control = item or label
   menuItem:addChild(label)
   if item ~= nil then
     if mobile then
@@ -265,15 +267,16 @@ function MenuItem:drawSelf()
   end
 end
 
----Passes inputs to child elements that can receive them
+---@return UiElement? # the item's part that it focuses
+function MenuItem:getControl()
+  return self.control
+end
+
 ---@param inputSource InputSource
----@param dt number
-function MenuItem:receiveInputsSelf(inputSource, dt)
-  for _, child in ipairs(self.children) do
-    if child:handlesInputs() then
-      child:receiveInputs(inputSource, dt)
-      return
-    end
+function MenuItem:onFocus(inputSource)
+  local control = self:getControl()
+  if control then
+    self:focusChild(control, inputSource)
   end
 end
 

@@ -3,6 +3,7 @@ local NotificationCenter = require("client.src.ui.NotificationCenter")
 local Notification = require("client.src.ui.Notification")
 local consts = require("common.engine.consts")
 local Scene = require("client.src.scenes.Scene")
+local UIElement = require("client.src.ui.UIElement")
 local InputSource = require("client.src.input.InputSource")
 local touchHandler = require("client.src.ui.touchHandler")
 
@@ -370,16 +371,8 @@ testNotificationsNeverTakeTouches()
 
 local function testNotificationsNeverTakeInput()
   withGameNotification(function(center, notification)
-    local received = false
-    notification.receiveInputsSelf = function()
-      received = true
-    end
-    center:focusChild(notification, InputSource.anyPlayer)
-
-    center:receiveInputs(InputSource.anyPlayer, FRAME)
-    center:unfocusChild(InputSource.anyPlayer)
-
-    assert(not received, "a notification should never be handed input, even one focused for an input source")
+    assert(center.handlePress == UIElement.handlePress and not center.activate and not center.back, "the notification center should use no presses")
+    assert(not next(center.focusedFrom) and not next(notification.focusedFrom), "nothing should focus the notifications")
   end)
 end
 

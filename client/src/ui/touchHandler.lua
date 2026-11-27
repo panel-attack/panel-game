@@ -1,4 +1,5 @@
 local input = require("client.src.inputManager")
+local InputSource = require("client.src.input.InputSource")
 
 -- canvas pixels a touch moves before it becomes a drag for an element that doesn't take drags itself
 local DRAG_THRESHOLD = 8
@@ -7,6 +8,10 @@ local DRAG_THRESHOLD = 8
 -- It hit-tests the elements' layout rects in the game's ui tree, sends every event to the element under the touch and on
 -- up through its parents until one handles it, decides a scroll against a tap, scrolls the elements that clip, and sets
 -- the touched element's pressed state.
+-- A touch released inside the element it landed on activates that element, the same action a select on it runs. An
+-- element with an activate action has the touch to itself: its parents get none of the touch's events.
+-- A player whose input device is touch is who touches: a tap comes from their input source, and their grid cursor moves
+-- to what they touch. While no player's is, a tap comes from the any-player source.
 local touchHandler = {
   ---@type UiElement? the element the touch landed on
   touchedElement = nil,
@@ -54,7 +59,7 @@ end
 ---@param element UiElement
 ---@return boolean
 local function takesTouch(element)
-  local handler = element.onTouch or element.onDrag or element.onRelease or element.onHold or element.onScroll
+  local handler = element.activate or element.onTouch or element.onDrag or element.onRelease or element.onHold or element.onScroll
   return handler ~= nil or canScroll(element)
 end
 
@@ -152,15 +157,25 @@ local function elementAt(x, y)
   return hitTest(GAME.uiRoot, x, y)
 end
 
--- Returns the element or the closest of its parents that has the handler
+-- Returns the element or the closest of its parents that has the handler, looking no further up than an element with
+-- an activate action
 ---@param element UiElement?
 ---@param handler string
 ---@return UiElement?
 local function handlerOf(element, handler)
   while element and not element[handler] do
+    if element.activate then
+      return nil
+    end
     element = element.parent
   end
   return element
+end
+
+---@return InputSource # the source of the player whose input device is touch, or else the any-player source
+local function getTouchInputSource()
+  local player = input.getTouchInputConfiguration().player
+  return player and player.inputSource or InputSource.anyPlayer
 end
 
 -- Tells every parent of the element that keeps a selection among its children which of them the touch is in
@@ -262,8 +277,8 @@ function touchHandler:drag(x, y)
 end
 
 -- Ends the touch on the element dragging it, or else on the touched element or the closest of its parents that takes
--- releases; a touch that scrolled ends with the scroll and releases nothing, and neither does a touch on an element that
--- can no longer be touched
+-- releases, and activates the touched element if the touch ends inside it; a touch that scrolled ends with the scroll
+-- and releases and activates nothing, and neither does a touch on an element that can no longer be touched
 ---@param x number
 ---@param y number
 function touchHandler:release(x, y)
@@ -272,22 +287,30 @@ function touchHandler:release(x, y)
     return
   end
   local handler
+  local isTap = false
   if canStillBeTouched(touched) then
     if self.scrollingElement then
       scrollWithTouch(x, y)
     else
       handler = handlerOf(self.draggingElement or touched, "onRelease")
+      -- a touch a parent took over as a drag is no tap on the element it landed on
+      isTap = (not self.draggingElement or self.draggingElement == touched) and touched:inBounds(x, y)
     end
   end
+  local secondsHeld = self.holdTimer
   touched:setDrawState("pressed", false)
   self.touchedElement = nil
   self.draggingElement = nil
   self.scrollingElement = nil
-  if handler then
-    handler:onRelease(x, y, self.holdTimer)
-  end
   self.holdTimer = 0
   self.draggedThisFrame = false
+  if handler then
+    handler:onRelease(x, y, secondsHeld)
+  end
+  -- the release handler may have taken the element off the screen
+  if isTap and touched.activate and canStillBeTouched(touched) then
+    touched:activate(getTouchInputSource(), secondsHeld)
+  end
 end
 
 -- Gives a mouse wheel movement to the closest element that takes it or can scroll, from the one under the mouse up

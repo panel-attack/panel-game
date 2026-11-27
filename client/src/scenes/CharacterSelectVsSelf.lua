@@ -63,7 +63,7 @@ function CharacterSelectVsSelf:loadUserInterface()
     self.ui.recordBox:setLastResult(self.lastScore)
     self.ui.recordBox:setRecord(self.record)
   end
-  self.ui.levelSelection:addElement(levelSlider, player)
+  self.ui.levelSelection:addElement(levelSlider, player, levelSlider.levelSlider)
   self.ui.grid:createElementAt(6, 2, 3, 1, "levelSelection", self.ui.levelSelection)
 
   self.ui.readyButton = self:createReadyButton()
@@ -86,12 +86,6 @@ function CharacterSelectVsSelf:loadUserInterface()
   self.ui.grid:createElementAt(9, 6, 1, 1, "leaveButton", self.ui.leaveButton)
 
   self.ui.cursors[1] = self:createCursor(self.ui.grid, player)
-  self.ui.cursors[1].raise1Callback = function()
-    self.ui.characterGrid:turnPage(-1)
-  end
-  self.ui.cursors[1].raise2Callback = function()
-    self.ui.characterGrid:turnPage(1)
-  end
 end
 
 function CharacterSelectVsSelf:refresh()

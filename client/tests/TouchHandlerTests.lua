@@ -3,6 +3,10 @@ local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
 local NavigationStack = require("client.src.NavigationStack")
 local Scene = require("client.src.scenes.Scene")
+local InputSource = require("client.src.input.InputSource")
+local inputManager = require("client.src.inputManager")
+local Player = require("client.src.Player")
+local GraphicsUtil = require("client.src.graphics.graphics_util")
 local logger = require("common.lib.logger")
 
 -- Returns a size by size element, floating at x, y in its parent when given a place
@@ -243,6 +247,70 @@ local function testATouchSelectsTheChildInAParentThatSelects()
   logger.trace("passed test testATouchSelectsTheChildInAParentThatSelects")
 end
 
+-- Runs the test like withHolder, with a player whose input device is touch
+---@param test fun(holder: UiElement, player: Player)
+local function withTouchPlayer(test)
+  local player = Player("touch player", -1, true)
+  player.playerNumber = 1
+  player:restrictInputs(inputManager.getTouchInputConfiguration())
+  local ok, err = pcall(withHolder, function(holder)
+    test(holder, player)
+  end)
+  player:unrestrictInputs()
+  if not ok then
+    error(err, 0)
+  end
+end
+
+local function testATapIsFromThePlayerWhoseInputDeviceIsTouch()
+  withTouchPlayer(function(holder, player)
+    local activatedBy
+    local element = square(50, 0, 0)
+    element.activate = function(_, inputSource)
+      activatedBy = inputSource
+    end
+    holder:addChild(element)
+    layOut()
+    touchHandler:touch(110, 110)
+    touchHandler:release(110, 110)
+
+    assert(activatedBy == player.inputSource, "the tap should come from the touch player's source")
+  end)
+  logger.trace("passed test testATapIsFromThePlayerWhoseInputDeviceIsTouch")
+end
+
+local function testATouchPlayersGridCursorIsHidden()
+  withTouchPlayer(function(holder, player)
+    local grid = ui.Grid({unitSize = 50, gridWidth = 2, gridHeight = 1})
+    for x = 1, 2 do
+      local button = square(40)
+      button.activate = function() end
+      grid:createElementAt(x, 1, 1, 1, "button" .. x, button)
+    end
+    holder:addChild(grid)
+    local frameImages = {{getDimensions = function() return 8, 8 end}, {getDimensions = function() return 8, 8 end}}
+    local cursor = ui.GridCursor({grid = grid, player = player, frameImages = frameImages})
+    holder:focusChild(cursor, player.inputSource)
+    layOut()
+    touchHandler:touch(175, 125)
+    touchHandler:release(175, 125)
+
+    local draws = 0
+    local drawQuad = GraphicsUtil.drawQuad
+    GraphicsUtil.drawQuad = function() draws = draws + 1 end
+    local ok, err = pcall(function()
+      for _ = 1, 32 do
+        cursor:drawSelf()
+      end
+    end)
+    GraphicsUtil.drawQuad = drawQuad
+    assert(ok, err)
+    assert(draws == 0, "a touch player's cursor should not be drawn")
+    assert(cursor.selectedGridPos.x == 1, "a tap should not move the cursor")
+  end)
+  logger.trace("passed test testATouchPlayersGridCursorIsHidden")
+end
+
 local function testATouchOnAnElementHiddenSinceReleasesNothing()
   withHolder(function(holder)
     local calls = {}
@@ -311,7 +379,119 @@ local function testAClippingElementWithNothingToScrollTakesNoTouch()
   logger.trace("passed test testAClippingElementWithNothingToScrollTakesNoTouch")
 end
 
+-- Returns an element in the holder that records each time it is activated and by which input source
+local function activatingElement(parent, x, y, calls, name)
+  local element = square(50, x, y)
+  element.activate = function(_, inputSource)
+    calls[#calls + 1] = name .. " activate " .. (inputSource == InputSource.anyPlayer and "anyPlayer" or "other")
+  end
+  parent:addChild(element)
+  return element
+end
+
+local function testATouchReleasedInsideTheElementActivatesIt()
+  withHolder(function(holder)
+    local calls = {}
+    activatingElement(holder, 0, 0, calls, "button")
+    layOut()
+
+    touchHandler:touch(110, 110)
+    assertCalls(calls, {})
+    touchHandler:release(112, 112)
+
+    assertCalls(calls, {"button activate anyPlayer"})
+  end)
+end
+
+local function testATouchReleasedOutsideTheElementActivatesNothing()
+  withHolder(function(holder)
+    local calls = {}
+    activatingElement(holder, 0, 0, calls, "button")
+    layOut()
+
+    touchHandler:touch(110, 110)
+    touchHandler:release(110, 158)
+
+    assertCalls(calls, {})
+  end)
+end
+
+local function testTheHandlersOfTheParentsOfAnElementThatActivatesGetNoneOfItsTouch()
+  withHolder(function(holder)
+    local calls = {}
+    local parent = recordingElement(holder, 0, 0, {"onTouch", "onRelease"}, calls, "parent")
+    activatingElement(parent, 0, 0, calls, "button")
+    layOut()
+
+    touchHandler:touch(110, 110)
+    touchHandler:release(110, 110)
+
+    assertCalls(calls, {"button activate anyPlayer"})
+  end)
+end
+
+local function testAnElementThatDragsIsReleasedAndThenActivated()
+  withHolder(function(holder)
+    local calls = {}
+    local element = activatingElement(holder, 0, 0, calls, "slider")
+    element.onRelease = function()
+      calls[#calls + 1] = "slider onRelease"
+    end
+    layOut()
+
+    touchHandler:touch(110, 110)
+    touchHandler:release(110, 110)
+
+    assertCalls(calls, {"slider onRelease", "slider activate anyPlayer"})
+  end)
+end
+
+local function testAnElementItsReleaseHidNoLongerActivates()
+  withHolder(function(holder)
+    local calls = {}
+    local element = activatingElement(holder, 0, 0, calls, "button")
+    element.onRelease = function(self)
+      self:setVisibility(false)
+    end
+    layOut()
+
+    touchHandler:touch(110, 110)
+    touchHandler:release(110, 110)
+
+    assertCalls(calls, {})
+  end)
+end
+
+local function testATouchAParentDragsDoesNotActivateTheElementItLandedOn()
+  withHolder(function(holder)
+    local calls = {}
+    local parent = recordingElement(holder, 0, 0, {"onDrag", "onRelease"}, calls, "parent")
+    parent:setLayoutRule("sizing", Layout.fixedSize(200, 200))
+    local child = square(50, 0, 0)
+    child.onTouch = function() end
+    child.activate = function()
+      calls[#calls + 1] = "child activate"
+    end
+    parent:addChild(child)
+    layOut()
+
+    touchHandler:touch(110, 110)
+    touchHandler:drag(110, 140)
+    touchHandler:release(110, 140)
+
+    for _, call in ipairs(calls) do
+      assert(call ~= "child activate", "a touch dragged away by a parent should not activate the element it landed on")
+    end
+  end)
+end
+
 testATouchGoesToTheTopmostElementUnderIt()
+testATouchReleasedInsideTheElementActivatesIt()
+testATouchReleasedOutsideTheElementActivatesNothing()
+testTheHandlersOfTheParentsOfAnElementThatActivatesGetNoneOfItsTouch()
+testAnElementThatDragsIsReleasedAndThenActivated()
+testAnElementItsReleaseHidNoLongerActivates()
+testATouchAParentDragsDoesNotActivateTheElementItLandedOn()
 testAnElementOfTheSceneOnScreenIsHitThroughTheGamesTree()
 testAClippingElementWithNothingToScrollTakesNoTouch()
 testAChildOutsideAParentThatDoesNotClipIsHit()
@@ -324,5 +504,7 @@ testALongDragGoesToTheNearestParentThatDrags()
 testALongDragHandsTheTouchToTheParentThatDrags()
 testAnElementThatDragsGetsEveryDrag()
 testATouchSelectsTheChildInAParentThatSelects()
+testATapIsFromThePlayerWhoseInputDeviceIsTouch()
+testATouchPlayersGridCursorIsHidden()
 testATouchOnAnElementHiddenSinceReleasesNothing()
 testATouchOnAnElementUnderAParentDisabledSinceReleasesNothing()

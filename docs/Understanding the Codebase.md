@@ -292,11 +292,15 @@ Effectively there are two big new things in the new user interface that comes wi
 - everything is navigable with touch (shush replay browser)
 - everything is organized within a composite tree of `UIElement`
 
-### Touch
+### Input
 
-Touch is implemented via the pair of `ui/touchHandler.lua` and `ui/UIElement.lua`.  
-UiElements that should support touch are automatically considered touchable by implementing at least one of the functions `onTouch`, `onDrag`, `onHold` and `onRelease`.
-All scenes have an `uiRoot` that is traversed by the touch handler through `UIElement:getTouchedElement` which checks `GAME.uiRoot` first and then the active scene's uiRoot.  
+An element acts on input through three optional methods of `UIElement` and nothing else: `handlePress` for presses it reads itself (the directions, mostly), `activate` for what a select, a click or a tap on it does, and `back` for what a back does. The rules are in the class docs of `ui/UIElement.lua`.
+
+Keys reach the UI only as the presses of `client/src/input/UIKeyPress.lua`, each named for what it does, read through an `InputSource` (`client/src/input/InputSource.lua`): one per local player, plus `InputSource.anyPlayer` for the screens no single player owns. Focus is where presses go, and each source has its own. `parent:focusChild(child, inputSource)` gives it, `element:resignFocus(inputSource)` gives it back up one, and `element:hasFocus(inputSource)` is true only for the element that has it. Something always has focus: the scene's `uiRoot` when nothing else does. Once a frame `Scene:dispatchPresses` offers each source's presses to the element with its focus and on up through the elements that focused it until one uses them. A scene's own keys are its `handlePress`, which sits at the top of every chain.
+
+An element with a selection focuses what it has selected: a menu its item, an item its control, a grid cursor the content of its cell. It does so in `onFocus` when it gets the focus and again when the selection changes; `lostFocus` tells an element the focus left it. `focusChild` first takes the focus from everything below the element, and does nothing if the child is already the deepest focused element.
+
+Touches and the mouse go through `ui/touchHandler.lua`, which hit-tests the layout rects of `GAME.uiRoot` and the scene on screen. A touch released inside the element it landed on calls that element's `activate`, the same action a select runs. A player whose input device is touch is the source of their taps, and their grid cursor is not drawn. `onTouch`, `onDrag`, `onRelease` and `onHold` are only for elements a touch drags or holds.
 
 ### UIElement composite
 

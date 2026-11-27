@@ -18,8 +18,6 @@ local Leaderboard = class(function(self, options)
   self.visibleEntries = options.visibleEntries or 20
   self.firstVisibleIndex = nil
   self.lastVisibleIndex = nil
-
-  self:setFocusable(true)
 end,
 UiElement)
 
@@ -65,36 +63,42 @@ function Leaderboard:refreshView()
   self.label:setText(self.string)
 end
 
-function Leaderboard:receiveInputsSelf(inputSource, dt)
-  if self.data then
-    if inputSource:isPressedOrRepeating(UIKeyPress.UP, .25, 0.03) then
-      self:playMoveSfx()
-      self.firstVisibleIndex = util.bound(1, self.firstVisibleIndex - 1, #self.data)
-      self.lastVisibleIndex = util.bound(1, self.firstVisibleIndex + self.visibleEntries, #self.data)
-      self:refreshView()
-    elseif inputSource:isPressedOrRepeating(UIKeyPress.DOWN, .25, 0.03) then
-      self:playMoveSfx()
-      self.lastVisibleIndex = util.bound(1, self.lastVisibleIndex + 1, #self.data)
-      self.firstVisibleIndex = util.bound(1, self.lastVisibleIndex - self.visibleEntries, #self.data)
-      self:refreshView()
-    elseif inputSource:isPressedOrRepeating(UIKeyPress.SCROLL_PAGE_UP) then
-      self:playMoveSfx()
-      self.firstVisibleIndex = util.bound(1, self.firstVisibleIndex - self.visibleEntries, #self.data)
-      self.lastVisibleIndex = util.bound(1, self.firstVisibleIndex + self.visibleEntries, #self.data)
-      self:refreshView()
-    elseif inputSource:isPressedOrRepeating(UIKeyPress.SCROLL_PAGE_DOWN) then
-      self:playMoveSfx()
-      self.lastVisibleIndex = util.bound(1, self.lastVisibleIndex + self.visibleEntries, #self.data)
-      self.firstVisibleIndex = util.bound(1, self.lastVisibleIndex - self.visibleEntries, #self.data)
-      self:refreshView()
-    end
+---The directions scroll the leaderboard by a row or a page, and a select does what a back does
+---@param inputSource InputSource
+---@param dt number
+---@return boolean
+function Leaderboard:handlePress(inputSource, dt)
+  if inputSource:isPressed(UIKeyPress.SELECT) then
+    self:back(inputSource)
+    return true
   end
+  if not self.data then
+    return false
+  end
+  if inputSource:isPressedOrRepeating(UIKeyPress.UP, .25, 0.03) then
+    self.firstVisibleIndex = util.bound(1, self.firstVisibleIndex - 1, #self.data)
+    self.lastVisibleIndex = util.bound(1, self.firstVisibleIndex + self.visibleEntries, #self.data)
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.DOWN, .25, 0.03) then
+    self.lastVisibleIndex = util.bound(1, self.lastVisibleIndex + 1, #self.data)
+    self.firstVisibleIndex = util.bound(1, self.lastVisibleIndex - self.visibleEntries, #self.data)
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.SCROLL_PAGE_UP) then
+    self.firstVisibleIndex = util.bound(1, self.firstVisibleIndex - self.visibleEntries, #self.data)
+    self.lastVisibleIndex = util.bound(1, self.firstVisibleIndex + self.visibleEntries, #self.data)
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.SCROLL_PAGE_DOWN) then
+    self.lastVisibleIndex = util.bound(1, self.lastVisibleIndex + self.visibleEntries, #self.data)
+    self.firstVisibleIndex = util.bound(1, self.lastVisibleIndex - self.visibleEntries, #self.data)
+  else
+    return false
+  end
+  self:playMoveSfx()
+  self:refreshView()
+  return true
+end
 
-  if inputSource:isPressed(UIKeyPress.BACK) or inputSource:isPressed(UIKeyPress.SELECT) then
-    if self:hasFocus(inputSource) then
-      self:yieldFocus(inputSource)
-    end
-  end
+---Leaves the leaderboard
+---@param inputSource InputSource
+function Leaderboard:back(inputSource)
+  self:resignFocus(inputSource)
 end
 
 function Leaderboard:onTouch(x, y)

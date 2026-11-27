@@ -112,7 +112,7 @@ end
 
 local function confirmReplay(browser)
   input.everyDevice.isDown.Swap1 = 1
-  browser:update()
+  browser:dispatchPresses(1 / 60)
   input.everyDevice.isDown.Swap1 = nil
   local scene = finishTransition()
   assert(scene.name == "ReplayGame", "Confirm should start replay playback")
@@ -184,13 +184,13 @@ local function testDropIntoBrowserAndBackNavigation()
     assert(#GAME.navigationStack.scenes == 2)
   end
   input.everyDevice.isDown.Swap2 = 1
-  browser:update()
+  browser:dispatchPresses(1 / 60)
   input.everyDevice.isDown.Swap2 = nil
   browser:layOut()
   browser:draw()
   assertDisplayed(loc("rp_browser_header"))
   input.everyDevice.isDown.Swap2 = 1
-  browser:update()
+  browser:dispatchPresses(1 / 60)
   input.everyDevice.isDown.Swap2 = nil
   assert(finishTransition() == menu)
 end
@@ -396,10 +396,10 @@ local function testBrowserUsesSharedLoading()
     GAME.navigationStack:push(browser)
     finishTransition()
     input.everyDevice.isDown.Down = 1
-    browser:update()
+    browser:dispatchPresses(1 / 60)
     input.everyDevice.isDown.Down = nil
     input.everyDevice.isDown.Swap1 = 1
-    browser:update()
+    browser:dispatchPresses(1 / 60)
     input.everyDevice.isDown.Swap1 = nil
     browser:layOut()
     browser:draw()

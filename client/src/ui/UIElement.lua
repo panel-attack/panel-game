@@ -4,6 +4,7 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 local LayoutSolver = require("client.src.ui.LayoutSolver")
 local Layout = require("client.src.ui.Layout")
 local logger = require("common.lib.logger")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 -- the keys of Clay's element declaration, the only rules an element has
 local LAYOUT_RULE_KEYS = {
@@ -14,21 +15,21 @@ local LAYOUT_RULE_KEYS = {
 ---@class UiElement
 ---@field isVisible boolean the element's own switch for being drawn, updated and touched; it stays true while a parent is
 --- hidden, such as the root of a scene the navigation stack does not draw, so ask isOnScreen whether the element is shown
----@field isEnabled boolean if the element is currently eligible for touch interaction
+---@field isEnabled boolean if the element currently takes touches and presses
 ---@field parent UiElement the element's parent it is getting position relative to via its properties
 ---@field children UiElement[] the element's children that get positioned relative to it
 ---@field id integer unique identifier of the element
----@field onTouch function? touch callback for when the element is being touched
----@field onDrag function? touch callback for when the mouse touching the element is dragged across the screen
----@field onRelease function? touch callback for when the mouse touching the element is released
----@field onHold function? touch callback for when a touch is held on the element for a longer duration
+---@field onTouch function? called when a touch lands on the element, for an element a touch drags or holds
+---@field onDrag function? called while the touch on the element moves
+---@field onRelease function? called when the touch on the element ends, wherever it ends
+---@field onHold function? called each frame a touch stays on the element
 ---@field onScroll fun(self: UiElement, dx: number, dy: number)? takes the mouse wheel's movement over the element, in
 --- notches, in place of scrolling it
----@field isFocusable boolean true if selecting this element focuses it (see setFocusable)
----@field focusedChild table<InputSource, UiElement> per input source, the element this one has handed its inputs to
----@field focusCallbacks table<InputSource, function?> per input source, what to run when the focused child gives its focus back
----@field focusedBy table<InputSource, true> the input sources that currently have this element focused
----@field yielded table<InputSource, true> the input sources this element has given focus back for, until the focusing parent takes it
+---@field focusedChild table<InputSource, UiElement> per input source, the next element down its focus chain
+---@field focusedFrom table<InputSource, UiElement> per input source that has this element on its focus chain, the element that focused it
+---@field isFocusRoot boolean? true on a scene's root, where every focus chain starts and which so has the focus of a source that has focused nothing
+---@field activate (fun(self: UiElement, inputSource: InputSource, secondsHeld: number?))? what a select, a click or a tap on this element does; a click or a tap comes from the touch player's source, or else the any-player source, with how long it was held
+---@field back (fun(self: UiElement, inputSource: InputSource))? what a back does while this element is on the input source's focus chain
 ---@field layoutRect LayoutRect where the last layout placed the element, x and y measured from the parent, and the only size it has
 ---@field layoutState table the layout solver's working data
 ---@field layoutDirty boolean true from a change to the element or a child until its tree is next laid out
@@ -63,6 +64,17 @@ local NO_PADDING = {}
 -- drawn and touched inside its rect and never lay anything out.
 -- Drawing reads state and never changes it; an animation moves what is drawn rather than the layout, and starts once a
 -- layout has given it any size it depends on.
+--
+-- Input. An element acts on input in three ways and no others: handlePress for presses it reads itself, such as the
+-- directions, activate for what a select, a click or a tap on it does, and back for what a back does.
+-- Focus is where presses go. Every input source (see InputSource) has a focus of its own: an element gives it to another
+-- with focusChild, and the other gives it back with resignFocus. Something always has the focus, the scene's root when
+-- nothing else does. Once a frame the scene offers each source's presses to the element with its focus and on up through
+-- the elements that focused it until one uses them (dispatchPresses); an element never reads a press anywhere else.
+-- An element with a selection, such as a menu or a grid cursor, focuses what it has selected: in onFocus when it gets the
+-- focus, and again whenever the selection changes while it has it. lostFocus tells an element the focus left it.
+-- A touch released inside the element it landed on calls the same activate (see touchHandler). onTouch, onDrag,
+-- onRelease and onHold are only for a touch that drags or holds.
 ---@class UiElement
 ---@overload fun(options: UiElementOptions): UiElement
 local UIElement = class(
@@ -78,11 +90,8 @@ local UIElement = class(
     -- list of children elements
     self.children = options.children or {}
 
-    self.isFocusable = false
     self.focusedChild = {}
-    self.focusCallbacks = {}
-    self.focusedBy = {}
-    self.yielded = {}
+    self.focusedFrom = {}
 
     self.id = uniqueId
     uniqueId = uniqueId + 1
@@ -541,128 +550,119 @@ function UIElement:inBounds(x, y)
   return x > screenX and x < screenX + rect.width and y > screenY and y < screenY + rect.height
 end
 
----Passes one input source's presses for this frame to the element it focused, or else handles them itself
+---Uses what the input source pressed this frame, if this element has a use for it, on top of activate and back.
+---UiElements override this for the presses that are theirs: a menu its up and down, a slider its left and right.
 ---@param inputSource InputSource
----@param dt number
-function UIElement:receiveInputs(inputSource, dt)
-  if self.focusedChild[inputSource] then
-    self:receiveInputsChild(inputSource, dt)
-  else
-    self:receiveInputsSelf(inputSource, dt)
-  end
+---@param dt number seconds since the last frame
+---@return boolean # true if it used a press, which then goes no further up the focus chain
+function UIElement:handlePress(inputSource, dt)
+  return false
 end
 
--- UiElements can override this method to interpret inputs while no child is focused
--- implementation is optional
----@param inputSource InputSource
----@param dt number
-function UIElement:receiveInputsSelf(inputSource, dt)
-end
-
----Forwards the inputs to the element focused for this input source and takes back focus if it yielded
----@param inputSource InputSource
----@param dt number
-function UIElement:receiveInputsChild(inputSource, dt)
-  local child = self.focusedChild[inputSource]
-  child:receiveInputs(inputSource, dt)
-  if child.yielded[inputSource] then
-    self:unfocusChild(inputSource)
-  end
-end
-
----Sets whether selecting this element focuses it, so it receives the selecting input source's inputs until it yields,
----rather than only running its onSelect
----@param isFocusable boolean
-function UIElement:setFocusable(isFocusable)
-  self.isFocusable = isFocusable
-end
-
----@return boolean # if this element interprets inputs itself rather than ignoring them
-function UIElement:handlesInputs()
-  return self.receiveInputsSelf ~= UIElement.receiveInputsSelf
-end
-
----Hands this input source's inputs to child until it yields
----@param child UiElement
----@param inputSource InputSource
----@param onYield function? called once the child gives its focus back
-function UIElement:focusChild(child, inputSource, onYield)
-  local previous = self.focusedChild[inputSource]
-  if previous then
-    previous.focusedBy[inputSource] = nil
-    previous:setDrawState("focused", previous:hasFocus())
-    previous:onUnfocus(inputSource)
-  end
-  self.focusedChild[inputSource] = child
-  self.focusCallbacks[inputSource] = onYield
-  child.focusedBy[inputSource] = true
-  child:setDrawState("focused", true)
-  child.yielded[inputSource] = nil
-  child:onFocus(inputSource)
-end
-
----Hands this input source's inputs to child, and gives this element's own focus back once the child yields
----@param child UiElement
----@param inputSource InputSource
----@param onYield function? called once the child gives its focus back, before this element gives its own back
-function UIElement:forwardFocus(child, inputSource, onYield)
-  self:focusChild(child, inputSource, function()
-    -- a release from outside has already taken this element's focus, so there is nothing to give back
-    if self:hasFocus(inputSource) then
-      if onYield then
-        onYield()
-      end
-      self:yieldFocus(inputSource)
-    end
-  end)
-end
-
--- UiElements can override this method to react to gaining focus for an input source, such as passing it on with forwardFocus
+---Called when the element gets the input source's focus. Elements with a selection override it to focus what they
+---have selected.
 ---@param inputSource InputSource
 function UIElement:onFocus(inputSource)
 end
 
----Called when this element loses focus for an input source; releases whatever this element focused in turn
+---Called when the element loses the input source's focus
 ---@param inputSource InputSource
-function UIElement:onUnfocus(inputSource)
-  self:unfocusChild(inputSource)
+function UIElement:lostFocus(inputSource)
 end
 
----Takes focus back from the child focused for this input source, running its yield callback
+-- Offers the element what the input source pressed this frame: handlePress first, then a select to activate and a back
+-- to back
+---@param element UiElement
 ---@param inputSource InputSource
-function UIElement:unfocusChild(inputSource)
-  local child = self.focusedChild[inputSource]
-  if not child then
+---@param dt number
+---@return boolean # true if the element used a press
+local function offerPresses(element, inputSource, dt)
+  if element:handlePress(inputSource, dt) then
+    return true
+  end
+  if element.activate and inputSource:isPressed(UIKeyPress.SELECT) then
+    element:activate(inputSource)
+    return true
+  end
+  if element.back and inputSource:isPressed(UIKeyPress.BACK) then
+    element:back(inputSource)
+    return true
+  end
+  return false
+end
+
+---Gives what the input source pressed this frame to the element with its focus, at the end of the focus chain that
+---starts at this element, and from there back up the chain until one uses it. A disabled element ends the chain above it.
+---Scenes call this on their root once a frame for each of their input sources, and nothing else starts presses.
+---@param inputSource InputSource
+---@param dt number seconds since the last frame
+function UIElement:dispatchPresses(inputSource, dt)
+  if not self.isEnabled then
     return
   end
-  child.focusedBy[inputSource] = nil
-  child:setDrawState("focused", child:hasFocus())
-  child.yielded[inputSource] = nil
-  local onYield = self.focusCallbacks[inputSource]
-  self.focusedChild[inputSource] = nil
-  self.focusCallbacks[inputSource] = nil
-  child:onUnfocus(inputSource)
-  if onYield then
-    onYield()
+  local deepest = self
+  local child = deepest.focusedChild[inputSource]
+  while child and child.isEnabled do
+    deepest = child
+    child = deepest.focusedChild[inputSource]
+  end
+
+  local element = deepest
+  while element do
+    -- the element's focuser is read first, as using the press may resign its focus
+    local focuser = element ~= self and element.focusedFrom[inputSource] or nil
+    if offerPresses(element, inputSource, dt) then
+      return
+    end
+    element = focuser
   end
 end
 
----Gives focus back to whichever element focused this one for the input source, which takes it once this input pass returns to it.
----Only call this while receiving inputs; to release focus from outside an input pass, call unfocusChild on the parent.
+-- Takes the input source's focus from everything below the element, the deepest first
+---@param element UiElement
 ---@param inputSource InputSource
-function UIElement:yieldFocus(inputSource)
-  self.focusedBy[inputSource] = nil
-  self:setDrawState("focused", self:hasFocus())
-  self.yielded[inputSource] = true
+local function popFocusBelow(element, inputSource)
+  local popped = {}
+  local child = element.focusedChild[inputSource]
+  while child do
+    element.focusedChild[inputSource] = nil
+    child.focusedFrom[inputSource] = nil
+    popped[#popped + 1] = child
+    element, child = child, child.focusedChild[inputSource]
+  end
+  for i = #popped, 1, -1 do
+    popped[i]:lostFocus(inputSource)
+  end
 end
 
----@param inputSource InputSource? checks for any input source if omitted
----@return boolean
-function UIElement:hasFocus(inputSource)
-  if inputSource then
-    return self.focusedBy[inputSource] == true
+---Takes the input source's focus from everything below this element and gives it to child. Nothing happens if child is
+---already the deepest element with the focus.
+---@param child UiElement
+---@param inputSource InputSource
+function UIElement:focusChild(child, inputSource)
+  assert(child, "focusChild needs a child; resignFocus gives the focus back")
+  if self.focusedChild[inputSource] == child and not child.focusedChild[inputSource] then
+    return
   end
-  return next(self.focusedBy) ~= nil
+  popFocusBelow(self, inputSource)
+  self.focusedChild[inputSource] = child
+  child.focusedFrom[inputSource] = self
+  child:onFocus(inputSource)
+end
+
+---Gives the input source's focus back to the element that focused this one; nothing on an element nothing focused
+---@param inputSource InputSource
+function UIElement:resignFocus(inputSource)
+  local focuser = self.focusedFrom[inputSource]
+  if focuser then
+    popFocusBelow(focuser, inputSource)
+  end
+end
+
+---@param inputSource InputSource
+---@return boolean # true if the input source's presses go to this element first
+function UIElement:hasFocus(inputSource)
+  return self.focusedChild[inputSource] == nil and (self.focusedFrom[inputSource] ~= nil or self.isFocusRoot == true)
 end
 
 ---Returns a formatted tree of this element and all children with class name, TYPE, and root position

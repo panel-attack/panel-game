@@ -1,5 +1,4 @@
 local consts = require("common.engine.consts")
-local input = require("client.src.inputManager")
 local InputSource = require("client.src.input.InputSource")
 local class = require("common.lib.class")
 local logger = require("common.lib.logger")
@@ -85,6 +84,7 @@ function CharacterSelect:load()
 
   self.ui = {}
   self.ui.cursors = {}
+  self.inputSources = {}
   self.ui.characterIcons = {}
   self.ui.playerInfos = {}
   -- the grid each scene adds is centered on the canvas
@@ -244,7 +244,6 @@ function CharacterSelect:createReadyButton()
     player:setWantsReady(not player.settings.wantsReady)
     self:playValidationSfx()
   end
-  readyButton.onSelect = readyButton.onClick
 
   return readyButton
 end
@@ -261,7 +260,6 @@ function CharacterSelect:createLeaveButton()
         self:leave()
       end
   })
-  leaveButton.onSelect = leaveButton.onClick
 
   return leaveButton
 end
@@ -275,15 +273,6 @@ function CharacterSelect:createStageCarousel(player, width)
     layoutRules = {sizing = {horizontal = Layout.fixed(width), vertical = Layout.GROW}}
   })
   stageCarousel:loadCurrentStages()
-
-  -- stage carousel
-  stageCarousel.onSelectCallback = function()
-    -- Just update on every passenger change
-  end
-
-  stageCarousel.onBackCallback = function()
-    -- Just update on every passenger change
-  end
 
   stageCarousel.onPassengerUpdateCallback = function(carousel, selectedPassenger)
     player:setStage(selectedPassenger.id)
@@ -487,8 +476,6 @@ function CharacterSelect:getCharacterButtons()
 
     if characters[characterButton.characterId] and characters[characterButton.characterId]:canSuperSelect() then
       self.applySuperSelectInteraction(characterButton)
-    else
-      characterButton.onSelect = characterButton.onClick
     end
   end
 
@@ -541,31 +528,37 @@ function CharacterSelect.applySuperSelectInteraction(characterButton)
     self.updateSuperSelectShader(self.superSelectImage, timer)
   end
 
-  -- we need to override the standard onRelease to reset the shader
-  ---@diagnostic disable-next-line: duplicate-set-field
-  characterButton.onRelease = function(self, x, y, timeHeld)
+  -- the release of a touch resets the shader
+  characterButton.onRelease = function(self)
     self.updateSuperSelectShader(self.superSelectImage, 0)
-    if self:inBounds(x, y) then
-      self:onClick(input.mouse, timeHeld)
-    end
   end
 
   -- keyboard / controller interaction
-  -- by applying focusable we can turn it into an "on release" interaction rather than on press by taking control of input interpretation
-  characterButton:setFocusable(true)
-  characterButton.holdTime = 0
+  -- the button clicks when a select on it is released, with the time it was held, and takes every press until then.
+  -- Losing the focus drops the hold
+  local holdTimes = {} -- per input source holding a select on the button, for how many seconds
   ---@diagnostic disable-next-line: duplicate-set-field
-  characterButton.receiveInputsSelf = function(self, inputSource, dt)
-    if inputSource:isHeld(UIKeyPress.SELECT) then
-      -- measure the time the press is held for
-      self.holdTime = self.holdTime + dt
+  characterButton.handlePress = function(self, inputSource, dt)
+    local holdTime = holdTimes[inputSource]
+    if not holdTime then
+      if not inputSource:isPressed(UIKeyPress.SELECT) then
+        return false
+      end
+      holdTimes[inputSource] = 0
+    elseif inputSource:isHeld(UIKeyPress.SELECT) then
+      holdTimes[inputSource] = holdTime + dt
     else
-      self:yieldFocus(inputSource)
-      -- apply the actual click on release with the held time and reset it afterwards
-      self:onClick(inputSource, self.holdTime)
-      self.holdTime = 0
+      holdTimes[inputSource] = nil
+      self:onClick(inputSource, holdTime)
     end
-    self.updateSuperSelectShader(self.superSelectImage, self.holdTime)
+    self.updateSuperSelectShader(self.superSelectImage, holdTimes[inputSource] or 0)
+    return true
+  end
+
+  ---@diagnostic disable-next-line: duplicate-set-field
+  characterButton.lostFocus = function(self, inputSource)
+    holdTimes[inputSource] = nil
+    self.updateSuperSelectShader(self.superSelectImage, 0)
   end
 end
 
@@ -589,7 +582,8 @@ function CharacterSelect:createCharacterGrid(characterButtons, grid, width, heig
   })
 
   for i = 1, #characterButtons do
-    characterGrid:addElement(characterButtons[i])
+    local characterButton = characterButtons[i]
+    characterGrid:addElement(characterButton)
   end
 
   return characterGrid
@@ -641,7 +635,7 @@ function CharacterSelect:createCursor(grid, player)
 
   player:connectSignal("wantsReadyChanged", cursor, cursor.setRapidBlinking)
 
-  cursor.escapeCallback = function()
+  cursor.back = function()
     self:playCancelSfx()
     if cursor.selectedGridPos.x == 9 and cursor.selectedGridPos.y == 6 then
       self:leave()
@@ -656,6 +650,8 @@ function CharacterSelect:createCursor(grid, player)
 
   grid:addChild(cursor)
   self.uiRoot:focusChild(cursor, player.inputSource)
+  -- a page turn puts another character under the cursor
+  self.ui.characterGrid:connectSignal("pageTurned", cursor, cursor.focusCellContent)
 
   return cursor
 end
@@ -667,15 +663,6 @@ function CharacterSelect:createPanelCarousel(player, height)
   })
   panelCarousel:setColorCount(player.settings.levelData.colors)
   panelCarousel:loadPanels()
-
-  -- panel carousel
-  panelCarousel.onSelectCallback = function()
-    -- Just update on every passenger change
-  end
-
-  panelCarousel.onBackCallback = function()
-    -- Just update on every passenger change
-  end
 
   panelCarousel.onPassengerUpdateCallback = function(carousel, selectedPassenger)
     player:setPanels(selectedPassenger.id)
@@ -723,38 +710,27 @@ function CharacterSelect:createLevelSlider(player, imageWidth, height)
     end,
   })
 
-  levelSlider:setFocusable(true)
+  -- a focused level slider takes all four directions. The level shown is only the player's once a select takes it, and
+  -- a back shows the player's level again
   ---@diagnostic disable-next-line: duplicate-set-field
-  levelSlider.receiveInputsSelf = function(self, inputSource, dt)
+  levelSlider.handlePress = function(self, inputSource, dt)
     if inputSource:isPressedOrRepeating(UIKeyPress.LEFT) then
       self:setValue(self.value - 1)
-    end
-
-    if inputSource:isPressedOrRepeating(UIKeyPress.RIGHT) then
+    elseif inputSource:isPressedOrRepeating(UIKeyPress.RIGHT) then
       self:setValue(self.value + 1)
-    end
-
-    if inputSource:isPressed(UIKeyPress.BACK) then
-      if self.onBackCallback then
-        self:onBackCallback()
-      end
-      self:playCancelSfx()
-      self:yieldFocus(inputSource)
-    end
-
-    if inputSource:isPressed(UIKeyPress.SELECT) then
-      if self.onSelectCallback then
-        self:onSelectCallback()
-      end
+    elseif inputSource:isPressed(UIKeyPress.SELECT) then
+      player:setLevel(self.value)
+      player:setLevelData(LevelPresets.getModern(self.value))
       self:playValidationSfx()
-      self:yieldFocus(inputSource)
+      self:resignFocus(inputSource)
+    elseif inputSource:isPressed(UIKeyPress.BACK) then
+      self:setValue(player.settings.level)
+      self:playCancelSfx()
+      self:resignFocus(inputSource)
+    elseif not (inputSource:isPressedOrRepeating(UIKeyPress.UP) or inputSource:isPressedOrRepeating(UIKeyPress.DOWN)) then
+      return false
     end
-  end
-
-  -- level slider
-  levelSlider.onSelectCallback = function(self)
-    player:setLevel(self.value)
-    player:setLevelData(LevelPresets.getModern(self.value))
+    return true
   end
 
   ---@diagnostic disable-next-line: duplicate-set-field
@@ -765,17 +741,10 @@ function CharacterSelect:createLevelSlider(player, imageWidth, height)
     player:setLevelData(LevelPresets.getModern(self.value))
   end
 
-  levelSlider.onBackCallback = function(self)
-    self:setValue(player.settings.level)
-  end
-
   -- wrap in an extra element so we can offset properly as levelslider is fixed height + width
   local uiElement = ui.UiElement({layoutRules = sliderWrapperRules(height)})
   uiElement.levelSlider = levelSlider
   uiElement:addChild(levelSlider)
-  uiElement.onFocus = function(self, inputSource)
-    self:forwardFocus(self.levelSlider, inputSource)
-  end
 
   -- to update the UI if code gets changed from the backend (e.g. network messages)
   player:connectSignal("levelChanged", levelSlider, levelSlider.setValue)
@@ -811,8 +780,6 @@ function CharacterSelect:createRankedSelection(player, width)
     boolSelector:playValidationSfx()
     player:setWantsRanked(value)
   end
-
-  rankedSelector:setFocusable(true)
 
   player:connectSignal("wantsRankedChanged", rankedSelector, rankedSelector.setValue)
 
@@ -852,8 +819,6 @@ function CharacterSelect:createStyleSelection(player, width)
 
   -- onValueChange should get implemented by the caller
   -- as likely the UI needs to be altered to accomodate the style choice
-
-  styleSelector:setFocusable(true)
 
   player:connectSignal("styleChanged", styleSelector, onStyleChanged)
 
@@ -1029,7 +994,19 @@ function CharacterSelect:createSpeedSlider(player, height, min)
       slider:playMoveSfx()
     end,
   })
-  speedSlider:setFocusable(true)
+  -- a focused speed slider takes all four directions, and a select or a back resigns the focus
+  ---@diagnostic disable-next-line: duplicate-set-field
+  speedSlider.handlePress = function(self, inputSource, dt)
+    if inputSource:isPressed(UIKeyPress.SELECT) or inputSource:isPressed(UIKeyPress.BACK) then
+      self:playValidationSfx()
+      self:resignFocus(inputSource)
+      return true
+    end
+    if inputSource:isPressedOrRepeating(UIKeyPress.UP) or inputSource:isPressedOrRepeating(UIKeyPress.DOWN) then
+      return true
+    end
+    return ui.Slider.handlePress(self, inputSource, dt)
+  end
 
   player:connectSignal("startingSpeedChanged", speedSlider, speedSlider.setValue)
 
@@ -1037,11 +1014,6 @@ function CharacterSelect:createSpeedSlider(player, height, min)
   local uiElement = ui.UiElement({layoutRules = sliderWrapperRules(height)})
   uiElement.speedSlider = speedSlider
   uiElement:addChild(speedSlider)
-  uiElement.onFocus = function(self, inputSource)
-    self:forwardFocus(self.speedSlider, inputSource, function()
-      self:playValidationSfx()
-    end)
-  end
 
   return uiElement
 end
@@ -1060,14 +1032,6 @@ function CharacterSelect:createDifficultyCarousel(player, height, getPresetFunc)
     selectedId = player.settings.difficulty
   })
 
-  difficultyCarousel.onSelectCallback = function()
-    -- Just update on every passenger change
-  end
-
-  difficultyCarousel.onBackCallback = function()
-    -- Just update on every passenger change
-  end
-
   difficultyCarousel.onPassengerUpdateCallback = function(carousel, selectedPassenger)
     player:setDifficulty(selectedPassenger.id)
     if getPresetFunc then
@@ -1082,6 +1046,53 @@ function CharacterSelect:createDifficultyCarousel(player, height, getPresetFunc)
   return difficultyCarousel
 end
 
+-- The scene is navigated by each local player with a device of their own; the any-player source is for the input device
+-- overlay and for a spectator to leave
+---@return InputSource[]
+function CharacterSelect:getInputSources()
+  local inputSources = self.inputSources
+  for i = #inputSources, 1, -1 do
+    inputSources[i] = nil
+  end
+  inputSources[1] = InputSource.anyPlayer
+  if not self.inputDeviceOverlay:isActive() then
+    for _, cursor in ipairs(self.ui.cursors) do
+      local player = cursor.player
+      if player.isLocal and player.human and player.inputConfiguration and player.settings.inputMethod == "controller" then
+        inputSources[#inputSources + 1] = player.inputSource
+      end
+    end
+  end
+  return inputSources
+end
+
+-- The raise keys turn the character page, and a back from a spectator leaves the room. Only the any-player source does
+-- either, so a press turns one page however many players there are.
+---@param inputSource InputSource
+---@param dt number
+---@return boolean
+function CharacterSelect:handlePress(inputSource, dt)
+  if inputSource ~= InputSource.anyPlayer then
+    return false
+  end
+  if self.battleRoom and self.battleRoom.spectating and inputSource:isPressed(UIKeyPress.BACK) then
+    self:playCancelSfx()
+    self:leave()
+    return true
+  end
+  local characterGrid = self.ui.characterGrid
+  if characterGrid and not self.inputDeviceOverlay:isActive() then
+    if inputSource:isPressed(UIKeyPress.PREVIOUS_PAGE) then
+      characterGrid:turnPage(-1)
+      return true
+    elseif inputSource:isPressed(UIKeyPress.NEXT_PAGE) then
+      characterGrid:turnPage(1)
+      return true
+    end
+  end
+  return false
+end
+
 function CharacterSelect:updateSelf(dt)
   self.inputDeviceOverlay:openInputDeviceOverlayIfNeeded()
   -- a cursor only reads its player's own device, so a device no player has asks for the devices again
@@ -1091,19 +1102,6 @@ function CharacterSelect:updateSelf(dt)
     return
   end
 
-  for _, cursor in ipairs(self.ui.cursors) do
-    local player = cursor.player
-    -- an earlier cursor this frame can release every local device (change input device), so skip players left without one
-    if player.isLocal and player.human and player.inputConfiguration and player.settings.inputMethod == "controller" then
-      self.uiRoot:receiveInputs(player.inputSource, dt)
-    end
-  end
-  if self.battleRoom and self.battleRoom.spectating then
-    if InputSource.anyPlayer:isPressed(UIKeyPress.BACK) then
-      self:playCancelSfx()
-      self:leave()
-    end
-  end
   if self:customUpdate() then
     return
   end

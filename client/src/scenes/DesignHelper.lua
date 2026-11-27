@@ -2,7 +2,6 @@ local class = require("common.lib.class")
 local Scene = require("client.src.scenes.Scene")
 local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
-local InputSource = require("client.src.input.InputSource")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 
 local DesignHelper = class(function(self, sceneParams)
@@ -67,10 +66,16 @@ function DesignHelper:loadStages()
   self.stageCarousel:loadCurrentStages()
 end
 
-function DesignHelper:updateSelf()
-  if InputSource.anyPlayer:isPressed(UIKeyPress.BACK) then
+-- A back leaves
+---@param inputSource InputSource
+---@param dt number
+---@return boolean
+function DesignHelper:handlePress(inputSource, dt)
+  if inputSource:isPressed(UIKeyPress.BACK) then
     GAME.navigationStack:pop()
+    return true
   end
+  return false
 end
 
 return DesignHelper

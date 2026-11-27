@@ -2,7 +2,6 @@ local import = require("common.lib.import")
 local IconTextButton = import("./IconTextButton")
 local class = require("common.lib.class")
 local GameModes = require("common.data.GameModes")
-local UIKeyPress = require("client.src.input.UIKeyPress")
 
 ---@class LobbyChallengeButtonOptions : IconTextButtonOptions
 ---@field proposeImage love.Texture
@@ -63,12 +62,6 @@ function LobbyChallengeButton:onClick()
     end
     GAME.netClient:challengePlayerById(self.playerId, self.gameModeId)
     self:playValidationSfx()
-  end
-end
-
-function LobbyChallengeButton:receiveInputsSelf(inputSource, dt)
-  if inputSource:isPressed(UIKeyPress.SELECT) then
-    self:onClick()
   end
 end
 

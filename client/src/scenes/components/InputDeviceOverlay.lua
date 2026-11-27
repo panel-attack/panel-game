@@ -453,8 +453,6 @@ function InputDeviceOverlay:updateSelf(dt)
 
   self:updateTouchHold(dt)
 
-  self:receiveInputs(InputSource.anyPlayer, dt)
-
   -- Handle auto-close timer
   if self.autoCloseTimer > 0 and not self:isAnyButtonCurrentlyPressed() then
     self.autoCloseTimer = self.autoCloseTimer - dt
@@ -516,6 +514,9 @@ function InputDeviceOverlay:open()
   self.autoCloseTimer = 0
   self.active = true
   self:setVisibility(true)
+  -- the overlay has the any-player source until it closes, and what that source was on has it back then
+  self.focusedBeforeOpening = self.parent.focusedChild[InputSource.anyPlayer]
+  self.parent:focusChild(self, InputSource.anyPlayer)
 
   self:buildPlayerSlots()
 end
@@ -529,6 +530,12 @@ function InputDeviceOverlay:close()
   self:setVisibility(false)
   self:clearTouchTarget()
   self.autoCloseTimer = 0
+  if self.focusedBeforeOpening then
+    self.parent:focusChild(self.focusedBeforeOpening, InputSource.anyPlayer)
+    self.focusedBeforeOpening = nil
+  else
+    self:resignFocus(InputSource.anyPlayer)
+  end
 
   if self.onClose then
     self.onClose()
@@ -563,7 +570,11 @@ function InputDeviceOverlay:onRelease()
   end
 end
 
-function InputDeviceOverlay:receiveInputsSelf(inputSource, dt)
+---Holding back for the hold threshold cancels the overlay. While it is open no press goes past it.
+---@param inputSource InputSource
+---@param dt number
+---@return boolean
+function InputDeviceOverlay:handlePress(inputSource, dt)
   if inputSource:isPressed(UIKeyPress.BACK) then
     self.escapeHoldTime = self.escapeHoldTime + dt
   elseif inputSource:isHeld(UIKeyPress.BACK) and self.escapeHoldTime > 0 then
@@ -575,6 +586,7 @@ function InputDeviceOverlay:receiveInputsSelf(inputSource, dt)
   else
     self.escapeHoldTime = 0
   end
+  return true
 end
 
 return InputDeviceOverlay

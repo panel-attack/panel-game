@@ -266,7 +266,7 @@ function PuzzleGame:runGame(dt)
   end
   
   self:customRun()
-  self:handlePause()
+  self:pauseIfWindowLostFocus()
 end
 
 function PuzzleGame:customRun()

@@ -110,10 +110,8 @@ function KeyBindingMenuItem:drawSelf()
   end
 end
 
-function KeyBindingMenuItem:receiveInputsSelf(inputSource, dt)
-  if self.bindingButton then
-    self.bindingButton:receiveInputs(inputSource, dt)
-  end
+function KeyBindingMenuItem:getControl()
+  return self.bindingButton
 end
 
 return KeyBindingMenuItem

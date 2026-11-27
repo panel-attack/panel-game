@@ -3,7 +3,6 @@ local Scene = require("client.src.scenes.Scene")
 local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
 local ModLoader = require("client.src.mods.ModLoader")
-local InputSource = require("client.src.input.InputSource")
 local system = require("client.src.system")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 
@@ -35,28 +34,30 @@ Scene)
 
 ModValidationScene.name = "ModValidationScene"
 
-function ModValidationScene:updateSelf(dt)
-  local inputSource = InputSource.anyPlayer
+-- Up and down scroll the list by a step, left and right by a page, and a back leaves
+---@param inputSource InputSource
+---@param dt number
+---@return boolean
+function ModValidationScene:handlePress(inputSource, dt)
   if inputSource:isPressedOrRepeating(UIKeyPress.UP, .25, 0.03) then
     self:playMoveSfx()
     self.scrollContainer:scrollBy(0, SCROLL_STEP)
-  end
-  if inputSource:isPressedOrRepeating(UIKeyPress.DOWN, .25, 0.03) then
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.DOWN, .25, 0.03) then
     self:playMoveSfx()
     self.scrollContainer:scrollBy(0, -SCROLL_STEP)
-  end
-  if inputSource:isPressedOrRepeating(UIKeyPress.SCROLL_PAGE_UP) then
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.SCROLL_PAGE_UP) then
     self:playMoveSfx()
     self.scrollContainer:scrollBy(0, self.scrollContainer.layoutRect.height - SCROLL_STEP)
-  end
-  if inputSource:isPressedOrRepeating(UIKeyPress.SCROLL_PAGE_DOWN) then
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.SCROLL_PAGE_DOWN) then
     self:playMoveSfx()
     self.scrollContainer:scrollBy(0, SCROLL_STEP - self.scrollContainer.layoutRect.height)
-  end
-  if inputSource:isPressed(UIKeyPress.BACK) then
+  elseif inputSource:isPressed(UIKeyPress.BACK) then
     self:playCancelSfx()
     GAME.navigationStack:pop()
+  else
+    return false
   end
+  return true
 end
 
 function ModValidationScene:drawSelf()

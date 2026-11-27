@@ -3,7 +3,6 @@ local UiElement = require("client.src.ui.UIElement")
 local Layout = require("client.src.ui.Layout")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local consts = require("common.engine.consts")
-local UIKeyPress = require("client.src.input.UIKeyPress")
 
 -- Full-screen semi-transparent overlay that holds a centered UI element
 -- Closes on click outside content area
@@ -121,13 +120,10 @@ function OverlayContainer:onRelease()
   end
 end
 
--- Input handler - closes overlay on ESC key
-function OverlayContainer:receiveInputsSelf(inputSource, dt)
-  if not self.active then
-    return
-  end
-
-  if inputSource:isPressed(UIKeyPress.BACK) then
+-- A back closes the overlay
+---@param inputSource InputSource
+function OverlayContainer:back(inputSource)
+  if self.active then
     self:close()
   end
 end

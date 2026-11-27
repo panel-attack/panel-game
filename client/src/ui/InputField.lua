@@ -63,20 +63,10 @@ function InputField.fixedAtLeast(sizing, size)
   return sizing
 end
 
-function InputField:onTouch(x, y)
+---A click, a tap or a select starts editing the field
+---@param inputSource InputSource
+function InputField:activate(inputSource)
   self:startEditing()
-end
-
-function InputField:onDrag(x, y)
-  if self:inBounds(x, y) then
-    self:startEditing()
-  end
-end
-
-function InputField:onRelease(x, y)
-  if self:inBounds(x, y) then
-    self:startEditing()
-  end
 end
 
 local textOffset = 4

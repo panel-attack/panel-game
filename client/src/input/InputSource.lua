@@ -31,6 +31,11 @@ function InputSource:getDevice()
   return self.player.inputConfiguration
 end
 
+---@return boolean # false only for the source of a player who has claimed no device, which has no press to read
+function InputSource:shouldDispatchInputs()
+  return self.player == nil or self.player.inputConfiguration ~= nil
+end
+
 ---Reads the keys of a press
 ---@param press UIKeyPress
 ---@return boolean startedThisFrame

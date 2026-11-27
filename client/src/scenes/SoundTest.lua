@@ -200,6 +200,7 @@ function SoundTest:load()
   self.soundTestMenu = ui.Menu.createCenteredMenu(soundTestMenuOptions)
 
   self.uiRoot:addChild(self.soundTestMenu)
+  self.uiRoot:focusChild(self.soundTestMenu, InputSource.anyPlayer)
   
   self.backgroundImg = themes[config.theme].images.bg_main
 
@@ -214,7 +215,6 @@ function SoundTest:load()
 end
 
 function SoundTest:update(dt)
-  self.soundTestMenu:receiveInputs(InputSource.anyPlayer, dt)
   self.backgroundImg:play(self.animator)
 end
 

@@ -50,34 +50,6 @@ function StackPanel:remove(uiElement)
   uiElement:detach()
 end
 
----@return UiElement? # the first child that interprets inputs
-function StackPanel:getInputChild()
-  for _, child in ipairs(self.children) do
-    if child:handlesInputs() then
-      return child
-    end
-  end
-end
-
----Hands the inputs to the first child that interprets inputs
----@param inputSource InputSource
----@param dt number Delta time since last frame
-function StackPanel:receiveInputsSelf(inputSource, dt)
-  local child = self:getInputChild()
-  if child then
-    child:receiveInputs(inputSource, dt)
-  end
-end
-
----Passes focus on to the first child that interprets inputs
----@param inputSource InputSource
-function StackPanel:onFocus(inputSource)
-  local child = self:getInputChild()
-  if child then
-    self:forwardFocus(child, inputSource)
-  end
-end
-
 ---Draws the StackPanel's debug borders if enabled in debug settings
 function StackPanel:drawSelf()
   if DebugSettings.showUIElementBorders() then

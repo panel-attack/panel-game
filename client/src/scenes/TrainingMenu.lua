@@ -109,11 +109,11 @@ function TrainingMenu:load(sceneParams)
 
   self.menu = ui.Menu.createCenteredMenu(menuItems)
   self.uiRoot:addChild(self.menu)
+  self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
 end
 
 function TrainingMenu:update(dt)
   self.backgroundImg:play(self.animator)
-  self.menu:receiveInputs(InputSource.anyPlayer, dt)
 end
 
 function TrainingMenu:draw()

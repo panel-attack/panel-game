@@ -35,6 +35,7 @@ local MainMenu = class(function(self, sceneParams)
   self.music = "main"
   self.menu = self:createMainMenu()
   self.uiRoot:addChild(self.menu)
+  self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
 end, Scene)
 
 MainMenu.name = "MainMenu"
@@ -68,6 +69,7 @@ function MainMenu:refresh()
 
   self.menu = self:createMainMenu()
   self.uiRoot:addChild(self.menu)
+  self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
 end
 
 function MainMenu:createMainMenu()
@@ -178,8 +180,6 @@ function MainMenu:checkForUpdates()
 end
 
 function MainMenu:updateSelf(dt)
-  self.menu:receiveInputs(InputSource.anyPlayer, dt)
-
   self:checkForUpdates()
 end
 

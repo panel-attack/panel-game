@@ -335,19 +335,26 @@ function InputConfigMenu:loadUI()
   -- the menu takes its place in the stack rather than centering itself on the screen
   self.menu:setLayoutRule("floating", nil)
   contentStack:addElement(self.menu)
+  self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
 
   self.uiRoot:addChild(contentStack)
+end
+
+local NO_INPUT_SOURCES = {}
+
+-- Nothing navigates the menu while it waits for the key to bind
+---@return InputSource[]
+function InputConfigMenu:getInputSources()
+  if self.settingKey then
+    return NO_INPUT_SOURCES
+  end
+  return Scene.getInputSources(self)
 end
 
 function InputConfigMenu:update(dt)
 
   if self.backgroundImg then
     self.backgroundImg:play(self.animator)
-  end
-
-  -- Only allow menu navigation when not setting a key
-  if self.menu and not self.settingKey then
-    self.menu:receiveInputs(InputSource.anyPlayer, dt)
   end
 
   local noKeysHeld = (tableUtils.first(inputManager.allKeys.isPressed, function (value)

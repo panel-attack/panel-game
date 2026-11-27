@@ -240,6 +240,8 @@ function Menu:addMenuItem(index, menuItem)
   end
   if needsIncreasedIndex then
     self:setSelectedIndex(self.selectedIndex + 1)
+  else
+    self:focusSelectedItem()
   end
 end
 
@@ -279,6 +281,8 @@ function Menu:removeMenuItem(menuItemId)
 
   if needsDecreasedIndex then
     self:setSelectedIndex(self.selectedIndex - 1)
+  else
+    self:focusSelectedItem()
   end
 
   return menuItem
@@ -303,6 +307,28 @@ function Menu:setSelectedIndex(index)
   else
     self.scrollToSelected = true
   end
+  self:focusSelectedItem()
+end
+
+-- Focuses the selected item for every input source that has the menu on its focus chain
+function Menu:focusSelectedItem()
+  local item = self.menuItems[self.selectedIndex]
+  for inputSource in pairs(self.focusedFrom) do
+    local focused = self.focusedChild[inputSource]
+    if item and focused ~= item then
+      self:focusChild(item, inputSource)
+    elseif not item and focused then
+      focused:resignFocus(inputSource)
+    end
+  end
+end
+
+---@param inputSource InputSource
+function Menu:onFocus(inputSource)
+  local item = self.menuItems[self.selectedIndex]
+  if item then
+    self:focusChild(item, inputSource)
+  end
 end
 
 function Menu:selectPreviousItem()
@@ -315,40 +341,30 @@ function Menu:selectNextItem()
   self:playMoveSfx()
 end
 
+---Up and down move the selection. With a back button as its last item, a back goes to that item and then activates it
 ---@param inputSource InputSource
----@param dt number?
-function Menu:receiveInputs(inputSource, dt)
-  if not self.isEnabled then
-    return
-  end
-  UIElement.receiveInputs(self, inputSource, dt)
-end
-
----@param inputSource InputSource
----@param dt number?
-function Menu:receiveInputsSelf(inputSource, dt)
-  local selectedElement = self.menuItems[self.selectedIndex]
-
-  if inputSource:isPressed(UIKeyPress.BACK) then
-    if self.supportsBackButton then
-      if self.selectedIndex ~= #self.menuItems then
-        self:setSelectedIndex(#self.menuItems)
-        self:playCancelSfx()
-      else
-        selectedElement:receiveInputs(inputSource, dt)
-      end
-    end
-  elseif inputSource:isPressedOrRepeating(UIKeyPress.UP) then
+---@param dt number
+---@return boolean
+function Menu:handlePress(inputSource, dt)
+  if inputSource:isPressedOrRepeating(UIKeyPress.UP) then
     self:selectPreviousItem()
   elseif inputSource:isPressedOrRepeating(UIKeyPress.DOWN) then
     self:selectNextItem()
-  else
-    if inputSource:isPressed(UIKeyPress.SELECT) and selectedElement.isFocusable then
-      self:focusChild(selectedElement, inputSource)
+  elseif self.supportsBackButton and inputSource:isPressed(UIKeyPress.BACK) then
+    if self.selectedIndex ~= #self.menuItems then
+      self:setSelectedIndex(#self.menuItems)
+      self:playCancelSfx()
     else
-      selectedElement:receiveInputs(inputSource, dt)
+      local selected = self.menuItems[self.selectedIndex]
+      local control = selected and selected:getControl()
+      if control and control.activate then
+        control:activate(inputSource)
+      end
     end
+  else
+    return false
   end
+  return true
 end
 
 function Menu:update(dt)

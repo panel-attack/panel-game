@@ -85,10 +85,6 @@ function ChangeInputButton:onClick()
   end
 end
 
-function ChangeInputButton:onSelect()
-  self:onClick()
-end
-
 function ChangeInputButton:onResize()
   -- Icon container has fixed width now
 end

@@ -2,7 +2,6 @@ local Scene = require("client.src.scenes.Scene")
 local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
 local class = require("common.lib.class")
-local GraphicsUtil = require("client.src.graphics.graphics_util")
 local consts = require("common.engine.consts")
 local save = require("client.src.save")
 local logger = require("common.lib.logger")
@@ -49,6 +48,7 @@ function LanguageSelectSetup:load(sceneParams)
   -- the menu takes its place in the stack rather than centering itself on the screen
   self.menu:setLayoutRule("floating", nil)
   contentStack:addElement(self.menu)
+  self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
 
   contentStack:addElement(ui.UiElement({
     layoutRules = {sizing = Layout.fixedSize(1, 60)}
@@ -100,7 +100,6 @@ end
 
 function LanguageSelectSetup:update(dt)
   GAME.theme.images.bg_main:play(self.animator)
-  self.menu:receiveInputs(InputSource.anyPlayer, dt)
 end
 
 function LanguageSelectSetup:draw()
