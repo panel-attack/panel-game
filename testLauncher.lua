@@ -180,6 +180,7 @@ local allTests = {
   "client.tests.ClipTests",
   "client.tests.LayoutSolverTests",
   "client.tests.StepperTests",
+  "client.tests.LabelTests",
   "client.tests.UIElementLayoutTests",
   "client.tests.ContainerLayoutTests",
   "client.tests.UIElementOnScreenTests",

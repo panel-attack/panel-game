@@ -50,6 +50,20 @@ local function reasonThemeIsInvalid(invalidThemes, folderName)
   end
 end
 
+-- Returns why a theme whose config.json is the text can't be used, or nil if it can
+---@param configText string
+---@return string?
+local function reasonConfigIsInvalid(configText)
+  local path = Theme.themeDirectoryPath .. "ConfigCheck"
+  love.filesystem.createDirectory(path)
+  love.filesystem.write(path .. "/config.json", configText)
+  local isValid, reason = Theme(path, "ConfigCheck"):validate()
+  recursiveRemoveDirectory(path)
+  if not isValid then
+    return reason
+  end
+end
+
 -- the default theme's config names the id the game looks it up by
 local defaultThemeIsValid = defaultTheme:validate()
 assert(defaultThemeIsValid)
@@ -134,6 +148,55 @@ assert(not titleImageOnly:hasScene(Theme.TITLE_SCENE_FILE))
 assert(titleImageOnly:hasTitleScreen()) -- a title image without a title scene still gets a title screen
 assert(titleImageOnly.images.bg_title ~= nil)
 recursiveRemoveDirectory(Theme.themeDirectoryPath .. titleImageOnly.name)
+
+-- The default theme names the fonts of its menus' text in its config. They are in its fonts folder, since a font in a
+-- theme's own folder replaces the global font
+assert(defaultTheme:getFontPath("heading") == defaultTheme.path .. "/fonts/Sora-Bold.ttf")
+assert(defaultTheme:getFontPath("body") == defaultTheme.path .. "/fonts/Figtree-Regular.ttf")
+assert(defaultTheme:getFontPath("strong") == defaultTheme.path .. "/fonts/Figtree-SemiBold.ttf")
+assert(defaultTheme.font.path == nil, "a named font must not become the theme's global font")
+for _, fontName in ipairs(Theme.FONT_NAMES) do
+  assert(fileUtils.exists(defaultTheme:getFontPath(fontName)), "the default theme has no file for its " .. fontName .. " font")
+end
+local unknownFontOk, unknownFontError = pcall(defaultTheme.getFontPath, defaultTheme, "title")
+assert(not unknownFontOk and unknownFontError:find("title", 1, true) and unknownFontError:find("heading, body, strong", 1, true),
+       "asking for a font themes don't have should name it and the fonts they have, got: " .. tostring(unknownFontError))
+
+-- A theme's own font replaces the default theme's, and a font it doesn't name is the default theme's
+local ownFontsPath = Theme.themeDirectoryPath .. "OwnFonts"
+love.filesystem.createDirectory(ownFontsPath .. "/fonts")
+love.filesystem.write(ownFontsPath .. "/fonts/Own.ttf", love.filesystem.read("client/assets/fonts/Oswald-Light.ttf"))
+local ownFonts = Theme(ownFontsPath, "OwnFonts")
+assert(ownFonts:validate())
+ownFonts:load()
+assert(ownFonts:getFontPath("heading") == ownFontsPath .. "/fonts/Own.ttf", "the theme's own heading font should be used")
+assert(ownFonts:getFontPath("body") == defaultTheme:getFontPath("body"), "a font the theme doesn't name is the default theme's")
+assert(ownFonts:getFontPath("strong") == defaultTheme:getFontPath("strong"), "a font the theme doesn't name is the default theme's")
+assert(ownFonts.font.path == nil, "a named font must not become the theme's global font")
+recursiveRemoveDirectory(ownFontsPath)
+
+-- A theme can't be used if its config names a font themes don't have, or a font file the theme doesn't have
+local unknownFontReason = reasonConfigIsInvalid('{"version": 4, "id": "ConfigCheck", "fonts": {"title": "fonts/Own.ttf"}}')
+assert(unknownFontReason and unknownFontReason:find("title", 1, true) and unknownFontReason:find("heading, body, strong", 1, true),
+       "a font themes don't have should be named with the fonts they have, got: " .. tostring(unknownFontReason))
+local missingFontReason = reasonConfigIsInvalid('{"version": 4, "id": "ConfigCheck", "fonts": {"body": "fonts/Missing.ttf"}}')
+assert(missingFontReason and missingFontReason:find("fonts/Missing.ttf", 1, true),
+       "a font file the theme doesn't have should be named, got: " .. tostring(missingFontReason))
+local fontsNotByNameReason = reasonConfigIsInvalid('{"version": 4, "id": "ConfigCheck", "fonts": "fonts/Own.ttf"}')
+assert(fontsNotByNameReason and fontsNotByNameReason:find("fonts", 1, true),
+       "fonts that aren't files by font name should make the theme invalid, got: " .. tostring(fontsNotByNameReason))
+
+-- A language whose script the fonts don't cover keeps its own font, and every font falls back on the others for the
+-- letters it lacks
+local bodyPath = defaultTheme:getFontPath("body")
+local japaneseFontPath = Localization.languageCodeToFontData.JP.fontPath
+local englishPath, englishFallbacks = defaultTheme:getFontPathWithFallbacks("body", "EN")
+assert(englishPath == bodyPath, "English is written in the font")
+assert(englishFallbacks[1] == japaneseFontPath, "English falls back on the script fonts")
+local japanesePath, japaneseFallbacks = defaultTheme:getFontPathWithFallbacks("body", "JP")
+assert(japanesePath == japaneseFontPath, "Japanese is written in its own font")
+assert(japaneseFallbacks[1] == bodyPath, "Japanese falls back on the font first")
+assert(select(2, defaultTheme:getFontPathWithFallbacks("body", "JP")) == japaneseFallbacks, "the fallback list is worked out once")
 -- the default theme's analytics icons are found on a filesystem that tells "apm" from "APM", as Linux and Android do
 local function theAnalyticsIconsLoadOnACaseSensitiveFilesystem()
   local exists = fileUtils.exists

@@ -10,6 +10,15 @@ local GraphicsUtil = {
   fontSize = 12,
   fontDpiScale = 1,
   fontCache = {},
+  -- the fonts made from a font file, by file and size
+  ---@type table<string, love.Font>
+  fileFontCache = {},
+  -- each font file's contents, read once for all its sizes
+  ---@type table<string, love.FileData>
+  fontFileData = {},
+  -- the fonts with fallbacks: by font file, then by fallback list, then by size
+  ---@type table<string, table<string[], table<integer, love.Font>>>
+  fallbackFontCache = {},
   ---@type love.Quad[]
   quadPool = {},
   -- the clips limiting what is drawn; push a shape before drawing inside it and pop it after
@@ -269,7 +278,12 @@ local function privateMakeFont(fontPath, size, dpiScale)
   local f
   local hinting = "normal"
   if fontPath then
-    f = love.graphics.newFont(fontPath, size, hinting, dpiScale)
+    local fileData = GraphicsUtil.fontFileData[fontPath]
+    if not fileData then
+      fileData = love.filesystem.newFileData(fontPath)
+      GraphicsUtil.fontFileData[fontPath] = fileData
+    end
+    f = love.graphics.newFont(fileData, size, hinting, dpiScale)
   else
     f = love.graphics.newFont(size, hinting, dpiScale)
   end
@@ -283,6 +297,51 @@ function GraphicsUtil.getGlobalFontWithSize(fontSize)
   if not f or f:getDPIScale() ~= GraphicsUtil.fontDpiScale then
     f = privateMakeFont(GraphicsUtil.fontFile, fontSize, GraphicsUtil.fontDpiScale)
     GraphicsUtil.fontCache[fontSize] = f
+  end
+  return f
+end
+
+-- Returns the font file at the size, made once per file, size and canvas scale
+---@param fontPath string
+---@param fontSize integer
+---@return love.Font
+local function getFileFont(fontPath, fontSize)
+  local key = fontPath .. ":" .. fontSize
+  local f = GraphicsUtil.fileFontCache[key]
+  if not f or f:getDPIScale() ~= GraphicsUtil.fontDpiScale then
+    f = privateMakeFont(fontPath, fontSize, GraphicsUtil.fontDpiScale)
+    GraphicsUtil.fileFontCache[key] = f
+  end
+  return f
+end
+
+-- Returns the font file at the size, with the letters it lacks drawn from the fallback files, in order, and then from
+-- LÖVE's own font. Made once per file, fallback list, size and canvas scale: pass the same fallback list table each time.
+---@param fontPath string
+---@param fallbackPaths string[]
+---@param fontSize integer
+---@return love.Font
+function GraphicsUtil.getFontWithFallbacks(fontPath, fallbackPaths, fontSize)
+  local byFallbacks = GraphicsUtil.fallbackFontCache[fontPath]
+  if not byFallbacks then
+    byFallbacks = {}
+    GraphicsUtil.fallbackFontCache[fontPath] = byFallbacks
+  end
+  local bySize = byFallbacks[fallbackPaths]
+  if not bySize then
+    bySize = {}
+    byFallbacks[fallbackPaths] = bySize
+  end
+  local f = bySize[fontSize]
+  if not f or f:getDPIScale() ~= GraphicsUtil.fontDpiScale then
+    f = privateMakeFont(fontPath, fontSize, GraphicsUtil.fontDpiScale)
+    local fallbacks = {}
+    for i, fallbackPath in ipairs(fallbackPaths) do
+      fallbacks[i] = getFileFont(fallbackPath, fontSize)
+    end
+    fallbacks[#fallbacks + 1] = privateMakeFont(nil, fontSize, GraphicsUtil.fontDpiScale)
+    f:setFallbacks(unpack(fallbacks))
+    bySize[fontSize] = f
   end
   return f
 end

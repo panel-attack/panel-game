@@ -524,6 +524,28 @@ You may provide a font by simply dropping a .ttf or .otf font file in the theme 
 The font's size can be changed in the config.json file with the parameter font_size.  
 The value given should be a whole number.
 
+#### Named fonts
+
+Besides that font, a theme has three named fonts that text can be written in:
+
+- `heading`: titles
+- `body`: running text
+- `strong`: text that stands out, such as the label of a menu row
+
+Name the font files in config.json with `fonts`, each path written from the theme folder:
+
+```json
+"fonts": {
+  "heading": "fonts/Sora-Bold.ttf",
+  "body": "fonts/Figtree-Regular.ttf",
+  "strong": "fonts/Figtree-SemiBold.ttf"
+}
+```
+
+A font you leave out is the default theme's.  
+Keep the files in a subfolder such as `fonts`: a font file directly in the theme folder becomes the font above.  
+A language with its own script, such as Japanese or Thai, is written in that language's font instead, and letters a font lacks are taken from the other fonts.
+
 ### Character selection filters
 
 Older versions read a characters.txt and a stages.txt from the theme to choose which characters and stages show up in selection.  

@@ -207,6 +207,17 @@ themes/Panel Attack Modern/wins
   Copyright (C) 2022-26 JamBox
   License: CC BY-SA 4.0
 
+themes/Panel Attack Modern/fonts/Figtree-Regular.ttf
+themes/Panel Attack Modern/fonts/Figtree-SemiBold.ttf
+  Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
+  License: SIL OPEN FONT LICENSE
+  Static weights 400 and 600 instanced for Panel Attack from the variable font in github.com/google/fonts (ofl/figtree).
+
+themes/Panel Attack Modern/fonts/Sora-Bold.ttf
+  Copyright 2019 The Sora Project Authors (https://github.com/sora-xor/sora-font)
+  License: SIL OPEN FONT LICENSE
+  Static weight 700 instanced for Panel Attack from the variable font in github.com/google/fonts (ofl/sora).
+
 themes/Panel Attack Modern/connectionWarning
   Copyright (C) 2026 JamBox
   License: CC BY-SA 4.0

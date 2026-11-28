@@ -23,6 +23,7 @@ end
 ---@field translate boolean? Whether the game looks for a localization for text or not
 ---@field replacements string[]? Additional strings to perform string format on a localized key with parts marked for replacement
 ---@field fontSize integer? The size of the font
+---@field fontName ThemeFontName? The theme's font the text is written in, the global font if not given
 ---@field wrapWidth number? wraps the text, the label being at most this wide with its padding: its sizing.horizontal.max
 ---@field textAlign ("left" | "center" | "right")? how wrapped lines are aligned within the label, left if not given
 ---@field padding number? Uniform padding on all sides in pixels
@@ -40,6 +41,7 @@ end
 ---@field replacementTable string[]? Additional strings to perform string format on a localized key with parts marked for replacement
 ---@field shownText string the text shown, translated when the label translates
 ---@field fontSize integer The size of the font
+---@field fontName ThemeFontName? The theme's font the text is written in, the global font without one
 ---@field wraps boolean true for text that wraps at the label's width
 ---@field textAlign ("left" | "center" | "right") how wrapped lines are aligned within the label
 ---@field fillColors table? List of red, green, blue, and alpha color for fill, no fill if nil
@@ -60,6 +62,7 @@ local Label = class(
     self.textAlign = options.textAlign or "left"
     self.wraps = options.wrapWidth ~= nil
     self.fontSize = options.fontSize or GraphicsUtil.fontSize
+    self.fontName = options.fontName
     local padding = options.padding or 0
     self.paddingTop = options.paddingTop or padding
     self.paddingRight = options.paddingRight or padding
@@ -106,10 +109,10 @@ function Label:setText(text, replacementTable, translate)
 
   if self.translate then
     -- always need a new text cause the font might have changed
-    self.drawable = GraphicsUtil.newText(GraphicsUtil.getGlobalFontWithSize(self.fontSize), loc(self.text, unpack(self.replacementTable)))
+    self.drawable = GraphicsUtil.newText(self:getFont(), loc(self.text, unpack(self.replacementTable)))
   else
     if not self.drawable then
-      self.drawable = GraphicsUtil.newText(GraphicsUtil.getGlobalFontWithSize(self.fontSize), self.text)
+      self.drawable = GraphicsUtil.newText(self:getFont(), self.text)
     end
   end
 
@@ -268,12 +271,21 @@ function Label:onResize()
   end
 end
 
-function Label:refreshLocalization()
-  if self.translate then
-    local font = GraphicsUtil.getGlobalFontWithSize(self.fontSize)
+-- Returns the font the text is written in: the theme's font of the label's font name, or the global font without one
+---@return love.Font
+function Label:getFont()
+  if self.fontName then
+    return GAME.theme:getFont(self.fontName, self.fontSize)
+  end
+  return GraphicsUtil.getGlobalFontWithSize(self.fontSize)
+end
 
+-- Writes the text again in the current language and its font. Text that isn't translated is only written again in a
+-- theme font, which is another font file in a language with its own script.
+function Label:refreshLocalization()
+  if self.translate or self.fontName then
     -- always need a new text cause the font might have changed
-    self.drawable = GraphicsUtil.newText(font, loc(self.text, unpack(self.replacementTable)))
+    self.drawable = GraphicsUtil.newText(self:getFont(), self.shownText)
     self:refreshFormatting()
   end
 end

@@ -41,6 +41,8 @@ local flags = {
 ---@field sounds table<string, (love.Source | table | nil)>
 ---@field musics table<string, Music>
 ---@field font table
+---@field fontFiles table<ThemeFontName, string> the theme's own font files by font name, relative to its folder
+---@field fontPathsByLanguage table<string, table<ThemeFontName, {fontPath: string, fallbackPaths: string[]}>> see getFontPathWithFallbacks
 ---@field main_menu_screen_pos number[]
 ---@field main_menu_y_max number
 ---@field main_menu_max_height number
@@ -62,6 +64,8 @@ Theme =
     self.musics = {}
     self.font = {}
     self.font.size = 12
+    self.fontFiles = {}
+    self.fontPathsByLanguage = {}
 
     self.main_menu_screen_pos = {0, 0} -- the top center position of most menus
     self.main_menu_y_max = 0
@@ -334,6 +338,102 @@ function Theme:load_theme_img(name, useBackup, expectedWidth, expectedHeight)
     ---@cast img -nil # this is not strictly true but the default should always be able to provide a backup
   end
   return img
+end
+
+---@alias ThemeFontName ("heading" | "body" | "strong")
+
+-- The fonts a theme names in its config for text to be written in
+---@type ThemeFontName[]
+Theme.FONT_NAMES = {"heading", "body", "strong"}
+
+-- Errors if the fonts of the theme's config aren't files the theme has by the name of a font themes have
+---@param configFonts any the fonts of the theme's config
+function Theme:validateFonts(configFonts)
+  if configFonts == nil then
+    return
+  end
+  local configPath = self.path .. "/config.json"
+  if type(configFonts) ~= "table" then
+    error(configPath .. " needs its fonts as the file of each font by name", 0)
+  end
+  local fontNames = tableUtils.getKeys(configFonts)
+  table.sort(fontNames)
+  for _, fontName in ipairs(fontNames) do
+    local file = configFonts[fontName]
+    if not tableUtils.contains(Theme.FONT_NAMES, fontName) then
+      error(configPath .. " names a font " .. tostring(fontName) .. ", which themes don't have. Their fonts are: "
+              .. table.concat(Theme.FONT_NAMES, ", "), 0)
+    elseif type(file) ~= "string" or not fileUtils.exists(self.path .. "/" .. file) then
+      error(configPath .. " names the file " .. tostring(file) .. " for its " .. fontName .. " font, which the theme doesn't have", 0)
+    end
+  end
+end
+
+-- the default theme's font files by font name, read from its config when first needed
+---@type table<ThemeFontName, string>?
+local defaultThemeFontFiles
+
+-- Returns the font file of the font name: the theme's own if it has one, else the default theme's
+---@param fontName ThemeFontName
+---@return string
+function Theme:getFontPath(fontName)
+  local file = self.fontFiles[fontName]
+  if file then
+    return self.path .. "/" .. file
+  end
+  if not defaultThemeFontFiles then
+    local defaultConfig = fileUtils.readJsonFile(Theme.defaultThemeDirectoryPath .. "/config.json")
+    defaultThemeFontFiles = defaultConfig and defaultConfig.fonts or {}
+  end
+  file = defaultThemeFontFiles[fontName]
+  if not file then
+    error("Themes have no font " .. tostring(fontName) .. ", their fonts are: " .. table.concat(Theme.FONT_NAMES, ", "))
+  end
+  return Theme.defaultThemeDirectoryPath .. "/" .. file
+end
+
+-- Returns the font file the font name is written with in the language, and the files the letters it lacks come from.
+-- A language whose script needs its own font is written with that, then the named font, then the other scripts' fonts.
+-- Worked out once per language and font name, so the fallback list is the same table each time.
+---@param fontName ThemeFontName
+---@param language string
+---@return string fontPath
+---@return string[] fallbackPaths
+function Theme:getFontPathWithFallbacks(fontName, language)
+  local byFontName = self.fontPathsByLanguage[language]
+  if not byFontName then
+    byFontName = {}
+    self.fontPathsByLanguage[language] = byFontName
+  end
+  local paths = byFontName[fontName]
+  if not paths then
+    local namedFontPath = self:getFontPath(fontName)
+    local languageFont = Localization.languageCodeToFontData[language]
+    local fontPath = languageFont and languageFont.fontPath or namedFontPath
+    local fallbackPaths = {}
+    if fontPath ~= namedFontPath then
+      fallbackPaths[1] = namedFontPath
+    end
+    for _, code in ipairs(tableUtils.getKeys(Localization.languageCodeToFontData)) do
+      local scriptFontPath = Localization.languageCodeToFontData[code].fontPath
+      if scriptFontPath and scriptFontPath ~= fontPath then
+        fallbackPaths[#fallbackPaths + 1] = scriptFontPath
+      end
+    end
+    paths = {fontPath = fontPath, fallbackPaths = fallbackPaths}
+    byFontName[fontName] = paths
+  end
+  return paths.fontPath, paths.fallbackPaths
+end
+
+-- Returns the font of the font name at the size for the current language, with the letters it lacks, such as a name in
+-- another script, taken from the other fonts
+---@param fontName ThemeFontName
+---@param size integer
+---@return love.Font
+function Theme:getFont(fontName, size)
+  local fontPath, fallbackPaths = self:getFontPathWithFallbacks(fontName, Localization:get_language())
+  return GraphicsUtil.getFontWithFallbacks(fontPath, fallbackPaths, size)
 end
 
 function Theme:loadFont()
@@ -850,6 +950,8 @@ function Theme:applyJSONData(read_data)
     self.font.size = self.font_size
     self.font_size = nil
   end
+  self.fontFiles = read_data.fonts or {}
+  self.fontPathsByLanguage = {}
   self.version = self:versionForJSONVersion(read_data.version)
 end
 
@@ -1031,7 +1133,8 @@ function Theme:getUIStyleFile(name)
   return self.uiStyleFiles[name]
 end
 
--- Reads the theme's id from its config and validates its UI style files. Returns whether the theme can be used, and if not, why.
+-- Reads the theme's id from its config and validates its fonts and UI style files. Returns whether the theme can be used, and if
+-- not, why.
 ---@return boolean valid
 ---@return string? reason
 function Theme:validate()
@@ -1046,7 +1149,10 @@ function Theme:validate()
     end
     self.id = configData.id
   end
-  local isValid, whyNot = pcall(self.validateUIStyleFiles, self)
+  local isValid, whyNot = pcall(function()
+    self:validateFonts(configData.fonts)
+    self:validateUIStyleFiles()
+  end)
   if not isValid then
     return false, tostring(whyNot)
   end

@@ -56,5 +56,10 @@
 "bg_select_screen_speed_y": 0,
 "bg_readme_is_tiled": false,
 "bg_readme_speed_x": 0,
-"bg_readme_speed_y": 0
+"bg_readme_speed_y": 0,
+"fonts": {
+  "heading": "fonts/Sora-Bold.ttf",
+  "body": "fonts/Figtree-Regular.ttf",
+  "strong": "fonts/Figtree-SemiBold.ttf"
+}
 }
