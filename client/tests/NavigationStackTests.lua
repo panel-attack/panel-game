@@ -1,12 +1,66 @@
 local NavigationStack = require("client.src.NavigationStack")
 local Scene = require("client.src.scenes.Scene")
 local Transition = require("client.src.scenes.Transitions.Transition")
+local ChallengeModeMenu = require("client.src.scenes.ChallengeModeMenu")
+local LocalGameModeSelectionScene = require("client.src.scenes.LocalGameModeSelectionScene")
+local TrainingMenu = require("client.src.scenes.TrainingMenu")
+local UiElement = require("client.src.ui.UIElement")
 local class = require("common.lib.class")
 
 local SceneOverridingUpdate = class(function(self)
 end, Scene)
 
 function SceneOverridingUpdate:update(dt)
+end
+
+local SceneOverridingUpdateSelf = class(function(self)
+end, Scene)
+
+function SceneOverridingUpdateSelf:updateSelf(dt)
+end
+
+-- An element that counts the updates it gets
+local UpdateCounter = class(function(self)
+  self.updateCount = 0
+end, UiElement)
+
+function UpdateCounter:updateSelf(dt)
+  self.updateCount = self.updateCount + 1
+end
+
+-- Returns how many updates an element in the scene's ui gets from one update of a navigation stack showing the scene
+---@param scene table a scene
+---@return integer
+local function uiUpdatesPerStackUpdate(scene)
+  -- the stack logs the name of a scene it is given
+  scene.name = scene.name or "TestScene"
+  local counter = UpdateCounter({})
+  scene.uiRoot:addChild(counter)
+  local navigationStack = NavigationStack({})
+  navigationStack:push(scene)
+  -- the first update ends the transition the push started
+  navigationStack:update(1 / 60)
+  counter.updateCount = 0
+
+  navigationStack:update(1 / 60)
+
+  return counter.updateCount
+end
+
+-- The stack updates the ui of the scene on top, so a scene can't leave it out or do it twice
+local function testTheSceneOnTopHasItsUiUpdatedOnceHoweverItUpdates()
+  local scenes = {
+    {name = "a plain scene", scene = Scene({})},
+    {name = "a scene overriding update", scene = SceneOverridingUpdate()},
+    {name = "a scene overriding updateSelf", scene = SceneOverridingUpdateSelf()},
+    {name = "the training menu", scene = TrainingMenu({})},
+    {name = "the challenge mode menu", scene = ChallengeModeMenu({})},
+    {name = "the local game mode selection", scene = LocalGameModeSelectionScene({})},
+  }
+  for _, case in ipairs(scenes) do
+    local updateCount = uiUpdatesPerStackUpdate(case.scene)
+    assert(updateCount == 1, "the ui of " .. case.name .. " was updated " .. updateCount .. " times in one update")
+  end
 end
 
 local function testActiveSceneAnimatorRunsWhenTheSceneOverridesUpdate()
@@ -94,6 +148,7 @@ end
 
 testActiveSceneAnimatorRunsWhenTheSceneOverridesUpdate()
 testActiveSceneAnimationPlaysWhenTheSceneOverridesUpdate()
+testTheSceneOnTopHasItsUiUpdatedOnceHoweverItUpdates()
 testTheSceneOnTopIsInTheStacksTreeAndLaidOutWithIt()
 testATransitionIsLaidOutWithBothItsScenes()
 testAFinishedTransitionLeavesOnlyTheSceneOnTopInTheTree()

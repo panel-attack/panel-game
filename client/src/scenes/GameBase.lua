@@ -490,8 +490,6 @@ function GameBase:update(dt)
   else
     self:runGame(dt)
   end
-
-  self.uiRoot:update(dt)
 end
 
 function GameBase:draw()

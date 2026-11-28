@@ -118,8 +118,22 @@ local function onlyTheSelectedItemIsInTheSelectedDrawState()
   end
 end
 
+local function aMenuUpdatesItsItems()
+  local menu = ui.Menu({menuItems = itemsOfDifferentWidths()})
+  local updatedSeconds = 0
+  local secondItem = menu.menuItems[2]
+  function secondItem:updateSelf(dt)
+    updatedSeconds = updatedSeconds + dt
+  end
+
+  menu:update(0.5)
+
+  assert(updatedSeconds == 0.5, "the menu's second item was updated by " .. updatedSeconds .. " seconds of 0.5")
+end
+
 itemsKeepTheirOwnWidthsByDefault()
 onlyTheSelectedItemIsInTheSelectedDrawState()
+aMenuUpdatesItsItems()
 aWheelStepOverAMenuSelectsTheNextItemAndStopsAtTheEnds()
 selectingAnItemBelowScrollsToItWithoutALayout()
 aMenuScrollsNoFurtherThanItsLastItemWhollyInView()

@@ -218,6 +218,8 @@ function NavigationStack:attachDrawableRoots()
   self:showOnlyDrawnScene()
 end
 
+-- Runs the transition, or the logic of the scene on top. A scene's update never updates its ui: the stack's children are the
+-- roots that are shown, which the stack's update updates once each after this.
 function NavigationStack:updateSelf(dt)
   if self.transition then
     self.transition:update(dt)
@@ -247,10 +249,6 @@ function NavigationStack:updateSelf(dt)
     scene:dispatchPresses(dt)
     scene:update(dt)
   end
-end
-
--- Updates nothing here: the scenes and transitions update their own ui roots, in NavigationStack:updateSelf
-function NavigationStack:updateChildren(dt)
 end
 
 -- Draws nothing here: the scene or transition draws its own ui root, in NavigationStack:drawSelf

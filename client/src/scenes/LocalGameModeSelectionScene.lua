@@ -46,7 +46,6 @@ end
 
 function LocalGameModeSelectionScene:updateSelf(dt)
   self.backgroundImg:play(self.animator)
-  self.uiRoot:update(dt)
 end
 
 function LocalGameModeSelectionScene:draw()

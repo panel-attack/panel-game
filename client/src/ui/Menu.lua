@@ -370,10 +370,6 @@ function Menu:handlePress(inputSource, dt)
   return true
 end
 
-function Menu:update(dt)
-
-end
-
 function Menu:drawSelf()
 
 end

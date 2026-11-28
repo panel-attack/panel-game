@@ -116,10 +116,9 @@ end
 
 -- abstract functions to be implemented per scene
 
--- Ran every frame while the scene is active
+-- Ran every frame while the scene is active. The scene's ui isn't updated here: the navigation stack updates it afterwards
 function Scene:update(dt)
   self:updateSelf(dt)
-  self.uiRoot:update(dt)
 end
 
 -- Lays out the tree the scene's ui is in: the game's while the navigation stack shows the scene, else the scene's own
