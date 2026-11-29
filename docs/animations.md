@@ -74,9 +74,9 @@ An array containing drawable objects that will be rendered. This is the main con
 
 ## Drawable Properties
 
-A drawable with a `filePath` draws that image. One without is a container: it draws nothing itself and places its `children`.
+A drawable with a `type` draws that shape, and one with a `filePath` draws that image. One with neither is a container: it draws nothing itself and places its `children`.
 
-A drawable can only have the properties it uses. Any other is an error when the file loads, naming the drawable and the property. The properties under Visual Properties and Texture Properties are for a drawable with an image, so a container can't have a `tint` or an `alpha`: they would change nothing, as its children each draw in their own.
+A drawable can only have the properties it uses. Any other is an error when the file loads, naming the drawable and the property. The properties under Visual Properties are for a drawable that draws a shape or an image, so a container can't have an `alpha`: it would change nothing, as its children each draw in their own. A shape has a `color` and an image a `tint`, and the properties under Texture Properties are for an image.
 
 ### Basic Properties
 
@@ -85,6 +85,31 @@ A unique identifier for the drawable. Used for referencing this drawable from ot
 
 #### `filePath`
 Path to an image file without its extension, relative to the theme folder for theme scenes. `@2x` and `@3x` versions are picked like for other theme images. When specified, loads a texture for this drawable that will be drawn.
+
+#### `type`
+Makes the drawable a shape instead of an image or a container. A shape is drawn over its `size` in its `color` and `alpha`, and takes the same position, transform, blending and animation properties as an image. A drawable with a `type` can't have a `filePath`. A type is written exactly as here, with its capital letter.
+- `"Rectangle"`: a filled rectangle, or its outline with `lineWidth`
+- `"Circle"`: a filled ellipse touching the four sides of its `size`, a circle when width and height are equal
+
+A shape with no `size` fills its parent, so its parent must have a size. It keeps following the parent's size if that changes. A shape with a `size` needs both `width` and `height`.
+
+```json
+{
+  "id": "Panel",
+  "size": {"width": 200, "height": 40},
+  "children": [
+    {"type": "Rectangle", "color": [0.6, 0.6, 1], "alpha": 0.65},
+    {"type": "Rectangle", "lineWidth": 1, "cornerRadius": 4},
+    {"type": "Circle", "size": {"width": 8, "height": 8}, "position": {"x": 6, "y": 16}}
+  ]
+}
+```
+
+#### `lineWidth`
+Only on a `"Rectangle"`. When given, the rectangle is drawn as an outline of this width, centered on the edges of its size, instead of filled.
+
+#### `cornerRadius`
+Only on a `"Rectangle"`. Rounds its corners by this radius (default: square corners).
 
 #### `ref`
 Reference to another drawable by ID or to another JSON file. To reference an ID in this file, just use the ID. To reference an ID in another file use "scenes/file.json#id". If you want to import a whole file, you can just use "scenes/file.json". This allows reusing existing drawables or importing from external files. File references are relative to the theme folder like `filePath`, whichever file they are written in, so a reference can be copied between files unchanged. They can't contain `..`. Every import is its own copy, so a file can be imported more than once.
@@ -105,7 +130,7 @@ Object containing `x` and `y` coordinates for the drawable's position.
 - `y`: Vertical position (default: 0)
 
 #### `size`
-Object containing dimensions for the drawable. Use this to automatically change the xScale or yScale to be appropriate to match the given width or height, or for a repeated texture the area it tiles over, see `wrap`
+Object containing dimensions for the drawable. Use this to automatically change the xScale or yScale to be appropriate to match the given width or height, or for a repeated texture the area it tiles over, see `wrap`. For a shape it is the area the shape is drawn over, see `type`
 - `width`: Width the drawable should be drawn
 - `height`: Height the drawable should be drawn
 
@@ -133,7 +158,7 @@ Determines which point of the drawable is positioned at the x,y coordinates. Opt
 Drawables with non-`"topLeft"` anchor must have width and height greater than 0 set or a texture
 
 #### `pivot`
-Determines the point around which rotation and scaling occur. Same options as `anchor` (default: `"center"` for drawables with a texture, `"topLeft"` for containers).
+Determines the point around which rotation and scaling occur. Same options as `anchor` (default: `"center"` for drawables with a texture or a `type`, `"topLeft"` for containers).
 
 Drawables with non-`"topLeft"` pivot must have width and height greater than 0 set or a texture
 
@@ -143,7 +168,10 @@ Drawables with non-`"topLeft"` pivot must have width and height greater than 0 s
 Transparency level from 0 (fully transparent) to 1 (fully opaque) (default: 1).
 
 #### `tint`
-RGB color tint applied to the drawable as an array of three values [r, g, b] where each component ranges from 0 to 1 (default: [1, 1, 1] for white/no tint).
+Only on a drawable with an image. RGB color tint applied to the image as an array of three values [r, g, b] where each component ranges from 0 to 1 (default: [1, 1, 1] for white/no tint).
+
+#### `color`
+Only on a shape. The color the shape is drawn in, as an array of three values [r, g, b] where each component ranges from 0 to 1 (default: [1, 1, 1] for white). How opaque the shape is goes in `alpha`.
 
 #### `blendMode`
 How this drawable blends with what's behind it (default: `"alpha"`). Uses Love2D blend modes.

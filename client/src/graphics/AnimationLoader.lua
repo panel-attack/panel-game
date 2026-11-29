@@ -5,6 +5,8 @@ local TextureAtlas = require("client.src.graphics.TextureAtlas")
 local AnimationBaker = require("client.src.graphics.AnimationBaker")
 local Drawable = require("client.src.graphics.drawables.Drawable")
 local ImageDrawable = require("client.src.graphics.drawables.ImageDrawable")
+local RectangleDrawable = require("client.src.graphics.drawables.RectangleDrawable")
+local CircleDrawable = require("client.src.graphics.drawables.CircleDrawable")
 local tableUtils = require("common.lib.tableUtils")
 
 -- A class that loads a heirarchy of images and animations from an animation file and returns the drawable objects, each built as
@@ -17,16 +19,10 @@ local AnimationLoader =
   end
 )
 
+-- The classes of drawable a node picks with its type, which is the class's KIND
+local TYPED_CLASSES = {RectangleDrawable, CircleDrawable}
 -- Every class of drawable a node can be built as
-local DRAWABLE_CLASSES = {Drawable, ImageDrawable}
-
--- Returns what an error calls a drawable: its class's kind and its id
----@param kind string
----@param id string?
----@return string
-local function nameOf(kind, id)
-  return kind .. " " .. tostring(id)
-end
+local DRAWABLE_CLASSES = {Drawable, ImageDrawable, unpack(TYPED_CLASSES)}
 
 -- The ways a track can repeat once it has played all its steps
 local TRACK_REPEATS = {none = true, loop = true, yoyo = true}
@@ -114,7 +110,8 @@ local function validateTrackProperties(target, track)
   for _, step in ipairs(track.steps) do
     for _, property in ipairs(tableUtils.getKeys(step.animateProperties)) do
       if type(target[property]) ~= "number" then
-        error("The " .. nameOf(target.KIND, target.id) .. " has a track animating " .. tostring(property) .. ", which it doesn't have")
+        local name = Drawable.nameOf(target.KIND, target.id)
+        error("The " .. name .. " has a track animating " .. tostring(property) .. ", which it doesn't have")
       end
     end
   end
@@ -217,18 +214,38 @@ local function validateFields(animationData, drawableClass)
   for _, field in ipairs(tableUtils.getKeys(animationData)) do
     if not takesField(drawableClass, field) then
       local kinds = kindsTaking(field)
-      local has = "The " .. nameOf(drawableClass.KIND, animationData.id) .. " has the field " .. tostring(field)
+      local has = "The " .. Drawable.nameOf(drawableClass.KIND, animationData.id) .. " has the field " .. tostring(field)
       error(has .. (kinds == "" and ", which no drawable has" or ", which only " .. kinds .. " has"))
     end
   end
 end
 
--- Loads one drawable from the given file directory root and the given animation data, as the class of drawable the node is:
--- an image if it has one, or else a container.
+-- Returns the class of drawable the node is built as: the one its type names, or with no type an image if it has one, or else a
+-- container. Errors if no class has its type.
+---@param animationData table the node as the animation file writes it
+---@return Drawable drawableClass
+local function classOf(animationData)
+  local typeName = animationData.type
+  if typeName == nil then
+    return (animationData.filePath or animationData.texture) and ImageDrawable or Drawable
+  end
+  local typeNames = {}
+  for _, typedClass in ipairs(TYPED_CLASSES) do
+    if typedClass.KIND == typeName then
+      return typedClass
+    end
+    typeNames[#typeNames + 1] = "\"" .. typedClass.KIND .. "\""
+  end
+  error("The drawable " .. tostring(animationData.id) .. " has the unknown type " .. tostring(typeName) .. ", use " ..
+          table.concat(typeNames, " or ") .. ", or no type for an image or a container")
+end
+
+-- Loads one drawable from the given file directory root and the given animation data, as the class of drawable the node is.
 ---@param animator Animator? the animator the node's tracks run on, needed only when it has tracks
 ---@param images table the images already loaded for this file, see loadSharedImage
+---@param parent Drawable? the drawable the node is a child of
 ---@return Drawable? drawable nil if it didn't need to be loaded
-local function loadDrawables(rootPath, animationData, animator, images)
+local function loadDrawables(rootPath, animationData, animator, images, parent)
   if animationData.ref == nil and animationData.templateOnly then
     -- Skip templateOnly items unless they are references
     return nil
@@ -236,20 +253,21 @@ local function loadDrawables(rootPath, animationData, animator, images)
 
   assert((animationData.size == nil or animationData.size.width == nil) or animationData.xScale == nil, "Node has both xScale and width set, pick only one way to specify the width")
   assert((animationData.size == nil or animationData.size.height == nil) or animationData.yScale == nil, "Node has both yScale and height set, pick only one way to specify the height")
-  local texture = imageOf(rootPath, animationData, images)
-  local drawableClass = texture and ImageDrawable or Drawable
+  local drawableClass = classOf(animationData)
   validateFields(animationData, drawableClass)
-  local obj = drawableClass(animationData, texture)
+  local obj = drawableClass(animationData, parent, imageOf(rootPath, animationData, images))
 
-  assert(obj.anchor == "topLeft" or obj.width > 0 and obj.height > 0, "Objects must have width and height if you have a non top left anchor")
-  assert(obj.pivot == "topLeft" or obj.width > 0 and obj.height > 0, "Objects must have width and height if you have a non top left pivot")
+  -- a drawable filling its parent has the parent's size, which can be nothing
+  local hasSize = obj.fillsParent or (obj.width or 0) > 0 and (obj.height or 0) > 0
+  assert(obj.anchor == "topLeft" or hasSize, "Objects must have width and height if you have a non top left anchor")
+  assert(obj.pivot == "topLeft" or hasSize, "Objects must have width and height if you have a non top left pivot")
 
   for _,track in ipairs(animationData.animationTracks or {}) do
     assert(animator, "Animation tracks need an animator to run on")
     AnimationLoader.playTrack(obj, track, animator)
   end
   for _, childData in ipairs(animationData.children or {}) do
-    local drawable = loadDrawables(rootPath, childData, animator, images)
+    local drawable = loadDrawables(rootPath, childData, animator, images, obj)
     if drawable then
       obj.children[#obj.children+1] = drawable
     end

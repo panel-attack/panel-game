@@ -10,12 +10,13 @@ local GraphicsUtil = require("client.src.graphics.graphics_util")
 ---@field isRepeated boolean? whether its image tiles over its size
 ---@field scrollX number? how far a repeated image's tiles are moved left, in the image's pixels
 ---@field scrollY number? how far a repeated image's tiles are moved up
----@overload fun(data: table, texture: love.Texture): ImageDrawable
+---@overload fun(data: table, parent: Drawable?, texture: love.Texture): ImageDrawable
 local ImageDrawable = class(
 ---@param self ImageDrawable
 ---@param data table the node as the animation file writes it, with no ref left to resolve
+---@param parent Drawable? the drawable it is a child of
 ---@param texture love.Texture the image the node's filePath names, or the one code gave the node
-function(self, data, texture)
+function(self, data, parent, texture)
   self:readDrawingFields(data)
   self.texture = texture
   self.tint = data.tint or {1, 1, 1}

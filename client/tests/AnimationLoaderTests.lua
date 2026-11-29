@@ -718,6 +718,166 @@ local function testShippedAnimationFilesLoad()
   end
 end
 
+-- Draws the drawables onto a black canvas of the given size, one pixel a unit, and returns its pixels
+local function drawnPixels(drawables, width, height)
+  local canvas = love.graphics.newCanvas(width, height, {dpiscale = 1})
+  love.graphics.push("all")
+  love.graphics.setCanvas(canvas)
+  love.graphics.clear(0, 0, 0, 1)
+  AnimationLoader.drawDrawables(drawables)
+  love.graphics.pop()
+  return GraphicsUtil.readbackTexture(canvas)
+end
+
+-- Errors unless the pixel has the color, each channel within 2/255
+local function assertPixel(pixels, x, y, color, message)
+  local r, g, b = pixels:getPixel(x, y)
+  local isClose = math.abs(r - color[1]) < 0.01 and math.abs(g - color[2]) < 0.01 and math.abs(b - color[3]) < 0.01
+  assert(isClose, string.format("%s: expected %s at %d,%d, got %.2f,%.2f,%.2f", message, table.concat(color, ","), x, y, r, g, b))
+end
+
+local BLACK = {0, 0, 0}
+
+-- Returns the drawables of shape data made in code
+local function loadShapes(drawables)
+  return AnimationLoader.loadFromData("", {drawables = drawables})
+end
+
+-- A rectangle fills its size in its color and alpha
+local function testRectangleFillsItsSizeInItsColorAndAlpha()
+  local size = {width = 4, height = 3}
+  local shapes = loadShapes({{type = "Rectangle", position = {x = 2, y = 1}, size = size, color = {1, 0, 0}, alpha = 0.5}})
+
+  local pixels = drawnPixels(shapes, 8, 8)
+
+  assertPixel(pixels, 2, 1, {0.5, 0, 0}, "The rectangle's first pixel")
+  assertPixel(pixels, 5, 3, {0.5, 0, 0}, "The rectangle's last pixel")
+  assertPixel(pixels, 6, 3, BLACK, "Right of the rectangle")
+  assertPixel(pixels, 5, 4, BLACK, "Below the rectangle")
+  assertPixel(pixels, 1, 1, BLACK, "Left of the rectangle")
+end
+
+-- A shape given no color is white
+local function testShapeWithoutAColorIsWhite()
+  local shapes = loadShapes({{type = "Rectangle", size = {width = 4, height = 4}}})
+
+  assertPixel(drawnPixels(shapes, 4, 4), 2, 2, {1, 1, 1}, "The middle of the rectangle")
+end
+
+-- A rectangle with a line width draws only its outline
+local function testRectangleWithALineWidthDrawsItsOutline()
+  local size = {width = 10, height = 10}
+  local shapes = loadShapes({{type = "Rectangle", position = {x = 4, y = 4}, size = size, lineWidth = 2, color = {0, 1, 0}}})
+
+  local pixels = drawnPixels(shapes, 18, 18)
+
+  assertPixel(pixels, 4, 9, {0, 1, 0}, "The left edge")
+  assertPixel(pixels, 9, 13, {0, 1, 0}, "The bottom edge")
+  assertPixel(pixels, 9, 9, BLACK, "The middle of an outline")
+end
+
+-- A rectangle with a corner radius leaves its corners empty
+local function testRectangleWithACornerRadiusRoundsItsCorners()
+  local shapes = loadShapes({{type = "Rectangle", size = {width = 12, height = 12}, cornerRadius = 6, color = {0, 0, 1}}})
+
+  local pixels = drawnPixels(shapes, 12, 12)
+
+  assertPixel(pixels, 0, 0, BLACK, "The rounded corner")
+  assertPixel(pixels, 6, 0, {0, 0, 1}, "The middle of the top edge")
+  assertPixel(pixels, 6, 6, {0, 0, 1}, "The middle")
+end
+
+-- A circle fills the middle of its size and leaves the corners empty
+local function testCircleFillsItsSizeButNotTheCorners()
+  local shapes = loadShapes({{type = "Circle", position = {x = 2, y = 2}, size = {width = 12, height = 12}, color = {1, 1, 0}}})
+
+  local pixels = drawnPixels(shapes, 16, 16)
+
+  assertPixel(pixels, 8, 8, {1, 1, 0}, "The middle of the circle")
+  assertPixel(pixels, 3, 8, {1, 1, 0}, "Just inside the circle's left")
+  assertPixel(pixels, 2, 2, BLACK, "The corner of the circle's size")
+  assertPixel(pixels, 15, 8, BLACK, "Right of the circle")
+end
+
+-- A shape without a size fills its parent, and follows the parent's size when that changes
+local function testShapeWithoutASizeFillsItsParent()
+  local shapes = loadShapes({{
+    position = {x = 2, y = 2}, size = {width = 8, height = 6},
+    children = {{type = "Rectangle", color = {1, 0, 0}}}
+  }})
+
+  local pixels = drawnPixels(shapes, 12, 12)
+  assertPixel(pixels, 2, 2, {1, 0, 0}, "The parent's first pixel")
+  assertPixel(pixels, 9, 7, {1, 0, 0}, "The parent's last pixel")
+  assertPixel(pixels, 10, 7, BLACK, "Right of the parent")
+
+  shapes[1].width = 4
+  pixels = drawnPixels(shapes, 12, 12)
+  assertPixel(pixels, 5, 7, {1, 0, 0}, "The narrowed parent's last pixel")
+  assertPixel(pixels, 6, 7, BLACK, "Right of the narrowed parent")
+end
+
+-- Asserts that building the node fails with an error holding every one of the parts
+---@param node table a node of animation data with no refs
+---@param errorParts string[]
+local function assertNodeFailsToLoad(node, errorParts)
+  assertDataFailsToLoad({drawables = {node}}, nil, errorParts)
+end
+
+-- A shape without a size has nothing to fill unless its parent has one
+local function testShapeWithoutASizeNeedsASizedParent()
+  assertNodeFailsToLoad({id = "Lost", type = "Rectangle"}, {"Rectangle Lost", "parent"})
+  assertNodeFailsToLoad({children = {{id = "Unsized", type = "Circle"}}}, {"Circle Unsized", "parent"})
+end
+
+-- A type is the name of a kind of drawable as it is written, so any other fails naming the types there are
+local function testUnknownTypeErrors()
+  local size = {width = 4, height = 4}
+
+  assertNodeFailsToLoad({id = "Odd", type = "Triangle", size = size}, {"Odd", "Triangle", "\"Rectangle\"", "\"Circle\""})
+  assertNodeFailsToLoad({id = "Small", type = "rectangle", size = size}, {"Small", "rectangle", "\"Rectangle\""})
+end
+
+-- A drawable has only the fields it draws with: a shape has a color and no image or tint, an image a tint and no color, and only a
+-- rectangle a line width or corner radius
+local function testFieldsOfAnotherTypeError()
+  local size = {width = 4, height = 4}
+  local image = TestUtils.solidImage(2, 2, {1, 1, 1})
+
+  assertNodeFailsToLoad({id = "Box", type = "Rectangle", size = size, tint = {1, 0, 0}}, {"Rectangle Box", "tint", "an image"})
+  assertNodeFailsToLoad({id = "Box", type = "Rectangle", size = size, filePath = "test_image"}, {"Rectangle Box", "filePath"})
+  assertNodeFailsToLoad({id = "Picture", texture = image, color = {1, 0, 0}}, {"image Picture", "color", "a Rectangle or a Circle"})
+  assertNodeFailsToLoad({id = "Dot", type = "Circle", size = size, lineWidth = 2}, {"Circle Dot", "lineWidth", "a Rectangle"})
+  assertNodeFailsToLoad({id = "Dot", type = "Circle", size = size, cornerRadius = 2}, {"Circle Dot", "cornerRadius"})
+  assertNodeFailsToLoad({id = "Group", size = size, lineWidth = 2}, {"container Group", "lineWidth"})
+end
+
+-- A color is its red, green and blue, with how opaque it is in alpha
+local function testShapeColorIsThreeNumbers()
+  local size = {width = 4, height = 4}
+
+  assertNodeFailsToLoad({id = "Box", type = "Rectangle", size = size, color = {1, 0, 0, 0.5}}, {"Rectangle Box", "color"})
+  assertNodeFailsToLoad({id = "Box", type = "Rectangle", size = size, color = "red"}, {"Rectangle Box", "color"})
+end
+
+-- A shape is drawn over a width and a height, so a size giving only one of them says which one is missing
+local function testShapeSizeNeedsAWidthAndAHeight()
+  assertNodeFailsToLoad({id = "Thin", type = "Rectangle", size = {width = 4}}, {"Rectangle Thin", "height"})
+end
+
+-- Shapes need a window to draw on
+local function runShapeDrawingTests()
+  if not love.graphics.isActive() then
+    return
+  end
+  testRectangleFillsItsSizeInItsColorAndAlpha()
+  testShapeWithoutAColorIsWhite()
+  testRectangleWithALineWidthDrawsItsOutline()
+  testRectangleWithACornerRadiusRoundsItsCorners()
+  testCircleFillsItsSizeButNotTheCorners()
+  testShapeWithoutASizeFillsItsParent()
+end
+
 local function runAllTests()
   print("Running AnimationLoader tests...")
 
@@ -761,6 +921,12 @@ local function runAllTests()
   testFieldNoDrawableHasErrors()
   testTrackOnAPropertyTheDrawableLacksErrors()
   testShippedAnimationFilesLoad()
+  runShapeDrawingTests()
+  testShapeWithoutASizeNeedsASizedParent()
+  testUnknownTypeErrors()
+  testFieldsOfAnotherTypeError()
+  testShapeColorIsThreeNumbers()
+  testShapeSizeNeedsAWidthAndAHeight()
 
   print("✓ All AnimationLoader tests passed!")
 end

@@ -80,6 +80,14 @@ local function testSiblingsOfAStencilAreNotStill()
   assertEqual(runIds(runs), "A,B | C,D", "The stencil and the siblings it masks with should split the runs")
 end
 
+-- A shape is drawn every frame in its place, so the images after it can't be drawn ahead of it into the run before it
+local function testShapeEndsARun()
+  local shape = {id = "Shape", type = "Rectangle", size = {width = 2, height = 2}}
+  local runs = stillRuns({node("A"), node("B"), shape, node("C"), node("D")})
+
+  assertEqual(runIds(runs), "A,B | C,D", "The shape should split the runs")
+end
+
 -- A lone still part is already one image, so baking it gains nothing
 local function testLoneStillPartIsNotARun()
   local runs = stillRuns({node("Lone"), node("Moving", {animationTracks = movingTracks()}), node("A"), node("B")})
@@ -143,6 +151,20 @@ local function testEachRunIsDrawnAsOneImage()
   assertEqual(draws, 3, "Two run images and Mover should be drawn")
 end
 
+-- A shape between two runs of still images is drawn over the first run's image and under the second's
+local function testShapeBetweenRunsDrawsInOrder()
+  local filePath = TEST_PATH .. "shapeBetweenRuns.json"
+  local baked = AnimationLoader.loadFromFile(TEST_PATH, filePath, Animator(), 1)
+  local partByPart = AnimationLoader.loadFromData(TEST_PATH, FileUtils.readJsonFile(filePath), Animator())
+  assert(baked[1].bakedRun, "The images before the shape should be baked")
+
+  local bakedPixels = render(baked, 1)
+  local _, green = bakedPixels:getPixel(1, 1)
+  assert(green > 0.5, "The shape should be drawn where no image covers it, its green there is " .. green)
+  local difference = TestUtils.largestPixelDifference(render(partByPart, 1), bakedPixels)
+  assert(difference <= 1, "The baked scene should look the same with a shape between its runs, it is " .. difference .. "/255 off")
+end
+
 -- A run is baked only as far as the canvas, as nothing still ever moves onto it
 local function testRunIsCroppedToTheShownArea()
   local baked = AnimationLoader.loadFromFile(TEST_PATH, TEST_PATH .. "runPastTheCanvas.json", Animator(), 1)
@@ -157,12 +179,14 @@ local function runAllTests()
   testOtherBlendModeEndsARun()
   testRepeatedImageEndsARun()
   testSiblingsOfAStencilAreNotStill()
+  testShapeEndsARun()
   testLoneStillPartIsNotARun()
   -- without a window there is nothing to bake into
   if love.graphics.isActive() then
     testBakedSceneDrawsTheSame()
     testBakedSceneDrawsTheSameAtAFractionalDensity()
     testEachRunIsDrawnAsOneImage()
+    testShapeBetweenRunsDrawsInOrder()
     testRunIsCroppedToTheShownArea()
   end
 end

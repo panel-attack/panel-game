@@ -12,7 +12,7 @@ local AnimationBaker = {}
 local SHOWN_SIDE = math.max(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
 
 -- Adds the node's parts that can be baked to the last run, or ends it at a part that moves or can't be drawn ahead of time.
--- A part moves when it or a node above it has tracks, and siblings a stencil masks with are drawn every frame.
+-- A part moves when it or a node above it has tracks, siblings a stencil masks with are drawn every frame, and so is a shape.
 ---@param node Drawable
 ---@param moves boolean whether a node above this one moves, or it is masked with by a stencil
 ---@param runs Drawable[][] the runs so far, the last one still open

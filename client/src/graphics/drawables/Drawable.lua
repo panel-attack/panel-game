@@ -41,6 +41,7 @@ local sharedTransform = love.math.newTransform()
 ---@field animationTracks table[] its tracks as the animation file writes them
 ---@field originalRef string? the id of the node it was a ref to
 ---@field children Drawable[] drawn after it in its space, in order
+---@field fillsParent boolean? whether its size is its parent's, taken again each time it is drawn; set by fillParent
 ---@field drawSelf (fun(self: Drawable))? draws its own picture at its origin and sets the color for it; a container has none
 ---@field alpha number? how opaque its own picture is, from 0 to 1, set by readDrawingFields
 ---@field blendMode string? the LÖVE blend mode its own picture is drawn in, set by readDrawingFields
@@ -50,7 +51,7 @@ local sharedTransform = love.math.newTransform()
 ---@field quad love.Quad? the part of the texture a class that draws an image draws, its region of an atlas page for one
 ---@field bakedRun {texture: love.Texture, transform: love.Transform}? the image of a run of still parts AnimationBaker has it draw first
 ---@field drawsNothing boolean? set by AnimationBaker when neither it nor anything under it draws any more
----@overload fun(data: table): Drawable
+---@overload fun(data: table, parent: Drawable?): Drawable
 local Drawable = class(
 ---@param self Drawable
 ---@param data table the node as the animation file writes it, with no ref left to resolve
@@ -80,6 +81,14 @@ Drawable.DEFAULT_PIVOT = "topLeft"
 -- The fields readDrawingFields reads, for the FIELDS of a class that draws something
 Drawable.DRAWING_FIELDS = {"alpha", "blendMode", "alphaMode", "stencil"}
 
+-- Returns what an error calls a drawable of the kind with the id
+---@param kind string a class's KIND
+---@param id string?
+---@return string
+function Drawable.nameOf(kind, id)
+  return kind .. " " .. tostring(id)
+end
+
 -- Reads what every drawable with a drawSelf takes from its node: how opaque it is, how it blends and whether its siblings mask it
 ---@param data table the node as the animation file writes it
 function Drawable:readDrawingFields(data)
@@ -87,6 +96,17 @@ function Drawable:readDrawingFields(data)
   self.blendMode = data.blendMode or "alpha"
   self.alphaMode = data.alphaMode or "alphamultiply"
   self.stencil = data.stencil == true
+end
+
+-- Makes the drawable fill its parent from now on: its size is the parent's, and follows it when the parent's changes.
+-- Errors if it has no parent with a size.
+---@param parent Drawable? the drawable it is a child of
+function Drawable:fillParent(parent)
+  if not (parent and parent.width and parent.height) then
+    error("The " .. Drawable.nameOf(self.KIND, self.id) .. " has no size, so it fills its parent, but it has no parent with a size")
+  end
+  self.fillsParent = true
+  self.width, self.height = parent.width, parent.height
 end
 
 -- Returns how far the anchor's point is from the drawable's top left corner
@@ -204,6 +224,10 @@ function Drawable:draw(parent)
   end
   if self.drawsNothing then
     return
+  end
+
+  if self.fillsParent and parent then
+    self.width, self.height = parent.width, parent.height
   end
 
   love.graphics.push()
