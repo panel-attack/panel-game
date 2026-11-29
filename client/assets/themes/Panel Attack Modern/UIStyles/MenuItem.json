@@ -1,32 +1,127 @@
 {
   "drawables": [
     {
-      "id": "MenuItem",
+      "id": "Sparkle",
+      "templateOnly": true,
+      "filePath": "scenes/Sparkle",
+      "anchor": "center",
+      "size": {"width": 9, "height": 9},
+      "tint": [1, 0.89, 0.63],
+      "blendMode": "add",
+      "alpha": 0,
+      "animationTracks": [
+        {"repeat": "loop", "steps": [
+          {"durationSeconds": 3.1, "easeType": "linear", "animateProperties": {"x": 5, "y": -40, "rotation": 1.5708}}
+        ]},
+        {"repeat": "loop", "steps": [
+          {"durationSeconds": 0.56, "easeType": "quadout", "animateProperties": {"alpha": 0.32}},
+          {"durationSeconds": 2.54, "easeType": "quadin", "animateProperties": {"alpha": 0}}
+        ]}
+      ]
+    },
+    {
+      "id": "Gear",
+      "templateOnly": true,
+      "children": [
+        {
+          "filePath": "scenes/Gear0",
+          "anchor": "center",
+          "size": {"width": 30, "height": 30},
+          "animationTracks": [
+            {"repeat": "loop", "steps": [{"durationSeconds": 8, "easeType": "linear", "animateProperties": {"rotation": 6.28318}}]}
+          ]
+        },
+        {"filePath": "scenes/Disc", "anchor": "center", "size": {"width": 30, "height": 30}, "tint": [0.3, 0.2, 0.09]}
+      ]
+    },
+    {
+      "id": "Root",
       "states": {
         "default": [
-          {"id": "Fill", "type": "Rectangle", "color": [1, 1, 1], "alpha": 0.15},
-          {"id": "Outline", "type": "Rectangle", "lineWidth": 1, "color": [1, 1, 1], "alpha": 0.15}
+          {"id": "Plate", "type": "SlicedImage", "filePath": "menu/Row", "slice": [16, 16, 16, 16]}
         ],
         "selected": [
-          {
-            "id": "SelectedFill",
-            "type": "Rectangle",
-            "color": [0.6, 0.6, 1],
-            "alpha": 0.65,
+          {"id": "Frame", "type": "SlicedImage", "filePath": "menu/SelectionFrame", "slice": [38, 38, 38, 38], "inset": -18},
+          {"id": "Sparkle1", "ref": "Sparkle", "overrides": {"parentAnchor": [0.08, 0.82]}},
+          {"id": "Sparkle2", "ref": "Sparkle", "overrides": {
+            "parentAnchor": [0.17, 0.92], "size": {"width": 15, "height": 15},
             "animationTracks": [
-              {"repeat": "yoyo", "steps": [{"durationSeconds": 0.5236, "easeType": "sineinout", "animateProperties": {"alpha": 0.775}}]}
+              {"steps": [{"durationSeconds": 3.9, "delaySeconds": 1.7, "animateProperties": {"x": -7, "y": -52, "rotation": -1.5708}}]},
+              {"steps": [{"durationSeconds": 0.7, "delaySeconds": 1.7, "animateProperties": {"alpha": 0.4}}, {"durationSeconds": 3.2}]}
             ]
-          },
-          {
-            "id": "SelectedOutline",
-            "type": "Rectangle",
-            "lineWidth": 1,
-            "color": [0.6, 0.6, 1],
-            "alpha": 0.65,
+          }},
+          {"id": "Sparkle3", "ref": "Sparkle", "overrides": {
+            "parentAnchor": [0.26, 0.74], "size": {"width": 7, "height": 7},
             "animationTracks": [
-              {"repeat": "yoyo", "steps": [{"durationSeconds": 0.5236, "easeType": "sineinout", "animateProperties": {"alpha": 1.15}}]}
+              {"steps": [{"durationSeconds": 2.7, "delaySeconds": 0.6, "animateProperties": {"x": 3, "y": -30, "rotation": 1.5708}}]},
+              {"steps": [{"durationSeconds": 0.49, "delaySeconds": 0.6, "animateProperties": {"alpha": 0.28}}, {"durationSeconds": 2.21}]}
             ]
-          }
+          }},
+          {"id": "Sparkle4", "ref": "Sparkle", "overrides": {
+            "parentAnchor": [0.35, 0.88], "size": {"width": 12, "height": 12},
+            "animationTracks": [
+              {"steps": [{"durationSeconds": 4.3, "delaySeconds": 2.9, "animateProperties": {"x": 8, "y": -48, "rotation": -1.5708}}]},
+              {"steps": [{"durationSeconds": 0.77, "delaySeconds": 2.9, "animateProperties": {"alpha": 0.36}}, {"durationSeconds": 3.53}]}
+            ]
+          }},
+          {"id": "Sparkle5", "ref": "Sparkle", "overrides": {
+            "parentAnchor": [0.44, 0.8], "size": {"width": 18, "height": 18},
+            "animationTracks": [
+              {"steps": [{"durationSeconds": 3.5, "delaySeconds": 1.1, "animateProperties": {"x": -4, "y": -44, "rotation": 1.5708}}]},
+              {"steps": [{"durationSeconds": 0.63, "delaySeconds": 1.1, "animateProperties": {"alpha": 0.4}}, {"durationSeconds": 2.87}]}
+            ]
+          }},
+          {"id": "Sparkle6", "ref": "Sparkle", "overrides": {
+            "parentAnchor": [0.52, 0.94], "size": {"width": 8, "height": 8},
+            "animationTracks": [
+              {"steps": [{"durationSeconds": 2.9, "delaySeconds": 3.6, "animateProperties": {"x": 6, "y": -36, "rotation": -1.5708}}]},
+              {"steps": [{"durationSeconds": 0.52, "delaySeconds": 3.6, "animateProperties": {"alpha": 0.3}}, {"durationSeconds": 2.38}]}
+            ]
+          }},
+          {"id": "Sparkle7", "ref": "Sparkle", "overrides": {
+            "parentAnchor": [0.61, 0.78], "size": {"width": 13, "height": 13},
+            "animationTracks": [
+              {"steps": [{"durationSeconds": 4.7, "delaySeconds": 0.3, "animateProperties": {"x": -9, "y": -54, "rotation": 1.5708}}]},
+              {"steps": [{"durationSeconds": 0.85, "delaySeconds": 0.3, "animateProperties": {"alpha": 0.36}}, {"durationSeconds": 3.85}]}
+            ]
+          }},
+          {"id": "Sparkle8", "ref": "Sparkle", "overrides": {
+            "parentAnchor": [0.69, 0.9], "size": {"width": 10, "height": 10},
+            "animationTracks": [
+              {"steps": [{"durationSeconds": 3.3, "delaySeconds": 2.2, "animateProperties": {"x": 4, "y": -38, "rotation": -1.5708}}]},
+              {"steps": [{"durationSeconds": 0.59, "delaySeconds": 2.2, "animateProperties": {"alpha": 0.34}}, {"durationSeconds": 2.71}]}
+            ]
+          }},
+          {"id": "Sparkle9", "ref": "Sparkle", "overrides": {
+            "parentAnchor": [0.77, 0.84], "size": {"width": 16, "height": 16},
+            "animationTracks": [
+              {"steps": [{"durationSeconds": 4.1, "delaySeconds": 4.1, "animateProperties": {"x": -6, "y": -50, "rotation": 1.5708}}]},
+              {"steps": [{"durationSeconds": 0.74, "delaySeconds": 4.1, "animateProperties": {"alpha": 0.4}}, {"durationSeconds": 3.36}]}
+            ]
+          }},
+          {"id": "Sparkle10", "ref": "Sparkle", "overrides": {
+            "parentAnchor": [0.85, 0.76], "size": {"width": 7, "height": 7},
+            "animationTracks": [
+              {"steps": [{"durationSeconds": 2.6, "delaySeconds": 1.4, "animateProperties": {"x": 7, "y": -28, "rotation": -1.5708}}]},
+              {"steps": [{"durationSeconds": 0.47, "delaySeconds": 1.4, "animateProperties": {"alpha": 0.28}}, {"durationSeconds": 2.13}]}
+            ]
+          }},
+          {"id": "Sparkle11", "ref": "Sparkle", "overrides": {
+            "parentAnchor": [0.92, 0.9], "size": {"width": 11, "height": 11},
+            "animationTracks": [
+              {"steps": [{"durationSeconds": 3.7, "delaySeconds": 0.9, "animateProperties": {"x": -3, "y": -42, "rotation": 1.5708}}]},
+              {"steps": [{"durationSeconds": 0.67, "delaySeconds": 0.9, "animateProperties": {"alpha": 0.34}}, {"durationSeconds": 3.03}]}
+            ]
+          }},
+          {"id": "Sparkle12", "ref": "Sparkle", "overrides": {
+            "parentAnchor": [0.56, 0.7], "size": {"width": 20, "height": 20},
+            "animationTracks": [
+              {"steps": [{"durationSeconds": 5.3, "delaySeconds": 4.9, "animateProperties": {"x": 2, "y": -36, "rotation": -1.5708}}]},
+              {"steps": [{"durationSeconds": 0.95, "delaySeconds": 4.9, "animateProperties": {"alpha": 0.36}}, {"durationSeconds": 4.35}]}
+            ]
+          }},
+          {"id": "LeftGear", "ref": "Gear", "overrides": {"parentAnchor": [0, 0.5]}},
+          {"id": "RightGear", "ref": "Gear", "overrides": {"parentAnchor": [1, 0.5]}}
         ]
       }
     }

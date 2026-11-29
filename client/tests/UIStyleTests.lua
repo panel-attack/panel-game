@@ -512,63 +512,72 @@ local function withRealDefaultTheme(selectedTheme, test)
   end
 end
 
--- Returns a laid out menu item whose one part draws nothing, so only the item's own drawing shows
-local function emptyMenuItem()
-  local menuItem = MenuItem.createMenuItem(UIElement({layoutRules = {sizing = Layout.fixedSize(40, 10)}}))
-  menuItem:layOut()
-  return menuItem
+-- Returns the states the UI style file has drawables for, after the default state every element has
+---@param file UIStyleFile
+---@return string[]
+local function statesOfFile(file)
+  local states = {}
+  for state in pairs(file.states) do
+    if state ~= "default" then
+      states[#states + 1] = state
+    end
+  end
+  table.sort(states)
+  table.insert(states, 1, "default")
+  return states
 end
 
--- Returns the pixels the menu item draws in a frame that updates it by the given seconds, none if not given
-local function menuItemPixels(menuItem, dt)
-  return pixelsOfFrame(menuItem, menuItem.layoutRect.width, menuItem.layoutRect.height, dt)
+-- Returns whether anything was drawn on the black pixels
+---@param pixels love.ImageData
+---@return boolean
+local function isAnythingDrawn(pixels)
+  for y = 0, pixels:getHeight() - 1 do
+    for x = 0, pixels:getWidth() - 1 do
+      local r, g, b = pixels:getPixel(x, y)
+      if r + g + b > 0.05 then
+        return true
+      end
+    end
+  end
+  return false
 end
 
--- Returns the pixels of the menu item's rect as the code drew it before menu items had a UI style file: a fill and an outline in
--- one color, each with its own opacity
-local function codeDrawnMenuItemPixels(menuItem, color, fillOpacity, outlineOpacity)
-  local width, height = menuItem.layoutRect.width, menuItem.layoutRect.height
-  local canvas = love.graphics.newCanvas(width, height, {dpiscale = 1})
-  love.graphics.push("all")
-  love.graphics.setCanvas(canvas)
-  love.graphics.clear(0, 0, 0, 1)
-  GraphicsUtil.drawRectangle("fill", 0, 0, width, height, color[1], color[2], color[3], fillOpacity)
-  GraphicsUtil.drawRectangle("line", 0, 0, width, height, color[1], color[2], color[3], outlineOpacity)
-  love.graphics.pop()
-  return GraphicsUtil.readbackTexture(canvas)
-end
-
--- Errors unless every pixel has the color of the same pixel in expected
-local function assertSamePixels(pixels, expected, message)
-  for y = 0, expected:getHeight() - 1 do
-    for x = 0, expected:getWidth() - 1 do
-      local r, g, b = expected:getPixel(x, y)
-      assertPixel(pixels, x, y, {r, g, b}, message)
+-- Every UI style file of the default theme loads and draws over a rect in each state it has drawables for, whatever its art is,
+-- and draws something in one of them at least. A state can draw nothing, as a choice that isn't picked shows its group's well.
+local function testEveryDefaultThemeFileDrawsInEachOfItsStates()
+  local fileNames = love.filesystem.getDirectoryItems(Theme.defaultThemeDirectoryPath .. "/" .. UIStyle.FOLDER)
+  table.sort(fileNames)
+  for _, fileName in ipairs(fileNames) do
+    local name = fileName:match("^(.+)%.json$")
+    if name then
+      local states = statesOfFile(themes[config.theme]:getUIStyleFile(name))
+      local style = UIStyle(name, states)
+      local drawsSomething = false
+      for _, state in ipairs(states) do
+        style:update(0, 120, 40, state)
+        style:resize(120, 40)
+        local pixels = pixelsDrawnBy(120, 40, function()
+          style:draw()
+        end)
+        drawsSomething = drawsSomething or isAnythingDrawn(pixels)
+      end
+      assert(drawsSomething, fileName .. " should draw something in one of its states at least")
     end
   end
 end
 
-local WHITE = {1, 1, 1}
-local SELECTED_BLUE = {0.6, 0.6, 1}
--- half a turn of the selected pulse, which went from dimmest to brightest and back 6 / (2 * pi) times a second
-local SELECTED_PULSE_SECONDS = math.pi / 6
-
--- The default theme's file gives a menu item the look the code drew: a faint white fill and outline
-local function testMenuItemLooksAsItDidDrawnInCode()
-  local menuItem = emptyMenuItem()
-
-  assertSamePixels(menuItemPixels(menuItem), codeDrawnMenuItemPixels(menuItem, WHITE, 0.15, 0.15), "A menu item")
+-- Returns a laid out menu item whose one part draws nothing, so only the item's own drawing shows
+---@param width number? the part's width, 40 if not given
+---@param height number? the part's height, 10 if not given
+local function emptyMenuItem(width, height)
+  local menuItem = MenuItem.createMenuItem(UIElement({layoutRules = {sizing = Layout.fixedSize(width or 40, height or 10)}}))
+  menuItem:layOut()
+  return menuItem
 end
 
--- A selected item is blue, and pulses from its dimmest to its brightest as the code drew it
-local function testSelectedMenuItemPulsesAsItDidDrawnInCode()
-  local menuItem = emptyMenuItem()
-  menuItem:setSelected(true)
-  assertSamePixels(menuItemPixels(menuItem), codeDrawnMenuItemPixels(menuItem, SELECTED_BLUE, 0.65, 0.65), "A selected item at its dimmest")
-
-  local pixels = menuItemPixels(menuItem, SELECTED_PULSE_SECONDS)
-
-  assertSamePixels(pixels, codeDrawnMenuItemPixels(menuItem, SELECTED_BLUE, 0.775, 1.15), "A selected item at its brightest")
+-- Returns the pixels the menu item draws in a frame
+local function menuItemPixels(menuItem)
+  return pixelsOfFrame(menuItem, menuItem.layoutRect.width, menuItem.layoutRect.height)
 end
 
 -- A theme with its own menu item file shows that and none of the default theme's fill or outline
@@ -616,14 +625,13 @@ local function runAllTests()
   withTestThemes(testElementDrawnBeforeItsFirstUpdateErrors)
   -- elements need a window to draw on
   if love.graphics.isActive() then
+    withRealDefaultTheme(consts.DEFAULT_THEME_ID, testEveryDefaultThemeFileDrawsInEachOfItsStates)
+    withRealDefaultTheme("UIStylePlainTheme", testEveryDefaultThemeFileDrawsInEachOfItsStates)
     withTestThemes(testDrawablesPlacedFromTheRectFollowItsSize)
     withTestThemes(testElementDrawsItsFileOverItsLayoutRect)
     withTestThemes(testUpdatingAnElementRunsItsFilesTracks)
     withTestThemes(testElementIsDrawnInTheStateItsLastUpdateFoundItIn)
     withTestThemes(testThemesOwnMenuItemFileReplacesTheDefaultThemes)
-    withRealDefaultTheme(consts.DEFAULT_THEME_ID, testMenuItemLooksAsItDidDrawnInCode)
-    withRealDefaultTheme("UIStylePlainTheme", testMenuItemLooksAsItDidDrawnInCode)
-    withRealDefaultTheme(consts.DEFAULT_THEME_ID, testSelectedMenuItemPulsesAsItDidDrawnInCode)
   end
 end
 
