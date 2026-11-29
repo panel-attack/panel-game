@@ -1,37 +1,39 @@
 local PATH = (...):gsub('%.[^%.]+$', '')
 local UiElement = require(PATH .. ".UIElement")
 local Label = require(PATH .. ".Label")
-local TextButton = require(PATH .. ".TextButton")
 local Layout = require(PATH .. ".Layout")
 local class = require("common.lib.class")
 local system = require("client.src.system")
 local DebugSettings = require("client.src.debug.DebugSettings")
 
----@class MenuItem : UiElement
----@field TYPE string type identifier for this class
----@field textButton TextButton? optional reference to a text button if this item contains one
----@field control UiElement? the item's part that its presses go to
----@field onSelectedFunction function? callback function to execute when the item is selected
----@field isSelected boolean whether the menu's selection is on this item
-
 ---@class MenuItemOptions : UiElementOptions
 
----@class MenuItem
+-- Lays out a row of a menu and tracks whether the menu's selection is on it, with a subclass and UI style file for each kind of row.
+---@class MenuItem : UiElement
+---@field TYPE string type identifier for this class
+---@field control UiElement? the item's part that its presses go to, nil for a row that takes them itself
+---@field onSelectedFunction function? callback function to execute when the item is selected
+---@field isSelected boolean whether the menu's selection is on this item
 ---@overload fun(options: MenuItemOptions): MenuItem
 local MenuItem = class(
   function(self, options)
-  self.TYPE = "MenuItem"
   self.isSelected = false
 end,
 UiElement)
 
+MenuItem.TYPE = "MenuItem"
 MenuItem.PADDING = 2
-MenuItem.uiStyle = "MenuItem"
-local DRAW_STATES = {"default", "selected"}
+local DRAW_STATES = {"default", "selected", "pressed"}
 -- from the item's left edge to the element after the label is the label's width and this
 local SPACE_BETWEEN = 16
 -- the height a touch screen gives every part, a finger's
 local TOUCH_HEIGHT = 30
+
+-- Returns whether the game runs on a touch screen, where every part of a row is a finger high
+---@return boolean
+local function isOnTouchScreen()
+  return system.isMobileOS() or DebugSettings.simulateMobileOS()
+end
 
 -- Returns the sizing raised to at least the size, of the same type
 ---@param sizing LayoutSizing?
@@ -46,223 +48,75 @@ local function atLeast(sizing, size)
   return {type = sizing.type, min = min, max = sizing.max and math.max(sizing.max, min)}
 end
 
--- Raises the element's height to a finger's, keeping its width rule
+-- Raises the element's height to a finger's on a touch screen, keeping its width rule, and leaves it as it is elsewhere
 ---@param element UiElement
-local function raiseToTouchHeight(element)
-  local sizing = element.layoutRules.sizing or {}
-  element:setLayoutRule("sizing", {horizontal = sizing.horizontal, vertical = atLeast(sizing.vertical, TOUCH_HEIGHT)})
+function MenuItem.raiseToTouchHeight(element)
+  if isOnTouchScreen() then
+    local sizing = element.layoutRules.sizing or {}
+    element:setLayoutRule("sizing", {horizontal = sizing.horizontal, vertical = atLeast(sizing.vertical, TOUCH_HEIGHT)})
+  end
 end
 
----Takes a label and an optional extra element and makes and combines them into a menu item which is suitable for inserting into a menu
+-- Returns the padding a row keeps inside its edges, PADDING on every side and the extra on top of it. A touch screen gives every
+-- part of a row a finger's height instead of the padding above and below.
+---@param extra number
+---@return LayoutPadding
+function MenuItem.rowPadding(extra)
+  local verticalPadding = (isOnTouchScreen() and 0 or MenuItem.PADDING) + extra
+  return {left = MenuItem.PADDING + extra, right = MenuItem.PADDING + extra, top = verticalPadding, bottom = verticalPadding}
+end
+
+-- Returns a label of the text for a row
+---@param text string
+---@param replacements table<string, string>? text replacements for localization
+---@param translate boolean? whether to translate the text, true when nil
+---@return Label
+function MenuItem.createLabel(text, replacements, translate)
+  assert(text ~= nil)
+  if translate == nil then
+    translate = true
+  end
+  return Label.createBody({
+    text = text,
+    replacements = replacements,
+    translate = translate
+  })
+end
+
+-- Lays the item out as a row of the label and the control after it, centered on each other, and gives the control the item's
+-- presses
+---@param label UiElement the label or left element to display
+---@param control UiElement? the element after the label that sets what the row is for
+function MenuItem:setLabelAndControl(label, control)
+  assert(label ~= nil)
+  self:setLayoutRule("padding", MenuItem.rowPadding(0))
+  self:setLayoutRule("childGap", SPACE_BETWEEN - MenuItem.PADDING)
+  self:setLayoutRule("childAlignment", Layout.CENTER_VERTICALLY)
+  MenuItem.raiseToTouchHeight(label)
+  self.control = control or label
+  self:addChild(label)
+  if control ~= nil then
+    MenuItem.raiseToTouchHeight(control)
+    self:addChild(control)
+  end
+end
+
+---Takes a label and an optional extra element and makes and combines them into a menu item of no particular kind, which draws
+---nothing of its own
 ---@param label UiElement the label or left element to display
 ---@param item UiElement? optional right element to display
 ---@return MenuItem
 function MenuItem.createMenuItem(label, item)
-  assert(label ~= nil)
-
-  local mobile = system.isMobileOS() or DebugSettings.simulateMobileOS()
-  -- a touch screen gives every part a finger's height instead of the padding
-  local verticalPadding = mobile and 0 or MenuItem.PADDING
-  local menuItem = MenuItem({
-    layoutRules = {
-      padding = {left = MenuItem.PADDING, right = MenuItem.PADDING, top = verticalPadding, bottom = verticalPadding},
-      childGap = SPACE_BETWEEN - MenuItem.PADDING,
-      childAlignment = Layout.CENTER_VERTICALLY,
-    }
-  })
-
-  if mobile then
-    raiseToTouchHeight(label)
-  end
-  menuItem.control = item or label
-  menuItem:addChild(label)
-  if item ~= nil then
-    if mobile then
-      raiseToTouchHeight(item)
-    end
-    menuItem:addChild(item)
-  end
-
+  local menuItem = MenuItem({})
+  menuItem:setLabelAndControl(label, item)
   return menuItem
 end
 
----Creates a menu item with just a button, using a pre-created Label
----@param label Label the label to use for the button
----@param onClick function callback function when the button is clicked
----@param width number? optional width for the button (defaults to 140)
----@return MenuItem
-function MenuItem.createButtonMenuItemWithLabel(label, onClick, width)
-  assert(label ~= nil)
-  local BUTTON_WIDTH = width or 140
-
-  local textButton = TextButton({
-    label = label,
-    onClick = onClick,
-    layoutRules = {sizing = {horizontal = Layout.fixed(BUTTON_WIDTH)}}
-  })
-
-  local menuItem = MenuItem.createMenuItem(textButton)
-  menuItem.textButton = textButton
-
-  return menuItem
-end
-
----Creates a menu item with just a button
----@param text string the text to display on the button
----@param replacements table<string, string>? optional text replacements for localization
----@param translate boolean? whether to translate the text (defaults to true)
----@param onClick function callback function when the button is clicked
----@param width number? optional width for the button (defaults to 140)
----@return MenuItem
-function MenuItem.createButtonMenuItem(text, replacements, translate, onClick, width)
-  assert(text ~= nil)
-  if translate == nil then
-    translate = true
-  end
-
-  local label = Label.createBody({
-    text = text,
-    replacements = replacements,
-    translate = translate
-  })
-
-  return MenuItem.createButtonMenuItemWithLabel(label, onClick, width)
-end
-
----Creates a menu item with a label followed by a button
----@param labelText string the text for the left label
----@param labelTextReplacements table<string, string>? optional text replacements for label localization
----@param labelTextTranslate boolean? whether to translate the label text (defaults to true)
----@param buttonText string the text for the button
----@param buttonTextReplacements table<string, string>? optional text replacements for button localization
----@param buttonTextTranslate boolean? whether to translate the button text (defaults to true)
----@param buttonOnClick function callback function when the button is clicked
----@param width number? optional width for the button (defaults to 140)
----@return MenuItem
-function MenuItem.createLabeledButtonMenuItem(labelText, labelTextReplacements, labelTextTranslate, buttonText, buttonTextReplacements, buttonTextTranslate, buttonOnClick, width)
-  assert(labelText ~= nil)
-  assert(buttonText ~= nil)
-  assert(buttonOnClick ~= nil)
-  local BUTTON_WIDTH = width or 140
-  if labelTextTranslate == nil then
-    labelTextTranslate = true
-  end
-  if buttonTextTranslate == nil then
-    buttonTextTranslate = true
-  end
-
-  local label = Label.createBody({
-    text = labelText,
-    replacements = labelTextReplacements,
-    translate = labelTextTranslate
-  })
-  local textButton = TextButton({
-    label = Label.createBody({
-      text = buttonText,
-      replacements = buttonTextReplacements,
-      translate = buttonTextTranslate
-    }),
-    onClick = buttonOnClick,
-    layoutRules = {sizing = {horizontal = Layout.fixed(BUTTON_WIDTH)}}
-  })
-
-  local menuItem = MenuItem.createMenuItem(label, textButton)
-  menuItem.textButton = textButton
-
-  return menuItem
-end
-
----Creates a menu item with a label and a stepper control
----@param text string the text for the label
----@param replacements table<string, string>? optional text replacements for localization
----@param translate boolean? whether to translate the text (defaults to true)
----@param stepper UiElement the stepper control element
----@return MenuItem
-function MenuItem.createStepperMenuItem(text, replacements, translate, stepper)
-  assert(text ~= nil)
-  assert(stepper ~= nil)
-  if translate == nil then
-    translate = true
-  end
-  local label = Label.createBody({
-    text = text,
-    replacements = replacements,
-    translate = translate
-  })
-  local menuItem = MenuItem.createMenuItem(label, stepper)
-  
-  return menuItem
-end
-
----Creates a menu item with a label and a toggle button group
----@param text string the text for the label
----@param replacements table<string, string>? optional text replacements for localization
----@param translate boolean? whether to translate the text (defaults to true)
----@param toggleButtonGroup UiElement the toggle button group element
----@return MenuItem
-function MenuItem.createToggleButtonGroupMenuItem(text, replacements, translate, toggleButtonGroup)
-  assert(text ~= nil)
-  assert(toggleButtonGroup ~= nil)
-  if translate == nil then
-    translate = true
-  end
-  local label = Label.createBody({
-    text = text,
-    replacements = replacements,
-    translate = translate
-  })
-  local menuItem = MenuItem.createMenuItem(label, toggleButtonGroup)
-  
-  return menuItem
-end
-
----Creates a menu item with a label and a slider control
----@param text string the text for the label
----@param replacements table<string, string>? optional text replacements for localization
----@param translate boolean? whether to translate the text (defaults to true)
----@param slider UiElement the slider control element
----@return MenuItem
-function MenuItem.createSliderMenuItem(text, replacements, translate, slider)
-  assert(text ~= nil)
-  assert(slider ~= nil)
-  if translate == nil then
-    translate = true
-  end
-  local label = Label.createBody({
-    text = text,
-    replacements = replacements,
-    translate = translate
-  })
-  local menuItem = MenuItem.createMenuItem(label, slider)
-
-  return menuItem
-end
-
-function MenuItem.createBoolSelectorMenuItem(text, replacements, translate, boolSelector)
-  assert(text ~= nil)
-  assert(boolSelector ~= nil)
-  if translate == nil then
-    translate = true
-  end
-  local label = Label.createBody({
-    text = text,
-    replacements = replacements,
-    translate = translate
-  })
-  local menuItem = MenuItem.createMenuItem(label, boolSelector)
-
-  return menuItem
-end
-
----Widens the menu item to the menu's width, stretching its button with it so the label stays centered
+---Widens the menu item to the menu's width, at least as wide as it was
 function MenuItem:fillMenuWidth()
   local sizing = self.layoutRules.sizing or {}
-  self:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = sizing.vertical})
-  if self.textButton then
-    local buttonSizing = self.textButton.layoutRules.sizing or {}
-    local buttonWidth = buttonSizing.horizontal
-    self.textButton:setLayoutRule("sizing", {horizontal = Layout.grow(buttonWidth and buttonWidth.min), vertical = buttonSizing.vertical})
-  end
+  local width = sizing.horizontal
+  self:setLayoutRule("sizing", {horizontal = Layout.grow(width and width.min), vertical = sizing.vertical})
 end
 
 ---Sets whether the menu's selection is on this item, which its selected draw state shows
@@ -274,19 +128,23 @@ function MenuItem:setSelected(selected)
   end
 end
 
--- Returns the default and selected states
+-- Returns the default, selected and pressed states
 ---@return string[]
 function MenuItem:getAllDrawStates()
   return DRAW_STATES
 end
 
--- Returns the selected state while the menu's selection is on the item
+-- Returns the pressed state while a touch holds the row down, else the selected state while the menu's selection is on it. Only a
+-- row that takes touches itself, rather than giving them to a control, is ever pressed.
 ---@return string
 function MenuItem:getCurrentDrawState()
+  if self.isPressed then
+    return "pressed"
+  end
   return self.isSelected and "selected" or "default"
 end
 
----@return UiElement? # the item's part that it focuses
+---@return UiElement? # the item's part that it focuses, nil for a row that takes its presses itself
 function MenuItem:getControl()
   return self.control
 end

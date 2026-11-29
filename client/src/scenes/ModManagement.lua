@@ -161,17 +161,17 @@ function ModManagement:load()
 
   local menuItems = {}
   for _, tab in ipairs(TABS) do
-    menuItems[#menuItems + 1] = ui.MenuItem.createButtonMenuItem(tab.title, nil, true, function()
+    menuItems[#menuItems + 1] = ui.ButtonMenuItem.create(tab.title, nil, true, function()
       self:playValidationSfx()
       self:openTab(tab)
     end)
   end
   if system.supportsFileBrowserOpen() then
-    menuItems[#menuItems + 1] = ui.MenuItem.createButtonMenuItem("op_openSaveDir", nil, true, function()
+    menuItems[#menuItems + 1] = ui.ButtonMenuItem.create("op_openSaveDir", nil, true, function()
       love.system.openURL("file://" .. love.filesystem.getSaveDirectory())
     end)
   end
-  menuItems[#menuItems + 1] = ui.MenuItem.createButtonMenuItem("back", nil, true, function()
+  menuItems[#menuItems + 1] = ui.ButtonMenuItem.create("back", nil, true, function()
     self:playCancelSfx()
     GAME.navigationStack:pop()
   end)

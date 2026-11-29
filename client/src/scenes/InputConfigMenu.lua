@@ -49,11 +49,11 @@ function InputConfigMenu:setSettingKeyState(keySettingState)
   self.settingKeyState = keySettingState
   self.menu:setEnabled(not self.settingKey)
 
-  if self.backMenuItem and self.backMenuItem.textButton then
+  if self.backMenuItem then
     if self:allInputConfigurationsValid() then
-      self.backMenuItem.textButton.backgroundColor = nil
+      self.backMenuItem.backgroundColor = nil
     else
-      self.backMenuItem.textButton.backgroundColor = GAME.theme.colors.incompleteConfigBackgroundColor
+      self.backMenuItem.backgroundColor = GAME.theme.colors.incompleteConfigBackgroundColor
     end
   end
 end
@@ -86,14 +86,10 @@ function InputConfigMenu:updateInputConfigMenuLabels()
 end
 
 ---@param keyIndex integer index of the key in consts.KEY_NAMES
+---@return Label
 function InputConfigMenu:currentKeyLabelForKeyIndex(keyIndex)
   -- the slider is the first menu item
-  local menuItem = self.menu.menuItems[keyIndex + 1]
-  if menuItem.bindingButton and menuItem.bindingButton.label then
-    return menuItem.bindingButton.label
-  else
-    return menuItem.textButton.children[1]
-  end
+  return self.menu.menuItems[keyIndex + 1].bindingButton.label
 end
 
 function InputConfigMenu:updateKey(key, pressedKey, index)
@@ -290,10 +286,7 @@ function InputConfigMenu:loadUI()
       self:refreshUI()
     end
   })
-  menuOptions[1] = ui.SliderMenuItem.create({
-    labelText = "configuration",
-    slider = self.slider
-  })
+  menuOptions[1] = ui.SliderMenuItem.create("configuration", nil, nil, self.slider)
 
   for i, key in ipairs(consts.KEY_NAMES) do
     local keyDisplayName = self:getKeyDisplayName(inputManager.inputConfigurations[self.configIndex][key])
@@ -309,11 +302,11 @@ function InputConfigMenu:loadUI()
     menuOptions[#menuOptions + 1] = keyBindingItem
   end
 
-  menuOptions[#menuOptions + 1] = ui.MenuItem.createButtonMenuItem("op_all_keys", nil, nil, function() self:setAllKeysStart() end)
-  menuOptions[#menuOptions + 1] = ui.MenuItem.createButtonMenuItem("Clear All Inputs", nil, false, function() self:clearAllInputs() end)
-  menuOptions[#menuOptions + 1] = ui.MenuItem.createButtonMenuItem("Reset Keys To Default", nil, false, function() self:resetToDefault() end)
+  menuOptions[#menuOptions + 1] = ui.ButtonMenuItem.create("op_all_keys", nil, nil, function() self:setAllKeysStart() end)
+  menuOptions[#menuOptions + 1] = ui.ButtonMenuItem.create("Clear All Inputs", nil, false, function() self:clearAllInputs() end)
+  menuOptions[#menuOptions + 1] = ui.ButtonMenuItem.create("Reset Keys To Default", nil, false, function() self:resetToDefault() end)
 
-  self.backMenuItem = ui.MenuItem.createButtonMenuItem("back", nil, nil, self:createExitMenuFunction())
+  self.backMenuItem = ui.ButtonMenuItem.create("back", nil, nil, self:createExitMenuFunction())
   menuOptions[#menuOptions + 1] = self.backMenuItem
 
   self.menu = ui.Menu({menuItems = menuOptions})

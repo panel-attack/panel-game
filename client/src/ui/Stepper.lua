@@ -65,6 +65,7 @@ local function setState(self, i)
 end
 
 -- UIElement representing a scrolling list of options
+---@class Stepper : UiElement
 local Stepper = class(
   function(self, options)
     self.onChange = options.onChange or function() end

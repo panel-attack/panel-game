@@ -71,7 +71,7 @@ function LanguageSelectSetup:createLanguageMenu()
   local languageData, languageLabels = Localization:getLanguageLabelsWithFonts()
 
   for i, language in ipairs(languageData) do
-    local menuItem = ui.MenuItem.createButtonMenuItemWithLabel(languageLabels[i], function()
+    local menuItem = ui.ButtonMenuItem({label = languageLabels[i], onClick = function()
       self:playValidationSfx()
       config.language_code = language.code
       GAME:setLanguage(language.code)
@@ -80,7 +80,7 @@ function LanguageSelectSetup:createLanguageMenu()
       for _, scene in ipairs(GAME.navigationStack.scenes) do
         scene:refreshLocalization()
       end
-    end)
+    end})
     -- the highlighted language is tried out at once, so the screen and the disclaimer show in it
     menuItem.onSelectedFunction = function()
       self:setLanguage(language.code)

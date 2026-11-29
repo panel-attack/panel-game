@@ -4,8 +4,8 @@ local touchHandler = require("client.src.ui.touchHandler")
 
 local function itemsOfDifferentWidths()
   return {
-    ui.MenuItem.createButtonMenuItem("narrow", nil, false, function() end, 60),
-    ui.MenuItem.createButtonMenuItem("wide", nil, false, function() end, 200),
+    ui.ButtonMenuItem.create("narrow", nil, false, function() end, 60),
+    ui.ButtonMenuItem.create("wide", nil, false, function() end, 200),
   }
 end
 
@@ -26,12 +26,14 @@ local function equalItemWidthsStretchesEveryItemToTheWidest()
   end
 end
 
-local function aStretchedButtonFillsItsItem()
+local function aStretchedButtonRowKeepsItsLabelCentered()
   local menu = ui.Menu({menuItems = itemsOfDifferentWidths(), equalItemWidths = true})
   menu:layOut()
 
   local narrowItem = menu.menuItems[1]
-  assert(narrowItem.textButton.layoutRect.width == narrowItem.layoutRect.width - 2 * ui.MenuItem.PADDING)
+  local label = narrowItem.label.layoutRect
+  local labelCenter = label.x + label.width / 2
+  assert(math.abs(labelCenter - narrowItem.layoutRect.width / 2) <= 1, "the label's center is at " .. labelCenter)
 end
 
 local function aMenuThatFitsItemsOfFractionalHeightsMarksNoneCut()
@@ -138,5 +140,5 @@ aWheelStepOverAMenuSelectsTheNextItemAndStopsAtTheEnds()
 selectingAnItemBelowScrollsToItWithoutALayout()
 aMenuScrollsNoFurtherThanItsLastItemWhollyInView()
 equalItemWidthsStretchesEveryItemToTheWidest()
-aStretchedButtonFillsItsItem()
+aStretchedButtonRowKeepsItsLabelCentered()
 aMenuThatFitsItemsOfFractionalHeightsMarksNoneCut()

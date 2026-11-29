@@ -403,6 +403,25 @@ local function testATouchReleasedInsideTheElementActivatesIt()
   end)
 end
 
+-- A button row is the button, so a tap on its label runs the row
+local function testATapOnAButtonRowsLabelRunsTheRow()
+  withHolder(function(holder)
+    local runs = 0
+    local row = ui.ButtonMenuItem.create("tap", nil, false, function()
+      runs = runs + 1
+    end)
+    holder:addChild(row)
+    layOut()
+    local labelX, labelY = row.label:getScreenPos()
+    local x, y = labelX + row.label.layoutRect.width / 2, labelY + row.label.layoutRect.height / 2
+
+    touchHandler:touch(x, y)
+    touchHandler:release(x, y)
+
+    assert(runs == 1, "a tap on the label should run the row once, it ran " .. runs .. " times")
+  end)
+end
+
 local function testATouchReleasedOutsideTheElementActivatesNothing()
   withHolder(function(holder)
     local calls = {}
@@ -487,6 +506,7 @@ end
 
 testATouchGoesToTheTopmostElementUnderIt()
 testATouchReleasedInsideTheElementActivatesIt()
+testATapOnAButtonRowsLabelRunsTheRow()
 testATouchReleasedOutsideTheElementActivatesNothing()
 testTheHandlersOfTheParentsOfAnElementThatActivatesGetNoneOfItsTouch()
 testAnElementThatDragsIsReleasedAndThenActivated()

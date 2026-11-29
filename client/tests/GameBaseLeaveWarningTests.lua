@@ -13,7 +13,7 @@ local function pausedGame(leaveWarning)
 end
 
 local function itemText(menuItem)
-  local label = menuItem.textButton and menuItem.textButton.label or menuItem.children[1]
+  local label = menuItem.label or menuItem.children[1]
   return label.text
 end
 
@@ -23,8 +23,8 @@ end
 
 local function press(scene, text)
   for _, menuItem in ipairs(scene.pauseMenu.menuItems) do
-    if itemText(menuItem) == text and menuItem.textButton then
-      menuItem.textButton.onClick()
+    if itemText(menuItem) == text and menuItem.onClick then
+      menuItem:onClick()
       return
     end
   end

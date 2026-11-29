@@ -3,7 +3,6 @@ local consts = require("common.engine.consts")
 local logger = require("common.lib.logger")
 local BattleRoom = require("client.src.BattleRoom")
 local ui = require("client.src.ui")
-local BattleRoom = require("client.src.BattleRoom")
 local PuzzleLibrary = require("client.src.PuzzleLibrary")
 local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
 local PuzzleHierarchyDisplay = require("client.src.graphics.PuzzleHierarchyDisplay")
@@ -17,16 +16,12 @@ local Stack = require("common.engine.Stack")
 local InputSource = require("client.src.input.InputSource")
 local Layout = require("client.src.ui.Layout")
 
--- a menu button's label sits 8 from the button's left
-local LEFT_LABEL_PADDING = {left = 8, right = ui.Button.WIDTH_PADDING, top = ui.Button.HEIGHT_PADDING, bottom = ui.Button.HEIGHT_PADDING}
+-- a puzzle row's label sits 10 from the row's left
+local LEFT_LABEL_PADDING = 10
 local LEFT_LABEL_ALIGNMENT = {x = "left", y = "center"}
-
--- Puts a menu button's label 8 from the button's left instead of centering it
----@param textButton TextButton
-local function alignLabelLeft(textButton)
-  textButton:setLayoutRule("padding", LEFT_LABEL_PADDING)
-  textButton:setLayoutRule("childAlignment", LEFT_LABEL_ALIGNMENT)
-end
+-- the distance of a puzzle row's icon from the row's right, and of the icon left of it when a row has two
+local ICON_OFFSET = -10
+local SECOND_ICON_OFFSET = -34
 
 -- Scene for the puzzle selection menu
 ---@class PuzzleMenu : Scene
@@ -262,14 +257,14 @@ function PuzzleMenu:loadMenu()
 
   local menuOptions = {}
 
-  self.levelSliderMenuItem = ui.MenuItem.createSliderMenuItem("level", nil, nil, self.levelSlider)
+  self.levelSliderMenuItem = ui.SliderMenuItem.create("level", nil, nil, self.levelSlider)
   -- every button is at least as wide as the level slider's item, measured by laying the item out on its own
   self.levelSliderMenuItem:layOut()
   self.menuButtonWidth = self.levelSliderMenuItem.layoutRect.width
 
   if self:currentlyAtRootLevel() == false then
     menuOptions[#menuOptions+1] = self.levelSliderMenuItem
-    menuOptions[#menuOptions+1] = ui.MenuItem.createToggleButtonGroupMenuItem("randomColors", nil, nil, self.randomColorsButtons)
+    menuOptions[#menuOptions+1] = ui.ButtonGroupMenuItem.create("randomColors", nil, nil, self.randomColorsButtons)
     for index, value in ipairs(menuOptions) do
       value.onSelectedFunction = self:clearPreviewFunction()
     end
@@ -298,32 +293,20 @@ function PuzzleMenu:loadMenu()
     end
   end
 
-  local backTextButton = ui.TextButton({
-    label = ui.Label.createBody({
-      text = "back",
-      translate = true,
-    }),
-    onClick = function()
-      self:playCancelSfx()
-      if self:currentlyAtRootLevel() then
-        self:exit()
-      else
-        table.remove(self.currentPuzzleSetIndices)
-        local previousSelectedIndex = table.remove(self.selectedIndexStack) or 1
-        self:updateCurrentPuzzleSet()
-        self:refreshMenu()
-        if self.menu and previousSelectedIndex <= #self.menu.menuItems then
-          self.menu:setSelectedIndex(previousSelectedIndex)
-        end
+  local backMenuItem = self:createLeftAlignedRow("back", true, function()
+    self:playCancelSfx()
+    if self:currentlyAtRootLevel() then
+      self:exit()
+    else
+      table.remove(self.currentPuzzleSetIndices)
+      local previousSelectedIndex = table.remove(self.selectedIndexStack) or 1
+      self:updateCurrentPuzzleSet()
+      self:refreshMenu()
+      if self.menu and previousSelectedIndex <= #self.menu.menuItems then
+        self.menu:setSelectedIndex(previousSelectedIndex)
       end
-    end,
-    layoutRules = {sizing = {horizontal = Layout.fixed(self.menuButtonWidth)}}
-  })
-  
-  alignLabelLeft(backTextButton)
-
-  local backMenuItem = ui.MenuItem.createMenuItem(backTextButton)
-  backMenuItem.textButton = backTextButton
+    end
+  end)
   backMenuItem.onSelectedFunction = self:clearPreviewFunction()
   menuOptions[#menuOptions + 1] = backMenuItem
 
@@ -472,6 +455,25 @@ function PuzzleMenu:openPuzzleEditor(puzzleSet, index)
   GAME.navigationStack:push(editor)
 end
 
+-- Returns a button row of the text that runs onClick, at least as wide as the level slider's row, with its label 10 from its left
+-- instead of centered so the names of the puzzle sets line up
+---@param text string
+---@param translate boolean whether to translate the text
+---@param onClick fun()
+---@return ButtonMenuItem
+function PuzzleMenu:createLeftAlignedRow(text, translate, onClick)
+  local row = ui.ButtonMenuItem({
+    label = ui.Label.createBody({text = text, translate = translate}),
+    onClick = onClick,
+    width = self.menuButtonWidth
+  })
+  local padding = ui.MenuItem.rowPadding(ui.ButtonMenuItem.TEXT_PADDING)
+  padding.left = LEFT_LABEL_PADDING
+  row:setLayoutRule("padding", padding)
+  row:setLayoutRule("childAlignment", LEFT_LABEL_ALIGNMENT)
+  return row
+end
+
 function PuzzleMenu:menuItemToPlayPuzzleSet(puzzleSet, puzzleSetIndices, index)
   assert(puzzleSet)
   assert(puzzleSetIndices)
@@ -490,48 +492,36 @@ function PuzzleMenu:menuItemToPlayPuzzleSet(puzzleSet, puzzleSetIndices, index)
   
   assert(PuzzleSetIterator.makePuzzleSetIterator(puzzleSet, puzzleSetIndices, index):totalPuzzleCount() > 0)
 
-  local textButton = ui.TextButton({
-    label = ui.Label.createBody({
-      text = textString,
-      translate = false,
-    }),
-    onClick = function()
-      self:startGame(puzzleSet, PuzzleSetIterator.makePuzzleSetIterator(puzzleSet, puzzleSetIndices, index))
-    end,
-    layoutRules = {sizing = {horizontal = Layout.fixed(self.menuButtonWidth)}}
-  })
-  
-  alignLabelLeft(textButton)
+  local result = self:createLeftAlignedRow(textString, false, function()
+    self:startGame(puzzleSet, PuzzleSetIterator.makePuzzleSetIterator(puzzleSet, puzzleSetIndices, index))
+  end)
 
   if puzzle and puzzle.puzzleEverBeaten then
     local completeImage = themes[config.theme].images.complete
     assert(completeImage, "Complete icon must be loaded in theme")
-    
-    local xOffset = puzzle and puzzle.solution and -32 or -8 -- Further left if there's also a hint icon
-    
+
+    local xOffset = puzzle and puzzle.solution and SECOND_ICON_OFFSET or ICON_OFFSET
+
     local completeImageContainer = ui.ImageContainer({
       image = completeImage,
       layoutRules = {sizing = Layout.fixedSize(16, 16), floating = Layout.floatAt("rightCenter", xOffset)}
     })
-    
-    textButton:addChild(completeImageContainer)
+
+    result:addChild(completeImageContainer)
   end
 
   if puzzle and puzzle.solution then
     local hintImage = themes[config.theme].images.hint
     assert(hintImage, "Hint icon must be loaded in theme")
-    
+
     local hintImageContainer = ui.ImageContainer({
       image = hintImage,
-      layoutRules = {sizing = Layout.fixedSize(16, 16), floating = Layout.floatAt("rightCenter", -8)} -- 8 pixels from right edge
+      layoutRules = {sizing = Layout.fixedSize(16, 16), floating = Layout.floatAt("rightCenter", ICON_OFFSET)}
     })
-    
-    textButton:addChild(hintImageContainer)
+
+    result:addChild(hintImageContainer)
   end
 
-  local result = ui.MenuItem.createMenuItem(textButton)
-  
-  result.textButton = textButton
   result.onSelectedFunction = self:previewFunctionForPuzzleSet(puzzleSet, puzzleSetIndices, index, index ~= nil)
 
   return result
@@ -540,49 +530,38 @@ end
 function PuzzleMenu:menuItemToViewPuzzleSet(puzzleSet, puzzleSetIndices, index)
   local currentPuzzleSet = self.rootPuzzleSet:getPuzzleSetFromIndices(puzzleSetIndices)
   
-  local textButton = ui.TextButton({
-    label = ui.Label.createBody({
-      text = currentPuzzleSet.localizedSetName,
-      translate = false,
-    }),
-    onClick = function() 
-      self:playValidationSfx()
-      if self.menu and self.menu.selectedIndex <= #self.menu.menuItems then
-        self.selectedIndexStack[#self.selectedIndexStack+1] = self.menu.selectedIndex
-      end
-      self.currentPuzzleSetIndices[#self.currentPuzzleSetIndices+1] = index
-      self:updateCurrentPuzzleSet()
-      self:refreshMenu()
-    end,
-    layoutRules = {sizing = {horizontal = Layout.fixed(self.menuButtonWidth)}}
-  })
-  
-  alignLabelLeft(textButton)
+  local result = self:createLeftAlignedRow(currentPuzzleSet.localizedSetName, false, function()
+    self:playValidationSfx()
+    if self.menu and self.menu.selectedIndex <= #self.menu.menuItems then
+      self.selectedIndexStack[#self.selectedIndexStack+1] = self.menu.selectedIndex
+    end
+    self.currentPuzzleSetIndices[#self.currentPuzzleSetIndices+1] = index
+    self:updateCurrentPuzzleSet()
+    self:refreshMenu()
+  end)
 
   if currentPuzzleSet:isCompleted() then
     local completeImage = themes[config.theme].images.complete
     assert(completeImage, "Complete icon must be loaded in theme")
-    
+
     local completeImageContainer = ui.ImageContainer({
       image = completeImage,
-      layoutRules = {sizing = Layout.fixedSize(16, 16), floating = Layout.floatAt("rightCenter", -8)} -- 8 pixels from right edge
+      layoutRules = {sizing = Layout.fixedSize(16, 16), floating = Layout.floatAt("rightCenter", ICON_OFFSET)}
     })
-    
-    textButton:addChild(completeImageContainer)
+
+    result:addChild(completeImageContainer)
   elseif currentPuzzleSet:isPartiallyCompleted() then
     local partialImage = themes[config.theme].images.partial
     assert(partialImage, "Partial icon must be loaded in theme")
-    
+
     local partialImageContainer = ui.ImageContainer({
       image = partialImage,
-      layoutRules = {sizing = Layout.fixedSize(16, 16), floating = Layout.floatAt("rightCenter", -8)} -- 8 pixels from right edge
+      layoutRules = {sizing = Layout.fixedSize(16, 16), floating = Layout.floatAt("rightCenter", ICON_OFFSET)}
     })
-    
-    textButton:addChild(partialImageContainer)
+
+    result:addChild(partialImageContainer)
   end
 
-  local result = ui.MenuItem.createMenuItem(textButton)
-  result.textButton = textButton
   result.onSelectedFunction = self:previewFunctionForPuzzleSet(puzzleSet, puzzleSetIndices, nil, false)
 
   return result
@@ -597,21 +576,9 @@ function PuzzleMenu:menuItemToTrainWithIterator(puzzleSetIndices)
 
   local trainingSetName = loc("puzzle_training") .. " " .. puzzleCount
   
-  local trainingTextButton = ui.TextButton({
-    label = ui.Label.createBody({
-      text = trainingSetName,
-      translate = false,
-    }),
-    onClick = function()
-      self:startGame(self.rootPuzzleSet, PuzzleSetIterator.makeTrainingOrderIterator(self.rootPuzzleSet, puzzleSetIndices, self.puzzleLibrary))
-    end,
-    layoutRules = {sizing = {horizontal = Layout.fixed(self.menuButtonWidth)}}
-  })
-  
-  alignLabelLeft(trainingTextButton)
-
-  local result = ui.MenuItem.createMenuItem(trainingTextButton)
-  result.textButton = trainingTextButton
+  local result = self:createLeftAlignedRow(trainingSetName, false, function()
+    self:startGame(self.rootPuzzleSet, PuzzleSetIterator.makeTrainingOrderIterator(self.rootPuzzleSet, puzzleSetIndices, self.puzzleLibrary))
+  end)
 
   -- Preview the first training puzzle
   result.onSelectedFunction = function()

@@ -189,13 +189,13 @@ function SoundTest:load()
 
   local menuLabelWidth = 120
   local soundTestMenuOptions = {
-    ui.MenuItem.createStepperMenuItem("character", nil, nil, characterStepper),
-    ui.MenuItem.createStepperMenuItem("stage", nil, nil, stageStepper),
-    ui.MenuItem.createToggleButtonGroupMenuItem("op_music_type", nil, nil, musicTypeButtonGroup),
-    ui.MenuItem.createToggleButtonGroupMenuItem("Background", nil, false, playButtonGroup),
-    ui.MenuItem.createStepperMenuItem("op_music_sfx", nil, nil, sfxStepper),
-    ui.MenuItem.createButtonMenuItem("op_music_play", nil, nil, playCharacterSFXFn),
-    ui.MenuItem.createButtonMenuItem("back", nil, nil, function()
+    ui.StepperMenuItem.create("character", nil, nil, characterStepper),
+    ui.StepperMenuItem.create("stage", nil, nil, stageStepper),
+    ui.ButtonGroupMenuItem.create("op_music_type", nil, nil, musicTypeButtonGroup),
+    ui.ButtonGroupMenuItem.create("Background", nil, false, playButtonGroup),
+    ui.StepperMenuItem.create("op_music_sfx", nil, nil, sfxStepper),
+    ui.ButtonMenuItem.create("op_music_play", nil, nil, playCharacterSFXFn),
+    ui.ButtonMenuItem.create("back", nil, nil, function()
       SoundController:stopMusic()
       love.audio.stop()
       GAME.navigationStack:pop()

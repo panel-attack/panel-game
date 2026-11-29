@@ -5,15 +5,17 @@ local TextButton = require(PATH .. ".TextButton")
 local Layout = require(PATH .. ".Layout")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local class = require("common.lib.class")
-local logger = require("common.lib.logger")
 
+-- Lays out a row of the input configuration that binds a key to one of the game's inputs, showing the bound key at its right.
 ---@class KeyBindingMenuItem : MenuItem
 local KeyBindingMenuItem = class(function(self, options)
   self.settingKey = false
-  self.TYPE = "KeyBindingMenuItem"
   self.keyName = options and options.keyName or nil
   self.onActivate = options and options.onActivate or nil
 end, MenuItem)
+
+KeyBindingMenuItem.TYPE = "KeyBindingMenuItem"
+KeyBindingMenuItem.uiStyle = "KeyBindingMenuItem"
 
 --- Creates a KeyBindingMenuItem with key name label and binding button
 ---@param options table Options table with keyName, bindingText, onActivate
@@ -69,35 +71,23 @@ function KeyBindingMenuItem:setSettingKey(setting)
   self.settingKey = setting
 end
 
+-- Draws the row's UI style file, which shows whether the row is selected, and while the row waits for a key the pulsing box
+-- around its binding button
 function KeyBindingMenuItem:drawSelf()
-  local baseOpacity = 0.15
-
-  local buttonRect = self.bindingButton.layoutRect
-  local buttonX = buttonRect.x
-  local buttonY = buttonRect.y
+  self:drawUIStyle()
   if self.settingKey then
-    local selectedAdditionalOpacity = 0.5
-    local fillOpacity = (math.cos(6 * love.timer.getTime()) + 1) / 16 + baseOpacity + selectedAdditionalOpacity
-    local borderOpacity = (math.cos(6 * love.timer.getTime()) + 1) / 4 + baseOpacity + selectedAdditionalOpacity
+    local baseOpacity = 0.15
+    local settingKeyAdditionalOpacity = 0.5
+    local fillOpacity = (math.cos(6 * love.timer.getTime()) + 1) / 16 + baseOpacity + settingKeyAdditionalOpacity
+    local borderOpacity = (math.cos(6 * love.timer.getTime()) + 1) / 4 + baseOpacity + settingKeyAdditionalOpacity
 
+    local buttonRect = self.bindingButton.layoutRect
     local bgColor = GAME.theme.colors.menuSelectedBackgroundColor
     local borderColor = GAME.theme.colors.menuSelectedBorderColor
-    GraphicsUtil.drawRectangle("fill", buttonX, buttonY, buttonRect.width, buttonRect.height,
+    GraphicsUtil.drawRectangle("fill", buttonRect.x, buttonRect.y, buttonRect.width, buttonRect.height,
       bgColor[1], bgColor[2], bgColor[3], fillOpacity)
-    GraphicsUtil.drawRectangle("line", buttonX, buttonY, buttonRect.width, buttonRect.height,
+    GraphicsUtil.drawRectangle("line", buttonRect.x, buttonRect.y, buttonRect.width, buttonRect.height,
       borderColor[1], borderColor[2], borderColor[3], borderOpacity)
-  elseif self.isSelected then
-    local selectedAdditionalOpacity = 0.1
-    local fillOpacity = (math.cos(6 * love.timer.getTime()) + 1) / 16 + baseOpacity + selectedAdditionalOpacity
-    local borderOpacity = (math.cos(6 * love.timer.getTime()) + 1) / 4 + baseOpacity + selectedAdditionalOpacity
-
-    local bgColor = GAME.theme.colors.menuSelectedBackgroundColor
-    local borderColor = GAME.theme.colors.menuSelectedBorderColor
-    GraphicsUtil.drawRectangle("fill", buttonX, buttonY, buttonRect.width, buttonRect.height,
-      bgColor[1], bgColor[2], bgColor[3], fillOpacity)
-    GraphicsUtil.drawRectangle("line", buttonX, buttonY, buttonRect.width, buttonRect.height,
-      borderColor[1], borderColor[2], borderColor[3], borderOpacity)
-  else
   end
 end
 

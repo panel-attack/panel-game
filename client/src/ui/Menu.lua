@@ -358,7 +358,7 @@ function Menu:handlePress(inputSource, dt)
       self:playCancelSfx()
     else
       local selected = self.menuItems[self.selectedIndex]
-      local control = selected and selected:getControl()
+      local control = selected and (selected:getControl() or selected)
       if control and control.activate then
         control:activate(inputSource)
       end

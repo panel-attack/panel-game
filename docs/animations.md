@@ -12,7 +12,7 @@ A scene is laid out in the game's own 1280x720 canvas units, never laid out smal
 
 ## UI styles in a theme
 
-A theme keeps the look of its UI elements in its `UIStyles` folder, one animation file per kind of element, named after it, e.g. `UIStyles/MenuItem.json`. The default theme has a file for every element. A theme without a file for an element gets the default theme's file, so a theme only has files for the elements it wants to look different. A file the default theme doesn't have is no element's, so the game logs it and doesn't read it.
+A theme keeps the look of its UI elements in its `UIStyles` folder, one animation file per kind of element, named after it, e.g. `UIStyles/ButtonMenuItem.json`. The default theme has a file for every element. A theme without a file for an element gets the default theme's file, so a theme only has files for the elements it wants to look different. A file the default theme doesn't have is no element's, so the game logs it and doesn't read it.
 
 Image paths and file refs in a file are relative to the folder of the theme the file is in. An image or file a theme's own file names that the theme doesn't have comes from the default theme at the same path, so a theme can change a file and keep the default theme's images.
 
@@ -54,8 +54,17 @@ The elements drawn from a UI style file, and the states each can be in:
 
 | File | Element | States |
 |---|---|---|
-| `MenuItem.json` | A row of a menu | `default`, `selected` (the menu's selection is on the row) |
+| `ButtonMenuItem.json` | A row of a menu that is a button, such as the main menu's | `default`, `selected` (the menu's selection is on the row), `pressed` (a touch or click is holding the row down) |
+| `StepperMenuItem.json` | A row of a menu that sets one of a list of values with a stepper | `default`, `selected`, `pressed` |
+| `ButtonGroupMenuItem.json` | A row of a menu that sets a value by picking one of a group of buttons | `default`, `selected`, `pressed` |
+| `SliderMenuItem.json` | A row of a menu that sets a value with a slider | `default`, `selected`, `pressed` |
+| `BoolSelectorMenuItem.json` | A row of a menu that switches something on or off | `default`, `selected`, `pressed` |
+| `KeyBindingMenuItem.json` | A row of the input configuration that sets the key for one input | `default`, `selected`, `pressed` |
 | `Button.json` | A button | `default`, `pressed` (a touch or click is holding it down), `picked` (it is the chosen one of the buttons it is shown with, such as the On of an Off and On pair), `pickedPressed` (it is picked and a touch or click is holding it down) |
+
+A row's file draws only the row; the stepper, buttons, slider or bool selector on a setting row draw themselves. A row is `pressed` only while a touch holds the row itself, and a setting row gives its touches to those controls, so of the rows only a button row is ever pressed. The default theme's setting row files import the button row's art with `{"ref": "UIStyles/ButtonMenuItem.json#Root"}`, so every row of its menus looks the same. A ref is read from the theme of the file it is in, so a theme with only its own `ButtonMenuItem.json` still has the default theme's setting rows. A theme that gives all its rows a new look writes each of the six files, and its setting row files can import its own `ButtonMenuItem.json` with the same ref.
+
+The game still draws on some rows itself, over their file: the back row of the input configuration is filled red while a configuration is incomplete, a key binding row has a pulsing box around its binding button while it waits for a key, and the input configuration's slider row has one around the configuration it has chosen.
 
 A `Button.json` that leaves out `picked` or `pickedPressed` draws only its `children` on a button in that state, so a theme with its own file writes all four.
 

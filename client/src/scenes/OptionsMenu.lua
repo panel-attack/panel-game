@@ -185,36 +185,36 @@ function OptionsMenu:loadBaseMenu()
   })
 
   local baseMenuOptions = {
-      ui.MenuItem.createStepperMenuItem("op_language", nil, nil, languageStepper),
-      ui.MenuItem.createButtonMenuItem("op_general", nil, nil, function()
+      ui.StepperMenuItem.create("op_language", nil, nil, languageStepper),
+      ui.ButtonMenuItem.create("op_general", nil, nil, function()
           self:playValidationSfx()
           self:switchToScreen("generalMenu")
         end), 
-      ui.MenuItem.createButtonMenuItem("op_graphics", nil, nil, function()
+      ui.ButtonMenuItem.create("op_graphics", nil, nil, function()
           self:playValidationSfx()
           self:switchToScreen("graphicsMenu")
         end),
-      ui.MenuItem.createButtonMenuItem("op_audio", nil, nil, function()
+      ui.ButtonMenuItem.create("op_audio", nil, nil, function()
           self:playValidationSfx()
           self:switchToScreen("audioMenu")
         end),
-      ui.MenuItem.createButtonMenuItem("op_debug", nil, nil, function()
+      ui.ButtonMenuItem.create("op_debug", nil, nil, function()
           self:playValidationSfx()
           self:switchToScreen("debugMenu")
         end),
-      ui.MenuItem.createButtonMenuItem("op_about", nil, nil, function()
+      ui.ButtonMenuItem.create("op_about", nil, nil, function()
           self:playValidationSfx()
           self:switchToScreen("aboutMenu")
         end),
-      ui.MenuItem.createButtonMenuItem("Modify User ID", nil, false, function()
+      ui.ButtonMenuItem.create("Modify User ID", nil, false, function()
           self:playValidationSfx()
           self:switchToScreen("modifyUserIdMenu")
         end),
-      ui.MenuItem.createButtonMenuItem("mod_manage_title", nil, nil, function()
+      ui.ButtonMenuItem.create("mod_manage_title", nil, nil, function()
         self:playValidationSfx()
         GAME.navigationStack:push(ModManagement())
       end),
-      ui.MenuItem.createButtonMenuItem("back", nil, nil, self.exit)
+      ui.ButtonMenuItem.create("back", nil, nil, self.exit)
     }
 
   local menu = ui.Menu.createCenteredMenu(baseMenuOptions)
@@ -303,20 +303,21 @@ function OptionsMenu:loadGeneralMenu()
     })
   end
 
+  ---@type MenuItem[]
   local generalMenuOptions = {
-    ui.MenuItem.createToggleButtonGroupMenuItem("op_fps", nil, nil, createToggleButtonGroup("show_fps")),
-    ui.MenuItem.createToggleButtonGroupMenuItem("op_ingame_infos", nil, nil, createToggleButtonGroup("show_ingame_infos")),
-    ui.MenuItem.createToggleButtonGroupMenuItem("op_analytics", nil, nil, createToggleButtonGroup("enable_analytics", function()
+    ui.ButtonGroupMenuItem.create("op_fps", nil, nil, createToggleButtonGroup("show_fps")),
+    ui.ButtonGroupMenuItem.create("op_ingame_infos", nil, nil, createToggleButtonGroup("show_ingame_infos")),
+    ui.ButtonGroupMenuItem.create("op_analytics", nil, nil, createToggleButtonGroup("enable_analytics", function()
       analytics.init()
     end)),
-    ui.MenuItem.createToggleButtonGroupMenuItem("op_replay_public", nil, nil, publicReplayButtonGroup),
+    ui.ButtonGroupMenuItem.create("op_replay_public", nil, nil, publicReplayButtonGroup),
   }
 
   if releaseStreamSelection then
-    generalMenuOptions[#generalMenuOptions+1] = ui.MenuItem.createToggleButtonGroupMenuItem("Release Stream", nil, false, releaseStreamSelection)
+    generalMenuOptions[#generalMenuOptions+1] = ui.ButtonGroupMenuItem.create("Release Stream", nil, false, releaseStreamSelection)
   end
 
-  generalMenuOptions[#generalMenuOptions + 1] = ui.MenuItem.createButtonMenuItem("back", nil, nil,
+  generalMenuOptions[#generalMenuOptions + 1] = ui.ButtonMenuItem.create("back", nil, nil,
   function()
     self:playCancelSfx()
     self:switchToScreen("baseMenu")
@@ -388,7 +389,7 @@ function OptionsMenu:loadGraphicsMenu()
     return slider
   end
 
-  local fixedScaleSlider = ui.MenuItem.createSliderMenuItem("op_scale_fixed_value", nil, true,
+  local fixedScaleSlider = ui.SliderMenuItem.create("op_scale_fixed_value", nil, true,
     getFixedScaleSlider())
   local function updateFixedButtonGroupVisibility()
     if config.gameScaleType ~= "fixed" then
@@ -453,20 +454,21 @@ function OptionsMenu:loadGraphicsMenu()
     end
   })
 
+  ---@type MenuItem[]
   local graphicsMenuOptions = {
-    ui.MenuItem.createStepperMenuItem("op_theme", nil, nil, themeStepper),
-    ui.MenuItem.createToggleButtonGroupMenuItem("op_scale", nil, nil, scaleButtonGroup),
-    ui.MenuItem.createSliderMenuItem("op_portrait_darkness", nil, nil, createConfigSlider("portrait_darkness", 0, 100)),
-    ui.MenuItem.createToggleButtonGroupMenuItem("op_popfx", nil, nil, createToggleButtonGroup("popfx")),
-    ui.MenuItem.createToggleButtonGroupMenuItem("op_renderTelegraph", nil, nil, createToggleButtonGroup("renderTelegraph")),
-    ui.MenuItem.createToggleButtonGroupMenuItem("op_renderAttacks", nil, nil, createToggleButtonGroup("renderAttacks")),
-    ui.MenuItem.createSliderMenuItem("op_shakeIntensity", nil, nil, getShakeIntensitySlider()),
+    ui.StepperMenuItem.create("op_theme", nil, nil, themeStepper),
+    ui.ButtonGroupMenuItem.create("op_scale", nil, nil, scaleButtonGroup),
+    ui.SliderMenuItem.create("op_portrait_darkness", nil, nil, createConfigSlider("portrait_darkness", 0, 100)),
+    ui.ButtonGroupMenuItem.create("op_popfx", nil, nil, createToggleButtonGroup("popfx")),
+    ui.ButtonGroupMenuItem.create("op_renderTelegraph", nil, nil, createToggleButtonGroup("renderTelegraph")),
+    ui.ButtonGroupMenuItem.create("op_renderAttacks", nil, nil, createToggleButtonGroup("renderAttacks")),
+    ui.SliderMenuItem.create("op_shakeIntensity", nil, nil, getShakeIntensitySlider()),
   }
   -- LÖVE 11 has only OpenGL
   if love.getVersion() >= 12 then
-    graphicsMenuOptions[#graphicsMenuOptions + 1] = ui.MenuItem.createToggleButtonGroupMenuItem("op_renderer", nil, nil, rendererButtonGroup)
+    graphicsMenuOptions[#graphicsMenuOptions + 1] = ui.ButtonGroupMenuItem.create("op_renderer", nil, nil, rendererButtonGroup)
   end
-  graphicsMenuOptions[#graphicsMenuOptions + 1] = ui.MenuItem.createButtonMenuItem("back", nil, nil, function()
+  graphicsMenuOptions[#graphicsMenuOptions + 1] = ui.ButtonMenuItem.create("back", nil, nil, function()
     GAME.showGameScaleUntil = GAME.timer
     self:playCancelSfx()
     self:switchToScreen("baseMenu")
@@ -496,22 +498,22 @@ function OptionsMenu:loadSoundMenu()
   })
 
   local audioMenuOptions = {
-    ui.MenuItem.createSliderMenuItem("op_vol", nil, nil, createConfigSlider("master_volume", 0, 100, function(slider)
+    ui.SliderMenuItem.create("op_vol", nil, nil, createConfigSlider("master_volume", 0, 100, function(slider)
         SoundController:setMasterVolume(slider.value)
       end)),
-    ui.MenuItem.createSliderMenuItem("op_vol_sfx", nil, nil, createConfigSlider("SFX_volume", 0, 100, function()
+    ui.SliderMenuItem.create("op_vol_sfx", nil, nil, createConfigSlider("SFX_volume", 0, 100, function()
         SoundController:applyConfigVolumes()
       end)),
-    ui.MenuItem.createSliderMenuItem("op_vol_music", nil, nil, createConfigSlider("music_volume", 0, 100, function()
+    ui.SliderMenuItem.create("op_vol_music", nil, nil, createConfigSlider("music_volume", 0, 100, function()
         SoundController:applyConfigVolumes()
       end)),
-      ui.MenuItem.createToggleButtonGroupMenuItem("op_menu_music", nil, nil, createToggleButtonGroup("enableMenuMusic", function() self:applyMusic() end)),
-      ui.MenuItem.createStepperMenuItem("op_use_music_from", nil, nil, musicFrequencyStepper),
-      ui.MenuItem.createToggleButtonGroupMenuItem("op_music_delay", nil, nil, createToggleButtonGroup("danger_music_changeback_delay")),
-    ui.MenuItem.createButtonMenuItem("mm_music_test", nil, nil, function()
+      ui.ButtonGroupMenuItem.create("op_menu_music", nil, nil, createToggleButtonGroup("enableMenuMusic", function() self:applyMusic() end)),
+      ui.StepperMenuItem.create("op_use_music_from", nil, nil, musicFrequencyStepper),
+      ui.ButtonGroupMenuItem.create("op_music_delay", nil, nil, createToggleButtonGroup("danger_music_changeback_delay")),
+    ui.ButtonMenuItem.create("mm_music_test", nil, nil, function()
         GAME.navigationStack:push(SoundTest())
       end),
-    ui.MenuItem.createButtonMenuItem("back", nil, nil, function()
+    ui.ButtonMenuItem.create("back", nil, nil, function()
         self:playCancelSfx()
         self:switchToScreen("baseMenu")
       end)
@@ -534,39 +536,39 @@ end
 
 function OptionsMenu:loadAboutMenu()
   local aboutMenuOptions = {
-    ui.MenuItem.createButtonMenuItem("op_about_themes", nil, nil, function()
+    ui.ButtonMenuItem.create("op_about_themes", nil, nil, function()
           self:playValidationSfx()
           love.system.openURL("https://github.com/panel-attack/panel-game/blob/beta/docs/themes.md")
         end),
-    ui.MenuItem.createButtonMenuItem("op_about_characters", nil, nil, function()
+    ui.ButtonMenuItem.create("op_about_characters", nil, nil, function()
           self:playValidationSfx()
           love.system.openURL("https://github.com/panel-attack/panel-game/blob/beta/docs/characters.md")
         end),
-    ui.MenuItem.createButtonMenuItem("op_about_stages", nil, nil, function()
+    ui.ButtonMenuItem.create("op_about_stages", nil, nil, function()
           self:playValidationSfx()
           love.system.openURL("https://github.com/panel-attack/panel-game/blob/beta/docs/stages.md")
         end),
-    ui.MenuItem.createButtonMenuItem("op_about_panels", nil, nil, function()
+    ui.ButtonMenuItem.create("op_about_panels", nil, nil, function()
           self:playValidationSfx()
           love.system.openURL("https://github.com/panel-attack/panel-game/blob/beta/docs/panels.md")
         end),
-    ui.MenuItem.createButtonMenuItem("op_about_puzzles", nil, nil, function()
+    ui.ButtonMenuItem.create("op_about_puzzles", nil, nil, function()
           self:playValidationSfx()
           love.system.openURL("https://github.com/panel-attack/panel-game/blob/beta/docs/puzzles.md")
         end),
-    ui.MenuItem.createButtonMenuItem("op_about_attack_files", nil, nil, function()
+    ui.ButtonMenuItem.create("op_about_attack_files", nil, nil, function()
           self:playValidationSfx()
           love.system.openURL("https://github.com/panel-attack/panel-game/blob/beta/docs/training.txt")
         end),
-    ui.MenuItem.createButtonMenuItem("op_about_installing_mods", nil, nil, function()
+    ui.ButtonMenuItem.create("op_about_installing_mods", nil, nil, function()
           self:playValidationSfx()
           love.system.openURL("https://github.com/panel-attack/panel-game/blob/beta/docs/installMods.md")
         end),
-    ui.MenuItem.createButtonMenuItem("op_system_info", nil, nil, function()
+    ui.ButtonMenuItem.create("op_system_info", nil, nil, function()
           self:playValidationSfx()
           self:switchToScreen("systemInfo")
         end),
-    ui.MenuItem.createButtonMenuItem("back", nil, nil, function()
+    ui.ButtonMenuItem.create("back", nil, nil, function()
           self:playCancelSfx()
           self:switchToScreen("baseMenu")
         end)
@@ -582,7 +584,7 @@ end
 function OptionsMenu:loadModifyUserIdMenu()
   local modifyUserIdOptions = {}
   local function addServerItem(serverIp)
-    modifyUserIdOptions[#modifyUserIdOptions + 1] = ui.MenuItem.createButtonMenuItem(serverIp, nil, false, function()
+    modifyUserIdOptions[#modifyUserIdOptions + 1] = ui.ButtonMenuItem.create(serverIp, nil, false, function()
         GAME.navigationStack:push(SetUserIdMenu({serverIp = serverIp}))
       end)
   end
@@ -594,7 +596,7 @@ function OptionsMenu:loadModifyUserIdMenu()
       addServerItem(userIDDirectories[i])
     end
   end
-  modifyUserIdOptions[#modifyUserIdOptions + 1] = ui.MenuItem.createButtonMenuItem("back", nil, nil, function()
+  modifyUserIdOptions[#modifyUserIdOptions + 1] = ui.ButtonMenuItem.create("back", nil, nil, function()
         self:playCancelSfx()
         self:switchToScreen("baseMenu")
       end)

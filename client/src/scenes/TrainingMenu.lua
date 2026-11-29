@@ -100,11 +100,11 @@ function TrainingMenu:load(sceneParams)
   })
 
   local menuItems = {
-    ui.MenuItem.createStepperMenuItem("Garbage Pattern", nil, false, garbagePatternStepper),
-    ui.MenuItem.createSliderMenuItem("width", nil, nil, widthSlider),
-    ui.MenuItem.createSliderMenuItem("height", nil, nil, heightSlider),
-    ui.MenuItem.createButtonMenuItem("go_", nil, nil, function() self:goToCharacterSelect(garbagePatternStepper.value, widthSlider.value, heightSlider.value) end),
-    ui.MenuItem.createButtonMenuItem("back", nil, nil, exitMenu)
+    ui.StepperMenuItem.create("Garbage Pattern", nil, false, garbagePatternStepper),
+    ui.SliderMenuItem.create("width", nil, nil, widthSlider),
+    ui.SliderMenuItem.create("height", nil, nil, heightSlider),
+    ui.ButtonMenuItem.create("go_", nil, nil, function() self:goToCharacterSelect(garbagePatternStepper.value, widthSlider.value, heightSlider.value) end),
+    ui.ButtonMenuItem.create("back", nil, nil, exitMenu)
   }
 
   self.menu = ui.Menu.createCenteredMenu(menuItems)

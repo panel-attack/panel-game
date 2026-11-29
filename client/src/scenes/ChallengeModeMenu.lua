@@ -63,7 +63,7 @@ function ChallengeModeMenu:load(sceneParams)
       end
     }
   )
-  self.difficultyMenuItem = ui.MenuItem.createStepperMenuItem("difficulty", nil, nil, self.difficultyStepper)
+  self.difficultyMenuItem = ui.StepperMenuItem.create("difficulty", nil, nil, self.difficultyStepper)
 
   self.runRecords = ChallengeRunRecords({alignment = "top", layoutRules = {floating = Layout.floatAt("centerCenter", COLUMN_OFFSET)}})
   self.uiRoot:addChild(self.runRecords)
@@ -90,20 +90,21 @@ function ChallengeModeMenu:showDifficulty(difficulty)
   self.discardWarning:setVisibility(false)
   self.runRecords:show(run, self.save:getBestContinues(difficulty), self.save:getBestTime(difficulty))
 
+  ---@type MenuItem[]
   local menuItems = {self.difficultyMenuItem}
   if run then
-    menuItems[#menuItems + 1] = ui.MenuItem.createButtonMenuItem("challenge_continue", nil, nil, function()
+    menuItems[#menuItems + 1] = ui.ButtonMenuItem.create("challenge_continue", nil, nil, function()
       self:goToCharacterSelect(difficulty, run)
     end)
-    menuItems[#menuItems + 1] = ui.MenuItem.createButtonMenuItem("challenge_new_game", nil, nil, function()
+    menuItems[#menuItems + 1] = ui.ButtonMenuItem.create("challenge_new_game", nil, nil, function()
       self:warnBeforeDiscarding(difficulty)
     end)
   else
-    menuItems[#menuItems + 1] = ui.MenuItem.createButtonMenuItem("challenge_new_game", nil, nil, function()
+    menuItems[#menuItems + 1] = ui.ButtonMenuItem.create("challenge_new_game", nil, nil, function()
       self:goToCharacterSelect(difficulty)
     end)
   end
-  menuItems[#menuItems + 1] = ui.MenuItem.createButtonMenuItem("back", nil, nil, exitMenu)
+  menuItems[#menuItems + 1] = ui.ButtonMenuItem.create("back", nil, nil, exitMenu)
   self.menu:setMenuItems(menuItems)
 end
 
@@ -113,11 +114,11 @@ function ChallengeModeMenu:warnBeforeDiscarding(difficulty)
   self:playValidationSfx()
   self.discardWarning:setVisibility(true)
   self.menu:setMenuItems({
-    ui.MenuItem.createButtonMenuItem("challenge_discard_run_confirm", nil, nil, function()
+    ui.ButtonMenuItem.create("challenge_discard_run_confirm", nil, nil, function()
       self.save:discardRun(difficulty)
       self:goToCharacterSelect(difficulty)
     end),
-    ui.MenuItem.createButtonMenuItem("back", nil, nil, function()
+    ui.ButtonMenuItem.create("back", nil, nil, function()
       self:playCancelSfx()
       self:showDifficulty(difficulty)
     end),

@@ -7,7 +7,9 @@ local GridCursor = require("client.src.ui.GridCursor")
 local PagedUniGrid = require("client.src.ui.PagedUniGrid")
 local InputField = require("client.src.ui.InputField")
 local Menu = require("client.src.ui.Menu")
-local MenuItem = require("client.src.ui.MenuItem")
+local ButtonMenuItem = require("client.src.ui.ButtonMenuItem")
+local SliderMenuItem = require("client.src.ui.SliderMenuItem")
+local BoolSelectorMenuItem = require("client.src.ui.BoolSelectorMenuItem")
 local Slider = require("client.src.ui.Slider")
 local TextButton = require("client.src.ui.TextButton")
 local Label = require("client.src.ui.Label")
@@ -323,8 +325,8 @@ end
 local function createMenu(itemCount)
   local items = {}
   for i = 1, itemCount do
-    items[i] = MenuItem.createButtonMenuItem("item" .. i, nil, false, function(button)
-      button.clicks = (button.clicks or 0) + 1
+    items[i] = ButtonMenuItem.create("item" .. i, nil, false, function(row)
+      row.clicks = (row.clicks or 0) + 1
     end)
   end
   return Menu({menuItems = items}), items
@@ -338,14 +340,14 @@ local function testAMenuFocusesItsSelectedItem()
 
   dispatch(root, source, UIKeyPress.DOWN)
   assert(menu.selectedIndex == 2, "down should select the next item")
-  assert(items[2].textButton:hasFocus(source), "the selected item's control should have the focus")
+  assert(items[2]:hasFocus(source), "the selected item should have the focus")
   dispatch(root, source, UIKeyPress.SELECT)
-  assert(items[2].textButton.clicks == 1 and not items[1].textButton.clicks, "a select should click the selected item's button")
+  assert(items[2].clicks == 1 and not items[1].clicks, "a select should run the selected item")
   dispatch(root, source, UIKeyPress.UP)
   assert(menu.selectedIndex == 1, "up should select the previous item")
   menu.menuItems[1].isEnabled = false
   dispatch(root, source, UIKeyPress.SELECT)
-  assert(not items[1].textButton.clicks, "a disabled item should take no presses")
+  assert(not items[1].clicks, "a disabled item should take no presses")
 end
 
 local function testAMenuMovesTheFocusWhenItsItemsChange()
@@ -353,18 +355,18 @@ local function testAMenuMovesTheFocusWhenItsItemsChange()
   local root = UIElement({})
   local menu, items = createMenu(3)
   menu:setSelectedIndex(2)
-  assert(not items[2].textButton:hasFocus(source), "a menu without the focus should give none")
+  assert(not items[2]:hasFocus(source), "a menu without the focus should give none")
   root:focusChild(menu, source)
-  assert(items[2].textButton:hasFocus(source), "a focused menu should focus its selected item")
+  assert(items[2]:hasFocus(source), "a focused menu should focus its selected item")
 
   menu:removeMenuItemAtIndex(2)
-  assert(items[1].textButton:hasFocus(source), "removing the selected item should focus the one selected instead")
+  assert(items[1]:hasFocus(source), "removing the selected item should focus the one selected instead")
   menu:removeMenuItemAtIndex(2)
   menu:removeMenuItemAtIndex(1)
   assert(menu:hasFocus(source), "an empty menu should keep the focus itself")
   menu:addMenuItem(1, items[2])
 
-  assert(items[2].textButton:hasFocus(source), "an item added to an empty menu should be focused")
+  assert(items[2]:hasFocus(source), "an item added to an empty menu should be focused")
 end
 
 local function testBackInAMenuGoesToItsLastItemAndThenActivatesIt()
@@ -374,9 +376,9 @@ local function testBackInAMenuGoesToItsLastItemAndThenActivatesIt()
   root:focusChild(menu, source)
 
   dispatch(root, source, UIKeyPress.BACK)
-  assert(menu.selectedIndex == 3 and not items[3].textButton.clicks, "a back should first go to the last item")
+  assert(menu.selectedIndex == 3 and not items[3].clicks, "a back should first go to the last item")
   dispatch(root, source, UIKeyPress.BACK)
-  assert(items[3].textButton.clicks == 1, "a back on the last item should activate it")
+  assert(items[3].clicks == 1, "a back on the last item should activate it")
 end
 
 local function testAControlInAMenuItemGetsItsItemsPresses()
@@ -384,8 +386,8 @@ local function testAControlInAMenuItemGetsItsItemsPresses()
   local root = UIElement({})
   local slider = Slider({min = 1, max = 10, value = 5})
   local selector = BoolSelector({})
-  local menu = Menu({menuItems = {MenuItem.createSliderMenuItem("slider", nil, false, slider),
-    MenuItem.createBoolSelectorMenuItem("bool", nil, false, selector)}})
+  local menu = Menu({menuItems = {SliderMenuItem.create("slider", nil, false, slider),
+    BoolSelectorMenuItem.create("bool", nil, false, selector)}})
   root:focusChild(menu, source)
 
   dispatch(root, source, UIKeyPress.RIGHT)

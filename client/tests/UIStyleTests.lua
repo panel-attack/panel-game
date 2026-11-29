@@ -3,6 +3,14 @@ local consts = require("common.engine.consts")
 local UIStyle = require("client.src.ui.UIStyle")
 local UIElement = require("client.src.ui.UIElement")
 local MenuItem = require("client.src.ui.MenuItem")
+local ButtonMenuItem = require("client.src.ui.ButtonMenuItem")
+local StepperMenuItem = require("client.src.ui.StepperMenuItem")
+local ButtonGroupMenuItem = require("client.src.ui.ButtonGroupMenuItem")
+local SliderMenuItem = require("client.src.ui.SliderMenuItem")
+local BoolSelectorMenuItem = require("client.src.ui.BoolSelectorMenuItem")
+local KeyBindingMenuItem = require("client.src.ui.KeyBindingMenuItem")
+local Label = require("client.src.ui.Label")
+local Theme = require("client.src.mods.Theme")
 local Button = require("client.src.ui.Button")
 local ButtonGroup = require("client.src.ui.ButtonGroup")
 local Layout = require("client.src.ui.Layout")
@@ -568,11 +576,44 @@ local function testEveryDefaultThemeFileDrawsInEachOfItsStates()
   end
 end
 
--- Returns a laid out menu item whose one part draws nothing, so only the item's own drawing shows
----@param width number? the part's width, 40 if not given
----@param height number? the part's height, 10 if not given
-local function emptyMenuItem(width, height)
-  local menuItem = MenuItem.createMenuItem(UIElement({layoutRules = {sizing = Layout.fixedSize(width or 40, height or 10)}}))
+-- A menu row drawn from the test themes' file whose pressed state shares a drawable with its selected state
+local SharedStateMenuItem = class(function(self, options)
+end, MenuItem)
+SharedStateMenuItem.uiStyle = "SharedStateElement"
+
+-- Pressing a selected row and letting it go keeps the drawable its selected and pressed states share, its tracks running on
+local function testPressedMenuItemKeepsTheDrawableItSharesWithTheSelectedState()
+  local menuItem = SharedStateMenuItem({layoutRules = {sizing = Layout.fixedSize(20, 10)}})
+  menuItem:layOut()
+  menuItem:setSelected(true)
+  menuItem:update(0)
+  menuItem:update(0.5)
+  local fade = menuItem.loadedUIStyle.root.children[1]
+
+  menuItem:setPressed(true)
+  menuItem:update(0)
+  assertEqual(ids(menuItem.loadedUIStyle.root.children), "SharedFade,PressedFill", "The drawables of the pressed row")
+  assert(menuItem.loadedUIStyle.root.children[1] == fade, "The pressed row should keep the selected row's fade")
+  menuItem:update(0.25)
+  menuItem:setPressed(false)
+  menuItem:update(0)
+
+  assert(menuItem.loadedUIStyle.root.children[1] == fade, "The row let go should keep the pressed row's fade")
+  assert(math.abs(fade.alpha - 0.25) < 0.001, "The fade should have run on through the press, its alpha is " .. fade.alpha)
+end
+
+-- Returns a laid out menu item of no particular kind whose one part draws nothing, so only the item's own drawing shows
+local function emptyMenuItem()
+  local menuItem = MenuItem.createMenuItem(UIElement({layoutRules = {sizing = Layout.fixedSize(40, 10)}}))
+  menuItem:layOut()
+  return menuItem
+end
+
+-- Returns a laid out button row whose label has no text, so only the row's own drawing shows
+---@param width number? how wide the row is inside its padding, 40 if not given
+local function emptyButtonMenuItem(width)
+  local label = Label.createBody({text = "", translate = false})
+  local menuItem = ButtonMenuItem({label = label, onClick = function() end, width = width or 40})
   menuItem:layOut()
   return menuItem
 end
@@ -592,16 +633,57 @@ local function assertSamePixels(pixels, expected, message)
   end
 end
 
--- A theme with its own menu item file shows that and none of the default theme's fill or outline
-local function testThemesOwnMenuItemFileReplacesTheDefaultThemes()
+-- A menu item of no particular kind draws nothing of its own, selected or not
+local function testMenuItemOfNoKindDrawsNothing()
   local menuItem = emptyMenuItem()
+  local black = pixelsDrawnBy(menuItem.layoutRect.width, menuItem.layoutRect.height, function() end)
+  assertSamePixels(elementPixels(menuItem), black, "A menu item")
+
+  menuItem:setSelected(true)
+
+  assertSamePixels(elementPixels(menuItem), black, "A selected menu item")
+end
+
+-- A row is pressed while a touch holds it down, and back in the state it was in once the touch lets go
+local function testMenuItemIsPressedWhileATouchHoldsIt()
+  local menuItem = MenuItem({})
+  menuItem:setSelected(true)
+  menuItem:setPressed(true)
+  assertEqual(menuItem:getCurrentDrawState(), "pressed", "The state of a held row")
+
+  menuItem:setPressed(false)
+
+  assertEqual(menuItem:getCurrentDrawState(), "selected", "The state of a row let go")
+end
+
+-- A theme with its own button row file shows that and none of the default theme's plate
+local function testThemesOwnButtonMenuItemFileReplacesTheDefaultThemes()
+  local menuItem = emptyButtonMenuItem()
   local pixels = elementPixels(menuItem)
   assertPixel(pixels, 10, 7, {0, 1, 0}, "The theme's own fill")
-  assertPixel(pixels, 10, 0, {0, 1, 0}, "The theme's own fill where the default theme's outline would be")
+  assertPixel(pixels, 10, 0, {0, 1, 0}, "The theme's own fill where the default theme's plate has its edge")
 
   menuItem:setSelected(true)
 
   assertPixel(elementPixels(menuItem), 10, 7, {1, 0, 0}, "The theme's own selected fill")
+end
+
+-- A button row whose code gives it a fill color is filled with it over what its file draws, selected or not
+local function testButtonMenuItemFilledByItsCodeShowsTheFillOverItsFile()
+  local menuItem = emptyButtonMenuItem()
+  menuItem.backgroundColor = {1, 0, 1, 1}
+  assertPixel(elementPixels(menuItem), 10, 7, {1, 0, 1}, "The code's fill over the theme's fill")
+
+  menuItem:setSelected(true)
+
+  assertPixel(elementPixels(menuItem), 10, 7, {1, 0, 1}, "The code's fill over the theme's selected fill")
+end
+
+-- Each kind of setting row is drawn from a UI style file of its own, named for its kind, so a theme can draw each its own way
+local function testEachKindOfSettingRowHasItsOwnFile()
+  for _, rowClass in ipairs({StepperMenuItem, ButtonGroupMenuItem, SliderMenuItem, BoolSelectorMenuItem, KeyBindingMenuItem}) do
+    assertEqual(rowClass.uiStyle, rowClass.TYPE, "The file a kind of setting row is drawn from")
+  end
 end
 
 -- Returns a laid out button 40 by 12 with nothing in it, made with the options
@@ -738,8 +820,11 @@ local function runAllTests()
   withTestThemes(testElementLoadsTheNewThemesFileInItsUpdate)
   withTestThemes(testElementDrawnBeforeItsFirstUpdateErrors)
   testButtonIsPressedWhileATouchHoldsIt()
+  testMenuItemIsPressedWhileATouchHoldsIt()
   testPickedButtonHasItsOwnStatesHeldOrNot()
   -- elements need a window to draw on
+  withTestThemes(testPressedMenuItemKeepsTheDrawableItSharesWithTheSelectedState)
+  testEachKindOfSettingRowHasItsOwnFile()
   if love.graphics.isActive() then
     withRealDefaultTheme(consts.DEFAULT_THEME_ID, testEveryDefaultThemeFileDrawsInEachOfItsStates)
     withRealDefaultTheme("UIStylePlainTheme", testEveryDefaultThemeFileDrawsInEachOfItsStates)
@@ -747,7 +832,10 @@ local function runAllTests()
     withTestThemes(testElementDrawsItsFileOverItsLayoutRect)
     withTestThemes(testUpdatingAnElementRunsItsFilesTracks)
     withTestThemes(testElementIsDrawnInTheStateItsLastUpdateFoundItIn)
-    withTestThemes(testThemesOwnMenuItemFileReplacesTheDefaultThemes)
+    withTestThemes(testMenuItemOfNoKindDrawsNothing)
+    withRealDefaultTheme(consts.DEFAULT_THEME_ID, testMenuItemOfNoKindDrawsNothing)
+    withTestThemes(testThemesOwnButtonMenuItemFileReplacesTheDefaultThemes)
+    withTestThemes(testButtonMenuItemFilledByItsCodeShowsTheFillOverItsFile)
     withTestThemes(testThemesOwnButtonFileReplacesTheDefaultThemes)
     withTestThemes(testButtonColoredByItsCodeIsDrawnInThatColor)
     withTestThemes(testButtonGroupDrawsOnlyItsPickedButtonAsPicked)

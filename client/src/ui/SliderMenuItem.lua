@@ -1,52 +1,39 @@
 local PATH = (...):gsub('%.[^%.]+$', '')
 local MenuItem = require(PATH .. ".MenuItem")
-local Label = require(PATH .. ".Label")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local class = require("common.lib.class")
 
+-- Lays out a row of a menu that sets a value with a slider at its right.
 ---@class SliderMenuItem : MenuItem
+---@field slider Slider the row's control
+---@overload fun(options: MenuItemOptions): SliderMenuItem
 local SliderMenuItem = class(function(self, options)
-  self.TYPE = "SliderMenuItem"
-  self.labelText = options and options.labelText or nil
-  self.slider = options and options.slider or nil
 end, MenuItem)
 
---- Creates a SliderMenuItem with label and slider
----@param options table Options table with labelText, slider
+SliderMenuItem.TYPE = "SliderMenuItem"
+SliderMenuItem.uiStyle = "SliderMenuItem"
+
+---Creates a row of a label of the text and the slider after it
+---@param text string the text for the label
+---@param replacements table<string, string>? optional text replacements for localization
+---@param translate boolean? whether to translate the text (defaults to true)
+---@param slider Slider
 ---@return SliderMenuItem
-function SliderMenuItem.create(options)
-  assert(options.labelText ~= nil)
-  assert(options.slider ~= nil)
-
-  local SPACE_BETWEEN = 16
-
-  local menuItem = SliderMenuItem(options)
-
-  local label = Label.createBody({
-    text = options.labelText
-  })
-
-  local slider = options.slider
-
-  menuItem.label = label
+function SliderMenuItem.create(text, replacements, translate, slider)
+  assert(slider ~= nil)
+  local menuItem = SliderMenuItem({})
   menuItem.slider = slider
-
-  menuItem:setLayoutRule("childGap", SPACE_BETWEEN)
-  menuItem:setLayoutRule("padding", {right = MenuItem.PADDING, top = MenuItem.PADDING, bottom = MenuItem.PADDING})
-  menuItem:setLayoutRule("childAlignment", {y = "center"})
-
-  menuItem:addChild(label)
-  menuItem:addChild(slider)
-
+  menuItem:setLabelAndControl(MenuItem.createLabel(text, replacements, translate), slider)
   return menuItem
 end
 
+-- Draws the row's UI style file, and while the row is selected the box around the item a slider of images has chosen
 function SliderMenuItem:drawSelf()
+  self:drawUIStyle()
   if self.isSelected and self.slider.getSelectedItemRect then
     local rect = self.slider:getSelectedItemRect()
 
     if rect then
-      -- Use same pulsing effect as regular menu items
       local baseOpacity = 0.15
       local selectedAdditionalOpacity = 0.5
       local fillOpacity = (math.cos(6 * love.timer.getTime()) + 1) / 16 + baseOpacity + selectedAdditionalOpacity
@@ -66,12 +53,6 @@ function SliderMenuItem:drawSelf()
         borderColor[1], borderColor[2], borderColor[3], borderOpacity)
     end
   end
-end
-
--- The item focuses its slider
----@return UiElement
-function SliderMenuItem:getControl()
-  return self.slider
 end
 
 return SliderMenuItem

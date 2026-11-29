@@ -41,8 +41,8 @@ end
 
 local function press(menu, text)
   for _, menuItem in ipairs(menu.menu.menuItems) do
-    if menuItem.textButton and menuItem.textButton.label.text == text then
-      menuItem.textButton.onClick()
+    if menuItem.onClick and menuItem.label.text == text then
+      menuItem:onClick()
       return
     end
   end

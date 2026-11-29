@@ -213,7 +213,7 @@ end
 -- Creates the pause menu, hidden until the game is paused
 function GameBase:createPauseMenu()
   self.pauseMenuItems = {
-    ui.MenuItem.createButtonMenuItem("pause_resume", nil, true, function()
+    ui.ButtonMenuItem.create("pause_resume", nil, true, function()
       self:playValidationSfx()
       self.pauseMenu:setVisibility(false)
       self.pauseMenu:resignFocus(InputSource.anyPlayer)
@@ -226,11 +226,11 @@ function GameBase:createPauseMenu()
   }
   tableUtils.appendToList(self.pauseMenuItems, self:customPauseMenuItems())
   if self.leaveWarning then
-    self.pauseMenuItems[#self.pauseMenuItems + 1] = ui.MenuItem.createButtonMenuItem("leave", nil, true, function()
+    self.pauseMenuItems[#self.pauseMenuItems + 1] = ui.ButtonMenuItem.create("leave", nil, true, function()
       self:showLeaveWarning()
     end)
   else
-    self.pauseMenuItems[#self.pauseMenuItems + 1] = ui.MenuItem.createButtonMenuItem("back", nil, true, function()
+    self.pauseMenuItems[#self.pauseMenuItems + 1] = ui.ButtonMenuItem.create("back", nil, true, function()
       self:leaveGame()
     end)
   end
@@ -259,10 +259,10 @@ function GameBase:showLeaveWarning()
   self.pauseTitle = "warning"
   self.pauseSubtitle = self.leaveWarning
   self.pauseMenu:setMenuItems({
-    ui.MenuItem.createButtonMenuItem("leave", nil, true, function()
+    ui.ButtonMenuItem.create("leave", nil, true, function()
       self:leaveGame()
     end),
-    ui.MenuItem.createButtonMenuItem("back", nil, true, function()
+    ui.ButtonMenuItem.create("back", nil, true, function()
       self:playCancelSfx()
       self.pauseTitle = "pause"
       self.pauseSubtitle = "pl_pause_help"

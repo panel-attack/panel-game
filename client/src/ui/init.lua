@@ -28,10 +28,16 @@ local ui = {
   ArrowButton = import("./ArrowButton"),
   ---@source BoolSelector.lua
   BoolSelector = import("./BoolSelector"),
+  ---@source BoolSelectorMenuItem.lua
+  BoolSelectorMenuItem = import("./BoolSelectorMenuItem"),
   ---@source Button.lua
   Button = import("./Button"),
   ---@source ButtonGroup.lua
   ButtonGroup = import("./ButtonGroup"),
+  ---@source ButtonGroupMenuItem.lua
+  ButtonGroupMenuItem = import("./ButtonGroupMenuItem"),
+  ---@source ButtonMenuItem.lua
+  ButtonMenuItem = import("./ButtonMenuItem"),
   ---@source Carousel.lua
   Carousel = import("./Carousel"),
   ---@source ChangeInputButton.lua
@@ -90,6 +96,8 @@ local ui = {
   StageCarousel = import("./StageCarousel"),
   ---@source Stepper.lua
   Stepper = import("./Stepper"),
+  ---@source StepperMenuItem.lua
+  StepperMenuItem = import("./StepperMenuItem"),
   ---@source TextButton.lua
   TextButton = import("./TextButton"),
   ---@source UiElement.lua
