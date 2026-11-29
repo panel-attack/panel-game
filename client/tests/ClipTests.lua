@@ -111,8 +111,9 @@ local function testClippingAllocatesNothingOnceEachDepthIsReached()
     grownKilobytes = collectgarbage("count") - before
     collectgarbage("restart")
   end)
-  -- a table a push would make is at least 32 bytes, over 300 kilobytes in the 10000 rounds; the LÖVE calls alone grow by about 2
-  assert(grownKilobytes < 10, "clipping 10000 times allocated " .. grownKilobytes .. " kilobytes")
+  -- a table a push would make is at least 32 bytes, over 300 kilobytes in the 10000 rounds. Without one the growth is about 2
+  -- kilobytes from the LÖVE calls, and in some runs about 11, likely LuaJIT compiling a trace inside the measured rounds
+  assert(grownKilobytes < 100, "clipping 10000 times allocated " .. grownKilobytes .. " kilobytes")
   logger.trace("passed test testClippingAllocatesNothingOnceEachDepthIsReached")
 end
 
