@@ -1,0 +1,22 @@
+{
+  "drawables": [
+    {
+      "id": "Root",
+      "children": [
+        {
+          "id": "OwnFill",
+          "type": "Rectangle",
+          "color": [1, 0, 0],
+          "animationTracks": [
+            {
+              "steps": [
+                {"durationSeconds": 1, "easeType": "linear", "animateProperties": {"alpha": 0}}
+              ]
+            }
+          ]
+        },
+        {"id": "OwnImage", "filePath": "UIStyles/decoration", "position": {"x": 100, "y": 0}}
+      ]
+    }
+  ]
+}

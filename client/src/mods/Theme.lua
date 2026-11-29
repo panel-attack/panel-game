@@ -11,6 +11,7 @@ local tableUtils = require("common.lib.tableUtils")
 local SoundController = require("client.src.music.SoundController")
 local UpdatingImage = require("client.src.graphics.UpdatingImage")
 local ModLoader = require("client.src.mods.ModLoader")
+local UIStyle = require("client.src.ui.UIStyle")
 
 local MAX_SUPPORTED_PLAYERS = 2
 
@@ -45,6 +46,8 @@ local flags = {
 ---@field main_menu_max_height number
 ---@field defaultStage Stage
 ---@field colors table<string, number[]> color palette where each value is an RGBA array of four numbers (0-1 range)
+---@field uiStyleFiles table<string, UIStyleFile> the UI style files the theme read by name, each the first time an element asked
+---for it while the theme was current, see Theme:getUIStyleFile
 Theme =
   class(
 ---@param self Theme
@@ -63,6 +66,8 @@ Theme =
     self.main_menu_screen_pos = {0, 0} -- the top center position of most menus
     self.main_menu_y_max = 0
     self.main_menu_max_height = 0
+
+    self.uiStyleFiles = {}
 
     self.colors = {
       menuDefaultBackgroundColor = {1, 1, 1, 0.15},
@@ -705,6 +710,8 @@ end
 function Theme:graphics_init(full)
   self.images = {}
   self.fontMaps = {}
+  -- a theme that loads its graphics again reads its UI style files again, so one loaded less once it isn't current drops them
+  self.uiStyleFiles = {}
 
   self:loadMenuGraphics()
 
@@ -959,7 +966,87 @@ function Theme:preload()
   logger.debug("preloaded theme " .. self.name)
 end
 
--- Reads the theme's id from its config. Returns whether the theme can be used, and if not, why.
+-- Returns the names, without extension, of the UI style files in the theme folder's UI styles folder, sorted
+---@param themePath string
+---@return string[]
+local function uiStyleFileNamesIn(themePath)
+  local names = {}
+  for _, fileName in ipairs(fileUtils.getFilteredDirectoryItems(themePath .. "/" .. UIStyle.FOLDER, "file")) do
+    local name = fileName:match("^(.+)%.json$")
+    if name then
+      names[#names + 1] = name
+    end
+  end
+  table.sort(names)
+  return names
+end
+
+-- Returns the path of the named UI style file in the theme folder
+---@param themePath string
+---@param name string the file's name without its extension
+---@return string
+local function uiStyleFilePath(themePath, name)
+  return themePath .. "/" .. UIStyle.FOLDER .. "/" .. name .. ".json"
+end
+
+-- Returns the folders the theme's own UI style files are read from: the theme's, and then the default theme's, which has each
+-- image and ref the theme doesn't
+---@param theme Theme
+---@return string[]
+local function ownUIStyleRootFolders(theme)
+  local rootFolders = {theme.path .. "/"}
+  if theme.path ~= Theme.defaultThemeDirectoryPath then
+    rootFolders[2] = Theme.defaultThemeDirectoryPath .. "/"
+  end
+  return rootFolders
+end
+
+-- Validates the theme's own UI style files without loading their images, see UIStyle.validateFile: each file of the default
+-- theme's UI styles folder that the theme has too. A file the default theme doesn't have is no element's, so it is logged and not
+-- read. Errors naming a file that can't be read or drawn.
+function Theme:validateUIStyleFiles()
+  local isElementsFile = {}
+  for _, name in ipairs(uiStyleFileNamesIn(Theme.defaultThemeDirectoryPath)) do
+    isElementsFile[name] = true
+    local filePath = uiStyleFilePath(self.path, name)
+    if fileUtils.exists(filePath) then
+      local isValid, whyNot = pcall(UIStyle.validateFile, ownUIStyleRootFolders(self), filePath)
+      if not isValid then
+        error("The UI style file " .. filePath .. " can't be used: " .. tostring(whyNot), 0)
+      end
+    end
+  end
+  for _, name in ipairs(uiStyleFileNamesIn(self.path)) do
+    if not isElementsFile[name] then
+      logger.warn("The theme " .. self.id .. " has the UI style file " .. name .. ".json, which the default theme doesn't have, " ..
+                    "so no element draws it")
+    end
+  end
+end
+
+-- Returns the named UI style file, which the theme reads the first time it is asked for: the theme's own, or else the default
+-- theme's, so a theme reads only the files of the elements drawn while it is current. Errors if the default theme has no file of
+-- the name, which is then a mistake in the code naming it.
+---@param name string the file's name without its extension
+---@return UIStyleFile
+function Theme:getUIStyleFile(name)
+  if self.uiStyleFiles[name] then
+    return self.uiStyleFiles[name]
+  end
+  local defaultFilePath = uiStyleFilePath(Theme.defaultThemeDirectoryPath, name)
+  if not fileUtils.exists(defaultFilePath) then
+    error("No UI style file " .. name .. ".json in " .. Theme.defaultThemeDirectoryPath .. "/" .. UIStyle.FOLDER)
+  end
+  local ownFilePath = uiStyleFilePath(self.path, name)
+  if fileUtils.exists(ownFilePath) then
+    self.uiStyleFiles[name] = UIStyle.readFile(ownUIStyleRootFolders(self), ownFilePath)
+  else
+    self.uiStyleFiles[name] = UIStyle.readFile({Theme.defaultThemeDirectoryPath .. "/"}, defaultFilePath)
+  end
+  return self.uiStyleFiles[name]
+end
+
+-- Reads the theme's id from its config and validates its UI style files. Returns whether the theme can be used, and if not, why.
 ---@return boolean valid
 ---@return string? reason
 function Theme:validate()
@@ -973,6 +1060,10 @@ function Theme:validate()
       return false, configPath .. " is of version " .. configData.version .. ", so it needs an id"
     end
     self.id = configData.id
+  end
+  local isValid, whyNot = pcall(self.validateUIStyleFiles, self)
+  if not isValid then
+    return false, tostring(whyNot)
   end
   return true
 end

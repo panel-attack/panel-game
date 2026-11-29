@@ -39,7 +39,7 @@ end
 
 -- Returns the still runs of the drawables built from the nodes
 local function stillRuns(nodes)
-  return AnimationBaker.findStillRuns(AnimationLoader.loadFromData("", {drawables = nodes}, Animator()))
+  return AnimationBaker.findStillRuns(AnimationLoader.loadFromData({}, {drawables = nodes}, Animator()))
 end
 
 -- Still parts between moving ones are split into one run before the moving part and one after it
@@ -108,8 +108,8 @@ end
 
 -- Loads the bake scene baked at the given density, and as data, which draws each part on its own
 local function loadBakedAndPartByPart(drawScale, bakedAnimator, partByPartAnimator)
-  local baked = AnimationLoader.loadFromFile(TEST_PATH, TEST_PATH .. "bakeScene.json", bakedAnimator, drawScale)
-  local partByPart = AnimationLoader.loadFromData(TEST_PATH, FileUtils.readJsonFile(TEST_PATH .. "bakeScene.json"), partByPartAnimator)
+  local baked = AnimationLoader.loadFromFile({TEST_PATH}, TEST_PATH .. "bakeScene.json", bakedAnimator, drawScale)
+  local partByPart = AnimationLoader.loadFromData({TEST_PATH}, FileUtils.readJsonFile(TEST_PATH .. "bakeScene.json"), partByPartAnimator)
   assert(baked[1].bakedRun, "The file's still parts should be baked")
   return baked, partByPart
 end
@@ -137,7 +137,7 @@ end
 
 -- Each run of still parts is drawn as one image, so the scene draws one image per run plus its moving part
 local function testEachRunIsDrawnAsOneImage()
-  local baked = AnimationLoader.loadFromFile(TEST_PATH, TEST_PATH .. "bakeScene.json", Animator(), 1)
+  local baked = AnimationLoader.loadFromFile({TEST_PATH}, TEST_PATH .. "bakeScene.json", Animator(), 1)
   local draws = 0
   local originalDraw = love.graphics.draw
   love.graphics.draw = function(...)
@@ -154,8 +154,8 @@ end
 -- A shape between two runs of still images is drawn over the first run's image and under the second's
 local function testShapeBetweenRunsDrawsInOrder()
   local filePath = TEST_PATH .. "shapeBetweenRuns.json"
-  local baked = AnimationLoader.loadFromFile(TEST_PATH, filePath, Animator(), 1)
-  local partByPart = AnimationLoader.loadFromData(TEST_PATH, FileUtils.readJsonFile(filePath), Animator())
+  local baked = AnimationLoader.loadFromFile({TEST_PATH}, filePath, Animator(), 1)
+  local partByPart = AnimationLoader.loadFromData({TEST_PATH}, FileUtils.readJsonFile(filePath), Animator())
   assert(baked[1].bakedRun, "The images before the shape should be baked")
 
   local bakedPixels = render(baked, 1)
@@ -167,7 +167,7 @@ end
 
 -- A run is baked only as far as the canvas, as nothing still ever moves onto it
 local function testRunIsCroppedToTheShownArea()
-  local baked = AnimationLoader.loadFromFile(TEST_PATH, TEST_PATH .. "runPastTheCanvas.json", Animator(), 1)
+  local baked = AnimationLoader.loadFromFile({TEST_PATH}, TEST_PATH .. "runPastTheCanvas.json", Animator(), 1)
 
   local run = baked[1].bakedRun.texture
   assertEqual(run:getPixelWidth(), consts.CANVAS_WIDTH - 1250, "The run should stop at the canvas's right edge")

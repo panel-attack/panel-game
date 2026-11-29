@@ -1,7 +1,7 @@
 local class = require("common.lib.class")
-local GraphicsUtil = require("client.src.graphics.graphics_util")
 local FileUtils = require("client.src.FileUtils")
 local TextureAtlas = require("client.src.graphics.TextureAtlas")
+local SharedImages = require("client.src.graphics.SharedImages")
 local AnimationBaker = require("client.src.graphics.AnimationBaker")
 local Drawable = require("client.src.graphics.drawables.Drawable")
 local ImageDrawable = require("client.src.graphics.drawables.ImageDrawable")
@@ -137,38 +137,14 @@ function AnimationLoader.stopTracks(drawables, animator)
   end
 end
 
--- Returns the image for the given path, loading it only the first time so every node drawing it shares one texture and LÖVE can batch them.
--- Wrap is state on the image itself, so one file can't be used both repeated and clamped.
----@param images table<string, {texture: love.Texture, wrap: string}> the images already loaded for this file by path
----@param path string the image path without extension
----@param wrap string "clamp" or "repeat"
----@return love.Texture
-local function loadSharedImage(images, path, wrap)
-  local loaded = images[path]
-  if loaded then
-    if loaded.wrap ~= wrap then
-      error("The image " .. path .. " is used with both " .. loaded.wrap .. " and " .. wrap .. " wrap, use one wrap per image")
-    end
-    return loaded.texture
-  end
-
-  local texture = GraphicsUtil.loadImageFromSupportedExtensions(path)
-  assert(texture, "couldn't load image for animation filepath " .. path)
-  if wrap == "repeat" then
-    texture:setWrap("repeat", "repeat")
-  end
-  images[path] = {texture = texture, wrap = wrap}
-  return texture
-end
-
 -- Returns the image the node draws, loaded if it gives a file path, or nil for a node that draws no image
----@param rootPath string the folder image file paths are written from
+---@param rootFolders string[] the folders image file paths are written from, each tried in order
 ---@param animationData table the node as the animation file writes it
----@param images table the images already loaded for this file, see loadSharedImage
+---@param images SharedImages the images the builds sharing it loaded so far
 ---@return love.Texture?
-local function imageOf(rootPath, animationData, images)
+local function imageOf(rootFolders, animationData, images)
   if animationData.filePath then
-    return loadSharedImage(images, rootPath .. animationData.filePath, animationData.wrap or "clamp")
+    return images:get(rootFolders, animationData.filePath, animationData.wrap or "clamp")
   end
   local texture = animationData.texture
   if texture and animationData.wrap == "repeat" then
@@ -240,12 +216,13 @@ local function classOf(animationData)
           table.concat(typeNames, " or ") .. ", or no type for an image or a container")
 end
 
--- Loads one drawable from the given file directory root and the given animation data, as the class of drawable the node is.
+-- Loads one drawable from the given animation data, as the class of drawable the node is.
+---@param rootFolders string[] the folders image file paths are written from, each tried in order
 ---@param animator Animator? the animator the node's tracks run on, needed only when it has tracks
----@param images table the images already loaded for this file, see loadSharedImage
+---@param images SharedImages the images the builds sharing it loaded so far
 ---@param parent Drawable? the drawable the node is a child of
 ---@return Drawable? drawable nil if it didn't need to be loaded
-local function loadDrawables(rootPath, animationData, animator, images, parent)
+local function loadDrawables(rootFolders, animationData, animator, images, parent)
   if animationData.ref == nil and animationData.templateOnly then
     -- Skip templateOnly items unless they are references
     return nil
@@ -255,7 +232,7 @@ local function loadDrawables(rootPath, animationData, animator, images, parent)
   assert((animationData.size == nil or animationData.size.height == nil) or animationData.yScale == nil, "Node has both yScale and height set, pick only one way to specify the height")
   local drawableClass = classOf(animationData)
   validateFields(animationData, drawableClass)
-  local obj = drawableClass(animationData, parent, imageOf(rootPath, animationData, images))
+  local obj = drawableClass(animationData, parent, imageOf(rootFolders, animationData, images))
 
   -- a drawable filling its parent has the parent's size, which can be nothing
   local hasSize = obj.fillsParent or (obj.width or 0) > 0 and (obj.height or 0) > 0
@@ -267,7 +244,7 @@ local function loadDrawables(rootPath, animationData, animator, images, parent)
     AnimationLoader.playTrack(obj, track, animator)
   end
   for _, childData in ipairs(animationData.children or {}) do
-    local drawable = loadDrawables(rootPath, childData, animator, images, obj)
+    local drawable = loadDrawables(rootFolders, childData, animator, images, obj)
     if drawable then
       obj.children[#obj.children+1] = drawable
     end
@@ -300,19 +277,30 @@ function AnimationLoader.cloneNodeWithOverrides(sourceNode, overridesTable)
     return clonedNode
 end
 
--- Returns the path of the file a ref imports, refs are written from the root folder like image file paths
-local function referencedFilePath(rootPath, ref, filePath)
+-- Returns the path of the file a ref imports in the first of the root folders that has it, refs are written from the root folders
+-- like image file paths
+---@param rootFolders string[] each tried in order
+---@param ref string
+---@param filePath string the path of the file the ref is in
+---@return string
+local function referencedFilePath(rootFolders, ref, filePath)
     if ref:find("..", 1, true) then
       error("The ref " .. ref .. " in " .. filePath .. " steps up a folder, refs are written from the root folder")
     end
-    return rootPath .. ref:match("(.*%.json)")
+    local writtenPath = ref:match("(.*%.json)")
+    for _, rootFolder in ipairs(rootFolders) do
+      if FileUtils.exists(rootFolder .. writtenPath) then
+        return rootFolder .. writtenPath
+      end
+    end
+    error("The ref " .. ref .. " in " .. filePath .. " names a file in none of " .. table.concat(rootFolders, " or "))
 end
 
 -- Loads all files referenced and records a map of ID's to their nodes
-function AnimationLoader.indexNodesRecursively(rootPath, nodeTable, filePath, idLookupTable, loadedFileTables)
+function AnimationLoader.indexNodesRecursively(rootFolders, nodeTable, filePath, idLookupTable, loadedFileTables)
     if nodeTable.ref ~= nil and nodeTable.ref:match("(.*%.json)#?") then
-      local referencedPath = referencedFilePath(rootPath, nodeTable.ref, filePath)
-      AnimationLoader.readFileAndCollectIdsRecursively(rootPath, referencedPath, loadedFileTables, idLookupTable)
+      local referencedPath = referencedFilePath(rootFolders, nodeTable.ref, filePath)
+      AnimationLoader.readFileAndCollectIdsRecursively(rootFolders, referencedPath, loadedFileTables, idLookupTable)
     end
     if nodeTable.id ~= nil then
         local qualifiedId = nodeTable.id
@@ -326,12 +314,12 @@ function AnimationLoader.indexNodesRecursively(rootPath, nodeTable, filePath, id
 
     if nodeTable.children ~= nil then
         for _, childNode in ipairs(nodeTable.children) do
-            AnimationLoader.indexNodesRecursively(rootPath, childNode, filePath, idLookupTable, loadedFileTables)
+            AnimationLoader.indexNodesRecursively(rootFolders, childNode, filePath, idLookupTable, loadedFileTables)
         end
     end
 end
 
-function AnimationLoader.readFileAndCollectIdsRecursively(rootPath, filePath, loadedFileTables, idLookupTable)
+function AnimationLoader.readFileAndCollectIdsRecursively(rootFolders, filePath, loadedFileTables, idLookupTable)
     if loadedFileTables[filePath] ~= nil then
         return
     end
@@ -346,7 +334,7 @@ function AnimationLoader.readFileAndCollectIdsRecursively(rootPath, filePath, lo
 
     if sceneTable.drawables ~= nil then
         for _, drawableNode in ipairs(sceneTable.drawables) do
-            AnimationLoader.indexNodesRecursively(rootPath, drawableNode, filePath, idLookupTable, loadedFileTables)
+            AnimationLoader.indexNodesRecursively(rootFolders, drawableNode, filePath, idLookupTable, loadedFileTables)
         end
     end
 end
@@ -399,7 +387,8 @@ function AnimationLoader.resolveNodeReference(nodeTable, idLookupTable)
 end
 
 -- Resolves the refs in the node and its children
-function AnimationLoader.resolveRefsRecursively(rootPath, nodeTable, loadedFileTables, idLookupTable, visitedTables)
+---@param filePath string the path of the file the node is in
+function AnimationLoader.resolveRefsRecursively(rootFolders, nodeTable, filePath, loadedFileTables, idLookupTable, visitedTables)
     if type(nodeTable) ~= "table" then
         return
     end
@@ -414,7 +403,7 @@ function AnimationLoader.resolveRefsRecursively(rootPath, nodeTable, loadedFileT
 
         -- Check if this is a file reference (ends with .json)
         if nodeTable.ref:match("%.json$") then
-            local referencedFileTable = loadedFileTables[rootPath .. nodeTable.ref]
+            local referencedFileTable = loadedFileTables[referencedFilePath(rootFolders, nodeTable.ref, filePath)]
 
             nodeTable.ref = nil
             -- every import gets its own copy, so importing a file twice neither shares nodes nor looks circular
@@ -426,7 +415,7 @@ function AnimationLoader.resolveRefsRecursively(rootPath, nodeTable, loadedFileT
 
     if nodeTable.children ~= nil then
         for _, childNode in ipairs(nodeTable.children) do
-            AnimationLoader.resolveRefsRecursively(rootPath, childNode, loadedFileTables, idLookupTable, visitedTables)
+            AnimationLoader.resolveRefsRecursively(rootFolders, childNode, filePath, loadedFileTables, idLookupTable, visitedTables)
         end
     end
 end
@@ -485,13 +474,13 @@ end
 
 -- Frees the images the file loaded that no node draws any more, as baking and the atlas took them off their nodes
 ---@param drawables Drawable[]
----@param images table the images loaded for the file, see loadSharedImage
+---@param images SharedImages the images loaded for the file
 local function releaseUndrawnImages(drawables, images)
   local drawn = {}
   for _, texture in ipairs(drawnImages(drawables)) do
     drawn[texture] = true
   end
-  for _, loaded in pairs(images) do
+  for _, loaded in pairs(images.loaded) do
     if not drawn[loaded.texture] then
       loaded.texture:release()
     end
@@ -499,16 +488,17 @@ local function releaseUndrawnImages(drawables, images)
 end
 
 -- Builds the drawables of animation data that has no refs left to resolve
----@param rootPath string the folder image file paths are written from
+---@param rootFolders string[] the folders image file paths are written from, each tried in order
 ---@param rootData table the animation data, with its nodes in drawables
 ---@param animator Animator? the animator the tracks run on, its owner updates it, needed only when the data has tracks
+---@param images SharedImages? the images already loaded for the data's file paths, none when left out
 ---@return Drawable[] drawables
----@return table images the images loaded for the data's file paths, see loadSharedImage
-local function buildDrawables(rootPath, rootData, animator)
+---@return SharedImages images the images loaded for the data's file paths
+local function buildDrawables(rootFolders, rootData, animator, images)
   local drawables = {}
-  local images = {}
+  images = images or SharedImages()
   for _, data in ipairs(rootData.drawables) do
-    local drawable = loadDrawables(rootPath, data, animator, images)
+    local drawable = loadDrawables(rootFolders, data, animator, images)
     if drawable then
       drawables[#drawables+1] = drawable
     end
@@ -516,31 +506,40 @@ local function buildDrawables(rootPath, rootData, animator)
   return drawables, images
 end
 
--- Loads all drawables for a animation file.
--- When a window can draw them, the parts that never change are baked into one image per run at the given density, as far as the
--- longer side of the canvas either way it is turned, and the images left are packed into atlas pages, so the caller reloads the file
--- when the density it draws at changes. Only the file's drawables draw its images, so releaseImages can free them.
--- @param rootPath String the folder image file paths and file refs are written from
--- @param filePath String the full path of the file to load
----@param animator Animator the animator the tracks run on, its owner updates it
----@param drawScale number the pixel density the drawables are drawn at, GAME:newCanvasSnappedScale() for the canvas
----@return Drawable[] drawables all the objects with their tracks running
-function AnimationLoader.loadFromFile(rootPath, filePath, animator, drawScale)
+-- Reads an animation file and the files it refs, and returns its data with every ref resolved, which loadFromData builds
+---@param rootFolders string[] the folders image file paths and file refs are written from, each tried in order
+---@param filePath string the full path of the file to read
+---@return table rootData the animation data, with its nodes in drawables
+function AnimationLoader.readFile(rootFolders, filePath)
   local loadedFileTables = {}   -- filePath → parsed table
   local idLookupTable   = {}    -- "id" → node table
 
   -- First all files are loaded from JSON and indexed
-  AnimationLoader.readFileAndCollectIdsRecursively(rootPath, filePath, loadedFileTables, idLookupTable)
+  AnimationLoader.readFileAndCollectIdsRecursively(rootFolders, filePath, loadedFileTables, idLookupTable)
 
   local rootData = loadedFileTables[filePath]
 
   -- Then all references are resolved with overrides applied
   for _, drawable in ipairs(rootData.drawables) do
-    AnimationLoader.resolveRefsRecursively(rootPath, drawable, loadedFileTables, idLookupTable, {})
+    AnimationLoader.resolveRefsRecursively(rootFolders, drawable, filePath, loadedFileTables, idLookupTable, {})
   end
+  return rootData
+end
 
-  -- Finally once the full data structure is setup, it is converted into separate drawable objects.
-  local drawables, images = buildDrawables(rootPath, rootData, animator)
+-- Loads all drawables for a animation file.
+-- When a window can draw them, the parts that never change are baked into one image per run at the given density, as far as the
+-- longer side of the canvas either way it is turned, and the images left are packed into atlas pages, so the caller reloads the file
+-- when the density it draws at changes. Only the file's drawables draw its images, so releaseImages can free them.
+---@param rootFolders string[] the folders image file paths and file refs are written from, each tried in order
+---@param filePath string the full path of the file to load
+---@param animator Animator the animator the tracks run on, its owner updates it
+---@param drawScale number the pixel density the drawables are drawn at, GAME:newCanvasSnappedScale() for the canvas
+---@return Drawable[] drawables all the objects with their tracks running
+function AnimationLoader.loadFromFile(rootFolders, filePath, animator, drawScale)
+  local rootData = AnimationLoader.readFile(rootFolders, filePath)
+
+  -- Once the full data structure is setup, it is converted into separate drawable objects.
+  local drawables, images = buildDrawables(rootFolders, rootData, animator)
   -- without a window there is nothing to draw run images or pages with
   if love.graphics.isActive() then
     AnimationBaker.bake(drawables, worldTransforms(drawables), drawScale)
@@ -566,12 +565,15 @@ end
 
 -- Loads the drawables of animation data that has no refs left to resolve, such as data made in code, drawing each part on its own.
 -- Data made in code can give a node a texture, an image that's already loaded, in place of its filePath.
----@param rootPath string the folder image file paths are written from
+-- Builds given the same shared images draw each image file from one texture, loaded by the first build that needs it; the tracks
+-- change the data as they run, so each build takes its own copy of data that has tracks.
+---@param rootFolders string[] the folders image file paths are written from, each tried in order, none for data with no file paths
 ---@param rootData table the animation data, with its nodes in drawables
 ---@param animator Animator? the animator the tracks run on, its owner updates it, needed only when the data has tracks
+---@param images SharedImages? the images the builds sharing it loaded so far; left out, the build loads its own
 ---@return Drawable[] drawables
-function AnimationLoader.loadFromData(rootPath, rootData, animator)
-  return (buildDrawables(rootPath, rootData, animator))
+function AnimationLoader.loadFromData(rootFolders, rootData, animator, images)
+  return (buildDrawables(rootFolders, rootData, animator, images))
 end
 
 -- Draws a scene's drawables in order, starting from the default blend mode the nodes assume and restoring the graphics state afterwards so their colors don't leak into what draws next.

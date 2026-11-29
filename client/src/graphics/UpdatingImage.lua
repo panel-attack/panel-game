@@ -49,7 +49,7 @@ function(self, image, tiled, speedX, speedY, width, height)
   height = height or image:getHeight()
   -- stretched from its top left corner, which stays at the origin, instead of around its center
   local data = {texture = image, size = {width = width, height = height}, pivot = "topLeft", wrap = tiled and "repeat" or nil}
-  self.drawables = AnimationLoader.loadFromData("", {drawables = {data}})
+  self.drawables = AnimationLoader.loadFromData({}, {drawables = {data}})
   self.scrolls = tiled and scrollsOf(image, speedX or 0, speedY or 0) or {}
 end)
 

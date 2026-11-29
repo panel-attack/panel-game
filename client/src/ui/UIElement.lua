@@ -3,6 +3,7 @@ local GraphicsUtil = require("client.src.graphics.graphics_util")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local LayoutSolver = require("client.src.ui.LayoutSolver")
 local Layout = require("client.src.ui.Layout")
+local UIStyle = require("client.src.ui.UIStyle")
 local logger = require("common.lib.logger")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 
@@ -44,6 +45,8 @@ local LAYOUT_RULE_KEYS = {
 ---@field childToScrollIntoView UiElement? the child the next layout scrolls into view, asked for while the layout was out of date
 ---@field areaToScrollIntoView LayoutRect? the area the next layout scrolls into view, asked for while the layout was out of date
 ---@field drawStates table<string, boolean> named flags, such as pressed or selected, that the element's drawing shows
+---@field uiStyle string? set on a class whose elements draw with a UI style file: the file's name without its extension, see UIStyle
+---@field loadedUIStyle UIStyle? the element's own UI style, from its first update
 ---@field [any] any
 
 ---@class UiElementOptions
@@ -65,6 +68,9 @@ local NO_PADDING = {}
 -- drawn and touched inside its rect and never lay anything out.
 -- Drawing reads state and never changes it or lays anything out; an animation moves what is drawn rather than the layout,
 -- and starts once a layout has given it any size it depends on.
+-- A class whose elements a theme can restyle names a UI style file in uiStyle, which draws over the element's layout rect
+-- (see UIStyle); a class that names none draws itself in drawSelf. The element's update loads the file and keeps it the
+-- current theme's, so an element is updated before it is first drawn.
 --
 -- Input. An element acts on input in three ways and no others: handlePress for presses it reads itself, such as the
 -- directions, activate for what a select, a click or a tap on it does, and back for what a back does. What an element
@@ -196,6 +202,9 @@ function UIElement:onLayoutSized(width, height)
   if self.resizePending or width ~= self.sizedWidth or height ~= self.sizedHeight then
     self.sizedWidth, self.sizedHeight = width, height
     self.resizePending = false
+    if self.loadedUIStyle then
+      self.loadedUIStyle:resize(width, height)
+    end
     self:onResize()
   end
   if self.layoutRules.clip then
@@ -457,8 +466,20 @@ end
 
 function UIElement:update(dt)
   if self.isVisible then
+    self:updateUIStyle(dt)
     self:updateSelf(dt)
     self:updateChildren(dt)
+  end
+end
+
+-- Runs the tracks of the UI style file the element's class names and loads the file for the current theme if it isn't yet
+---@param dt number seconds since the last update
+function UIElement:updateUIStyle(dt)
+  if self.uiStyle then
+    if not self.loadedUIStyle then
+      self.loadedUIStyle = UIStyle(self.uiStyle)
+    end
+    self.loadedUIStyle:update(dt, self.layoutRect.width, self.layoutRect.height)
   end
 end
 
@@ -495,9 +516,18 @@ function UIElement:draw()
   end
 end
 
--- UiElements can override this method to do custom drawing at their layout rect, whose top left is 0, 0
--- implementation is optional
+-- Draws the element at its layout rect, whose top left is 0, 0: its UI style file if its class names one.
+-- UiElements can override this method to do custom drawing instead
 function UIElement:drawSelf()
+  if self.uiStyle then
+    self:drawUIStyle()
+  end
+end
+
+-- Draws the UI style file the element's class names over its layout rect, as the element's last update left it
+function UIElement:drawUIStyle()
+  assert(self.loadedUIStyle, "A " .. self.uiStyle .. " element is drawn before its first update, which loads its UI style file")
+  self.loadedUIStyle:draw()
 end
 
 -- Draws the children; an element that clips draws the children in its flow scrolled inside its rect, and its floating

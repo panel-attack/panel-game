@@ -20,7 +20,7 @@ local function testBasicJSONLoading()
   print("Testing basic JSON loading...")
   
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local results = AnimationLoader.loadFromFile(testPath, testPath .. "basic.json", Animator(), DRAW_SCALE)
+  local results = AnimationLoader.loadFromFile({testPath}, testPath .. "basic.json", Animator(), DRAW_SCALE)
   
   assertEqual(#results, 1, "Should load exactly one drawable")
   
@@ -51,7 +51,7 @@ local function testLoadingRef()
   print("Testing loading with reference...")
   
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local results = AnimationLoader.loadFromFile(testPath, testPath .. "withRef.json", Animator(), DRAW_SCALE)
+  local results = AnimationLoader.loadFromFile({testPath}, testPath .. "withRef.json", Animator(), DRAW_SCALE)
   
   assertEqual(#results, 2, "Should load exactly two drawables")
   
@@ -75,7 +75,7 @@ local function testLoadingRefWithOverrides()
   print("Testing loading reference with overrides...")
   
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local results = AnimationLoader.loadFromFile(testPath, testPath .. "withRefOverrides.json", Animator(), DRAW_SCALE)
+  local results = AnimationLoader.loadFromFile({testPath}, testPath .. "withRefOverrides.json", Animator(), DRAW_SCALE)
   
   assertEqual(#results, 2, "Should load exactly two drawables")
   
@@ -112,7 +112,7 @@ local function testLoadingRefToElementInDifferentFile()
   print("Testing loading reference to element in different file...")
   
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local results = AnimationLoader.loadFromFile(testPath, testPath .. "externalRefToElement.json", Animator(), DRAW_SCALE)
+  local results = AnimationLoader.loadFromFile({testPath}, testPath .. "externalRefToElement.json", Animator(), DRAW_SCALE)
   
   assertEqual(#results, 1)
   
@@ -127,7 +127,7 @@ local function testLoadingRefToDifferentFile()
   print("Testing loading reference to different file...")
   
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local results = AnimationLoader.loadFromFile(testPath, testPath .. "withFileRef.json", Animator(), DRAW_SCALE)
+  local results = AnimationLoader.loadFromFile({testPath}, testPath .. "withFileRef.json", Animator(), DRAW_SCALE)
   
   -- Should load local element + all elements from externalRef.json + overridden external element
   assertEqual(#results, 3, "Should load three drawables")
@@ -158,7 +158,7 @@ local function testLoadingNestedFileReferences()
   print("Testing loading nested file references...")
   
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local results = AnimationLoader.loadFromFile(testPath, testPath .. "nestedFileRef.json", Animator(), DRAW_SCALE)
+  local results = AnimationLoader.loadFromFile({testPath}, testPath .. "nestedFileRef.json", Animator(), DRAW_SCALE)
   
   -- Should load nested element + all elements from withFileRef.json (which includes externalRef.json)
   assertEqual(#results, 2, "Should load two top-level drawables")
@@ -189,7 +189,7 @@ local function testTemplateOnly()
   print("Testing templateOnly property...")
   
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local results = AnimationLoader.loadFromFile(testPath, testPath .. "templateOnly.json", Animator(), DRAW_SCALE)
+  local results = AnimationLoader.loadFromFile({testPath}, testPath .. "templateOnly.json", Animator(), DRAW_SCALE)
   
   -- Should only load 2 drawables: NormalElement and the referenced Template
   -- The Template itself should not be loaded directly because templateOnly=true
@@ -234,7 +234,7 @@ local function testAnchorPreservationWithXOverride()
   print("Testing anchor preservation with x position override...")
   
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local results = AnimationLoader.loadFromFile(testPath, testPath .. "anchorOverrideTest.json", Animator(), DRAW_SCALE)
+  local results = AnimationLoader.loadFromFile({testPath}, testPath .. "anchorOverrideTest.json", Animator(), DRAW_SCALE)
   
   -- Should load exactly two drawables (the referenced templates with overrides)
   -- The template itself should not be loaded because templateOnly=true
@@ -288,7 +288,7 @@ local function testLoadingReferenceToReference()
   print("Testing reference to a reference...")
   
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local results = AnimationLoader.loadFromFile(testPath, testPath .. "referenceToReferenceTest.json", Animator(), DRAW_SCALE)
+  local results = AnimationLoader.loadFromFile({testPath}, testPath .. "referenceToReferenceTest.json", Animator(), DRAW_SCALE)
   
   -- Should load exactly two drawables (the referenced templates with overrides)
   -- The template itself should not be loaded because templateOnly=true
@@ -320,7 +320,7 @@ end
 local function testTracksAnimateOnTheGivenAnimator()
   local testPath = "client/tests/AnimationLoaderTestData/"
   local animator = Animator()
-  local results = AnimationLoader.loadFromFile(testPath, testPath .. "withRefOverrides.json", animator, DRAW_SCALE)
+  local results = AnimationLoader.loadFromFile({testPath}, testPath .. "withRefOverrides.json", animator, DRAW_SCALE)
   local drawable = results[1]
 
   animator:update(0.5)
@@ -330,7 +330,7 @@ end
 -- Nodes drawing the same file share one image so LÖVE can batch their draws
 local function testNodesSharingAFileShareOneImage()
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local results = AnimationLoader.loadFromFile(testPath, testPath .. "withRefOverrides.json", Animator(), DRAW_SCALE)
+  local results = AnimationLoader.loadFromFile({testPath}, testPath .. "withRefOverrides.json", Animator(), DRAW_SCALE)
 
   assertEqual(results[1].texture, results[2].texture, "Both nodes should draw the same image")
 end
@@ -342,7 +342,7 @@ local function testNodesDrawingDifferentFilesShareOnePage()
     return
   end
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local results = AnimationLoader.loadFromFile(testPath, testPath .. "twoImages.json", Animator(), DRAW_SCALE)
+  local results = AnimationLoader.loadFromFile({testPath}, testPath .. "twoImages.json", Animator(), DRAW_SCALE)
 
   assertEqual(results[1].texture, results[2].texture, "Both nodes should draw from the same page")
   assertEqual(results[2].width .. "x" .. results[2].height, "64x64", "The node should keep its image's size")
@@ -355,7 +355,7 @@ local function testRepeatedImageKeepsItsOwnTexture()
     return
   end
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local results = AnimationLoader.loadFromFile(testPath, testPath .. "twoImages.json", Animator(), DRAW_SCALE)
+  local results = AnimationLoader.loadFromFile({testPath}, testPath .. "twoImages.json", Animator(), DRAW_SCALE)
 
   assert(results[3].texture ~= results[1].texture, "The repeated image should not draw from the page")
   assertEqual(results[3].texture:getWrap(), "repeat", "The repeated image's texture should repeat")
@@ -364,7 +364,7 @@ end
 -- Wrap is set on the shared image, so one file can't be both repeated and clamped
 local function testOneFileCannotBeBothRepeatedAndClamped()
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local loaded = pcall(AnimationLoader.loadFromFile, testPath, testPath .. "mixedWrap.json", Animator(), DRAW_SCALE)
+  local loaded = pcall(AnimationLoader.loadFromFile, {testPath}, testPath .. "mixedWrap.json", Animator(), DRAW_SCALE)
 
   assertEqual(loaded, false, "Loading a file used with two wrap modes should fail")
 end
@@ -372,7 +372,7 @@ end
 -- A repeated image tiles over its size instead of stretching to it
 local function testRepeatedImageTilesOverItsSize()
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local drawable = AnimationLoader.loadFromFile(testPath, testPath .. "repeatTiled.json", Animator(), DRAW_SCALE)[1]
+  local drawable = AnimationLoader.loadFromFile({testPath}, testPath .. "repeatTiled.json", Animator(), DRAW_SCALE)[1]
 
   assertEqual(drawable.width, 128, "The tiled image should be as wide as its size")
   assertEqual(drawable.height, 96, "The tiled image should be as tall as its size")
@@ -387,7 +387,7 @@ local function testRepeatedImageScrollsByWholePixels()
     return
   end
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local drawables = AnimationLoader.loadFromFile(testPath, testPath .. "repeatTiled.json", Animator(), DRAW_SCALE)
+  local drawables = AnimationLoader.loadFromFile({testPath}, testPath .. "repeatTiled.json", Animator(), DRAW_SCALE)
   local image = drawables[1] --[[@as ImageDrawable]]
   image.scrollX = 10.7
   image.scrollY = -3.2
@@ -404,7 +404,7 @@ local function testLoadsDataWithALoadedImage()
   local image = love.graphics.newImage("client/tests/AnimationLoaderTestData/test_image.png")
   local data = {drawables = {{texture = image, size = {width = 128, height = 32}}}}
 
-  local drawable = AnimationLoader.loadFromData("", data, Animator())[1]
+  local drawable = AnimationLoader.loadFromData({}, data, Animator())[1]
 
   assertEqual(drawable.texture, image, "The drawable should draw the given image")
   assertEqual(drawable.xScale, 2, "The image should be stretched across to its size")
@@ -422,7 +422,7 @@ local function testGivenImagesAreNotBaked()
   local otherImage = love.graphics.newImage(testPath .. "second_image.png")
   local data = {drawables = {{texture = image}, {texture = otherImage}}}
 
-  local results = AnimationLoader.loadFromData(testPath, data, Animator())
+  local results = AnimationLoader.loadFromData({testPath}, data, Animator())
 
   assertEqual(results[1].bakedRun, nil, "The given images should not be baked")
   assertEqual(results[1].texture, image, "The given image should still draw itself")
@@ -435,7 +435,7 @@ local function testDrawDrawablesRestoresTheColour()
     return
   end
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local results = AnimationLoader.loadFromFile(testPath, testPath .. "withRefOverrides.json", Animator(), DRAW_SCALE)
+  local results = AnimationLoader.loadFromFile({testPath}, testPath .. "withRefOverrides.json", Animator(), DRAW_SCALE)
   local canvas = love.graphics.newCanvas(64, 64)
 
   love.graphics.push("all")
@@ -458,7 +458,7 @@ local function testDrawDrawablesDrawsWithTheDefaultBlendMode()
     return
   end
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local results = AnimationLoader.loadFromFile(testPath, testPath .. "withRef.json", Animator(), DRAW_SCALE)
+  local results = AnimationLoader.loadFromFile({testPath}, testPath .. "withRef.json", Animator(), DRAW_SCALE)
   local canvas = love.graphics.newCanvas(64, 64)
   local blendModes = {}
   local originalDraw = love.graphics.draw
@@ -484,7 +484,7 @@ end
 -- A missing animation file fails with its path instead of a nil index
 local function testMissingFileErrorsWithItsPath()
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local loaded, err = pcall(AnimationLoader.loadFromFile, testPath, testPath .. "missing.json", Animator(), DRAW_SCALE)
+  local loaded, err = pcall(AnimationLoader.loadFromFile, {testPath}, testPath .. "missing.json", Animator(), DRAW_SCALE)
 
   assertEqual(loaded, false, "Loading a missing file should fail")
   assert(tostring(err):find("missing.json", 1, true), "The error should name the file, got: " .. tostring(err))
@@ -493,7 +493,7 @@ end
 -- Importing the same file twice under one parent is not a circular reference
 local function testSameFileImportedTwiceUnderOneParent()
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local results = AnimationLoader.loadFromFile(testPath, testPath .. "twiceImported.json", Animator(), DRAW_SCALE)
+  local results = AnimationLoader.loadFromFile({testPath}, testPath .. "twiceImported.json", Animator(), DRAW_SCALE)
 
   assertEqual(#results[1].children, 2, "Both imports should load")
   assertEqual(#results[1].children[1].children, 1, "The first import should hold the file's drawable")
@@ -503,7 +503,7 @@ end
 -- Each import of a file gets its own track data, so one instance's tween state can't leak into another
 local function testEachImportOwnsItsTracks()
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local results = AnimationLoader.loadFromFile(testPath, testPath .. "importedAtTwoRoots.json", Animator(), DRAW_SCALE)
+  local results = AnimationLoader.loadFromFile({testPath}, testPath .. "importedAtTwoRoots.json", Animator(), DRAW_SCALE)
 
   local firstTracks = results[1].children[1].animationTracks
   local secondTracks = results[2].children[1].animationTracks
@@ -513,7 +513,7 @@ end
 -- A file in a subfolder writes its imports from the root folder, like image file paths
 local function testImportsResolveFromTheRootFolder()
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local results = AnimationLoader.loadFromFile(testPath, testPath .. "subfolderImport.json", Animator(), DRAW_SCALE)
+  local results = AnimationLoader.loadFromFile({testPath}, testPath .. "subfolderImport.json", Animator(), DRAW_SCALE)
 
   local middle = results[1].children[1]
   assertEqual(middle.children[1].id, "Leaf", "parts/middle.json should import parts/leaf.json")
@@ -522,7 +522,7 @@ end
 -- A ref that steps up a folder fails naming the ref and the file it is written in
 local function testRefWithParentFolderErrors()
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local loaded, err = pcall(AnimationLoader.loadFromFile, testPath, testPath .. "refWithParentFolder.json", Animator(), DRAW_SCALE)
+  local loaded, err = pcall(AnimationLoader.loadFromFile, {testPath}, testPath .. "refWithParentFolder.json", Animator(), DRAW_SCALE)
 
   assertEqual(loaded, false, "Loading a ref with .. should fail")
   assert(tostring(err):find("parts/../externalRef.json", 1, true), "The error should name the ref, got: " .. tostring(err))
@@ -543,7 +543,7 @@ local function testStencilMasksDontLeakIntoLaterMasks()
   local white, red, green = {1, 1, 1}, {1, 0, 0}, {0, 1, 0}
   local first = {children = {solidNode(2, 2, white, 0, 0, false), solidNode(1, 1, red, 0, 0, true)}}
   local second = {children = {solidNode(1, 1, white, 3, 3, false), solidNode(4, 4, green, 0, 0, true)}}
-  local drawables = AnimationLoader.loadFromData("", {drawables = {first, second}})
+  local drawables = AnimationLoader.loadFromData({}, {drawables = {first, second}})
   local canvas = love.graphics.newCanvas(4, 4)
 
   love.graphics.push("all")
@@ -564,7 +564,7 @@ end
 local function alphaAfterOneTrackPass(fileName)
   local testPath = "client/tests/AnimationLoaderTestData/"
   local animator = Animator()
-  local drawable = AnimationLoader.loadFromFile(testPath, testPath .. fileName, animator, DRAW_SCALE)[1]
+  local drawable = AnimationLoader.loadFromFile({testPath}, testPath .. fileName, animator, DRAW_SCALE)[1]
   animator:update(1)
   animator:update(0.25)
   return drawable.alpha
@@ -590,7 +590,7 @@ end
 local function alphaAfterAnUpdatePastTheTrackEnd(fileName)
   local testPath = "client/tests/AnimationLoaderTestData/"
   local animator = Animator()
-  local drawable = AnimationLoader.loadFromFile(testPath, testPath .. fileName, animator, DRAW_SCALE)[1]
+  local drawable = AnimationLoader.loadFromFile({testPath}, testPath .. fileName, animator, DRAW_SCALE)[1]
   animator:update(0.5)
   animator:update(1)
   animator:update(0.25)
@@ -611,7 +611,7 @@ end
 local function testRepeatLoopShowsTheTimePastItsEndOnTheSameUpdate()
   local testPath = "client/tests/AnimationLoaderTestData/"
   local animator = Animator()
-  local drawable = AnimationLoader.loadFromFile(testPath, testPath .. "repeatLoop.json", animator, DRAW_SCALE)[1]
+  local drawable = AnimationLoader.loadFromFile({testPath}, testPath .. "repeatLoop.json", animator, DRAW_SCALE)[1]
   animator:update(0.5)
   animator:update(0.75)
   assertApproxEqual(drawable.alpha, 0.25, nil, "The loop should be a quarter into its next pass")
@@ -621,7 +621,7 @@ end
 local function testDelayKeepsTheTimePastIt()
   local testPath = "client/tests/AnimationLoaderTestData/"
   local animator = Animator()
-  local drawable = AnimationLoader.loadFromFile(testPath, testPath .. "repeatLoopDelayed.json", animator, DRAW_SCALE)[1]
+  local drawable = AnimationLoader.loadFromFile({testPath}, testPath .. "repeatLoopDelayed.json", animator, DRAW_SCALE)[1]
   animator:update(0.25)
   animator:update(0.5)
   assertApproxEqual(drawable.alpha, 0.25, nil, "The step should be a quarter in after its delay")
@@ -630,7 +630,7 @@ end
 -- A repeating track that takes no time would start over forever within one update, so it fails instead
 local function testRepeatingTrackWithoutLengthErrors()
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local loaded, err = pcall(AnimationLoader.loadFromFile, testPath, testPath .. "repeatLoopWithoutLength.json", Animator(), DRAW_SCALE)
+  local loaded, err = pcall(AnimationLoader.loadFromFile, {testPath}, testPath .. "repeatLoopWithoutLength.json", Animator(), DRAW_SCALE)
 
   assertEqual(loaded, false, "Loading a repeating track that takes no time should fail")
   assert(tostring(err):find("takes no time", 1, true), "The error should say why, got: " .. tostring(err))
@@ -639,7 +639,7 @@ end
 -- An unknown repeat fails naming the value
 local function testUnknownRepeatErrors()
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local loaded, err = pcall(AnimationLoader.loadFromFile, testPath, testPath .. "repeatUnknown.json", Animator(), DRAW_SCALE)
+  local loaded, err = pcall(AnimationLoader.loadFromFile, {testPath}, testPath .. "repeatUnknown.json", Animator(), DRAW_SCALE)
 
   assertEqual(loaded, false, "Loading an unknown repeat should fail")
   assert(tostring(err):find("bounce", 1, true), "The error should name the value, got: " .. tostring(err))
@@ -648,7 +648,7 @@ end
 -- The old loopTrack and yoyo booleans fail pointing at repeat instead of silently playing once
 local function testOldRepeatBooleansError()
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local loaded, err = pcall(AnimationLoader.loadFromFile, testPath, testPath .. "repeatOldLoopTrack.json", Animator(), DRAW_SCALE)
+  local loaded, err = pcall(AnimationLoader.loadFromFile, {testPath}, testPath .. "repeatOldLoopTrack.json", Animator(), DRAW_SCALE)
 
   assertEqual(loaded, false, "Loading loopTrack should fail")
   assert(tostring(err):find("repeat", 1, true), "The error should point at repeat, got: " .. tostring(err))
@@ -659,7 +659,7 @@ end
 ---@param animator Animator?
 ---@param errorParts string[]
 local function assertDataFailsToLoad(data, animator, errorParts)
-  local loaded, err = pcall(AnimationLoader.loadFromData, "", data, animator)
+  local loaded, err = pcall(AnimationLoader.loadFromData, {}, data, animator)
 
   assertEqual(loaded, false, "The data should fail to load")
   for _, part in ipairs(errorParts) do
@@ -711,7 +711,7 @@ local function testShippedAnimationFilesLoad()
     collectAnimationFiles(folder.files, paths)
     assert(#paths > 0, "There should be animation files in " .. folder.files)
     for _, path in ipairs(paths) do
-      local loaded, result = pcall(AnimationLoader.loadFromFile, folder.root .. "/", path, Animator(), DRAW_SCALE)
+      local loaded, result = pcall(AnimationLoader.loadFromFile, {folder.root .. "/"}, path, Animator(), DRAW_SCALE)
       assert(loaded, path .. " should load, got: " .. tostring(result))
       AnimationLoader.releaseImages(result)
     end
@@ -729,18 +729,13 @@ local function drawnPixels(drawables, width, height)
   return GraphicsUtil.readbackTexture(canvas)
 end
 
--- Errors unless the pixel has the color, each channel within 2/255
-local function assertPixel(pixels, x, y, color, message)
-  local r, g, b = pixels:getPixel(x, y)
-  local isClose = math.abs(r - color[1]) < 0.01 and math.abs(g - color[2]) < 0.01 and math.abs(b - color[3]) < 0.01
-  assert(isClose, string.format("%s: expected %s at %d,%d, got %.2f,%.2f,%.2f", message, table.concat(color, ","), x, y, r, g, b))
-end
+local assertPixel = TestUtils.assertPixel
 
 local BLACK = {0, 0, 0}
 
 -- Returns the drawables of shape data made in code
 local function loadShapes(drawables)
-  return AnimationLoader.loadFromData("", {drawables = drawables})
+  return AnimationLoader.loadFromData({}, {drawables = drawables})
 end
 
 -- A rectangle fills its size in its color and alpha

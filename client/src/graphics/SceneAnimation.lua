@@ -67,7 +67,7 @@ function SceneAnimation:load(animator)
     filePath = rootFolder .. Theme.SCENES_FOLDER .. "/" .. self.fileName
   end
   if fileUtils.exists(filePath) then
-    self.drawables = AnimationLoader.loadFromFile(rootFolder, filePath, animator, self.drawScale)
+    self.drawables = AnimationLoader.loadFromFile({rootFolder}, filePath, animator, self.drawScale)
     assertCanvasContainer(self.drawables, filePath)
   else
     self.drawables = {}

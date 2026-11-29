@@ -94,51 +94,51 @@ function GraphicsUtil.combinedFilter(textures)
   return "nearest"
 end
 
--- A one pixel transparent image, standing in for an image file that is there but cannot be loaded
+-- A one pixel transparent image, standing in for an image that isn't loaded, such as an image file that is there but cannot be
+-- loaded
 ---@return love.Texture
-local function newTransparentImage()
+function GraphicsUtil.newTransparentImage()
   return love.graphics.newImage(love.image.newImageData(1, 1))
 end
 
-function GraphicsUtil.privateLoadImageWithExtensionAndScale(pathAndName, extension, scale, expectedWidth, expectedHeight)
-  local scaleSuffixString = "@" .. scale .. "x"
-  if scale == 1 then
-    scaleSuffixString = ""
-  end
-
-  local fileName = pathAndName .. scaleSuffixString .. extension
-
-  if FileUtils.exists(fileName) then
-    local result = GraphicsUtil.privateLoadImage(fileName)
-    if result then
-      assert(result:getDPIScale() == scale, "The image " .. pathAndName .. " wasn't created with the scale: " .. scale .. " did you make sure the width and height are divisible by the scale?")
-      GraphicsUtil.setFilterForExpectedSize(result, expectedWidth, expectedHeight)
-      return result
+local supportedScales = {3, 2, 1}
+-- Returns the file an image is in: the first supported extension and scale there is a file of the image's path and name in, with
+-- that scale
+---@param pathAndName string the image's path and name, without its scale or extension
+---@return string? fileName nil if there is no file of the image
+---@return integer? scale
+function GraphicsUtil.findImageFile(pathAndName)
+  for _, extension in ipairs(FileUtils.SUPPORTED_IMAGE_FORMATS) do
+    for _, scale in ipairs(supportedScales) do
+      local scaleSuffix = scale == 1 and "" or "@" .. scale .. "x"
+      local fileName = pathAndName .. scaleSuffix .. extension
+      if FileUtils.exists(fileName) then
+        return fileName, scale
+      end
     end
-
-    logger.error("Error loading image: " .. fileName .. " Check it is valid and try resaving it in an image editor. If you are not the owner please get them to update it or download the latest version.")
-    return newTransparentImage()
   end
-
   return nil
 end
 
-local supportedScales = {3, 2, 1}
 ---@param pathAndName string
 ---@param expectedWidth number? the width the art is drawn at on the 1x canvas
 ---@param expectedHeight number? the height the art is drawn at on the 1x canvas
 ---@return love.Texture?
 function GraphicsUtil.loadImageFromSupportedExtensions(pathAndName, expectedWidth, expectedHeight)
-  for _, extension in ipairs(FileUtils.SUPPORTED_IMAGE_FORMATS) do
-    for _, scale in ipairs(supportedScales) do
-      local image = GraphicsUtil.privateLoadImageWithExtensionAndScale(pathAndName, extension, scale, expectedWidth, expectedHeight)
-      if image then
-        return image
-      end
-    end
+  local fileName, scale = GraphicsUtil.findImageFile(pathAndName)
+  if not fileName then
+    return nil
   end
 
-  return nil
+  local result = GraphicsUtil.privateLoadImage(fileName)
+  if result then
+    assert(result:getDPIScale() == scale, "The image " .. pathAndName .. " wasn't created with the scale: " .. scale .. " did you make sure the width and height are divisible by the scale?")
+    GraphicsUtil.setFilterForExpectedSize(result, expectedWidth, expectedHeight)
+    return result
+  end
+
+  logger.error("Error loading image: " .. fileName .. " Check it is valid and try resaving it in an image editor. If you are not the owner please get them to update it or download the latest version.")
+  return GraphicsUtil.newTransparentImage()
 end
 
 -- Draws an image, texture or canvas at the given spot

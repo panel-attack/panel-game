@@ -1,0 +1,17 @@
+{
+  "drawables": [
+    {
+      "id": "Root",
+      "children": [
+        {"id": "DefaultFill", "type": "Rectangle", "color": [0, 1, 0]},
+        {
+          "id": "DefaultDot",
+          "type": "Circle",
+          "size": {"width": 4, "height": 4},
+          "position": {"x": 2, "y": 2},
+          "color": [0, 0, 1]
+        }
+      ]
+    }
+  ]
+}

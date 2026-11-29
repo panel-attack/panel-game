@@ -177,6 +177,7 @@ local allTests = {
   "client.tests.UIElementLayoutTests",
   "client.tests.ContainerLayoutTests",
   "client.tests.UIElementOnScreenTests",
+  "client.tests.UIStyleTests",
 }
 
 -- Check for specific test name argument

@@ -64,4 +64,16 @@ function TestUtils.largestPixelDifference(a, b)
   return math.round(largest * 255)
 end
 
+-- Errors unless the pixel has the color, each channel within 2/255
+---@param pixels love.ImageData
+---@param x integer
+---@param y integer
+---@param color number[] red, green and blue, 0 to 1
+---@param message string what the pixel shows
+function TestUtils.assertPixel(pixels, x, y, color, message)
+  local r, g, b = pixels:getPixel(x, y)
+  local isClose = math.abs(r - color[1]) < 0.01 and math.abs(g - color[2]) < 0.01 and math.abs(b - color[3]) < 0.01
+  assert(isClose, string.format("%s: expected %s at %d,%d, got %.2f,%.2f,%.2f", message, table.concat(color, ","), x, y, r, g, b))
+end
+
 return TestUtils

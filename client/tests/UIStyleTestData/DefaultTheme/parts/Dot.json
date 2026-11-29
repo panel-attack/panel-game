@@ -1,0 +1,5 @@
+{
+  "drawables": [
+    {"id": "PartDot", "type": "Circle", "size": {"width": 4, "height": 4}}
+  ]
+}

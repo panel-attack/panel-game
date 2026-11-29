@@ -10,6 +10,30 @@ The main menu draws `scenes/MainMenu.json` in place of the main menu background 
 
 A scene is laid out in the game's own 1280x720 canvas units, never laid out smaller and scaled up, so its art lands on the canvas's pixels. Its file draws exactly one top-level drawable: a container with `"size": {"width": 1280, "height": 720}`, at 0,0 and with no `xScale` or `yScale`, holding everything the scene draws. Templates (`templateOnly`) may sit beside it, since they aren't drawn. A scene file without that container stops with an error naming the file. Files a scene imports with `ref` don't need one.
 
+## UI styles in a theme
+
+A theme keeps the look of its UI elements in its `UIStyles` folder, one animation file per kind of element, named after it, e.g. `UIStyles/MenuItem.json`. The default theme has a file for every element. A theme without a file for an element gets the default theme's file, so a theme only has files for the elements it wants to look different. A file the default theme doesn't have is no element's, so the game logs it and doesn't read it.
+
+Image paths and file refs in a file are relative to the folder of the theme the file is in. An image or file a theme's own file names that the theme doesn't have comes from the default theme at the same path, so a theme can change a file and keep the default theme's images.
+
+A UI style file draws over one element's rectangle on screen, which the game lays out. Its file has exactly one top-level drawable, a container that is that rectangle: the game gives it its size and place, so it can't have a `size`, `position`, `filePath` or `type`. Templates (`templateOnly`) may sit beside it. Everything inside the container is placed from the rectangle's top left, and a shape with no `size` fills the rectangle (see `type`).
+
+When the game starts it checks every theme's files without loading their images. A theme with a file that breaks these rules, can't be read or names an image neither theme has can't be used, and the game lists it at startup with the file and the reason, as for other mods. Only the current theme reads its files and loads their images, each file the first time one of its elements is drawn.
+
+```json
+{
+  "drawables": [
+    {
+      "id": "Root",
+      "children": [
+        {"type": "Rectangle", "color": [1, 1, 1], "alpha": 0.15},
+        {"type": "Rectangle", "lineWidth": 1, "color": [1, 1, 1], "alpha": 0.15}
+      ]
+    }
+  ]
+}
+```
+
 ## Stage backgrounds
 
 A stage can have an animated background in the same format, a `background.json` in its folder with image paths and file refs written from the stage folder. See [the stage documentation](stages.md#backgroundjson).
