@@ -424,6 +424,7 @@ function Lobby:openPlayerSubMenu(playerId, button)
   subMenu:addChild(backButton)
   subMenu:select(vsButton)
   self.playerSubMenu = subMenu
+  self:pinPlayerSubMenu()
 
   -- lies over the whole scene and draws the line from the button to the menu where the last layout put them
   local subMenuLine = ui.UiElement({layoutRules = {floating = Layout.floatAt("leftTop")}})
@@ -442,6 +443,21 @@ function Lobby:openPlayerSubMenu(playerId, button)
   self.uiRoot:addChild(subMenu)
   self.uiRoot:addChild(subMenuLine)
   self.uiRoot:addChild(self.playerSubMenuConnectionWarning)
+end
+
+-- Keeps the challenge menu level with its player's button where the list is scrolled to. The layout places what floats
+-- beside a button as if the list weren't scrolled, so the menu's offset carries the scroll.
+function Lobby:pinPlayerSubMenu()
+  local _, scrollY = self.lobbyMenu:getFlowOffset()
+  local floating = self.playerSubMenu.layoutRules.floating
+  ---@cast floating -nil
+  if floating.offset.y ~= scrollY then
+    self.playerSubMenu:setLayoutRule("floating", {
+      attachTo = floating.attachTo,
+      parentId = floating.parentId,
+      offset = {x = floating.offset.x, y = scrollY},
+    })
+  end
 end
 
 -- Takes the player submenu off the screen and focuses the lobby menu
@@ -509,29 +525,19 @@ function Lobby:onLobbyStateUpdate(lobbyDataV2)
   self.lobbyMenu:addChild(self.showLeaderboardButton)
   self.lobbyMenu:addChild(self.backButton)
 
-  local previousButton
-  local found = false
-
   if self.lobbyMenuStartingUp then
     self.lobbyMenu:select(self.lobbyMenu.children[2])
     self.lobbyMenuStartingUp = false
   elseif previousIndex then
     if copy[previousIndex].lobbyType then
-      previousButton = copy[previousIndex]
+      local previousButton = copy[previousIndex]
+      local found = false
       if previousButton.lobbyType == "player" then
         for i, playerButton in ipairs(playerButtons) do
           if previousButton.player.publicId == playerButton.player.publicId then
             self.lobbyMenu:select(playerButton)
-            previousButton = playerButton
             found = true
             break
-          end
-        end
-
-        if not found then
-          if self.playerSubMenu and previousButton.player.publicId == self.playerSubMenu.playerId then
-            -- the player left or started to spectate so if there's still a playerSubMenu
-            self:closePlayerSubMenu()
           end
         end
       elseif previousButton.lobbyType == "room" then
@@ -545,11 +551,11 @@ function Lobby:onLobbyStateUpdate(lobbyDataV2)
       end
 
       -- if our previous selection disappeared, default to whatever is in its place now or the next selectable element before it
-      for index = previousIndex, 2, -1 do
-        local newButton = self.lobbyMenu.children[index]
-        local success = self.lobbyMenu:select(newButton)
-        if success then
-          break
+      if not found then
+        for index = previousIndex, 2, -1 do
+          if self.lobbyMenu:select(self.lobbyMenu.children[index]) then
+            break
+          end
         end
       end
     elseif previousIndex == 1 then
@@ -574,7 +580,11 @@ function Lobby:onLobbyStateUpdate(lobbyDataV2)
   end
 
   if self.playerSubMenu then
-    if not lobbyDataV2.players[self.playerSubMenu.playerId] or not found then
+    local subMenuPlayerButton = tableUtils.first(playerButtons, function(button)
+      return button.player.publicId == self.playerSubMenu.playerId
+    end)
+    -- a player who left or joined a room has no button
+    if not subMenuPlayerButton then
       self:closePlayerSubMenu()
     else
       for _, button in ipairs(self.playerSubMenu.children) do
@@ -591,7 +601,7 @@ function Lobby:onLobbyStateUpdate(lobbyDataV2)
       end
 
       -- the menu and its warning are pinned to the button's id, so they follow the new button on their own
-      self.playerSubMenuButton = previousButton
+      self.playerSubMenuButton = subMenuPlayerButton
     end
   end
 
@@ -617,6 +627,10 @@ function Lobby:updateSelf(dt)
   self.backgroundImg:play(self.animator)
 
   self:updateRoomPanel()
+
+  if self.playerSubMenu then
+    self:pinPlayerSubMenu()
+  end
 
   if GAME.netClient.state == NetClient.STATES.LOGIN then
     loginStateLabel:setText(GAME.netClient.loginState or "")

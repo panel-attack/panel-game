@@ -95,3 +95,102 @@ local function testTheChallengeWarningsCardStartsAPaddingRightOfTheMenuAtItsTop(
 end
 
 testTheChallengeWarningsCardStartsAPaddingRightOfTheMenuAtItsTop()
+
+-- Runs the test on a lobby listing the players, putting the net client's lobby data back afterwards
+---@param publicIds PublicPlayerID[]
+---@param test fun(lobby: LobbyScene)
+local function withLobby(publicIds, test)
+  local savedLobbyData = GAME.netClient.lobbyDataV2
+  local lobby = Lobby({})
+  local success, err = pcall(function()
+    updateLobby(lobby, lobbyDataWith(publicIds))
+    lobby.uiRoot:layOut()
+    test(lobby)
+  end)
+  GAME.netClient:disconnectSubscriber(lobby)
+  GAME.netClient.lobbyDataV2 = savedLobbyData
+  if not success then
+    error(err, 0)
+  end
+end
+
+---@param lobby LobbyScene
+---@param publicId PublicPlayerID
+local function openSubMenuOf(lobby, publicId)
+  local button = playerButton(lobby, publicId)
+  assert(button, "the lobby should list player " .. publicId)
+  lobby.lobbyMenu:select(button)
+  lobby:openPlayerSubMenu(publicId, button)
+  lobby.uiRoot:layOut()
+end
+
+local function testTheSubMenuClosesWhenItsPlayerJoinsARoomWhileAnotherEntryIsSelected()
+  withLobby({9001, 9002, 9003}, function(lobby)
+    openSubMenuOf(lobby, 9002)
+    -- as a touch that drags the list from another entry does
+    lobby.lobbyMenu:select(playerButton(lobby, 9003))
+
+    local lobbyData = lobbyDataWith({9001, 9002, 9003})
+    lobbyData.players[9002].roomNumber = 1
+    updateLobby(lobby, lobbyData)
+    lobby.uiRoot:layOut()
+
+    assert(not lobby.playerSubMenu, "the challenge menu should close with its player off the list")
+  end)
+end
+
+local function testTheLineStaysOnTheSubMenusPlayerWhileAnotherEntryIsSelected()
+  withLobby({9001, 9002, 9003}, function(lobby)
+    openSubMenuOf(lobby, 9002)
+    lobby.lobbyMenu:select(playerButton(lobby, 9003))
+
+    updateLobby(lobby, lobbyDataWith({9001, 9002, 9003}))
+
+    assert(lobby.playerSubMenuButton == playerButton(lobby, 9002), "the line should start at player 9002's button")
+  end)
+end
+
+local function testTheSelectedPlayerStaysSelectedWhenOneAboveLeaves()
+  withLobby({9001, 9002, 9003}, function(lobby)
+    lobby.lobbyMenu:select(playerButton(lobby, 9003))
+
+    updateLobby(lobby, lobbyDataWith({9002, 9003}))
+
+    local selected = lobby.lobbyMenu.children[lobby.lobbyMenu.selectedIndex]
+    assert(selected == playerButton(lobby, 9003), "player 9003 should still be selected")
+  end)
+end
+
+-- Asserts that the challenge menu's top is level with its player's button where the list is scrolled to
+---@param lobby LobbyScene
+---@param publicId PublicPlayerID
+local function assertSubMenuIsLevelWith(lobby, publicId)
+  local savedLoginTime = GAME.netClient.loginTime
+  GAME.netClient.loginTime = GAME.timer
+  lobby:updateSelf(1 / 60)
+  GAME.netClient.loginTime = savedLoginTime
+  lobby.uiRoot:layOut()
+  local _, buttonY = playerButton(lobby, publicId):getScreenPos()
+  local _, menuY = lobby.playerSubMenu:getScreenPos()
+  assert(menuY == buttonY, "the challenge menu should be level with the button at " .. buttonY .. " but is at " .. menuY)
+end
+
+local function testTheSubMenuIsBesideItsPlayerInAScrolledList()
+  local publicIds = {}
+  for i = 1, 40 do
+    publicIds[i] = 9000 + i
+  end
+  withLobby(publicIds, function(lobby)
+    openSubMenuOf(lobby, 9040)
+    assert(lobby.lobbyMenu.scrollY < 0, "the list should be scrolled to show the last player")
+    assertSubMenuIsLevelWith(lobby, 9040)
+
+    lobby.lobbyMenu:scrollBy(0, 100)
+    assertSubMenuIsLevelWith(lobby, 9040)
+  end)
+end
+
+testTheSubMenuClosesWhenItsPlayerJoinsARoomWhileAnotherEntryIsSelected()
+testTheLineStaysOnTheSubMenusPlayerWhileAnotherEntryIsSelected()
+testTheSelectedPlayerStaysSelectedWhenOneAboveLeaves()
+testTheSubMenuIsBesideItsPlayerInAScrolledList()
