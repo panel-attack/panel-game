@@ -533,7 +533,10 @@ end
 
 -- Draws the UI style file the element's class names over its layout rect, as the element's last update left it
 function UIElement:drawUIStyle()
-  assert(self.loadedUIStyle, "A " .. self.uiStyle .. " element is drawn before its first update, which loads its UI style file")
+  -- not an assert, which would join its message on every draw
+  if not self.loadedUIStyle then
+    error("A " .. self.uiStyle .. " element is drawn before its first update, which loads its UI style file")
+  end
   self.loadedUIStyle:draw()
 end
 

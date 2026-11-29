@@ -70,7 +70,6 @@ Theme =
     self.uiStyleFiles = {}
 
     self.colors = {
-      menuDefaultBackgroundColor = {1, 1, 1, 0.15},
       menuDefaultBorderColor = {1, 1, 1, 0.15},
       menuSelectedBackgroundColor = {0.6, 0.6, 1, 0.15},
       menuSelectedBorderColor = {0.6, 0.6, 1, 0.15},

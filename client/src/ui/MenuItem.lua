@@ -4,7 +4,6 @@ local Label = require(PATH .. ".Label")
 local TextButton = require(PATH .. ".TextButton")
 local Layout = require(PATH .. ".Layout")
 local class = require("common.lib.class")
-local GraphicsUtil = require("client.src.graphics.graphics_util")
 local system = require("client.src.system")
 local DebugSettings = require("client.src.debug.DebugSettings")
 
@@ -27,6 +26,7 @@ end,
 UiElement)
 
 MenuItem.PADDING = 2
+MenuItem.uiStyle = "MenuItem"
 local DRAW_STATES = {"default", "selected"}
 -- from the item's left edge to the element after the label is the label's width and this
 local SPACE_BETWEEN = 16
@@ -260,25 +260,6 @@ end
 ---@return string
 function MenuItem:getCurrentDrawState()
   return self.isSelected and "selected" or "default"
-end
-
----Draws the menu item background and selection highlight
-function MenuItem:drawSelf()
-  local baseOpacity = 0.15
-  if self.isSelected then
-    local selectedAdditionalOpacity = 0.5
-    local fillOpacity = (math.cos(6 * love.timer.getTime()) + 1) / 16 + baseOpacity + selectedAdditionalOpacity
-    local borderOpacity = (math.cos(6 * love.timer.getTime()) + 1) / 4 + baseOpacity + selectedAdditionalOpacity
-    local bgColor = GAME.theme.colors.menuSelectedBackgroundColor
-    local borderColor = GAME.theme.colors.menuSelectedBorderColor
-    GraphicsUtil.drawRectangle("fill", 0, 0, self.layoutRect.width, self.layoutRect.height, bgColor[1], bgColor[2], bgColor[3], fillOpacity)
-    GraphicsUtil.drawRectangle("line", 0, 0, self.layoutRect.width, self.layoutRect.height, borderColor[1], borderColor[2], borderColor[3], borderOpacity)
-  else
-    local bgColor = GAME.theme.colors.menuDefaultBackgroundColor
-    local borderColor = GAME.theme.colors.menuDefaultBorderColor
-    GraphicsUtil.drawRectangle("fill", 0, 0, self.layoutRect.width, self.layoutRect.height, bgColor[1], bgColor[2], bgColor[3], baseOpacity)
-    GraphicsUtil.drawRectangle("line", 0, 0, self.layoutRect.width, self.layoutRect.height, borderColor[1], borderColor[2], borderColor[3], baseOpacity)
-  end
 end
 
 ---@return UiElement? # the item's part that it focuses

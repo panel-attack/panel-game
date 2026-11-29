@@ -34,6 +34,12 @@ When the game starts it checks every theme's files without loading their images.
 }
 ```
 
+The elements drawn from a UI style file, and the states each can be in:
+
+| File | Element | States |
+|---|---|---|
+| `MenuItem.json` | A row of a menu | `default`, `selected` (the menu's selection is on the row) |
+
 An element is in one state at a time, such as `default` or `selected`; the game decides which, and each kind of element has its own list of states. The top-level drawable can hold drawables for each state in `states`. Its `children` are drawn in every state, and after them the drawables of the state the element is in. A state's animation tracks start from their first step each time the element enters the state and stop when it leaves, except for a drawable two states share: one written the same, with the same `id`, in both states' lists is kept as it is when the element changes between them, so its tracks keep running. The same `id` written differently in two states is an error naming the file, the id and the states. A state can be left out, and then only the `children` are drawn in it. Drawables for a state the element doesn't have stop with an error naming the file and the state.
 
 ```json

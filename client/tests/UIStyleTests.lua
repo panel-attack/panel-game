@@ -2,6 +2,7 @@ local class = require("common.lib.class")
 local consts = require("common.engine.consts")
 local UIStyle = require("client.src.ui.UIStyle")
 local UIElement = require("client.src.ui.UIElement")
+local MenuItem = require("client.src.ui.MenuItem")
 local Layout = require("client.src.ui.Layout")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local Theme = require("client.src.mods.Theme")
@@ -466,6 +467,90 @@ local function testUpdatingAnElementRunsItsFilesTracks()
   assertPixel(pixelsOfFrame(root, 40, 24, 0.5), 10, 6, {0.5, 0, 0}, "The half faded fill")
 end
 
+-- Runs the test with the game's real default theme and the given theme selected, which can be the theme without UI style files
+local function withRealDefaultTheme(selectedTheme, test)
+  local originalTheme = config.theme
+  themes.UIStylePlainTheme = Theme(TEST_DATA .. "PlainTheme", "UIStylePlainTheme")
+  config.theme = selectedTheme
+  local ok, err = pcall(test)
+  config.theme = originalTheme
+  themes.UIStylePlainTheme = nil
+  if not ok then
+    error(err, 0)
+  end
+end
+
+-- Returns a laid out menu item whose one part draws nothing, so only the item's own drawing shows
+local function emptyMenuItem()
+  local menuItem = MenuItem.createMenuItem(UIElement({layoutRules = {sizing = Layout.fixedSize(40, 10)}}))
+  menuItem:layOut()
+  return menuItem
+end
+
+-- Returns the pixels the menu item draws in a frame that updates it by the given seconds, none if not given
+local function menuItemPixels(menuItem, dt)
+  return pixelsOfFrame(menuItem, menuItem.layoutRect.width, menuItem.layoutRect.height, dt)
+end
+
+-- Returns the pixels of the menu item's rect as the code drew it before menu items had a UI style file: a fill and an outline in
+-- one color, each with its own opacity
+local function codeDrawnMenuItemPixels(menuItem, color, fillOpacity, outlineOpacity)
+  local width, height = menuItem.layoutRect.width, menuItem.layoutRect.height
+  local canvas = love.graphics.newCanvas(width, height, {dpiscale = 1})
+  love.graphics.push("all")
+  love.graphics.setCanvas(canvas)
+  love.graphics.clear(0, 0, 0, 1)
+  GraphicsUtil.drawRectangle("fill", 0, 0, width, height, color[1], color[2], color[3], fillOpacity)
+  GraphicsUtil.drawRectangle("line", 0, 0, width, height, color[1], color[2], color[3], outlineOpacity)
+  love.graphics.pop()
+  return GraphicsUtil.readbackTexture(canvas)
+end
+
+-- Errors unless every pixel has the color of the same pixel in expected
+local function assertSamePixels(pixels, expected, message)
+  for y = 0, expected:getHeight() - 1 do
+    for x = 0, expected:getWidth() - 1 do
+      local r, g, b = expected:getPixel(x, y)
+      assertPixel(pixels, x, y, {r, g, b}, message)
+    end
+  end
+end
+
+local WHITE = {1, 1, 1}
+local SELECTED_BLUE = {0.6, 0.6, 1}
+-- half a turn of the selected pulse, which went from dimmest to brightest and back 6 / (2 * pi) times a second
+local SELECTED_PULSE_SECONDS = math.pi / 6
+
+-- The default theme's file gives a menu item the look the code drew: a faint white fill and outline
+local function testMenuItemLooksAsItDidDrawnInCode()
+  local menuItem = emptyMenuItem()
+
+  assertSamePixels(menuItemPixels(menuItem), codeDrawnMenuItemPixels(menuItem, WHITE, 0.15, 0.15), "A menu item")
+end
+
+-- A selected item is blue, and pulses from its dimmest to its brightest as the code drew it
+local function testSelectedMenuItemPulsesAsItDidDrawnInCode()
+  local menuItem = emptyMenuItem()
+  menuItem:setSelected(true)
+  assertSamePixels(menuItemPixels(menuItem), codeDrawnMenuItemPixels(menuItem, SELECTED_BLUE, 0.65, 0.65), "A selected item at its dimmest")
+
+  local pixels = menuItemPixels(menuItem, SELECTED_PULSE_SECONDS)
+
+  assertSamePixels(pixels, codeDrawnMenuItemPixels(menuItem, SELECTED_BLUE, 0.775, 1.15), "A selected item at its brightest")
+end
+
+-- A theme with its own menu item file shows that and none of the default theme's fill or outline
+local function testThemesOwnMenuItemFileReplacesTheDefaultThemes()
+  local menuItem = emptyMenuItem()
+  local pixels = menuItemPixels(menuItem)
+  assertPixel(pixels, 10, 7, {0, 1, 0}, "The theme's own fill")
+  assertPixel(pixels, 10, 0, {0, 1, 0}, "The theme's own fill where the default theme's outline would be")
+
+  menuItem:setSelected(true)
+
+  assertPixel(menuItemPixels(menuItem), 10, 7, {1, 0, 0}, "The theme's own selected fill")
+end
+
 local function runAllTests()
   withTestThemes(testThemesOwnFileReplacesTheDefaultThemes)
   withTestThemes(testThemeWithoutTheFileGetsTheDefaultThemes)
@@ -502,6 +587,10 @@ local function runAllTests()
     withTestThemes(testElementDrawsItsFileOverItsLayoutRect)
     withTestThemes(testUpdatingAnElementRunsItsFilesTracks)
     withTestThemes(testElementIsDrawnInTheStateItsLastUpdateFoundItIn)
+    withTestThemes(testThemesOwnMenuItemFileReplacesTheDefaultThemes)
+    withRealDefaultTheme(consts.DEFAULT_THEME_ID, testMenuItemLooksAsItDidDrawnInCode)
+    withRealDefaultTheme("UIStylePlainTheme", testMenuItemLooksAsItDidDrawnInCode)
+    withRealDefaultTheme(consts.DEFAULT_THEME_ID, testSelectedMenuItemPulsesAsItDidDrawnInCode)
   end
 end
 

@@ -1,0 +1,10 @@
+{
+  "drawables": [
+    {
+      "id": "Root",
+      "children": [
+        {"id": "DefaultThemeMenuItemOutline", "type": "Rectangle", "lineWidth": 1, "color": [0, 0, 1]}
+      ]
+    }
+  ]
+}
