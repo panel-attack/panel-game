@@ -184,37 +184,35 @@ function OptionsMenu:loadBaseMenu()
     end
   })
 
+  -- Returns a compact row with the icon and the line under its title that opens the screen
+  ---@param title string localization key of the row's title
+  ---@param icon string
+  ---@param subtitle string localization key of the line under the title
+  ---@param screenName string
+  ---@return ButtonMenuItem
+  local function createScreenRow(title, icon, subtitle, screenName)
+    return ui.ButtonMenuItem({title = title, icon = icon, subtitle = subtitle, onClick = function()
+      self:playValidationSfx()
+      self:switchToScreen(screenName)
+    end})
+  end
+
   local baseMenuOptions = {
-      ui.StepperMenuItem({title = "op_language", stepper = languageStepper}),
-      ui.ButtonMenuItem({title = "op_general", onClick = function()
-          self:playValidationSfx()
-          self:switchToScreen("generalMenu")
-        end}), 
-      ui.ButtonMenuItem({title = "op_graphics", onClick = function()
-          self:playValidationSfx()
-          self:switchToScreen("graphicsMenu")
-        end}),
-      ui.ButtonMenuItem({title = "op_audio", onClick = function()
-          self:playValidationSfx()
-          self:switchToScreen("audioMenu")
-        end}),
-      ui.ButtonMenuItem({title = "op_debug", onClick = function()
-          self:playValidationSfx()
-          self:switchToScreen("debugMenu")
-        end}),
-      ui.ButtonMenuItem({title = "op_about", onClick = function()
-          self:playValidationSfx()
-          self:switchToScreen("aboutMenu")
-        end}),
-      ui.ButtonMenuItem({title = "Modify User ID", translate = false, onClick = function()
-          self:playValidationSfx()
-          self:switchToScreen("modifyUserIdMenu")
-        end}),
-      ui.ButtonMenuItem({title = "mod_manage_title", onClick = function()
+      ui.StepperMenuItem({title = "op_language", icon = "language", stepper = languageStepper}),
+      createScreenRow("op_general", "general", "menu_general_sub", "generalMenu"),
+      createScreenRow("op_graphics", "graphics", "menu_graphics_sub", "graphicsMenu"),
+      createScreenRow("op_audio", "audio", "menu_audio_sub", "audioMenu"),
+      createScreenRow("op_debug", "developer", "menu_developer_sub", "debugMenu"),
+      createScreenRow("op_about", "about", "menu_about_sub", "aboutMenu"),
+      ui.ButtonMenuItem({title = "Modify User ID", translate = false, icon = "online", onClick = function()
+        self:playValidationSfx()
+        self:switchToScreen("modifyUserIdMenu")
+      end}),
+      ui.ButtonMenuItem({title = "mod_manage_title", icon = "mods", subtitle = "menu_mods_sub", onClick = function()
         self:playValidationSfx()
         GAME.navigationStack:push(ModManagement())
       end}),
-      ui.ButtonMenuItem({title = "back", onClick = self.exit})
+      ui.ButtonMenuItem({title = "back", icon = "back", onClick = self.exit})
     }
 
   local menu = ui.Menu.createCenteredMenu(baseMenuOptions)

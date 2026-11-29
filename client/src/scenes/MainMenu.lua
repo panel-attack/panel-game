@@ -45,6 +45,17 @@ function MainMenu:switchToScene(scene, transition)
   GAME.navigationStack:push(scene, transition)
 end
 
+-- Makes a local battle room of the one player mode's preset, played in the game scene, and switches to the scene that sets it up
+---@param gameModeId string the preset's id in GameModes.IDs
+---@param gameScene table the scene class the battle room plays its games in
+---@param setupScene table the scene class that sets the battle room up
+function MainMenu:startLocalMode(gameModeId, gameScene, setupScene)
+  GAME.battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(gameModeId), gameScene)
+  if GAME.battleRoom then
+    self:switchToScene(setupScene({battleRoom = GAME.battleRoom}))
+  end
+end
+
 -- the server refuses names that break its rules so ask for a new one first instead of letting the login fail
 function MainMenu:switchToLobby(lobbyParams)
   if not playerName.validate(config.name) then
@@ -74,87 +85,75 @@ end
 
 function MainMenu:createMainMenu()
 
-  local menuItems = {ui.ButtonMenuItem({title = "mm_1_endless", onClick = function()
-      GAME.battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_ENDLESS), EndlessGame)
-      if GAME.battleRoom then
-        self:switchToScene(EndlessMenu({battleRoom = GAME.battleRoom}))
-      end
+  local menuItems = {
+    ui.ButtonMenuItem.createMainMenuRow({title = "mm_1_endless", icon = "endless", subtitle = "menu_endless_sub", onClick = function()
+      self:startLocalMode(GameModes.IDs.ONE_PLAYER_ENDLESS, EndlessGame, EndlessMenu)
     end}),
-    ui.ButtonMenuItem({title = "mm_1_puzzle", onClick = function()
-      GAME.battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_PUZZLE), PuzzleGame)
-      if GAME.battleRoom then
-        self:switchToScene(PuzzleMenu({battleRoom = GAME.battleRoom}))
-      end
+    ui.ButtonMenuItem.createMainMenuRow({title = "mm_1_puzzle", icon = "missions", subtitle = "menu_missions_sub", onClick = function()
+      self:startLocalMode(GameModes.IDs.ONE_PLAYER_PUZZLE, PuzzleGame, PuzzleMenu)
     end}),
-    ui.ButtonMenuItem({title = "mm_1_time", onClick = function()
-      GAME.battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_TIME_ATTACK), TimeAttackGame)
-      if GAME.battleRoom then
-        self:switchToScene(TimeAttackMenu({battleRoom = GAME.battleRoom}))
-      end
+    ui.ButtonMenuItem.createMainMenuRow({title = "mm_1_time", icon = "timeAttack", subtitle = "menu_time_attack_sub", onClick = function()
+      self:startLocalMode(GameModes.IDs.ONE_PLAYER_TIME_ATTACK, TimeAttackGame, TimeAttackMenu)
     end}),
-    ui.ButtonMenuItem({title = "mm_1_vs", onClick = function()
-      GAME.battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_VS_SELF), VsSelfGame)
-      if GAME.battleRoom then
-        self:switchToScene(CharacterSelectVsSelf({battleRoom = GAME.battleRoom}))
-      end
+    ui.ButtonMenuItem.createMainMenuRow({title = "mm_1_vs", icon = "vsYourself", subtitle = "menu_vs_yourself_sub", onClick = function()
+      self:startLocalMode(GameModes.IDs.ONE_PLAYER_VS_SELF, VsSelfGame, CharacterSelectVsSelf)
     end}),
-    ui.ButtonMenuItem({title = "mm_1_training", onClick = function()
+    ui.ButtonMenuItem.createMainMenuRow({title = "mm_1_training", icon = "training", subtitle = "menu_training_sub", onClick = function()
       self:switchToScene(TrainingMenu())
     end}),
-    ui.ButtonMenuItem({title = "mm_1_challenge_mode", onClick = function()
+    ui.ButtonMenuItem.createMainMenuRow({title = "mm_1_challenge_mode", icon = "challenge", subtitle = "menu_challenge_sub", onClick = function()
       self:switchToScene(ChallengeModeMenu())
     end}),
-    ui.ButtonMenuItem({title = "mm_2_vs_online", replacements = {""}, onClick = function()
-      self:switchToLobby({serverIp = "panelattack.com"})
-    end}),
-    ui.ButtonMenuItem({title = "mm_2_vs_local", onClick = function()
+    ui.ButtonMenuItem.createMainMenuRow({title = "mm_2_vs_online", replacements = {""}, icon = "online", subtitle = "menu_online_sub",
+      onClick = function()
+        self:switchToLobby({serverIp = "panelattack.com"})
+      end}),
+    ui.ButtonMenuItem.createMainMenuRow({title = "mm_2_vs_local", icon = "multiplayer", subtitle = "menu_multiplayer_sub", onClick = function()
       self:switchToScene(LocalGameModeSelectionScene())
     end}),
-    ui.ButtonMenuItem({title = "mm_replay_browser", onClick = function()
+    ui.ButtonMenuItem.createMainMenuRow({title = "mm_replay_browser", icon = "replays", subtitle = "menu_replays_sub", onClick = function()
       self:switchToScene(ReplayBrowser())
     end}),
-    ui.ButtonMenuItem({title = "mm_configure", onClick = function()
+    ui.ButtonMenuItem.createMainMenuRow({title = "mm_configure", icon = "controls", subtitle = "menu_controls_sub", onClick = function()
       self:switchToScene(InputConfigMenu())
     end}),
-    ui.ButtonMenuItem({title = "mm_set_name", onClick = function()
+    ui.ButtonMenuItem.createMainMenuRow({title = "mm_set_name", icon = "profile", subtitle = "menu_name_sub", onClick = function()
       self:switchToScene(SetNameMenu())
     end}),
-    ui.ButtonMenuItem({title = "mm_options", onClick = function()
+    ui.ButtonMenuItem.createMainMenuRow({title = "mm_options", icon = "settings", onClick = function()
       self:switchToScene(OptionsMenu())
     end}),
-    ui.ButtonMenuItem({title = "mm_fullscreen", replacements = {"\n(Alt+Enter)"}, onClick = function()
+    ui.ButtonMenuItem.createMainMenuRow({title = "mm_fullscreen", replacements = {"\n(Alt+Enter)"}, icon = "graphics", onClick = function()
       self:playValidationSfx()
       GAME:toggleFullscreen()
     end}),
-    ui.ButtonMenuItem({title = "mm_quit", onClick = function() love.event.quit() end})
+    ui.ButtonMenuItem.createMainMenuRow({title = "mm_quit", icon = "quit", subtitle = "menu_quit_sub", onClick = function()
+      love.event.quit()
+    end})
   }
 
   local menu = ui.Menu.createCenteredMenu(menuItems)
 
-  local debugMenuItems = {ui.ButtonMenuItem({title = "Beta Server", translate = false, onClick = function() self:switchToLobby({serverIp = "betaserver.panelattack.com", serverPort = 59569}) end}),
-                          ui.ButtonMenuItem({title = "Localhost Server", translate = false, onClick = function() self:switchToLobby({serverIp = "Localhost"}) end})
-                        }
+  local debugMenuItems = {
+    ui.ButtonMenuItem.createMainMenuRow({title = "Beta Server", translate = false, icon = "online", onClick = function()
+      self:switchToLobby({serverIp = "betaserver.panelattack.com", serverPort = 59569})
+    end}),
+    ui.ButtonMenuItem.createMainMenuRow({title = "Localhost Server", translate = false, icon = "online", onClick = function()
+      self:switchToLobby({serverIp = "Localhost"})
+    end})
+  }
 
-  local function addDebugMenuItems()
-    if DebugSettings.showDebugServers() then
-      for i, menuItem in ipairs(debugMenuItems) do
-        menu:addMenuItem(i + 7, menuItem)
-      end
-    end
-    if DebugSettings.showDesignHelper() then
-      menu:addMenuItem(#menu.menuItems, ui.ButtonMenuItem({title = "Design Helper", translate = false, onClick = function()
-          self:switchToScene(DesignHelper())
-        end}))
-    end
-  end
-
-  local function removeDebugMenuItems()
+  if DebugSettings.showDebugServers() then
     for i, menuItem in ipairs(debugMenuItems) do
-      menu:removeMenuItem(menuItem[1].id)
+      menu:addMenuItem(i + 7, menuItem)
     end
   end
-
-  addDebugMenuItems()
+  if DebugSettings.showDesignHelper() then
+    menu:addMenuItem(#menu.menuItems, ui.ButtonMenuItem.createMainMenuRow({title = "Design Helper", translate = false, icon = "developer",
+      onClick = function()
+        self:switchToScene(DesignHelper())
+      end}))
+  end
   return menu
 end
 

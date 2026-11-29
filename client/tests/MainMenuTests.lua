@@ -1,6 +1,9 @@
 local MainMenu = require("client.src.scenes.MainMenu")
 local Theme = require("client.src.mods.Theme")
 
+-- the rows of the main menu the new main menu had no line under the title for
+local ROWS_WITHOUT_A_LINE = {mm_options = true, mm_fullscreen = true}
+
 -- Runs the test with a theme at the given path selected, putting the real theme back afterwards
 local function withTheme(path, test)
   local originalTheme = config.theme
@@ -74,6 +77,26 @@ local function testDrawsTheNewImageRightAfterSwitchingToAThemeWithoutAScene()
   assert(drawsTheMainMenuImage(mainMenu), "The new theme's image should be drawn, not the old theme's scene")
 end
 
+-- Every row of the main menu shows an icon, as the new main menu's rows do, and the rows the new main menu had a line for show it
+-- under their title; Options and Fullscreen had none
+local function testEveryRowShowsItsIconAndItsLine()
+  local mainMenu = MainMenu()
+
+  for _, row in ipairs(mainMenu.menu.menuItems) do
+    local title = row.title.text
+    assert(row.icon ~= nil, "The row " .. title .. " should have an icon")
+    if row.title.translate and not ROWS_WITHOUT_A_LINE[title] then
+      assert(row.subtitle ~= nil, "The row " .. title .. " should have a line under its title")
+      assert(loc(row.subtitle.text):sub(1, 1) ~= "#", "The line under " .. title .. " should be in the localization file")
+    else
+      assert(row.subtitle == nil, "The row " .. title .. " should have no line under its title")
+    end
+  end
+  local endlessRow = mainMenu.menu.menuItems[1]
+  assert(loc(endlessRow.subtitle.text) == "Play until you top out", "The line under 1P endless")
+end
+
+withTheme(Theme.defaultThemeDirectoryPath, testEveryRowShowsItsIconAndItsLine)
 withTheme("client/tests/SceneAnimationTestData/FirstTheme", testHasNoSceneWithoutAMainMenuScene)
 withTheme(Theme.defaultThemeDirectoryPath, testDoesNotDrawTheImageUnderTheScene)
 withTheme("client/tests/SceneAnimationTestData/FirstTheme", testDrawsTheImageWithoutAScene)
