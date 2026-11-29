@@ -33,7 +33,7 @@ local InputConfigSlider = class(
 
     local config = GAME.input.inputConfigurations[options.selectedValue or 1]
     local labelText = (config and not config:isEmpty() and config.deviceName) or "Empty Slot"
-    self.deviceLabel = Label({
+    self.deviceLabel = Label.createBody({
       text = labelText,
       translate = false,
       layoutRules = {

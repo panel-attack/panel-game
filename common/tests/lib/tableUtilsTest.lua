@@ -433,6 +433,19 @@ local function testReplaceContentsInPlace()
   logger.trace("passed test testReplaceContentsInPlace")
 end
 
+-- a file writes a color as three numbers and a point as two, so a value of any other length or holding anything else isn't one
+local function testTableIsNumbers()
+  assert(tableUtils.isNumbers({1, 0.5, 0}, 3), "three numbers should be three numbers")
+  assert(tableUtils.isNumbers({0, 1}, 2), "two numbers should be two numbers")
+  assert(not tableUtils.isNumbers({1, 0}, 3), "two numbers aren't three")
+  assert(not tableUtils.isNumbers({1, 0, 0, 1}, 3), "four numbers aren't three")
+  assert(not tableUtils.isNumbers({1, "0", 0}, 3), "a string isn't a number")
+  assert(not tableUtils.isNumbers("red", 3), "a string isn't numbers")
+  assert(not tableUtils.isNumbers(nil, 2), "nothing isn't numbers")
+
+  logger.trace("passed test testTableIsNumbers")
+end
+
 testTableGetKeys()
 testTableTrueForAllList()
 testTableTrueForAllDict()
@@ -457,3 +470,4 @@ testRandomElementEmpty()
 testRandomElementList()
 testRandomElementDict()
 testReplaceContentsInPlace()
+testTableIsNumbers()

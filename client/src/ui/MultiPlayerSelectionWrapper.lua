@@ -87,12 +87,12 @@ end
 
 function MultiPlayerSelectionWrapper:setTitle(string)
   if self.alignment == "top" then
-    self.title = Label({text = string})
+    self.title = Label.createBody({text = string})
     local titleRow = UiElement({layoutRules = TITLE_ROW_RULES})
     titleRow:addChild(self.title)
     StackPanel.insertElementAtIndex(self, titleRow, 1)
   else
-    self.title = Label({text = string, layoutRules = {floating = Layout.floatAt("centerTop")}})
+    self.title = Label.createBody({text = string, layoutRules = {floating = Layout.floatAt("centerTop")}})
     self:addChild(self.title)
   end
 end

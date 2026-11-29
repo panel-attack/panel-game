@@ -7,8 +7,8 @@ local logger = require("common.lib.logger")
 local NAV_BUTTON_WIDTH = 25
 
 local function testTheStepperFitsItsWidestLabelBetweenItsArrows()
-  local short = Label({text = "Easy", translate = false})
-  local wide = Label({text = "Breezy (Easy)", translate = false})
+  local short = Label.createBody({text = "Easy", translate = false})
+  local wide = Label.createBody({text = "Breezy (Easy)", translate = false})
   local stepper = Stepper({labels = {short, wide}, values = {1, 2}, layoutRules = {sizing = Layout.fixedSize(70, 25)}})
   stepper:layOut()
 

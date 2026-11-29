@@ -21,12 +21,12 @@ local RendererFallbackSetup = class(function(self, sceneParams)
     }
   })
 
-  contentStack:addElement(ui.Label({
+  contentStack:addElement(ui.Label.createBody({
     fontSize = 28,
     text = "renderer_fallback_title"
   }))
   contentStack:addElement(ui.UiElement({layoutRules = {sizing = Layout.fixedSize(1, 10)}}))
-  contentStack:addElement(ui.Label({
+  contentStack:addElement(ui.Label.createBody({
     fontSize = 14,
     text = "renderer_fallback_message",
     replacements = {sceneParams.rendererName}

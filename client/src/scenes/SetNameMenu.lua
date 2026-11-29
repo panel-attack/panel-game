@@ -22,13 +22,13 @@ SetNameMenu.name = "SetNameMenu"
 
 function SetNameMenu:load()
   local x, y = unpack(themes[config.theme].main_menu_screen_pos)
-  self.promptLabel = ui.Label({
+  self.promptLabel = ui.Label.createBody({
     text = "op_enter_name",
     layoutRules = {floating = Layout.floatAt("centerTop", 0, y)}
   })
   self.uiRoot:addChild(self.promptLabel)
 
-  self.validationLabel = ui.Label({
+  self.validationLabel = ui.Label.createBody({
     text = "",
     layoutRules = {floating = Layout.floatAt("centerTop", 0, y + 20)},
     translate = false
@@ -49,7 +49,7 @@ function SetNameMenu:load()
   })
   self.uiRoot:addChild(self.nameField)
 
-  self.nameLengthLabel = ui.Label({
+  self.nameLengthLabel = ui.Label.createBody({
     layoutRules = {floating = Layout.floatAt("centerTop", NAME_FIELD_WIDTH / 2 + 30, y + 50 + 5.5)},
     translate = false,
     text = "(" .. self.nameField.value:len() .. "/" .. NAME_LENGTH_LIMIT .. ")"
@@ -57,7 +57,7 @@ function SetNameMenu:load()
   self.uiRoot:addChild(self.nameLengthLabel)
 
   self.confirmationButton = ui.TextButton({
-    label = ui.Label({text = "mm_set_name"}),
+    label = ui.Label.createBody({text = "mm_set_name"}),
     layoutRules = {floating = Layout.floatAt("centerTop", 0, y + 100)},
     onClick = function(selfElement, inputSource, holdTime)
       self:confirmName()

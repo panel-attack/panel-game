@@ -27,14 +27,14 @@ function KeyBindingMenuItem.create(options)
 
   local menuItem = KeyBindingMenuItem(options)
 
-  local keyLabel = Label({
+  local keyLabel = Label.createBody({
     text = string.lower(options.keyName),
     fontSize = 12,
     layoutRules = {sizing = {horizontal = Layout.fixed(224)}}
   })
 
   local bindingButton = TextButton({
-    label = Label({
+    label = Label.createBody({
       text = options.bindingText,
       translate = false,
       fontSize = 12

@@ -9,7 +9,7 @@ local logger = require("common.lib.logger")
 local function groupOf(values, selectedIndex)
   local buttons = {}
   for i, value in ipairs(values) do
-    buttons[i] = ui.TextButton({label = ui.Label({text = value, translate = false})})
+    buttons[i] = ui.TextButton({label = ui.Label.createBody({text = value, translate = false})})
   end
   local changes = {}
   local group = ui.ButtonGroup({

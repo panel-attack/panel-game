@@ -23,7 +23,7 @@ function LanguageSelectSetup:load(sceneParams)
   })
   self.uiRoot:addChild(contentStack)
 
-  local titleLabel = ui.Label({
+  local titleLabel = ui.Label.createBody({
     text = "Select your language",
     translate = false
   })
@@ -35,7 +35,7 @@ function LanguageSelectSetup:load(sceneParams)
   contentStack:addElement(spacer)
 
   -- made before the menu, whose first row is selected as the menu is built and shows its disclaimer here
-  self.disclaimerLabel = ui.Label({
+  self.disclaimerLabel = ui.Label.createBody({
     text = "",
     translate = false
   })

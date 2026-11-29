@@ -8,6 +8,7 @@ local class = require("common.lib.class")
 local InputConfigSlider = require("client.src.ui.InputConfigSlider")
 local KeyBindingMenuItem = require("client.src.ui.KeyBindingMenuItem")
 local InputSource = require("client.src.input.InputSource")
+local Theme = require("client.src.mods.Theme")
 
 -- Sometimes controllers register buttons as "pressed" even though they aren't. If they have been pressed longer than this they don't count.
 local MAX_PRESS_DURATION = 0.5
@@ -258,7 +259,7 @@ function InputConfigMenu:loadUI()
     }
   })
 
-  local headerText = ui.Label({
+  local headerText = ui.Label.createBody({
     text = "config_input_welcome",
     fontSize = 16
   })
@@ -270,7 +271,7 @@ function InputConfigMenu:loadUI()
 
   self.newControllerLabel = ui.Label({
     text = "input_config_new_controller",
-    textColor = GAME.theme.colors.highlightTextColor,
+    textColorName = Theme.TEXT_COLOR_NAMES.HIGHLIGHTED,
     fontSize = 14
   })
   self.newControllerLabel.isVisible = false

@@ -70,14 +70,14 @@ function PuzzleHelpDisplay:createLabels()
     bottom = BACKGROUND_PADDING_VERTICAL + LABEL_GAP
   })
 
-  self.contentLabel = ui.Label({
+  self.contentLabel = ui.Label.createBody({
     text = "",
     fontSize = 14,
     translate = false,
     wrapWidth = 220
   })
   
-  self.buttonLabel = ui.Label({
+  self.buttonLabel = ui.Label.createBody({
     text = "",
     fontSize = 12,
     translate = false,

@@ -87,8 +87,16 @@ end
 
 local function createToggleButtonGroup(configField, onChangeFn)
   return ui.ButtonGroup({
-    buttons = {ui.TextButton({layoutRules = TOGGLE_BUTTON_RULES, label = ui.Label({text = "op_off"})}),
-      ui.TextButton({layoutRules = TOGGLE_BUTTON_RULES, label = ui.Label({text = "op_on"})})},
+    buttons = {
+      ui.TextButton({
+        layoutRules = TOGGLE_BUTTON_RULES,
+        label = ui.Label.createBody({text = "op_off"})
+      }),
+      ui.TextButton({
+        layoutRules = TOGGLE_BUTTON_RULES,
+        label = ui.Label.createBody({text = "op_on"})
+      })
+    },
     values = {false, true},
     selectedIndex = config[configField] and 2 or 1,
     onChange = function(group, value)
@@ -140,7 +148,7 @@ function OptionsMenu:getSystemInfo()
 end
 
 function OptionsMenu:loadInfoScreen(text)
-  local label = ui.Label({text = text, translate = false})
+  local label = ui.Label.createBody({text = text, translate = false})
   local infoScreen = ui.ScrollText({
     label = label,
     layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}, padding = {left = 6, top = 6}}
@@ -217,8 +225,15 @@ function OptionsMenu:loadGeneralMenu()
   local saveReplaysPubliclyIndexMap = {["with my name"] = 1, ["anonymously"] = 2, ["not at all"] = 3}
   local publicReplayButtonGroup = ui.ButtonGroup({
     buttons = {
-      ui.TextButton({label = ui.Label({text = "op_replay_public_with_name"})}),
-      ui.TextButton({label = ui.Label({text = "op_replay_public_anonymously"})}), ui.TextButton({label = ui.Label({text = "op_replay_public_no"})})
+      ui.TextButton({
+        label = ui.Label.createBody({text = "op_replay_public_with_name"})
+      }),
+      ui.TextButton({
+        label = ui.Label.createBody({text = "op_replay_public_anonymously"})
+      }),
+      ui.TextButton({
+        label = ui.Label.createBody({text = "op_replay_public_no"})
+      })
     },
     values = {"with my name", "anonymously", "not at all"},
     selectedIndex = saveReplaysPubliclyIndexMap[config.save_replays_publicly],
@@ -245,7 +260,9 @@ function OptionsMenu:loadGeneralMenu()
     local buttons = {}
 
     for i = 1, #releaseStreams do
-      buttons[#buttons+1] = ui.TextButton({label = ui.Label({text = releaseStreams[i], translate = false})})
+      buttons[#buttons+1] = ui.TextButton({
+        label = ui.Label.createBody({text = releaseStreams[i], translate = false})
+      })
     end
 
     local function updateReleaseStreamConfig(releaseStreamName)
@@ -323,7 +340,7 @@ function OptionsMenu:loadGraphicsMenu()
   local themeIndex
   local themeLabels = {}
   for i, v in ipairs(themeIds) do
-    themeLabels[#themeLabels + 1] = ui.Label({text = v, translate = false})
+    themeLabels[#themeLabels + 1] = ui.Label.createBody({text = v, translate = false})
     if config.theme == v then
       themeIndex = i
     end
@@ -336,7 +353,7 @@ function OptionsMenu:loadGraphicsMenu()
       self:playMoveSfx()
       themes[value]:preload()
       config.theme = value
-      GAME.theme = themes[value]
+      GAME:setTheme(themes[value])
       SoundController:stopMusic()
       GraphicsUtil.setGlobalFont(themes[config.theme].font.path, themes[config.theme].font.size)
       self:updateMenuLanguage()
@@ -392,7 +409,7 @@ function OptionsMenu:loadGraphicsMenu()
 
   local scaleButtonGroup = ui.ButtonGroup({
     buttons = tableUtils.map(scaleTypeData, function(scaleType)
-      return ui.TextButton({label = ui.Label({text = scaleType.text})})
+      return ui.TextButton({label = ui.Label.createBody({text = scaleType.text})})
     end),
     values = tableUtils.map(scaleTypeData, function(scaleType)
       return scaleType.value
@@ -425,8 +442,8 @@ function OptionsMenu:loadGraphicsMenu()
   -- the renderer is chosen in love.conf, so a change only applies on the next launch
   local rendererButtonGroup = ui.ButtonGroup({
     buttons = {
-      ui.TextButton({label = ui.Label({text = "op_renderer_auto"})}),
-      ui.TextButton({label = ui.Label({text = "OpenGL", translate = false})})
+      ui.TextButton({label = ui.Label.createBody({text = "op_renderer_auto"})}),
+      ui.TextButton({label = ui.Label.createBody({text = "OpenGL", translate = false})})
     },
     values = RendererSetting.VALUES,
     selectedIndex = tableUtils.indexOf(RendererSetting.VALUES, config.renderer),
@@ -466,8 +483,9 @@ function OptionsMenu:loadSoundMenu()
   local musicFrequencyIndexMap = {["stage"] = 1, ["often_stage"] = 2, ["either"] = 3, ["often_characters"] = 4, ["characters"] = 5}
   local musicFrequencyStepper = ui.Stepper({
     labels = {
-      ui.Label({text = "op_only_stage"}), ui.Label({text = "op_often_stage"}), ui.Label({text = "op_stage_characters"}),
-      ui.Label({text = "op_often_characters"}), ui.Label({text = "op_only_characters"})
+      ui.Label.createBody({text = "op_only_stage"}), ui.Label.createBody({text = "op_often_stage"}),
+      ui.Label.createBody({text = "op_stage_characters"}), ui.Label.createBody({text = "op_often_characters"}),
+      ui.Label.createBody({text = "op_only_characters"})
     },
     values = {"stage", "often_stage", "either", "often_characters", "characters"},
     selectedIndex = musicFrequencyIndexMap[config.use_music_from],

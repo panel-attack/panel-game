@@ -76,14 +76,14 @@ local Stepper = class(
     local navButtonWidth = 25
     self.leftButton = TextButton({
       layoutRules = {sizing = {horizontal = Layout.fixed(navButtonWidth)}, floating = Layout.floatAt("leftCenter")},
-      label = Label({text = "<", translate = false}),
+      label = Label.createBody({text = "<", translate = false}),
       onClick = function(selfElement, inputSource, holdTime)
         setState(self, self.selectedIndex - 1)
       end
     })
     self.rightButton = TextButton({
       layoutRules = {sizing = {horizontal = Layout.fixed(navButtonWidth)}, floating = Layout.floatAt("rightCenter")},
-      label = Label({text = ">", translate = false}),
+      label = Label.createBody({text = ">", translate = false}),
       onClick = function(selfElement, inputSource, holdTime)
         setState(self, self.selectedIndex + 1)
       end

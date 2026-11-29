@@ -92,14 +92,14 @@ end
 
 -- Builds the main UI elements for the overlay
 function InputDeviceOverlay:buildUi()
-  self.titleLabel = Label({
+  self.titleLabel = Label.createBody({
     text = "hold_button_device",
     layoutRules = {floating = Layout.floatAt("centerTop", 0, 60)},
     fontSize = GraphicsUtil.fontSize + 4
   })
   self:addChild(self.titleLabel)
 
-  self.subtitleLabel = Label({
+  self.subtitleLabel = Label.createBody({
     text = "or_touch_player_slot",
     layoutRules = {floating = Layout.floatAt("centerTop", 0, 100)},
     fontSize = GraphicsUtil.fontSize
@@ -116,7 +116,7 @@ function InputDeviceOverlay:buildUi()
   self:addChild(self.slotsContainer)
 
   self.backButton = TextButton({
-    label = Label({
+    label = Label.createBody({
       text = "leave"
     }),
     layoutRules = {

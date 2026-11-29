@@ -31,12 +31,12 @@ function SetUserIdMenu:load(sceneParams)
   })
 
   self.confirmationButton = ui.TextButton({
-    label = ui.Label({text = "go_"}),
+    label = ui.Label.createBody({text = "go_"}),
     layoutRules = {floating = Layout.floatAt("leftTop", menuX, menuY + 60)},
     onClick = function() self:confirmId() end
   })
 
-  self.warningLabel = ui.Label({
+  self.warningLabel = ui.Label.createBody({
     text = "THIS IS THE EQUIVALENT TO YOUR ACCOUNT AND PASSWORD IN ONE\n" ..
            "DO NOT SHARE WITH ANYONE\n" ..
            "ONLY CHANGE TO SYNC YOUR ID BETWEEN DIFFERENT DEVICES\n" ..

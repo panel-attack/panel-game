@@ -48,7 +48,7 @@ function ChallengeModeMenu:load(sceneParams)
   local difficultyLabels = {}
   local challengeModes = {}
   for i = 1, ChallengeMode.numDifficulties do
-    table.insert(difficultyLabels, ui.Label({text = "challenge_difficulty_" .. i}))
+    table.insert(difficultyLabels, ui.Label.createBody({text = "challenge_difficulty_" .. i}))
     table.insert(challengeModes, i)
   end
 
@@ -68,8 +68,8 @@ function ChallengeModeMenu:load(sceneParams)
   self.runRecords = ChallengeRunRecords({alignment = "top", layoutRules = {floating = Layout.floatAt("centerCenter", COLUMN_OFFSET)}})
   self.uiRoot:addChild(self.runRecords)
 
-  self.discardWarning = ui.Label({
-    text = "challenge_discard_run_warning", layoutRules = {floating = Layout.floatAt("centerCenter", -COLUMN_OFFSET, WARNING_OFFSET)}
+  self.discardWarning = ui.Label.createBody({
+    text = "challenge_discard_run_warning", layoutRules = {floating = Layout.floatAt("centerCenter", -COLUMN_OFFSET, WARNING_OFFSET)},
   })
   self.discardWarning:setVisibility(false)
   self.uiRoot:addChild(self.discardWarning)

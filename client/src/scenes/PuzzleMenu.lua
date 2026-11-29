@@ -154,8 +154,14 @@ function PuzzleMenu:load(sceneParams)
   self.randomColorsButtons = ui.ButtonGroup(
     {
       buttons = {
-        ui.TextButton({label = ui.Label({text = "op_off"}), layoutRules = {sizing = Layout.fixedSize(BUTTON_WIDTH, BUTTON_HEIGHT)}}),
-        ui.TextButton({label = ui.Label({text = "op_on"}), layoutRules = {sizing = Layout.fixedSize(BUTTON_WIDTH, BUTTON_HEIGHT)}}),
+        ui.TextButton({
+          label = ui.Label.createBody({text = "op_off"}),
+          layoutRules = {sizing = Layout.fixedSize(BUTTON_WIDTH, BUTTON_HEIGHT)}
+        }),
+        ui.TextButton({
+          label = ui.Label.createBody({text = "op_on"}),
+          layoutRules = {sizing = Layout.fixedSize(BUTTON_WIDTH, BUTTON_HEIGHT)}
+        }),
       },
       values = {false, true},
       selectedIndex = config.puzzle_randomColors and 2 or 1,
@@ -168,7 +174,7 @@ function PuzzleMenu:load(sceneParams)
 
   self.puzzlePreviewStack = ui.StackElement({scale=2})
 
-  self.puzzleDescriptionLabel = ui.Label({text = "", fontSize = 20, translate = false,
+  self.puzzleDescriptionLabel = ui.Label.createBody({text = "", fontSize = 20, translate = false,
       paddingTop = 8, paddingBottom = 8, paddingLeft = 16, paddingRight = 16, layoutRules = {sizing = Layout.fixedSize(400, 100)}})
   self.puzzleDescriptionLabel:setFillColors(.2, .2, .2, .8)
   self.puzzleDescriptionLabel:setStrokeColors(1, 1, 1, 1)
@@ -293,7 +299,7 @@ function PuzzleMenu:loadMenu()
   end
 
   local backTextButton = ui.TextButton({
-    label = ui.Label({
+    label = ui.Label.createBody({
       text = "back",
       translate = true,
     }),
@@ -485,7 +491,7 @@ function PuzzleMenu:menuItemToPlayPuzzleSet(puzzleSet, puzzleSetIndices, index)
   assert(PuzzleSetIterator.makePuzzleSetIterator(puzzleSet, puzzleSetIndices, index):totalPuzzleCount() > 0)
 
   local textButton = ui.TextButton({
-    label = ui.Label({
+    label = ui.Label.createBody({
       text = textString,
       translate = false,
     }),
@@ -535,7 +541,7 @@ function PuzzleMenu:menuItemToViewPuzzleSet(puzzleSet, puzzleSetIndices, index)
   local currentPuzzleSet = self.rootPuzzleSet:getPuzzleSetFromIndices(puzzleSetIndices)
   
   local textButton = ui.TextButton({
-    label = ui.Label({
+    label = ui.Label.createBody({
       text = currentPuzzleSet.localizedSetName,
       translate = false,
     }),
@@ -592,7 +598,7 @@ function PuzzleMenu:menuItemToTrainWithIterator(puzzleSetIndices)
   local trainingSetName = loc("puzzle_training") .. " " .. puzzleCount
   
   local trainingTextButton = ui.TextButton({
-    label = ui.Label({
+    label = ui.Label.createBody({
       text = trainingSetName,
       translate = false,
     }),

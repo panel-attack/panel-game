@@ -23,7 +23,7 @@ local DiscordCommunitySetup = class(function(self, sceneParams)
     }
   })
   
-  local titleLabel = ui.Label({
+  local titleLabel = ui.Label.createBody({
     fontSize = titleFontSize,
     text = "discord_welcome_title"
   })
@@ -43,7 +43,7 @@ local DiscordCommunitySetup = class(function(self, sceneParams)
     layoutRules = {sizing = Layout.fixedSize(1, 10)}
   }))
   
-  local messageLine1 = ui.Label({
+  local messageLine1 = ui.Label.createBody({
     fontSize = bodyFontSize,
     text = "discord_message_line1"
   })
@@ -53,7 +53,7 @@ local DiscordCommunitySetup = class(function(self, sceneParams)
     layoutRules = {sizing = Layout.fixedSize(1, 10)}
   }))
 
-  local messageLine2 = ui.Label({
+  local messageLine2 = ui.Label.createBody({
     fontSize = bodyFontSize,
     text = "discord_message_line2"
   })
@@ -63,7 +63,7 @@ local DiscordCommunitySetup = class(function(self, sceneParams)
     layoutRules = {sizing = Layout.fixedSize(1, 10)}
   }))
 
-  local messageLine3 = ui.Label({
+  local messageLine3 = ui.Label.createBody({
     fontSize = bodyFontSize,
     text = "discord_message_line3"
   })

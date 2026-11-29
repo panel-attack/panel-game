@@ -61,5 +61,13 @@
   "heading": "fonts/Sora-Bold.ttf",
   "body": "fonts/Figtree-Regular.ttf",
   "strong": "fonts/Figtree-SemiBold.ttf"
+},
+"textColors": {
+  "normal": [1, 1, 1],
+  "dimmed": [0.7, 0.7, 0.8],
+  "highlighted": [1, 1, 0.3],
+  "accent": [1, 0.8, 0.2],
+  "objective": [0.9, 0.7, 0.1],
+  "complete": [0.4, 0.9, 0.4]
 }
 }

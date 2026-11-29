@@ -197,6 +197,61 @@ local japanesePath, japaneseFallbacks = defaultTheme:getFontPathWithFallbacks("b
 assert(japanesePath == japaneseFontPath, "Japanese is written in its own font")
 assert(japaneseFallbacks[1] == bodyPath, "Japanese falls back on the font first")
 assert(select(2, defaultTheme:getFontPathWithFallbacks("body", "JP")) == japaneseFallbacks, "the fallback list is worked out once")
+
+local TEXT_COLOR_NAMES = Theme.TEXT_COLOR_NAMES
+
+-- Asserts the current theme's text color of the name is the three numbers
+---@param name ThemeTextColorName
+---@param expected number[]
+---@param message string
+local function assertCurrentTextColor(name, expected, message)
+  local color = Theme.getTextColor(name)
+  assert(#color == 3 and color[1] == expected[1] and color[2] == expected[2] and color[3] == expected[3],
+         message .. ": expected " .. table.concat(expected, ",") .. ", got " .. table.concat(color, ","))
+end
+
+-- The default theme gives the color of every text role in its config, the colors the game drew that text in before
+defaultTheme:applyTextColors()
+assertCurrentTextColor(TEXT_COLOR_NAMES.NORMAL, {1, 1, 1}, "the default theme's normal text color")
+assertCurrentTextColor(TEXT_COLOR_NAMES.DIMMED, {0.7, 0.7, 0.8}, "the default theme's dimmed text color")
+assertCurrentTextColor(TEXT_COLOR_NAMES.HIGHLIGHTED, {1, 1, 0.3}, "the default theme's highlighted text color")
+assertCurrentTextColor(TEXT_COLOR_NAMES.ACCENT, {1, 0.8, 0.2}, "the default theme's accent text color")
+assertCurrentTextColor(TEXT_COLOR_NAMES.OBJECTIVE, {0.9, 0.7, 0.1}, "the default theme's objective text color")
+assertCurrentTextColor(TEXT_COLOR_NAMES.COMPLETE, {0.4, 0.9, 0.4}, "the default theme's complete text color")
+local unknownTextColorOk, unknownTextColorError = pcall(Theme.getTextColor, "caption")
+assert(not unknownTextColorOk and unknownTextColorError:find("caption", 1, true),
+       "asking for a text color themes don't have should name it, got: " .. tostring(unknownTextColorError))
+for _, name in pairs(TEXT_COLOR_NAMES) do
+  assert(unknownTextColorError:find(name, 1, true),
+         "asking for a text color themes don't have should name the ones they have, got: " .. unknownTextColorError)
+end
+
+-- A theme's own text color replaces the default theme's, in the table a label already holds, and a color it leaves out is the
+-- default theme's
+local dimmedBeforeTheThemeIsCurrent = Theme.getTextColor(TEXT_COLOR_NAMES.DIMMED)
+local ownTextColors = Theme(Theme.themeDirectoryPath .. "OwnTextColors", "OwnTextColors")
+assert(ownTextColors:validate())
+ownTextColors:load()
+ownTextColors:applyTextColors()
+assert(Theme.getTextColor(TEXT_COLOR_NAMES.DIMMED) == dimmedBeforeTheThemeIsCurrent, "a text color should stay the same table")
+assertCurrentTextColor(TEXT_COLOR_NAMES.DIMMED, {0.2, 0.3, 0.4}, "the theme's own dimmed text color")
+assertCurrentTextColor(TEXT_COLOR_NAMES.NORMAL, {1, 1, 1}, "a text color the theme leaves out")
+recursiveRemoveDirectory(Theme.themeDirectoryPath .. ownTextColors.name)
+GAME.theme:applyTextColors()
+
+-- A theme can't be used if its config gives a text color themes don't have, or one that isn't three numbers
+local unknownTextColorReason = reasonConfigIsInvalid('{"version": 4, "id": "ConfigCheck", "textColors": {"caption": [1, 0, 0]}}')
+assert(unknownTextColorReason and unknownTextColorReason:find("caption", 1, true)
+       and unknownTextColorReason:find("accent, complete, dimmed", 1, true),
+       "a text color themes don't have should be named with the ones they have, got: " .. tostring(unknownTextColorReason))
+local twoNumbersReason = reasonConfigIsInvalid('{"version": 4, "id": "ConfigCheck", "textColors": {"accent": [1, 0.5]}}')
+assert(twoNumbersReason and twoNumbersReason:find("accent", 1, true),
+       "a text color of two numbers should be named, got: " .. tostring(twoNumbersReason))
+local wordReason = reasonConfigIsInvalid('{"version": 4, "id": "ConfigCheck", "textColors": {"highlighted": "yellow"}}')
+assert(wordReason and wordReason:find("highlighted", 1, true), "a text color written as a word should be named, got: " .. tostring(wordReason))
+local textColorsNotByNameReason = reasonConfigIsInvalid('{"version": 4, "id": "ConfigCheck", "textColors": "white"}')
+assert(textColorsNotByNameReason and textColorsNotByNameReason:find("textColors", 1, true),
+       "text colors that aren't colors by name should make the theme invalid, got: " .. tostring(textColorsNotByNameReason))
 -- the default theme's analytics icons are found on a filesystem that tells "apm" from "APM", as Linux and Android do
 local function theAnalyticsIconsLoadOnACaseSensitiveFilesystem()
   local exists = fileUtils.exists

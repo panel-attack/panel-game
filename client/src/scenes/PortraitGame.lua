@@ -34,7 +34,7 @@ end
 function PortraitGame:customLoad()
   self.uiRoot:setFixedSize(consts.CANVAS_HEIGHT, consts.CANVAS_WIDTH)
 
-  local communityMessage = ui.Label({
+  local communityMessage = ui.Label.createBody({
     text = "join_community",
     replacements = {"\ndiscord." .. consts.SERVER_LOCATION},
     translate = true,
@@ -199,7 +199,7 @@ function PortraitGame:flipToPortrait()
       stack:moveToPosition(frameX, frameY)
 
       local raiseButton = ui.TextButton({
-        label = ui.Label({text = "raise", fontSize = 20}),
+        label = ui.Label.createBody({text = "raise", fontSize = 20}),
         -- the stack raises while the button is touched, so a tap is nothing more
         onClick = function() end,
         layoutRules = {

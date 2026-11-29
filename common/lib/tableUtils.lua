@@ -89,6 +89,22 @@ function tableUtils.trueForAll(tab, condition)
   end
 end
 
+-- Returns whether the value is a list of exactly count numbers, as a file writes a color or a point
+---@param value any
+---@param count integer
+---@return boolean
+function tableUtils.isNumbers(value, count)
+  if type(value) ~= "table" or #value ~= count then
+    return false
+  end
+  for i = 1, count do
+    if type(value[i]) ~= "number" then
+      return false
+    end
+  end
+  return true
+end
+
 -- Clears destination and shallow copies every key of source into it, keeping destination's metatable
 function tableUtils.replaceContents(destination, source)
   table.clear(destination)

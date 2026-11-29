@@ -229,7 +229,7 @@ function PuzzleGame:createHintButton(x, y, labelKey)
       sizing = Layout.fixedSize(HINT_BUTTON_WIDTH, HINT_BUTTON_HEIGHT),
       floating = Layout.floatAt("leftTop", x, y)
     },
-    label = ui.Label({text = labelKey, fontSize = 20}),
+    label = ui.Label.createBody({text = labelKey, fontSize = 20}),
     onClick = function()
       if self.puzzleHelpDisplay and not self.match.ended and not self.match.isPaused then
         self.puzzleHelpDisplay:requestHint()

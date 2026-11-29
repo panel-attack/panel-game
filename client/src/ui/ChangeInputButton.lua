@@ -40,7 +40,7 @@ local ChangeInputButton = class(
 
     local width = 80
 
-    self.titleLabel = Label({
+    self.titleLabel = Label.createBody({
       wrapWidth = width,
       textAlign = "center",
       text = "change_input_device",

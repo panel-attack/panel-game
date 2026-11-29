@@ -45,13 +45,13 @@ local Menu = class(
       self:setLayoutRule("clip", VERTICAL_CLIP)
     end
 
-    self.upIndicator = Label({
+    self.upIndicator = Label.createBody({
       text = "^",
       translate = false,
       isVisible = false,
       layoutRules = {floating = Layout.floatAt("centerTop", 0, -14)}
     })
-    self.downIndicator = Label({
+    self.downIndicator = Label.createBody({
       text = "v",
       translate = false,
       isVisible = false,

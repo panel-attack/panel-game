@@ -46,12 +46,12 @@ local PagedUniGrid = class(function(self, options)
   self.pages = {}
   self.pageTurnButtons = {}
   self.pageTurnButtons.left = TextButton({
-    label = Label({text = "<", translate = false}),
+    label = Label.createBody({text = "<", translate = false}),
     layoutRules = {sizing = Layout.fixedSize(self.unitSize / 2, self.unitSize / 2)},
     onClick = function(selfElement, inputSource, holdTime) self:turnPage(-1) end,
   })
   self.pageTurnButtons.right = TextButton({
-    label = Label({text = ">", translate = false}),
+    label = Label.createBody({text = ">", translate = false}),
     layoutRules = {sizing = Layout.fixedSize(self.unitSize / 2, self.unitSize / 2)},
     onClick = function(selfElement, inputSource, holdTime) self:turnPage(1) end,
   })

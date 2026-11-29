@@ -120,7 +120,7 @@ function MenuItem.createButtonMenuItem(text, replacements, translate, onClick, w
     translate = true
   end
 
-  local label = Label({
+  local label = Label.createBody({
     text = text,
     replacements = replacements,
     translate = translate
@@ -151,9 +151,17 @@ function MenuItem.createLabeledButtonMenuItem(labelText, labelTextReplacements, 
     buttonTextTranslate = true
   end
 
-  local label = Label({text = labelText, replacements = labelTextReplacements, translate = labelTextTranslate})
+  local label = Label.createBody({
+    text = labelText,
+    replacements = labelTextReplacements,
+    translate = labelTextTranslate
+  })
   local textButton = TextButton({
-    label = Label({text = buttonText, replacements = buttonTextReplacements, translate = buttonTextTranslate}),
+    label = Label.createBody({
+      text = buttonText,
+      replacements = buttonTextReplacements,
+      translate = buttonTextTranslate
+    }),
     onClick = buttonOnClick,
     layoutRules = {sizing = {horizontal = Layout.fixed(BUTTON_WIDTH)}}
   })
@@ -176,7 +184,11 @@ function MenuItem.createStepperMenuItem(text, replacements, translate, stepper)
   if translate == nil then
     translate = true
   end
-  local label = Label({text = text, replacements = replacements, translate = translate})
+  local label = Label.createBody({
+    text = text,
+    replacements = replacements,
+    translate = translate
+  })
   local menuItem = MenuItem.createMenuItem(label, stepper)
   
   return menuItem
@@ -194,7 +206,11 @@ function MenuItem.createToggleButtonGroupMenuItem(text, replacements, translate,
   if translate == nil then
     translate = true
   end
-  local label = Label({text = text, replacements = replacements, translate = translate})
+  local label = Label.createBody({
+    text = text,
+    replacements = replacements,
+    translate = translate
+  })
   local menuItem = MenuItem.createMenuItem(label, toggleButtonGroup)
   
   return menuItem
@@ -212,7 +228,11 @@ function MenuItem.createSliderMenuItem(text, replacements, translate, slider)
   if translate == nil then
     translate = true
   end
-  local label = Label({text = text, replacements = replacements, translate = translate})
+  local label = Label.createBody({
+    text = text,
+    replacements = replacements,
+    translate = translate
+  })
   local menuItem = MenuItem.createMenuItem(label, slider)
 
   return menuItem
@@ -224,7 +244,11 @@ function MenuItem.createBoolSelectorMenuItem(text, replacements, translate, bool
   if translate == nil then
     translate = true
   end
-  local label = Label({text = text, replacements = replacements, translate = translate})
+  local label = Label.createBody({
+    text = text,
+    replacements = replacements,
+    translate = translate
+  })
   local menuItem = MenuItem.createMenuItem(label, boolSelector)
 
   return menuItem

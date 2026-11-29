@@ -12,6 +12,7 @@ local system = require("client.src.system")
 local consts = require("common.engine.consts")
 local InputSource = require("client.src.input.InputSource")
 local UIKeyPress = require("client.src.input.UIKeyPress")
+local Theme = require("client.src.mods.Theme")
 
 local UNIT_SIZE = 40
 local UNIT_MARGIN = 4
@@ -45,9 +46,8 @@ local ICON_IN_CELL = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW
 local PICKED_COLOR = {.5, .5, 1, .7}
 local LOCKED_BACKGROUND_COLOR = {.3, .3, .3, .25}
 local LOCKED_OUTLINE_COLOR = {.5, .5, .5, .25}
-local LOCKED_TEXT_COLOR = {1, 1, 1, .3}
+-- the tint of the icon of a mod that is off
 local OFF_COLOR = {1, 1, 1, .45}
-local COUNT_COLOR = {1, 1, 1, .6}
 
 ---@class ModManagementTab
 ---@field title string localization key of the tab's name
@@ -106,7 +106,7 @@ function ModManagement:load()
       floating = Layout.floatAt("centerTop", 0, PANEL_Y),
     }
   })
-  self.titleLabel = ui.Label({
+  self.titleLabel = ui.Label.createBody({
     text = "mod_manage_title",
     fontSize = 16,
     layoutRules = {floating = Layout.floatAt("centerTop", 0, PANEL_Y)}
@@ -118,7 +118,7 @@ function ModManagement:load()
   self.panel:addChild(self.scrollContainer)
   self.panel:addChild(ui.UiElement({layoutRules = {sizing = Layout.fixedSize(1, UNIT_MARGIN)}}))
   self.backButton = ui.TextButton({
-    label = ui.Label({text = "back"}),
+    label = ui.Label.createBody({text = "back"}),
     layoutRules = {sizing = Layout.fixedSize(BACK_WIDTH, BACK_HEIGHT)},
   })
   self.backButton.onClick = function()
@@ -192,14 +192,14 @@ end
 function ModManagement:createHeaderGrid()
   local headerGrid = ui.Grid({unitSize = UNIT_SIZE, unitMargin = UNIT_MARGIN, gridWidth = GRID_WIDTH, gridHeight = 1})
   local function addHeader(x, width, text, point)
-    local label = ui.Label({text = text, layoutRules = {floating = Layout.floatAt(point or "centerCenter")}})
+    local label = ui.Label.createBody({text = text, layoutRules = {floating = Layout.floatAt(point or "centerCenter")}})
     headerGrid:createElementAt(x, 1, width, 1, text, label)
   end
   addHeader(1, NAME_WIDTH, "mod_manage_name", "leftCenter")
   addHeader(STATUS_X.off, STATUS_WIDTH * #STATUSES, "mod_manage_status")
   addHeader(UP_X, DOWN_X - UP_X + 1, "mod_manage_order")
-  self.musicHeader = ui.Label({text = "mod_manage_music", layoutRules = {floating = Layout.floatAt("centerCenter")}})
-  self.subModsHeader = ui.Label({text = "mod_manage_submods", layoutRules = {floating = Layout.floatAt("centerCenter")}})
+  self.musicHeader = ui.Label.createBody({text = "mod_manage_music", layoutRules = {floating = Layout.floatAt("centerCenter")}})
+  self.subModsHeader = ui.Label.createBody({text = "mod_manage_submods", layoutRules = {floating = Layout.floatAt("centerCenter")}})
   headerGrid:createElementAt(MUSIC_X, 1, EXTRA_WIDTH, 1, "music", self.musicHeader)
   headerGrid:createElementAt(SUB_MODS_X, 1, EXTRA_WIDTH, 1, "subMods", self.subModsHeader)
   return headerGrid
@@ -377,13 +377,23 @@ function ModManagement.getModCountLocalizationKey(count)
   return "mod_manage_mod_count"
 end
 
+-- Returns a label of a row's text, dimmed while the row's mod is off
+---@param status ModStatus effective status of the row's node
+---@param options LabelTextOptions
+---@return Label
+local function createLabelForStatus(status, options)
+  if status == "off" then
+    return ui.Label.createDimmed(options)
+  end
+  return ui.Label.createBody(options)
+end
+
 -- Returns the row's name followed by its mod count or, for a linked sub mod, its folder, greyed out while it is off
 ---@param row ModFolderRow
 ---@param status ModStatus effective status of the node
 ---@return UiElement
 function ModManagement:createNameLabel(row, status)
   local node = row.node
-  local textColor = status == "off" and OFF_COLOR or nil
   -- the name and the gray text after it in a row down the middle of the cell
   local name = ui.UiElement({
     layoutRules = {
@@ -395,25 +405,23 @@ function ModManagement:createNameLabel(row, status)
   local nameLabel
   if node.mod then
     local modName = node.mod.display_name or node.mod.name or node.mod.id
-    nameLabel = ui.Label({text = modName, translate = false, textColor = textColor})
+    nameLabel = createLabelForStatus(status, {text = modName, translate = false})
   elseif node.key == ModFolderTree.BUILTIN then
-    nameLabel = ui.Label({text = "mod_manage_builtin", textColor = textColor})
+    nameLabel = createLabelForStatus(status, {text = "mod_manage_builtin"})
   else
-    nameLabel = ui.Label({text = node.name, translate = false, textColor = textColor})
+    nameLabel = createLabelForStatus(status, {text = node.name, translate = false})
   end
   name:addChild(nameLabel)
 
   if row.linkedFrom then
-    name:addChild(ui.Label({
+    name:addChild(ui.Label.createDimmed({
       text = getLinkedFolderText(node.parent),
       translate = false,
-      textColor = textColor or COUNT_COLOR,
     }))
   elseif row.modCount > 0 then
-    name:addChild(ui.Label({
+    name:addChild(ui.Label.createDimmed({
       text = ModManagement.getModCountLocalizationKey(row.modCount),
       replacements = {tostring(row.modCount)},
-      textColor = textColor or COUNT_COLOR,
     }))
   end
   return name
@@ -424,7 +432,7 @@ end
 ---@param onPress function
 ---@return TextButton
 local function createTextButton(text, onPress)
-  local button = ui.TextButton({label = ui.Label({text = text}), layoutRules = FILL_CELL})
+  local button = ui.TextButton({label = ui.Label.createBody({text = text}), layoutRules = FILL_CELL})
   button.onClick = onPress
   return button
 end
@@ -446,7 +454,7 @@ function ModManagement:addStatusButtons(grid, tree, row, status, y)
     if isLocked then
       button.backgroundColor = LOCKED_BACKGROUND_COLOR
       button.outlineColor = LOCKED_OUTLINE_COLOR
-      button.label:setTextColor(unpack(LOCKED_TEXT_COLOR))
+      button.label:setTextColorName(Theme.TEXT_COLOR_NAMES.DIMMED)
     elseif buttonStatus == status then
       button.backgroundColor = PICKED_COLOR
     end
@@ -489,13 +497,12 @@ function ModManagement:addMusicAndSubModColumns(grid, mod, status, y)
       subModCount = subModCount + 1
     end
   end
-  local textColor = status == "off" and OFF_COLOR or nil
   local hasMusic = tostring(mod.hasMusic):upper()
-  local music = ui.Label({
-    text = hasMusic, translate = false, textColor = textColor, layoutRules = {floating = Layout.floatAt("centerCenter")}
+  local music = createLabelForStatus(status, {
+    text = hasMusic, translate = false, layoutRules = {floating = Layout.floatAt("centerCenter")}
   })
-  local subMods = ui.Label({
-    text = tostring(subModCount), translate = false, textColor = textColor, layoutRules = {floating = Layout.floatAt("centerCenter")}
+  local subMods = createLabelForStatus(status, {
+    text = tostring(subModCount), translate = false, layoutRules = {floating = Layout.floatAt("centerCenter")}
   })
   grid:createElementAt(MUSIC_X, y, EXTRA_WIDTH, 1, "music", music)
   grid:createElementAt(SUB_MODS_X, y, EXTRA_WIDTH, 1, "subMods", subMods)

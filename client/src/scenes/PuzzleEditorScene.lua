@@ -229,14 +229,14 @@ function PuzzleEditorScene:createEditorControls()
   local controls = {}
 
   local titleRow = ui.UiElement({layoutRules = {sizing = {horizontal = Layout.GROW}, childAlignment = Layout.CENTER_HORIZONTALLY}})
-  titleRow:addChild(ui.Label({
+  titleRow:addChild(ui.Label.createBody({
     text = "Panel Editor",
     fontSize = 16,
     translate = false
   }))
   controls[#controls + 1] = titleRow
 
-  controls[#controls + 1] = ui.Label({
+  controls[#controls + 1] = ui.Label.createBody({
     text = "Panel Type:",
     fontSize = 12,
     translate = false
@@ -246,24 +246,24 @@ function PuzzleEditorScene:createEditorControls()
   controls[#controls + 1] = self.palettePanel
 
   controls[#controls + 1] = ui.TextButton({
-    label = ui.Label({text = "pz_editor_clear_solution"}),
+    label = ui.Label.createBody({text = "pz_editor_clear_solution"}),
     layoutRules = {sizing = Layout.fixedSize(100, 25)},
     onClick = function() self:clearSolution() end
   })
 
   controls[#controls + 1] = ui.TextButton({
-    label = ui.Label({text = "pz_editor_save_puzzle"}),
+    label = ui.Label.createBody({text = "pz_editor_save_puzzle"}),
     layoutRules = {sizing = Layout.fixedSize(100, 25)},
     onClick = function() self:savePuzzle() end
   })
 
   controls[#controls + 1] = ui.TextButton({
-    label = ui.Label({text = "pz_editor_exit"}),
+    label = ui.Label.createBody({text = "pz_editor_exit"}),
     layoutRules = {sizing = Layout.fixedSize(100, 25)},
     onClick = function() self:exitEditor() end
   })
 
-  self.statusLabel = ui.Label({
+  self.statusLabel = ui.Label.createBody({
     text = "Saved",
     fontSize = 10,
     translate = false
@@ -281,7 +281,7 @@ function PuzzleEditorScene:createPanelButtonSmall(color, size)
   if color == 0 then
     -- Empty panel - use a text button
     return ui.TextButton({
-      label = ui.Label({
+      label = ui.Label.createBody({
         text = "Empty",
         fontSize = size > 50 and 12 or 8,
         translate = false

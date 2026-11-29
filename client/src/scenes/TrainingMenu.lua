@@ -68,7 +68,7 @@ function TrainingMenu:load(sceneParams)
   
   local garbagePatternLabels = {}
   for _, garbagepatternName in ipairs(garbagePatternNames) do
-    table.insert(garbagePatternLabels, ui.Label({
+    table.insert(garbagePatternLabels, ui.Label.createBody({
         text = garbagepatternName,
         translate = tableUtils.contains(translatableGarbagePatternNames, garbagepatternName),
         layoutRules = {sizing = Layout.fixedSize(70, 25)}}))

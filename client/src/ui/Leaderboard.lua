@@ -6,7 +6,7 @@ local util = require("common.lib.util")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 
 local Leaderboard = class(function(self, options)
-  self.label = Label({
+  self.label = Label.createBody({
     text = "",
     translate = false
   })

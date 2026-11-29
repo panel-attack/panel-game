@@ -3,9 +3,9 @@ local UIElement = require(PATH .. ".UIElement")
 local Layout = require(PATH .. ".Layout")
 local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
+local Theme = require("client.src.mods.Theme")
 
 local NO_SIZING = {}
-local WHITE = {1, 1, 1, 1}
 
 -- Returns the width of the text's widest word in the font, the narrowest the text wraps to
 ---@param font love.Font
@@ -19,7 +19,8 @@ local function widestWord(font, text)
   return widest
 end
 
----@class LabelOptions : UiElementOptions
+-- A label's options but the theme's color it is written in, which Label.createBody and Label.createDimmed choose
+---@class LabelTextOptions : UiElementOptions
 ---@field text string The raw text or localization key
 ---@field translate boolean? Whether the game looks for a localization for text or not
 ---@field replacements string[]? Additional strings to perform string format on a localized key with parts marked for replacement
@@ -32,7 +33,9 @@ end
 ---@field paddingRight number? Right padding in pixels
 ---@field paddingBottom number? Bottom padding in pixels
 ---@field paddingLeft number? Left padding in pixels
----@field textColor table? List of red, green, blue, and alpha color for text, white if not given
+
+---@class LabelOptions : LabelTextOptions
+---@field textColorName ThemeTextColorName the theme's color the text is written in, one of Theme.TEXT_COLOR_NAMES
 
 -- Text, sized by the layout to fit it unless its sizing is fixed. Text that wraps is laid out again at the width the
 -- layout gives it, which is at most its wrap width.
@@ -47,7 +50,7 @@ end
 ---@field textAlign ("left" | "center" | "right") how wrapped lines are aligned within the label
 ---@field fillColors table? List of red, green, blue, and alpha color for fill, no fill if nil
 ---@field strokeColors table? List of red, green, blue, and alpha color for stroke, no stroke if nil
----@field textColor table? List of red, green, blue, and alpha color for text
+---@field textColor number[] the theme's color of the text, its red, green and blue from 0 to 1, see Theme.getTextColor
 ---@field drawable love.TextBatch Cached love.TextBatch for redrawing
 ---@field contentWidth number the width of the text on one line, or wrapped at its width cap, with the padding
 ---@field smallestWidth number the narrowest the text wraps to, with the padding
@@ -60,6 +63,9 @@ end
 ---@overload fun(options: LabelOptions): Label
 local Label = class(
   function(self, options)
+    if not options.textColorName then
+      error("A label needs a textColorName, one of Theme.TEXT_COLOR_NAMES, or to be made by Label.createBody or Label.createDimmed")
+    end
     self.textAlign = options.textAlign or "left"
     self.wraps = options.wrapWidth ~= nil
     self.fontSize = options.fontSize or GraphicsUtil.fontSize
@@ -69,7 +75,7 @@ local Label = class(
     self.paddingRight = options.paddingRight or padding
     self.paddingBottom = options.paddingBottom or padding
     self.paddingLeft = options.paddingLeft or padding
-    self.textColor = options.textColor
+    self.textColor = Theme.getTextColor(options.textColorName)
     if options.wrapWidth then
       self:limitWidth(options.wrapWidth)
     end
@@ -79,6 +85,24 @@ local Label = class(
   UIElement
 )
 Label.TYPE = "Label"
+
+-- Returns a label of running text, written in the theme's normal text color
+---@param options LabelTextOptions
+---@return Label
+function Label.createBody(options)
+  ---@cast options LabelOptions
+  options.textColorName = Theme.TEXT_COLOR_NAMES.NORMAL
+  return Label(options)
+end
+
+-- Returns a label of running text set back from the rest, written in the theme's dimmed text color
+---@param options LabelTextOptions
+---@return Label
+function Label.createDimmed(options)
+  ---@cast options LabelOptions
+  options.textColorName = Theme.TEXT_COLOR_NAMES.DIMMED
+  return Label(options)
+end
 
 function Label:getEffectiveDimensions()
   return self.drawable:getDimensions()
@@ -165,8 +189,10 @@ function Label:setStrokeColors(red, green, blue, alpha)
   self:refreshFormatting()
 end
 
-function Label:setTextColor(red, green, blue, alpha)
-  self.textColor = {red, green, blue, alpha}
+-- Writes the text in the theme's color of the name from now on
+---@param textColorName ThemeTextColorName one of Theme.TEXT_COLOR_NAMES
+function Label:setTextColorName(textColorName)
+  self.textColor = Theme.getTextColor(textColorName)
 end
 
 -- Lays the text out at the label's current width and measures it, marking the layout dirty if its measure changed
@@ -304,8 +330,8 @@ function Label:drawSelf()
 
   local textX = self.paddingLeft
   local textY = self.paddingTop
-  local textColor = self.textColor or WHITE
-  GraphicsUtil.setColor(textColor[1], textColor[2], textColor[3], textColor[4])
+  local textColor = self.textColor
+  GraphicsUtil.setColor(textColor[1], textColor[2], textColor[3])
   GraphicsUtil.draw(self.drawable, math.round(textX), math.round(textY))
   GraphicsUtil.setColor(1, 1, 1, 1)
 end

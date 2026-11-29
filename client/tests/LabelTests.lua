@@ -1,4 +1,5 @@
 local Label = require("client.src.ui.Label")
+local Theme = require("client.src.mods.Theme")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local logger = require("common.lib.logger")
 
@@ -15,7 +16,13 @@ local function keepingTheLanguage(test)
 end
 
 local function testALabelWithAFontNameIsWrittenInThatFontOfTheTheme()
-  local label = Label({text = "Hi", translate = false, fontName = "strong", fontSize = 18})
+  local label = Label({
+    text = "Hi",
+    translate = false,
+    fontName = "strong",
+    fontSize = 18,
+    textColorName = Theme.TEXT_COLOR_NAMES.NORMAL
+  })
 
   assert(label.drawable:getFont() == GAME.theme:getFont("strong", 18), "the label should be written in the theme's strong font")
   assert(label.contentHeight == GAME.theme:getFont("strong", 18):getHeight(), "the label should be as high as a line of the font")
@@ -23,7 +30,7 @@ local function testALabelWithAFontNameIsWrittenInThatFontOfTheTheme()
 end
 
 local function testALabelWithoutAFontNameIsWrittenInTheGlobalFont()
-  local label = Label({text = "Hi", translate = false, fontSize = 18})
+  local label = Label.createBody({text = "Hi", translate = false, fontSize = 18})
 
   assert(label.drawable:getFont() == GraphicsUtil.getGlobalFontWithSize(18), "the label should be written in the global font")
   logger.trace("passed test testALabelWithoutAFontNameIsWrittenInTheGlobalFont")
@@ -34,8 +41,19 @@ end
 local function testALabelWithAFontNameFollowsTheLanguagesFont()
   keepingTheLanguage(function()
     GAME:setLanguage("EN")
-    local translated = Label({text = "LANG", fontName = "body", fontSize = 16})
-    local untranslated = Label({text = "Hi", translate = false, fontName = "body", fontSize = 16})
+    local translated = Label({
+      text = "LANG",
+      fontName = "body",
+      fontSize = 16,
+      textColorName = Theme.TEXT_COLOR_NAMES.NORMAL
+    })
+    local untranslated = Label({
+      text = "Hi",
+      translate = false,
+      fontName = "body",
+      fontSize = 16,
+      textColorName = Theme.TEXT_COLOR_NAMES.NORMAL
+    })
     local englishFont = GAME.theme:getFont("body", 16)
 
     GAME:setLanguage("JP")
@@ -64,34 +82,102 @@ local function drawnOnGray(label)
   return GraphicsUtil.readbackTexture(canvas)
 end
 
--- Returns the least and the most red any of the pixels has
+-- Returns the least and the most any of the pixels has of the channel
 ---@param pixels love.ImageData
----@return number leastRed
----@return number mostRed
-local function redRange(pixels)
-  local leastRed, mostRed = 1, 0
+---@param channel integer 1 for red, 2 for green, 3 for blue
+---@return number least
+---@return number most
+local function channelRange(pixels, channel)
+  local least, most = 1, 0
   for y = 0, pixels:getHeight() - 1 do
     for x = 0, pixels:getWidth() - 1 do
-      local red = pixels:getPixel(x, y)
-      leastRed, mostRed = math.min(leastRed, red), math.max(mostRed, red)
+      local value = select(channel, pixels:getPixel(x, y))
+      least, most = math.min(least, value), math.max(most, value)
     end
   end
-  return leastRed, mostRed
+  return least, most
 end
 
--- White text drawn once only brightens a gray background; a black shadow under it would darken pixels beside the text
-local function testALabelsTextIsDrawnWithoutAShadow()
-  local leastRed, mostRed = redRange(drawnOnGray(Label({text = "Hi", translate = false, fontSize = 18})))
+-- Asserts the pixels have text written in pure red on the gray background
+---@param pixels love.ImageData
+local function assertTextIsRed(pixels)
+  local _, mostRed = channelRange(pixels, 1)
+  local leastGreen = channelRange(pixels, 2)
+  assert(mostRed > 0.9 and leastGreen < 0.1,
+         "the text should be written in red, the reddest pixel has red " .. mostRed .. " and the least green is " .. leastGreen)
+end
 
-  assert(mostRed > 0.9, "the text should be written in white, the brightest pixel has red " .. mostRed)
-  assert(leastRed > BACKGROUND_GRAY - 0.01, "no pixel should be darker than the background, the darkest has red " .. leastRed)
-  logger.trace("passed test testALabelsTextIsDrawnWithoutAShadow")
+-- Draws the label onto a mid gray canvas while the current text colors are a theme's whose dimmed text is pure red, then
+-- makes the current theme's colors current again
+---@param label Label
+---@return love.ImageData
+local function drawnOnGrayWithDimmedRed(label)
+  local redTheme = Theme("themes/LabelTestTheme", "LabelTestTheme")
+  redTheme.textColors = {[Theme.TEXT_COLOR_NAMES.DIMMED] = {1, 0, 0}}
+  redTheme:applyTextColors()
+  local pixels = drawnOnGray(label)
+  GAME.theme:applyTextColors()
+  return pixels
+end
+
+-- Red text drawn once only reddens a gray background; a black shadow under it would leave pixels beside the text with
+-- less red than the background
+local function testALabelsTextIsDrawnOnceInItsTextColor()
+  local pixels = drawnOnGrayWithDimmedRed(Label.createDimmed({text = "Hi", translate = false, fontSize = 18}))
+
+  assertTextIsRed(pixels)
+  local leastRed = channelRange(pixels, 1)
+  assert(leastRed > BACKGROUND_GRAY - 0.01, "no pixel should have less red than the background, the least is " .. leastRed)
+  logger.trace("passed test testALabelsTextIsDrawnOnceInItsTextColor")
+end
+
+local function testALabelWithoutATextColorNameErrors()
+  ---@type table a label's options without the textColorName they need
+  local options = {text = "Hi", translate = false}
+
+  local ok, err = pcall(Label, options)
+
+  assert(not ok and tostring(err):find("textColorName", 1, true),
+         "a label without a textColorName should be refused, got: " .. tostring(err))
+  logger.trace("passed test testALabelWithoutATextColorNameErrors")
+end
+
+local function testABodyLabelIsInTheNormalTextColorAndADimmedOneInTheDimmedColor()
+  local body = Label.createBody({text = "Hi", translate = false})
+  local dimmed = Label.createDimmed({text = "Hi", translate = false})
+
+  assert(body.textColor == Theme.getTextColor(Theme.TEXT_COLOR_NAMES.NORMAL), "a body label should be in the normal text color")
+  assert(dimmed.textColor == Theme.getTextColor(Theme.TEXT_COLOR_NAMES.DIMMED), "a dimmed label should be in the dimmed text color")
+  logger.trace("passed test testABodyLabelIsInTheNormalTextColorAndADimmedOneInTheDimmedColor")
+end
+
+local function testSettingALabelsTextColorNameWritesItInThatColor()
+  local label = Label.createBody({text = "Hi", translate = false})
+
+  label:setTextColorName(Theme.TEXT_COLOR_NAMES.HIGHLIGHTED)
+
+  assert(label.textColor == Theme.getTextColor(Theme.TEXT_COLOR_NAMES.HIGHLIGHTED), "the label should be in the highlighted color")
+  logger.trace("passed test testSettingALabelsTextColorNameWritesItInThatColor")
+end
+
+-- A label holds the theme's table of its text color, so it is drawn in the color of the theme that becomes current
+local function testALabelIsDrawnInTheTextColorOfTheThemeThatBecomesCurrent()
+  local label = Label.createDimmed({text = "Hi", translate = false, fontSize = 18})
+
+  local pixels = drawnOnGrayWithDimmedRed(label)
+
+  assertTextIsRed(pixels)
+  logger.trace("passed test testALabelIsDrawnInTheTextColorOfTheThemeThatBecomesCurrent")
 end
 
 testALabelWithAFontNameIsWrittenInThatFontOfTheTheme()
 testALabelWithoutAFontNameIsWrittenInTheGlobalFont()
 testALabelWithAFontNameFollowsTheLanguagesFont()
+testALabelWithoutATextColorNameErrors()
+testABodyLabelIsInTheNormalTextColorAndADimmedOneInTheDimmedColor()
+testSettingALabelsTextColorNameWritesItInThatColor()
 -- a label needs a window to draw on
 if love.graphics.isActive() then
-  testALabelsTextIsDrawnWithoutAShadow()
+  testALabelsTextIsDrawnOnceInItsTextColor()
+  testALabelIsDrawnInTheTextColorOfTheThemeThatBecomesCurrent()
 end

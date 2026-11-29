@@ -185,7 +185,7 @@ function Localization:getLanguageLabelsWithFonts()
     GAME:setLanguage(languageCode)
     local languageName = self.data[languageCode]["LANG"]
     languageData[#languageData + 1] = {code = languageCode, name = languageName}
-    languageLabels[#languageLabels + 1] = ui.Label({text = languageName, translate = false})
+    languageLabels[#languageLabels + 1] = ui.Label.createBody({text = languageName, translate = false})
   end
 
   GAME:setLanguage(originalLanguageCode)

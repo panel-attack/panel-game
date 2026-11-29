@@ -44,11 +44,10 @@ local Notification = class(
     self:setLayoutRule("sizing", {horizontal = Layout.fit(MIN_WIDTH)})
     self:setLayoutRule("padding", {left = PADDING_X, right = PADDING_X, top = PADDING_Y, bottom = PADDING_Y})
     self:setLayoutRule("childAlignment", Layout.CENTER)
-    self.label = Label({
+    self.label = Label.createBody({
       text = options.text,
       translate = options.translate,
       replacements = options.replacements,
-      textColor = {1, 1, 1, 1}
     })
     self:addChild(self.label)
   end,

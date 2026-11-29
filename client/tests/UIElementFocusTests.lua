@@ -297,7 +297,7 @@ end
 local function testAScrollTextKeepsItsDirectionsAndIgnoresASelect()
   local source = createPlayerSource("p1")
   local root = createRecordingElement()
-  local text = ScrollText({label = Label({text = "t", translate = false})})
+  local text = ScrollText({label = Label.createBody({text = "t", translate = false})})
   root:focusChild(text, source)
 
   dispatch(root, source, UIKeyPress.DOWN)
@@ -408,7 +408,7 @@ local FRAME_IMAGES = {{getDimensions = function() return 8, 8 end}}
 
 local function createClickCountingButton()
   local button
-  button = TextButton({label = Label({text = "b", translate = false}), onClick = function()
+  button = TextButton({label = Label.createBody({text = "b", translate = false}), onClick = function()
     button.clicks = (button.clicks or 0) + 1
   end})
   return button

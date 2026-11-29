@@ -113,7 +113,8 @@ local function testScrollMenuScrollsToTheSelectedChild()
   local menu = ui.ScrollMenu({childGap = 0, padding = 0, layoutRules = {sizing = Layout.fixedSize(100, 50)}})
   local children = {}
   for i = 1, 4 do
-    children[i] = ui.TextButton({label = ui.Label({text = "x", translate = false}), layoutRules = {sizing = Layout.fixedSize(80, 20)}})
+    local label = ui.Label.createBody({text = "x", translate = false})
+    children[i] = ui.TextButton({label = label, layoutRules = {sizing = Layout.fixedSize(80, 20)}})
     menu:addChild(children[i])
   end
   menu:layOut()
@@ -130,7 +131,8 @@ local function testATouchOnAScrollMenuChildPartlyInViewSelectsItWithoutScrolling
     layoutRules = {sizing = Layout.fixedSize(100, 50), floating = Layout.floatAt("leftTop", 500, 500)}
   })
   for _ = 1, 4 do
-    menu:addChild(ui.TextButton({label = ui.Label({text = "x", translate = false}), layoutRules = {sizing = Layout.fixedSize(80, 20)}}))
+    local label = ui.Label.createBody({text = "x", translate = false})
+    menu:addChild(ui.TextButton({label = label, layoutRules = {sizing = Layout.fixedSize(80, 20)}}))
   end
   GAME.uiRoot:addChild(menu)
   GAME.uiRoot:layOut()

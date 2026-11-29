@@ -22,7 +22,7 @@ function SliderMenuItem.create(options)
 
   local menuItem = SliderMenuItem(options)
 
-  local label = Label({
+  local label = Label.createBody({
     text = options.labelText
   })
 

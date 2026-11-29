@@ -546,6 +546,33 @@ A font you leave out is the default theme's.
 Keep the files in a subfolder such as `fonts`: a font file directly in the theme folder becomes the font above.  
 A language with its own script, such as Japanese or Thai, is written in that language's font instead, and letters a font lacks are taken from the other fonts.
 
+### Text colors
+
+A theme gives the colors text is written in, each named by the role of the text:
+
+- `normal`: ordinary text
+- `dimmed`: text that matters less than the text around it, such as the heading over a value or the name of a mod that is off
+- `highlighted`: a message that should catch the eye, such as the one for a new controller
+- `accent`: the heading of a puzzle's goals
+- `objective`: a puzzle goal that isn't met yet
+- `complete`: a puzzle goal that is met
+
+Give them in config.json with `textColors`, each as its red, green and blue from 0 to 1:
+
+```json
+"textColors": {
+  "normal": [1, 1, 1],
+  "dimmed": [0.7, 0.7, 0.8],
+  "highlighted": [1, 1, 0.3],
+  "accent": [1, 0.8, 0.2],
+  "objective": [0.9, 0.7, 0.1],
+  "complete": [0.4, 0.9, 0.4]
+}
+```
+
+A color you leave out is the default theme's.  
+Only text in menus and boxes is written in these colors so far: numbers drawn from sprite fonts and a few screens that draw their text directly are not.
+
 ### Character selection filters
 
 Older versions read a characters.txt and a stages.txt from the theme to choose which characters and stages show up in selection.  

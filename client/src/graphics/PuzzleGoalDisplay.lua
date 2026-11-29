@@ -5,6 +5,7 @@ local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local MatchRules = require("common.data.MatchRules")
 local Puzzle = require("common.engine.Puzzle")
+local Theme = require("client.src.mods.Theme")
 
 local BACKGROUND_PADDING = 8
 local BACKGROUND_PADDING_VERTICAL = 4
@@ -41,8 +42,6 @@ local COLORS = {
   background = {0.05, 0.05, 0.1, 0.75},
   backgroundHighlight = {0.12, 0.12, 0.2, 0.85},
   border = {1.0, 0.8, 0.1, 0.4},
-  heading = {1.0, 0.8, 0.2, 1.0},
-  objective = {0.9, 0.7, 0.1, 1.0},
   complete = {0.4, 0.9, 0.4, 1.0},
   white = {1, 1, 1, 1}
 }
@@ -163,7 +162,8 @@ function PuzzleGoalDisplay:addRow(goalKind, key, size)
     text = "",
     fontSize = 16,
     translate = true,
-    wrapWidth = WRAP_WIDTH
+    wrapWidth = WRAP_WIDTH,
+    textColorName = Theme.TEXT_COLOR_NAMES.OBJECTIVE
   })
   self.rowColumn:addChild(label)
   self.rowColumn:setLayoutRule("padding", ROW_COLUMN_PADDING)
@@ -191,10 +191,10 @@ function PuzzleGoalDisplay:createLabels()
     text = "",
     fontSize = 40,
     translate = true,
-    layoutRules = {sizing = {vertical = Layout.fixed(HEADING_HEIGHT)}}
+    layoutRules = {sizing = {vertical = Layout.fixed(HEADING_HEIGHT)}},
+    textColorName = Theme.TEXT_COLOR_NAMES.ACCENT
   })
   self.headingLabel:setText(self:getHeadingKey(), {}, true)
-  self.headingLabel:setTextColor(COLORS.heading[1], COLORS.heading[2], COLORS.heading[3], COLORS.heading[4])
   local cardsInWidestLine = math.min(#self.cards, CARDS_PER_LINE)
   local cardStripWidth = math.max(0, cardsInWidestLine * CARD_SIZE + (cardsInWidestLine - 1) * CARD_SPACING)
   self.cardStrip = UIElement({layoutRules = {sizing = Layout.fixedSize(cardStripWidth, self:cardStripHeight())}})
@@ -304,8 +304,8 @@ function PuzzleGoalDisplay:refreshProgress(playEffects)
       row.lastReplacement = replacement
       -- the label keeps the table it is given and skips a table it already has, so a changed row gets its own copy
       row.label:setText(row.key, {unpack(replacements)}, true)
-      local color = complete and COLORS.complete or COLORS.objective
-      row.label:setTextColor(color[1], color[2], color[3], color[4])
+      local colorName = complete and Theme.TEXT_COLOR_NAMES.COMPLETE or Theme.TEXT_COLOR_NAMES.OBJECTIVE
+      row.label:setTextColorName(colorName)
     end
   end
 end

@@ -34,7 +34,7 @@ function(self, sceneParams)
   self.music = "main"
 
   self.leaderboard = ui.Leaderboard({isVisible = false, layoutRules = {floating = Layout.floatAt("centerCenter", 200)}})
-  self.lobbyMessage = ui.Label({text = "lb_select_player"})
+  self.lobbyMessage = ui.Label.createBody({text = "lb_select_player"})
   self.backgroundImg = themes[config.theme].images.bg_main
   self.lobbyMenu = nil
   self.lobbyMenuXoffsetMap = {
@@ -79,21 +79,21 @@ function Lobby:initLobbyMenu()
   self.lobbyMenuWidth = 140
   local buttonRules = {sizing = {horizontal = Layout.fixed(self.lobbyMenuWidth)}}
   self.onePlayerEndlessButton = ui.TextButton({
-    label = ui.Label({text = "mm_1_endless"}),
+    label = ui.Label.createBody({text = "mm_1_endless"}),
     layoutRules = buttonRules,
     onClick = function()
       GAME.netClient:requestRoom(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_ENDLESS))
     end
   })
   self.onePlayerTimeAttackButton = ui.TextButton({
-    label = ui.Label({text = "mm_1_time"}),
+    label = ui.Label.createBody({text = "mm_1_time"}),
     layoutRules = buttonRules,
     onClick = function()
       GAME.netClient:requestRoom(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_TIME_ATTACK))
     end
   })
   self.onePlayerVsButton = ui.TextButton({
-    label = ui.Label({text = "mm_1_vs"}),
+    label = ui.Label.createBody({text = "mm_1_vs"}),
     layoutRules = buttonRules,
     onClick = function()
       if GAME.localPlayer.settings.style ~= GameModes.Styles.MODERN then
@@ -103,7 +103,7 @@ function Lobby:initLobbyMenu()
       GAME.netClient:requestRoom(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_VS_SELF))
     end
   })
-  self.leaderboardToggleLabel = ui.Label({text = "lb_show_board"})
+  self.leaderboardToggleLabel = ui.Label.createBody({text = "lb_show_board"})
   self.showLeaderboardButton = ui.TextButton({
     label = self.leaderboardToggleLabel,
     layoutRules = buttonRules,
@@ -112,7 +112,7 @@ function Lobby:initLobbyMenu()
     end
   })
   self.backButton = ui.TextButton({
-    label = ui.Label({text = "lb_back"}),
+    label = ui.Label.createBody({text = "lb_back"}),
     layoutRules = buttonRules,
     onClick = exitMenu
   })
@@ -122,15 +122,15 @@ function Lobby:initLobbyMenu()
     isVisible = false
   })
 
-  self.roomInfo = ui.Label({
+  self.roomInfo = ui.Label.createBody({
     text = "",
     translate = false,
   })
 
-  self.roomTimer = ui.Label({
+  self.roomTimer = ui.Label.createBody({
     text = "00:00",
     translate = false,
-    layoutRules = {floating = Layout.floatAt("leftTop", 0, GAME.theme.font.size * 4)}
+    layoutRules = {floating = Layout.floatAt("leftTop", 0, GAME.theme.font.size * 4)},
   })
 
   self.roomPanel:addChild(self.roomInfo)
@@ -266,7 +266,7 @@ function Lobby:createPlayerButtons(personalizedLobbyData)
       end
 
       local button = ui.TextButton({
-        label = ui.Label({text = playerName, translate = false}),
+        label = ui.Label.createBody({text = playerName, translate = false}),
         layoutRules = {id = playerButtonId(publicId), sizing = {horizontal = Layout.fixed(self.lobbyMenuWidth)}},
         onClick =
           function(button)
@@ -320,7 +320,7 @@ function Lobby:createRoomButtons(personalizedLobbyData)
     end
 
     local button = ui.IconTextButton({
-      label = ui.Label({text = roomName, translate = false, wrapWidth = LOBBY_MENU_WIDTH - 19}),
+      label = ui.Label.createBody({text = roomName, translate = false, wrapWidth = LOBBY_MENU_WIDTH - 19}),
       iconSize = 16,
       icon = icon,
       layoutRules = {sizing = {horizontal = Layout.fixed(self.lobbyMenuWidth)}},
@@ -371,7 +371,7 @@ function Lobby:openPlayerSubMenu(playerId, button)
     gameModeId = GameModes.IDs.TWO_PLAYER_VS,
     iconSize = 16,
     playerId = playerId,
-    label = ui.Label({text = "vs"}),
+    label = ui.Label.createBody({text = "vs"}),
     acceptImage = GAME.theme:getFightImage(),
     proposeImage = GAME.theme:getCheckboxImage(false),
     withdrawImage = GAME.theme:getCheckboxImage(true),
@@ -384,7 +384,7 @@ function Lobby:openPlayerSubMenu(playerId, button)
     gameModeId = GameModes.IDs.TWO_PLAYER_TIME_ATTACK,
     iconSize = 16,
     playerId = playerId,
-    label = ui.Label({text = "gm_time_attack"}),
+    label = ui.Label.createBody({text = "gm_time_attack"}),
     acceptImage = GAME.theme:getFightImage(),
     proposeImage = GAME.theme:getCheckboxImage(false),
     withdrawImage = GAME.theme:getCheckboxImage(true),
@@ -411,7 +411,7 @@ function Lobby:openPlayerSubMenu(playerId, button)
   end
 
   local backButton = ui.TextButton({
-    label = ui.Label({text = "back"}),
+    label = ui.Label.createBody({text = "back"}),
     layoutRules = SUB_MENU_BUTTON_RULES,
     onClick = function()
       self:playCancelSfx()
@@ -606,7 +606,7 @@ end
 ------------------------------
 -- scene core functionality --
 ------------------------------
-local loginStateLabel = ui.Label({text = loc("lb_login"), translate = false})
+local loginStateLabel = ui.Label.createBody({text = loc("lb_login"), translate = false})
 local NO_INPUT_SOURCES = {}
 
 -- Nothing navigates the lobby until the login is through

@@ -12,7 +12,7 @@ function(transition, startTime, duration, message, translate)
     translate = true
   end
   transition.message = message
-  transition.label = Label({text = message, translate = translate})
+  transition.label = Label.createBody({text = message, translate = translate})
   transition.uiRoot:setLayoutRule("childAlignment", Layout.CENTER)
   transition.uiRoot:addChild(transition.label)
   -- a select or a back skips the rest of the message

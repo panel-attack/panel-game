@@ -182,7 +182,7 @@ function CharacterSelect:createPlayerIcon(player)
   })
   playerIcon:addChild(playerNumberIcon)
 
-  local playerName = ui.Label({
+  local playerName = ui.Label.createBody({
     text = player.name,
     translate = false,
     layoutRules = {floating = Layout.floatAt("centerTop")}
@@ -218,7 +218,7 @@ end
 function CharacterSelect:createReadyButton()
   local readyButton = ui.TextButton({
     layoutRules = {sizing = FILLS},
-    label = ui.Label({text = "ready"}),
+    label = ui.Label.createBody({text = "ready"}),
     backgroundColor = {1, 1, 1, 0},
     outlineColor = {1, 1, 1, 1}
   })
@@ -242,7 +242,7 @@ end
 function CharacterSelect:createLeaveButton()
   local leaveButton = ui.TextButton({
     layoutRules = {sizing = FILLS},
-    label = ui.Label({text = "leave"}),
+    label = ui.Label.createBody({text = "leave"}),
     backgroundColor = {1, 1, 1, 0},
     outlineColor = {1, 1, 1, 1},
     onClick = function()
@@ -374,7 +374,7 @@ function CharacterSelect:getCharacterButtons()
     characterButton.characterId = character.id
     characterButton.image = ui.ImageContainer({image = character.images.icon, layoutRules = {sizing = FILLS}})
     characterButton:addChild(characterButton.image)
-    characterButton.label = ui.Label({
+    characterButton.label = ui.Label.createBody({
       text = character.display_name,
       translate = character.id == consts.RANDOM_CHARACTER_SPECIAL_VALUE,
       layoutRules = {floating = Layout.floatAt("centerTop")},
@@ -573,7 +573,7 @@ function CharacterSelect:createCharacterGrid(characterButtons, grid, width, heig
 end
 
 function CharacterSelect:createPageIndicator(pagedUniGrid)
-  local pageCounterLabel = ui.Label({
+  local pageCounterLabel = ui.Label.createBody({
     text = loc("page") .. " " .. pagedUniGrid.currentPage .. "/" .. #pagedUniGrid.pages,
     translate = false
   })
@@ -855,7 +855,7 @@ end
 function CharacterSelect:createPlayerInfo(player)
   local stackPanel = ui.StackPanel({alignment = "top", layoutRules = {sizing = {horizontal = Layout.GROW}, padding = {left = 4}}})
 
-  stackPanel.leagueLabel = ui.Label({
+  stackPanel.leagueLabel = ui.Label.createBody({
     text = loc("ss_rating") .. " " .. ((player.league) or "none"),
     translate = false
   })
@@ -863,7 +863,7 @@ function CharacterSelect:createPlayerInfo(player)
     self:setText(loc("ss_rating") .. " " .. (league or "none"))
   end
 
-  stackPanel.ratingLabel = ui.Label({
+  stackPanel.ratingLabel = ui.Label.createBody({
     text = player.rating or "",
     translate = false
   })
@@ -877,7 +877,7 @@ function CharacterSelect:createPlayerInfo(player)
     end
   end
 
-  stackPanel.winsLabel = ui.Label({
+  stackPanel.winsLabel = ui.Label.createBody({
     text = loc("ss_wins") .. " " .. player:getWinCountForDisplay(),
     translate = false
   })
@@ -885,11 +885,11 @@ function CharacterSelect:createPlayerInfo(player)
     self:setText(loc("ss_wins") .. " " .. winCount, nil, false)
   end
 
-  stackPanel.winrateLabel = ui.Label({
+  stackPanel.winrateLabel = ui.Label.createBody({
     text = "ss_winrate"
   })
 
-  stackPanel.winrateValueLabel = ui.Label({
+  stackPanel.winrateValueLabel = ui.Label.createBody({
     text = "  " .. loc("ss_current_rating") .. " " .. tostring(player.winrate) .. "%",
     translate = false
   })
@@ -897,7 +897,7 @@ function CharacterSelect:createPlayerInfo(player)
     self:setText("  " .. loc("ss_current_rating") .. tostring(winrate) .. "%", nil, false)
   end
 
-  stackPanel.winrateExpectedLabel = ui.Label({
+  stackPanel.winrateExpectedLabel = ui.Label.createBody({
     text = ""
   })
   if self.battleRoom.ranked then
@@ -931,7 +931,7 @@ function CharacterSelect:createRankedStatusPanel()
       floating = Layout.floatAt("centerTop", 0, 40)
     }
   })
-  rankedStatus.rankedLabel = ui.Label({
+  rankedStatus.rankedLabel = ui.Label.createBody({
     text = ""
   })
   if self.battleRoom.ranked then
@@ -939,7 +939,7 @@ function CharacterSelect:createRankedStatusPanel()
   else
     rankedStatus.rankedLabel:setText("ss_casual")
   end
-  rankedStatus.commentLabel = ui.Label({
+  rankedStatus.commentLabel = ui.Label.createBody({
     text = self.battleRoom.rankedComments or "",
     translate = false
   })
@@ -999,10 +999,10 @@ end
 
 function CharacterSelect:createDifficultyCarousel(player, height, getPresetFunc)
   local passengers = {
-    { id = 1, uiElement = ui.Label({text = "easy", layoutRules = {floating = Layout.floatAt("centerCenter")}})},
-    { id = 2, uiElement = ui.Label({text = "normal", layoutRules = {floating = Layout.floatAt("centerCenter")}})},
-    { id = 3, uiElement = ui.Label({text = "hard", layoutRules = {floating = Layout.floatAt("centerCenter")}})},
-    { id = 4, uiElement = ui.Label({text = "ss_ex_mode", layoutRules = {floating = Layout.floatAt("centerCenter")}})},
+    { id = 1, uiElement = ui.Label.createBody({text = "easy", layoutRules = {floating = Layout.floatAt("centerCenter")}})},
+    { id = 2, uiElement = ui.Label.createBody({text = "normal", layoutRules = {floating = Layout.floatAt("centerCenter")}})},
+    { id = 3, uiElement = ui.Label.createBody({text = "hard", layoutRules = {floating = Layout.floatAt("centerCenter")}})},
+    { id = 4, uiElement = ui.Label.createBody({text = "ss_ex_mode", layoutRules = {floating = Layout.floatAt("centerCenter")}})},
   }
   local difficultyCarousel = ui.Carousel({
     isEnabled = player.isLocal,

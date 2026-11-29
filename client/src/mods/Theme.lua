@@ -43,6 +43,7 @@ local flags = {
 ---@field font table
 ---@field fontFiles table<ThemeFontName, string> the theme's own font files by font name, relative to its folder
 ---@field fontPathsByLanguage table<string, table<ThemeFontName, {fontPath: string, fallbackPaths: string[]}>> see getFontPathWithFallbacks
+---@field textColors table<ThemeTextColorName, number[]> the theme's own text colors by name, each red, green and blue from 0 to 1
 ---@field main_menu_screen_pos number[]
 ---@field main_menu_y_max number
 ---@field main_menu_max_height number
@@ -66,6 +67,7 @@ Theme =
     self.font.size = 12
     self.fontFiles = {}
     self.fontPathsByLanguage = {}
+    self.textColors = {}
 
     self.main_menu_screen_pos = {0, 0} -- the top center position of most menus
     self.main_menu_y_max = 0
@@ -79,7 +81,6 @@ Theme =
       menuSelectedBorderColor = {0.6, 0.6, 1, 0.15},
       activeBackgroundColor = {0.2, 0.3, 0.4, 0.9},
       darkTransparentBackgroundColor = {0, 0, 0, 0.75},
-      highlightTextColor = {1, 1, 0.3, 1},
       inputSlotDefaultBackgroundColor = {0.2, 0.2, 0.2, 0.9},
       inputSlotDefaultBorderColor = {0.4, 0.4, 0.4, 0.9},
       inputSlotSelectedBackgroundColor = {0.2, 0.2, 0.34, 1.0},
@@ -340,6 +341,18 @@ function Theme:load_theme_img(name, useBackup, expectedWidth, expectedHeight)
   return img
 end
 
+-- Returns the names in alphabetical order separated by commas, for naming in an error all the names of a kind themes have
+---@param names table<string, string> such as Theme.TEXT_COLOR_NAMES
+---@return string
+local function joinNamesAlphabetically(names)
+  local sortedNames = {}
+  for _, name in pairs(names) do
+    sortedNames[#sortedNames + 1] = name
+  end
+  table.sort(sortedNames)
+  return table.concat(sortedNames, ", ")
+end
+
 ---@alias ThemeFontName ("heading" | "body" | "strong")
 
 -- The fonts a theme names in its config for text to be written in
@@ -369,9 +382,17 @@ function Theme:validateFonts(configFonts)
   end
 end
 
--- the default theme's font files by font name, read from its config when first needed
----@type table<ThemeFontName, string>?
-local defaultThemeFontFiles
+-- the default theme's config, read when first needed for the fonts and text colors a theme has none of its own of
+---@type table?
+local defaultThemeConfig
+
+---@return table
+local function getDefaultThemeConfig()
+  if not defaultThemeConfig then
+    defaultThemeConfig = fileUtils.readJsonFile(Theme.defaultThemeDirectoryPath .. "/config.json") or {}
+  end
+  return defaultThemeConfig
+end
 
 -- Returns the font file of the font name: the theme's own if it has one, else the default theme's
 ---@param fontName ThemeFontName
@@ -381,11 +402,8 @@ function Theme:getFontPath(fontName)
   if file then
     return self.path .. "/" .. file
   end
-  if not defaultThemeFontFiles then
-    local defaultConfig = fileUtils.readJsonFile(Theme.defaultThemeDirectoryPath .. "/config.json")
-    defaultThemeFontFiles = defaultConfig and defaultConfig.fonts or {}
-  end
-  file = defaultThemeFontFiles[fontName]
+  local defaultThemeFontFiles = getDefaultThemeConfig().fonts
+  file = defaultThemeFontFiles and defaultThemeFontFiles[fontName]
   if not file then
     error("Themes have no font " .. tostring(fontName) .. ", their fonts are: " .. table.concat(Theme.FONT_NAMES, ", "))
   end
@@ -434,6 +452,83 @@ end
 function Theme:getFont(fontName, size)
   local fontPath, fallbackPaths = self:getFontPathWithFallbacks(fontName, Localization:get_language())
   return GraphicsUtil.getFontWithFallbacks(fontPath, fallbackPaths, size)
+end
+
+-- The text colors a theme gives in its config, named by the role of the text written in them
+---@enum ThemeTextColorName
+Theme.TEXT_COLOR_NAMES = {
+  NORMAL = "normal",
+  DIMMED = "dimmed",
+  HIGHLIGHTED = "highlighted",
+  ACCENT = "accent",
+  OBJECTIVE = "objective",
+  COMPLETE = "complete",
+}
+
+-- Errors if the textColors of the theme's config aren't three numbers by the name of a text color themes have
+---@param configTextColors any the textColors of the theme's config
+function Theme:validateTextColors(configTextColors)
+  if configTextColors == nil then
+    return
+  end
+  local configPath = self.path .. "/config.json"
+  if type(configTextColors) ~= "table" then
+    error(configPath .. " needs its textColors as the red, green and blue of each text color by name", 0)
+  end
+  local names = tableUtils.getKeys(configTextColors)
+  table.sort(names)
+  for _, name in ipairs(names) do
+    if not tableUtils.contains(Theme.TEXT_COLOR_NAMES, name) then
+      error(configPath .. " gives a text color " .. tostring(name) .. ", which themes don't have. Their text colors are: "
+              .. joinNamesAlphabetically(Theme.TEXT_COLOR_NAMES), 0)
+    elseif not tableUtils.isNumbers(configTextColors[name], 3) then
+      error(configPath .. " needs three numbers from 0 to 1 for its " .. name .. " text color: its red, green and blue", 0)
+    end
+  end
+end
+
+-- Returns the default theme's text color of the name
+---@param name ThemeTextColorName
+---@return number[]
+local function getDefaultThemeTextColor(name)
+  if not tableUtils.contains(Theme.TEXT_COLOR_NAMES, name) then
+    error("Themes have no text color " .. tostring(name) .. ", their text colors are: " .. joinNamesAlphabetically(Theme.TEXT_COLOR_NAMES))
+  end
+  local defaultThemeTextColors = getDefaultThemeConfig().textColors
+  local color = defaultThemeTextColors and defaultThemeTextColors[name]
+  if not tableUtils.isNumbers(color, 3) then
+    error("The default theme needs three numbers for its " .. name .. " text color")
+  end
+  return color
+end
+
+-- The current theme's text colors by name. A label keeps the table of its color, so the theme that becomes current
+-- writes its colors into these same tables, see applyTextColors, and the labels made before it are drawn in them.
+---@type table<ThemeTextColorName, number[]>
+local currentTextColors = {}
+
+-- Returns the current theme's text color of the name, which is the default theme's until a theme is current. It is the
+-- same table every time, taking the color of each theme that becomes current.
+---@param name ThemeTextColorName one of Theme.TEXT_COLOR_NAMES
+---@return number[] color its red, green and blue from 0 to 1
+function Theme.getTextColor(name)
+  local color = currentTextColors[name]
+  if not color then
+    local defaultColor = getDefaultThemeTextColor(name)
+    color = {defaultColor[1], defaultColor[2], defaultColor[3]}
+    currentTextColors[name] = color
+  end
+  return color
+end
+
+-- Makes the theme's text colors the current ones: its own, and the default theme's for those it has none of. For the
+-- theme that becomes the current theme.
+function Theme:applyTextColors()
+  for _, name in pairs(Theme.TEXT_COLOR_NAMES) do
+    local themeColor = self.textColors[name] or getDefaultThemeTextColor(name)
+    local color = Theme.getTextColor(name)
+    color[1], color[2], color[3] = themeColor[1], themeColor[2], themeColor[3]
+  end
 end
 
 function Theme:loadFont()
@@ -952,6 +1047,7 @@ function Theme:applyJSONData(read_data)
   end
   self.fontFiles = read_data.fonts or {}
   self.fontPathsByLanguage = {}
+  self.textColors = read_data.textColors or {}
   self.version = self:versionForJSONVersion(read_data.version)
 end
 
@@ -1133,7 +1229,7 @@ function Theme:getUIStyleFile(name)
   return self.uiStyleFiles[name]
 end
 
--- Reads the theme's id from its config and validates its fonts and UI style files. Returns whether the theme can be used, and if
+-- Reads the theme's id from its config and validates its fonts, text colors and UI style files. Returns whether the theme can be used, and if
 -- not, why.
 ---@return boolean valid
 ---@return string? reason
@@ -1151,6 +1247,7 @@ function Theme:validate()
   end
   local isValid, whyNot = pcall(function()
     self:validateFonts(configData.fonts)
+    self:validateTextColors(configData.textColors)
     self:validateUIStyleFiles()
   end)
   if not isValid then

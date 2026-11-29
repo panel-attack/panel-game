@@ -26,7 +26,7 @@ function(self, sceneParams)
     text = text .. "\nPress Escape to continue"
   end
 
-  local modWarningLabel = ui.Label({text = text, translate = false})
+  local modWarningLabel = ui.Label.createBody({text = text, translate = false})
   self.scrollContainer:addChild(modWarningLabel)
   self.uiRoot:addChild(self.scrollContainer)
 end,

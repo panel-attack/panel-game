@@ -239,6 +239,13 @@ function Game:writeReleaseStreamDefinition()
   end
 end
 
+-- Makes the theme the one the game is drawn in, and its text colors the current ones
+---@param theme Theme
+function Game:setTheme(theme)
+  self.theme = theme
+  theme:applyTextColors()
+end
+
 function Game:setupRoutine()
   self:setLanguage(Localization:getCurrentLanguageCode())
 
@@ -246,7 +253,7 @@ function Game:setupRoutine()
 
   coroutine.yield(loc("ld_theme"))
   theme_init()
-  self.theme = themes[config.theme]
+  self:setTheme(themes[config.theme])
 
   -- stages and panels before characters since they are part of their loading!
   coroutine.yield(loc("ld_stages"))
@@ -723,7 +730,7 @@ function Game:initializeDebugOverlay()
   end
 
   self.debugButton = TextButton({
-    label = Label({
+    label = Label.createBody({
       text = "Debug",
       translate = false,
     }),

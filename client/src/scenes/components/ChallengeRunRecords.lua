@@ -13,7 +13,7 @@ local CORNER_RADIUS = 6
 ---@param text string the heading's localization key
 ---@return Label
 local function heading(text)
-  return ui.Label({text = text, textColor = {0.7, 0.7, 0.8, 1}})
+  return ui.Label.createDimmed({text = text})
 end
 
 -- Empty space of the given height between the panel's rows
@@ -43,8 +43,8 @@ local ChallengeRunRecords = class(function(self, options)
   self.timeValue = ui.PixelFontLabel({fontMap = theme.fontMaps.time, xScale = theme.time_Scale, yScale = theme.time_Scale})
   self.bestValue = ui.PixelFontLabel({fontMap = theme.fontMaps.numbers[2], xScale = theme.win_Scale, yScale = theme.win_Scale})
   self.bestTimeValue = ui.PixelFontLabel({fontMap = theme.fontMaps.time, xScale = theme.time_Scale, yScale = theme.time_Scale})
-  self.noRunLabel = ui.Label({text = "challenge_no_run"})
-  self.notBeatenLabel = ui.Label({text = "challenge_not_beaten"})
+  self.noRunLabel = ui.Label.createBody({text = "challenge_no_run"})
+  self.notBeatenLabel = ui.Label.createBody({text = "challenge_not_beaten"})
 
   self.headings = {
     [self.stageValue] = heading("challenge_stage"),

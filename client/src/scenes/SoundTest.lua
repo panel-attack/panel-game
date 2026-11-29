@@ -25,7 +25,10 @@ local BUTTON_HEIGHT = 25
 ---@param translate boolean?
 ---@return TextButton
 local function createChoiceButton(text, translate)
-  return ui.TextButton({label = ui.Label({text = text, translate = translate}), onClick = function() end})
+  return ui.TextButton({
+    label = ui.Label.createBody({text = text, translate = translate}),
+    onClick = function() end
+  })
 end
 
 local function playMusic(source, id, musicType)
@@ -58,7 +61,7 @@ local function createSfxMenuInfo(characterId)
   local sfxLabels = {}
   local sfxValues = {}
   for _, sfx in ipairs(soundFiles) do
-    sfxLabels[#sfxLabels + 1] = ui.Label({
+    sfxLabels[#sfxLabels + 1] = ui.Label.createBody({
         text = string.match(sfx, "(.*)[.]"),
         translate = false,
         layoutRules = {sizing = Layout.fixedSize(BUTTON_WIDTH, BUTTON_HEIGHT)},
@@ -72,7 +75,7 @@ function SoundTest:load()
   local characterLabels = {}
   local characterIds = {}
   for _, character in pairs(characters) do
-    characterLabels[#characterLabels + 1] = ui.Label({
+    characterLabels[#characterLabels + 1] = ui.Label.createBody({
         text = character.display_name,
         translate = false,
         layoutRules = {sizing = Layout.fixedSize(BUTTON_WIDTH, BUTTON_HEIGHT)}})
@@ -104,7 +107,7 @@ function SoundTest:load()
   local stageLabels = {}
   local stageIds = {}
   for _, stage in pairs(stages) do
-    stageLabels[#stageLabels + 1] = ui.Label({
+    stageLabels[#stageLabels + 1] = ui.Label.createBody({
         text = stage.display_name,
         translate = false,
         layoutRules = {sizing = Layout.fixedSize(BUTTON_WIDTH, BUTTON_HEIGHT)}})

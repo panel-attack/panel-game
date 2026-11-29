@@ -39,12 +39,12 @@ function WindowSizeTester:load()
   local dWidth, dHeight = love.window.getDesktopDimensions(config.display)
   local width, height, flags = love.window.getMode()
   local x, y, displayIndex = love.window.getPosition()
-  local desktopSizeLabel = ui.Label({text = "Desktop size: " .. dWidth .. "x" .. dHeight, translate = false})
+  local desktopSizeLabel = ui.Label.createBody({text = "Desktop size: " .. dWidth .. "x" .. dHeight, translate = false})
   local maximizedLabel = ui.ValueLabel({valueFunction = function() return "Maximized: " .. tostring(love.window.isMaximized()) end})
   self.uiRoot.fullscreenSelection = ui.ButtonGroup({
     buttons = {
-      ui.TextButton({layoutRules = {sizing = {horizontal = Layout.fixed(60)}}, label = ui.Label({text = "op_off"})}),
-      ui.TextButton({layoutRules = {sizing = {horizontal = Layout.fixed(60)}}, label = ui.Label({text = "op_on"})})
+      ui.TextButton({layoutRules = {sizing = {horizontal = Layout.fixed(60)}}, label = ui.Label.createBody({text = "op_off"})}),
+      ui.TextButton({layoutRules = {sizing = {horizontal = Layout.fixed(60)}}, label = ui.Label.createBody({text = "op_on"})})
     },
     values = {false, true},
     selectedIndex = flags.fullscreen and 2 or 1,
@@ -125,20 +125,20 @@ function WindowSizeTester:load()
 
   grid:createElementAt(1, 1, 20, 1, "desktopDimensions", desktopSizeLabel)
   grid:createElementAt(1, 2, 20, 1, "maximized", maximizedLabel)
-  grid:createElementAt(1, 3, 20, 1, nil, ui.TextButton({label = ui.Label({text = "maximize", translate = false}),
+  grid:createElementAt(1, 3, 20, 1, nil, ui.TextButton({label = ui.Label.createBody({text = "maximize", translate = false}),
   onClick = function() love.window.maximize() end}))
-  grid:createElementAt(1, 4, 2, 1, nil, ui.Label({text = "fullscreen", translate = false}))
+  grid:createElementAt(1, 4, 2, 1, nil, ui.Label.createBody({text = "fullscreen", translate = false}))
   grid:createElementAt(3, 4, 20, 1, "fullscreen", self.uiRoot.fullscreenSelection)
-  grid:createElementAt(1, 5, 2, 1, nil, ui.Label({text = "width", translate = false}))
+  grid:createElementAt(1, 5, 2, 1, nil, ui.Label.createBody({text = "width", translate = false}))
   grid:createElementAt(3, 5, 20, 1, "width", self.uiRoot.widthSlider)
-  grid:createElementAt(1, 6, 2, 1, nil, ui.Label({text = "height", translate = false}))
+  grid:createElementAt(1, 6, 2, 1, nil, ui.Label.createBody({text = "height", translate = false}))
   grid:createElementAt(3, 6, 20, 1, "height", self.uiRoot.heightSlider)
-  grid:createElementAt(1, 7, 2, 1, nil, ui.Label({text = "x", translate = false}))
+  grid:createElementAt(1, 7, 2, 1, nil, ui.Label.createBody({text = "x", translate = false}))
   grid:createElementAt(3, 7, 20, 1, "x", self.uiRoot.xSlider)
-  grid:createElementAt(1, 8, 2, 1, nil, ui.Label({text = "y", translate = false}))
+  grid:createElementAt(1, 8, 2, 1, nil, ui.Label.createBody({text = "y", translate = false}))
   grid:createElementAt(3, 8, 20, 1, "y", self.uiRoot.ySlider)
   grid:createElementAt(1, 9, 20, 1, "back", ui.TextButton({
-    label = ui.Label({text = "back"}),
+    label = ui.Label.createBody({text = "back"}),
     onClick =
     function()
       love.resize = self.originalResize
