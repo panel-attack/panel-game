@@ -7,10 +7,26 @@ local CharacterSelectChallenge = require("client.src.scenes.CharacterSelectChall
 local ChallengeRunRecords = require("client.src.scenes.components.ChallengeRunRecords")
 local InputSource = require("client.src.input.InputSource")
 
--- how far the menu and the records beside it sit from the middle of the screen
-local COLUMN_OFFSET = 150
--- how far above the middle of the screen the discard warning sits, clear of the two answers below it
-local WARNING_OFFSET = -60
+-- lets the records and the discard warning pin to the menu
+local MENU_ID = "challengeMenu"
+-- how far left of the middle of the screen the menu sits, so that it and the records right of it are about centered together
+local MENU_OFFSET = -130
+-- the room between the menu and the records right of it
+local RECORDS_GAP = 40
+-- the room between the discard warning and the answers to it under it
+local WARNING_GAP = 16
+-- pins the records' left to the menu's right
+---@type LayoutFloating
+local RECORDS_FLOATING = {
+  attachTo = "element", parentId = MENU_ID, attachPoints = {element = "leftCenter", parent = "rightCenter"},
+  offset = {x = RECORDS_GAP, y = 0}
+}
+-- pins the discard warning's bottom above the top of the menu, which is as high as the answers to it while it is shown
+---@type LayoutFloating
+local WARNING_FLOATING = {
+  attachTo = "element", parentId = MENU_ID, attachPoints = {element = "centerBottom", parent = "centerTop"},
+  offset = {x = 0, y = -WARNING_GAP}
+}
 
 -- Picks the difficulty of a challenge and whether to continue its unfinished run or start a new one
 ---@class ChallengeModeMenu : Scene
@@ -18,6 +34,7 @@ local WARNING_OFFSET = -60
 ---@field runRecords ChallengeRunRecords
 ---@field discardWarning Label shown above the menu while it asks whether to throw away the unfinished run
 ---@field menu Menu
+---@field menuSizing LayoutSizingAxes the menu's sizing while it doesn't ask about the unfinished run
 local ChallengeModeMenu = class(
   function (self, sceneParams)
     self.backgroundImg = themes[config.theme].images.bg_main
@@ -64,20 +81,21 @@ function ChallengeModeMenu:load(sceneParams)
   )
   self.difficultyMenuItem = ui.StepperMenuItem({title = "difficulty", stepper = self.difficultyStepper})
 
-  self.runRecords = ChallengeRunRecords({alignment = "top", layoutRules = {floating = Layout.floatAt("centerCenter", COLUMN_OFFSET)}})
+  self.menu = ui.Menu.createCenteredMenu({self.difficultyMenuItem}, nil, {
+    equalItemWidths = true,
+    layoutRules = {id = MENU_ID, floating = Layout.floatAt("centerCenter", MENU_OFFSET)}
+  })
+  self.menuSizing = self.menu.layoutRules.sizing
+  self.uiRoot:addChild(self.menu)
+
+  self.runRecords = ChallengeRunRecords({alignment = "top", layoutRules = {floating = RECORDS_FLOATING}})
   self.uiRoot:addChild(self.runRecords)
 
   self.discardWarning = ui.Label.createBody({
-    text = "challenge_discard_run_warning", layoutRules = {floating = Layout.floatAt("centerCenter", -COLUMN_OFFSET, WARNING_OFFSET)},
+    text = "challenge_discard_run_warning", layoutRules = {floating = WARNING_FLOATING}
   })
   self.discardWarning:setVisibility(false)
   self.uiRoot:addChild(self.discardWarning)
-
-  self.menu = ui.Menu.createCenteredMenu({self.difficultyMenuItem}, nil, {
-    equalItemWidths = true,
-    layoutRules = {floating = Layout.floatAt("centerCenter", -COLUMN_OFFSET)}
-  })
-  self.uiRoot:addChild(self.menu)
   self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
   self:showDifficulty(self.difficultyStepper.value)
 end
@@ -87,6 +105,7 @@ end
 function ChallengeModeMenu:showDifficulty(difficulty)
   local run = self.save:getRun(difficulty)
   self.discardWarning:setVisibility(false)
+  self.menu:setLayoutRule("sizing", self.menuSizing)
   self.runRecords:show(run, self.save:getBestContinues(difficulty), self.save:getBestTime(difficulty))
 
   ---@type MenuItem[]
@@ -112,6 +131,8 @@ end
 function ChallengeModeMenu:warnBeforeDiscarding(difficulty)
   self:playValidationSfx()
   self.discardWarning:setVisibility(true)
+  -- as high as the answers, around the same middle, so the warning pins right above them
+  self.menu:setLayoutRule("sizing", {vertical = Layout.FIT})
   self.menu:setMenuItems({
     ui.ButtonMenuItem({title = "challenge_discard_run_confirm", onClick = function()
       self.save:discardRun(difficulty)

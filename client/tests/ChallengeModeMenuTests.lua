@@ -200,6 +200,31 @@ local function theNewGameConfirmationLinesUp()
   end)
 end
 
+-- The menu's rows end left of the records beside them
+local function theRowsEndLeftOfTheRecords()
+  withMenu(function(save) save:saveRun(runOnStageTwo(1)) end, function(menu)
+    menu.uiRoot:layOut()
+    local firstItem = menu.menu.menuItems[1]
+    local rowsRight = firstItem:getScreenPos() + firstItem.layoutRect.width
+    local recordsLeft = menu.runRecords:getScreenPos()
+
+    assert(rowsRight < recordsLeft, "The rows end at " .. rowsRight .. ", past the records' left edge at " .. recordsLeft)
+  end)
+end
+
+-- The warning before a new game throws away the run ends above the answers to it
+local function theDiscardWarningIsAboveItsAnswers()
+  withMenu(function(save) save:saveRun(runOnStageTwo(1)) end, function(menu)
+    press(menu, "challenge_new_game")
+    menu.uiRoot:layOut()
+    local _, warningY = menu.discardWarning:getScreenPos()
+    local warningBottom = warningY + menu.discardWarning.layoutRect.height
+    local _, answersTop = menu.menu.menuItems[1]:getScreenPos()
+
+    assert(warningBottom < answersTop, "The warning ends at " .. warningBottom .. ", below the answers' top at " .. answersTop)
+  end)
+end
+
 local function theRecordsShowTheUnfinishedRunsStageContinuesAndTime()
   local function runWithALossOnStageTwo(save)
     local run = runOnStageTwo(1)
@@ -259,6 +284,8 @@ backingOutOfTheNewGameKeepsTheRun()
 theButtonsLineUpWithTheDifficultyWithoutARun()
 theButtonsLineUpWithTheDifficultyWithARun()
 theNewGameConfirmationLinesUp()
+theRowsEndLeftOfTheRecords()
+theDiscardWarningIsAboveItsAnswers()
 theRecordsShowTheUnfinishedRunsStageContinuesAndTime()
 withoutAnUnfinishedRunTheRecordsSayNoRunIsInProgress()
 theBestContinuesOfTheSelectedDifficultyIsShown()
