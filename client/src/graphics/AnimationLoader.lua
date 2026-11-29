@@ -7,6 +7,7 @@ local Drawable = require("client.src.graphics.drawables.Drawable")
 local ImageDrawable = require("client.src.graphics.drawables.ImageDrawable")
 local RectangleDrawable = require("client.src.graphics.drawables.RectangleDrawable")
 local CircleDrawable = require("client.src.graphics.drawables.CircleDrawable")
+local SlicedImageDrawable = require("client.src.graphics.drawables.SlicedImageDrawable")
 local tableUtils = require("common.lib.tableUtils")
 
 -- A class that loads a heirarchy of images and animations from an animation file and returns the drawable objects, each built as
@@ -20,7 +21,7 @@ local AnimationLoader =
 )
 
 -- The classes of drawable a node picks with its type, which is the class's KIND
-local TYPED_CLASSES = {RectangleDrawable, CircleDrawable}
+local TYPED_CLASSES = {RectangleDrawable, CircleDrawable, SlicedImageDrawable}
 -- Every class of drawable a node can be built as
 local DRAWABLE_CLASSES = {Drawable, ImageDrawable, unpack(TYPED_CLASSES)}
 
@@ -206,6 +207,16 @@ local function takesField(drawableClass, field)
   return false
 end
 
+-- Returns the choices as an error lists them: commas between them and "or" before the last
+---@param choices string[]
+---@return string
+local function listedWithOr(choices)
+  if #choices < 2 then
+    return choices[1] or ""
+  end
+  return table.concat(choices, ", ", 1, #choices - 1) .. " or " .. choices[#choices]
+end
+
 -- Returns the kinds of drawable that take the field, each with its article, as an error lists them
 ---@param field string
 ---@return string
@@ -217,7 +228,7 @@ local function kindsTaking(field)
       kinds[#kinds + 1] = (kind:find("^[aeiouAEIOU]") and "an " or "a ") .. kind
     end
   end
-  return table.concat(kinds, " or ")
+  return listedWithOr(kinds)
 end
 
 -- Errors if the node has a field its class of drawable doesn't take, which would change nothing drawn
@@ -250,7 +261,7 @@ local function classOf(animationData)
     typeNames[#typeNames + 1] = "\"" .. typedClass.KIND .. "\""
   end
   error("The drawable " .. tostring(animationData.id) .. " has the unknown type " .. tostring(typeName) .. ", use " ..
-          table.concat(typeNames, " or ") .. ", or no type for an image or a container")
+          listedWithOr(typeNames) .. ", or no type for an image or a container")
 end
 
 -- Loads one drawable from the given animation data, as the class of drawable the node is, its tracks checked but not started.
@@ -653,7 +664,8 @@ function AnimationLoader.loadFromData(rootFolders, rootData, animator, images)
 end
 
 -- Builds a node that has no refs left to resolve as a child of a drawable already built, for a caller that adds it to the drawable's
--- children and starts its tracks once it is drawn. Like the drawable's other children, a shape with no size fills the drawable.
+-- children and starts its tracks once it is drawn. Like the drawable's other children, a shape or sliced image with no size fills
+-- the drawable.
 ---@param rootFolders string[] the folders image file paths are written from, each tried in order
 ---@param parent Drawable the drawable the node is a child of
 ---@param node table the node as an animation file writes it

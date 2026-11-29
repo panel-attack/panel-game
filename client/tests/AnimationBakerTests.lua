@@ -88,6 +88,14 @@ local function testShapeEndsARun()
   assertEqual(runIds(runs), "A,B | C,D", "The shape should split the runs")
 end
 
+-- A sliced image is drawn in pieces over its size, which drawing its image into a run image doesn't, so it is drawn every frame
+local function testSlicedImageEndsARun()
+  local sliced = node("Sliced", {type = "SlicedImage", slice = {1, 1, 1, 1}, size = {width = 4, height = 4}})
+  local runs = stillRuns({node("A"), node("B"), sliced, node("C"), node("D")})
+
+  assertEqual(runIds(runs), "A,B | C,D", "The sliced image should split the runs")
+end
+
 -- A lone still part is already one image, so baking it gains nothing
 local function testLoneStillPartIsNotARun()
   local runs = stillRuns({node("Lone"), node("Moving", {animationTracks = movingTracks()}), node("A"), node("B")})
@@ -165,6 +173,34 @@ local function testShapeBetweenRunsDrawsInOrder()
   assert(difference <= 1, "The baked scene should look the same with a shape between its runs, it is " .. difference .. "/255 off")
 end
 
+-- Returns the first of the nodes or the nodes under them with the id
+local function nodeWithId(nodes, id)
+  for _, candidate in ipairs(nodes) do
+    local found = candidate.id == id and candidate or nodeWithId(candidate.children, id)
+    if found then
+      return found
+    end
+  end
+end
+
+-- A scene file's sliced images are drawn from the page they share with its moving image, between the runs before and after them,
+-- and look as they do drawn from their own image
+local function testSlicedImagesInASceneFileDrawTheSame()
+  local filePath = TEST_PATH .. "slicedInScene.json"
+  local fromFile = AnimationLoader.loadFromFile({TEST_PATH}, filePath, Animator(), 1)
+  local partByPart = AnimationLoader.loadFromData({TEST_PATH}, FileUtils.readJsonFile(filePath), Animator())
+  assert(fromFile[1].bakedRun, "The images before the sliced image should be baked")
+  assert(nodeWithId(fromFile, "Sliced").texture == nodeWithId(fromFile, "Mover").texture,
+    "The sliced image should be drawn from the page the moving image is on")
+
+  local pixels = render(fromFile, 1)
+  local red, green, blue = pixels:getPixel(55, 12)
+  assert(green > 0.9 and red < 0.1 and blue < 0.1,
+    "The sliced image's top edge should be drawn over the run before it, it is " .. red .. ", " .. green .. ", " .. blue)
+  local difference = TestUtils.largestPixelDifference(render(partByPart, 1), pixels)
+  assert(difference <= 1, "The scene should look the same with sliced images from a page, it is " .. difference .. "/255 off")
+end
+
 -- A run is baked only as far as the canvas, as nothing still ever moves onto it
 local function testRunIsCroppedToTheShownArea()
   local baked = AnimationLoader.loadFromFile({TEST_PATH}, TEST_PATH .. "runPastTheCanvas.json", Animator(), 1)
@@ -180,6 +216,7 @@ local function runAllTests()
   testRepeatedImageEndsARun()
   testSiblingsOfAStencilAreNotStill()
   testShapeEndsARun()
+  testSlicedImageEndsARun()
   testLoneStillPartIsNotARun()
   -- without a window there is nothing to bake into
   if love.graphics.isActive() then
@@ -187,6 +224,7 @@ local function runAllTests()
     testBakedSceneDrawsTheSameAtAFractionalDensity()
     testEachRunIsDrawnAsOneImage()
     testShapeBetweenRunsDrawsInOrder()
+    testSlicedImagesInASceneFileDrawTheSame()
     testRunIsCroppedToTheShownArea()
   end
 end

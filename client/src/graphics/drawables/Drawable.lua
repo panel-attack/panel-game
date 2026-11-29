@@ -42,7 +42,7 @@ local sharedTransform = love.math.newTransform()
 ---@field trackStartValues table<string, number>? the value its node gives each property its tracks animate, put back as they start
 ---@field originalRef string? the id of the node it was a ref to
 ---@field children Drawable[] drawn after it in its space, in order
----@field fillsParent boolean? whether its size is its parent's, taken again each time it is drawn; set by fillParent
+---@field fillsParent boolean? whether its size is its parent's, taken again each time it is drawn; set by fillParentUnlessSized
 ---@field drawSelf (fun(self: Drawable))? draws its own picture at its origin and sets the color for it; a container has none
 ---@field alpha number? how opaque its own picture is, from 0 to 1, set by readDrawingFields
 ---@field blendMode string? the LÖVE blend mode its own picture is drawn in, set by readDrawingFields
@@ -99,12 +99,21 @@ function Drawable:readDrawingFields(data)
   self.stencil = data.stencil == true
 end
 
--- Makes the drawable fill its parent from now on: its size is the parent's, and follows it when the parent's changes.
--- Errors if it has no parent with a size.
+-- For a drawable drawn over its size: with no size on its node it fills its parent from now on, so its size is the parent's, and
+-- follows it when the parent's changes. Errors if the size lacks a width or a height, or there is no size and no parent with one.
+---@param size {width: number?, height: number?}? the size as the drawable's node writes it
 ---@param parent Drawable? the drawable it is a child of
-function Drawable:fillParent(parent)
+function Drawable:fillParentUnlessSized(size, parent)
+  local name = Drawable.nameOf(self.KIND, self.id)
+  if size then
+    if not (size.width and size.height) then
+      local missing = size.width and "height" or "width"
+      error("The " .. name .. " has a size without a " .. missing .. ", give both or no size to fill its parent")
+    end
+    return
+  end
   if not (parent and parent.width and parent.height) then
-    error("The " .. Drawable.nameOf(self.KIND, self.id) .. " has no size, so it fills its parent, but it has no parent with a size")
+    error("The " .. name .. " has no size, so it fills its parent, but it has no parent with a size")
   end
   self.fillsParent = true
   self.width, self.height = parent.width, parent.height

@@ -829,7 +829,8 @@ end
 local function testUnknownTypeErrors()
   local size = {width = 4, height = 4}
 
-  assertNodeFailsToLoad({id = "Odd", type = "Triangle", size = size}, {"Odd", "Triangle", "\"Rectangle\"", "\"Circle\""})
+  assertNodeFailsToLoad({id = "Odd", type = "Triangle", size = size},
+                        {"Odd", "Triangle", "\"Rectangle\", \"Circle\" or \"SlicedImage\""})
   assertNodeFailsToLoad({id = "Small", type = "rectangle", size = size}, {"Small", "rectangle", "\"Rectangle\""})
 end
 
@@ -838,13 +839,14 @@ local function testStatesOnADrawableError()
   assertNodeFailsToLoad({id = "Stateful", states = {default = {}}}, {"Stateful", "states", "UI style file"})
 end
 
--- A drawable has only the fields it draws with: a shape has a color and no image or tint, an image a tint and no color, and only a
--- rectangle a line width or corner radius
+-- A drawable has only the fields it draws with: a shape has a color and no image or tint, an image or a sliced image a tint and
+-- no color, and only a rectangle a line width or corner radius
 local function testFieldsOfAnotherTypeError()
   local size = {width = 4, height = 4}
   local image = TestUtils.solidImage(2, 2, {1, 1, 1})
 
-  assertNodeFailsToLoad({id = "Box", type = "Rectangle", size = size, tint = {1, 0, 0}}, {"Rectangle Box", "tint", "an image"})
+  assertNodeFailsToLoad({id = "Box", type = "Rectangle", size = size, tint = {1, 0, 0}},
+                        {"Rectangle Box", "tint", "an image or a SlicedImage"})
   assertNodeFailsToLoad({id = "Box", type = "Rectangle", size = size, filePath = "test_image"}, {"Rectangle Box", "filePath"})
   assertNodeFailsToLoad({id = "Picture", texture = image, color = {1, 0, 0}}, {"image Picture", "color", "a Rectangle or a Circle"})
   assertNodeFailsToLoad({id = "Dot", type = "Circle", size = size, lineWidth = 2}, {"Circle Dot", "lineWidth", "a Rectangle"})
@@ -865,7 +867,125 @@ local function testShapeSizeNeedsAWidthAndAHeight()
   assertNodeFailsToLoad({id = "Thin", type = "Rectangle", size = {width = 4}}, {"Rectangle Thin", "height"})
 end
 
--- Shapes need a window to draw on
+local RED = {1, 0, 0}
+local GREEN = {0, 1, 0}
+local BLUE = {0, 0, 1}
+local TWO_FROM_EACH_SIDE = {2, 2, 2, 2}
+
+-- Returns a 6 by 6 image with red corners 2 pixels square, green edges and a blue middle, its pixels drawn unblended
+local function cornersEdgesAndMiddleImage()
+  local pixels = love.image.newImageData(6, 6)
+  pixels:mapPixel(function(x, y)
+    local isInSideColumn = x < 2 or x >= 4
+    local isInEndRow = y < 2 or y >= 4
+    if isInSideColumn and isInEndRow then
+      return 1, 0, 0, 1
+    elseif isInSideColumn or isInEndRow then
+      return 0, 1, 0, 1
+    end
+    return 0, 0, 1, 1
+  end)
+  local image = love.graphics.newImage(pixels)
+  image:setFilter("nearest", "nearest")
+  return image
+end
+
+-- A sliced image without a size fills its parent: its corners keep their size, its edges stretch along the parent's sides and its
+-- middle fills the rest, and it follows the parent's size when that changes
+local function testSlicedImageWithoutASizeFillsItsParentKeepingItsCorners()
+  local drawables = loadShapes({{
+    size = {width = 12, height = 8},
+    children = {{type = "SlicedImage", texture = cornersEdgesAndMiddleImage(), slice = TWO_FROM_EACH_SIDE}}
+  }})
+
+  local pixels = drawnPixels(drawables, 14, 10)
+  assertPixel(pixels, 0, 0, RED, "The top left corner's first pixel")
+  assertPixel(pixels, 1, 1, RED, "The top left corner's last pixel")
+  assertPixel(pixels, 2, 0, GREEN, "The start of the top edge")
+  assertPixel(pixels, 9, 1, GREEN, "The end of the top edge")
+  assertPixel(pixels, 10, 0, RED, "The top right corner")
+  assertPixel(pixels, 0, 2, GREEN, "The start of the left edge")
+  assertPixel(pixels, 1, 5, GREEN, "The end of the left edge")
+  assertPixel(pixels, 2, 2, BLUE, "The middle's first pixel")
+  assertPixel(pixels, 9, 5, BLUE, "The middle's last pixel")
+  assertPixel(pixels, 11, 7, RED, "The bottom right corner's last pixel")
+  assertPixel(pixels, 12, 7, BLACK, "Right of the parent")
+  assertPixel(pixels, 11, 8, BLACK, "Below the parent")
+
+  drawables[1].width = 8
+  pixels = drawnPixels(drawables, 14, 10)
+  assertPixel(pixels, 5, 0, GREEN, "The end of the narrowed parent's top edge")
+  assertPixel(pixels, 6, 0, RED, "The narrowed parent's top right corner")
+  assertPixel(pixels, 8, 0, BLACK, "Right of the narrowed parent")
+end
+
+-- A sliced image with a size is drawn over that size at its position, in its tint and alpha
+local function testSlicedImageWithASizeIsDrawnOverItInItsTintAndAlpha()
+  local drawables = loadShapes({{
+    type = "SlicedImage", texture = cornersEdgesAndMiddleImage(), slice = TWO_FROM_EACH_SIDE,
+    position = {x = 1, y = 1}, size = {width = 8, height = 6}, alpha = 0.5
+  }})
+
+  local pixels = drawnPixels(drawables, 10, 8)
+
+  assertPixel(pixels, 1, 1, {0.5, 0, 0}, "The top left corner")
+  assertPixel(pixels, 4, 3, {0, 0, 0.5}, "The middle")
+  assertPixel(pixels, 8, 6, {0.5, 0, 0}, "The bottom right corner's last pixel")
+  assertPixel(pixels, 9, 6, BLACK, "Right of its size")
+  assertPixel(pixels, 0, 1, BLACK, "Left of its position")
+
+  local tinted = loadShapes({{
+    type = "SlicedImage", texture = cornersEdgesAndMiddleImage(), slice = TWO_FROM_EACH_SIDE, size = {width = 8, height = 6},
+    tint = {0, 0, 1}
+  }})
+  pixels = drawnPixels(tinted, 8, 6)
+  assertPixel(pixels, 3, 2, BLUE, "The blue middle, tinted blue")
+  assertPixel(pixels, 0, 0, BLACK, "The red corner, tinted blue")
+end
+
+-- Over a size too small for its corners, they shrink together and keep their shape
+local function testSlicedImageCornersShrinkOverASizeTooSmallForThem()
+  local drawables = loadShapes({{
+    type = "SlicedImage", texture = cornersEdgesAndMiddleImage(), slice = TWO_FROM_EACH_SIDE, size = {width = 2, height = 4}
+  }})
+
+  local pixels = drawnPixels(drawables, 4, 6)
+
+  assertPixel(pixels, 0, 0, RED, "The top left corner, half its size")
+  assertPixel(pixels, 1, 0, RED, "The top right corner, half its size")
+  assertPixel(pixels, 0, 1, GREEN, "The left edge under the shrunk corner")
+  assertPixel(pixels, 1, 2, GREEN, "The right edge above the shrunk corner")
+  assertPixel(pixels, 0, 3, RED, "The bottom left corner, half its size")
+  assertPixel(pixels, 2, 0, BLACK, "Right of its size")
+end
+
+-- A sliced image is an image and a slice of four distances. It stretches over its size, so it has no wrap, and no other drawable
+-- has a slice
+local function testSlicedImageNeedsAnImageAndASlice()
+  local size = {width = 8, height = 8}
+  local image = TestUtils.solidImage(6, 6, {1, 1, 1})
+
+  assertNodeFailsToLoad({id = "Plate", type = "SlicedImage", texture = image, size = size}, {"SlicedImage Plate", "slice"})
+  assertNodeFailsToLoad({id = "Plate", type = "SlicedImage", texture = image, size = size, slice = {2, 2}}, {"SlicedImage Plate", "slice"})
+  assertNodeFailsToLoad({id = "Plate", type = "SlicedImage", texture = image, size = size, slice = {2, -1, 2, 2}},
+                        {"SlicedImage Plate", "-1", "slice"})
+  assertNodeFailsToLoad({id = "Plate", type = "SlicedImage", size = size, slice = TWO_FROM_EACH_SIDE}, {"SlicedImage Plate", "filePath"})
+  assertNodeFailsToLoad({id = "Plate", type = "SlicedImage", texture = image, size = size, slice = TWO_FROM_EACH_SIDE, wrap = "repeat"},
+                        {"SlicedImage Plate", "wrap", "an image"})
+  assertNodeFailsToLoad({id = "Picture", texture = image, slice = TWO_FROM_EACH_SIDE}, {"image Picture", "slice", "a SlicedImage"})
+  assertNodeFailsToLoad({id = "Box", type = "Rectangle", size = size, slice = TWO_FROM_EACH_SIDE}, {"Rectangle Box", "slice"})
+end
+
+-- A sliced image without a size has nothing to fill unless its parent has one, and with a size needs both its width and height
+local function testSlicedImageWithoutASizeNeedsASizedParent()
+  local image = TestUtils.solidImage(6, 6, {1, 1, 1})
+
+  assertNodeFailsToLoad({id = "Plate", type = "SlicedImage", texture = image, slice = TWO_FROM_EACH_SIDE}, {"SlicedImage Plate", "parent"})
+  assertNodeFailsToLoad({id = "Plate", type = "SlicedImage", texture = image, slice = TWO_FROM_EACH_SIDE, size = {height = 4}},
+                        {"SlicedImage Plate", "width"})
+end
+
+-- Shapes and images made in code need a window to draw on
 local function runShapeDrawingTests()
   if not love.graphics.isActive() then
     return
@@ -876,6 +996,9 @@ local function runShapeDrawingTests()
   testRectangleWithACornerRadiusRoundsItsCorners()
   testCircleFillsItsSizeButNotTheCorners()
   testShapeWithoutASizeFillsItsParent()
+  testSlicedImageWithoutASizeFillsItsParentKeepingItsCorners()
+  testSlicedImageWithASizeIsDrawnOverItInItsTintAndAlpha()
+  testSlicedImageCornersShrinkOverASizeTooSmallForThem()
 end
 
 local function runAllTests()
@@ -927,6 +1050,8 @@ local function runAllTests()
   testFieldsOfAnotherTypeError()
   testShapeColorIsThreeNumbers()
   testShapeSizeNeedsAWidthAndAHeight()
+  testSlicedImageNeedsAnImageAndASlice()
+  testSlicedImageWithoutASizeNeedsASizedParent()
   testStatesOnADrawableError()
 
   print("✓ All AnimationLoader tests passed!")

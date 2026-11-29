@@ -16,7 +16,7 @@ A theme keeps the look of its UI elements in its `UIStyles` folder, one animatio
 
 Image paths and file refs in a file are relative to the folder of the theme the file is in. An image or file a theme's own file names that the theme doesn't have comes from the default theme at the same path, so a theme can change a file and keep the default theme's images.
 
-A UI style file draws over one element's rectangle on screen, which the game lays out. Its file has exactly one top-level drawable, a container that is that rectangle: the game gives it its size and place, so it can't have a `size`, `position`, `filePath` or `type`. Templates (`templateOnly`) may sit beside it. Everything inside the container is placed from the rectangle's top left, and a shape with no `size` fills the rectangle (see `type`).
+A UI style file draws over one element's rectangle on screen, which the game lays out. Its file has exactly one top-level drawable, a container that is that rectangle: the game gives it its size and place, so it can't have a `size`, `position`, `filePath` or `type`. Templates (`templateOnly`) may sit beside it. Everything inside the container is placed from the rectangle's top left, and a shape or sliced image with no `size` fills the rectangle (see `type`).
 
 When the game starts it checks every theme's files without loading their images. A theme with a file that breaks these rules, can't be read or names an image neither theme has can't be used, and the game lists it at startup with the file and the reason, as for other mods. Only the current theme reads its files and loads their images, each file the first time one of its elements is drawn.
 
@@ -129,9 +129,9 @@ An array containing drawable objects that will be rendered. This is the main con
 
 ## Drawable Properties
 
-A drawable with a `type` draws that shape, and one with a `filePath` draws that image. One with neither is a container: it draws nothing itself and places its `children`.
+A drawable with a `type` draws what the type names, a shape or a sliced image, and one with a `filePath` and no `type` draws that image. One with neither is a container: it draws nothing itself and places its `children`.
 
-A drawable can only have the properties it uses. Any other is an error when the file loads, naming the drawable and the property. The properties under Visual Properties are for a drawable that draws a shape or an image, so a container can't have an `alpha`: it would change nothing, as its children each draw in their own. A shape has a `color` and an image a `tint`, and the properties under Texture Properties are for an image.
+A drawable can only have the properties it uses. Any other is an error when the file loads, naming the drawable and the property. The properties under Visual Properties are for a drawable that draws a shape or an image, so a container can't have an `alpha`: it would change nothing, as its children each draw in their own. A shape has a `color`, an image or a sliced image a `tint`, and the properties under Texture Properties are for an image.
 
 ### Basic Properties
 
@@ -142,11 +142,12 @@ A unique identifier for the drawable. Used for referencing this drawable from ot
 Path to an image file without its extension, relative to the theme folder for theme scenes. `@2x` and `@3x` versions are picked like for other theme images. When specified, loads a texture for this drawable that will be drawn.
 
 #### `type`
-Makes the drawable a shape instead of an image or a container. A shape is drawn over its `size` in its `color` and `alpha`, and takes the same position, transform, blending and animation properties as an image. A drawable with a `type` can't have a `filePath`. A type is written exactly as here, with its capital letter.
+Makes the drawable a shape or a sliced image instead of an image or a container. Either is drawn over its `size`, and takes the same position, transform, blending and animation properties as an image. A shape is drawn in its `color` and `alpha` and can't have a `filePath`; a sliced image draws the image of its `filePath`, in its `tint` and `alpha`. A type is written exactly as here, with its capital letters.
 - `"Rectangle"`: a filled rectangle, or its outline with `lineWidth`
 - `"Circle"`: a filled ellipse touching the four sides of its `size`, a circle when width and height are equal
+- `"SlicedImage"`: the image of its `filePath` stretched over its `size` with its corners kept at their own size, see `slice`
 
-A shape with no `size` fills its parent, so its parent must have a size. It keeps following the parent's size if that changes. A shape with a `size` needs both `width` and `height`.
+A shape or sliced image with no `size` fills its parent, so its parent must have a size. It keeps following the parent's size if that changes. A `size` on one needs both `width` and `height`.
 
 ```json
 {
@@ -165,6 +166,21 @@ Only on a `"Rectangle"`. When given, the rectangle is drawn as an outline of thi
 
 #### `cornerRadius`
 Only on a `"Rectangle"`. Rounds its corners by this radius (default: square corners).
+
+#### `slice`
+Only on a `"SlicedImage"`, which needs one: `[left, top, right, bottom]`, how far the image's corners reach in from each of its sides. The distances are in the image's pixels at 1x, so half the pixels of an `@2x` file. Left and right together, or top and bottom, more than the image is wide or tall make its corners overlap.
+
+The image is cut into nine pieces along those four lines. Its corners are drawn at their own size, its top and bottom edges stretch across, its left and right edges stretch down, and its middle fills the rest, so a frame or a rounded plate keeps its corners whatever size it is drawn over. Over a size too small for its corners, they shrink together. A sliced image stretches over its size, so it can't have a `wrap`.
+
+```json
+{
+  "id": "Panel",
+  "size": {"width": 200, "height": 40},
+  "children": [
+    {"type": "SlicedImage", "filePath": "scenes/plate", "slice": [16, 16, 16, 16]}
+  ]
+}
+```
 
 #### `ref`
 Reference to another drawable by ID or to another JSON file. To reference an ID in this file, just use the ID. To reference an ID in another file use "scenes/file.json#id". If you want to import a whole file, you can just use "scenes/file.json". This allows reusing existing drawables or importing from external files. File references are relative to the theme folder like `filePath`, whichever file they are written in, so a reference can be copied between files unchanged. They can't contain `..`. Every import is its own copy, so a file can be imported more than once.
@@ -185,7 +201,7 @@ Object containing `x` and `y` coordinates for the drawable's position.
 - `y`: Vertical position (default: 0)
 
 #### `size`
-Object containing dimensions for the drawable. Use this to automatically change the xScale or yScale to be appropriate to match the given width or height, or for a repeated texture the area it tiles over, see `wrap`. For a shape it is the area the shape is drawn over, see `type`
+Object containing dimensions for the drawable. Use this to automatically change the xScale or yScale to be appropriate to match the given width or height, or for a repeated texture the area it tiles over, see `wrap`. For a shape or a sliced image it is the area it is drawn over, see `type`
 - `width`: Width the drawable should be drawn
 - `height`: Height the drawable should be drawn
 

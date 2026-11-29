@@ -9,9 +9,7 @@ local function isColor(value)
            type(value[3]) == "number"
 end
 
--- A drawable drawn over its size in one color and alpha, what the shapes a node's type names have in common. A class of shape
--- extends it with a drawShape method.
--- A shape whose node gives no size fills its parent, see Drawable.fillParent.
+-- Draws a shape over its size in one color, what every kind of shape shares; each kind extends it with a drawShape method.
 ---@class ShapeDrawable : Drawable
 ---@field color number[] its red, green and blue, each from 0 to 1
 ---@field drawShape fun(self: ShapeDrawable) draws the shape over its size from its origin, in the color already set
@@ -27,12 +25,7 @@ function(self, data, parent)
     error("The " .. name .. " needs a color of three numbers from 0 to 1: its red, green and blue. How opaque it is goes in alpha")
   end
   self.color = data.color or {1, 1, 1}
-  local size = data.size
-  if not size then
-    self:fillParent(parent)
-  elseif not (size.width and size.height) then
-    error("The " .. name .. " has a size without a " .. (size.width and "height" or "width") .. ", give both or no size to fill its parent")
-  end
+  self:fillParentUnlessSized(data.size, parent)
 end,
 Drawable)
 
