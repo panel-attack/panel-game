@@ -18,7 +18,6 @@ local VERTICAL_CLIP = {vertical = true}
 -- layoutRules' sizing.vertical, fitting all items when that isn't fixed, and the width is the maximum of all buttons.
 -- Items that don't fit wholly where the menu is scrolled to are hidden.
 ---@class Menu : UiElement
----@field equalItemWidths boolean true if every item is stretched to the widest so their boxes line up
 ---@field scrollToSelected boolean true from a selection made while the layout was out of date until the next layout
 --- scrolls the selected item into view
 ---@field centerOffset number how far the items shown are drawn down to center them vertically
@@ -31,7 +30,6 @@ local Menu = class(
     self.selectedIndex = 1
     local heightSizing = self.layoutRules.sizing and self.layoutRules.sizing.vertical
     self.sizeToFit = heightSizing == nil or heightSizing.type == "fit"
-    self.equalItemWidths = options.equalItemWidths or false
     self.supportsBackButton = true
     if options.supportsBackButton ~= nil and options.supportsBackButton == false then
       self.supportsBackButton = false
@@ -114,12 +112,10 @@ function Menu:setMenuItems(menuItems)
   self:setSelectedIndex(1)
 end
 
--- Adds the item to the menu's flow, stretched to the menu's width with equalItemWidths
+-- Adds the item to the menu's flow, stretched to the menu's width
 ---@param menuItem MenuItem
 function Menu:addItemChild(menuItem)
-  if self.equalItemWidths then
-    menuItem:fillMenuWidth()
-  end
+  menuItem:fillMenuWidth()
   self:addChild(menuItem)
 end
 

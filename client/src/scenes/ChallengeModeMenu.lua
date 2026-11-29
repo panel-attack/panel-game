@@ -82,7 +82,6 @@ function ChallengeModeMenu:load(sceneParams)
   self.difficultyMenuItem = ui.StepperMenuItem({title = "difficulty", stepper = self.difficultyStepper})
 
   self.menu = ui.Menu.createCenteredMenu({self.difficultyMenuItem}, nil, {
-    equalItemWidths = true,
     layoutRules = {id = MENU_ID, floating = Layout.floatAt("centerCenter", MENU_OFFSET)}
   })
   self.menuSizing = self.menu.layoutRules.sizing

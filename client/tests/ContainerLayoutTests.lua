@@ -171,17 +171,6 @@ local function testMenuStacksItsItems()
   logger.trace("passed test testMenuStacksItsItems")
 end
 
-local function testMenuStretchesEveryItemToItsWidth()
-  local menu = ui.Menu({menuItems = {}, equalItemWidths = true})
-  local items = menuItems(2)
-  items[1] = ui.ButtonMenuItem({title = "A title far too long to fit in a row the width of the list", translate = false,
-                                onClick = function() end})
-  menu:setMenuItems(items)
-  menu:layOut()
-  assert(items[2].layoutRect.width == items[1].layoutRect.width, "last item " .. items[2].layoutRect.width .. " wide")
-  logger.trace("passed test testMenuStretchesEveryItemToItsWidth")
-end
-
 local function testMenuScrollsTheSelectedItemIntoView()
   local items = menuItems(6)
   -- each item's height before it is in the menu
@@ -215,5 +204,4 @@ testScrollMenuStacksItsChildrenBelowItsPadding()
 testScrollMenuScrollsToTheSelectedChild()
 testATouchOnAScrollMenuChildPartlyInViewSelectsItWithoutScrolling()
 testMenuStacksItsItems()
-testMenuStretchesEveryItemToItsWidth()
 testMenuScrollsTheSelectedItemIntoView()

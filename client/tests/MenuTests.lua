@@ -13,17 +13,8 @@ local function itemsOfDifferentWidths()
   }
 end
 
-local function itemsKeepTheirOwnWidthsByDefault()
+local function aMenuStretchesEveryItemToTheWidest()
   local menu = ui.Menu({menuItems = itemsOfDifferentWidths()})
-  menu:layOut()
-
-  local narrowWidth, wideWidth = menu.menuItems[1].layoutRect.width, menu.menuItems[2].layoutRect.width
-  assert(narrowWidth == ui.MenuItem.WIDTH, "the narrow item is " .. narrowWidth .. " wide")
-  assert(wideWidth > narrowWidth, "the wide item is " .. wideWidth .. " wide")
-end
-
-local function equalItemWidthsStretchesEveryItemToTheWidest()
-  local menu = ui.Menu({menuItems = itemsOfDifferentWidths(), equalItemWidths = true})
   menu:layOut()
 
   local wideWidth = menu.menuItems[2].layoutRect.width
@@ -35,7 +26,7 @@ local function equalItemWidthsStretchesEveryItemToTheWidest()
 end
 
 local function aStretchedButtonRowKeepsItsTitleAtItsLeft()
-  local menu = ui.Menu({menuItems = itemsOfDifferentWidths(), equalItemWidths = true})
+  local menu = ui.Menu({menuItems = itemsOfDifferentWidths()})
   menu:layOut()
 
   local narrowItem = menu.menuItems[1]
@@ -140,12 +131,11 @@ local function aMenuUpdatesItsItems()
   assert(updatedSeconds == 0.5, "the menu's second item was updated by " .. updatedSeconds .. " seconds of 0.5")
 end
 
-itemsKeepTheirOwnWidthsByDefault()
 onlyTheSelectedItemIsInTheSelectedDrawState()
 aMenuUpdatesItsItems()
 aWheelStepOverAMenuSelectsTheNextItemAndStopsAtTheEnds()
 selectingAnItemBelowScrollsToItWithoutALayout()
 aMenuScrollsNoFurtherThanItsLastItemWhollyInView()
-equalItemWidthsStretchesEveryItemToTheWidest()
+aMenuStretchesEveryItemToTheWidest()
 aStretchedButtonRowKeepsItsTitleAtItsLeft()
 aMenuThatFitsItemsOfFractionalHeightsMarksNoneCut()
