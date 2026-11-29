@@ -387,7 +387,7 @@ local function testAControlInAMenuItemGetsItsItemsPresses()
   local root = UIElement({})
   local slider = Slider({min = 1, max = 10, value = 5})
   local selector = MenuSwitch({})
-  local menu = Menu({menuItems = {SliderMenuItem.create("slider", nil, false, slider),
+  local menu = Menu({menuItems = {SliderMenuItem({title = "slider", translate = false, slider = slider}),
     SwitchMenuItem({title = "bool", translate = false, switch = selector})}})
   root:focusChild(menu, source)
 

@@ -253,7 +253,7 @@ function PuzzleMenu:loadMenu()
 
   local menuOptions = {}
 
-  local levelSliderMenuItem = ui.SliderMenuItem.create("level", nil, nil, self.levelSlider)
+  local levelSliderMenuItem = ui.SliderMenuItem({title = "level", slider = self.levelSlider})
 
   if self:currentlyAtRootLevel() == false then
     menuOptions[#menuOptions+1] = levelSliderMenuItem

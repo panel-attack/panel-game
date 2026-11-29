@@ -286,7 +286,7 @@ function InputConfigMenu:loadUI()
       self:refreshUI()
     end
   })
-  menuOptions[1] = ui.SliderMenuItem.create("configuration", nil, nil, self.slider)
+  menuOptions[1] = ui.SliderMenuItem({title = "configuration", slider = self.slider})
 
   for i, key in ipairs(consts.KEY_NAMES) do
     local keyDisplayName = self:getKeyDisplayName(inputManager.inputConfigurations[self.configIndex][key])

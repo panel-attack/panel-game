@@ -82,25 +82,24 @@ function TrainingMenu:load(sceneParams)
     }
   )
 
-  local widthSlider = ui.Slider({
-    min = 1, 
-    max = 6, 
+  local widthSlider = ui.MenuSlider({
+    min = 1,
+    max = 6,
     value = 1,
-    tickLength = 15,
     onValueChange = function() garbagePatternStepper:setState(1) end
   })
 
-  local heightSlider = ui.Slider({
-    min = 1, 
-    max = 99, 
+  local heightSlider = ui.MenuSlider({
+    min = 1,
+    max = 99,
     value = 1,
     onValueChange = function() garbagePatternStepper:setState(1) end
   })
 
   local menuItems = {
     ui.StepperMenuItem({title = "Garbage Pattern", translate = false, stepper = garbagePatternStepper}),
-    ui.SliderMenuItem.create("width", nil, nil, widthSlider),
-    ui.SliderMenuItem.create("height", nil, nil, heightSlider),
+    ui.SliderMenuItem({title = "width", slider = widthSlider}),
+    ui.SliderMenuItem({title = "height", slider = heightSlider}),
     ui.ButtonMenuItem({title = "go_", onClick = function()
       self:goToCharacterSelect(garbagePatternStepper.value, widthSlider.value, heightSlider.value)
     end}),

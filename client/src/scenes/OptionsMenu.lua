@@ -110,11 +110,10 @@ local function createToggleButtonGroup(configField, onChangeFn)
 end
 
 local function createConfigSlider(configField, min, max, onValueChangeFn, value)
-  return ui.Slider({
+  return ui.MenuSlider({
     min = min,
     max = max,
     value = value or config[configField] or 0,
-    tickLength = math.ceil(100 / max),
     onValueChange = function(slider)
       config[configField] = slider.value
       if onValueChangeFn then
@@ -374,12 +373,11 @@ function OptionsMenu:loadGraphicsMenu()
   end
 
   local function getFixedScaleSlider()
-    local slider = ui.Slider({
+    local slider = ui.MenuSlider({
       min = 0.5,
       max = 3,
       value = config.gameScaleFixedValue or 1,
       tickAmount = 0.01,
-      tickLength = 1,
       onlyChangeOnRelease = true, -- performance is bad so don't change till release
       onValueChange = function(slider)
         config.gameScaleFixedValue = JsonSafePrecision.toSafePrecision(slider.value)
@@ -389,8 +387,7 @@ function OptionsMenu:loadGraphicsMenu()
     return slider
   end
 
-  local fixedScaleSlider = ui.SliderMenuItem.create("op_scale_fixed_value", nil, true,
-    getFixedScaleSlider())
+  local fixedScaleSlider = ui.SliderMenuItem({title = "op_scale_fixed_value", slider = getFixedScaleSlider()})
   local function updateFixedButtonGroupVisibility()
     if config.gameScaleType ~= "fixed" then
       self.menus.graphicsMenu:removeMenuItem(fixedScaleSlider.id)
@@ -427,12 +424,11 @@ function OptionsMenu:loadGraphicsMenu()
   })
 
   local function getShakeIntensitySlider()
-    local slider = ui.Slider({
+    local slider = ui.MenuSlider({
       min = 50,
       max = 100,
       value = (config.shakeIntensity * 100) or 100,
       tickAmount = 5,
-      tickLength = 10,
       onValueChange = function(slider)
         config.shakeIntensity = JsonSafePrecision.toSafePrecision(slider.value / 100)
       end
@@ -458,11 +454,11 @@ function OptionsMenu:loadGraphicsMenu()
   local graphicsMenuOptions = {
     ui.StepperMenuItem({title = "op_theme", stepper = themeStepper}),
     ui.ButtonGroupMenuItem.create("op_scale", nil, nil, scaleButtonGroup),
-    ui.SliderMenuItem.create("op_portrait_darkness", nil, nil, createConfigSlider("portrait_darkness", 0, 100)),
+    ui.SliderMenuItem({title = "op_portrait_darkness", slider = createConfigSlider("portrait_darkness", 0, 100)}),
     ui.ButtonGroupMenuItem.create("op_popfx", nil, nil, createToggleButtonGroup("popfx")),
     ui.ButtonGroupMenuItem.create("op_renderTelegraph", nil, nil, createToggleButtonGroup("renderTelegraph")),
     ui.ButtonGroupMenuItem.create("op_renderAttacks", nil, nil, createToggleButtonGroup("renderAttacks")),
-    ui.SliderMenuItem.create("op_shakeIntensity", nil, nil, getShakeIntensitySlider()),
+    ui.SliderMenuItem({title = "op_shakeIntensity", slider = getShakeIntensitySlider()}),
   }
   -- LÖVE 11 has only OpenGL
   if love.getVersion() >= 12 then
@@ -497,15 +493,15 @@ function OptionsMenu:loadSoundMenu()
   })
 
   local audioMenuOptions = {
-    ui.SliderMenuItem.create("op_vol", nil, nil, createConfigSlider("master_volume", 0, 100, function(slider)
+    ui.SliderMenuItem({title = "op_vol", slider = createConfigSlider("master_volume", 0, 100, function(slider)
         SoundController:setMasterVolume(slider.value)
-      end)),
-    ui.SliderMenuItem.create("op_vol_sfx", nil, nil, createConfigSlider("SFX_volume", 0, 100, function()
+      end)}),
+    ui.SliderMenuItem({title = "op_vol_sfx", slider = createConfigSlider("SFX_volume", 0, 100, function()
         SoundController:applyConfigVolumes()
-      end)),
-    ui.SliderMenuItem.create("op_vol_music", nil, nil, createConfigSlider("music_volume", 0, 100, function()
+      end)}),
+    ui.SliderMenuItem({title = "op_vol_music", slider = createConfigSlider("music_volume", 0, 100, function()
         SoundController:applyConfigVolumes()
-      end)),
+      end)}),
       ui.ButtonGroupMenuItem.create("op_menu_music", nil, nil, createToggleButtonGroup("enableMenuMusic", function() self:applyMusic() end)),
       ui.StepperMenuItem({title = "op_use_music_from", stepper = musicFrequencyStepper}),
       ui.ButtonGroupMenuItem.create("op_music_delay", nil, nil, createToggleButtonGroup("danger_music_changeback_delay")),

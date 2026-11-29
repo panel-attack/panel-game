@@ -68,6 +68,8 @@ local ui = {
   Menu = import("./Menu"),
   ---@source MenuItem.lua
   MenuItem = import("./MenuItem"),
+  ---@source MenuSlider.lua
+  MenuSlider = import("./MenuSlider"),
   ---@source MenuSwitch.lua
   MenuSwitch = import("./MenuSwitch"),
   ---@source MultiPlayerSelectionWrapper.lua

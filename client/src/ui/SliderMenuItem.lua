@@ -3,29 +3,27 @@ local MenuItem = require(PATH .. ".MenuItem")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local class = require("common.lib.class")
 
+---@class SliderMenuItemOptions : MenuItemOptions
+---@field title string localization key of the row's title, or the text itself when translate is false
+---@field slider Slider the slider that sets what the row is for
+
+-- the room between the slider and the row's right padding, for the knob at the end of a full track
+local SLIDER_INSET_RIGHT = 15
+
 -- Lays out a row of a menu that sets a value with a slider at its right.
 ---@class SliderMenuItem : MenuItem
----@field slider Slider the row's control
----@overload fun(options: MenuItemOptions): SliderMenuItem
+---@field title Label
+---@field slider Slider the slider that sets what the row is for
+---@overload fun(options: SliderMenuItemOptions): SliderMenuItem
 local SliderMenuItem = class(function(self, options)
+  assert(options.slider ~= nil, "A slider row needs a slider")
+  self.slider = options.slider
+  self:addIconAndTexts(options)
+  self:addControl(options.slider, SLIDER_INSET_RIGHT)
 end, MenuItem)
 
 SliderMenuItem.TYPE = "SliderMenuItem"
 SliderMenuItem.uiStyle = "SliderMenuItem"
-
----Creates a row of a label of the text and the slider after it
----@param text string the text for the label
----@param replacements table<string, string>? optional text replacements for localization
----@param translate boolean? whether to translate the text (defaults to true)
----@param slider Slider
----@return SliderMenuItem
-function SliderMenuItem.create(text, replacements, translate, slider)
-  assert(slider ~= nil)
-  local menuItem = SliderMenuItem({})
-  menuItem.slider = slider
-  menuItem:setLabelAndControl(MenuItem.createLabel(text, replacements, translate), slider)
-  return menuItem
-end
 
 -- Draws the row's UI style file, and while the row is selected the box around the item a slider of images has chosen
 function SliderMenuItem:drawSelf()

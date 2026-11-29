@@ -18,11 +18,10 @@ local function createDebugSwitch(debugKey, onChangeFn)
 end
 
 local function createDebugSlider(debugKey, min, max, onValueChangeFn)
-  return ui.Slider({
+  return ui.MenuSlider({
     min = min,
     max = max,
     value = DebugSettings.get(debugKey) --[[@as number]],
-    tickLength = math.ceil(100 / max),
     onValueChange = function(slider)
       DebugSettings.set(debugKey, slider.value)
       if onValueChangeFn then
@@ -43,12 +42,11 @@ local function buildDebugMenuItems(options)
         switch = createDebugSwitch(def.key)
       })
     elseif def.type == "number" then
-      debugMenuOptions[#debugMenuOptions + 1] = ui.SliderMenuItem.create(
-        def.label,
-        nil,
-        false,
-        createDebugSlider(def.key, def.min or 0, def.max or 100)
-      )
+      debugMenuOptions[#debugMenuOptions + 1] = ui.SliderMenuItem({
+        title = def.label,
+        translate = false,
+        slider = createDebugSlider(def.key, def.min or 0, def.max or 100)
+      })
     end
   end
 
