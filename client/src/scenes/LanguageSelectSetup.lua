@@ -68,9 +68,7 @@ LanguageSelectSetup.name = "LanguageSelectSetup"
 
 function LanguageSelectSetup:createLanguageMenu()
   local languageMenuItems = {}
-  local languageData = Localization:getLanguageLabelsWithFonts()
-
-  for _, language in ipairs(languageData) do
+  for _, language in ipairs(Localization:getLanguages()) do
     -- each language's name is written in its own language, which the theme's fonts have the letters for
     local menuItem = ui.ButtonMenuItem({title = language.name, translate = false, onClick = function()
       self:playValidationSfx()

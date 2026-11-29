@@ -91,17 +91,6 @@ function MenuItem.createLabel(text, replacements, translate)
   })
 end
 
--- Returns the theme's menu icon of the name, from its menu/icons folder or else the default theme's
----@param name string
----@return love.Texture
-local function loadMenuIcon(name)
-  local image = GAME.theme:load_theme_img("menu/icons/" .. name)
-  if not image then
-    error("No theme has the menu icon " .. name .. " in its menu/icons folder")
-  end
-  return image
-end
-
 -- Lays the row out as an optional icon, the title and an optional subtitle under it, as high as they are and their padding but
 -- never lower than a touch target, and at least as wide as its least width. The parts added after them go at the row's right.
 ---@param options MenuItemOptions
@@ -118,8 +107,11 @@ function MenuItem:addIconAndTexts(options)
   self:setLayoutRule("sizing", {horizontal = Layout.fit(leastWidth), vertical = Layout.fit(Layout.TOUCH_TARGET_SIZE)})
 
   if options.icon then
-    self.icon = ImageContainer({image = loadMenuIcon(options.icon),
-                                layoutRules = {sizing = Layout.fixedSize(textSizes.icon, textSizes.icon)}})
+    self.icon = ImageContainer({
+      image = GAME.theme:loadMenuImage("icons/" .. options.icon),
+      color = Theme.getTextColor(Theme.TEXT_COLOR_NAMES.NORMAL),
+      layoutRules = {sizing = Layout.fixedSize(textSizes.icon, textSizes.icon)}
+    })
     self:addChild(self.icon)
   end
   local texts = UiElement({layoutRules = {
@@ -138,12 +130,20 @@ function MenuItem:addIconAndTexts(options)
     texts:addChild(self.subtitle)
   end
   self:addChild(texts)
-  self:colorTitleAndIcon()
+end
+
+-- Adds the control that sets what the row is for after the row's texts, at its right, and gives it the row's presses and the
+-- touches across the row's whole height
+---@param control UiElement
+function MenuItem:addControl(control)
+  self.control = control
+  control.spansParentHeightForTouch = true
+  self:addChild(control)
 end
 
 -- Writes the title, and tints the icon, in the theme's selected color while the selection is on the row and in its normal text
--- color otherwise
-function MenuItem:colorTitleAndIcon()
+-- color otherwise, and has a control that colors itself for the row's selection do so
+function MenuItem:colorForSelection()
   if not self.title then
     return
   end
@@ -151,6 +151,9 @@ function MenuItem:colorTitleAndIcon()
   self.title:setTextColorName(colorName)
   if self.icon then
     self.icon.color = Theme.getTextColor(colorName)
+  end
+  if self.control and self.control.colorForRowSelection then
+    self.control:colorForRowSelection(self.isSelected)
   end
 end
 
@@ -193,7 +196,7 @@ end
 ---@param selected boolean whether the item should be selected
 function MenuItem:setSelected(selected)
   self.isSelected = selected
-  self:colorTitleAndIcon()
+  self:colorForSelection()
   if selected and self.onSelectedFunction then
     self.onSelectedFunction()
   end

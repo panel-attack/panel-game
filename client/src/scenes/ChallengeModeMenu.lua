@@ -45,25 +45,24 @@ function ChallengeModeMenu:goToCharacterSelect(difficulty, run)
 end
 
 function ChallengeModeMenu:load(sceneParams)
-  local difficultyLabels = {}
+  local difficultyNames = {}
   local challengeModes = {}
   for i = 1, ChallengeMode.numDifficulties do
-    table.insert(difficultyLabels, ui.Label.createBody({text = "challenge_difficulty_" .. i}))
+    table.insert(difficultyNames, {text = "challenge_difficulty_" .. i})
     table.insert(challengeModes, i)
   end
 
   self.difficultyStepper = ui.Stepper({
-      labels = difficultyLabels,
+      names = difficultyNames,
       values = challengeModes,
       selectedIndex = self.save:getLastDifficulty() or 1,
-      layoutRules = {sizing = Layout.fixedSize(70, 25)},
       onChange = function(value)
         self:playMoveSfx()
         self:showDifficulty(value)
       end
     }
   )
-  self.difficultyMenuItem = ui.StepperMenuItem.create("difficulty", nil, nil, self.difficultyStepper)
+  self.difficultyMenuItem = ui.StepperMenuItem({title = "difficulty", stepper = self.difficultyStepper})
 
   self.runRecords = ChallengeRunRecords({alignment = "top", layoutRules = {floating = Layout.floatAt("centerCenter", COLUMN_OFFSET)}})
   self.uiRoot:addChild(self.runRecords)

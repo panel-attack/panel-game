@@ -544,6 +544,17 @@ function Theme:loadFont()
 
 end
 
+-- Returns the theme's image of the path in its menu folder, or else the default theme's, such as "icons/endless"
+---@param path string the image's path in the menu folder without its extension
+---@return love.Texture
+function Theme:loadMenuImage(path)
+  local image = self:load_theme_img("menu/" .. path)
+  if not image then
+    error("No theme has the menu image " .. path .. " in its menu folder")
+  end
+  return image
+end
+
 function Theme:loadMenuGraphics()
   self.images.bg_main = UpdatingImage(self:load_theme_img("background/main"), self.bg_main_is_tiled, self.bg_main_speed_x, self.bg_main_speed_y, consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
 

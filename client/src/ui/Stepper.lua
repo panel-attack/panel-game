@@ -1,108 +1,117 @@
 local PATH = (...):gsub('%.[^%.]+$', '')
 local UIElement = require(PATH .. ".UIElement")
-local TextButton = require(PATH .. ".TextButton")
 local Label = require(PATH .. ".Label")
+local ImageContainer = require(PATH .. ".ImageContainer")
 local Layout = require(PATH .. ".Layout")
 local class = require("common.lib.class")
 local util = require("common.lib.util")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local UIKeyPress = require("client.src.input.UIKeyPress")
+local Theme = require("client.src.mods.Theme")
 
-local NAV_BUTTON_WIDTH = 25
-local EMPTY_STEPPER_WIDTH = 160
+-- the width and height of each arrow
+local ARROW_SIZE = 24
+-- the room between each arrow and the choice's name
+local CHOICE_GAP = 4
+local CHOICE_FONT_SIZE = 20
 
--- The label's size along the axis: the size its rules fix, or its text's measure when they don't fix one
----@param label Label
----@param axis "horizontal"|"vertical"
----@return number
-local function labelLength(label, axis)
-  return Layout.fixedLength(label.layoutRules, axis) or (axis == "horizontal" and label.contentWidth or label.contentHeight)
+-- The name of one of a stepper's choices
+---@class StepperChoiceName
+---@field text string localization key of the name, or the name itself when translate is false
+---@field translate boolean? whether to translate the text, true when nil
+
+-- Shows the choice the stepper is on, writing its name, or nothing and no arrows when it has no choices
+---@param self Stepper
+local function showChoice(self)
+  local hasChoices = #self.names > 0
+  self.leftArrow:setVisibility(hasChoices)
+  self.rightArrow:setVisibility(hasChoices)
+  if hasChoices then
+    local name = self.names[self.selectedIndex]
+    self.choice:setText(name.text, nil, name.translate ~= false)
+  else
+    self.choice:setText("", nil, false)
+  end
 end
 
-local function setLabels(self, labels, values, selectedIndex)
+-- Gives the stepper the choices of the names and values and puts it on the one at the index
+---@param self Stepper
+---@param names StepperChoiceName[]
+---@param values any[]
+---@param selectedIndex integer
+local function setChoices(self, names, values, selectedIndex)
   self.selectedIndex = selectedIndex
   self.values = values
-  self.labels = labels
-
-  self:removeLabelChildren()
-
-  if (#labels == 0) then
-    self.rightButton:setVisibility(false);
-    self.leftButton:setVisibility(false);
-    self.stepperWidth = EMPTY_STEPPER_WIDTH
-    self:setFixedSize(self.stepperWidth, self.stepperHeight)
-    return
-  end
-
-  for _, label in ipairs(labels) do
-      label:setLayoutRule("floating", Layout.floatAt("centerCenter"))
-      self.stepperWidth = math.max(labelLength(label, "horizontal") + 10 + NAV_BUTTON_WIDTH * 2, self.stepperWidth)
-      self.stepperHeight = math.max(labelLength(label, "vertical") + 4, self.stepperHeight)
-
-      self:addChild(label)
-      label:setVisibility(false)
-  end
-
-  self.labels[self.selectedIndex]:setVisibility(true)
-  self.value = self.values[self.selectedIndex]
-  self:setFixedSize(self.stepperWidth, self.stepperHeight)
-  self.rightButton:setVisibility(true);
-  self.leftButton:setVisibility(true);
+  self.names = names
+  self.value = values[selectedIndex]
+  showChoice(self)
 end
 
+-- Steps to the choice at the index, as left, right and a tap on an arrow do, staying put past either end of the list
 local function setState(self, i)
-  local new_index = util.bound(1, i, #self.labels)
+  local new_index = util.bound(1, i, #self.names)
   if i ~= new_index then
     return
   end
 
-  self.labels[self.selectedIndex]:setVisibility(false)
   self.selectedIndex = new_index
   self.value = self.values[new_index]
-  self.labels[new_index]:setVisibility(true)
+  showChoice(self)
   self.onChange(self.value)
 end
 
--- UIElement representing a scrolling list of options
+---@class StepperOptions : UiElementOptions
+---@field names StepperChoiceName[] the names of the choices, in the order of their values
+---@field values any[] the choices' values
+---@field selectedIndex integer? the choice it starts on, the first when nil
+---@field onChange fun(value: any)? told the value of each choice stepped to
+
+-- Picks one of a list of choices by stepping left or right, writing the current choice's name between two arrows.
 ---@class Stepper : UiElement
+---@field names StepperChoiceName[] the names of the choices, in the order of their values
+---@field values any[] the choices' values
+---@field selectedIndex integer the index of the choice it is on
+---@field value any the value of the choice it is on
+---@field onChange fun(value: any) told the value of each choice stepped to
+---@field leftArrow ImageContainer the arrow to the choice before, which a tap takes
+---@field choice Label the name of the choice it is on
+---@field rightArrow ImageContainer the arrow to the choice after, which a tap takes
+---@overload fun(options: StepperOptions): Stepper
 local Stepper = class(
   function(self, options)
     self.onChange = options.onChange or function() end
-    self.selectedIndex = options.selectedIndex or 1
-    -- the stepper grows to fit its widest and tallest labels, from the size it was given
-    self.stepperWidth = Layout.fixedLength(self.layoutRules, "horizontal") or 0
-    self.stepperHeight = Layout.fixedLength(self.layoutRules, "vertical") or 0
+    self:setLayoutRule("childGap", CHOICE_GAP)
+    self:setLayoutRule("childAlignment", Layout.CENTER_VERTICALLY)
 
-    local navButtonWidth = 25
-    self.leftButton = TextButton({
-      layoutRules = {sizing = {horizontal = Layout.fixed(navButtonWidth)}, floating = Layout.floatAt("leftCenter")},
-      label = Label.createBody({text = "<", translate = false}),
-      onClick = function(selfElement, inputSource, holdTime)
-        setState(self, self.selectedIndex - 1)
-      end
-    })
-    self.rightButton = TextButton({
-      layoutRules = {sizing = {horizontal = Layout.fixed(navButtonWidth)}, floating = Layout.floatAt("rightCenter")},
-      label = Label.createBody({text = ">", translate = false}),
-      onClick = function(selfElement, inputSource, holdTime)
-        setState(self, self.selectedIndex + 1)
-      end
-    })
-    self:addChild(self.leftButton)
-    self:addChild(self.rightButton)
+    self.leftArrow = ImageContainer({image = GAME.theme:loadMenuImage("ArrowLeft"),
+                                     layoutRules = {sizing = Layout.fixedSize(ARROW_SIZE, ARROW_SIZE)}})
+    self.leftArrow.activate = function()
+      self:setState(self.selectedIndex - 1)
+    end
+    self.choice = Label({text = "", translate = false, fontName = "strong", fontSize = CHOICE_FONT_SIZE,
+                         textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
+    self.rightArrow = ImageContainer({image = GAME.theme:loadMenuImage("ArrowRight"),
+                                      layoutRules = {sizing = Layout.fixedSize(ARROW_SIZE, ARROW_SIZE)}})
+    self.rightArrow.activate = function()
+      self:setState(self.selectedIndex + 1)
+    end
+    self:addChild(self.leftArrow)
+    self:addChild(self.choice)
+    self:addChild(self.rightArrow)
+    self:colorForRowSelection(false)
 
     self.color = {.5, .5, 1, .7}
     self.borderColor = {.7, .7, 1, .7}
 
-    setLabels(self, options.labels, options.values, self.selectedIndex)
+    setChoices(self, options.names, options.values, options.selectedIndex or 1)
 
     self.TYPE = "Stepper"
   end,
   UIElement
 )
 
-Stepper.setLabels = setLabels
+Stepper.setChoices = setChoices
 Stepper.setState = setState
 
 -- Left and right step to the neighboring value
@@ -120,11 +129,15 @@ function Stepper:handlePress(inputSource, dt)
   return true
 end
 
-function Stepper:refreshLocalization()
-  for i, label in ipairs(self.labels) do
-    label:refreshLocalization()
-  end
-  UIElement.refreshLocalization(self)
+-- Writes the choice's name in the theme's selected color and tints the arrows with it while the selection is on the stepper's
+-- row, and otherwise writes the name in the normal text color and tints the arrows in the subtitle color
+---@param isRowSelected boolean
+function Stepper:colorForRowSelection(isRowSelected)
+  local choiceColorName = isRowSelected and Theme.TEXT_COLOR_NAMES.SELECTED or Theme.TEXT_COLOR_NAMES.NORMAL
+  local arrowColorName = isRowSelected and Theme.TEXT_COLOR_NAMES.SELECTED or Theme.TEXT_COLOR_NAMES.SUBTITLE
+  self.choice:setTextColorName(choiceColorName)
+  self.leftArrow.color = Theme.getTextColor(arrowColorName)
+  self.rightArrow.color = Theme.getTextColor(arrowColorName)
 end
 
 function Stepper:drawSelf()
@@ -134,13 +147,6 @@ function Stepper:drawSelf()
     GraphicsUtil.setColor(self.borderColor)
     GraphicsUtil.drawRectangle("line", 0, 0, self.layoutRect.width, self.layoutRect.height)
     GraphicsUtil.setColor(1, 1, 1, 1)
-  end
-end
-
--- Remove all attached labels, preserving the navigation buttons
-function Stepper:removeLabelChildren()
-  for i = #self.children, 3, -1 do
-    self.children[i]:detach()
   end
 end
 

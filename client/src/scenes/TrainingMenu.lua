@@ -1,6 +1,5 @@
 local Scene = require("client.src.scenes.Scene")
 local ui = require("client.src.ui")
-local Layout = require("client.src.ui.Layout")
 local class = require("common.lib.class")
 local tableUtils = require("common.lib.tableUtils")
 local CharacterSelectVsSelf = require("client.src.scenes.CharacterSelectVsSelf")
@@ -66,16 +65,15 @@ function TrainingMenu:load(sceneParams)
     table.insert(garbagePatternValues, value)
   end
   
-  local garbagePatternLabels = {}
+  local garbagePatternChoiceNames = {}
   for _, garbagepatternName in ipairs(garbagePatternNames) do
-    table.insert(garbagePatternLabels, ui.Label.createBody({
+    table.insert(garbagePatternChoiceNames, {
         text = garbagepatternName,
-        translate = tableUtils.contains(translatableGarbagePatternNames, garbagepatternName),
-        layoutRules = {sizing = Layout.fixedSize(70, 25)}}))
+        translate = tableUtils.contains(translatableGarbagePatternNames, garbagepatternName)})
   end
 
   local garbagePatternStepper = ui.Stepper({
-      labels = garbagePatternLabels,
+      names = garbagePatternChoiceNames,
       values = garbagePatternValues,
       selectedIndex = 1,
       onChange = function(value)
@@ -100,7 +98,7 @@ function TrainingMenu:load(sceneParams)
   })
 
   local menuItems = {
-    ui.StepperMenuItem.create("Garbage Pattern", nil, false, garbagePatternStepper),
+    ui.StepperMenuItem({title = "Garbage Pattern", translate = false, stepper = garbagePatternStepper}),
     ui.SliderMenuItem.create("width", nil, nil, widthSlider),
     ui.SliderMenuItem.create("height", nil, nil, heightSlider),
     ui.ButtonMenuItem({title = "go_", onClick = function()

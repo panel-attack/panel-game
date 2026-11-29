@@ -163,17 +163,18 @@ function OptionsMenu:loadInfoScreen(text)
 end
 
 function OptionsMenu:loadBaseMenu()
-  local languageData, languageLabels = Localization:getLanguageLabelsWithFonts()
   local currentLanguageCode = Localization:getCurrentLanguageCode()
   local languageIndex = Localization:getLanguageIndex(currentLanguageCode)
 
   local languageCodes = {}
-  for i, language in ipairs(languageData) do
+  local languageNames = {}
+  for i, language in ipairs(Localization:getLanguages()) do
     languageCodes[#languageCodes + 1] = language.code
+    languageNames[#languageNames + 1] = {text = language.name, translate = false}
   end
 
   local languageStepper = ui.Stepper({
-    labels = languageLabels,
+    names = languageNames,
     values = languageCodes,
     selectedIndex = languageIndex,
     onChange = function(value)
@@ -185,7 +186,7 @@ function OptionsMenu:loadBaseMenu()
   })
 
   local baseMenuOptions = {
-      ui.StepperMenuItem.create("op_language", nil, nil, languageStepper),
+      ui.StepperMenuItem({title = "op_language", stepper = languageStepper}),
       ui.ButtonMenuItem({title = "op_general", onClick = function()
           self:playValidationSfx()
           self:switchToScreen("generalMenu")
@@ -338,15 +339,15 @@ end
 
 function OptionsMenu:loadGraphicsMenu()
   local themeIndex
-  local themeLabels = {}
+  local themeNames = {}
   for i, v in ipairs(themeIds) do
-    themeLabels[#themeLabels + 1] = ui.Label.createBody({text = v, translate = false})
+    themeNames[#themeNames + 1] = {text = v, translate = false}
     if config.theme == v then
       themeIndex = i
     end
   end
   local themeStepper = ui.Stepper({
-    labels = themeLabels,
+    names = themeNames,
     values = themeIds,
     selectedIndex = themeIndex,
     onChange = function(value)
@@ -455,7 +456,7 @@ function OptionsMenu:loadGraphicsMenu()
 
   ---@type MenuItem[]
   local graphicsMenuOptions = {
-    ui.StepperMenuItem.create("op_theme", nil, nil, themeStepper),
+    ui.StepperMenuItem({title = "op_theme", stepper = themeStepper}),
     ui.ButtonGroupMenuItem.create("op_scale", nil, nil, scaleButtonGroup),
     ui.SliderMenuItem.create("op_portrait_darkness", nil, nil, createConfigSlider("portrait_darkness", 0, 100)),
     ui.ButtonGroupMenuItem.create("op_popfx", nil, nil, createToggleButtonGroup("popfx")),
@@ -483,10 +484,9 @@ end
 function OptionsMenu:loadSoundMenu()
   local musicFrequencyIndexMap = {["stage"] = 1, ["often_stage"] = 2, ["either"] = 3, ["often_characters"] = 4, ["characters"] = 5}
   local musicFrequencyStepper = ui.Stepper({
-    labels = {
-      ui.Label.createBody({text = "op_only_stage"}), ui.Label.createBody({text = "op_often_stage"}),
-      ui.Label.createBody({text = "op_stage_characters"}), ui.Label.createBody({text = "op_often_characters"}),
-      ui.Label.createBody({text = "op_only_characters"})
+    names = {
+      {text = "op_only_stage"}, {text = "op_often_stage"}, {text = "op_stage_characters"}, {text = "op_often_characters"},
+      {text = "op_only_characters"}
     },
     values = {"stage", "often_stage", "either", "often_characters", "characters"},
     selectedIndex = musicFrequencyIndexMap[config.use_music_from],
@@ -507,7 +507,7 @@ function OptionsMenu:loadSoundMenu()
         SoundController:applyConfigVolumes()
       end)),
       ui.ButtonGroupMenuItem.create("op_menu_music", nil, nil, createToggleButtonGroup("enableMenuMusic", function() self:applyMusic() end)),
-      ui.StepperMenuItem.create("op_use_music_from", nil, nil, musicFrequencyStepper),
+      ui.StepperMenuItem({title = "op_use_music_from", stepper = musicFrequencyStepper}),
       ui.ButtonGroupMenuItem.create("op_music_delay", nil, nil, createToggleButtonGroup("danger_music_changeback_delay")),
     ui.ButtonMenuItem({title = "mm_music_test", onClick = function()
         GAME.navigationStack:push(SoundTest())

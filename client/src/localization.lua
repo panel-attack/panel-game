@@ -2,7 +2,6 @@
 local FILENAME = "client/assets/localization.csv"
 local consts = require("common.engine.consts")
 local logger = require("common.lib.logger")
-local ui = require("client.src.ui")
 local class = require("common.lib.class")
 local fileUtils = require("client.src.FileUtils")
 
@@ -174,23 +173,14 @@ function Localization:getCurrentLanguageCode()
   return "EN"
 end
 
--- Creates language labels by temporarily switching to each language to load proper fonts
--- Returns: array of {code, name} pairs, array of labels with proper fonts
-function Localization:getLanguageLabelsWithFonts()
-  local languageData = {}
-  local languageLabels = {}
-  local originalLanguageCode = self:getCurrentLanguageCode()
-
-  for k, languageCode in ipairs(self:get_list_codes()) do
-    GAME:setLanguage(languageCode)
-    local languageName = self.data[languageCode]["LANG"]
-    languageData[#languageData + 1] = {code = languageCode, name = languageName}
-    languageLabels[#languageLabels + 1] = ui.Label.createBody({text = languageName, translate = false})
+-- Returns each language's code and its name written in that language, in the order of the language list
+---@return {code: string, name: string}[]
+function Localization:getLanguages()
+  local languages = {}
+  for _, languageCode in ipairs(self:get_list_codes()) do
+    languages[#languages + 1] = {code = languageCode, name = self.data[languageCode]["LANG"]}
   end
-
-  GAME:setLanguage(originalLanguageCode)
-
-  return languageData, languageLabels
+  return languages
 end
 
 -- Gets the index of a language code in the list

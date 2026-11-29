@@ -1,6 +1,5 @@
 local Scene = require("client.src.scenes.Scene")
 local ui = require("client.src.ui")
-local Layout = require("client.src.ui.Layout")
 local tableUtils = require("common.lib.tableUtils")
 local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
@@ -15,9 +14,6 @@ local SoundTest = class(
 )
 
 SoundTest.name = "SoundTest"
-
-local BUTTON_WIDTH = 70
-local BUTTON_HEIGHT = 25
 
 -- Returns a button for a choice in a button group whose onChange plays the move sound; the button plays no validation
 -- sound of its own over the music the choice starts
@@ -58,27 +54,24 @@ local function createSfxMenuInfo(characterId)
   local musicFiles = {normal_music = true, normal_music_start = true, danger_music = true, danger_music_start = true}
   local supportedSoundFormats = {mp3 = true, ogg = true, wav = true, it = true, flac = true}
   local soundFiles = tableUtils.filter(characterFiles, function(fileName) return not musicFiles[string.match(fileName, "(.*)[.]")] and supportedSoundFormats[string.match(fileName, "[.](.*)")] end)
-  local sfxLabels = {}
+  local sfxNames = {}
   local sfxValues = {}
   for _, sfx in ipairs(soundFiles) do
-    sfxLabels[#sfxLabels + 1] = ui.Label.createBody({
+    sfxNames[#sfxNames + 1] = {
         text = string.match(sfx, "(.*)[.]"),
-        translate = false,
-        layoutRules = {sizing = Layout.fixedSize(BUTTON_WIDTH, BUTTON_HEIGHT)},
-        isVisible = false})
+        translate = false}
     sfxValues[#sfxValues + 1] = sfx
   end
-  return sfxLabels, sfxValues
+  return sfxNames, sfxValues
 end
 
 function SoundTest:load()
-  local characterLabels = {}
+  local characterNames = {}
   local characterIds = {}
   for _, character in pairs(characters) do
-    characterLabels[#characterLabels + 1] = ui.Label.createBody({
+    characterNames[#characterNames + 1] = {
         text = character.display_name,
-        translate = false,
-        layoutRules = {sizing = Layout.fixedSize(BUTTON_WIDTH, BUTTON_HEIGHT)}})
+        translate = false}
     characterIds[#characterIds + 1] = character.id
   end
   
@@ -87,14 +80,14 @@ function SoundTest:load()
   local sfxStepper
   local characterStepper = ui.Stepper(
     {
-      labels = characterLabels,
+      names = characterNames,
       values = characterIds,
       selectedIndex = 1,
       onChange = function(value)
         self:playMoveSfx()
 
-        local labels, values = createSfxMenuInfo(value)
-        sfxStepper:setLabels(labels, values, 1)
+        local names, values = createSfxMenuInfo(value)
+        sfxStepper:setChoices(names, values, 1)
 
         if playButtonGroup.value == "character" then
           playMusic("character", value, musicTypeButtonGroup.value)
@@ -104,18 +97,17 @@ function SoundTest:load()
   )
   
   
-  local stageLabels = {}
+  local stageNames = {}
   local stageIds = {}
   for _, stage in pairs(stages) do
-    stageLabels[#stageLabels + 1] = ui.Label.createBody({
+    stageNames[#stageNames + 1] = {
         text = stage.display_name,
-        translate = false,
-        layoutRules = {sizing = Layout.fixedSize(BUTTON_WIDTH, BUTTON_HEIGHT)}})
+        translate = false}
     stageIds[#stageIds + 1] = stage.id
   end
   local stageStepper = ui.Stepper(
     {
-      labels = stageLabels,
+      names = stageNames,
       values = stageIds,
       selectedIndex = 1,
       onChange = function(value) 
@@ -168,11 +160,11 @@ function SoundTest:load()
     }
   )
   
-  local labels, values = createSfxMenuInfo(characterStepper.value)
+  local names, values = createSfxMenuInfo(characterStepper.value)
   
   sfxStepper = ui.Stepper(
     {
-      labels = labels,
+      names = names,
       values = values,
       selectedIndex = 1,
       onChange = function(value)
@@ -182,18 +174,18 @@ function SoundTest:load()
   )
   
   local playCharacterSFXFn = function()
-    if #sfxStepper.labels > 0 then
+    if #sfxStepper.names > 0 then
       love.audio.play(love.audio.newSource(characters[characterStepper.value].path.."/"..sfxStepper.value, "static"))
     end
   end
 
   local menuLabelWidth = 120
   local soundTestMenuOptions = {
-    ui.StepperMenuItem.create("character", nil, nil, characterStepper),
-    ui.StepperMenuItem.create("stage", nil, nil, stageStepper),
+    ui.StepperMenuItem({title = "character", stepper = characterStepper}),
+    ui.StepperMenuItem({title = "stage", stepper = stageStepper}),
     ui.ButtonGroupMenuItem.create("op_music_type", nil, nil, musicTypeButtonGroup),
     ui.ButtonGroupMenuItem.create("Background", nil, false, playButtonGroup),
-    ui.StepperMenuItem.create("op_music_sfx", nil, nil, sfxStepper),
+    ui.StepperMenuItem({title = "op_music_sfx", stepper = sfxStepper}),
     ui.ButtonMenuItem({title = "op_music_play", onClick = playCharacterSFXFn}),
     ui.ButtonMenuItem({title = "back", onClick = function()
       SoundController:stopMusic()
