@@ -12,7 +12,6 @@ local Theme = require("client.src.mods.Theme")
 
 -- Sometimes controllers register buttons as "pressed" even though they aren't. If they have been pressed longer than this they don't count.
 local MAX_PRESS_DURATION = 0.5
-local pendingInputText = "__"
 
 -- Represents the state of the InputConfigMenu
 -- NOT_SETTING: when we are not polling for a new key
@@ -81,32 +80,33 @@ end
 function InputConfigMenu:updateInputConfigMenuLabels()
   for i, key in ipairs(consts.KEY_NAMES) do
     local keyDisplayName = self:getKeyDisplayName(inputManager.inputConfigurations[self.configIndex][key])
-    self:currentKeyLabelForKeyIndex(i):setText(keyDisplayName, nil, false)
+    self:keyBindingRowForIndex(i):setBinding(keyDisplayName)
   end
 end
 
----@param keyIndex integer index of the key in consts.KEY_NAMES
----@return Label
-function InputConfigMenu:currentKeyLabelForKeyIndex(keyIndex)
-  -- the slider is the first menu item
-  return self.menu.menuItems[keyIndex + 1].bindingButton.label
+-- The key binding row of the key at the index of consts.KEY_NAMES, after the slider at the menu's index 1
+---@param index integer
+---@return KeyBindingMenuItem
+function InputConfigMenu:keyBindingRowForIndex(index)
+  return self.menu.menuItems[index + 1]
+end
+
+-- Has the key binding row of the key at the index of consts.KEY_NAMES wait for its key with the selection on it, and the menu
+-- wait for the key in the state
+---@param index integer
+---@param keySettingState integer KEY_SETTING_STATE.SETTING_KEY_TRANSITION or KEY_SETTING_STATE.SETTING_ALL_KEYS_TRANSITION
+function InputConfigMenu:waitForKeyAt(index, keySettingState)
+  self:keyBindingRowForIndex(index):setWaitingForKey(true)
+  self.menu:setSelectedIndex(index + 1)
+  self:setSettingKeyState(keySettingState)
 end
 
 function InputConfigMenu:updateKey(key, pressedKey, index)
   self:playValidationSfx()
   local config = inputManager.inputConfigurations[self.configIndex]
   inputManager:changeKeyBindingOnInputConfiguration(config, key, pressedKey)
-  local keyDisplayName = self:getKeyDisplayName(pressedKey)
 
-  -- Update the menu item (index + 1 to account for slider at position 1)
-  local menuItemIndex = index + 1
-  local menuItem = self.menu.menuItems[menuItemIndex]
-  if menuItem.setBinding then
-    menuItem:setBinding(keyDisplayName)
-  end
-  if menuItem.setSettingKey then
-    menuItem:setSettingKey(false)
-  end
+  self:keyBindingRowForIndex(index):setWaitingForKey(false)
 
   self:refreshUI()
 end
@@ -125,16 +125,7 @@ function InputConfigMenu:setAllKeys()
     self:updateKey(consts.KEY_NAMES[self.index], pressedKey, self.index)
     if self.index < #consts.KEY_NAMES then
       self.index = self.index + 1
-      local menuItemIndex = self.index + 1 
-      local menuItem = self.menu.menuItems[menuItemIndex]
-      if menuItem.setBinding then
-        menuItem:setBinding(pendingInputText)
-      end
-      if menuItem.setSettingKey then
-        menuItem:setSettingKey(true)
-      end
-      self.menu:setSelectedIndex(menuItemIndex)
-      self:setSettingKeyState(KEY_SETTING_STATE.SETTING_ALL_KEYS_TRANSITION)
+      self:waitForKeyAt(self.index, KEY_SETTING_STATE.SETTING_ALL_KEYS_TRANSITION)
     else
       self:setSettingKeyState(KEY_SETTING_STATE.NOT_SETTING)
     end
@@ -151,31 +142,13 @@ function InputConfigMenu:setKeyStart(key)
       break
     end
   end
-  local menuItemIndex = self.index + 1 
-  local menuItem = self.menu.menuItems[menuItemIndex]
-  if menuItem.setBinding then
-    menuItem:setBinding(pendingInputText)
-  end
-  if menuItem.setSettingKey then
-    menuItem:setSettingKey(true)
-  end
-  self.menu:setSelectedIndex(menuItemIndex)
-  self:setSettingKeyState(KEY_SETTING_STATE.SETTING_KEY_TRANSITION)
+  self:waitForKeyAt(self.index, KEY_SETTING_STATE.SETTING_KEY_TRANSITION)
 end
 
 function InputConfigMenu:setAllKeysStart()
   self:playValidationSfx()
   self.index = 1
-  local menuItemIndex = self.index + 1 
-  local menuItem = self.menu.menuItems[menuItemIndex]
-  if menuItem.setBinding then
-    menuItem:setBinding(pendingInputText)
-  end
-  if menuItem.setSettingKey then
-    menuItem:setSettingKey(true)
-  end
-  self.menu:setSelectedIndex(menuItemIndex)
-  self:setSettingKeyState(KEY_SETTING_STATE.SETTING_ALL_KEYS_TRANSITION)
+  self:waitForKeyAt(self.index, KEY_SETTING_STATE.SETTING_ALL_KEYS_TRANSITION)
 end
 
 function InputConfigMenu:clearAllInputs()
@@ -290,7 +263,7 @@ function InputConfigMenu:loadUI()
 
   for i, key in ipairs(consts.KEY_NAMES) do
     local keyDisplayName = self:getKeyDisplayName(inputManager.inputConfigurations[self.configIndex][key])
-    local keyBindingItem = KeyBindingMenuItem.create({
+    local keyBindingItem = KeyBindingMenuItem({
       keyName = key,
       bindingText = keyDisplayName,
       onActivate = function()
@@ -311,7 +284,11 @@ function InputConfigMenu:loadUI()
   self.backMenuItem = ui.ButtonMenuItem({title = "back", onClick = self:createExitMenuFunction()})
   menuOptions[#menuOptions + 1] = self.backMenuItem
 
-  self.menu = ui.Menu({menuItems = menuOptions})
+  -- scrolls when its rows are taller than the room the screen leaves it
+  self.menu = ui.Menu({
+    menuItems = menuOptions,
+    layoutRules = {sizing = {vertical = Layout.fixed(themes[config.theme].main_menu_max_height)}}
+  })
   contentStack:addElement(self.menu)
   self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
 

@@ -183,6 +183,7 @@ local allTests = {
   "client.tests.StepperTests",
   "client.tests.MenuSwitchTests",
   "client.tests.MenuSliderTests",
+  "client.tests.KeyBindingMenuItemTests",
   "client.tests.LabelTests",
   "client.tests.UIElementLayoutTests",
   "client.tests.ContainerLayoutTests",

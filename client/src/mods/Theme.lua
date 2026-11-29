@@ -466,6 +466,8 @@ Theme.TEXT_COLOR_NAMES = {
   SELECTED = "selected",
   -- the line under a menu row's title
   SUBTITLE = "subtitle",
+  -- the key a key binding row binds, written on its light pill
+  KEY_BINDING = "keyBinding",
 }
 
 -- Errors if the textColors of the theme's config aren't three numbers by the name of a text color themes have

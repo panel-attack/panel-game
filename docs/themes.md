@@ -558,6 +558,7 @@ A theme gives the colors text is written in, each named by the role of the text:
 - `complete`: a puzzle goal that is met
 - `selected`: the title of the menu row the selection is on, and its icon
 - `subtitle`: the line under a menu row's title
+- `keyBinding`: the key a key binding row binds, written on its light pill
 
 Give them in config.json with `textColors`, each as its red, green and blue from 0 to 1:
 
@@ -570,7 +571,8 @@ Give them in config.json with `textColors`, each as its red, green and blue from
   "objective": [0.9, 0.7, 0.1],
   "complete": [0.4, 0.9, 0.4],
   "selected": [0.9647, 0.7804, 0.3686],
-  "subtitle": [0.7216, 0.7529, 0.8784]
+  "subtitle": [0.7216, 0.7529, 0.8784],
+  "keyBinding": [0.102, 0.1255, 0.2745]
 }
 ```
 

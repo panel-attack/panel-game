@@ -1,100 +1,103 @@
 local PATH = (...):gsub('%.[^%.]+$', '')
 local MenuItem = require(PATH .. ".MenuItem")
+local UiElement = require(PATH .. ".UIElement")
 local Label = require(PATH .. ".Label")
-local TextButton = require(PATH .. ".TextButton")
 local Layout = require(PATH .. ".Layout")
-local GraphicsUtil = require("client.src.graphics.graphics_util")
 local class = require("common.lib.class")
+local Theme = require("client.src.mods.Theme")
+
+local PILL_HEIGHT = 24
+-- the room left and right of the binding in its pill
+local PILL_PADDING = 10
+local BINDING_FONT_SIZE = 15
+-- what the binding shows while the row waits for its key
+local WAITING_TEXT = "__"
+
+-- Draws the pill a key binding row writes its bound key on, from its theme's UI style file.
+---@class KeyBindingKey : UiElement
+---@field isWaiting boolean whether the row waits for its key
+local KeyBindingKey = class(
+---@param self KeyBindingKey
+function(self, options)
+  self.isWaiting = false
+end, UiElement)
+KeyBindingKey.TYPE = "KeyBindingKey"
+KeyBindingKey.uiStyle = "KeyBindingKey"
+local KEY_DRAW_STATES = {"default", "waiting"}
+
+---@return string[]
+function KeyBindingKey:getAllDrawStates()
+  return KEY_DRAW_STATES
+end
+
+-- Returns the waiting state while the row waits for its key
+---@return string
+function KeyBindingKey:getCurrentDrawState()
+  return self.isWaiting and "waiting" or "default"
+end
+
+---@class KeyBindingMenuItemOptions : MenuItemOptions
+---@field keyName string the input it binds, one of consts.KEY_NAMES, whose lowercase name is the title's localization key
+---@field bindingText string the name of the key it is bound to
+---@field onActivate fun() what a select or a tap on the row does
 
 -- Lays out a row of the input configuration that binds a key to one of the game's inputs, showing the bound key at its right.
 ---@class KeyBindingMenuItem : MenuItem
-local KeyBindingMenuItem = class(function(self, options)
-  self.settingKey = false
-  self.keyName = options and options.keyName or nil
-  self.onActivate = options and options.onActivate or nil
+---@field title Label
+---@field bindingText string the name of the key it is bound to
+---@field isWaitingForKey boolean whether it waits for its key
+---@field onActivate fun() what a select or a tap on the row does
+---@field pill KeyBindingKey the pill the binding is written on
+---@field bindingLabel Label the name of the key it is bound to, or __ while it waits for its key
+---@overload fun(options: KeyBindingMenuItemOptions): KeyBindingMenuItem
+local KeyBindingMenuItem = class(
+---@param self KeyBindingMenuItem
+---@param options KeyBindingMenuItemOptions
+function(self, options)
+  assert(options.keyName ~= nil, "A key binding row needs the input it binds")
+  assert(options.bindingText ~= nil, "A key binding row needs the key it is bound to")
+  self.bindingText = options.bindingText
+  self.isWaitingForKey = false
+  self.onActivate = options.onActivate
+  self:addIconAndTexts({title = string.lower(options.keyName)})
+  self.pill = KeyBindingKey({layoutRules = {
+    sizing = {vertical = Layout.fixed(PILL_HEIGHT)},
+    padding = {left = PILL_PADDING, right = PILL_PADDING, top = 0, bottom = 0},
+    childAlignment = Layout.CENTER_VERTICALLY
+  }})
+  self.bindingLabel = Label({text = options.bindingText, translate = false, fontName = "strong",
+                             fontSize = BINDING_FONT_SIZE, textColorName = Theme.TEXT_COLOR_NAMES.KEY_BINDING})
+  self.pill:addChild(self.bindingLabel)
+  self:addChild(self.pill)
 end, MenuItem)
 
 KeyBindingMenuItem.TYPE = "KeyBindingMenuItem"
 KeyBindingMenuItem.uiStyle = "KeyBindingMenuItem"
 
---- Creates a KeyBindingMenuItem with key name label and binding button
----@param options table Options table with keyName, bindingText, onActivate
----@return KeyBindingMenuItem
-function KeyBindingMenuItem.create(options)
-  assert(options.keyName ~= nil)
-  assert(options.bindingText ~= nil)
-
-  local BUTTON_WIDTH = 120
-  local SPACE_BETWEEN = 16
-
-  local menuItem = KeyBindingMenuItem(options)
-
-  local keyLabel = Label.createBody({
-    text = string.lower(options.keyName),
-    fontSize = 12,
-    layoutRules = {sizing = {horizontal = Layout.fixed(224)}}
-  })
-
-  local bindingButton = TextButton({
-    label = Label.createBody({
-      text = options.bindingText,
-      translate = false,
-      fontSize = 12
-    }),
-    onClick = options.onActivate,
-    layoutRules = {sizing = {horizontal = Layout.fixed(BUTTON_WIDTH)}}
-  })
-
-  menuItem.keyLabel = keyLabel
-  menuItem.bindingButton = bindingButton
-
-  menuItem:setLayoutRule("childGap", SPACE_BETWEEN)
-  menuItem:setLayoutRule("childAlignment", {y = "center"})
-
-  menuItem:addChild(keyLabel)
-  menuItem:addChild(bindingButton)
-
-  return menuItem
+-- Writes the binding on the pill, or __ while the row waits for its key
+function KeyBindingMenuItem:showBinding()
+  self.bindingLabel:setText(self.isWaitingForKey and WAITING_TEXT or self.bindingText, nil, false)
+  self.pill.isWaiting = self.isWaitingForKey
 end
 
---- Sets the binding text displayed on the button
----@param text string The binding text to display
+--- Sets the name of the key it is bound to, shown once it no longer waits for its key
+---@param text string
 function KeyBindingMenuItem:setBinding(text)
-  if self.bindingButton and self.bindingButton.label then
-    self.bindingButton.label:setText(text, nil, false)
-  end
+  self.bindingText = text
+  self:showBinding()
 end
 
---- Sets whether this item is currently setting a key
----@param setting boolean True if actively setting a key
-function KeyBindingMenuItem:setSettingKey(setting)
-  self.settingKey = setting
+--- Sets whether the row waits for its key
+---@param isWaiting boolean
+function KeyBindingMenuItem:setWaitingForKey(isWaiting)
+  self.isWaitingForKey = isWaiting
+  self:showBinding()
 end
 
--- Draws the row's UI style file, which shows whether the row is selected, and while the row waits for a key the pulsing box
--- around its binding button
-function KeyBindingMenuItem:drawSelf()
-  self:drawUIStyle()
-  if self.settingKey then
-    local baseOpacity = 0.15
-    local settingKeyAdditionalOpacity = 0.5
-    local fillOpacity = (math.cos(6 * love.timer.getTime()) + 1) / 16 + baseOpacity + settingKeyAdditionalOpacity
-    local borderOpacity = (math.cos(6 * love.timer.getTime()) + 1) / 4 + baseOpacity + settingKeyAdditionalOpacity
-
-    local buttonRect = self.bindingButton.layoutRect
-    local bgColor = GAME.theme.colors.menuSelectedBackgroundColor
-    local borderColor = GAME.theme.colors.menuSelectedBorderColor
-    GraphicsUtil.drawRectangle("fill", buttonRect.x, buttonRect.y, buttonRect.width, buttonRect.height,
-      bgColor[1], bgColor[2], bgColor[3], fillOpacity)
-    GraphicsUtil.drawRectangle("line", buttonRect.x, buttonRect.y, buttonRect.width, buttonRect.height,
-      borderColor[1], borderColor[2], borderColor[3], borderOpacity)
-  end
-end
-
--- The item focuses its binding button
----@return UiElement
-function KeyBindingMenuItem:getControl()
-  return self.bindingButton
+---A select, a click or a tap runs the row
+---@param inputSource InputSource whose select it was; the any-player source for a click or a tap
+function KeyBindingMenuItem:activate(inputSource)
+  self.onActivate()
 end
 
 return KeyBindingMenuItem

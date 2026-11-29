@@ -220,6 +220,7 @@ assertCurrentTextColor(TEXT_COLOR_NAMES.OBJECTIVE, {0.9, 0.7, 0.1}, "the default
 assertCurrentTextColor(TEXT_COLOR_NAMES.COMPLETE, {0.4, 0.9, 0.4}, "the default theme's complete text color")
 assertCurrentTextColor(TEXT_COLOR_NAMES.SELECTED, {0.9647, 0.7804, 0.3686}, "the default theme's selected text color")
 assertCurrentTextColor(TEXT_COLOR_NAMES.SUBTITLE, {0.7216, 0.7529, 0.8784}, "the default theme's subtitle text color")
+assertCurrentTextColor(TEXT_COLOR_NAMES.KEY_BINDING, {0.102, 0.1255, 0.2745}, "the default theme's key binding text color")
 local unknownTextColorOk, unknownTextColorError = pcall(Theme.getTextColor, "caption")
 assert(not unknownTextColorOk and unknownTextColorError:find("caption", 1, true),
        "asking for a text color themes don't have should name it, got: " .. tostring(unknownTextColorError))
