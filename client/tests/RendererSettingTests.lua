@@ -115,6 +115,12 @@ local function tryingAgainKeepsAutomatic()
   end)
 end
 
+local function theFallbackPromptUpdates()
+  withFallbackPrompt(function(scene)
+    scene:update(1 / 60)
+  end)
+end
+
 automaticLeavesLoveRenderersAlone()
 openGLIsTheOnlyRendererLoveMayPick()
 vulkanFailureRestartsWithoutVulkan()
@@ -126,3 +132,4 @@ savedRendererIsRead()
 unknownSavedRendererIsIgnored()
 keepingTheFallbackSavesOpenGL()
 tryingAgainKeepsAutomatic()
+theFallbackPromptUpdates()

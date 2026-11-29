@@ -65,7 +65,7 @@ function RendererFallbackSetup:tryDefaultRendererAgain()
 end
 
 function RendererFallbackSetup:update(dt)
-  GAME.theme.images.bg_main:update(dt)
+  GAME.theme.images.bg_main:play(self.animator)
 end
 
 function RendererFallbackSetup:draw()
