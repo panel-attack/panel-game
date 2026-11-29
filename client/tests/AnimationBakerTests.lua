@@ -23,32 +23,36 @@ local function runIds(runs)
   return table.concat(parts, " | ")
 end
 
--- Returns a node drawing an image with the defaults loadFromFile gives, with the given fields set
+-- Returns the data of a node drawing an image of its own, with the given fields set
 local function node(id, fields)
-  local result = {
-    id = id, texture = {}, animationTracks = {}, children = {}, blendMode = "alpha", alphaMode = "alphamultiply", stencil = false
-  }
+  local result = {id = id, texture = TestUtils.solidImage(2, 2, {1, 1, 1})}
   for key, value in pairs(fields or {}) do
     result[key] = value
   end
   return result
 end
 
-local TRACK = {{steps = {}}}
+-- Returns the tracks of a node that moves
+local function movingTracks()
+  return {{steps = {{animateProperties = {x = 10}, durationSeconds = 1, easeType = "linear"}}}}
+end
 
-local stillRuns = AnimationBaker.findStillRuns
+-- Returns the still runs of the drawables built from the nodes
+local function stillRuns(nodes)
+  return AnimationBaker.findStillRuns(AnimationLoader.loadFromData("", {drawables = nodes}, Animator()))
+end
 
 -- Still parts between moving ones are split into one run before the moving part and one after it
 local function testStillPartsAroundAMovingOneFormTwoRuns()
-  local group = {id = "FrontGroup", animationTracks = {}, children = {node("Front"), node("FrontChild")}}
-  local runs = stillRuns({node("Back"), node("BackOverlap"), node("Mover", {animationTracks = TRACK}), group})
+  local group = {id = "FrontGroup", children = {node("Front"), node("FrontChild")}}
+  local runs = stillRuns({node("Back"), node("BackOverlap"), node("Mover", {animationTracks = movingTracks()}), group})
 
   assertEqual(runIds(runs), "Back,BackOverlap | Front,FrontChild", "The parts before and after Mover should be two runs")
 end
 
 -- A part inside a moving group moves with it, so it isn't still
 local function testPartInsideAMovingGroupIsNotStill()
-  local group = node("Group", {texture = nil, animationTracks = TRACK, children = {node("Inside")}})
+  local group = {id = "Group", animationTracks = movingTracks(), children = {node("Inside")}}
   local runs = stillRuns({node("A"), group, node("B"), node("C")})
 
   assertEqual(runIds(runs), "B,C", "The part in the moving group should end the first run")
@@ -63,14 +67,14 @@ end
 
 -- A repeated image tiles over its size through its quad, which a run image doesn't, so it isn't baked whether or not it scrolls
 local function testRepeatedImageEndsARun()
-  local runs = stillRuns({node("A"), node("B"), node("Repeated", {isRepeated = true}), node("C"), node("D")})
+  local runs = stillRuns({node("A"), node("B"), node("Repeated", {wrap = "repeat"}), node("C"), node("D")})
 
   assertEqual(runIds(runs), "A,B | C,D", "The repeated part should split the runs")
 end
 
 -- A stencil masks with the siblings drawn before it, so none of them can be drawn ahead of time
 local function testSiblingsOfAStencilAreNotStill()
-  local group = {id = "Group", animationTracks = {}, children = {node("Mask"), node("Masked", {stencil = true})}}
+  local group = {id = "Group", children = {node("Mask"), node("Masked", {stencil = true})}}
   local runs = stillRuns({node("A"), node("B"), group, node("C"), node("D")})
 
   assertEqual(runIds(runs), "A,B | C,D", "The stencil and the siblings it masks with should split the runs")
@@ -78,7 +82,7 @@ end
 
 -- A lone still part is already one image, so baking it gains nothing
 local function testLoneStillPartIsNotARun()
-  local runs = stillRuns({node("Lone"), node("Moving", {animationTracks = TRACK}), node("A"), node("B")})
+  local runs = stillRuns({node("Lone"), node("Moving", {animationTracks = movingTracks()}), node("A"), node("B")})
 
   assertEqual(runIds(runs), "A,B", "Only the two still parts together should be a run")
 end

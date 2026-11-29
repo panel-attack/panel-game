@@ -14,7 +14,7 @@ local consts = require("common.engine.consts")
 ---@class SceneAnimation
 ---@field fileName string the animation file inside its folder
 ---@field folder string? the folder holding the file, nil for the current theme's scenes folder
----@field drawables table[] the drawables loaded from the file
+---@field drawables Drawable[] the drawables loaded from the file
 ---@field animator Animator the animator running the drawables' tracks
 ---@field themePath string? the path of the theme the drawables were loaded from, nil when it has its own folder
 ---@field drawScale number the canvas's snapped scale the drawables were loaded for, see GAME:newCanvasSnappedScale
@@ -34,11 +34,11 @@ function(self, fileName, folder, animator, fallbackImage)
 end)
 
 -- Errors naming the file unless its drawables are one container the canvas's size at the canvas's origin, unscaled and unrotated
----@param drawables table[]
+---@param drawables Drawable[]
 ---@param filePath string
 local function assertCanvasContainer(drawables, filePath)
   local container = drawables[1]
-  local isCanvas = #drawables == 1 and container.texture == nil
+  local isCanvas = #drawables == 1 and container.drawSelf == nil
     and container.width == consts.CANVAS_WIDTH and container.height == consts.CANVAS_HEIGHT
     and container.x == 0 and container.y == 0 and container.anchor == "topLeft"
     and container.xScale == 1 and container.yScale == 1 and container.rotation == 0

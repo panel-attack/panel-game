@@ -74,6 +74,10 @@ An array containing drawable objects that will be rendered. This is the main con
 
 ## Drawable Properties
 
+A drawable with a `filePath` draws that image. One without is a container: it draws nothing itself and places its `children`.
+
+A drawable can only have the properties it uses. Any other is an error when the file loads, naming the drawable and the property. The properties under Visual Properties and Texture Properties are for a drawable with an image, so a container can't have a `tint` or an `alpha`: they would change nothing, as its children each draw in their own.
+
 ### Basic Properties
 
 #### `id`
@@ -187,7 +191,7 @@ Array of animation track objects that define how the drawable's properties chang
   - `circin` / `circout` / `circinout` – Circular motion effect.
   - `backin` / `backout` / `backinout` – Overshoots slightly before settling.
   - `elasticin` / `elasticout` / `elasticinout` – Springy, elastic motion.
-- `animateProperties`: Object containing the target values for properties to animate to
+- `animateProperties`: Object containing the target values for properties to animate to. Animating a property the drawable doesn't have is an error, such as `alpha` on a container or `scrollX` on an image that isn't repeated.
 
 ### Hierarchy
 

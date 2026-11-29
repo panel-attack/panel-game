@@ -253,12 +253,12 @@ local function testAnchorPreservationWithXOverride()
   assertApproxEqual(firstOverride.alpha, 0.9, nil, "Alpha should match template")
   
   -- Verify that the anchor offset calculation works correctly with the new x position
-  local anchorOffsetX, anchorOffsetY = AnimationLoader.anchorOffset(firstOverride, firstOverride.anchor)
+  local anchorOffsetX, anchorOffsetY = firstOverride:anchorOffset(firstOverride.anchor)
   assertEqual(anchorOffsetX, 32, "Anchor offset X should be width/2 for center anchor")
   assertEqual(anchorOffsetY, 32, "Anchor offset Y should be height/2 for center anchor")
   
   -- Verify that the object transform calculation uses the correct anchor with the new x position
-  local transformX, transformY = AnimationLoader.objectTransform(firstOverride)
+  local transformX, transformY = firstOverride:objectTransform()
   assertEqual(transformX, 218, "Transform X should be x - anchorOffsetX (250 - 32)")
   assertEqual(transformY, 68, "Transform Y should be y - anchorOffsetY (100 - 32)")
   
@@ -270,12 +270,12 @@ local function testAnchorPreservationWithXOverride()
   assertApproxEqual(secondOverride.alpha, 0.9, nil, "Alpha should match template")
   
   -- Verify that the anchor offset calculation works correctly with the new size
-  local anchorOffsetX2, anchorOffsetY2 = AnimationLoader.anchorOffset(secondOverride, secondOverride.anchor)
+  local anchorOffsetX2, anchorOffsetY2 = secondOverride:anchorOffset(secondOverride.anchor)
   assertApproxEqual(anchorOffsetX2, 32, nil, "Anchor offset X should be width/2 for center anchor (64/2)")
   assertApproxEqual(anchorOffsetY2, 32, nil, "Anchor offset Y should be height/2 for center anchor (64/2)")
   
   -- Verify that the object transform calculation uses the correct anchor with the new position and size
-  local transformX2, transformY2 = AnimationLoader.objectTransform(secondOverride)
+  local transformX2, transformY2 = secondOverride:objectTransform()
   assertApproxEqual(transformX2, -32, nil, "Transform X should be x - anchorOffsetX (0 - 32)")
   assertApproxEqual(transformY2, 184, nil, "Transform Y should be y - anchorOffsetY (216 - 32)")
   
@@ -388,12 +388,13 @@ local function testRepeatedImageScrollsByWholePixels()
   end
   local testPath = "client/tests/AnimationLoaderTestData/"
   local drawables = AnimationLoader.loadFromFile(testPath, testPath .. "repeatTiled.json", Animator(), DRAW_SCALE)
-  drawables[1].scrollX = 10.7
-  drawables[1].scrollY = -3.2
+  local image = drawables[1] --[[@as ImageDrawable]]
+  image.scrollX = 10.7
+  image.scrollY = -3.2
 
   AnimationLoader.drawDrawables(drawables)
 
-  local x, y = drawables[1].quad:getViewport()
+  local x, y = image.quad:getViewport()
   assertEqual(x, 10, "The image should scroll across by whole pixels")
   assertEqual(y, -4, "The image should scroll down by whole pixels")
 end
@@ -528,22 +529,9 @@ local function testRefWithParentFolderErrors()
   assert(tostring(err):find("refWithParentFolder.json", 1, true), "The error should name the file, got: " .. tostring(err))
 end
 
--- Returns a drawable node drawing a solid image of the given size and color, for drawing tests that don't need a file
+-- Returns the data of a node drawing a solid image of the given size and color, for drawing tests that don't need a file
 local function solidNode(width, height, color, x, y, stencil)
-  return {
-    x = x, y = y, width = width, height = height, rotation = 0, xScale = 1, yScale = 1,
-    anchor = "topLeft", pivot = "topLeft", alpha = 1, tint = {1, 1, 1},
-    blendMode = "alpha", alphaMode = "alphamultiply", stencil = stencil,
-    texture = TestUtils.solidImage(width, height, color), children = {}
-  }
-end
-
--- Returns a container node holding the given children
-local function containerNode(children)
-  return {
-    x = 0, y = 0, width = 0, height = 0, rotation = 0, xScale = 1, yScale = 1,
-    anchor = "topLeft", pivot = "topLeft", children = children
-  }
+  return {position = {x = x, y = y}, pivot = "topLeft", stencil = stencil, texture = TestUtils.solidImage(width, height, color)}
 end
 
 -- A masked node only draws where its own earlier siblings drew, not where an earlier masked node's siblings did
@@ -553,14 +541,15 @@ local function testStencilMasksDontLeakIntoLaterMasks()
     return
   end
   local white, red, green = {1, 1, 1}, {1, 0, 0}, {0, 1, 0}
-  local first = containerNode({solidNode(2, 2, white, 0, 0, false), solidNode(1, 1, red, 0, 0, true)})
-  local second = containerNode({solidNode(1, 1, white, 3, 3, false), solidNode(4, 4, green, 0, 0, true)})
+  local first = {children = {solidNode(2, 2, white, 0, 0, false), solidNode(1, 1, red, 0, 0, true)}}
+  local second = {children = {solidNode(1, 1, white, 3, 3, false), solidNode(4, 4, green, 0, 0, true)}}
+  local drawables = AnimationLoader.loadFromData("", {drawables = {first, second}})
   local canvas = love.graphics.newCanvas(4, 4)
 
   love.graphics.push("all")
   love.graphics.setCanvas({canvas, stencil = true})
   love.graphics.clear(0, 0, 0, 1)
-  AnimationLoader.drawDrawables({first, second})
+  AnimationLoader.drawDrawables(drawables)
   love.graphics.pop()
   local pixels = GraphicsUtil.readbackTexture(canvas)
 
@@ -665,9 +654,73 @@ local function testOldRepeatBooleansError()
   assert(tostring(err):find("repeat", 1, true), "The error should point at repeat, got: " .. tostring(err))
 end
 
+-- Asserts that building the data fails with an error holding every one of the parts
+---@param data table animation data with no refs
+---@param animator Animator?
+---@param errorParts string[]
+local function assertDataFailsToLoad(data, animator, errorParts)
+  local loaded, err = pcall(AnimationLoader.loadFromData, "", data, animator)
+
+  assertEqual(loaded, false, "The data should fail to load")
+  for _, part in ipairs(errorParts) do
+    assert(tostring(err):find(part, 1, true), "The error should say " .. part .. ", got: " .. tostring(err))
+  end
+end
+
+local function testFieldOnlyAnotherDrawableHasErrors()
+  local data = {drawables = {{id = "Group", tint = {1, 0, 0}, children = {}}}}
+
+  assertDataFailsToLoad(data, nil, {"container Group", "tint", "an image"})
+end
+
+local function testFieldNoDrawableHasErrors()
+  local data = {drawables = {{id = "Group", colour = {1, 0, 0}}}}
+
+  assertDataFailsToLoad(data, nil, {"container Group", "colour", "no drawable"})
+end
+
+local function testTrackOnAPropertyTheDrawableLacksErrors()
+  local track = {steps = {{animateProperties = {alpha = 1}, durationSeconds = 1, easeType = "linear"}}}
+  local data = {drawables = {{id = "Group", animationTracks = {track}}}}
+
+  assertDataFailsToLoad(data, Animator(), {"container Group", "alpha"})
+end
+
+-- Adds the paths of the animation files in the folder and the folders under it to the paths, in name order
+---@param folder string
+---@param paths string[]
+local function collectAnimationFiles(folder, paths)
+  for _, item in ipairs(love.filesystem.getDirectoryItems(folder)) do
+    local path = folder .. "/" .. item
+    if love.filesystem.getInfo(path, "directory") then
+      collectAnimationFiles(path, paths)
+    elseif item:match("%.json$") and item ~= "config.json" then
+      paths[#paths + 1] = path
+    end
+  end
+end
+
+-- The files the game ships hold no field or track their drawables refuse
+local function testShippedAnimationFilesLoad()
+  local rootFolders = {
+    {root = "client/assets/themes/Panel Attack Modern", files = "client/assets/themes/Panel Attack Modern/scenes"},
+    {root = "client/assets/default_data/stages/Esme Terrace", files = "client/assets/default_data/stages/Esme Terrace"},
+  }
+  for _, folder in ipairs(rootFolders) do
+    local paths = {}
+    collectAnimationFiles(folder.files, paths)
+    assert(#paths > 0, "There should be animation files in " .. folder.files)
+    for _, path in ipairs(paths) do
+      local loaded, result = pcall(AnimationLoader.loadFromFile, folder.root .. "/", path, Animator(), DRAW_SCALE)
+      assert(loaded, path .. " should load, got: " .. tostring(result))
+      AnimationLoader.releaseImages(result)
+    end
+  end
+end
+
 local function runAllTests()
   print("Running AnimationLoader tests...")
-  
+
   testBasicJSONLoading()
   testLoadingRef()
   testLoadingRefWithOverrides()
@@ -704,7 +757,11 @@ local function runAllTests()
   testRepeatingTrackWithoutLengthErrors()
   testUnknownRepeatErrors()
   testOldRepeatBooleansError()
-  
+  testFieldOnlyAnotherDrawableHasErrors()
+  testFieldNoDrawableHasErrors()
+  testTrackOnAPropertyTheDrawableLacksErrors()
+  testShippedAnimationFilesLoad()
+
   print("✓ All AnimationLoader tests passed!")
 end
 

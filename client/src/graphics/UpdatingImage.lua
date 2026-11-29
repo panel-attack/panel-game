@@ -36,7 +36,7 @@ end
 -- The scroll runs on the animator of the scene showing it, so it only moves while that scene is shown.
 ---@class UpdatingImage
 ---@field image love.Texture
----@field drawables table[] the image's one drawable
+---@field drawables Drawable[] the image's one drawable
 ---@field scrolls {property: string, speed: number, length: number}[] the scrolls of a tiled image, none for a stretched one
 ---@field animator Animator? the animator running the scroll
 ---@overload fun(image: love.Texture, tiled: boolean, speedX: number?, speedY: number?, width: number?, height: number?): UpdatingImage

@@ -3,8 +3,12 @@ local GraphicsUtil = require("client.src.graphics.graphics_util")
 local FileUtils = require("client.src.FileUtils")
 local TextureAtlas = require("client.src.graphics.TextureAtlas")
 local AnimationBaker = require("client.src.graphics.AnimationBaker")
+local Drawable = require("client.src.graphics.drawables.Drawable")
+local ImageDrawable = require("client.src.graphics.drawables.ImageDrawable")
+local tableUtils = require("common.lib.tableUtils")
 
--- A class that loads a heirarchy of images and animations from an animation file and returns the drawable objects.
+-- A class that loads a heirarchy of images and animations from an animation file and returns the drawable objects, each built as
+-- the class of drawable its node is.
 -- Their tracks run on the animator passed in, so they only move while its owner updates it.
 ---@class AnimationLoader
 local AnimationLoader =
@@ -13,33 +17,15 @@ local AnimationLoader =
   end
 )
 
--- Returns the offset to apply for the drawable and it's given anchor.
-function AnimationLoader.anchorOffset(drawable, anchor)
-  if anchor == "topLeft" then
-    return 0, 0
-  end
+-- Every class of drawable a node can be built as
+local DRAWABLE_CLASSES = {Drawable, ImageDrawable}
 
-  local w, h = drawable.width, drawable.height
-
-  if anchor == "topCenter" then
-    return w/2, 0
-  elseif anchor == "topRight" then
-    return w, 0
-  elseif anchor == "centerLeft" then
-    return 0, h/2
-  elseif anchor == "center" then
-    return w/2, h/2
-  elseif anchor == "centerRight" then
-    return w, h/2
-  elseif anchor == "bottomLeft" then
-    return 0, h
-  elseif anchor == "bottomCenter" then
-    return w/2, h
-  elseif anchor == "bottomRight" then
-    return w, h
-  else
-    return 0, 0  -- fallback to topLeft
-  end
+-- Returns what an error calls a drawable: its class's kind and its id
+---@param kind string
+---@param id string?
+---@return string
+local function nameOf(kind, id)
+  return kind .. " " .. tostring(id)
 end
 
 -- The ways a track can repeat once it has played all its steps
@@ -121,17 +107,31 @@ local function buildTrackStep(target, track, currentStep, stepAmount, animator, 
   end
 end
 
+-- Errors if a step of the track animates a property the target has no number for, as nothing would be drawn with it
+---@param target Drawable
+---@param track table the track as an animation file writes it
+local function validateTrackProperties(target, track)
+  for _, step in ipairs(track.steps) do
+    for _, property in ipairs(tableUtils.getKeys(step.animateProperties)) do
+      if type(target[property]) ~= "number" then
+        error("The " .. nameOf(target.KIND, target.id) .. " has a track animating " .. tostring(property) .. ", which it doesn't have")
+      end
+    end
+  end
+end
+
 -- Starts the track on the target in the animator, from its first step
----@param target table the drawable whose properties the track changes
+---@param target Drawable the drawable whose properties the track changes
 ---@param track table the track as an animation file writes it
 ---@param animator Animator
 function AnimationLoader.playTrack(target, track, animator)
   validateTrackRepeat(track)
+  validateTrackProperties(target, track)
   buildTrackStep(target, track, 1, 1, animator)
 end
 
 -- Stops the tracks of the drawables and their children in the animator, for drawables that are no longer drawn
----@param drawables table[]
+---@param drawables Drawable[]
 ---@param animator Animator
 function AnimationLoader.stopTracks(drawables, animator)
   for _, drawable in ipairs(drawables) do
@@ -164,10 +164,70 @@ local function loadSharedImage(images, path, wrap)
   return texture
 end
 
--- Loads one drawable from the given file directory root and the given animation data.
--- @return table the drawable or nil if it didn't need to be loaded
+-- Returns the image the node draws, loaded if it gives a file path, or nil for a node that draws no image
+---@param rootPath string the folder image file paths are written from
+---@param animationData table the node as the animation file writes it
+---@param images table the images already loaded for this file, see loadSharedImage
+---@return love.Texture?
+local function imageOf(rootPath, animationData, images)
+  if animationData.filePath then
+    return loadSharedImage(images, rootPath .. animationData.filePath, animationData.wrap or "clamp")
+  end
+  local texture = animationData.texture
+  if texture and animationData.wrap == "repeat" then
+    texture:setWrap("repeat", "repeat")
+  end
+  return texture
+end
+
+-- Returns whether the class of drawable takes the field of a node, itself or through a class it extends
+---@param drawableClass Drawable
+---@param field string
+---@return boolean
+local function takesField(drawableClass, field)
+  while drawableClass do
+    for _, taken in ipairs(drawableClass.FIELDS) do
+      if taken == field then
+        return true
+      end
+    end
+    drawableClass = drawableClass.super
+  end
+  return false
+end
+
+-- Returns the kinds of drawable that take the field, each with its article, as an error lists them
+---@param field string
+---@return string
+local function kindsTaking(field)
+  local kinds = {}
+  for _, drawableClass in ipairs(DRAWABLE_CLASSES) do
+    if takesField(drawableClass, field) then
+      local kind = drawableClass.KIND
+      kinds[#kinds + 1] = (kind:find("^[aeiouAEIOU]") and "an " or "a ") .. kind
+    end
+  end
+  return table.concat(kinds, " or ")
+end
+
+-- Errors if the node has a field its class of drawable doesn't take, which would change nothing drawn
+---@param animationData table the node as the animation file writes it
+---@param drawableClass Drawable
+local function validateFields(animationData, drawableClass)
+  for _, field in ipairs(tableUtils.getKeys(animationData)) do
+    if not takesField(drawableClass, field) then
+      local kinds = kindsTaking(field)
+      local has = "The " .. nameOf(drawableClass.KIND, animationData.id) .. " has the field " .. tostring(field)
+      error(has .. (kinds == "" and ", which no drawable has" or ", which only " .. kinds .. " has"))
+    end
+  end
+end
+
+-- Loads one drawable from the given file directory root and the given animation data, as the class of drawable the node is:
+-- an image if it has one, or else a container.
 ---@param animator Animator? the animator the node's tracks run on, needed only when it has tracks
 ---@param images table the images already loaded for this file, see loadSharedImage
+---@return Drawable? drawable nil if it didn't need to be loaded
 local function loadDrawables(rootPath, animationData, animator, images)
   if animationData.ref == nil and animationData.templateOnly then
     -- Skip templateOnly items unless they are references
@@ -176,69 +236,10 @@ local function loadDrawables(rootPath, animationData, animator, images)
 
   assert((animationData.size == nil or animationData.size.width == nil) or animationData.xScale == nil, "Node has both xScale and width set, pick only one way to specify the width")
   assert((animationData.size == nil or animationData.size.height == nil) or animationData.yScale == nil, "Node has both yScale and height set, pick only one way to specify the height")
-  local obj = {
-    id = animationData.id,
-    x = animationData.position and animationData.position.x or 0,
-    y = animationData.position and animationData.position.y or 0,
-    width = animationData.size and animationData.size.width,
-    height = animationData.size and animationData.size.height,
-    rotation = animationData.rotation or 0,
-    xScale = animationData.xScale,
-    yScale = animationData.yScale,
-    alpha = animationData.alpha or 1,
-    blendMode = animationData.blendMode or "alpha",
-    alphaMode = animationData.alphaMode or "alphamultiply",
-    stencil = animationData.stencil == true or false,
-    tint = animationData.tint or {1, 1, 1},
-    anchor = animationData.anchor or "topLeft",
-    pivot = animationData.pivot,
-    animationTracks = animationData.animationTracks or {},
-    originalRef = animationData.originalRef
-  }
-  obj.children = {}
-  local texture = animationData.texture
-  if animationData.filePath then
-    texture = loadSharedImage(images, rootPath .. animationData.filePath, animationData.wrap or "clamp")
-  elseif texture and animationData.wrap == "repeat" then
-    texture:setWrap("repeat", "repeat")
-  end
-  if texture then
-    obj.texture = texture
-    local textureWidth, textureHeight = texture:getDimensions()
-    if animationData.wrap == "repeat" then
-      -- a repeated image tiles over its size instead of stretching to it
-      obj.width = obj.width or textureWidth
-      obj.height = obj.height or textureHeight
-      obj.isRepeated = true
-      obj.scrollX = 0
-      obj.scrollY = 0
-      obj.quad = love.graphics.newQuad(obj.scrollX, obj.scrollY, obj.width, obj.height, textureWidth, textureHeight)
-    else
-      if obj.width then
-        obj.xScale = obj.width / textureWidth
-      end
-      obj.width = textureWidth
-      if obj.height then
-        obj.yScale = obj.height / textureHeight
-      end
-      obj.height = textureHeight
-    end
-  end
-
-  if obj.pivot == nil then
-    if obj.texture then
-      obj.pivot = "center"
-    else
-      obj.pivot = "topLeft" -- Allows containers to work if they don't set height and width
-    end
-  end
-
-  if obj.xScale == nil then
-    obj.xScale = 1
-  end
-  if obj.yScale == nil then
-    obj.yScale = 1
-  end
+  local texture = imageOf(rootPath, animationData, images)
+  local drawableClass = texture and ImageDrawable or Drawable
+  validateFields(animationData, drawableClass)
+  local obj = drawableClass(animationData, texture)
 
   assert(obj.anchor == "topLeft" or obj.width > 0 and obj.height > 0, "Objects must have width and height if you have a non top left anchor")
   assert(obj.pivot == "topLeft" or obj.width > 0 and obj.height > 0, "Objects must have width and height if you have a non top left pivot")
@@ -413,9 +414,9 @@ function AnimationLoader.resolveRefsRecursively(rootPath, nodeTable, loadedFileT
 end
 
 -- Calls fn with each node under the nodes and its parent, each before its children, in draw order
----@param nodes table[]
----@param fn fun(node: table, parent: table?)
----@param parent table? the node the nodes are children of
+---@param nodes Drawable[]
+---@param fn fun(node: Drawable, parent: Drawable?)
+---@param parent Drawable? the node the nodes are children of
 local function forEachNode(nodes, fn, parent)
   for _, node in ipairs(nodes) do
     fn(node, parent)
@@ -424,20 +425,20 @@ local function forEachNode(nodes, fn, parent)
 end
 
 -- Returns each node's transform from the scene's origin, as it is when the data loads
----@param drawables table[]
----@return table<table, love.Transform>
+---@param drawables Drawable[]
+---@return table<Drawable, love.Transform>
 local function worldTransforms(drawables)
   local worlds = {}
   local identity = love.math.newTransform()
   local nodeTransform = love.math.newTransform()
   forEachNode(drawables, function(node, parent)
-    worlds[node] = (worlds[parent] or identity):clone():apply(AnimationLoader.setNodeTransform(nodeTransform, node))
+    worlds[node] = (worlds[parent] or identity):clone():apply(node:writeTransformTo(nodeTransform))
   end)
   return worlds
 end
 
 -- Returns each image the nodes draw once, in draw order
----@param drawables table[]
+---@param drawables Drawable[]
 ---@return love.Texture[]
 local function drawnImages(drawables)
   local textures = {}
@@ -452,7 +453,7 @@ local function drawnImages(drawables)
 end
 
 -- Packs the images the nodes draw into atlas pages so their draws batch, each node drawing its region
----@param drawables table[] drawables built from a file, whose images only they draw
+---@param drawables Drawable[] drawables built from a file, whose images only they draw
 local function moveOntoAtlas(drawables)
   local regions = TextureAtlas.build(drawnImages(drawables))
   forEachNode(drawables, function(node)
@@ -465,7 +466,7 @@ local function moveOntoAtlas(drawables)
 end
 
 -- Frees the images the file loaded that no node draws any more, as baking and the atlas took them off their nodes
----@param drawables table[]
+---@param drawables Drawable[]
 ---@param images table the images loaded for the file, see loadSharedImage
 local function releaseUndrawnImages(drawables, images)
   local drawn = {}
@@ -483,7 +484,7 @@ end
 ---@param rootPath string the folder image file paths are written from
 ---@param rootData table the animation data, with its nodes in drawables
 ---@param animator Animator? the animator the tracks run on, its owner updates it, needed only when the data has tracks
----@return table[] drawables
+---@return Drawable[] drawables
 ---@return table images the images loaded for the data's file paths, see loadSharedImage
 local function buildDrawables(rootPath, rootData, animator)
   local drawables = {}
@@ -505,7 +506,7 @@ end
 -- @param filePath String the full path of the file to load
 ---@param animator Animator the animator the tracks run on, its owner updates it
 ---@param drawScale number the pixel density the drawables are drawn at, GAME:newCanvasSnappedScale() for the canvas
--- @return table an array of drawables representing all the objects with their tracks running
+---@return Drawable[] drawables all the objects with their tracks running
 function AnimationLoader.loadFromFile(rootPath, filePath, animator, drawScale)
   local loadedFileTables = {}   -- filePath → parsed table
   local idLookupTable   = {}    -- "id" → node table
@@ -533,7 +534,7 @@ end
 
 -- Frees the images the drawables loadFromFile returned draw, their run images included, once nothing draws them any more.
 -- An image holds memory the garbage collector doesn't see, so a caller replacing its drawables frees the old ones at once.
----@param drawables table[] the drawables loadFromFile returned
+---@param drawables Drawable[] the drawables loadFromFile returned
 function AnimationLoader.releaseImages(drawables)
   for _, texture in ipairs(drawnImages(drawables)) do
     texture:release()
@@ -550,127 +551,21 @@ end
 ---@param rootPath string the folder image file paths are written from
 ---@param rootData table the animation data, with its nodes in drawables
 ---@param animator Animator? the animator the tracks run on, its owner updates it, needed only when the data has tracks
----@return table[] drawables
+---@return Drawable[] drawables
 function AnimationLoader.loadFromData(rootPath, rootData, animator)
   return (buildDrawables(rootPath, rootData, animator))
 end
 
--- DRAWING CODE
-
--- Shader used for clipping using a stencil pass
-local alphaDiscardShader = love.graphics.newShader([[
-    vec4 effect(vec4 tintColor, Image tex, vec2 texCoord, vec2 screenCoord)
-    {
-        vec4 pixelColor = Texel(tex, texCoord);
-
-        if (pixelColor.a * tintColor.a <= 0.0)
-        {
-            discard;
-        }
-
-        return vec4(0.0);
-    }
-]])
-
-function AnimationLoader.objectTransform(obj)
-  local ax, ay = AnimationLoader.anchorOffset(obj, obj.anchor)
-  return obj.x - ax, obj.y - ay, obj.rotation, obj.xScale, obj.yScale
-end
-
--- Sets the transform to the node's position, anchor, rotation and scale about its pivot, from its parent's space into its own.
--- LÖVE builds it in one call, where translating, rotating and scaling one step at a time would take five.
----@param transform love.Transform
----@param node table
----@return love.Transform transform
-function AnimationLoader.setNodeTransform(transform, node)
-  local px, py = AnimationLoader.anchorOffset(node, node.pivot)
-  local wx, wy, wrot, xScale, yScale = AnimationLoader.objectTransform(node)
-  return transform:setTransformation(wx + px, wy + py, wrot, xScale, yScale, px, py)
-end
-
--- Reused by every node drawn, as applying it copies it onto the graphics transform
-local nodeTransform = love.math.newTransform()
-
-
-local function drawSiblingsBeforeNode(parent, node)
-  love.graphics.setShader(alphaDiscardShader)
-  for _, sibling in ipairs(parent.children) do
-    if sibling == node then
-      break
-    end
-    AnimationLoader.drawNode(sibling, nil)
-  end
-  love.graphics.setShader()
-end
-
 -- Draws a scene's drawables in order, starting from the default blend mode the nodes assume and restoring the graphics state afterwards so their colors don't leak into what draws next.
 -- Each node only pushes its transform, saving and restoring the whole state once per scene instead of once per node.
----@param drawables table[] the drawables loadFromFile returned
+---@param drawables Drawable[] the drawables loadFromFile returned
 function AnimationLoader.drawDrawables(drawables)
   love.graphics.push("all")
   love.graphics.setBlendMode("alpha", "alphamultiply")
   for _, drawable in ipairs(drawables) do
-    AnimationLoader.drawNode(drawable)
+    drawable:draw()
   end
   love.graphics.pop()
-end
-
--- Draws one node and its children, it sets its own color and resets the blend mode it changes; a node that uses a stencil is
--- drawn only where its siblings before it drew, inside any clip already open.
--- A node holding a baked run draws the run's image first, and one whose subtree draws no image of its own draws nothing else.
-function AnimationLoader.drawNode(d, parent)
-    if d.bakedRun then
-      -- the run's image holds its parts' color already multiplied by their alpha
-      love.graphics.setBlendMode("alpha", "premultiplied")
-      love.graphics.setColor(1, 1, 1, 1)
-      love.graphics.draw(d.bakedRun.texture, d.bakedRun.transform)
-      love.graphics.setBlendMode("alpha", "alphamultiply")
-    end
-    if d.drawsNothing then
-      return
-    end
-
-    love.graphics.push()
-    love.graphics.applyTransform(AnimationLoader.setNodeTransform(nodeTransform, d))
-
-    if d.texture then
-      local usesStencil = d.stencil
-      local usesBlendAlphaMode = not GraphicsUtil.isDefaultBlendMode(d.blendMode, d.alphaMode)
-
-      if usesStencil then
-        assert(parent, "To use a stencil you need siblings")
-        GraphicsUtil.clipStack:pushShape(drawSiblingsBeforeNode, parent, d)
-      end
-
-      if usesBlendAlphaMode then
-        love.graphics.setBlendMode(d.blendMode, d.alphaMode)
-      end
-
-      love.graphics.setColor(d.tint[1], d.tint[2], d.tint[3], d.alpha)
-      if d.quad then
-        if d.isRepeated then
-          -- whole pixels, so the scrolling image's edges stay sharp
-          d.quad:setViewport(math.floor(d.scrollX), math.floor(d.scrollY), d.width, d.height)
-        end
-        love.graphics.draw(d.texture, d.quad, 0, 0)
-      else
-        love.graphics.draw(d.texture, 0, 0)
-      end
-
-      if usesBlendAlphaMode then
-        love.graphics.setBlendMode("alpha", "alphamultiply")
-      end
-
-      if usesStencil then
-        GraphicsUtil.clipStack:pop()
-      end
-    end
-
-    for _, child in ipairs(d.children) do
-      AnimationLoader.drawNode(child, d)
-    end
-
-    love.graphics.pop()
 end
 
 return AnimationLoader
