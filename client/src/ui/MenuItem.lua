@@ -272,6 +272,7 @@ function MenuItem:getControl()
   return self.control
 end
 
+-- Focuses the item's control
 ---@param inputSource InputSource
 function MenuItem:onFocus(inputSource)
   local control = self:getControl()

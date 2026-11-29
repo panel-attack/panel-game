@@ -110,6 +110,8 @@ function KeyBindingMenuItem:drawSelf()
   end
 end
 
+-- The item focuses its binding button
+---@return UiElement
 function KeyBindingMenuItem:getControl()
   return self.bindingButton
 end

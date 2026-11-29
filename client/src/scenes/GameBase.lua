@@ -386,20 +386,6 @@ function GameBase:readyToProceedToNextScene()
   return InputSource.anyPlayer:isAnyPressed() or (tableUtils.length(input.mouse.isDown) > 0)
 end
 
--- Returns the longest time any of the keys has been held for, ignoring keys held for longer than maxTime
----@param pressedKeys table<any, number>
----@param maxTime number
----@return number
-local function getLongestHeldTime(pressedKeys, maxTime)
-  local longestHold = 0
-  for _, heldTime in pairs(pressedKeys) do
-    if heldTime <= maxTime and heldTime > longestHold then
-      longestHold = heldTime
-    end
-  end
-  return longestHold
-end
-
 -- Returns how far the longest held button is towards leaving the game over screen
 -- Only buttons that started being held after the game over screen appeared are considered
 ---@return number # progress between 0 and 1
@@ -410,7 +396,7 @@ function GameBase:getHoldToContinueProgress()
 
   local displayTime = love.timer.getTime() - self.gameOverStartTime
   local longestHold = math.max(InputSource.anyPlayer:longestHeldKeysSeconds(displayTime),
-                               getLongestHeldTime(input.mouse.isPressed, displayTime))
+                               InputSource.longestHeldSeconds(input.mouse.isPressed, displayTime))
 
   return math.min(longestHold / GameBase.HOLD_TO_CONTINUE_DURATION, 1)
 end

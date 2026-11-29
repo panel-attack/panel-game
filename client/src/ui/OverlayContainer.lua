@@ -120,12 +120,4 @@ function OverlayContainer:onRelease()
   end
 end
 
--- A back closes the overlay
----@param inputSource InputSource
-function OverlayContainer:back(inputSource)
-  if self.active then
-    self:close()
-  end
-end
-
 return OverlayContainer

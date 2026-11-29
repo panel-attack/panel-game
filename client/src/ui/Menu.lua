@@ -323,6 +323,7 @@ function Menu:focusSelectedItem()
   end
 end
 
+-- Focuses the selected item
 ---@param inputSource InputSource
 function Menu:onFocus(inputSource)
   local item = self.menuItems[self.selectedIndex]
@@ -331,11 +332,13 @@ function Menu:onFocus(inputSource)
   end
 end
 
+-- Moves the selection up an item, from the first to the last
 function Menu:selectPreviousItem()
   self:setSelectedIndex(wrap(1, self.selectedIndex - 1, #self.menuItems))
   self:playMoveSfx()
 end
 
+-- Moves the selection down an item, from the last to the first
 function Menu:selectNextItem()
   self:setSelectedIndex(wrap(1, self.selectedIndex + 1, #self.menuItems))
   self:playMoveSfx()

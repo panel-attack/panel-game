@@ -35,6 +35,7 @@ function ScrollMenu:setSelectedIndex(index)
   end
 end
 
+-- Focuses the selected child
 ---@param inputSource InputSource
 function ScrollMenu:onFocus(inputSource)
   local child = self.selectedIndex and self.children[self.selectedIndex]

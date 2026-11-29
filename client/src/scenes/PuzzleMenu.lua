@@ -675,10 +675,6 @@ end
 
 function PuzzleMenu:updateSelf(dt)
   self.inputDeviceOverlay:openInputDeviceOverlayIfNeeded()
-
-  if self.inputDeviceOverlay:isActive() then
-    return
-  end
 end
 
 function PuzzleMenu:draw()

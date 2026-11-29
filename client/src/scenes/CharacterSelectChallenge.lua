@@ -3,11 +3,6 @@ local class = require("common.lib.class")
 local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
 
--- a selection stacking its players' elements top to bottom across its whole cell
-local COLUMN_SELECTION_RULES = {sizing = {horizontal = Layout.GROW}}
--- a selection putting its players' elements side by side as tall as its cell, centered on each other
-local ROW_SELECTION_RULES = {sizing = {vertical = Layout.GROW}, childAlignment = Layout.CENTER_VERTICALLY}
-
 ---@class CharacterSelectChallenge : CharacterSelect
 local CharacterSelectChallenge = class(
   function (self, sceneParams)
@@ -27,9 +22,9 @@ function CharacterSelectChallenge:loadUserInterface()
   })
   self.uiRoot:addChild(self.ui.grid)
 
-  self.ui.panelSelection = ui.MultiPlayerSelectionWrapper({alignment = "top", layoutRules = COLUMN_SELECTION_RULES})
+  self.ui.panelSelection = ui.MultiPlayerSelectionWrapper({alignment = "top", layoutRules = Layout.COLUMN_SELECTION_RULES})
   self.ui.panelSelection:setTitle("panels")
-  self.ui.stageSelection = ui.MultiPlayerSelectionWrapper({alignment = "left", layoutRules = ROW_SELECTION_RULES})
+  self.ui.stageSelection = ui.MultiPlayerSelectionWrapper({alignment = "left", layoutRules = Layout.ROW_SELECTION_RULES})
   self.ui.stageSelection:setTitle("stage")
   self.ui.readyButton = self:createReadyButton()
   local characterButtons = self:getCharacterButtons()

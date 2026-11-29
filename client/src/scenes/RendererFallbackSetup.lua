@@ -41,9 +41,7 @@ local RendererFallbackSetup = class(function(self, sceneParams)
     self:playValidationSfx()
     self:tryDefaultRendererAgain()
   end)
-  self.menu = ui.Menu.createCenteredMenu({keepButton, tryAgainButton}, 0)
-  -- the menu takes its place in the stack rather than centering itself on the screen
-  self.menu:setLayoutRule("floating", nil)
+  self.menu = ui.Menu({menuItems = {keepButton, tryAgainButton}})
   contentStack:addElement(self.menu)
   self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
 

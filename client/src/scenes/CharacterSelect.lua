@@ -61,11 +61,6 @@ end, Scene)
 function CharacterSelect:customLoad()
 end
 
--- updates specific to the child scene
-function CharacterSelect:customUpdate(sceneParams)
-  -- error("The function customUpdate needs to be implemented on the scene")
-end
-
 function CharacterSelect:customDraw()
 
 end
@@ -555,7 +550,6 @@ function CharacterSelect.applySuperSelectInteraction(characterButton)
     return true
   end
 
-  ---@diagnostic disable-next-line: duplicate-set-field
   characterButton.lostFocus = function(self, inputSource)
     holdTimes[inputSource] = nil
     self.updateSuperSelectShader(self.superSelectImage, 0)
@@ -995,7 +989,6 @@ function CharacterSelect:createSpeedSlider(player, height, min)
     end,
   })
   -- a focused speed slider takes all four directions, and a select or a back resigns the focus
-  ---@diagnostic disable-next-line: duplicate-set-field
   speedSlider.handlePress = function(self, inputSource, dt)
     if inputSource:isPressed(UIKeyPress.SELECT) or inputSource:isPressed(UIKeyPress.BACK) then
       self:playValidationSfx()
@@ -1097,14 +1090,6 @@ function CharacterSelect:updateSelf(dt)
   self.inputDeviceOverlay:openInputDeviceOverlayIfNeeded()
   -- a cursor only reads its player's own device, so a device no player has asks for the devices again
   self.inputDeviceOverlay:openIfUnassignedDeviceUsed()
-
-  if self.inputDeviceOverlay:isActive() then
-    return
-  end
-
-  if self:customUpdate() then
-    return
-  end
 end
 
 function CharacterSelect:drawSelf()

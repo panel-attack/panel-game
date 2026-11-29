@@ -92,7 +92,9 @@ LayoutSolver.ATTACH_POINTS = {
 }
 local ATTACH_POINTS = LayoutSolver.ATTACH_POINTS
 
-local ALIGN_SHARES = {left = 0, top = 0, center = 0.5, right = 1, bottom = 1}
+-- the share of the room an alignment leaves before what it aligns
+LayoutSolver.ALIGN_SHARES = {left = 0, top = 0, center = 0.5, right = 1, bottom = 1}
+local ALIGN_SHARES = LayoutSolver.ALIGN_SHARES
 
 ---@class LayoutAxis the names one axis's rules and rect use, so each pass is written once for both axes
 ---@field size "width"|"height"

@@ -39,7 +39,7 @@ function EndlessMenu:loadUserInterface()
   local recordCell = self.ui.grid:createElementAt(2, 1, 2, 1, "recordBox", self.ui.recordBox, nil, true)
   recordCell:setLayoutRule("childAlignment", Layout.CENTER_VERTICALLY)
 
-  self.ui.panelSelection = ui.MultiPlayerSelectionWrapper({alignment = "top", layoutRules = {sizing = {horizontal = Layout.GROW}}})
+  self.ui.panelSelection = ui.MultiPlayerSelectionWrapper({alignment = "top", layoutRules = Layout.COLUMN_SELECTION_RULES})
   self.ui.panelSelection:setTitle("panels")
   local panelCarousel = self:createPanelCarousel(player, self:getHeightUnderTitle(self.ui.panelSelection))
   self.ui.panelSelection:addElement(panelCarousel, player)
@@ -56,10 +56,7 @@ function EndlessMenu:loadUserInterface()
   stageCell:setLayoutRule("childAlignment", Layout.CENTER_HORIZONTALLY)
 
   -- as tall as its cell, the player's toggle centered down it
-  self.ui.styleSelection = ui.MultiPlayerSelectionWrapper({
-    alignment = "left",
-    layoutRules = {sizing = {vertical = Layout.GROW}, childAlignment = Layout.CENTER_VERTICALLY},
-  })
+  self.ui.styleSelection = ui.MultiPlayerSelectionWrapper({alignment = "left", layoutRules = Layout.ROW_SELECTION_RULES})
   self.ui.styleSelection:setTitle("endless_modern")
   local styleContainer, styleSelector = self:createStyleSelection(player, unitSize)
   self.ui.styleSelection:addElement(styleContainer, player, styleContainer.styleSelector)
@@ -67,25 +64,19 @@ function EndlessMenu:loadUserInterface()
   local styleCell = self.ui.grid:createElementAt(5, 2, 1, 1, "styleSelection", self.ui.styleSelection, nil, true)
   styleCell:setLayoutRule("childAlignment", Layout.CENTER_HORIZONTALLY)
 
-  self.ui.speedSelection = ui.MultiPlayerSelectionWrapper({
-    alignment = "top",
-    layoutRules = {sizing = {horizontal = Layout.GROW}},
-  })
+  self.ui.speedSelection = ui.MultiPlayerSelectionWrapper({alignment = "top", layoutRules = Layout.COLUMN_SELECTION_RULES})
   self.ui.speedSelection:setTitle("speed")
   local speedSlider = self:createSpeedSlider(player, self:getHeightUnderTitle(self.ui.speedSelection))
   self.ui.speedSelection:addElement(speedSlider, player, speedSlider.speedSlider)
 
-  self.ui.difficultySelection = ui.MultiPlayerSelectionWrapper({
-    alignment = "top",
-    layoutRules = {sizing = {horizontal = Layout.GROW}},
-  })
+  self.ui.difficultySelection = ui.MultiPlayerSelectionWrapper({alignment = "top", layoutRules = Layout.COLUMN_SELECTION_RULES})
   self.ui.difficultySelection:setTitle("difficulty")
 
   local difficultyHeight = self:getHeightUnderTitle(self.ui.difficultySelection)
   local difficultyCarousel = self:createDifficultyCarousel(player, difficultyHeight, LevelPresets.getClassicEndless)
   self.ui.difficultySelection:addElement(difficultyCarousel, player)
 
-  self.ui.levelSelection = ui.MultiPlayerSelectionWrapper({alignment = "top", layoutRules = {sizing = {horizontal = Layout.GROW}}})
+  self.ui.levelSelection = ui.MultiPlayerSelectionWrapper({alignment = "top", layoutRules = Layout.COLUMN_SELECTION_RULES})
   self.ui.levelSelection:setTitle("level")
   local levelSlider = self:createLevelSlider(player, 20, self:getHeightUnderTitle(self.ui.levelSelection))
   self.ui.levelSelection:addElement(levelSlider, player, levelSlider.levelSlider)

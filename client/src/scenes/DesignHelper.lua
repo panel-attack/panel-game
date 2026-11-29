@@ -28,8 +28,8 @@ function DesignHelper:load()
   self.rankedSelection:addChild(trueLabel)
   self.rankedSelection:addChild(falseLabel)
   self.grid:createElementAt(3, 2, 2, 1, "ranked", self.rankedSelection)
-  self.rankedSelection:addElement(self:loadRankedSelection(96))
-  self.rankedSelection:addElement(self:loadRankedSelection(96))
+  self.rankedSelection:addElement(self:loadRankedSelection())
+  self.rankedSelection:addElement(self:loadRankedSelection())
 end
 
 function DesignHelper:loadGrid()
@@ -50,7 +50,7 @@ function DesignHelper:loadGrid()
   -- end
 end
 
-function DesignHelper:loadRankedSelection(width)
+function DesignHelper:loadRankedSelection()
   local rankedSelector = ui.BoolSelector({startValue = true})
 
   return rankedSelector

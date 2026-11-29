@@ -331,9 +331,7 @@ function InputConfigMenu:loadUI()
   self.backMenuItem = ui.MenuItem.createButtonMenuItem("back", nil, nil, self:createExitMenuFunction())
   menuOptions[#menuOptions + 1] = self.backMenuItem
 
-  self.menu = ui.Menu.createCenteredMenu(menuOptions, 0)
-  -- the menu takes its place in the stack rather than centering itself on the screen
-  self.menu:setLayoutRule("floating", nil)
+  self.menu = ui.Menu({menuItems = menuOptions})
   contentStack:addElement(self.menu)
   self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
 

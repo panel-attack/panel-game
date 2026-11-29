@@ -14,7 +14,6 @@ require("client.src.input.JoystickProvider")
 ---@field isDown table<string, boolean> Input state tracking
 ---@field isPressed table<string, number> Input press duration tracking
 ---@field isUp table<string, boolean> Input release state tracking
----@field isPressedWithRepeat function
 ---@field joystickProvider JoystickProvider
 ---@field id string Unique identifier (e.g., "config_1")
 ---@field deviceType InputDeviceType Device type ("keyboard", "controller", "touch", or nil if empty)
@@ -22,14 +21,13 @@ require("client.src.input.JoystickProvider")
 ---@field controllerImageVariant string? Controller icon variant
 ---@field deviceNumber number? Device count of this type (e.g., 2nd keyboard)
 local InputConfiguration = class(
-  function(self, index, isPressedWithRepeatFn, joystickProvider)
+  function(self, index, joystickProvider)
     self.index = index
     self.claimed = false
     self.player = nil
     self.isDown = {}
     self.isPressed = {}
     self.isUp = {}
-    self.isPressedWithRepeat = isPressedWithRepeatFn
     assert(joystickProvider)
     self.joystickProvider = joystickProvider
 
@@ -417,9 +415,8 @@ local touchConfiguration = nil
 function InputConfiguration.getTouchConfiguration()
   if not touchConfiguration then
     -- Create a special InputConfiguration for touch
-    -- We pass dummy values since touch doesn't use the normal config system
-    local dummyFn = function() return false end
-    touchConfiguration = InputConfiguration(0, dummyFn, love.joystick)
+    -- numbered 0, outside the slots of the configurations a device can be given
+    touchConfiguration = InputConfiguration(0, love.joystick)
 
     -- Set touch-specific properties
     touchConfiguration.id = "touch"

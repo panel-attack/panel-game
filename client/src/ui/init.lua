@@ -58,8 +58,6 @@ local ui = {
   Leaderboard = import("./Leaderboard"),
   ---@source LevelSlider.lua
   LevelSlider = import("./LevelSlider"),
-  ---@source Line.lua
-  Line = import("./Line"),
   ---@source LobbyChallengeButton.lua
   LobbyChallengeButton = import("./LobbyChallengeButton"),
   ---@source Menu.lua

@@ -1,10 +1,6 @@
 local InputConfiguration = require("client.src.input.InputConfiguration")
 local logger = require("common.lib.logger")
 
-local function createMockIsPressedWithRepeat(key)
-  return key == "test"
-end
-
 local function createJoystickProvider(joysticks)
   local storedJoysticks = joysticks or {}
   local provider = {}
@@ -17,7 +13,7 @@ local function createJoystickProvider(joysticks)
 end
 
 local function testBasicConstruction()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
 
   assert(config ~= nil, "InputConfiguration should be created")
   assert(config.index == 1, "Index should be set to 1")
@@ -26,15 +22,14 @@ local function testBasicConstruction()
   assert(type(config.isDown) == "table", "isDown should be a table")
   assert(type(config.isPressed) == "table", "isPressed should be a table")
   assert(type(config.isUp) == "table", "isUp should be a table")
-  assert(type(config.isPressedWithRepeat) == "function", "isPressedWithRepeat should be a function")
 
   logger.trace("passed test testBasicConstruction")
 end
 
 local function testConstructionWithDifferentIndex()
-  local config1 = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
-  local config2 = InputConfiguration(5, createMockIsPressedWithRepeat, createJoystickProvider())
-  local config3 = InputConfiguration(8, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config1 = InputConfiguration(1, createJoystickProvider())
+  local config2 = InputConfiguration(5, createJoystickProvider())
+  local config3 = InputConfiguration(8, createJoystickProvider())
 
   assert(config1.index == 1, "Config1 should have index 1")
   assert(config2.index == 5, "Config2 should have index 5")
@@ -43,21 +38,8 @@ local function testConstructionWithDifferentIndex()
   logger.trace("passed test testConstructionWithDifferentIndex")
 end
 
-local function testIsPressedWithRepeatFunction()
-  local testFunction = function(key)
-    return key == "testkey"
-  end
-
-  local config = InputConfiguration(1, testFunction, createJoystickProvider())
-
-  assert(config.isPressedWithRepeat("testkey") == true, "isPressedWithRepeat should return true for testkey")
-  assert(config.isPressedWithRepeat("otherkey") == false, "isPressedWithRepeat should return false for otherkey")
-
-  logger.trace("passed test testIsPressedWithRepeatFunction")
-end
-
 local function testKeyBindingStorage()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
 
   config.Up = "w"
   config.Down = "s"
@@ -73,7 +55,7 @@ local function testKeyBindingStorage()
 end
 
 local function testControllerBindingStorage()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
 
   config.Up = "03000000de280000ff11000001000000:1:dpup"
   config.Down = "03000000de280000ff11000001000000:1:dpdown"
@@ -87,7 +69,7 @@ local function testControllerBindingStorage()
 end
 
 local function testMixedInputBindings()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
 
   config.Up = "w"
   config.Down = "03000000de280000ff11000001000000:1:dpdown"
@@ -101,7 +83,7 @@ local function testMixedInputBindings()
 end
 
 local function testClaimedProperty()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
 
   assert(config.claimed == false, "Should start unclaimed")
 
@@ -115,7 +97,7 @@ local function testClaimedProperty()
 end
 
 local function testPlayerProperty()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
   local mockPlayer = {playerNumber = 1}
 
   assert(config.player == nil, "Should start with no player")
@@ -130,7 +112,7 @@ local function testPlayerProperty()
 end
 
 local function testIsDownTable()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
 
   config.isDown["w"] = true
   config.isDown["s"] = false
@@ -142,7 +124,7 @@ local function testIsDownTable()
 end
 
 local function testIsPressedTable()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
 
   config.isPressed["w"] = 5
   config.isPressed["s"] = 10
@@ -154,7 +136,7 @@ local function testIsPressedTable()
 end
 
 local function testIsUpTable()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
 
   config.isUp["w"] = true
   config.isUp["s"] = false
@@ -166,7 +148,7 @@ local function testIsUpTable()
 end
 
 local function testEmptyConfiguration()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
 
   assert(config.Up == nil, "Empty config should have no Up binding")
   assert(config.Down == nil, "Empty config should have no Down binding")
@@ -179,8 +161,8 @@ local function testEmptyConfiguration()
 end
 
 local function testMultipleConfigurationsAreIndependent()
-  local config1 = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
-  local config2 = InputConfiguration(2, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config1 = InputConfiguration(1, createJoystickProvider())
+  local config2 = InputConfiguration(2, createJoystickProvider())
 
   config1.Up = "w"
   config1.claimed = true
@@ -199,7 +181,7 @@ end
 local function testConfigurationIndex()
   local configs = {}
   for i = 1, 8 do
-    configs[i] = InputConfiguration(i, createMockIsPressedWithRepeat, createJoystickProvider())
+    configs[i] = InputConfiguration(i, createJoystickProvider())
   end
 
   for i = 1, 8 do
@@ -210,7 +192,7 @@ local function testConfigurationIndex()
 end
 
 local function testBindingOverwrite()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
 
   config.Up = "w"
   assert(config.Up == "w", "Should set initial binding")
@@ -225,7 +207,7 @@ local function testBindingOverwrite()
 end
 
 local function testNilBindings()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
 
   config.Up = "w"
   assert(config.Up == "w", "Should set binding")
@@ -237,7 +219,7 @@ local function testNilBindings()
 end
 
 local function testAllKeyNames()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
 
   config.Up = "w"
   config.Down = "s"
@@ -265,7 +247,7 @@ local function testAllKeyNames()
 end
 
 local function testIsEmptyWithNoBindings()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
 
   assert(config:isEmpty() == true, "Empty config should return true for isEmpty()")
 
@@ -273,7 +255,7 @@ local function testIsEmptyWithNoBindings()
 end
 
 local function testIsEmptyWithOneBinding()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
   config.Up = "w"
 
   assert(config:isEmpty() == false, "Config with one binding should return false for isEmpty()")
@@ -282,7 +264,7 @@ local function testIsEmptyWithOneBinding()
 end
 
 local function testIsEmptyWithAllBindings()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
 
   config.Up = "w"
   config.Down = "s"
@@ -302,7 +284,7 @@ local function testIsEmptyWithAllBindings()
 end
 
 local function testIsEmptyAfterClearing()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
 
   config.Up = "w"
   config.Down = "s"
@@ -320,7 +302,7 @@ local function testIsEmptyAfterClearing()
 end
 
 local function testGetDeviceTypeWithKeyboardBinding()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
   config.Up = "w"
 
   assert(config:getDeviceType() == "keyboard", "Keyboard binding should return keyboard device type")
@@ -329,7 +311,7 @@ local function testGetDeviceTypeWithKeyboardBinding()
 end
 
 local function testGetDeviceTypeWithControllerBinding()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
   config.Up = "03000000de280000ff11000001000000:1:dpup"
 
   assert(config:getDeviceType() == "controller", "Controller binding should return controller device type")
@@ -338,7 +320,7 @@ local function testGetDeviceTypeWithControllerBinding()
 end
 
 local function testGetDeviceTypeWithTouchBinding()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
   config.Up = "mouse1"
 
   assert(config:getDeviceType() == "touch", "Mouse binding should return touch device type")
@@ -347,7 +329,7 @@ local function testGetDeviceTypeWithTouchBinding()
 end
 
 local function testGetDeviceTypeWithEmptyConfig()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
 
   assert(config:getDeviceType() == nil, "Empty configuration should return nil device type")
 
@@ -355,7 +337,7 @@ local function testGetDeviceTypeWithEmptyConfig()
 end
 
 local function testParseControllerBindingWithValidBinding()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
   config.Up = "03000000de280000ff11000001000000:1:dpup"
 
   local guid, slot = config:parseControllerBinding("Up")
@@ -367,7 +349,7 @@ local function testParseControllerBindingWithValidBinding()
 end
 
 local function testParseControllerBindingWithKeyboardBinding()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
   config.Up = "w"
 
   local guid, slot = config:parseControllerBinding("Up")
@@ -379,7 +361,7 @@ local function testParseControllerBindingWithKeyboardBinding()
 end
 
 local function testParseControllerBindingWithNilBinding()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
 
   local guid, slot = config:parseControllerBinding("Up")
 
@@ -390,7 +372,7 @@ local function testParseControllerBindingWithNilBinding()
 end
 
 local function testParseControllerBindingWithMalformedBinding()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
   config.Up = "malformed:binding"
 
   local guid, slot = config:parseControllerBinding("Up")
@@ -402,7 +384,7 @@ local function testParseControllerBindingWithMalformedBinding()
 end
 
 local function testParseControllerBindingWithDifferentSlots()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
 
   config.Up = "03000000de280000ff11000001000000:1:dpup"
   config.Down = "03000000de280000ff11000001000000:2:dpdown"
@@ -420,7 +402,7 @@ local function testParseControllerBindingWithDifferentSlots()
 end
 
 local function testParseControllerBindingWithDifferentGUIDs()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
 
   config.Up = "03000000de280000ff11000001000000:1:dpup"
   config.Down = "030000005e040000120b000005050000:1:dpdown"
@@ -435,7 +417,7 @@ local function testParseControllerBindingWithDifferentGUIDs()
 end
 
 local function testGetDeviceNameWithKeyboardBinding()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
   config.Up = "w"
 
   assert(config:getDeviceName() == "Keyboard", "Keyboard binding should return 'Keyboard'")
@@ -444,7 +426,7 @@ local function testGetDeviceNameWithKeyboardBinding()
 end
 
 local function testGetDeviceNameWithTouchBinding()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
   config.Up = "mouse1"
 
   assert(config:getDeviceName() == "Touch", "Mouse binding should return 'Touch'")
@@ -467,7 +449,7 @@ local function testGetDeviceNameWithConnectedController()
   }
 
   local provider = createJoystickProvider({joystick})
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, provider)
+  local config = InputConfiguration(1, provider)
   config.Up = guid .. ":1:dpup"
 
   local deviceName = config:getDeviceName()
@@ -480,7 +462,7 @@ local function testGetDeviceNameWithDisconnectedController()
   local guid = "00000000deadbeef0000000000000000"
 
   local provider = createJoystickProvider()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, provider)
+  local config = InputConfiguration(1, provider)
   config.Up = guid .. ":1:dpup"
 
   local deviceName = config:getDeviceName()
@@ -493,7 +475,7 @@ local function testGetDeviceNameWithUnknownController()
   local guid = "unknown-guid-0000"
 
   local provider = createJoystickProvider()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, provider)
+  local config = InputConfiguration(1, provider)
   config.Up = guid .. ":1:dpup"
 
   local deviceName = config:getDeviceName()
@@ -503,7 +485,7 @@ local function testGetDeviceNameWithUnknownController()
 end
 
 local function testGetDeviceNameWithEmptyConfig()
-  local config = InputConfiguration(1, createMockIsPressedWithRepeat, createJoystickProvider())
+  local config = InputConfiguration(1, createJoystickProvider())
 
   assert(config:getDeviceName() == nil, "Empty configuration should return nil device name")
 
@@ -512,7 +494,6 @@ end
 
 testBasicConstruction()
 testConstructionWithDifferentIndex()
-testIsPressedWithRepeatFunction()
 testKeyBindingStorage()
 testControllerBindingStorage()
 testMixedInputBindings()

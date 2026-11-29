@@ -45,8 +45,6 @@ function LanguageSelectSetup:load(sceneParams)
 
   -- Language selection menu
   self.menu = self:createLanguageMenu()
-  -- the menu takes its place in the stack rather than centering itself on the screen
-  self.menu:setLayoutRule("floating", nil)
   contentStack:addElement(self.menu)
   self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
 
@@ -94,7 +92,7 @@ function LanguageSelectSetup:createLanguageMenu()
     table.insert(languageMenuItems, menuItem)
   end
 
-  local menu = ui.Menu.createCenteredMenu(languageMenuItems, 0, {supportsBackButton = false})
+  local menu = ui.Menu({menuItems = languageMenuItems, supportsBackButton = false})
   return menu
 end
 

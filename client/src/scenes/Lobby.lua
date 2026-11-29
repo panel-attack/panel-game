@@ -186,6 +186,7 @@ function Lobby:closeLeaderboard()
   self:setLeaderboardVisible(false)
 end
 
+-- Shows or hides the leaderboard and moves the lobby menu aside for it
 ---@param isVisible boolean
 function Lobby:setLeaderboardVisible(isVisible)
   self:playMoveSfx()
@@ -429,7 +430,6 @@ function Lobby:openPlayerSubMenu(playerId, button)
   -- lies over the whole scene and draws the line from the button to the menu where the last layout put them
   local subMenuLine = ui.UiElement({layoutRules = {floating = Layout.floatAt("leftTop")}})
   -- Intentional override
-  ---@diagnostic disable-next-line: duplicate-set-field
   subMenuLine.drawSelf = function()
     self:drawSubMenuLine()
   end

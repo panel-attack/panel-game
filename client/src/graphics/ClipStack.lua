@@ -26,11 +26,13 @@ end)
 ---@field owner any
 ---@field node any
 
+-- Draws a rectangle entry's area into the stencil
 ---@param entry ClipEntry
 local function drawRectangle(entry)
   love.graphics.rectangle("fill", entry.x, entry.y, entry.width, entry.height)
 end
 
+-- Draws the shape an entry was given into the stencil
 ---@param entry ClipEntry
 local function drawGivenShape(entry)
   entry.drawShape(entry.owner, entry.node)
@@ -39,6 +41,7 @@ end
 -- love.graphics.stencil on 11 takes a function without arguments, so the entry it draws is passed through here
 ---@type ClipEntry
 local entryBeingCounted
+-- The stencil function, which LÖVE calls without arguments
 local function drawEntryBeingCounted()
   entryBeingCounted.draw(entryBeingCounted)
 end

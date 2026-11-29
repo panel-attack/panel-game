@@ -23,7 +23,7 @@ local UIKeyPress = require("client.src.input.UIKeyPress")
 local logger = require("common.lib.logger")
 
 local function createFakeInputs()
-  return {isDown = {}, isPressed = {}, isUp = {}, isPressedWithRepeat = function() return false end}
+  return {isDown = {}, isPressed = {}, isUp = {}}
 end
 
 local function createPlayerSource(name)

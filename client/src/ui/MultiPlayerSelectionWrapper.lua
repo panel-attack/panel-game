@@ -11,11 +11,8 @@ local UIKeyPress = require("client.src.input.UIKeyPress")
 -- activate action, such as a toggle, is focused whenever the wrapper is, so a select acts on it in place. Any other, such
 -- as a carousel or slider, uses the directions, so a select focuses it and it resigns the focus back to the wrapper.
 ---@class MultiPlayerSelectionWrapper : StackPanel
----@field wrappedElements table<Player, UiElement> what each player has in the wrapper
 ---@field selectors table<Player, UiElement> what the wrapper focuses for a player: the element added for them, or a part of it
 local MultiPlayerSelectionWrapper = class(function(wrapper, options)
-  wrapper.activeElement = nil
-  wrapper.wrappedElements = {}
   wrapper.selectors = {}
 
   wrapper.TYPE = "MultiPlayerSelectionWrapper"
@@ -26,7 +23,6 @@ StackPanel)
 ---@param player Player
 ---@param selector UiElement? the part of uiElement the wrapper focuses for the player, uiElement itself by default
 function MultiPlayerSelectionWrapper:addElement(uiElement, player, selector)
-  self.wrappedElements[player] = uiElement
   self.selectors[player] = selector or uiElement
   StackPanel.addElement(self, uiElement)
 end

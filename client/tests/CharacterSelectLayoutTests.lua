@@ -34,11 +34,23 @@ local function verticalSpan(element)
   return y, y + element.layoutRect.height
 end
 
+-- Returns what the selection holds for the player: its selector, or what the selector is a part of
+---@param selection MultiPlayerSelectionWrapper
+---@param player Player
+---@return UiElement
+local function playerElement(selection, player)
+  local element = selection.selectors[player]
+  while element.parent ~= selection do
+    element = element.parent
+  end
+  return element
+end
+
 -- Asserts the player's style toggle is centered down the style box, under its title
 ---@param scene CharacterSelect
 local function assertStyleToggleIsCenteredInItsBox(scene)
   local selection = scene.ui.styleSelection
-  local container = selection.wrappedElements[scene.players[1]]
+  local container = playerElement(selection, scene.players[1])
   local boxTop, boxBottom = verticalSpan(selection)
   local top, bottom = verticalSpan(container.styleSelector)
   local _, titleBottom = verticalSpan(selection.title)
@@ -66,7 +78,7 @@ local function testTwoPlayersShareTheRoomUnderThePanelsAndLevelTitles()
       local _, titleBottom = verticalSpan(selection.title)
       local rowTop = titleBottom
       for _, player in ipairs(scene.players) do
-        local element = selection.wrappedElements[player]
+        local element = playerElement(selection, player)
         local top, bottom = verticalSpan(element)
         assert(element.layoutRect.height == expected, "a player's row is " .. element.layoutRect.height .. " tall, not " .. expected)
         assert(top == rowTop, "the rows stack straight under the title")
@@ -84,7 +96,7 @@ local function testEndlessGivesThePanelsTheRoomUnderTheirTitle()
     local _, titleHeight = selection.title:getEffectiveDimensions()
     local expected = grid.unitSize - grid.unitMargin * 2 - titleHeight
     assert(scene:getHeightUnderTitle(selection) == expected, "the cell leaves " .. expected .. " under the title")
-    local height = selection.wrappedElements[scene.players[1]].layoutRect.height
+    local height = playerElement(selection, scene.players[1]).layoutRect.height
     assert(height == expected, "the panels are " .. height .. " tall, not " .. expected)
   end)
   logger.trace("passed test testEndlessGivesThePanelsTheRoomUnderTheirTitle")

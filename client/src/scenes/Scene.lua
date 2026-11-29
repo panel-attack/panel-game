@@ -87,6 +87,7 @@ end
 -- The input sources that navigate the scene: the any-player source unless the scene is navigated by its players
 local ANY_PLAYER = {InputSource.anyPlayer}
 
+-- The sources whose presses the scene dispatches each frame
 ---@return InputSource[]
 function Scene:getInputSources()
   return ANY_PLAYER

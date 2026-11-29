@@ -1,11 +1,10 @@
 local PATH = (...):gsub('%.[^%.]+$', '')
 local UiElement = require(PATH .. ".UIElement")
 local Layout = require(PATH .. ".Layout")
+local LayoutSolver = require(PATH .. ".LayoutSolver")
 local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 
--- each childAlignment's share of the room left around the image
-local ALIGNMENT_SHARES = {left = 0, top = 0, center = 0.5, right = 1, bottom = 1}
 local NO_ALIGNMENT = {}
 
 ---@class ImageContainerOptions : UiElementOptions
@@ -85,8 +84,8 @@ function ImageContainer:getImageRect()
   end
   local imageWidth, imageHeight = self.imageWidth * self.scale, self.imageHeight * self.scale
   local alignment = self.layoutRules.childAlignment or NO_ALIGNMENT
-  local x = (width - imageWidth) * ALIGNMENT_SHARES[alignment.x or "left"]
-  local y = (height - imageHeight) * ALIGNMENT_SHARES[alignment.y or "top"]
+  local x = (width - imageWidth) * LayoutSolver.ALIGN_SHARES[alignment.x or "left"]
+  local y = (height - imageHeight) * LayoutSolver.ALIGN_SHARES[alignment.y or "top"]
   return x, y, imageWidth, imageHeight
 end
 

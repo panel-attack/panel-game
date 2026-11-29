@@ -22,6 +22,19 @@ local FILTER_PATTERNS = {
   [InputFieldFilter.ALPHANUMERIC] = "[^_%w]",
 }
 
+-- Returns a fixed sizing at least the size, as large as a fixed sizing given; a growing or fitting sizing is kept
+---@param sizing LayoutSizing?
+---@param size number
+---@return LayoutSizing
+local function fixedAtLeast(sizing, size)
+  if sizing == nil then
+    return Layout.fixed(size)
+  elseif sizing.type == "fixed" then
+    return Layout.fixed(math.max(size, sizing.min))
+  end
+  return sizing
+end
+
 local InputField = class(
   function(self, options)
     local currentFont = love.graphics.getFont()
@@ -37,8 +50,8 @@ local InputField = class(
     -- stretch to fit text, at least as large as a fixed size the caller gave
     local textWidth, textHeight = self.text:getDimensions()
     local sizing = self.layoutRules.sizing or {}
-    self:setLayoutRule("sizing", {horizontal = self.fixedAtLeast(sizing.horizontal, textWidth + 6),
-                                  vertical = self.fixedAtLeast(sizing.vertical, textHeight + 6)})
+    self:setLayoutRule("sizing", {horizontal = fixedAtLeast(sizing.horizontal, textWidth + 6),
+                                  vertical = fixedAtLeast(sizing.vertical, textHeight + 6)})
 
     self.isEditing = false
     self.offset = 0
@@ -49,19 +62,6 @@ local InputField = class(
   end,
   UIElement
 )
-
--- Returns a fixed sizing at least the size, as large as a fixed sizing given; a growing or fitting sizing is kept
----@param sizing LayoutSizing?
----@param size number
----@return LayoutSizing
-function InputField.fixedAtLeast(sizing, size)
-  if sizing == nil then
-    return Layout.fixed(size)
-  elseif sizing.type == "fixed" then
-    return Layout.fixed(math.max(size, sizing.min))
-  end
-  return sizing
-end
 
 ---A click, a tap or a select starts editing the field
 ---@param inputSource InputSource

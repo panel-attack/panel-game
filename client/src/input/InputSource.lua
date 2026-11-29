@@ -97,16 +97,17 @@ function InputSource:isHeld(press)
 end
 
 ---The keys read for any key: the player's device, or for the any-player source every key not ignored until released
+---@param inputSource InputSource
 ---@return {isDown: table, isPressed: table}
-function InputSource:getAnyKeys()
-  return self.player and self:getDevice() or inputManager.mappedKeys
+local function getAnyKeys(inputSource)
+  return inputSource.player and inputSource:getDevice() or inputManager.mappedKeys
 end
 
 ---Returns true on the frame any key starts: any key of the player's device, or for the any-player source any key of any
 ---device but the modifier keys, for screens that go on at any key
 ---@return boolean
 function InputSource:isAnyPressed()
-  for key in pairs(self:getAnyKeys().isDown) do
+  for key in pairs(getAnyKeys(self).isDown) do
     if not UIKeyPress.MODIFIER_KEYS[key] then
       return true
     end
@@ -114,18 +115,27 @@ function InputSource:isAnyPressed()
   return false
 end
 
----Returns the seconds the longest held key has been held, for drawing how far a hold has come
----The modifier keys are left out as for isAnyPressed, and so is a key held for longer than startedWithinSeconds
+---Returns the seconds the longest held of the keys or buttons has been held, leaving out the modifier keys and any held
+---for longer than startedWithinSeconds
+---@param isPressed table<any, number> seconds held by key or button
 ---@param startedWithinSeconds number
----@return number # 0 while no key is held
-function InputSource:longestHeldKeysSeconds(startedWithinSeconds)
+---@return number # 0 while none is held
+function InputSource.longestHeldSeconds(isPressed, startedWithinSeconds)
   local longestHold = 0
-  for key, secondsHeld in pairs(self:getAnyKeys().isPressed) do
+  for key, secondsHeld in pairs(isPressed) do
     if not UIKeyPress.MODIFIER_KEYS[key] and secondsHeld <= startedWithinSeconds and secondsHeld > longestHold then
       longestHold = secondsHeld
     end
   end
   return longestHold
+end
+
+---Returns the seconds the longest held key has been held, for drawing how far a hold has come, of the keys isAnyPressed
+---reads
+---@param startedWithinSeconds number
+---@return number # 0 while no key is held
+function InputSource:longestHeldKeysSeconds(startedWithinSeconds)
+  return InputSource.longestHeldSeconds(getAnyKeys(self).isPressed, startedWithinSeconds)
 end
 
 InputSource.anyPlayer = InputSource()

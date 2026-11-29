@@ -76,6 +76,8 @@ function SliderMenuItem:drawSelf()
   end
 end
 
+-- The item focuses its slider
+---@return UiElement
 function SliderMenuItem:getControl()
   return self.slider
 end

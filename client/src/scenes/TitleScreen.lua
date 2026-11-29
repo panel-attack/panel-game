@@ -69,6 +69,7 @@ function TitleScreen:handlePress(inputSource, dt)
   return false
 end
 
+-- Replaces the title screen with the main menu
 function TitleScreen:goToMainMenu()
   self:playValidationSfx()
   -- a direction held from here would otherwise keep scrolling the main menu

@@ -383,14 +383,6 @@ local function isPressedWithRepeat(inputs, key, delay, repeatPeriod)
   end
 end
 
-function inputManager:isPressedWithRepeat(key, delay, repeatPeriod, inputs)
-  if not inputs then
-    inputs = self
-  end
-
-  return isPressedWithRepeat(inputs, key, delay, repeatPeriod)
-end
-
 -- input migration utils
 local function convertButton(rawButton)
   local letterToDir = {u = "up", d = "down", l = "left", r = "right"}
@@ -518,7 +510,7 @@ function inputManager:load()
 end
 
 for i = 1, inputManager.maxConfigurations do
-  inputManager.inputConfigurations[i] = InputConfiguration(i, isPressedWithRepeat, love.joystick)
+  inputManager.inputConfigurations[i] = InputConfiguration(i, love.joystick)
 end
 
 inputManager.allKeys.isPressedWithRepeat = isPressedWithRepeat

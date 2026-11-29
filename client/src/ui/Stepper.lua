@@ -104,6 +104,10 @@ local Stepper = class(
 Stepper.setLabels = setLabels
 Stepper.setState = setState
 
+-- Left and right step to the neighboring value
+---@param inputSource InputSource
+---@param dt number
+---@return boolean
 function Stepper:handlePress(inputSource, dt)
   if inputSource:isPressedOrRepeating(UIKeyPress.LEFT) then
     self:setState(self.selectedIndex - 1)

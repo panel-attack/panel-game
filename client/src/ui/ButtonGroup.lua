@@ -76,6 +76,10 @@ function ButtonGroup:buttonClicked(button)
   self.selectedIndex = i
 end
 
+-- Left and right choose the neighboring button
+---@param inputSource InputSource
+---@param dt number
+---@return boolean
 function ButtonGroup:handlePress(inputSource, dt)
   if inputSource:isPressedOrRepeating(UIKeyPress.LEFT) then
     self:setActiveButton(self.selectedIndex - 1)

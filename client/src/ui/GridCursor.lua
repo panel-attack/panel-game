@@ -63,6 +63,7 @@ function GridCursor:setTarget(grid, startPosition, activeArea)
   self:focusCellContent()
 end
 
+-- Focuses what is in the selected cell, if it takes focus
 ---@param inputSource InputSource
 function GridCursor:onFocus(inputSource)
   local content = self.target and self:getElementAt(self.selectedGridPos.y, self.selectedGridPos.x).content

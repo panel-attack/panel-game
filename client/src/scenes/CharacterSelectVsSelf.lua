@@ -3,11 +3,6 @@ local class = require("common.lib.class")
 local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
 
--- a selection stacking its players' elements top to bottom across its whole cell
-local COLUMN_SELECTION_RULES = {sizing = {horizontal = Layout.GROW}}
--- a selection putting its players' elements side by side as tall as its cell, centered on each other
-local ROW_SELECTION_RULES = {sizing = {vertical = Layout.GROW}, childAlignment = Layout.CENTER_VERTICALLY}
-
 -- The character select screen scene
 local CharacterSelectVsSelf = class(
   function (self, sceneParams)
@@ -39,20 +34,20 @@ function CharacterSelectVsSelf:loadUserInterface()
   local recordCell = self.ui.grid:createElementAt(2, 1, 2, 1, "recordBox", self.ui.recordBox)
   recordCell:setLayoutRule("childAlignment", Layout.CENTER_VERTICALLY)
 
-  self.ui.panelSelection = ui.MultiPlayerSelectionWrapper({alignment = "top", layoutRules = COLUMN_SELECTION_RULES})
+  self.ui.panelSelection = ui.MultiPlayerSelectionWrapper({alignment = "top", layoutRules = Layout.COLUMN_SELECTION_RULES})
   self.ui.panelSelection:setTitle("panels")
   local panelCarousel = self:createPanelCarousel(player, self:getHeightUnderTitle(self.ui.panelSelection))
   self.ui.panelSelection:addElement(panelCarousel, player)
   self.ui.grid:createElementAt(1, 2, 2, 1, "panelSelection", self.ui.panelSelection)
 
   local stageCarousel = self:createStageCarousel(player, self.ui.grid.unitSize * 3 - self.ui.grid.unitMargin * 2)
-  self.ui.stageSelection = ui.MultiPlayerSelectionWrapper({alignment = "left", layoutRules = ROW_SELECTION_RULES})
+  self.ui.stageSelection = ui.MultiPlayerSelectionWrapper({alignment = "left", layoutRules = Layout.ROW_SELECTION_RULES})
   self.ui.stageSelection:setTitle("stage")
   self.ui.stageSelection:addElement(stageCarousel, player)
   local stageCell = self.ui.grid:createElementAt(3, 2, 3, 1, "stageSelection", self.ui.stageSelection)
   stageCell:setLayoutRule("childAlignment", Layout.CENTER_HORIZONTALLY)
 
-  self.ui.levelSelection = ui.MultiPlayerSelectionWrapper({alignment = "top", layoutRules = COLUMN_SELECTION_RULES})
+  self.ui.levelSelection = ui.MultiPlayerSelectionWrapper({alignment = "top", layoutRules = Layout.COLUMN_SELECTION_RULES})
   self.ui.levelSelection:setTitle("level")
   local levelSlider = self:createLevelSlider(player, 20, self:getHeightUnderTitle(self.ui.levelSelection))
   local oldOnValueChange = levelSlider.onValueChange

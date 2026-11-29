@@ -76,6 +76,10 @@ function Slider:onRelease(x, y)
   self:setValueFromPos(x, true)
 end
 
+-- Left and right move the value by a tick
+---@param inputSource InputSource
+---@param dt number
+---@return boolean
 function Slider:handlePress(inputSource, dt)
   if inputSource:isPressedOrRepeating(UIKeyPress.LEFT) then
     self:setValue(self.value - self.tickAmount, true)

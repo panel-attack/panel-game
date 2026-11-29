@@ -90,9 +90,7 @@ local DiscordCommunitySetup = class(function(self, sceneParams)
   }))
   
   -- Menu buttons
-  local menu = ui.Menu.createCenteredMenu({discordLinkButton, continueButton}, 0)
-  -- the menu takes its place in the stack rather than centering itself on the screen
-  menu:setLayoutRule("floating", nil)
+  local menu = ui.Menu({menuItems = {discordLinkButton, continueButton}})
   contentStack:addElement(menu)
   self.menu = menu
   self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
