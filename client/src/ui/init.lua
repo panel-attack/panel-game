@@ -28,8 +28,6 @@ local ui = {
   ArrowButton = import("./ArrowButton"),
   ---@source BoolSelector.lua
   BoolSelector = import("./BoolSelector"),
-  ---@source BoolSelectorMenuItem.lua
-  BoolSelectorMenuItem = import("./BoolSelectorMenuItem"),
   ---@source Button.lua
   Button = import("./Button"),
   ---@source ButtonGroup.lua
@@ -70,6 +68,8 @@ local ui = {
   Menu = import("./Menu"),
   ---@source MenuItem.lua
   MenuItem = import("./MenuItem"),
+  ---@source MenuSwitch.lua
+  MenuSwitch = import("./MenuSwitch"),
   ---@source MultiPlayerSelectionWrapper.lua
   MultiPlayerSelectionWrapper = import("./MultiPlayerSelectionWrapper"),
   ---@source PagedUniGrid.lua
@@ -98,6 +98,8 @@ local ui = {
   Stepper = import("./Stepper"),
   ---@source StepperMenuItem.lua
   StepperMenuItem = import("./StepperMenuItem"),
+  ---@source SwitchMenuItem.lua
+  SwitchMenuItem = import("./SwitchMenuItem"),
   ---@source TextButton.lua
   TextButton = import("./TextButton"),
   ---@source UiElement.lua

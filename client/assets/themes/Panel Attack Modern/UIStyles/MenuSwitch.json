@@ -1,0 +1,42 @@
+{
+  "drawables": [
+    {"id": "Well", "templateOnly": true, "type": "SlicedImage", "filePath": "menu/Pill", "slice": [11, 11, 11, 11],
+     "tint": [0.039, 0.051, 0.122], "alpha": 0.9},
+    {"id": "Outline", "templateOnly": true, "type": "SlicedImage", "filePath": "menu/PillOutline", "slice": [11, 11, 11, 11],
+     "tint": [0.722, 0.753, 0.878]},
+    {"id": "Knob", "templateOnly": true, "filePath": "menu/Knob", "position": {"x": 3, "y": 3}, "size": {"width": 22, "height": 22}},
+    {"id": "Fill", "templateOnly": true, "type": "SlicedImage", "filePath": "menu/Pill", "slice": [11, 11, 11, 11],
+     "tint": [0.118, 0.745, 0.263]},
+    {"id": "PressedTrack", "templateOnly": true, "type": "SlicedImage", "filePath": "menu/Pill", "slice": [11, 11, 11, 11],
+     "tint": [1, 1, 1], "alpha": 0.15},
+    {
+      "id": "Root",
+      "states": {
+        "default": [
+          {"ref": "Well"},
+          {"ref": "Outline"},
+          {"ref": "Knob"}
+        ],
+        "on": [
+          {"ref": "Well"},
+          {"ref": "Outline"},
+          {"ref": "Fill"},
+          {"ref": "Knob", "overrides": {"position": {"x": 27, "y": 3}}}
+        ],
+        "pressed": [
+          {"ref": "Well"},
+          {"ref": "Outline"},
+          {"ref": "PressedTrack"},
+          {"ref": "Knob"}
+        ],
+        "onPressed": [
+          {"ref": "Well"},
+          {"ref": "Outline"},
+          {"ref": "Fill"},
+          {"ref": "PressedTrack"},
+          {"ref": "Knob", "overrides": {"position": {"x": 27, "y": 3}}}
+        ]
+      }
+    }
+  ]
+}

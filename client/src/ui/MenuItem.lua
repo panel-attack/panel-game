@@ -61,6 +61,9 @@ local ICON_AND_TEXTS_PADDING_RIGHT = 18
 local CENTERED_TEXTS_PADDING = 8
 -- the room above and below a row's texts
 local TEXTS_PADDING_VERTICAL = 8
+-- the room a switch leaves right of itself on top of the row's right padding, which puts its right edge as far in from the
+-- row's right as the icon's left edge is from the row's left
+MenuItem.CONTROL_INSET_RIGHT = ICON_AND_TEXTS_PADDING_LEFT - ICON_AND_TEXTS_PADDING_RIGHT
 -- the room between the icon, the texts and the parts after them
 local ICON_AND_TEXTS_GAP = 20
 -- the room between the title and the subtitle
@@ -135,9 +138,14 @@ end
 -- Adds the control that sets what the row is for after the row's texts, at its right, and gives it the row's presses and the
 -- touches across the row's whole height
 ---@param control UiElement
-function MenuItem:addControl(control)
+---@param insetRight number? room the control leaves right of itself on top of the row's right padding, none when nil
+function MenuItem:addControl(control, insetRight)
   self.control = control
   control.spansParentHeightForTouch = true
+  if insetRight then
+    local padding = self.layoutRules.padding
+    self:setLayoutRule("padding", {left = padding.left, right = padding.right + insetRight, top = padding.top, bottom = padding.bottom})
+  end
   self:addChild(control)
 end
 

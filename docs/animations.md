@@ -58,8 +58,9 @@ The elements drawn from a UI style file, and the states each can be in:
 | `StepperMenuItem.json` | A row of a menu that sets one of a list of values with a stepper | `default`, `selected`, `pressed` |
 | `ButtonGroupMenuItem.json` | A row of a menu that sets a value by picking one of a group of buttons | `default`, `selected`, `pressed` |
 | `SliderMenuItem.json` | A row of a menu that sets a value with a slider | `default`, `selected`, `pressed` |
-| `BoolSelectorMenuItem.json` | A row of a menu that switches something on or off | `default`, `selected`, `pressed` |
+| `SwitchMenuItem.json` | A row of a menu that switches something on or off | `default`, `selected`, `pressed` |
 | `KeyBindingMenuItem.json` | A row of the input configuration that sets the key for one input | `default`, `selected`, `pressed` |
+| `MenuSwitch.json` | The switch at the right of a row that switches something on or off | `default` (off), `on`, `pressed` (off, and a touch or click is holding it down), `onPressed` (on, and a touch or click is holding it down) |
 | `Button.json` | A button | `default`, `pressed` (a touch or click is holding it down), `picked` (it is the chosen one of the buttons it is shown with, such as the On of an Off and On pair), `pickedPressed` (it is picked and a touch or click is holding it down) |
 
 A row's file draws only the row; the stepper, buttons, slider or bool selector on a setting row draw themselves. A row is `pressed` only while a touch holds the row itself, and a setting row gives its touches to those controls, so of the rows only a button row is ever pressed. The default theme's setting row files import the button row's art with `{"ref": "UIStyles/ButtonMenuItem.json#Root"}`, so every row of its menus looks the same. A ref is read from the theme of the file it is in, so a theme with only its own `ButtonMenuItem.json` still has the default theme's setting rows. A theme that gives all its rows a new look writes each of the six files, and its setting row files can import its own `ButtonMenuItem.json` with the same ref.

@@ -7,7 +7,7 @@ local ButtonMenuItem = require("client.src.ui.ButtonMenuItem")
 local StepperMenuItem = require("client.src.ui.StepperMenuItem")
 local ButtonGroupMenuItem = require("client.src.ui.ButtonGroupMenuItem")
 local SliderMenuItem = require("client.src.ui.SliderMenuItem")
-local BoolSelectorMenuItem = require("client.src.ui.BoolSelectorMenuItem")
+local SwitchMenuItem = require("client.src.ui.SwitchMenuItem")
 local KeyBindingMenuItem = require("client.src.ui.KeyBindingMenuItem")
 local Button = require("client.src.ui.Button")
 local ButtonGroup = require("client.src.ui.ButtonGroup")
@@ -677,9 +677,29 @@ end
 
 -- Each kind of setting row is drawn from a UI style file of its own, named for its kind, so a theme can draw each its own way
 local function testEachKindOfSettingRowHasItsOwnFile()
-  for _, rowClass in ipairs({StepperMenuItem, ButtonGroupMenuItem, SliderMenuItem, BoolSelectorMenuItem, KeyBindingMenuItem}) do
+  for _, rowClass in ipairs({StepperMenuItem, ButtonGroupMenuItem, SliderMenuItem, SwitchMenuItem, KeyBindingMenuItem}) do
     assertEqual(rowClass.uiStyle, rowClass.TYPE, "The file a kind of setting row is drawn from")
   end
+end
+
+-- Returns whether the pixel is the white of a switch's knob
+---@param pixels love.ImageData
+---@param x integer
+---@param y integer
+---@return boolean
+local function isKnobWhite(pixels, x, y)
+  local r, g, b = pixels:getPixel(x, y)
+  return r > 0.9 and g > 0.9 and b > 0.9
+end
+
+-- Returns whether the pixel is the green of a switch that is on
+---@param pixels love.ImageData
+---@param x integer
+---@param y integer
+---@return boolean
+local function isOnGreen(pixels, x, y)
+  local r, g, b = pixels:getPixel(x, y)
+  return g > 0.6 and r < 0.3 and b < 0.4
 end
 
 -- Returns a laid out button 40 by 12 with nothing in it, made with the options

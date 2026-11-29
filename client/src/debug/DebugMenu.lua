@@ -4,8 +4,8 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local Layout = require("client.src.ui.Layout")
 
-local function createDebugBoolSelector(debugKey, onChangeFn)
-  return ui.BoolSelector({
+local function createDebugSwitch(debugKey, onChangeFn)
+  return ui.MenuSwitch({
     startValue = DebugSettings.get(debugKey) --[[@as boolean]],
     onValueChange = function(selfElement, value)
       selfElement:playMoveSfx()
@@ -37,12 +37,11 @@ local function buildDebugMenuItems(options)
 
   for _, def in ipairs(DebugSettings.getDefinitions()) do
     if def.type == "boolean" then
-      debugMenuOptions[#debugMenuOptions + 1] = ui.BoolSelectorMenuItem.create(
-        def.label,
-        nil,
-        false,
-        createDebugBoolSelector(def.key)
-      )
+      debugMenuOptions[#debugMenuOptions + 1] = ui.SwitchMenuItem({
+        title = def.label,
+        translate = false,
+        switch = createDebugSwitch(def.key)
+      })
     elseif def.type == "number" then
       debugMenuOptions[#debugMenuOptions + 1] = ui.SliderMenuItem.create(
         def.label,
