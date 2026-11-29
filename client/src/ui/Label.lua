@@ -5,6 +5,7 @@ local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 
 local NO_SIZING = {}
+local WHITE = {1, 1, 1, 1}
 
 -- Returns the width of the text's widest word in the font, the narrowest the text wraps to
 ---@param font love.Font
@@ -31,7 +32,7 @@ end
 ---@field paddingRight number? Right padding in pixels
 ---@field paddingBottom number? Bottom padding in pixels
 ---@field paddingLeft number? Left padding in pixels
----@field textColor table? List of red, green, blue, and alpha color for text
+---@field textColor table? List of red, green, blue, and alpha color for text, white if not given
 
 -- Text, sized by the layout to fit it unless its sizing is fixed. Text that wraps is laid out again at the width the
 -- layout gives it, which is at most its wrap width.
@@ -303,13 +304,10 @@ function Label:drawSelf()
 
   local textX = self.paddingLeft
   local textY = self.paddingTop
-  if self.textColor then
-    GraphicsUtil.setColor(self.textColor[1], self.textColor[2], self.textColor[3], self.textColor[4])
-    GraphicsUtil.draw(self.drawable, math.round(textX), math.round(textY))
-    GraphicsUtil.setColor(1, 1, 1, 1)
-  else
-    GraphicsUtil.drawClearText(self.drawable, math.round(textX), math.round(textY))
-  end
+  local textColor = self.textColor or WHITE
+  GraphicsUtil.setColor(textColor[1], textColor[2], textColor[3], textColor[4])
+  GraphicsUtil.draw(self.drawable, math.round(textX), math.round(textY))
+  GraphicsUtil.setColor(1, 1, 1, 1)
 end
 
 return Label

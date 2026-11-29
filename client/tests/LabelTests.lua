@@ -2,6 +2,8 @@ local Label = require("client.src.ui.Label")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local logger = require("common.lib.logger")
 
+local BACKGROUND_GRAY = 0.5
+
 -- Runs the test, putting the player's language back afterwards
 local function keepingTheLanguage(test)
   local language = Localization:get_language()
@@ -48,6 +50,48 @@ local function testALabelWithAFontNameFollowsTheLanguagesFont()
   logger.trace("passed test testALabelWithAFontNameFollowsTheLanguagesFont")
 end
 
+-- Lays the label out, draws it onto a mid gray canvas of its size and returns the pixels
+---@param label Label
+---@return love.ImageData
+local function drawnOnGray(label)
+  label:layOut()
+  local canvas = love.graphics.newCanvas(label.layoutRect.width, label.layoutRect.height, {dpiscale = 1})
+  love.graphics.push("all")
+  love.graphics.setCanvas(canvas)
+  love.graphics.clear(BACKGROUND_GRAY, BACKGROUND_GRAY, BACKGROUND_GRAY, 1)
+  label:draw()
+  love.graphics.pop()
+  return GraphicsUtil.readbackTexture(canvas)
+end
+
+-- Returns the least and the most red any of the pixels has
+---@param pixels love.ImageData
+---@return number leastRed
+---@return number mostRed
+local function redRange(pixels)
+  local leastRed, mostRed = 1, 0
+  for y = 0, pixels:getHeight() - 1 do
+    for x = 0, pixels:getWidth() - 1 do
+      local red = pixels:getPixel(x, y)
+      leastRed, mostRed = math.min(leastRed, red), math.max(mostRed, red)
+    end
+  end
+  return leastRed, mostRed
+end
+
+-- White text drawn once only brightens a gray background; a black shadow under it would darken pixels beside the text
+local function testALabelsTextIsDrawnWithoutAShadow()
+  local leastRed, mostRed = redRange(drawnOnGray(Label({text = "Hi", translate = false, fontSize = 18})))
+
+  assert(mostRed > 0.9, "the text should be written in white, the brightest pixel has red " .. mostRed)
+  assert(leastRed > BACKGROUND_GRAY - 0.01, "no pixel should be darker than the background, the darkest has red " .. leastRed)
+  logger.trace("passed test testALabelsTextIsDrawnWithoutAShadow")
+end
+
 testALabelWithAFontNameIsWrittenInThatFontOfTheTheme()
 testALabelWithoutAFontNameIsWrittenInTheGlobalFont()
 testALabelWithAFontNameFollowsTheLanguagesFont()
+-- a label needs a window to draw on
+if love.graphics.isActive() then
+  testALabelsTextIsDrawnWithoutAShadow()
+end

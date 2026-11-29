@@ -437,23 +437,6 @@ function GraphicsUtil.isDefaultBlendMode(blendMode, alphaMode)
   return blendMode == "alpha" and alphaMode == "alphamultiply"
 end
 
--- temporary work around to drawing clearer text until we use better fonts
--- draws multiple copies of the same text slightly offset from each other
--- to simultate thickness
--- also draw in 2 stages, first for a drop shadow and second for the main text
--- text: Drawable text object
--- x: The position to draw the object (x-axis).
--- y: The position to draw the object (y-axis).
--- ox: Origin offset (x-axis).
--- oy: Origin offset (y-axis).
-function GraphicsUtil.drawClearText(text, x, y, ox, oy)
-  GraphicsUtil.setColor(0, 0, 0, 1)
-  GraphicsUtil.draw(text, x + 1, y + 1, 0, 1, 1, ox, oy)
-
-  GraphicsUtil.setColor(1, 1, 1, 1)
-  GraphicsUtil.draw(text, x + 0, y + 0, 0, 1, 1, ox, oy)
-end
-
 -- Copies a texture's pixels from the GPU into a new ImageData at the texture's pixel size
 -- LÖVE 12 replaced Canvas:newImageData with love.graphics.readbackTexture, which also reads Images
 -- LÖVE 11 can only read a Canvas, so an Image is first copied into a canvas of its own pixel size and format
