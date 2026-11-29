@@ -16,7 +16,23 @@ A theme keeps the look of its UI elements in its `UIStyles` folder, one animatio
 
 Image paths and file refs in a file are relative to the folder of the theme the file is in. An image or file a theme's own file names that the theme doesn't have comes from the default theme at the same path, so a theme can change a file and keep the default theme's images.
 
-A UI style file draws over one element's rectangle on screen, which the game lays out. Its file has exactly one top-level drawable, a container that is that rectangle: the game gives it its size and place, so it can't have a `size`, `position`, `filePath` or `type`. Templates (`templateOnly`) may sit beside it. Everything inside the container is placed from the rectangle's top left, and a shape or sliced image with no `size` fills the rectangle (see `type`).
+A UI style file draws over one element's rectangle on screen, which the game lays out. Its file has exactly one top-level drawable, a container that is that rectangle: the game gives it its size and place, so it can't have a `size`, `position`, `parentAnchor`, `filePath` or `type`. Templates (`templateOnly`) may sit beside it. Everything inside the container is placed from the rectangle's top left, and a shape or sliced image with no `size` fills the rectangle (see `type`).
+
+The file doesn't know how big the rectangle is, and the same file is drawn over rectangles of different sizes. A drawable that belongs at the rectangle's right or bottom, or part of the way along it, is placed with `parentAnchor`, and one that fills the rectangle is kept inside its sides, or outside them like a frame, with `inset`.
+
+```json
+{
+  "drawables": [
+    {
+      "id": "Root",
+      "children": [
+        {"type": "SlicedImage", "filePath": "menu/Frame", "slice": [38, 38, 38, 38], "inset": -18},
+        {"filePath": "menu/Gear", "parentAnchor": [1, 0.5], "anchor": "center"}
+      ]
+    }
+  ]
+}
+```
 
 When the game starts it checks every theme's files without loading their images. A theme with a file that breaks these rules, can't be read or names an image neither theme has can't be used, and the game lists it at startup with the file and the reason, as for other mods. Only the current theme reads its files and loads their images, each file the first time one of its elements is drawn.
 
@@ -196,9 +212,28 @@ Table of property overrides to apply when using a `ref`. Allows customizing refe
 ### Position and Size
 
 #### `position`
-Object containing `x` and `y` coordinates for the drawable's position.
+Object containing `x` and `y` coordinates for the drawable's position, measured from its parent's top left unless it has a `parentAnchor`.
 - `x`: Horizontal position (default: 0)
 - `y`: Vertical position (default: 0)
+
+#### `parentAnchor`
+`[x, y]`: the point of the parent's size the `position` is measured from, as fractions of the parent's width and height (default: `[0, 0]`, the parent's top left). `[1, 0.5]` is the middle of the parent's right side and `[0.5, 1]` the middle of its bottom. The parent must have a size, and the drawable keeps following it if that changes. `anchor` still picks which point of the drawable itself is put there, and tracks animating `x` and `y` move it from that point.
+
+```json
+{
+  "id": "Panel",
+  "size": {"width": 200, "height": 40},
+  "children": [
+    {"filePath": "scenes/gear", "parentAnchor": [1, 0.5], "anchor": "center"},
+    {"filePath": "scenes/badge", "parentAnchor": [1, 1], "anchor": "bottomRight", "position": {"x": -4, "y": -4}}
+  ]
+}
+```
+
+The gear is centered on the middle of the panel's right side, and the badge's bottom right is 4 in from the panel's bottom right.
+
+#### `inset`
+Only on a shape or sliced image with no `size`, which fills its parent (see `type`): how far inside each of the parent's sides it stays (default: 0). A negative inset puts it that far outside them, for a frame or a glow around the parent.
 
 #### `size`
 Object containing dimensions for the drawable. Use this to automatically change the xScale or yScale to be appropriate to match the given width or height, or for a repeated texture the area it tiles over, see `wrap`. For a shape or a sliced image it is the area it is drawn over, see `type`

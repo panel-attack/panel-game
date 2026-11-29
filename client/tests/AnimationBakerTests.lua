@@ -201,6 +201,28 @@ local function testSlicedImagesInASceneFileDrawTheSame()
   assert(difference <= 1, "The scene should look the same with sliced images from a page, it is " .. difference .. "/255 off")
 end
 
+-- In a scene file a still image placed from a point of its parent is baked where it is drawn, and a sliced image with an inset is
+-- drawn around its parent
+local function testDrawablesPlacedFromTheirParentInASceneFileDrawTheSame()
+  local filePath = TEST_PATH .. "placedFromParentInScene.json"
+  local fromFile = AnimationLoader.loadFromFile({TEST_PATH}, filePath, Animator(), 1)
+  local partByPart = AnimationLoader.loadFromData({TEST_PATH}, FileUtils.readJsonFile(filePath), Animator())
+  assert(nodeWithId(fromFile, "Back").bakedRun, "The still images in the panel should be baked")
+
+  local pixels = render(fromFile, 1)
+  local red, green, blue = pixels:getPixel(179, 129)
+  assert(red > 0.9 and green > 0.9 and blue < 0.1,
+    "The image pinned to the panel's bottom right should end on its last pixel, which is " .. red .. ", " .. green .. ", " .. blue)
+  red, green, blue = pixels:getPixel(115, 70)
+  assert(blue > 0.9 and red < 0.1 and green < 0.1,
+    "The frame's middle should show left of the pinned image, there it is " .. red .. ", " .. green .. ", " .. blue)
+  red, green, blue = pixels:getPixel(100, 6)
+  assert(green > 0.9 and red < 0.1 and blue < 0.1,
+    "The frame's top edge should be 4 above the panel, there it is " .. red .. ", " .. green .. ", " .. blue)
+  local difference = TestUtils.largestPixelDifference(render(partByPart, 1), pixels)
+  assert(difference <= 1, "The scene should look the same baked as drawn part by part, it is " .. difference .. "/255 off")
+end
+
 -- A run is baked only as far as the canvas, as nothing still ever moves onto it
 local function testRunIsCroppedToTheShownArea()
   local baked = AnimationLoader.loadFromFile({TEST_PATH}, TEST_PATH .. "runPastTheCanvas.json", Animator(), 1)
@@ -225,6 +247,7 @@ local function runAllTests()
     testEachRunIsDrawnAsOneImage()
     testShapeBetweenRunsDrawsInOrder()
     testSlicedImagesInASceneFileDrawTheSame()
+    testDrawablesPlacedFromTheirParentInASceneFileDrawTheSame()
     testRunIsCroppedToTheShownArea()
   end
 end

@@ -49,13 +49,13 @@ function(self, data, parent, texture)
   self.shownWidths = {left, imageWidth - left - right, right}
   self.shownHeights = {top, imageHeight - top - bottom, bottom}
   self:cutPieces()
-  self:fillParentUnlessSized(data.size, parent)
+  self:fillParentUnlessSized(data, parent)
 end,
 Drawable)
 
 SlicedImageDrawable.KIND = "SlicedImage"
 -- type is what picked the class, and texture is an image that's already loaded, which data made in code gives in place of a filePath
-SlicedImageDrawable.FIELDS = {"type", "filePath", "texture", "slice", "tint", unpack(Drawable.DRAWING_FIELDS)}
+SlicedImageDrawable.FIELDS = {"type", "filePath", "texture", "slice", "tint", "inset", unpack(Drawable.DRAWING_FIELDS)}
 SlicedImageDrawable.DEFAULT_PIVOT = "center"
 
 -- Points its nine piece quads at the pieces of its image in its texture, where its quad says its image is on an atlas page

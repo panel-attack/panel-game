@@ -47,6 +47,7 @@ UIStyle.FOLDER = "UIStyles"
 local REFUSED_ROOT_FIELDS = {
   {field = "size", reason = "the element's layout sizes it"},
   {field = "position", reason = "the element's layout places it"},
+  {field = "parentAnchor", reason = "the element's layout places it"},
   {field = "filePath", reason = "it is a container, so a child draws the image"},
   {field = "type", reason = "it is a container, so a child draws the shape"},
 }

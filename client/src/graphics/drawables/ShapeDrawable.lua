@@ -25,14 +25,14 @@ function(self, data, parent)
     error("The " .. name .. " needs a color of three numbers from 0 to 1: its red, green and blue. How opaque it is goes in alpha")
   end
   self.color = data.color or {1, 1, 1}
-  self:fillParentUnlessSized(data.size, parent)
+  self:fillParentUnlessSized(data, parent)
 end,
 Drawable)
 
 -- only for the error of a class of shape that gives itself no kind
 ShapeDrawable.KIND = "shape"
 -- type is what picked the class
-ShapeDrawable.FIELDS = {"type", "color", unpack(Drawable.DRAWING_FIELDS)}
+ShapeDrawable.FIELDS = {"type", "color", "inset", unpack(Drawable.DRAWING_FIELDS)}
 ShapeDrawable.DEFAULT_PIVOT = "center"
 
 -- Draws the shape in its color and alpha

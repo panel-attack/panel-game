@@ -720,18 +720,14 @@ end
 
 -- Draws the drawables onto a black canvas of the given size, one pixel a unit, and returns its pixels
 local function drawnPixels(drawables, width, height)
-  local canvas = love.graphics.newCanvas(width, height, {dpiscale = 1})
-  love.graphics.push("all")
-  love.graphics.setCanvas(canvas)
-  love.graphics.clear(0, 0, 0, 1)
-  AnimationLoader.drawDrawables(drawables)
-  love.graphics.pop()
-  return GraphicsUtil.readbackTexture(canvas)
+  return TestUtils.pixelsDrawnBy(width, height, function()
+    AnimationLoader.drawDrawables(drawables)
+  end)
 end
 
 local assertPixel = TestUtils.assertPixel
 
-local BLACK = {0, 0, 0}
+local BLACK = TestUtils.BLACK
 
 -- Returns the drawables of shape data made in code
 local function loadShapes(drawables)
@@ -985,6 +981,118 @@ local function testSlicedImageWithoutASizeNeedsASizedParent()
                         {"SlicedImage Plate", "width"})
 end
 
+-- A drawable with a parent anchor has its position measured from that point of its parent's size, and follows the parent's size when
+-- that changes
+local function testParentAnchorPlacesADrawableFromAPointOfItsParent()
+  local drawables = loadShapes({{
+    position = {x = 2, y = 2}, size = {width = 12, height = 8},
+    children = {
+      {type = "Rectangle", parentAnchor = {1, 0.5}, anchor = "center", size = {width = 4, height = 4}, color = RED},
+      {type = "Rectangle", parentAnchor = {0.5, 1}, position = {x = -1, y = -3}, size = {width = 2, height = 2}, color = GREEN}
+    }
+  }})
+
+  local pixels = drawnPixels(drawables, 20, 14)
+  assertPixel(pixels, 12, 4, RED, "The first pixel of the square centered on the parent's right middle")
+  assertPixel(pixels, 15, 7, RED, "The last pixel of the square centered on the parent's right middle")
+  assertPixel(pixels, 11, 4, BLACK, "Left of the square on the parent's right middle")
+  assertPixel(pixels, 16, 7, BLACK, "Right of the square on the parent's right middle")
+  assertPixel(pixels, 7, 7, GREEN, "The first pixel of the square 1 left of and 3 above the parent's bottom middle")
+  assertPixel(pixels, 8, 8, GREEN, "The last pixel of the square 1 left of and 3 above the parent's bottom middle")
+  assertPixel(pixels, 9, 8, BLACK, "Right of the square near the parent's bottom middle")
+
+  drawables[1].width = 8
+  pixels = drawnPixels(drawables, 20, 14)
+  assertPixel(pixels, 8, 4, RED, "The first pixel of the square on the narrowed parent's right middle")
+  assertPixel(pixels, 12, 4, BLACK, "Right of the square on the narrowed parent's right middle")
+  assertPixel(pixels, 5, 7, GREEN, "The first pixel of the square near the narrowed parent's bottom middle")
+  assertPixel(pixels, 7, 7, BLACK, "Right of the square near the narrowed parent's bottom middle")
+end
+
+-- A drawable filling its parent with an inset stays that far inside the parent's sides, or outside them when the inset is negative,
+-- and follows the parent's size when that changes
+local function testInsetKeepsAFillingDrawableInsideOrOutsideItsParent()
+  local drawables = loadShapes({{
+    position = {x = 4, y = 4}, size = {width = 10, height = 6},
+    children = {
+      {type = "Rectangle", inset = -2, color = RED},
+      {type = "Rectangle", inset = 2, color = GREEN}
+    }
+  }})
+
+  local pixels = drawnPixels(drawables, 20, 14)
+  assertPixel(pixels, 2, 2, RED, "The first pixel of the rectangle 2 outside the parent")
+  assertPixel(pixels, 15, 11, RED, "The last pixel of the rectangle 2 outside the parent")
+  assertPixel(pixels, 1, 2, BLACK, "Left of the rectangle 2 outside the parent")
+  assertPixel(pixels, 16, 11, BLACK, "Right of the rectangle 2 outside the parent")
+  assertPixel(pixels, 6, 6, GREEN, "The first pixel of the rectangle 2 inside the parent")
+  assertPixel(pixels, 11, 7, GREEN, "The last pixel of the rectangle 2 inside the parent")
+  assertPixel(pixels, 12, 7, RED, "Right of the rectangle 2 inside the parent")
+  assertPixel(pixels, 6, 8, RED, "Below the rectangle 2 inside the parent")
+
+  drawables[1].width = 6
+  pixels = drawnPixels(drawables, 20, 14)
+  assertPixel(pixels, 11, 2, RED, "The last column of the rectangle 2 outside the narrowed parent")
+  assertPixel(pixels, 12, 2, BLACK, "Right of the rectangle 2 outside the narrowed parent")
+  assertPixel(pixels, 7, 6, GREEN, "The last column of the rectangle 2 inside the narrowed parent")
+  assertPixel(pixels, 8, 6, RED, "Right of the rectangle 2 inside the narrowed parent")
+end
+
+-- A sliced image with a negative inset frames its parent from outside, its corners unstretched
+local function testSlicedImageWithANegativeInsetFramesItsParent()
+  local drawables = loadShapes({{
+    position = {x = 2, y = 2}, size = {width = 6, height = 4},
+    children = {{type = "SlicedImage", texture = cornersEdgesAndMiddleImage(), slice = TWO_FROM_EACH_SIDE, inset = -2}}
+  }})
+
+  local pixels = drawnPixels(drawables, 12, 10)
+
+  assertPixel(pixels, 0, 0, RED, "The top left corner, outside the parent")
+  assertPixel(pixels, 2, 1, GREEN, "The top edge, above the parent")
+  assertPixel(pixels, 2, 2, BLUE, "The middle, over the parent's first pixel")
+  assertPixel(pixels, 7, 5, BLUE, "The middle, over the parent's last pixel")
+  assertPixel(pixels, 9, 7, RED, "The bottom right corner's last pixel")
+  assertPixel(pixels, 10, 7, BLACK, "Right of the frame")
+end
+
+-- An inset deeper than half its parent leaves the drawable no area, which is nothing to draw and not a mistake in the file, as the
+-- parent may only be that small for a moment
+local function testInsetDeeperThanItsParentLeavesNothingToDraw()
+  local drawables = loadShapes({{size = {width = 6, height = 2}, children = {{type = "Rectangle", inset = 2}}}})
+
+  local filling = drawables[1].children[1]
+  assertEqual(filling.width .. "x" .. filling.height, "2x0", "The size left inside a 6 by 2 parent 2 from each side")
+end
+
+-- Returns a container 8 by 8 holding the child, for children that need a parent with a size
+local function inASizedParent(child)
+  return {size = {width = 8, height = 8}, children = {child}}
+end
+
+-- A parent anchor is two fractions of a parent's size, so its drawable needs a parent with a size
+local function testParentAnchorNeedsTwoFractionsAndASizedParent()
+  local size = {width = 2, height = 2}
+  local errorParts = {"Rectangle Gear", "parentAnchor"}
+
+  assertNodeFailsToLoad({id = "Gear", type = "Rectangle", size = size, parentAnchor = {1, 0.5}}, errorParts)
+  assertNodeFailsToLoad({children = {{id = "Gear", type = "Rectangle", size = size, parentAnchor = {1, 0.5}}}}, errorParts)
+  assertNodeFailsToLoad(inASizedParent({id = "Gear", type = "Rectangle", size = size, parentAnchor = {1}}), errorParts)
+  assertNodeFailsToLoad(inASizedParent({id = "Gear", type = "Rectangle", size = size, parentAnchor = "center"}), errorParts)
+end
+
+-- An inset is one distance from the parent's sides, so only a drawable that fills its parent has one
+local function testInsetIsOneDistanceOnADrawableFillingItsParent()
+  local size = {width = 2, height = 2}
+  local image = TestUtils.solidImage(2, 2, {1, 1, 1})
+
+  assertNodeFailsToLoad(inASizedParent({id = "Frame", type = "Rectangle", size = size, inset = 2}), {"Rectangle Frame", "inset", "size"})
+  assertNodeFailsToLoad(inASizedParent({id = "Frame", type = "Rectangle", inset = {2, 2, 2, 2}}),
+                        {"Rectangle Frame", "inset", "one number"})
+  assertNodeFailsToLoad(inASizedParent({id = "Frame", texture = image, inset = 2}),
+                        {"image Frame", "inset", "a Rectangle, a Circle or a SlicedImage"})
+  assertNodeFailsToLoad(inASizedParent({id = "Frame", size = size, inset = 2}), {"container Frame", "inset"})
+end
+
 -- Shapes and images made in code need a window to draw on
 local function runShapeDrawingTests()
   if not love.graphics.isActive() then
@@ -999,6 +1107,9 @@ local function runShapeDrawingTests()
   testSlicedImageWithoutASizeFillsItsParentKeepingItsCorners()
   testSlicedImageWithASizeIsDrawnOverItInItsTintAndAlpha()
   testSlicedImageCornersShrinkOverASizeTooSmallForThem()
+  testParentAnchorPlacesADrawableFromAPointOfItsParent()
+  testInsetKeepsAFillingDrawableInsideOrOutsideItsParent()
+  testSlicedImageWithANegativeInsetFramesItsParent()
 end
 
 local function runAllTests()
@@ -1052,6 +1163,9 @@ local function runAllTests()
   testShapeSizeNeedsAWidthAndAHeight()
   testSlicedImageNeedsAnImageAndASlice()
   testSlicedImageWithoutASizeNeedsASizedParent()
+  testParentAnchorNeedsTwoFractionsAndASizedParent()
+  testInsetIsOneDistanceOnADrawableFillingItsParent()
+  testInsetDeeperThanItsParentLeavesNothingToDraw()
   testStatesOnADrawableError()
 
   print("✓ All AnimationLoader tests passed!")

@@ -1,5 +1,6 @@
 local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
+local tableUtils = require("common.lib.tableUtils")
 
 -- Shader used for clipping using a stencil pass
 local alphaDiscardShader = love.graphics.newShader([[
@@ -19,6 +20,8 @@ local alphaDiscardShader = love.graphics.newShader([[
 -- Reused by every drawable drawn, as applying it copies it onto the graphics transform
 local sharedTransform = love.math.newTransform()
 
+local placeFromParentAnchor
+
 -- One node of an animation file as AnimationLoader builds it: where it is in its parent's space, and the children drawn in its own.
 -- This class is a container, a node that draws nothing of its own. A class extending it that draws something has a drawSelf
 -- method, which draw calls inside the drawable's transform, blend mode and stencil.
@@ -29,7 +32,7 @@ local sharedTransform = love.math.newTransform()
 ---@field FIELDS string[] the fields of a node the class takes on top of its parent class's
 ---@field DEFAULT_PIVOT string the pivot of a node that gives none
 ---@field id string?
----@field x number where its anchor is in its parent's space
+---@field x number where its anchor is from its origin
 ---@field y number
 ---@field width number? its size before its scale, nil for a container given none
 ---@field height number?
@@ -42,7 +45,13 @@ local sharedTransform = love.math.newTransform()
 ---@field trackStartValues table<string, number>? the value its node gives each property its tracks animate, put back as they start
 ---@field originalRef string? the id of the node it was a ref to
 ---@field children Drawable[] drawn after it in its space, in order
----@field fillsParent boolean? whether its size is its parent's, taken again each time it is drawn; set by fillParentUnlessSized
+---@field originX number how far right in its parent's space its position is measured from: the parent's left unless it has a parent anchor
+---@field originY number how far down in its parent's space its position is measured from: the parent's top unless it has a parent anchor
+---@field parentAnchorX number? the point across its parent its position is measured from, as a fraction of the parent's width. A
+---drawable with a parent anchor takes its origin, and its size if it fills its parent, from its parent's each time it is drawn
+---@field parentAnchorY number? the point down its parent its position is measured from, as a fraction of the parent's height
+---@field fillsParent boolean? whether its size is its parent's less its inset on every side; set by fillParentUnlessSized
+---@field inset number? how far inside its parent's sides a drawable filling its parent stays, or outside them when negative
 ---@field drawSelf (fun(self: Drawable))? draws its own picture at its origin and sets the color for it; a container has none
 ---@field alpha number? how opaque its own picture is, from 0 to 1, set by readDrawingFields
 ---@field blendMode string? the LÖVE blend mode its own picture is drawn in, set by readDrawingFields
@@ -56,7 +65,8 @@ local sharedTransform = love.math.newTransform()
 local Drawable = class(
 ---@param self Drawable
 ---@param data table the node as the animation file writes it, with no ref left to resolve
-function(self, data)
+---@param parent Drawable? the drawable it is a child of
+function(self, data, parent)
   self.id = data.id
   self.x = data.position and data.position.x or 0
   self.y = data.position and data.position.y or 0
@@ -70,12 +80,17 @@ function(self, data)
   self.animationTracks = data.animationTracks or {}
   self.originalRef = data.originalRef
   self.children = {}
+  self.originX, self.originY = 0, 0
+  if data.parentAnchor ~= nil then
+    placeFromParentAnchor(self, data.parentAnchor, parent)
+  end
 end)
 
 Drawable.KIND = "container"
 -- originalRef is written by the loader, on a node it resolved from a ref
 Drawable.FIELDS = {
-  "id", "position", "size", "rotation", "xScale", "yScale", "anchor", "pivot", "animationTracks", "children", "originalRef"
+  "id", "position", "parentAnchor", "size", "rotation", "xScale", "yScale", "anchor", "pivot", "animationTracks", "children",
+  "originalRef"
 }
 -- the top left, so a container works without a size
 Drawable.DEFAULT_PIVOT = "topLeft"
@@ -99,24 +114,82 @@ function Drawable:readDrawingFields(data)
   self.stencil = data.stencil == true
 end
 
--- For a drawable drawn over its size: with no size on its node it fills its parent from now on, so its size is the parent's, and
--- follows it when the parent's changes. Errors if the size lacks a width or a height, or there is no size and no parent with one.
----@param size {width: number?, height: number?}? the size as the drawable's node writes it
+-- Returns whether the parent has a size for a drawable to follow
+---@param parent Drawable?
+---@return boolean
+local function hasSize(parent)
+  return parent ~= nil and parent.width ~= nil and parent.height ~= nil
+end
+
+-- Takes from the parent's size as it is now what a drawable following it needs: the point its position is measured from, and its
+-- own size if it fills the parent
+---@param drawable Drawable a drawable with a parent anchor
+---@param parent Drawable the drawable it is a child of, which has a size
+local function followParent(drawable, parent)
+  local inset = 0
+  if drawable.fillsParent then
+    inset = drawable.inset
+    drawable.width = math.max(0, parent.width - 2 * inset)
+    drawable.height = math.max(0, parent.height - 2 * inset)
+  end
+  drawable.originX = drawable.parentAnchorX * parent.width + inset
+  drawable.originY = drawable.parentAnchorY * parent.height + inset
+end
+
+-- Measures the drawable's position from the parent anchor's point of its parent from now on, following the parent's size when
+-- that changes. Errors if the parent anchor isn't two numbers or there is no parent with a size.
+---@param drawable Drawable
+---@param parentAnchor any the parentAnchor as the drawable's node writes it
 ---@param parent Drawable? the drawable it is a child of
-function Drawable:fillParentUnlessSized(size, parent)
+function placeFromParentAnchor(drawable, parentAnchor, parent)
+  local name = Drawable.nameOf(drawable.KIND, drawable.id)
+  if not tableUtils.isNumbers(parentAnchor, 2) then
+    error("The " .. name .. " needs a parentAnchor of two numbers: the point of its parent its position is measured from, as " ..
+            "fractions of the parent's width and height")
+  end
+  if not hasSize(parent) then
+    error("The " .. name .. " has a parentAnchor, so it is placed in its parent's size, but it has no parent with a size")
+  end
+  ---@cast parent -nil
+  drawable.parentAnchorX, drawable.parentAnchorY = parentAnchor[1], parentAnchor[2]
+  followParent(drawable, parent)
+end
+
+-- Errors unless the node's size has a width and a height and the node has no inset, which only a drawable filling its parent has
+---@param data table the node as the animation file writes it
+---@param name string what an error calls the drawable
+local function validateOwnSize(data, name)
+  if not (data.size.width and data.size.height) then
+    local missing = data.size.width and "height" or "width"
+    error("The " .. name .. " has a size without a " .. missing .. ", give both or no size to fill its parent")
+  end
+  if data.inset ~= nil then
+    error("The " .. name .. " has an inset and a size, and only one with no size has an inset, as it fills its parent")
+  end
+end
+
+-- For a drawable drawn over its size: with no size on its node it fills its parent from now on, less its inset on every side, and
+-- follows the parent's size when that changes. Errors if the size lacks a width or a height or comes with an inset, the inset isn't
+-- a number, or there is no size and no parent with one.
+---@param data table the node as the animation file writes it
+---@param parent Drawable? the drawable it is a child of
+function Drawable:fillParentUnlessSized(data, parent)
   local name = Drawable.nameOf(self.KIND, self.id)
-  if size then
-    if not (size.width and size.height) then
-      local missing = size.width and "height" or "width"
-      error("The " .. name .. " has a size without a " .. missing .. ", give both or no size to fill its parent")
-    end
+  if data.size then
+    validateOwnSize(data, name)
     return
   end
-  if not (parent and parent.width and parent.height) then
+  if data.inset ~= nil and type(data.inset) ~= "number" then
+    error("The " .. name .. " needs an inset of one number: how far inside its parent's sides it stays, or outside them when negative")
+  end
+  if not hasSize(parent) then
     error("The " .. name .. " has no size, so it fills its parent, but it has no parent with a size")
   end
+  ---@cast parent -nil
   self.fillsParent = true
-  self.width, self.height = parent.width, parent.height
+  self.inset = data.inset or 0
+  self.parentAnchorX, self.parentAnchorY = self.parentAnchorX or 0, self.parentAnchorY or 0
+  followParent(self, parent)
 end
 
 -- Returns how far the anchor's point is from the drawable's top left corner
@@ -151,7 +224,8 @@ function Drawable:anchorOffset(anchor)
   end
 end
 
--- Returns where the drawable's top left corner is in its parent's space before its rotation and scale, then those
+-- Returns where the drawable's top left corner is in its parent's space before its rotation and scale, then those. A drawable
+-- following its parent has what followParent last took from the parent's size.
 ---@return number x
 ---@return number y
 ---@return number rotation
@@ -159,7 +233,7 @@ end
 ---@return number yScale
 function Drawable:objectTransform()
   local ax, ay = self:anchorOffset(self.anchor)
-  return self.x - ax, self.y - ay, self.rotation, self.xScale, self.yScale
+  return self.originX + self.x - ax, self.originY + self.y - ay, self.rotation, self.xScale, self.yScale
 end
 
 -- Sets the transform to the drawable's position, anchor, rotation and scale about its pivot, from its parent's space into its own.
@@ -236,8 +310,8 @@ function Drawable:draw(parent)
     return
   end
 
-  if self.fillsParent and parent then
-    self.width, self.height = parent.width, parent.height
+  if self.parentAnchorX and parent then
+    followParent(self, parent)
   end
 
   love.graphics.push()

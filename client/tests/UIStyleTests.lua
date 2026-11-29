@@ -167,6 +167,7 @@ end
 local function testRootTheLayoutCantSizeAndPlaceIsRefused()
   assertRefused("SizedRoot", "size")
   assertRefused("MovedRoot", "position")
+  assertRefused("AnchoredRoot", "the element's layout places it")
   assertRefused("ShapeRoot", "type")
   assertRefused("TwoRoots", "one top-level drawable")
 end
@@ -212,15 +213,13 @@ local function testStylesOfOneFileShareImagesButNotTracks()
   assert(first.root.children[2].texture == second.root.children[2].texture, "Both styles should draw the same texture")
 end
 
+local pixelsDrawnBy = TestUtils.pixelsDrawnBy
+
 -- Draws the element tree into a new canvas of the given size and returns the pixels
 local function drawnPixels(root, width, height)
-  local canvas = love.graphics.newCanvas(width, height, {dpiscale = 1})
-  love.graphics.push("all")
-  love.graphics.setCanvas(canvas)
-  love.graphics.clear(0, 0, 0, 1)
-  root:draw()
-  love.graphics.pop()
-  return GraphicsUtil.readbackTexture(canvas)
+  return pixelsDrawnBy(width, height, function()
+    root:draw()
+  end)
 end
 
 -- Runs a frame of the element tree as the game does: updates it by the given seconds, lays it out and draws it into a new canvas of
@@ -229,6 +228,39 @@ local function pixelsOfFrame(root, width, height, dt)
   root:update(dt or 0)
   root:layOut()
   return drawnPixels(root, width, height)
+end
+
+local BLACK = TestUtils.BLACK
+
+-- Updates the style for a rect of the given size and resizes it to that size, as an element's update and layout do, then draws it
+-- over the rect, whose top left is at 4, 4 of a black canvas 24 by 16, and returns the pixels
+local function pixelsOfStyleDrawnOver(style, width, height)
+  style:update(0, width, height)
+  style:resize(width, height)
+  return pixelsDrawnBy(24, 16, function()
+    love.graphics.translate(4, 4)
+    style:draw()
+  end)
+end
+
+-- A file's drawables placed from a point of the rect, or a distance outside its sides, follow the rect's size each time it is
+-- resized
+local function testDrawablesPlacedFromTheRectFollowItsSize()
+  local style = UIStyle("Decorated")
+
+  local pixels = pixelsOfStyleDrawnOver(style, 12, 8)
+  assertPixel(pixels, 2, 2, {0, 0, 1}, "The first pixel of the frame 2 outside the rect")
+  assertPixel(pixels, 17, 13, {0, 0, 1}, "The last pixel of the frame 2 outside the rect")
+  assertPixel(pixels, 18, 13, BLACK, "Right of the frame")
+  assertPixel(pixels, 14, 6, {1, 0, 0}, "The first pixel of the pin centered on the rect's right middle")
+  assertPixel(pixels, 17, 9, {1, 0, 0}, "The last pixel of the pin centered on the rect's right middle")
+  assertPixel(pixels, 13, 6, {0, 0, 1}, "Left of the pin")
+
+  pixels = pixelsOfStyleDrawnOver(style, 8, 8)
+  assertPixel(pixels, 13, 13, {0, 0, 1}, "The last pixel of the frame 2 outside the narrowed rect")
+  assertPixel(pixels, 14, 13, BLACK, "Right of the frame around the narrowed rect")
+  assertPixel(pixels, 10, 6, {1, 0, 0}, "The first pixel of the pin on the narrowed rect's right middle")
+  assertPixel(pixels, 14, 6, BLACK, "Right of the pin on the narrowed rect's right middle")
 end
 
 local STATES = {"default", "selected", "pressed"}
@@ -584,6 +616,7 @@ local function runAllTests()
   withTestThemes(testElementDrawnBeforeItsFirstUpdateErrors)
   -- elements need a window to draw on
   if love.graphics.isActive() then
+    withTestThemes(testDrawablesPlacedFromTheRectFollowItsSize)
     withTestThemes(testElementDrawsItsFileOverItsLayoutRect)
     withTestThemes(testUpdatingAnElementRunsItsFilesTracks)
     withTestThemes(testElementIsDrawnInTheStateItsLastUpdateFoundItIn)

@@ -1,6 +1,8 @@
 -- General testing utilities for Panel Attack tests
 -- These functions provide common functionality needed across different test suites
 
+local GraphicsUtil = require("client.src.graphics.graphics_util")
+
 local TestUtils = {}
 
 ---Expect an error without tripping Local Lua Debugger
@@ -74,6 +76,24 @@ function TestUtils.assertPixel(pixels, x, y, color, message)
   local r, g, b = pixels:getPixel(x, y)
   local isClose = math.abs(r - color[1]) < 0.01 and math.abs(g - color[2]) < 0.01 and math.abs(b - color[3]) < 0.01
   assert(isClose, string.format("%s: expected %s at %d,%d, got %.2f,%.2f,%.2f", message, table.concat(color, ","), x, y, r, g, b))
+end
+
+-- The color of a pixel of the canvas pixelsDrawnBy draws on where nothing drew
+TestUtils.BLACK = {0, 0, 0}
+
+-- Returns the pixels of a new black canvas of the given size, one pixel a unit, after the function drew on it
+---@param width number
+---@param height number
+---@param draw fun()
+---@return love.ImageData
+function TestUtils.pixelsDrawnBy(width, height, draw)
+  local canvas = love.graphics.newCanvas(width, height, {dpiscale = 1})
+  love.graphics.push("all")
+  love.graphics.setCanvas(canvas)
+  love.graphics.clear(0, 0, 0, 1)
+  draw()
+  love.graphics.pop()
+  return GraphicsUtil.readbackTexture(canvas)
 end
 
 return TestUtils
