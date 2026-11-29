@@ -65,7 +65,8 @@ local function testStackPanelInsertsAtAnIndex()
 end
 
 local function testButtonGroupPlacesItsButtonsInARow()
-  local first, second = box(40, 10), box(30, 16)
+  local first = ui.Button({layoutRules = {sizing = Layout.fixedSize(40, 10)}})
+  local second = ui.Button({layoutRules = {sizing = Layout.fixedSize(30, 16)}})
   local group = ui.ButtonGroup({buttons = {first, second}, values = {1, 2}})
   group:layOut()
   local x = second:getScreenPos()

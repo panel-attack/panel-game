@@ -55,6 +55,11 @@ The elements drawn from a UI style file, and the states each can be in:
 | File | Element | States |
 |---|---|---|
 | `MenuItem.json` | A row of a menu | `default`, `selected` (the menu's selection is on the row) |
+| `Button.json` | A button | `default`, `pressed` (a touch or click is holding it down), `picked` (it is the chosen one of the buttons it is shown with, such as the On of an Off and On pair), `pickedPressed` (it is picked and a touch or click is holding it down) |
+
+A `Button.json` that leaves out `picked` or `pickedPressed` draws only its `children` on a button in that state, so a theme with its own file writes all four.
+
+The game still draws some buttons itself, in colors it picks: a locked button, the outlined buttons of character selection. `Button.json` doesn't draw those.
 
 An element is in one state at a time, such as `default` or `selected`; the game decides which, and each kind of element has its own list of states. The top-level drawable can hold drawables for each state in `states`. Its `children` are drawn in every state, and after them the drawables of the state the element is in. A state's animation tracks start from their first step each time the element enters the state and stop when it leaves, except for a drawable two states share: one written the same, with the same `id`, in both states' lists is kept as it is when the element changes between them, so its tracks keep running. The same `id` written differently in two states is an error naming the file, the id and the states. A state can be left out, and then only the `children` are drawn in it. Drawables for a state the element doesn't have stop with an error naming the file and the state.
 

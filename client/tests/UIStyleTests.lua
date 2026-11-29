@@ -3,6 +3,8 @@ local consts = require("common.engine.consts")
 local UIStyle = require("client.src.ui.UIStyle")
 local UIElement = require("client.src.ui.UIElement")
 local MenuItem = require("client.src.ui.MenuItem")
+local Button = require("client.src.ui.Button")
+local ButtonGroup = require("client.src.ui.ButtonGroup")
 local Layout = require("client.src.ui.Layout")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local Theme = require("client.src.mods.Theme")
@@ -575,21 +577,133 @@ local function emptyMenuItem(width, height)
   return menuItem
 end
 
--- Returns the pixels the menu item draws in a frame
-local function menuItemPixels(menuItem)
-  return pixelsOfFrame(menuItem, menuItem.layoutRect.width, menuItem.layoutRect.height)
+-- Returns the pixels the element draws over its rect on black in a frame
+local function elementPixels(element)
+  return pixelsOfFrame(element, element.layoutRect.width, element.layoutRect.height)
+end
+
+-- Errors unless every pixel has the color of the same pixel in expected
+local function assertSamePixels(pixels, expected, message)
+  for y = 0, expected:getHeight() - 1 do
+    for x = 0, expected:getWidth() - 1 do
+      local r, g, b = expected:getPixel(x, y)
+      assertPixel(pixels, x, y, {r, g, b}, message)
+    end
+  end
 end
 
 -- A theme with its own menu item file shows that and none of the default theme's fill or outline
 local function testThemesOwnMenuItemFileReplacesTheDefaultThemes()
   local menuItem = emptyMenuItem()
-  local pixels = menuItemPixels(menuItem)
+  local pixels = elementPixels(menuItem)
   assertPixel(pixels, 10, 7, {0, 1, 0}, "The theme's own fill")
   assertPixel(pixels, 10, 0, {0, 1, 0}, "The theme's own fill where the default theme's outline would be")
 
   menuItem:setSelected(true)
 
-  assertPixel(menuItemPixels(menuItem), 10, 7, {1, 0, 0}, "The theme's own selected fill")
+  assertPixel(elementPixels(menuItem), 10, 7, {1, 0, 0}, "The theme's own selected fill")
+end
+
+-- Returns a laid out button 40 by 12 with nothing in it, made with the options
+---@param options table?
+local function emptyButton(options)
+  options = options or {}
+  options.layoutRules = {sizing = Layout.fixedSize(40, 12)}
+  local button = Button(options)
+  button:layOut()
+  return button
+end
+
+-- Returns the pixels of a 40 by 12 rect on black, filled and then outlined in the colors as a button's code draws it
+---@param fill number[] red, green, blue and alpha
+---@param outline number[] red, green, blue and alpha
+local function codeDrawnButtonPixels(fill, outline)
+  return pixelsDrawnBy(40, 12, function()
+    GraphicsUtil.drawRectangle("fill", 0, 0, 40, 12, fill[1], fill[2], fill[3], fill[4])
+    GraphicsUtil.drawRectangle("line", 0, 0, 40, 12, outline[1], outline[2], outline[3], outline[4])
+  end)
+end
+
+local BUTTON_GRAY_OUTLINE = {.5, .5, .5, .7}
+
+-- A button is in its pressed state while a touch holds it down
+local function testButtonIsPressedWhileATouchHoldsIt()
+  local button = Button({})
+  assertEqual(button:getCurrentDrawState(), "default", "The state of a button nothing holds")
+
+  button:setPressed(true)
+
+  assertEqual(button:getCurrentDrawState(), "pressed", "The state of a held button")
+end
+
+-- A picked button has states of its own, one for while a touch holds it down
+local function testPickedButtonHasItsOwnStatesHeldOrNot()
+  local button = Button({})
+  button:setPicked(true)
+  assertEqual(button:getCurrentDrawState(), "picked", "The state of a picked button nothing holds")
+
+  button:setPressed(true)
+
+  assertEqual(button:getCurrentDrawState(), "pickedPressed", "The state of a held picked button")
+
+  button:setPicked(false)
+
+  assertEqual(button:getCurrentDrawState(), "pressed", "The state of a held button no longer picked")
+end
+
+-- A theme with its own button file shows that and none of the default theme's fill or outline
+local function testThemesOwnButtonFileReplacesTheDefaultThemes()
+  local button = emptyButton()
+  local pixels = elementPixels(button)
+  assertPixel(pixels, 20, 6, {0, 1, 0}, "The theme's own fill")
+  assertPixel(pixels, 20, 0, {0, 1, 0}, "The theme's own fill where the default theme's outline would be")
+
+  button:setPressed(true)
+
+  assertPixel(elementPixels(button), 20, 6, {1, 0, 0}, "The theme's own pressed fill")
+
+  button:setPicked(true)
+
+  assertPixel(elementPixels(button), 20, 6, {1, 1, 0}, "The theme's own picked and pressed fill")
+
+  button:setPressed(false)
+
+  assertPixel(elementPixels(button), 20, 6, {0, 0, 1}, "The theme's own picked fill")
+end
+
+-- A button whose code gives it a color is drawn in code with it, whatever the theme's file draws
+local function testButtonColoredByItsCodeIsDrawnInThatColor()
+  local filled = emptyButton({backgroundColor = {.5, .5, 1, .7}})
+  assertSamePixels(elementPixels(filled), codeDrawnButtonPixels({.5, .5, 1, .7}, BUTTON_GRAY_OUTLINE), "A button with a fill color")
+
+  filled:setPressed(true)
+
+  assertSamePixels(elementPixels(filled), codeDrawnButtonPixels({.5, .5, 1, 1}, BUTTON_GRAY_OUTLINE), "A pressed button with a fill color")
+  local outlined = emptyButton({outlineColor = {1, 1, 1, 1}})
+  assertSamePixels(elementPixels(outlined), codeDrawnButtonPixels({.3, .3, .3, .7}, {1, 1, 1, 1}), "A button with an outline color")
+end
+
+-- Errors unless the middle of the button has the color in the pixels its group drew
+local function assertButtonMiddle(pixels, button, color, message)
+  local rect = button.layoutRect
+  assertPixel(pixels, math.floor(rect.x + rect.width / 2), math.floor(rect.y + rect.height / 2), color, message)
+end
+
+-- A button group's picked button is drawn in its file's picked state and the others, and a button no longer picked, in the default one
+local function testButtonGroupDrawsOnlyItsPickedButtonAsPicked()
+  local first = emptyButton()
+  local second = emptyButton()
+  local group = ButtonGroup({buttons = {first, second}, values = {1, 2}, selectedIndex = 1})
+  group:layOut()
+  local pixels = elementPixels(group)
+  assertButtonMiddle(pixels, first, {0, 0, 1}, "The theme's picked fill on the picked button")
+  assertButtonMiddle(pixels, second, {0, 1, 0}, "The theme's fill on the button that isn't picked")
+
+  group:buttonClicked(second)
+
+  pixels = elementPixels(group)
+  assertButtonMiddle(pixels, first, {0, 1, 0}, "The theme's fill on the button no longer picked")
+  assertButtonMiddle(pixels, second, {0, 0, 1}, "The theme's picked fill on the newly picked button")
 end
 
 local function runAllTests()
@@ -623,6 +737,8 @@ local function runAllTests()
   withTestThemes(testElementLoadsItsFileInItsFirstUpdate)
   withTestThemes(testElementLoadsTheNewThemesFileInItsUpdate)
   withTestThemes(testElementDrawnBeforeItsFirstUpdateErrors)
+  testButtonIsPressedWhileATouchHoldsIt()
+  testPickedButtonHasItsOwnStatesHeldOrNot()
   -- elements need a window to draw on
   if love.graphics.isActive() then
     withRealDefaultTheme(consts.DEFAULT_THEME_ID, testEveryDefaultThemeFileDrawsInEachOfItsStates)
@@ -632,6 +748,9 @@ local function runAllTests()
     withTestThemes(testUpdatingAnElementRunsItsFilesTracks)
     withTestThemes(testElementIsDrawnInTheStateItsLastUpdateFoundItIn)
     withTestThemes(testThemesOwnMenuItemFileReplacesTheDefaultThemes)
+    withTestThemes(testThemesOwnButtonFileReplacesTheDefaultThemes)
+    withTestThemes(testButtonColoredByItsCodeIsDrawnInThatColor)
+    withTestThemes(testButtonGroupDrawsOnlyItsPickedButtonAsPicked)
   end
 end
 

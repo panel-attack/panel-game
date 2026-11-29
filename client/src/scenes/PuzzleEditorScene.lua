@@ -163,7 +163,7 @@ function PuzzleEditorScene:createPaletteButtons()
     placePaletteButton(button, x, y)
 
     if i == 1 then
-      button.backgroundColor = {.5, .5, 1, .7}
+      button:setPicked(true)
     end
 
     self.paletteButtons[i] = {button = button, color = color}
@@ -214,14 +214,12 @@ end
 
 function PuzzleEditorScene:updatePaletteSelection()
   for _, paletteButton in ipairs(self.paletteButtons) do
-    if (paletteButton.color == self.selectedPanelType and not self.cursorMode and not self.garbageMode and not self.shockGarbageMode) or
-       (paletteButton.color == "cursor" and self.cursorMode) or
-       (paletteButton.color == "garbage" and self.garbageMode) or
-       (paletteButton.color == "shock_garbage" and self.shockGarbageMode) then
-      paletteButton.button.backgroundColor = {.5, .5, 1, .7}
-    else
-      paletteButton.button.backgroundColor = {.3, .3, .3, .7}
-    end
+    local isPicked =
+      (paletteButton.color == self.selectedPanelType and not self.cursorMode and not self.garbageMode and not self.shockGarbageMode) or
+      (paletteButton.color == "cursor" and self.cursorMode) or
+      (paletteButton.color == "garbage" and self.garbageMode) or
+      (paletteButton.color == "shock_garbage" and self.shockGarbageMode)
+    paletteButton.button:setPicked(isPicked)
   end
 end
 

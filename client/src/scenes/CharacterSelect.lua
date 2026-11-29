@@ -218,9 +218,7 @@ end
 function CharacterSelect:createReadyButton()
   local readyButton = ui.TextButton({
     layoutRules = {sizing = FILLS},
-    label = ui.Label.createBody({text = "ready"}),
-    backgroundColor = {1, 1, 1, 0},
-    outlineColor = {1, 1, 1, 1}
+    label = ui.Label.createBody({text = "ready"})
   })
 
   -- assign player generic callback
@@ -243,8 +241,6 @@ function CharacterSelect:createLeaveButton()
   local leaveButton = ui.TextButton({
     layoutRules = {sizing = FILLS},
     label = ui.Label.createBody({text = "leave"}),
-    backgroundColor = {1, 1, 1, 0},
-    outlineColor = {1, 1, 1, 1},
     onClick = function()
         self:playCancelSfx()
         self:leave()

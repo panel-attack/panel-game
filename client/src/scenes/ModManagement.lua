@@ -43,7 +43,8 @@ local FILL_CELL = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}}
 -- a mod's icon, fitted into its grid cell and centered in it
 local ICON_IN_CELL = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}, childAlignment = {x = "center", y = "center"}}
 
-local PICKED_COLOR = {.5, .5, 1, .7}
+-- what a tab's back button is filled with while the focus is on it rather than on the rows
+local FOCUSED_BACK_BUTTON_COLOR = {.5, .5, 1, .7}
 local LOCKED_BACKGROUND_COLOR = {.3, .3, .3, .25}
 local LOCKED_OUTLINE_COLOR = {.5, .5, .5, .25}
 -- the tint of the icon of a mod that is off
@@ -136,7 +137,6 @@ function ModManagement:load()
     end
     return true
   end
-  self.backButtonColor = self.backButton.backgroundColor
   self.panel:addChild(self.backButton)
 
   self.cursor = ui.GridCursor({
@@ -223,7 +223,7 @@ end
 -- Hides the tab and gives the screen and the inputs back to the menu
 function ModManagement:closeTab()
   self.cursor:setVisibility(true)
-  self.backButton.backgroundColor = self.backButtonColor
+  self.backButton.backgroundColor = nil
   self.cursor:setTarget()
   self.panel:detach()
   self.tab = nil
@@ -242,7 +242,7 @@ end
 function ModManagement:focusBackButton()
   self.uiRoot:focusChild(self.backButton, InputSource.anyPlayer)
   self.cursor:setVisibility(false)
-  self.backButton.backgroundColor = PICKED_COLOR
+  self.backButton.backgroundColor = FOCUSED_BACK_BUTTON_COLOR
 end
 
 -- Gives the focus back to the rows, putting the cursor on the row at y
@@ -250,7 +250,7 @@ end
 function ModManagement:focusRows(y)
   self.uiRoot:focusChild(self.cursor, InputSource.anyPlayer)
   self.cursor:setVisibility(true)
-  self.backButton.backgroundColor = self.backButtonColor
+  self.backButton.backgroundColor = nil
   local grid = self.cursor.target
   self.cursor:updatePosition(ModManagement.findNearestSelectableColumn(grid, y, self.cursor.selectedGridPos.x), y)
 end
@@ -456,7 +456,7 @@ function ModManagement:addStatusButtons(grid, tree, row, status, y)
       button.outlineColor = LOCKED_OUTLINE_COLOR
       button.label:setTextColorName(Theme.TEXT_COLOR_NAMES.DIMMED)
     elseif buttonStatus == status then
-      button.backgroundColor = PICKED_COLOR
+      button:setPicked(true)
     end
     grid:createElementAt(STATUS_X[buttonStatus], y, STATUS_WIDTH, 1, buttonStatus, button)
   end

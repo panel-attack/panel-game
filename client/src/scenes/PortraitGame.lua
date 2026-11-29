@@ -208,7 +208,6 @@ function PortraitGame:flipToPortrait()
         }
       })
       raiseButton.onTouch = function(button, x, y)
-        button.backgroundColor[4] = 1
         stack.touchInputDetector.touchingRaise = true
       end
       raiseButton.onDrag = function(button, x, y)
@@ -216,7 +215,6 @@ function PortraitGame:flipToPortrait()
       end
       ---@diagnostic disable-next-line: duplicate-set-field
       raiseButton.onRelease = function(button, x, y, timeHeld)
-        button.backgroundColor[4] = 0.7
         stack.touchInputDetector.touchingRaise = false
       end
       self.uiRoot.raiseButton = raiseButton

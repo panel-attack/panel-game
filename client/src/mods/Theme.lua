@@ -85,8 +85,7 @@ Theme =
       inputSlotDefaultBorderColor = {0.4, 0.4, 0.4, 0.9},
       inputSlotSelectedBackgroundColor = {0.2, 0.2, 0.34, 1.0},
       inputSlotSelectedBorderColor = {0.5, 0.5, 0.8, 1.0},
-      incompleteConfigBackgroundColor = {0.918, 0.251, 0.275, 1.0},
-      configCorrectBackgroundColor = {0.3, .3, .3, 0.7}
+      incompleteConfigBackgroundColor = {0.918, 0.251, 0.275, 1.0}
     }
   end
 )

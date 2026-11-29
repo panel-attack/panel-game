@@ -51,7 +51,7 @@ function InputConfigMenu:setSettingKeyState(keySettingState)
 
   if self.backMenuItem and self.backMenuItem.textButton then
     if self:allInputConfigurationsValid() then
-      self.backMenuItem.textButton.backgroundColor = GAME.theme.colors.configCorrectBackgroundColor
+      self.backMenuItem.textButton.backgroundColor = nil
     else
       self.backMenuItem.textButton.backgroundColor = GAME.theme.colors.incompleteConfigBackgroundColor
     end

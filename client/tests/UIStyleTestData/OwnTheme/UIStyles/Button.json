@@ -1,0 +1,21 @@
+{
+  "drawables": [
+    {
+      "id": "Root",
+      "states": {
+        "default": [
+          {"id": "OwnButtonFill", "type": "Rectangle", "color": [0, 1, 0]}
+        ],
+        "pressed": [
+          {"id": "OwnPressedButtonFill", "type": "Rectangle", "color": [1, 0, 0]}
+        ],
+        "picked": [
+          {"id": "OwnPickedButtonFill", "type": "Rectangle", "color": [0, 0, 1]}
+        ],
+        "pickedPressed": [
+          {"id": "OwnPickedPressedButtonFill", "type": "Rectangle", "color": [1, 1, 0]}
+        ]
+      }
+    }
+  ]
+}

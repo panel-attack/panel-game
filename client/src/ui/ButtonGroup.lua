@@ -66,14 +66,12 @@ local ButtonGroup = class(
 ButtonGroup.TYPE = "ButtonGroup"
 
 -- changes state for the button group
--- updates the color of the selected button
+-- makes the clicked button the picked one
 -- updates the value to the selected button's value
 function ButtonGroup:buttonClicked(button)
-  self.buttons[self.selectedIndex].backgroundColor = {.3, .3, .3, .7}
-  local i = tableUtils.indexOf(self.buttons, button)
-  self.buttons[i].backgroundColor = {.5, .5, 1, .7}
-  self.value = self.values[i]
-  self.selectedIndex = i
+  self.buttons[self.selectedIndex]:setPicked(false)
+  self.selectedIndex = tableUtils.indexOf(self.buttons, button)
+  self:refreshSelection()
 end
 
 -- Left and right choose the neighboring button
@@ -93,7 +91,7 @@ end
 
 -- Marks the selected button and takes its value
 function ButtonGroup:refreshSelection()
-  self.buttons[self.selectedIndex].backgroundColor = {.5, .5, 1, .7}
+  self.buttons[self.selectedIndex]:setPicked(true)
   self.value = self.values[self.selectedIndex]
 end
 
