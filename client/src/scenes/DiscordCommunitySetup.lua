@@ -69,17 +69,17 @@ local DiscordCommunitySetup = class(function(self, sceneParams)
   })
   contentStack:addElement(messageLine3)
 
-  local discordLinkButton = ui.ButtonMenuItem.create("discord_join_link", nil, nil, function()
+  local discordLinkButton = ui.ButtonMenuItem({title = "discord_join_link", onClick = function()
     self:playValidationSfx()
     love.system.openURL("https://discord.panelattack.com")
-  end)
+  end})
   
-  local continueButton = ui.ButtonMenuItem.create("next_button", nil, nil, function()
+  local continueButton = ui.ButtonMenuItem({title = "next_button", onClick = function()
     self:playValidationSfx()
     config.discordCommunityShown = true
     write_conf_file()
     GAME.navigationStack:pop()
-  end)
+  end})
   
   contentStack:addElement(ui.UiElement({
     layoutRules = {sizing = Layout.fixedSize(1, 20)}

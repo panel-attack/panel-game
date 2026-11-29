@@ -556,6 +556,8 @@ A theme gives the colors text is written in, each named by the role of the text:
 - `accent`: the heading of a puzzle's goals
 - `objective`: a puzzle goal that isn't met yet
 - `complete`: a puzzle goal that is met
+- `selected`: the title of the menu row the selection is on, and its icon
+- `subtitle`: the line under a menu row's title
 
 Give them in config.json with `textColors`, each as its red, green and blue from 0 to 1:
 
@@ -566,7 +568,9 @@ Give them in config.json with `textColors`, each as its red, green and blue from
   "highlighted": [1, 1, 0.3],
   "accent": [1, 0.8, 0.2],
   "objective": [0.9, 0.7, 0.1],
-  "complete": [0.4, 0.9, 0.4]
+  "complete": [0.4, 0.9, 0.4],
+  "selected": [0.9647, 0.7804, 0.3686],
+  "subtitle": [0.7216, 0.7529, 0.8784]
 }
 ```
 

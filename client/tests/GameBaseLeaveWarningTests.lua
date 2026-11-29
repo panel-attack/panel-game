@@ -13,7 +13,7 @@ local function pausedGame(leaveWarning)
 end
 
 local function itemText(menuItem)
-  local label = menuItem.label or menuItem.children[1]
+  local label = menuItem.title or menuItem.children[1]
   return label.text
 end
 

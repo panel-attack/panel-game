@@ -103,8 +103,10 @@ function TrainingMenu:load(sceneParams)
     ui.StepperMenuItem.create("Garbage Pattern", nil, false, garbagePatternStepper),
     ui.SliderMenuItem.create("width", nil, nil, widthSlider),
     ui.SliderMenuItem.create("height", nil, nil, heightSlider),
-    ui.ButtonMenuItem.create("go_", nil, nil, function() self:goToCharacterSelect(garbagePatternStepper.value, widthSlider.value, heightSlider.value) end),
-    ui.ButtonMenuItem.create("back", nil, nil, exitMenu)
+    ui.ButtonMenuItem({title = "go_", onClick = function()
+      self:goToCharacterSelect(garbagePatternStepper.value, widthSlider.value, heightSlider.value)
+    end}),
+    ui.ButtonMenuItem({title = "back", onClick = exitMenu})
   }
 
   self.menu = ui.Menu.createCenteredMenu(menuItems)

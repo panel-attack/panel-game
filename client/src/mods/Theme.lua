@@ -462,6 +462,10 @@ Theme.TEXT_COLOR_NAMES = {
   ACCENT = "accent",
   OBJECTIVE = "objective",
   COMPLETE = "complete",
+  -- the title, and the icon, of the menu row the selection is on
+  SELECTED = "selected",
+  -- the line under a menu row's title
+  SUBTITLE = "subtitle",
 }
 
 -- Errors if the textColors of the theme's config aren't three numbers by the name of a text color themes have

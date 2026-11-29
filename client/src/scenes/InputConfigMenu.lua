@@ -302,11 +302,13 @@ function InputConfigMenu:loadUI()
     menuOptions[#menuOptions + 1] = keyBindingItem
   end
 
-  menuOptions[#menuOptions + 1] = ui.ButtonMenuItem.create("op_all_keys", nil, nil, function() self:setAllKeysStart() end)
-  menuOptions[#menuOptions + 1] = ui.ButtonMenuItem.create("Clear All Inputs", nil, false, function() self:clearAllInputs() end)
-  menuOptions[#menuOptions + 1] = ui.ButtonMenuItem.create("Reset Keys To Default", nil, false, function() self:resetToDefault() end)
+  menuOptions[#menuOptions + 1] = ui.ButtonMenuItem({title = "op_all_keys", onClick = function() self:setAllKeysStart() end})
+  menuOptions[#menuOptions + 1] = ui.ButtonMenuItem({title = "Clear All Inputs", translate = false,
+                                                     onClick = function() self:clearAllInputs() end})
+  menuOptions[#menuOptions + 1] = ui.ButtonMenuItem({title = "Reset Keys To Default", translate = false,
+                                                     onClick = function() self:resetToDefault() end})
 
-  self.backMenuItem = ui.ButtonMenuItem.create("back", nil, nil, self:createExitMenuFunction())
+  self.backMenuItem = ui.ButtonMenuItem({title = "back", onClick = self:createExitMenuFunction()})
   menuOptions[#menuOptions + 1] = self.backMenuItem
 
   self.menu = ui.Menu({menuItems = menuOptions})

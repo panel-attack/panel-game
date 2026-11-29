@@ -288,10 +288,10 @@ function PuzzleGame:customPauseMenuItems()
   end
 
   return {
-    ui.ButtonMenuItem.create("pause_skip_puzzle", nil, true, function()
+    ui.ButtonMenuItem({title = "pause_skip_puzzle", onClick = function()
       self:playValidationSfx()
       self:skipPuzzle()
-    end),
+    end}),
   }
 end
 

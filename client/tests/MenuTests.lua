@@ -1,11 +1,15 @@
 local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
 local touchHandler = require("client.src.ui.touchHandler")
+local TestUtils = require("common.tests.TestUtils")
 
+local positionIn = TestUtils.positionIn
+
+-- Returns a button row of the list's width and one whose title widens it past that
 local function itemsOfDifferentWidths()
   return {
-    ui.ButtonMenuItem.create("narrow", nil, false, function() end, 60),
-    ui.ButtonMenuItem.create("wide", nil, false, function() end, 200),
+    ui.ButtonMenuItem({title = "narrow", translate = false, onClick = function() end}),
+    ui.ButtonMenuItem({title = "A title far too long to fit in a row the width of the list", translate = false, onClick = function() end}),
   }
 end
 
@@ -13,27 +17,30 @@ local function itemsKeepTheirOwnWidthsByDefault()
   local menu = ui.Menu({menuItems = itemsOfDifferentWidths()})
   menu:layOut()
 
-  assert(menu.menuItems[1].layoutRect.width == 60 + 2 * ui.MenuItem.PADDING)
+  local narrowWidth, wideWidth = menu.menuItems[1].layoutRect.width, menu.menuItems[2].layoutRect.width
+  assert(narrowWidth == ui.MenuItem.WIDTH, "the narrow item is " .. narrowWidth .. " wide")
+  assert(wideWidth > narrowWidth, "the wide item is " .. wideWidth .. " wide")
 end
 
 local function equalItemWidthsStretchesEveryItemToTheWidest()
   local menu = ui.Menu({menuItems = itemsOfDifferentWidths(), equalItemWidths = true})
   menu:layOut()
 
+  local wideWidth = menu.menuItems[2].layoutRect.width
+  assert(wideWidth > ui.MenuItem.WIDTH, "the wide item is " .. wideWidth .. " wide")
   for _, menuItem in ipairs(menu.menuItems) do
     local width = menuItem.layoutRect.width
-    assert(width == 200 + 2 * ui.MenuItem.PADDING, "an item is " .. width .. " wide")
+    assert(width == wideWidth, "an item is " .. width .. " wide, the widest " .. wideWidth)
   end
 end
 
-local function aStretchedButtonRowKeepsItsLabelCentered()
+local function aStretchedButtonRowKeepsItsTitleAtItsLeft()
   local menu = ui.Menu({menuItems = itemsOfDifferentWidths(), equalItemWidths = true})
   menu:layOut()
 
   local narrowItem = menu.menuItems[1]
-  local label = narrowItem.label.layoutRect
-  local labelCenter = label.x + label.width / 2
-  assert(math.abs(labelCenter - narrowItem.layoutRect.width / 2) <= 1, "the label's center is at " .. labelCenter)
+  local titleX = positionIn(narrowItem.title, narrowItem)
+  assert(titleX == 22, "the title is " .. titleX .. " from the row's left")
 end
 
 local function aMenuThatFitsItemsOfFractionalHeightsMarksNoneCut()
@@ -140,5 +147,5 @@ aWheelStepOverAMenuSelectsTheNextItemAndStopsAtTheEnds()
 selectingAnItemBelowScrollsToItWithoutALayout()
 aMenuScrollsNoFurtherThanItsLastItemWhollyInView()
 equalItemWidthsStretchesEveryItemToTheWidest()
-aStretchedButtonRowKeepsItsLabelCentered()
+aStretchedButtonRowKeepsItsTitleAtItsLeft()
 aMenuThatFitsItemsOfFractionalHeightsMarksNoneCut()

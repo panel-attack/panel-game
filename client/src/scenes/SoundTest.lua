@@ -194,12 +194,12 @@ function SoundTest:load()
     ui.ButtonGroupMenuItem.create("op_music_type", nil, nil, musicTypeButtonGroup),
     ui.ButtonGroupMenuItem.create("Background", nil, false, playButtonGroup),
     ui.StepperMenuItem.create("op_music_sfx", nil, nil, sfxStepper),
-    ui.ButtonMenuItem.create("op_music_play", nil, nil, playCharacterSFXFn),
-    ui.ButtonMenuItem.create("back", nil, nil, function()
+    ui.ButtonMenuItem({title = "op_music_play", onClick = playCharacterSFXFn}),
+    ui.ButtonMenuItem({title = "back", onClick = function()
       SoundController:stopMusic()
       love.audio.stop()
       GAME.navigationStack:pop()
-    end)
+    end})
   }
   
   self.soundTestMenu = ui.Menu.createCenteredMenu(soundTestMenuOptions)

@@ -28,9 +28,9 @@ local function withMenu(prepareSave, test)
   assert(ok, err)
 end
 
----@return string text the localization key of the menu item's label
+---@return string text the localization key of a button row's title or of a setting row's label
 local function itemText(menuItem)
-  local label = menuItem.label or menuItem.children[1]
+  local label = menuItem.title or menuItem.children[1]
   return label.text
 end
 
@@ -76,7 +76,7 @@ end
 local function anUnfinishedRunCanBeContinued()
   withMenu(function(save) save:saveRun(runOnStageTwo(1)) end, function(menu, save, started)
     assert(not tableUtils.contains(itemTexts(menu), "go_"))
-    assert(findItem(menu, "challenge_continue").label.replacementTable[1] == nil, "the row holds only its label")
+    assert(findItem(menu, "challenge_continue").title.replacementTable[1] == nil, "the row holds only its title")
 
     press(menu, "challenge_continue")
 

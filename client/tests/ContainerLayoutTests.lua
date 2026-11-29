@@ -150,7 +150,7 @@ end
 local function menuItems(count)
   local items = {}
   for i = 1, count do
-    items[i] = ui.ButtonMenuItem.create("item" .. i, nil, false, function() end, 100)
+    items[i] = ui.ButtonMenuItem({title = "item" .. i, translate = false, onClick = function() end})
   end
   return items
 end
@@ -174,7 +174,8 @@ end
 local function testMenuStretchesEveryItemToItsWidth()
   local menu = ui.Menu({menuItems = {}, equalItemWidths = true})
   local items = menuItems(2)
-  items[1] = ui.ButtonMenuItem.create("wide", nil, false, function() end, 200)
+  items[1] = ui.ButtonMenuItem({title = "A title far too long to fit in a row the width of the list", translate = false,
+                                onClick = function() end})
   menu:setMenuItems(items)
   menu:layOut()
   assert(items[2].layoutRect.width == items[1].layoutRect.width, "last item " .. items[2].layoutRect.width .. " wide")

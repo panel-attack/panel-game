@@ -325,9 +325,9 @@ end
 local function createMenu(itemCount)
   local items = {}
   for i = 1, itemCount do
-    items[i] = ButtonMenuItem.create("item" .. i, nil, false, function(row)
+    items[i] = ButtonMenuItem({title = "item" .. i, translate = false, onClick = function(row)
       row.clicks = (row.clicks or 0) + 1
-    end)
+    end})
   end
   return Menu({menuItems = items}), items
 end

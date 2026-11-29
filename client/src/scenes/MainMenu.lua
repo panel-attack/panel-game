@@ -74,65 +74,65 @@ end
 
 function MainMenu:createMainMenu()
 
-  local menuItems = {ui.ButtonMenuItem.create("mm_1_endless", nil, nil, function()
+  local menuItems = {ui.ButtonMenuItem({title = "mm_1_endless", onClick = function()
       GAME.battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_ENDLESS), EndlessGame)
       if GAME.battleRoom then
         self:switchToScene(EndlessMenu({battleRoom = GAME.battleRoom}))
       end
-    end),
-    ui.ButtonMenuItem.create("mm_1_puzzle", nil, nil, function()
+    end}),
+    ui.ButtonMenuItem({title = "mm_1_puzzle", onClick = function()
       GAME.battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_PUZZLE), PuzzleGame)
       if GAME.battleRoom then
         self:switchToScene(PuzzleMenu({battleRoom = GAME.battleRoom}))
       end
-    end),
-    ui.ButtonMenuItem.create("mm_1_time", nil, nil, function()
+    end}),
+    ui.ButtonMenuItem({title = "mm_1_time", onClick = function()
       GAME.battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_TIME_ATTACK), TimeAttackGame)
       if GAME.battleRoom then
         self:switchToScene(TimeAttackMenu({battleRoom = GAME.battleRoom}))
       end
-    end),
-    ui.ButtonMenuItem.create("mm_1_vs", nil, nil, function()
+    end}),
+    ui.ButtonMenuItem({title = "mm_1_vs", onClick = function()
       GAME.battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_VS_SELF), VsSelfGame)
       if GAME.battleRoom then
         self:switchToScene(CharacterSelectVsSelf({battleRoom = GAME.battleRoom}))
       end
-    end),
-    ui.ButtonMenuItem.create("mm_1_training", nil, nil, function()
+    end}),
+    ui.ButtonMenuItem({title = "mm_1_training", onClick = function()
       self:switchToScene(TrainingMenu())
-    end),
-    ui.ButtonMenuItem.create("mm_1_challenge_mode", nil, nil, function()
+    end}),
+    ui.ButtonMenuItem({title = "mm_1_challenge_mode", onClick = function()
       self:switchToScene(ChallengeModeMenu())
-    end),
-    ui.ButtonMenuItem.create("mm_2_vs_online", {""}, nil, function()
+    end}),
+    ui.ButtonMenuItem({title = "mm_2_vs_online", replacements = {""}, onClick = function()
       self:switchToLobby({serverIp = "panelattack.com"})
-    end),
-    ui.ButtonMenuItem.create("mm_2_vs_local", nil, nil, function()
+    end}),
+    ui.ButtonMenuItem({title = "mm_2_vs_local", onClick = function()
       self:switchToScene(LocalGameModeSelectionScene())
-    end),
-    ui.ButtonMenuItem.create("mm_replay_browser", nil, nil, function()
+    end}),
+    ui.ButtonMenuItem({title = "mm_replay_browser", onClick = function()
       self:switchToScene(ReplayBrowser())
-    end),
-    ui.ButtonMenuItem.create("mm_configure", nil, nil, function()
+    end}),
+    ui.ButtonMenuItem({title = "mm_configure", onClick = function()
       self:switchToScene(InputConfigMenu())
-    end),
-    ui.ButtonMenuItem.create("mm_set_name", nil, nil, function()
+    end}),
+    ui.ButtonMenuItem({title = "mm_set_name", onClick = function()
       self:switchToScene(SetNameMenu())
-    end),
-    ui.ButtonMenuItem.create("mm_options", nil, nil, function()
+    end}),
+    ui.ButtonMenuItem({title = "mm_options", onClick = function()
       self:switchToScene(OptionsMenu())
-    end),
-    ui.ButtonMenuItem.create("mm_fullscreen", {"\n(Alt+Enter)"}, nil, function()
+    end}),
+    ui.ButtonMenuItem({title = "mm_fullscreen", replacements = {"\n(Alt+Enter)"}, onClick = function()
       self:playValidationSfx()
       GAME:toggleFullscreen()
-    end),
-    ui.ButtonMenuItem.create("mm_quit", nil, nil, function() love.event.quit() end )
+    end}),
+    ui.ButtonMenuItem({title = "mm_quit", onClick = function() love.event.quit() end})
   }
 
   local menu = ui.Menu.createCenteredMenu(menuItems)
 
-  local debugMenuItems = {ui.ButtonMenuItem.create("Beta Server", nil, false, function() self:switchToLobby({serverIp = "betaserver.panelattack.com", serverPort = 59569}) end),
-                          ui.ButtonMenuItem.create("Localhost Server", nil, false, function() self:switchToLobby({serverIp = "Localhost"}) end)
+  local debugMenuItems = {ui.ButtonMenuItem({title = "Beta Server", translate = false, onClick = function() self:switchToLobby({serverIp = "betaserver.panelattack.com", serverPort = 59569}) end}),
+                          ui.ButtonMenuItem({title = "Localhost Server", translate = false, onClick = function() self:switchToLobby({serverIp = "Localhost"}) end})
                         }
 
   local function addDebugMenuItems()
@@ -142,9 +142,9 @@ function MainMenu:createMainMenu()
       end
     end
     if DebugSettings.showDesignHelper() then
-      menu:addMenuItem(#menu.menuItems, ui.ButtonMenuItem.create("Design Helper", nil, false, function()
+      menu:addMenuItem(#menu.menuItems, ui.ButtonMenuItem({title = "Design Helper", translate = false, onClick = function()
           self:switchToScene(DesignHelper())
-        end))
+        end}))
     end
   end
 

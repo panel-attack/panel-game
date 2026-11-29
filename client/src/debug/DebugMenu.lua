@@ -53,19 +53,13 @@ local function buildDebugMenuItems(options)
     end
   end
 
-  if DEBUG_ENABLED then
-    debugMenuOptions[#debugMenuOptions + 1] = ui.ButtonMenuItem.create("Window Size Tester", nil, false, function()
-      GAME.navigationStack:push(require("client.src.scenes.WindowSizeTester")())
-    end)
-  end
-
   if options.showBackButton then
-    debugMenuOptions[#debugMenuOptions + 1] = ui.ButtonMenuItem.create("back", nil, nil, function(backButton)
+    debugMenuOptions[#debugMenuOptions + 1] = ui.ButtonMenuItem({title = "back", onClick = function(backButton)
       backButton:playCancelSfx()
       if options.onBack then
         options.onBack()
       end
-    end)
+    end})
   end
 
   return debugMenuOptions

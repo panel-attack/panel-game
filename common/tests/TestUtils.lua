@@ -36,6 +36,17 @@ function TestUtils.assertEqual(actual, expected, message)
   end
 end
 
+-- Returns the element's left and top on screen measured from the other element's
+---@param element UiElement
+---@param other UiElement
+---@return number x
+---@return number y
+function TestUtils.positionIn(element, other)
+  local x, y = element:getScreenPos()
+  local otherX, otherY = other:getScreenPos()
+  return x - otherX, y - otherY
+end
+
 -- Returns an image of the given pixel size whose every pixel is the given color
 ---@param width integer
 ---@param height integer

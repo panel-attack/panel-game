@@ -68,10 +68,11 @@ LanguageSelectSetup.name = "LanguageSelectSetup"
 
 function LanguageSelectSetup:createLanguageMenu()
   local languageMenuItems = {}
-  local languageData, languageLabels = Localization:getLanguageLabelsWithFonts()
+  local languageData = Localization:getLanguageLabelsWithFonts()
 
-  for i, language in ipairs(languageData) do
-    local menuItem = ui.ButtonMenuItem({label = languageLabels[i], onClick = function()
+  for _, language in ipairs(languageData) do
+    -- each language's name is written in its own language, which the theme's fonts have the letters for
+    local menuItem = ui.ButtonMenuItem({title = language.name, translate = false, onClick = function()
       self:playValidationSfx()
       config.language_code = language.code
       GAME:setLanguage(language.code)

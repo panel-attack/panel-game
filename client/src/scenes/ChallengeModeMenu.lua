@@ -93,18 +93,18 @@ function ChallengeModeMenu:showDifficulty(difficulty)
   ---@type MenuItem[]
   local menuItems = {self.difficultyMenuItem}
   if run then
-    menuItems[#menuItems + 1] = ui.ButtonMenuItem.create("challenge_continue", nil, nil, function()
+    menuItems[#menuItems + 1] = ui.ButtonMenuItem({title = "challenge_continue", onClick = function()
       self:goToCharacterSelect(difficulty, run)
-    end)
-    menuItems[#menuItems + 1] = ui.ButtonMenuItem.create("challenge_new_game", nil, nil, function()
+    end})
+    menuItems[#menuItems + 1] = ui.ButtonMenuItem({title = "challenge_new_game", onClick = function()
       self:warnBeforeDiscarding(difficulty)
-    end)
+    end})
   else
-    menuItems[#menuItems + 1] = ui.ButtonMenuItem.create("challenge_new_game", nil, nil, function()
+    menuItems[#menuItems + 1] = ui.ButtonMenuItem({title = "challenge_new_game", onClick = function()
       self:goToCharacterSelect(difficulty)
-    end)
+    end})
   end
-  menuItems[#menuItems + 1] = ui.ButtonMenuItem.create("back", nil, nil, exitMenu)
+  menuItems[#menuItems + 1] = ui.ButtonMenuItem({title = "back", onClick = exitMenu})
   self.menu:setMenuItems(menuItems)
 end
 
@@ -114,14 +114,14 @@ function ChallengeModeMenu:warnBeforeDiscarding(difficulty)
   self:playValidationSfx()
   self.discardWarning:setVisibility(true)
   self.menu:setMenuItems({
-    ui.ButtonMenuItem.create("challenge_discard_run_confirm", nil, nil, function()
+    ui.ButtonMenuItem({title = "challenge_discard_run_confirm", onClick = function()
       self.save:discardRun(difficulty)
       self:goToCharacterSelect(difficulty)
-    end),
-    ui.ButtonMenuItem.create("back", nil, nil, function()
+    end}),
+    ui.ButtonMenuItem({title = "back", onClick = function()
       self:playCancelSfx()
       self:showDifficulty(difficulty)
-    end),
+    end}),
   })
   self.menu:setSelectedIndex(2)
 end

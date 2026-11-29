@@ -9,8 +9,6 @@ local ButtonGroupMenuItem = require("client.src.ui.ButtonGroupMenuItem")
 local SliderMenuItem = require("client.src.ui.SliderMenuItem")
 local BoolSelectorMenuItem = require("client.src.ui.BoolSelectorMenuItem")
 local KeyBindingMenuItem = require("client.src.ui.KeyBindingMenuItem")
-local Label = require("client.src.ui.Label")
-local Theme = require("client.src.mods.Theme")
 local Button = require("client.src.ui.Button")
 local ButtonGroup = require("client.src.ui.ButtonGroup")
 local Layout = require("client.src.ui.Layout")
@@ -609,11 +607,9 @@ local function emptyMenuItem()
   return menuItem
 end
 
--- Returns a laid out button row whose label has no text, so only the row's own drawing shows
----@param width number? how wide the row is inside its padding, 40 if not given
-local function emptyButtonMenuItem(width)
-  local label = Label.createBody({text = "", translate = false})
-  local menuItem = ButtonMenuItem({label = label, onClick = function() end, width = width or 40})
+-- Returns a laid out button row whose title has no text, so only the row's own drawing shows
+local function emptyButtonMenuItem()
+  local menuItem = ButtonMenuItem({title = "", translate = false, onClick = function() end})
   menuItem:layOut()
   return menuItem
 end

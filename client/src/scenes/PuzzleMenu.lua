@@ -16,9 +16,6 @@ local Stack = require("common.engine.Stack")
 local InputSource = require("client.src.input.InputSource")
 local Layout = require("client.src.ui.Layout")
 
--- a puzzle row's label sits 10 from the row's left
-local LEFT_LABEL_PADDING = 10
-local LEFT_LABEL_ALIGNMENT = {x = "left", y = "center"}
 -- the distance of a puzzle row's icon from the row's right, and of the icon left of it when a row has two
 local ICON_OFFSET = -10
 local SECOND_ICON_OFFSET = -34
@@ -36,7 +33,6 @@ local SECOND_ICON_OFFSET = -34
 ---@field puzzlePreviewStack StackElement
 ---@field puzzleDescriptionLabel Label
 ---@field inputDeviceOverlay InputDeviceOverlay
----@field menuButtonWidth number the least width of the menu's buttons, the level slider item's
 local PuzzleMenu = class(
   function (self, sceneParams)
     self.music = "select_screen"
@@ -257,13 +253,10 @@ function PuzzleMenu:loadMenu()
 
   local menuOptions = {}
 
-  self.levelSliderMenuItem = ui.SliderMenuItem.create("level", nil, nil, self.levelSlider)
-  -- every button is at least as wide as the level slider's item, measured by laying the item out on its own
-  self.levelSliderMenuItem:layOut()
-  self.menuButtonWidth = self.levelSliderMenuItem.layoutRect.width
+  local levelSliderMenuItem = ui.SliderMenuItem.create("level", nil, nil, self.levelSlider)
 
   if self:currentlyAtRootLevel() == false then
-    menuOptions[#menuOptions+1] = self.levelSliderMenuItem
+    menuOptions[#menuOptions+1] = levelSliderMenuItem
     menuOptions[#menuOptions+1] = ui.ButtonGroupMenuItem.create("randomColors", nil, nil, self.randomColorsButtons)
     for index, value in ipairs(menuOptions) do
       value.onSelectedFunction = self:clearPreviewFunction()
@@ -293,7 +286,7 @@ function PuzzleMenu:loadMenu()
     end
   end
 
-  local backMenuItem = self:createLeftAlignedRow("back", true, function()
+  local backMenuItem = self:createPuzzleMenuRow("back", true, function()
     self:playCancelSfx()
     if self:currentlyAtRootLevel() then
       self:exit()
@@ -455,23 +448,13 @@ function PuzzleMenu:openPuzzleEditor(puzzleSet, index)
   GAME.navigationStack:push(editor)
 end
 
--- Returns a button row of the text that runs onClick, at least as wide as the level slider's row, with its label 10 from its left
--- instead of centered so the names of the puzzle sets line up
----@param text string
----@param translate boolean whether to translate the text
+-- Returns a button row for the rows beside the puzzle's preview, with the title that runs onClick
+---@param title string
+---@param translate boolean whether to translate the title
 ---@param onClick fun()
 ---@return ButtonMenuItem
-function PuzzleMenu:createLeftAlignedRow(text, translate, onClick)
-  local row = ui.ButtonMenuItem({
-    label = ui.Label.createBody({text = text, translate = translate}),
-    onClick = onClick,
-    width = self.menuButtonWidth
-  })
-  local padding = ui.MenuItem.rowPadding(ui.ButtonMenuItem.TEXT_PADDING)
-  padding.left = LEFT_LABEL_PADDING
-  row:setLayoutRule("padding", padding)
-  row:setLayoutRule("childAlignment", LEFT_LABEL_ALIGNMENT)
-  return row
+function PuzzleMenu:createPuzzleMenuRow(title, translate, onClick)
+  return ui.ButtonMenuItem({title = title, translate = translate, onClick = onClick})
 end
 
 function PuzzleMenu:menuItemToPlayPuzzleSet(puzzleSet, puzzleSetIndices, index)
@@ -492,7 +475,7 @@ function PuzzleMenu:menuItemToPlayPuzzleSet(puzzleSet, puzzleSetIndices, index)
   
   assert(PuzzleSetIterator.makePuzzleSetIterator(puzzleSet, puzzleSetIndices, index):totalPuzzleCount() > 0)
 
-  local result = self:createLeftAlignedRow(textString, false, function()
+  local result = self:createPuzzleMenuRow(textString, false, function()
     self:startGame(puzzleSet, PuzzleSetIterator.makePuzzleSetIterator(puzzleSet, puzzleSetIndices, index))
   end)
 
@@ -530,7 +513,7 @@ end
 function PuzzleMenu:menuItemToViewPuzzleSet(puzzleSet, puzzleSetIndices, index)
   local currentPuzzleSet = self.rootPuzzleSet:getPuzzleSetFromIndices(puzzleSetIndices)
   
-  local result = self:createLeftAlignedRow(currentPuzzleSet.localizedSetName, false, function()
+  local result = self:createPuzzleMenuRow(currentPuzzleSet.localizedSetName, false, function()
     self:playValidationSfx()
     if self.menu and self.menu.selectedIndex <= #self.menu.menuItems then
       self.selectedIndexStack[#self.selectedIndexStack+1] = self.menu.selectedIndex
@@ -576,7 +559,7 @@ function PuzzleMenu:menuItemToTrainWithIterator(puzzleSetIndices)
 
   local trainingSetName = loc("puzzle_training") .. " " .. puzzleCount
   
-  local result = self:createLeftAlignedRow(trainingSetName, false, function()
+  local result = self:createPuzzleMenuRow(trainingSetName, false, function()
     self:startGame(self.rootPuzzleSet, PuzzleSetIterator.makeTrainingOrderIterator(self.rootPuzzleSet, puzzleSetIndices, self.puzzleLibrary))
   end)
 
