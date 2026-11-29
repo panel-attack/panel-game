@@ -288,43 +288,23 @@ Likewise these abstraction layers exist to remove the networking component from 
 
 ## The user interface
 
-Effectively there are two big new things in the new user interface that comes with the scene refactor:
-- everything is navigable with touch (shush replay browser)
-- everything is organized within a composite tree of `UIElement`
+Everything is organized within a composite tree of `UIElement`s under each scene's `uiRoot`, and everything is navigable with touch (shush replay browser).  
+Each part is documented where it lives:
 
-### Input
-
-An element acts on input through three optional methods of `UIElement` and nothing else: `handlePress` for presses it reads itself (the directions, mostly), `activate` for what a select, a click or a tap on it does, and `back` for what a back does. The rules are in the class docs of `ui/UIElement.lua`.
-
-Keys reach the UI only as the presses of `client/src/input/UIKeyPress.lua`, each named for what it does, read through an `InputSource` (`client/src/input/InputSource.lua`): one per local player, plus `InputSource.anyPlayer` for the screens no single player owns. Focus is where presses go, and each source has its own. `parent:focusChild(child, inputSource)` gives it, `element:resignFocus(inputSource)` gives it back up one, and `element:hasFocus(inputSource)` is true only for the element that has it. Something always has focus: the scene's `uiRoot` when nothing else does. Once a frame `Scene:dispatchPresses` offers each source's presses to the element with its focus and on up through the elements that focused it until one uses them. A scene's own keys are its `handlePress`, which sits at the top of every chain.
-
-An element with a selection focuses what it has selected: a menu its item, an item its control, a grid cursor the content of its cell. It does so in `onFocus` when it gets the focus and again when the selection changes; `lostFocus` tells an element the focus left it. `focusChild` first takes the focus from everything below the element, and does nothing if the child is already the deepest focused element.
-
-Touches and the mouse go through `ui/touchHandler.lua`, which hit-tests the layout rects of `GAME.uiRoot` and the scene on screen. A touch released inside the element it landed on calls that element's `activate`, the same action a select runs. A player whose input device is touch is the source of their taps, and their grid cursor is not drawn. `onTouch`, `onDrag`, `onRelease` and `onHold` are only for elements a touch drags or holds.
+- Elements, drawing, input and focus: the class docs of `client/src/ui/UIElement.lua`
+- Layout: `client/src/ui/LayoutSolver.lua`, with `client/src/ui/Layout.lua` building the rules
+- Keys: `client/src/input/InputSource.lua` and `client/src/input/UIKeyPress.lua`
+- Touch and mouse: `client/src/ui/touchHandler.lua`
+- Animation: `client/src/graphics/Animator.lua`
 
 ### UIElement composite
 
-For general menu design, UIElements should be used.  
-There is a lot to say about UIElements and nothing at the same time.  
 There are some generic UIElements with very basic functionality such as Button, Label, Slider, Stepper.  
 There are some UIElements for layouting such as Grid, StackPanel or ScrollContainer.  
 There are some rather specific UIElements for certain purposes such as LevelSlider, StageCarousel or MultiPlayerSelectionWrapper.  
 You may find some of these to be rather unfit for the general purposes their names imply and some are in need of a rewrite.
 
-Via UIElement the composite tree supports the use of alignments and horizontal and vertical fill flags to automatically position and size a UIElement relative to its parent.  
-For example to have an element centered within its parent you would choose `hAlign = "center"`, `vAlign = "center"`, `x = 0`, `y = 0`.
-Note that this comes with some limitations, e.g. if your top level element does not specify a width and the child wants to horizontally fill its parent, this won't work, even if children of the child have a size they would want to fill out. Meaning to say, the top level element in a tree needs sane settings for x, y, width, height and may not use any of the align/fill settings.  
-This is realised on `Scene`s by having a standard `uiRoot` which is just a basic UIElement with canvas size that provides a container to add all other UIElements to.
-
 If you can, don't use `Menu` for now, a menu redesign is planned and it will likely die with it.  
-
-#### Internal working
-
-The way the relative positioning works is that each element has its `drawSelf` function.  
-Each element is called via `UIElement.draw` however which first calls `drawSelf` and then calls the predefined `UIElement.drawChildren` that manages the offset for each child with the alignment before calling `draw` on it.  
-This mechanism is mainly intended for the children to be able to be drawn on their own without relying on their parent.  
-While this is the default, both `draw` and `drawChildren` can be overwritten for a certain element to have it exert more fine control over how its children are drawn.  
-Given that functions are overridable on ANY table, even individual ones, it is however also possible to simply overwrite the respective child's `drawSelf` function to rely on its parent instead which can be the easier approach as it allows use of alignments + relative offset without extra setup.
 
 ## Localization
 
