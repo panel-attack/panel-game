@@ -62,7 +62,7 @@ config = {
     language_code                 = nil,
 
     -- Last selected theme, panels, character and stage
-    theme                         = consts.DEFAULT_THEME_DIRECTORY,
+    theme                         = consts.DEFAULT_THEME_ID,
     panels                     	  = nil, -- setup later in panel init
     character                     = consts.RANDOM_CHARACTER_SPECIAL_VALUE,
     stage                         = consts.RANDOM_STAGE_SPECIAL_VALUE,
@@ -164,7 +164,8 @@ config = {
         if read_data then
           -- do stuff using read_data.version for retrocompatibility here
 
-          if type(read_data.theme) == "string" and fileUtils.exists(THEME_DIRECTORY_PATH .. read_data.theme .. "/config.json") then
+          -- a theme id, which theme_init replaces with the default theme's if no theme has it
+          if type(read_data.theme) == "string" then
             configTable.theme = read_data.theme
           end
 

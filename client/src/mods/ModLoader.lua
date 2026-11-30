@@ -290,7 +290,7 @@ end
 
 -- Replaces the mods of the type listed in ModLoader.invalidMods, which the player is shown at boot
 ---@param modType any the class table of the mod type
----@param invalid table<Mod|Panels, string> the reason each mod could not be used
+---@param invalid table<Mod|Panels|Theme, string> the reason each mod could not be used
 function ModLoader.setInvalidMods(modType, invalid)
   for mod, _ in pairs(ModLoader.invalidMods) do
     if mod.TYPE == modType.TYPE then

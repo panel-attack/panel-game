@@ -41,6 +41,51 @@ local function recursiveRemoveDirectory(folder)
   love.filesystem.remove(folder)
 end
 
+-- Returns the reason the theme in the named folder is among the invalid themes, or nil if it isn't
+local function reasonThemeIsInvalid(invalidThemes, folderName)
+  for theme, reason in pairs(invalidThemes) do
+    if theme.name == folderName then
+      return reason
+    end
+  end
+end
+
+-- the default theme's config names the id the game looks it up by
+local defaultThemeIsValid = defaultTheme:validate()
+assert(defaultThemeIsValid)
+assert(defaultTheme.id == consts.DEFAULT_THEME_ID)
+
+-- a theme older than the version whose config names its id has its folder name as its id
+local olderTheme = Theme(Theme.themeDirectoryPath .. "V2Test", "V2Test")
+assert(olderTheme:validate())
+assert(olderTheme.id == "V2Test")
+
+-- from that version on, a theme's id is the one its config names, whatever its folder is called
+local ownIdTheme = Theme(Theme.themeDirectoryPath .. "OwnIdTest", "OwnIdTest")
+assert(ownIdTheme:validate())
+assert(ownIdTheme.id == "ThemeTestsOwnId")
+
+-- and a theme of that version whose config names no id can't be used
+local noIdTheme = Theme(Theme.themeDirectoryPath .. "NoIdTest", "NoIdTest")
+local noIdThemeIsValid, noIdReason = noIdTheme:validate()
+assert(not noIdThemeIsValid)
+assert(noIdReason:find("NoIdTest/config.json", 1, true) and noIdReason:find("id", 1, true), noIdReason)
+
+-- the themes that can be used are the default theme and each valid theme of the themes folder by id, a theme with the id of a
+-- theme found before it is invalid, and the rest are listed with why they are invalid
+local themesById, invalidThemes = Theme.findValidThemes()
+assert(themesById[consts.DEFAULT_THEME_ID].path == Theme.defaultThemeDirectoryPath)
+assert(themesById.ThemeTestsOwnId.path == Theme.themeDirectoryPath .. "OwnIdTest")
+assert(themesById.V2Test.path == Theme.themeDirectoryPath .. "V2Test")
+assert(themesById.OwnIdTest == nil, "A theme with its own id should not be found by its folder name")
+assert(reasonThemeIsInvalid(invalidThemes, "NoIdTest") == noIdReason)
+local sameIdReason = reasonThemeIsInvalid(invalidThemes, "SameIdTest")
+assert(sameIdReason and sameIdReason:find("OwnIdTest", 1, true), tostring(sameIdReason))
+assert(reasonThemeIsInvalid(invalidThemes, "OwnIdTest") == nil)
+recursiveRemoveDirectory(Theme.themeDirectoryPath .. "OwnIdTest")
+recursiveRemoveDirectory(Theme.themeDirectoryPath .. "NoIdTest")
+recursiveRemoveDirectory(Theme.themeDirectoryPath .. "SameIdTest")
+
 local v2Theme = Theme(Theme.themeDirectoryPath .. "V2Test", "V2Test")
 v2Theme:load()
 assert(v2Theme ~= nil)

@@ -1,5 +1,6 @@
 local SceneAnimation = require("client.src.graphics.SceneAnimation")
 local Animator = require("client.src.graphics.Animator")
+local Theme = require("client.src.mods.Theme")
 
 local TEST_DATA = "client/tests/SceneAnimationTestData/"
 -- a stage folder holding an animation, read from its own folder instead of the theme's
@@ -15,9 +16,9 @@ end
 local function withTestThemes(test)
   local originalTheme = config.theme
   local originalScale = GAME.canvasXScale
-  themes.SceneAnimationFirstTheme = {path = TEST_DATA .. "FirstTheme"}
-  themes.SceneAnimationOtherTheme = {path = TEST_DATA .. "OtherTheme"}
-  themes.SceneAnimationOtherScenesTheme = {path = TEST_DATA .. "OtherScenesTheme"}
+  themes.SceneAnimationFirstTheme = Theme(TEST_DATA .. "FirstTheme", "SceneAnimationFirstTheme")
+  themes.SceneAnimationOtherTheme = Theme(TEST_DATA .. "OtherTheme", "SceneAnimationOtherTheme")
+  themes.SceneAnimationOtherScenesTheme = Theme(TEST_DATA .. "OtherScenesTheme", "SceneAnimationOtherScenesTheme")
   config.theme = "SceneAnimationFirstTheme"
   local ok, err = pcall(test)
   config.theme = originalTheme

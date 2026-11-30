@@ -49,6 +49,8 @@ consts.SUPER_SELECTION_DURATION = 0.5 -- seconds
 consts.SUPER_SELECTION_START = 0.1 -- time held at which super enable is considered started
 
 consts.DEFAULT_THEME_DIRECTORY = "Panel Attack Modern"
+-- the id the default theme's config names, which the game looks the theme up by
+consts.DEFAULT_THEME_ID = "Panel Attack Modern"
 
 consts.SCOREMODE_TA    = 1
 consts.SCOREMODE_PDP64 = 2 -- currently not used

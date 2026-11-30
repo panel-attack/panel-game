@@ -10,6 +10,7 @@ local Music = require("client.src.music.Music")
 local tableUtils = require("common.lib.tableUtils")
 local SoundController = require("client.src.music.SoundController")
 local UpdatingImage = require("client.src.graphics.UpdatingImage")
+local ModLoader = require("client.src.mods.ModLoader")
 
 local MAX_SUPPORTED_PLAYERS = 2
 
@@ -30,7 +31,9 @@ local flags = {
 -- Represents the current styles and images to apply to the game UI
 ---@class Theme
 ---@field path string
----@field name string
+---@field name string the theme's folder name
+---@field id string the theme's id, which the game looks it up by: the one its config names, or its folder name for a config of a
+---version before ownId
 ---@field version ThemeVersion
 ---@field images table
 ---@field fontMaps table<string, PixelFontMap | PixelFontMap[]>
@@ -48,6 +51,7 @@ Theme =
   function(self, fullPath, foldername)
     self.path = fullPath
     self.name = foldername
+    self.id = foldername
     self.version = Theme.THEME_VERSIONS.original
     self.images = {} -- theme images
     self.fontMaps = {}
@@ -79,7 +83,7 @@ Theme =
 )
 
 ---@enum ThemeVersion
-Theme.THEME_VERSIONS = { original = 1, two = 2, fixedOffsets = 3, current = 3}
+Theme.THEME_VERSIONS = { original = 1, two = 2, fixedOffsets = 3, ownId = 4, current = 4}
 
 Theme.TYPE = "theme"
 -- name of the top level save directory for mods of this type
@@ -923,8 +927,8 @@ function Theme:loadDefaultStage()
     end
     defaultStage:preload()
     defaultStage:load(true)
-  elseif self.path ~= consts.DEFAULT_THEME_DIRECTORY then
-    defaultStage = themes[consts.DEFAULT_THEME_DIRECTORY]:loadDefaultStage()
+  elseif self.id ~= consts.DEFAULT_THEME_ID then
+    defaultStage = themes[consts.DEFAULT_THEME_ID]:loadDefaultStage()
   else
     error("No default stage available")
   end
@@ -955,23 +959,70 @@ function Theme:preload()
   logger.debug("preloaded theme " .. self.name)
 end
 
--- initializes a theme
-function theme_init()
-  -- only one theme at a time for now, but we may decide to allow different themes in the future
-  themes = {}
-  themeIds = {}
-  for _, dirName in ipairs(fileUtils.getFilteredDirectoryItems("themes", "directory")) do
-    if tableUtils.contains(fileUtils.getFilteredDirectoryItems("themes/" .. dirName, "file"), "config.json") then
-      themeIds[#themeIds + 1] = dirName
-      themes[dirName] = Theme("themes/" .. dirName, dirName)
+-- Reads the theme's id from its config. Returns whether the theme can be used, and if not, why.
+---@return boolean valid
+---@return string? reason
+function Theme:validate()
+  local configPath = self.path .. "/config.json"
+  local configData = fileUtils.readJsonFile(configPath)
+  if not configData then
+    return false, configPath .. " could not be read"
+  end
+  if self:versionForJSONVersion(configData.version) >= Theme.THEME_VERSIONS.ownId then
+    if type(configData.id) ~= "string" then
+      return false, configPath .. " is of version " .. configData.version .. ", so it needs an id"
+    end
+    self.id = configData.id
+  end
+  return true
+end
+
+-- Returns the themes that can be used by id: the default theme and each valid theme in the themes folder, except one with the
+-- default theme's id, which is an old copy of it. Also returns each theme of the folder that can't be used with why, which is a
+-- theme that doesn't validate or has the id of a theme in a folder named before its own. Errors if the default theme doesn't
+-- validate, since the game ships it.
+---@return table<string, Theme> themesById
+---@return table<Theme, string> invalidThemes
+function Theme.findValidThemes()
+  local defaultTheme = Theme(Theme.defaultThemeDirectoryPath, consts.DEFAULT_THEME_DIRECTORY)
+  local defaultThemeIsValid, reason = defaultTheme:validate()
+  if not defaultThemeIsValid then
+    error("The default theme can't be used: " .. tostring(reason))
+  end
+  local themesById = {[defaultTheme.id] = defaultTheme}
+  local invalidThemes = {}
+  local folderNames = fileUtils.getFilteredDirectoryItems(Theme.themeDirectoryPath, "directory")
+  table.sort(folderNames)
+  for _, folderName in ipairs(folderNames) do
+    local path = Theme.themeDirectoryPath .. folderName
+    if fileUtils.exists(path .. "/config.json") then
+      local theme = Theme(path, folderName)
+      local isValid, whyInvalid = theme:validate()
+      if not isValid then
+        invalidThemes[theme] = whyInvalid
+      elseif theme.id ~= defaultTheme.id then
+        if themesById[theme.id] then
+          invalidThemes[theme] = "It has the id " .. theme.id .. " of the theme at " .. themesById[theme.id].path
+        else
+          themesById[theme.id] = theme
+        end
+      end
     end
   end
+  return themesById, invalidThemes
+end
 
-  -- add the default theme
-  themeIds[#themeIds+1] = consts.DEFAULT_THEME_DIRECTORY
-  -- sort by name because the default name was added in only later
+-- Finds the themes that can be used, lists the rest for the player as invalid mods, and loads the theme the config names, or the
+-- default theme if none of them has its id
+function theme_init()
+  local invalidThemes
+  themes, invalidThemes = Theme.findValidThemes()
+  ModLoader.setInvalidMods(Theme, invalidThemes)
+  themeIds = tableUtils.getKeys(themes)
   table.sort(themeIds)
-  themes[consts.DEFAULT_THEME_DIRECTORY] = Theme(Theme.defaultThemeDirectoryPath, consts.DEFAULT_THEME_DIRECTORY)
+  if not themes[config.theme] then
+    config.theme = consts.DEFAULT_THEME_ID
+  end
 
   themes[config.theme]:load()
   if themes[config.theme].font.path then

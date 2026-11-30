@@ -57,7 +57,7 @@ function OptionsMenu.exit(backButton)
   if not themes[config.theme].fullyLoaded then
     themes[config.theme]:load()
     for _, theme in pairs(themes) do
-      if theme.name ~= config.theme and theme.fullyLoaded then
+      if theme.id ~= config.theme and theme.fullyLoaded then
         -- unload previous theme to free resources
         theme:preload()
       end

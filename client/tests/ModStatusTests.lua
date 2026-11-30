@@ -6,6 +6,7 @@ local Character = require("client.src.mods.Character")
 local Stage = require("client.src.mods.Stage")
 local StageLoader = require("client.src.mods.StageLoader")
 local StageCarousel = require("client.src.ui.StageCarousel")
+local Theme = require("client.src.mods.Theme")
 local tableUtils = require("common.lib.tableUtils")
 
 -- saves in these tests go to this folder of the save directory so they never touch the player's settings
@@ -190,7 +191,7 @@ local function testThemeListsNoLongerFilterTheSelection()
   local visibleBefore = shallowcpy(visibleCharacters)
   love.filesystem.createDirectory(themeFolder)
   love.filesystem.write(themeFolder .. "/characters.txt", visibleCharacters[1])
-  themes[themeFolder] = {path = themeFolder}
+  themes[themeFolder] = Theme(themeFolder, themeFolder)
   config.theme = themeFolder
 
   local success, err = pcall(CharacterLoader.refreshCharacters)

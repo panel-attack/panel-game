@@ -24,9 +24,11 @@ Lots of legacy values were used, scaling was broken etc. Exists only for backwar
 Version: 2  
 Mostly worked, but had some positioning bugs and various offsets were in different coordinates and scales. Exists only for backward compatibility.  
 Version: 3  
-The current version. All on screen graphics that are associated with a player are positioned relative to the players stack in absolute screen coordinates.  
+All on screen graphics that are associated with a player are positioned relative to the players stack in absolute screen coordinates.  
 All non player screen elements are positioned in absolute screen coordinates relative to the top left.  
-All example values in this document assume theme version 3. Please do not create themes using older versions as they may no longer be supported in the future!
+Version: 4  
+The current version. Positions are as in version 3, and the config names the theme's id in "id", which has to be a string. The game stores the id of the theme the player picked, so a theme keeps it however its folder is renamed, and two themes can't have the same id. A theme of an older version has its folder name as its id. A theme of version 4 without an id can't be used, and the game lists it at startup with the reason.  
+All example values in this document assume theme version 4. Please do not create themes using older versions as they may no longer be supported in the future!
 
 -----------------------------------------------------------
 
