@@ -105,6 +105,12 @@ function Drawable.nameOf(kind, id)
   return kind .. " " .. tostring(id)
 end
 
+-- Errors with "The", what an error calls the drawable and the description of what is wrong with it
+---@param description string what is wrong with the drawable, written after its name
+function Drawable:refuse(description)
+  error("The " .. Drawable.nameOf(self.KIND, self.id) .. " " .. description)
+end
+
 -- Reads what every drawable with a drawSelf takes from its node: how opaque it is, how it blends and whether its siblings mask it
 ---@param data table the node as the animation file writes it
 function Drawable:readDrawingFields(data)
@@ -142,13 +148,12 @@ end
 ---@param parentAnchor any the parentAnchor as the drawable's node writes it
 ---@param parent Drawable? the drawable it is a child of
 function placeFromParentAnchor(drawable, parentAnchor, parent)
-  local name = Drawable.nameOf(drawable.KIND, drawable.id)
   if not tableUtils.isNumbers(parentAnchor, 2) then
-    error("The " .. name .. " needs a parentAnchor of two numbers: the point of its parent its position is measured from, as " ..
-            "fractions of the parent's width and height")
+    drawable:refuse("needs a parentAnchor of two numbers: the point of its parent its position is measured from, as " ..
+                      "fractions of the parent's width and height")
   end
   if not hasSize(parent) then
-    error("The " .. name .. " has a parentAnchor, so it is placed in its parent's size, but it has no parent with a size")
+    drawable:refuse("has a parentAnchor, so it is placed in its parent's size, but it has no parent with a size")
   end
   ---@cast parent -nil
   drawable.parentAnchorX, drawable.parentAnchorY = parentAnchor[1], parentAnchor[2]
@@ -156,15 +161,15 @@ function placeFromParentAnchor(drawable, parentAnchor, parent)
 end
 
 -- Errors unless the node's size has a width and a height and the node has no inset, which only a drawable filling its parent has
+---@param drawable Drawable
 ---@param data table the node as the animation file writes it
----@param name string what an error calls the drawable
-local function validateOwnSize(data, name)
+local function validateOwnSize(drawable, data)
   if not (data.size.width and data.size.height) then
     local missing = data.size.width and "height" or "width"
-    error("The " .. name .. " has a size without a " .. missing .. ", give both or no size to fill its parent")
+    drawable:refuse("has a size without a " .. missing .. ", give both or no size to fill its parent")
   end
   if data.inset ~= nil then
-    error("The " .. name .. " has an inset and a size, and only one with no size has an inset, as it fills its parent")
+    drawable:refuse("has an inset and a size, and only one with no size has an inset, as it fills its parent")
   end
 end
 
@@ -174,16 +179,15 @@ end
 ---@param data table the node as the animation file writes it
 ---@param parent Drawable? the drawable it is a child of
 function Drawable:fillParentUnlessSized(data, parent)
-  local name = Drawable.nameOf(self.KIND, self.id)
   if data.size then
-    validateOwnSize(data, name)
+    validateOwnSize(self, data)
     return
   end
   if data.inset ~= nil and type(data.inset) ~= "number" then
-    error("The " .. name .. " needs an inset of one number: how far inside its parent's sides it stays, or outside them when negative")
+    self:refuse("needs an inset of one number: how far inside its parent's sides it stays, or outside them when negative")
   end
   if not hasSize(parent) then
-    error("The " .. name .. " has no size, so it fills its parent, but it has no parent with a size")
+    self:refuse("has no size, so it fills its parent, but it has no parent with a size")
   end
   ---@cast parent -nil
   self.fillsParent = true

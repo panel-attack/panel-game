@@ -1,13 +1,6 @@
 local class = require("common.lib.class")
 local Drawable = require("client.src.graphics.drawables.Drawable")
-
--- Returns whether the value is a color as an animation file writes one: its red, green and blue
----@param value any
----@return boolean
-local function isColor(value)
-  return type(value) == "table" and #value == 3 and type(value[1]) == "number" and type(value[2]) == "number" and
-           type(value[3]) == "number"
-end
+local tableUtils = require("common.lib.tableUtils")
 
 -- Draws a shape over its size in one color, what every kind of shape shares; each kind extends it with a drawShape method.
 ---@class ShapeDrawable : Drawable
@@ -19,10 +12,9 @@ local ShapeDrawable = class(
 ---@param data table the node as the animation file writes it, with no ref left to resolve
 ---@param parent Drawable? the drawable it is a child of
 function(self, data, parent)
-  local name = Drawable.nameOf(self.KIND, self.id)
   self:readDrawingFields(data)
-  if data.color ~= nil and not isColor(data.color) then
-    error("The " .. name .. " needs a color of three numbers from 0 to 1: its red, green and blue. How opaque it is goes in alpha")
+  if data.color ~= nil and not tableUtils.isNumbers(data.color, 3) then
+    self:refuse("needs a color of three numbers from 0 to 1: its red, green and blue. How opaque it is goes in alpha")
   end
   self.color = data.color or {1, 1, 1}
   self:fillParentUnlessSized(data, parent)

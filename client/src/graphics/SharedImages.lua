@@ -64,7 +64,9 @@ function SharedImages:get(rootFolders, filePath, wrap)
       break
     end
   end
-  assert(texture, "couldn't load image for animation filepath " .. filePath .. " from " .. table.concat(rootFolders, " or "))
+  if not texture then
+    error("couldn't load image for animation filepath " .. filePath .. " from " .. table.concat(rootFolders, " or "))
+  end
   if wrap == "repeat" then
     texture:setWrap("repeat", "repeat")
   end

@@ -10,7 +10,7 @@ local CircleDrawable = require("client.src.graphics.drawables.CircleDrawable")
 local SlicedImageDrawable = require("client.src.graphics.drawables.SlicedImageDrawable")
 local tableUtils = require("common.lib.tableUtils")
 
--- A class that loads a heirarchy of images and animations from an animation file and returns the drawable objects, each built as
+-- A class that loads a hierarchy of images and animations from an animation file and returns the drawable objects, each built as
 -- the class of drawable its node is.
 -- Their tracks run on the animator passed in, so they only move while its owner updates it.
 ---@class AnimationLoader
@@ -110,8 +110,7 @@ local function validateTrackProperties(target, track)
   for _, step in ipairs(track.steps) do
     for _, property in ipairs(tableUtils.getKeys(step.animateProperties)) do
       if type(target[property]) ~= "number" then
-        local name = Drawable.nameOf(target.KIND, target.id)
-        error("The " .. name .. " has a track animating " .. tostring(property) .. ", which it doesn't have")
+        target:refuse("has a track animating " .. tostring(property) .. ", which it doesn't have")
       end
     end
   end
@@ -274,8 +273,13 @@ local function loadDrawables(rootFolders, animationData, images, parent)
     return nil
   end
 
-  assert((animationData.size == nil or animationData.size.width == nil) or animationData.xScale == nil, "Node has both xScale and width set, pick only one way to specify the width")
-  assert((animationData.size == nil or animationData.size.height == nil) or animationData.yScale == nil, "Node has both yScale and height set, pick only one way to specify the height")
+  local size = animationData.size
+  if size and size.width ~= nil and animationData.xScale ~= nil then
+    error("Node has both xScale and width set, pick only one way to specify the width")
+  end
+  if size and size.height ~= nil and animationData.yScale ~= nil then
+    error("Node has both yScale and height set, pick only one way to specify the height")
+  end
   if animationData.states then
     error("The drawable " .. tostring(animationData.id) .. " has states, which only the top-level drawable of a UI style file has")
   end
@@ -285,8 +289,12 @@ local function loadDrawables(rootFolders, animationData, images, parent)
 
   -- a drawable filling its parent has the parent's size, which can be nothing
   local hasSize = obj.fillsParent or (obj.width or 0) > 0 and (obj.height or 0) > 0
-  assert(obj.anchor == "topLeft" or hasSize, "Objects must have width and height if you have a non top left anchor")
-  assert(obj.pivot == "topLeft" or hasSize, "Objects must have width and height if you have a non top left pivot")
+  if obj.anchor ~= "topLeft" and not hasSize then
+    error("Objects must have width and height if you have a non top left anchor")
+  end
+  if obj.pivot ~= "topLeft" and not hasSize then
+    error("Objects must have width and height if you have a non top left pivot")
+  end
 
   prepareTracks(obj)
   for _, childData in ipairs(animationData.children or {}) do
@@ -451,10 +459,9 @@ function AnimationLoader.resolveNodeReference(nodeTable, idLookupTable)
 
     -- Validate the reference doesn't have invalid keys, the user likely intended overrides.
     for key in pairs(nodeTable) do
-      assert(key == "id" or
-      key == "ref" or
-      key == "overrides" or
-      key == "templateOnly", "Reference has unexpected key " .. key .. " did you mean to override instead?")
+      if key ~= "id" and key ~= "ref" and key ~= "overrides" and key ~= "templateOnly" then
+        error("Reference has unexpected key " .. key .. " did you mean to override instead?")
+      end
     end
 
     if sourceNode.ref then

@@ -2,15 +2,15 @@ local class = require("common.lib.class")
 local Drawable = require("client.src.graphics.drawables.Drawable")
 
 -- Errors unless the slice is four distances of 0 or more
+---@param drawable SlicedImageDrawable
 ---@param slice any the slice as the animation file writes it
----@param name string what an error calls the drawable
-local function validateSlice(slice, name)
+local function validateSlice(drawable, slice)
   if type(slice) ~= "table" or #slice ~= 4 then
-    error("The " .. name .. " needs a slice of four numbers: how far its corners reach in from its image's left, top, right and bottom")
+    drawable:refuse("needs a slice of four numbers: how far its corners reach in from its image's left, top, right and bottom")
   end
   for _, distance in ipairs(slice) do
     if type(distance) ~= "number" or distance < 0 then
-      error("The " .. name .. " has " .. tostring(distance) .. " in its slice, which is four distances of 0 or more")
+      drawable:refuse("has " .. tostring(distance) .. " in its slice, which is four distances of 0 or more")
     end
   end
 end
@@ -31,11 +31,10 @@ local SlicedImageDrawable = class(
 ---@param parent Drawable? the drawable it is a child of
 ---@param texture love.Texture? the image the node's filePath names, or the one code gave the node
 function(self, data, parent, texture)
-  local name = Drawable.nameOf(self.KIND, self.id)
   if not texture then
-    error("The " .. name .. " has no filePath, so it has no image to slice")
+    self:refuse("has no filePath, so it has no image to slice")
   end
-  validateSlice(data.slice, name)
+  validateSlice(self, data.slice)
   local imageWidth, imageHeight = texture:getDimensions()
   self:readDrawingFields(data)
   self.texture = texture
