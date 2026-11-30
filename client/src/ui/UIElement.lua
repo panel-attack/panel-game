@@ -44,7 +44,7 @@ local LAYOUT_RULE_KEYS = {
 ---@field scrollY number the same vertically, negative to scroll them up
 ---@field childToScrollIntoView UiElement? the child the next layout scrolls into view, asked for while the layout was out of date
 ---@field areaToScrollIntoView LayoutRect? the area the next layout scrolls into view, asked for while the layout was out of date
----@field drawStates table<string, boolean> named flags, such as pressed or selected, that the element's drawing shows
+---@field isPressed boolean whether a touch is holding the element down
 ---@field uiStyle string? set on a class whose elements draw with a UI style file: the file's name without its extension, see UIStyle
 ---@field loadedUIStyle UIStyle? the element's own UI style, from its first update
 ---@field [any] any
@@ -56,6 +56,8 @@ local LAYOUT_RULE_KEYS = {
 
 local uniqueId = 0
 local NO_PADDING = {}
+-- the states an element is drawn in unless its class has more
+local DRAW_STATES = {"default"}
 
 -- The base class of every UI element. An element's place and size come only from the layout solver (see LayoutSolver):
 -- code reads them from layoutRect, the last layout's result, and never computes or writes them itself.
@@ -116,7 +118,7 @@ local UIElement = class(
     self.scrollY = 0
     self:markLayoutDirty()
 
-    self.drawStates = {}
+    self.isPressed = false
   end
 )
 
@@ -441,20 +443,24 @@ function UIElement:playCancelSfx()
   end
 end
 
--- Sets a named state, which the element's drawing shows
----@param name string
----@param isOn boolean
-function UIElement:setDrawState(name, isOn)
-  if (self.drawStates[name] == true) ~= isOn then
-    self.drawStates[name] = isOn
-  end
+-- Sets whether a touch is holding the element down
+---@param isPressed boolean
+function UIElement:setPressed(isPressed)
+  self.isPressed = isPressed
 end
 
--- Returns whether the named state is on
----@param name string
----@return boolean
-function UIElement:hasDrawState(name)
-  return self.drawStates[name] == true
+-- Returns every state the element can be drawn in. A class with more states than the default one overrides this.
+---@return string[]
+function UIElement:getAllDrawStates()
+  return DRAW_STATES
+end
+
+-- Returns the state the element is drawn in, one of getAllDrawStates.
+-- A class with more states overrides this to pick one from what the element knows, such as isPressed. Nothing sets the state,
+-- so whatever changes those facts never has to restore a state another fact asked for.
+---@return string
+function UIElement:getCurrentDrawState()
+  return "default"
 end
 
 -- passes a retranslation request through the tree to reach all Labels
@@ -472,14 +478,15 @@ function UIElement:update(dt)
   end
 end
 
--- Runs the tracks of the UI style file the element's class names and loads the file for the current theme if it isn't yet
+-- Runs the tracks of the UI style file the element's class names, puts it in the state the element is in and loads the file for
+-- the current theme if it isn't yet
 ---@param dt number seconds since the last update
 function UIElement:updateUIStyle(dt)
   if self.uiStyle then
     if not self.loadedUIStyle then
-      self.loadedUIStyle = UIStyle(self.uiStyle)
+      self.loadedUIStyle = UIStyle(self.uiStyle, self:getAllDrawStates())
     end
-    self.loadedUIStyle:update(dt, self.layoutRect.width, self.layoutRect.height)
+    self.loadedUIStyle:update(dt, self.layoutRect.width, self.layoutRect.height, self:getCurrentDrawState())
   end
 end
 

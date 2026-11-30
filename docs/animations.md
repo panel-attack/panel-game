@@ -34,6 +34,31 @@ When the game starts it checks every theme's files without loading their images.
 }
 ```
 
+An element is in one state at a time, such as `default` or `selected`; the game decides which, and each kind of element has its own list of states. The top-level drawable can hold drawables for each state in `states`. Its `children` are drawn in every state, and after them the drawables of the state the element is in. A state's animation tracks start from their first step each time the element enters the state and stop when it leaves, except for a drawable two states share: one written the same, with the same `id`, in both states' lists is kept as it is when the element changes between them, so its tracks keep running. The same `id` written differently in two states is an error naming the file, the id and the states. A state can be left out, and then only the `children` are drawn in it. Drawables for a state the element doesn't have stop with an error naming the file and the state.
+
+```json
+{
+  "drawables": [
+    {
+      "id": "Root",
+      "states": {
+        "default": [
+          {"type": "Rectangle", "color": [1, 1, 1], "alpha": 0.15}
+        ],
+        "selected": [
+          {
+            "type": "Rectangle", "color": [0.6, 0.6, 1], "alpha": 0.65,
+            "animationTracks": [
+              {"repeat": "yoyo", "steps": [{"durationSeconds": 0.52, "easeType": "sineinout", "animateProperties": {"alpha": 0.78}}]}
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
 ## Stage backgrounds
 
 A stage can have an animated background in the same format, a `background.json` in its folder with image paths and file refs written from the stage folder. See [the stage documentation](stages.md#backgroundjson).
@@ -249,3 +274,6 @@ Array of animation track objects that define how the drawable's properties chang
 
 #### `children`
 Array of child drawables that will be rendered relative to this drawable's transform. Child drawables inherit the parent's transformations.
+
+#### `states`
+Only on the top-level drawable of a UI style file (see "UI styles in a theme"): an object with an array of drawables per state name. The drawables of the state the element is in are drawn after `children`, the same way children are. On any other drawable `states` is an error.

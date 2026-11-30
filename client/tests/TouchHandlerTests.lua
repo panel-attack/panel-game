@@ -147,10 +147,10 @@ local function testTheTouchedElementIsPressedUntilReleased()
     local element = recordingElement(holder, 0, 0, {"onRelease"}, {}, "button")
     layOut()
     touchHandler:touch(110, 110)
-    assert(element:hasDrawState("pressed"), "the element under the touch is pressed")
+    assert(element.isPressed, "the element under the touch is pressed")
     touchHandler:release(110, 110)
 
-    assert(not element:hasDrawState("pressed"), "a released element is not pressed")
+    assert(not element.isPressed, "a released element is not pressed")
   end)
   logger.trace("passed test testTheTouchedElementIsPressedUntilReleased")
 end
@@ -202,7 +202,7 @@ local function testALongDragGoesToTheNearestParentThatDrags()
     layOut()
     touchHandler:touch(110, 110)
     touchHandler:drag(110, 140)
-    assert(not button:hasDrawState("pressed"), "a button dragged off is no longer pressed")
+    assert(not button.isPressed, "a button dragged off is no longer pressed")
     touchHandler:release(110, 150)
 
     assertCalls(calls, {
@@ -322,7 +322,7 @@ local function testATouchOnAnElementHiddenSinceReleasesNothing()
     touchHandler:release(130, 130)
 
     assertCalls(calls, {})
-    assert(not element:hasDrawState("pressed"), "the touch should still end")
+    assert(not element.isPressed, "the touch should still end")
   end)
   logger.trace("passed test testATouchOnAnElementHiddenSinceReleasesNothing")
 end

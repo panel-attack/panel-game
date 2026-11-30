@@ -13,6 +13,7 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 ---@field textButton TextButton? optional reference to a text button if this item contains one
 ---@field control UiElement? the item's part that its presses go to
 ---@field onSelectedFunction function? callback function to execute when the item is selected
+---@field isSelected boolean whether the menu's selection is on this item
 
 ---@class MenuItemOptions : UiElementOptions
 
@@ -21,10 +22,12 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 local MenuItem = class(
   function(self, options)
   self.TYPE = "MenuItem"
+  self.isSelected = false
 end,
 UiElement)
 
 MenuItem.PADDING = 2
+local DRAW_STATES = {"default", "selected"}
 -- from the item's left edge to the element after the label is the label's width and this
 local SPACE_BETWEEN = 16
 -- the height a touch screen gives every part, a finger's
@@ -241,17 +244,28 @@ end
 ---Sets whether the menu's selection is on this item, which its selected draw state shows
 ---@param selected boolean whether the item should be selected
 function MenuItem:setSelected(selected)
-  self:setDrawState("selected", selected)
+  self.isSelected = selected
   if selected and self.onSelectedFunction then
     self.onSelectedFunction()
   end
 end
 
+-- Returns the default and selected states
+---@return string[]
+function MenuItem:getAllDrawStates()
+  return DRAW_STATES
+end
+
+-- Returns the selected state while the menu's selection is on the item
+---@return string
+function MenuItem:getCurrentDrawState()
+  return self.isSelected and "selected" or "default"
+end
 
 ---Draws the menu item background and selection highlight
 function MenuItem:drawSelf()
   local baseOpacity = 0.15
-  if self:hasDrawState("selected") then
+  if self.isSelected then
     local selectedAdditionalOpacity = 0.5
     local fillOpacity = (math.cos(6 * love.timer.getTime()) + 1) / 16 + baseOpacity + selectedAdditionalOpacity
     local borderOpacity = (math.cos(6 * love.timer.getTime()) + 1) / 4 + baseOpacity + selectedAdditionalOpacity

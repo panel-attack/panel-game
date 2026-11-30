@@ -8,8 +8,8 @@ local Theme = require("client.src.mods.Theme")
 local TestUtils = require("common.tests.TestUtils")
 
 local TEST_DATA = "client/tests/UIStyleTestData/"
--- files whose root the layout can't size and place, outside any theme
-local REFUSED_ROOTS = TEST_DATA .. "RefusedRoots/"
+-- files that fail to read, for a root the layout can't size and place or a state that can't be built, outside any theme
+local REFUSED_FILES = TEST_DATA .. "RefusedFiles/"
 
 local assertEqual = TestUtils.assertEqual
 local assertPixel = TestUtils.assertPixel
@@ -156,7 +156,7 @@ end
 
 -- Asserts that validating the file fails with an error naming it and holding the reason
 local function assertRefused(name, reason)
-  local isValid, message = pcall(UIStyle.validateFile, {REFUSED_ROOTS}, REFUSED_ROOTS .. name .. ".json")
+  local isValid, message = pcall(UIStyle.validateFile, {REFUSED_FILES}, REFUSED_FILES .. name .. ".json")
   assertEqual(isValid, false, name .. " should fail to validate")
   assert(tostring(message):find(name .. ".json", 1, true), "The error should name the file, it is: " .. tostring(message))
   assert(tostring(message):find(reason, 1, true), "The error should say " .. reason .. ", it is: " .. tostring(message))
@@ -228,6 +228,182 @@ local function pixelsOfFrame(root, width, height, dt)
   root:update(dt or 0)
   root:layOut()
   return drawnPixels(root, width, height)
+end
+
+local STATES = {"default", "selected", "pressed"}
+
+-- Returns the style with states after its first update, which loads it for an element whose layout rect is 20 by 10, for an element
+-- that can show the given states, in the given state
+local function loadedStatefulStyle(states, state)
+  local style = UIStyle("StatefulElement", states)
+  style:update(0, 20, 10, state)
+  return style
+end
+
+-- The root draws its children in every state, and after them the drawables of the one state it is in
+local function testOnlyTheCurrentStatesDrawablesFollowTheChildren()
+  local style = loadedStatefulStyle(STATES, "default")
+  assertEqual(ids(style.root.children), "Always,DefaultFill", "The drawables in the default state")
+
+  style:update(0, 20, 10, "selected")
+
+  assertEqual(ids(style.root.children), "Always,SelectedFill,SelectedGlow", "The drawables in the selected state")
+  assertEqual(style.root.children[2].width, 20, "A shape of a state should fill the root")
+end
+
+-- A state the file has no drawables for draws only the children
+local function testStateWithoutDrawablesDrawsOnlyTheChildren()
+  local style = loadedStatefulStyle(STATES, "pressed")
+
+  assertEqual(ids(style.root.children), "Always", "The drawables in the pressed state")
+end
+
+-- A state's tracks start when it is entered, so they start over when it is entered again
+local function testStatesTracksStartOverWhenItIsEnteredAgain()
+  local style = loadedStatefulStyle(STATES, "selected")
+  style:update(0.5, 20, 10, "selected")
+  assert(math.abs(style.root.children[2].alpha - 0.5) < 0.001, "The selected fill should be half faded before the state is left")
+
+  style:update(0, 20, 10, "default")
+  style:update(0, 20, 10, "selected")
+
+  assertEqual(style.root.children[2].alpha, 1, "The selected fill should start over")
+end
+
+-- A drawable two states list with the same id is kept when the element changes between them, so its tracks run on
+local function testDrawableTwoStatesShareKeepsItsTracksRunning()
+  local style = UIStyle("SharedStateElement", STATES)
+  style:update(0, 20, 10, "selected")
+  style:update(0.5, 20, 10, "selected")
+  local fade = style.root.children[1]
+
+  style:update(0, 20, 10, "pressed")
+  assertEqual(ids(style.root.children), "SharedFade,PressedFill", "The drawables in the pressed state")
+  assert(style.root.children[1] == fade, "The pressed state should keep the selected state's fade")
+  style:update(0.25, 20, 10, "pressed")
+  style:update(0, 20, 10, "selected")
+
+  assertEqual(ids(style.root.children), "SharedFade", "The drawables back in the selected state")
+  assert(style.root.children[1] == fade, "The selected state should keep the pressed state's fade")
+  assert(math.abs(fade.alpha - 0.25) < 0.001, "The fade should have run on through both states, its alpha is " .. fade.alpha)
+end
+
+-- A state's drawables are built once, when the style loads, so entering a state again draws the drawables it drew before
+local function testStatesDrawablesAreBuiltOnceWhenTheStyleLoads()
+  local style = loadedStatefulStyle(STATES, "selected")
+  local fill = style.root.children[2]
+
+  style:update(0, 20, 10, "default")
+  style:update(0, 20, 10, "selected")
+
+  assert(style.root.children[2] == fill, "Entering the selected state again should draw the fill it drew before")
+end
+
+-- Changing state only swaps drawables already built, so a change that starts no track allocates nothing
+local function testChangingStateAllocatesNothingWhenNoTrackStarts()
+  local style = UIStyle("SharedStateElement", STATES)
+  style:update(0, 20, 10, "selected")
+  local function changeStateTwice()
+    style:update(0, 20, 10, "pressed")
+    style:update(0, 20, 10, "selected")
+  end
+  -- lets LuaJIT compile the loop, which allocates a few kilobytes once
+  for _ = 1, 1000 do
+    changeStateTwice()
+  end
+  collectgarbage("stop")
+  local before = collectgarbage("count")
+  for _ = 1, 10000 do
+    changeStateTwice()
+  end
+  local grownKilobytes = collectgarbage("count") - before
+  collectgarbage("restart")
+
+  -- a drawable built on each change is hundreds of bytes, over a megabyte in the 10000 rounds
+  assert(grownKilobytes < 100, "changing state 20000 times allocated " .. grownKilobytes .. " kilobytes")
+end
+
+-- Two states share a drawable only by writing it the same in both, so a file can't give it a look one of them never draws
+local function testSharedIdWrittenDifferentlyIsRefused()
+  assertRefused("SharedIdWrittenDifferently", "written differently")
+end
+
+-- A file is validated with each of its states, so an image a state draws that isn't there is found when its theme is validated
+local function testStatesImageThatIsntThereIsRefused()
+  local isValid, message = pcall(UIStyle.validateFile, {REFUSED_FILES}, REFUSED_FILES .. "StateImageMissing.json")
+
+  assertEqual(isValid, false, "A file whose state draws an image that isn't there should fail to validate")
+  assert(tostring(message):find("noSuchImage", 1, true), "The error should name the image, it is: " .. tostring(message))
+end
+
+-- A file with drawables for a state its element never shows has a mistake in it, such as a misspelled state
+local function testFileWithAStateItsElementDoesNotHaveErrors()
+  local loaded, message = pcall(loadedStatefulStyle, {"default"}, "default")
+
+  assertEqual(loaded, false, "A file with a state its element doesn't have should fail")
+  assert(tostring(message):find("StatefulElement.json", 1, true) and tostring(message):find("selected", 1, true),
+    "The error should name the file and the state, it is: " .. tostring(message))
+end
+
+-- An element can only be in a state it listed
+local function testStateTheElementDidNotListErrors()
+  local style = loadedStatefulStyle(STATES, "default")
+
+  local entered, message = pcall(style.update, style, 0, 20, 10, "hovered")
+
+  assertEqual(entered, false, "Entering a state the element didn't list should fail")
+  assert(tostring(message):find("hovered", 1, true), "The error should name the state, it is: " .. tostring(message))
+end
+
+-- A style reloaded for a new theme is still in its state, with the new theme's drawables for it
+local function testStateIsKeptWhenTheThemeChanges()
+  local style = loadedStatefulStyle(STATES, "selected")
+
+  config.theme = "UIStylePlainTheme"
+  style:update(0, 20, 10, "selected")
+
+  assertEqual(ids(style.root.children), "DefaultThemeSelected", "The drawables should be the new theme's for the state")
+end
+
+-- An element that is selected or not, drawing with the file with states
+local StatefulElement = class(function(self, options)
+  self.isSelected = false
+end, UIElement)
+StatefulElement.uiStyle = "StatefulElement"
+
+function StatefulElement:getAllDrawStates()
+  return {"default", "selected"}
+end
+
+function StatefulElement:getCurrentDrawState()
+  return self.isSelected and "selected" or "default"
+end
+
+-- An element's update puts its style in the state its class decides it is in
+local function testElementsUpdatePutsItsStyleInItsState()
+  local element = StatefulElement({layoutRules = {sizing = Layout.fixedSize(20, 12)}})
+  element:update(0)
+
+  element.isSelected = true
+  element:update(0)
+
+  assertEqual(element.loadedUIStyle.state, "selected", "The style's state after the element was selected and updated")
+end
+
+-- An element is drawn in the state its last update found it in, so drawing only draws
+local function testElementIsDrawnInTheStateItsLastUpdateFoundItIn()
+  local element = StatefulElement({layoutRules = {sizing = Layout.fixedSize(20, 12)}})
+  assertPixel(pixelsOfFrame(element, 20, 12), 10, 6, {0, 1, 0}, "The default state's fill")
+
+  element.isSelected = true
+  assertPixel(drawnPixels(element, 20, 12), 10, 6, {0, 1, 0}, "The default state's fill until the element is next updated")
+
+  assertPixel(pixelsOfFrame(element, 20, 12), 10, 6, {1, 0, 0}, "The selected state's fill once it was updated")
+end
+
+-- An element whose class decides no states is in the default one
+local function testElementIsInTheDefaultStateUnlessItsClassDecides()
+  assertEqual(UIElement({}):getCurrentDrawState(), "default", "A plain element's state")
 end
 
 -- Returns a 40 by 24 root holding a test element 20 by 12 in its middle, so at 10, 6, not laid out yet
@@ -305,6 +481,19 @@ local function runAllTests()
   withTestThemes(testReloadsFromTheNewThemeAfterTheThemeChanged)
   withTestThemes(testTracksRunWhenTheStyleIsUpdated)
   withTestThemes(testStylesOfOneFileShareImagesButNotTracks)
+  withTestThemes(testOnlyTheCurrentStatesDrawablesFollowTheChildren)
+  withTestThemes(testStateWithoutDrawablesDrawsOnlyTheChildren)
+  withTestThemes(testStatesTracksStartOverWhenItIsEnteredAgain)
+  withTestThemes(testDrawableTwoStatesShareKeepsItsTracksRunning)
+  withTestThemes(testStatesDrawablesAreBuiltOnceWhenTheStyleLoads)
+  withTestThemes(testChangingStateAllocatesNothingWhenNoTrackStarts)
+  testSharedIdWrittenDifferentlyIsRefused()
+  testStatesImageThatIsntThereIsRefused()
+  withTestThemes(testFileWithAStateItsElementDoesNotHaveErrors)
+  withTestThemes(testStateTheElementDidNotListErrors)
+  withTestThemes(testStateIsKeptWhenTheThemeChanges)
+  withTestThemes(testElementsUpdatePutsItsStyleInItsState)
+  testElementIsInTheDefaultStateUnlessItsClassDecides()
   withTestThemes(testElementLoadsItsFileInItsFirstUpdate)
   withTestThemes(testElementLoadsTheNewThemesFileInItsUpdate)
   withTestThemes(testElementDrawnBeforeItsFirstUpdateErrors)
@@ -312,6 +501,7 @@ local function runAllTests()
   if love.graphics.isActive() then
     withTestThemes(testElementDrawsItsFileOverItsLayoutRect)
     withTestThemes(testUpdatingAnElementRunsItsFilesTracks)
+    withTestThemes(testElementIsDrawnInTheStateItsLastUpdateFoundItIn)
   end
 end
 

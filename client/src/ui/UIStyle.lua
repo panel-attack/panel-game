@@ -2,36 +2,41 @@ local class = require("common.lib.class")
 local AnimationLoader = require("client.src.graphics.AnimationLoader")
 local Animator = require("client.src.graphics.Animator")
 local SharedImages = require("client.src.graphics.SharedImages")
+local tableUtils = require("common.lib.tableUtils")
+
+-- the drawables of a state the file has none for, shared by every such state and never changed
+local NO_DRAWABLES = {}
 
 -- A UI style file as its theme read it, shared by every style built from it
 ---@class UIStyleFile
+---@field path string the file's path
 ---@field data table the file's animation data, every ref resolved and only its root in drawables, which each style builds a copy of
+---@field states table<string, table[]> the drawables the file's root has for each state, as the file writes them with every ref resolved
 ---@field rootFolders string[] the folders its image paths and refs are written from, each tried in order
 ---@field images SharedImages the images the file draws, loaded when it was read
 
--- How one element looks: the drawables of the UI style file its class names, drawn over the element's layout rect.
--- The file is an animation file (see docs/animations.md) the current theme read from its UIStyles folder, or else the default
--- theme's, see Theme:getUIStyleFile, so a theme changes an element's look by having its own file for it, and gets the default
--- theme's look for the rest.
--- A file is for one layout rect. Its one top-level drawable, templates aside, is a container that is that rect: the layout sizes
--- and places it, so the file can't. The file places everything inside it from the rect's top left, and a shape with no size fills
--- the rect.
--- Its element's update loads the file, and loads it again once the theme changed, and its layout resizes the root, so drawing the
--- style only draws it. Its tracks run on its own animator, so they move only while its element is updated and end with it.
--- The drawables aren't baked or packed into an atlas, so nothing in them depends on the canvas's scale.
+-- Defines how an element looks by loading a style animation file from the theme and drawing it over the element's layout rect based
+-- on the current state.
 ---@class UIStyle
 ---@field name string the file's name without its extension
----@field animator Animator the animator the file's tracks run on
+---@field states string[] the states the element can be in
+---@field state string? the state the element is in, nil until it is first set
+---@field stateDrawables Drawable[] the drawables of the state the element is in, which are the last of the root's children
+---@field drawablesByState table<string, Drawable[]>? the drawables of each state the file has, built with the root
+---@field animator Animator its own animator the file's tracks run on, so they move only while its element is updated and end with it
 ---@field file UIStyleFile? the file the drawables were built from
 ---@field drawables Drawable[]? the drawables built from the file, nil until the style is first updated
 ---@field root Drawable? the one top-level drawable, which has the size of the element's layout rect
 ---@field themePath string? the path of the theme that was current when the file was loaded
----@overload fun(name: string): UIStyle
+---@overload fun(name: string, states: string[]?): UIStyle
 local UIStyle = class(
 ---@param self UIStyle
 ---@param name string the file's name without its extension
-function(self, name)
+---@param states string[]? the states the element can be in, none for an element whose file has no states
+function(self, name, states)
   self.name = name
+  self.states = states or {}
+  self.stateDrawables = NO_DRAWABLES
   self.animator = Animator()
 end)
 
@@ -72,7 +77,8 @@ local function rootOf(data, filePath)
   return root
 end
 
--- Returns the drawables of the file with its root the given size, its tracks running on the animator
+-- Returns the drawables of the file with its root the given size, its tracks running on the animator. They aren't baked or packed
+-- into an atlas, so nothing in them depends on the canvas's scale.
 ---@param file UIStyleFile
 ---@param width number
 ---@param height number
@@ -94,42 +100,138 @@ end
 local function readFileWith(rootFolders, filePath, images)
   local data = AnimationLoader.readFile(rootFolders, filePath)
   -- only the root is built, so the templates beside it are dropped once the refs to them are resolved
-  data.drawables = {rootOf(data, filePath)}
-  return {data = data, rootFolders = rootFolders, images = images}
+  local root = rootOf(data, filePath)
+  data.drawables = {root}
+  -- a state's drawables are only children of the root while the element is in the state, so they are kept apart from its children
+  local states = root.states or {}
+  root.states = nil
+  return {path = filePath, data = data, states = states, rootFolders = rootFolders, images = images}
 end
 
--- Reads the UI style file at the path and builds it once, which loads its images, so every style built from it draws its images
--- from the same textures. Errors as validateFile does, which finds what is wrong without loading them.
+-- Returns the drawables of each state the file has, built as children of the root but not added to it, their tracks not started.
+-- A drawable two states list with the same id is one drawable, which the two states share.
+---@param file UIStyleFile
+---@param root Drawable the root built from the file
+---@return table<string, Drawable[]>
+local function buildStateDrawables(file, root)
+  -- the tracks change the data as they run, so each build takes its own copy
+  local states = deepcpy(file.states)
+  local drawablesByState = {}
+  local builtById = {}
+  for _, state in ipairs(tableUtils.getKeys(states)) do
+    local drawables = {}
+    for _, node in ipairs(states[state]) do
+      local drawable = node.id and builtById[node.id] or AnimationLoader.buildChild(file.rootFolders, root, node, file.images)
+      if drawable then
+        drawables[#drawables + 1] = drawable
+        if node.id then
+          builtById[node.id] = drawable
+        end
+      end
+    end
+    drawablesByState[state] = drawables
+  end
+  return drawablesByState
+end
+
+-- Builds the file once with each of its states, which gets every image it draws
+---@param file UIStyleFile
+local function buildEveryState(file)
+  buildStateDrawables(file, buildDrawables(file, 0, 0, Animator())[1])
+end
+
+-- Reads the UI style file at the path and builds it once with each of its states, which loads its images, so every style built
+-- from it draws its images from the same textures. Errors as validateFile does, which finds what is wrong without loading them.
 ---@param rootFolders string[] the folders its image paths and refs are written from, each tried in order
 ---@param filePath string
 ---@return UIStyleFile
 function UIStyle.readFile(rootFolders, filePath)
   local file = readFileWith(rootFolders, filePath, SharedImages())
-  buildDrawables(file, 0, 0, Animator())
+  buildEveryState(file)
   return file
 end
 
--- Reads the UI style file at the path and builds it once as readFile does, but with a stand-in for each image it draws, so it
--- loads no image. Errors for a root the layout can't size and place, naming the file, a drawable that can't be built, or an image
--- that isn't there.
+-- Reads the UI style file at the path and builds it once with each of its states as readFile does, but with a stand-in for each
+-- image it draws, so it loads no image. Errors for a root the layout can't size and place, naming the file, a drawable that can't
+-- be built, or an image that isn't there.
 ---@param rootFolders string[] the folders its image paths and refs are written from, each tried in order
 ---@param filePath string
 function UIStyle.validateFile(rootFolders, filePath)
-  buildDrawables(readFileWith(rootFolders, filePath, SharedImages.standIns()), 0, 0, Animator())
+  buildEveryState(readFileWith(rootFolders, filePath, SharedImages.standIns()))
+end
+
+-- Errors naming the file and the state if the file has drawables for a state that isn't among the given ones
+---@param file UIStyleFile
+---@param states string[] the states the element can be in
+local function validateStates(file, states)
+  for _, state in ipairs(tableUtils.getKeys(file.states)) do
+    if not tableUtils.contains(states, state) then
+      error(file.path .. " has drawables for the state " .. state .. ", which its element is never in. Its states are: " ..
+              table.concat(states, ", "))
+    end
+  end
+end
+
+-- Puts the drawables of the state the element is in as the last of the root's children, in place of those of the state it was in.
+-- A drawable both states share stays with its tracks running on; the others of the state it was in stop their tracks, and the
+-- others of the new state start theirs over.
+function UIStyle:replaceStateDrawables()
+  local children = self.root.children
+  local leftDrawables = self.stateDrawables
+  local stateDrawables = self.drawablesByState[self.state] or NO_DRAWABLES
+  for _ = 1, #leftDrawables do
+    children[#children] = nil
+  end
+  for _, drawable in ipairs(leftDrawables) do
+    if not tableUtils.contains(stateDrawables, drawable) then
+      AnimationLoader.stopTracks(drawable, self.animator)
+    end
+  end
+  for _, drawable in ipairs(stateDrawables) do
+    if not tableUtils.contains(leftDrawables, drawable) then
+      AnimationLoader.startTracks(drawable, self.animator)
+    end
+    children[#children + 1] = drawable
+  end
+  self.stateDrawables = stateDrawables
 end
 
 -- Loads the current theme's file with its root the given size, stopping the tracks of the drawables it replaces and starting the new
--- ones
+-- ones. The element stays in the state it is in.
 ---@param width number
 ---@param height number
 function UIStyle:load(width, height)
-  if self.drawables then
-    AnimationLoader.stopTracks(self.drawables, self.animator)
+  if self.root then
+    AnimationLoader.stopTracks(self.root, self.animator)
   end
   self.themePath = themes[config.theme].path
   self.file = themes[config.theme]:getUIStyleFile(self.name)
+  validateStates(self.file, self.states)
   self.drawables = buildDrawables(self.file, width, height, self.animator)
   self.root = self.drawables[1]
+  self.drawablesByState = buildStateDrawables(self.file, self.root)
+  self.stateDrawables = NO_DRAWABLES
+  if self.state then
+    self:replaceStateDrawables()
+  end
+end
+
+-- Puts the element in the given state: drops the drawables of the state it was in that the new state doesn't share and adds the new
+-- state's. Does nothing if the element is in the state already, so a state's tracks keep running for as long as the element is in
+-- it. Errors for a state the element can't be in.
+---@param state string
+function UIStyle:setState(state)
+  if state == self.state then
+    return
+  end
+  if not tableUtils.contains(self.states, state) then
+    error("The UI style " .. self.name .. " can't be in the state " .. tostring(state) .. ", its element's states are: " ..
+            table.concat(self.states, ", "))
+  end
+  self.state = state
+  if self.root then
+    self:replaceStateDrawables()
+  end
 end
 
 -- Returns whether the style has no file loaded yet, or the theme changed since it loaded it
@@ -138,13 +240,17 @@ function UIStyle:isStale()
   return self.themePath ~= themes[config.theme].path
 end
 
--- Runs the file's tracks on by the given seconds, then loads the file for the current theme with its root the given size if the
--- style is stale
+-- Runs the file's tracks on by the given seconds, then puts the element in the given state and loads the file for the current theme
+-- with its root the given size if the style is stale
 ---@param dt number seconds since the last update
 ---@param width number the width of the element's layout rect
 ---@param height number the height of the element's layout rect
-function UIStyle:update(dt, width, height)
+---@param state string? the state the element is in, for an element that has states
+function UIStyle:update(dt, width, height, state)
   self.animator:update(dt)
+  if state then
+    self:setState(state)
+  end
   if self:isStale() then
     self:load(width, height)
   end
@@ -159,7 +265,8 @@ function UIStyle:resize(width, height)
   end
 end
 
--- Draws the file over the element's layout rect, whose top left is the origin, as the last update and layout left it
+-- Draws the file over the element's layout rect, whose top left is the origin, with the drawables of the state the element is in,
+-- as the last update and layout left it
 function UIStyle:draw()
   AnimationLoader.drawDrawables(self.drawables)
 end

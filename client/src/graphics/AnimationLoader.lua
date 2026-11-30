@@ -127,13 +127,51 @@ function AnimationLoader.playTrack(target, track, animator)
   buildTrackStep(target, track, 1, 1, animator)
 end
 
--- Stops the tracks of the drawables and their children in the animator, for drawables that are no longer drawn
----@param drawables Drawable[]
+-- Errors if the drawable's tracks can't run, and records the value its node gives each property they animate, which startTracks puts
+-- back each time it starts them
+---@param drawable Drawable
+local function prepareTracks(drawable)
+  if #drawable.animationTracks == 0 then
+    return
+  end
+  drawable.trackStartValues = {}
+  for _, track in ipairs(drawable.animationTracks) do
+    validateTrackRepeat(track)
+    validateTrackProperties(drawable, track)
+    for _, step in ipairs(track.steps) do
+      for property in pairs(step.animateProperties) do
+        drawable.trackStartValues[property] = drawable[property]
+      end
+    end
+  end
+end
+
+-- Starts the tracks of the drawable and its children in the animator from their first steps, each property they animate put back at
+-- the value its node gives it first, so tracks that were stopped start over as they did when the drawable was built
+---@param drawable Drawable
+---@param animator Animator? the animator the tracks run on, needed only when there are tracks
+function AnimationLoader.startTracks(drawable, animator)
+  if drawable.trackStartValues then
+    assert(animator, "Animation tracks need an animator to run on")
+    for property, value in pairs(drawable.trackStartValues) do
+      drawable[property] = value
+    end
+    for _, track in ipairs(drawable.animationTracks) do
+      buildTrackStep(drawable, track, 1, 1, animator)
+    end
+  end
+  for _, child in ipairs(drawable.children) do
+    AnimationLoader.startTracks(child, animator)
+  end
+end
+
+-- Stops the tracks of the drawable and its children in the animator, for a drawable that is no longer drawn
+---@param drawable Drawable
 ---@param animator Animator
-function AnimationLoader.stopTracks(drawables, animator)
-  for _, drawable in ipairs(drawables) do
-    animator:stop(drawable)
-    AnimationLoader.stopTracks(drawable.children, animator)
+function AnimationLoader.stopTracks(drawable, animator)
+  animator:stop(drawable)
+  for _, child in ipairs(drawable.children) do
+    AnimationLoader.stopTracks(child, animator)
   end
 end
 
@@ -216,13 +254,12 @@ local function classOf(animationData)
           table.concat(typeNames, " or ") .. ", or no type for an image or a container")
 end
 
--- Loads one drawable from the given animation data, as the class of drawable the node is.
+-- Loads one drawable from the given animation data, as the class of drawable the node is, its tracks checked but not started.
 ---@param rootFolders string[] the folders image file paths are written from, each tried in order
----@param animator Animator? the animator the node's tracks run on, needed only when it has tracks
 ---@param images SharedImages the images the builds sharing it loaded so far
 ---@param parent Drawable? the drawable the node is a child of
 ---@return Drawable? drawable nil if it didn't need to be loaded
-local function loadDrawables(rootFolders, animationData, animator, images, parent)
+local function loadDrawables(rootFolders, animationData, images, parent)
   if animationData.ref == nil and animationData.templateOnly then
     -- Skip templateOnly items unless they are references
     return nil
@@ -230,6 +267,9 @@ local function loadDrawables(rootFolders, animationData, animator, images, paren
 
   assert((animationData.size == nil or animationData.size.width == nil) or animationData.xScale == nil, "Node has both xScale and width set, pick only one way to specify the width")
   assert((animationData.size == nil or animationData.size.height == nil) or animationData.yScale == nil, "Node has both yScale and height set, pick only one way to specify the height")
+  if animationData.states then
+    error("The drawable " .. tostring(animationData.id) .. " has states, which only the top-level drawable of a UI style file has")
+  end
   local drawableClass = classOf(animationData)
   validateFields(animationData, drawableClass)
   local obj = drawableClass(animationData, parent, imageOf(rootFolders, animationData, images))
@@ -239,12 +279,9 @@ local function loadDrawables(rootFolders, animationData, animator, images, paren
   assert(obj.anchor == "topLeft" or hasSize, "Objects must have width and height if you have a non top left anchor")
   assert(obj.pivot == "topLeft" or hasSize, "Objects must have width and height if you have a non top left pivot")
 
-  for _,track in ipairs(animationData.animationTracks or {}) do
-    assert(animator, "Animation tracks need an animator to run on")
-    AnimationLoader.playTrack(obj, track, animator)
-  end
+  prepareTracks(obj)
   for _, childData in ipairs(animationData.children or {}) do
-    local drawable = loadDrawables(rootFolders, childData, animator, images, obj)
+    local drawable = loadDrawables(rootFolders, childData, images, obj)
     if drawable then
       obj.children[#obj.children+1] = drawable
     end
@@ -296,6 +333,53 @@ local function referencedFilePath(rootFolders, ref, filePath)
     error("The ref " .. ref .. " in " .. filePath .. " names a file in none of " .. table.concat(rootFolders, " or "))
 end
 
+-- Calls fn with each node the node holds: its children, then the drawables of each of its states, the states in name order
+---@param nodeTable table a node as an animation file writes it
+---@param fn fun(heldNode: table)
+local function forEachHeldNode(nodeTable, fn)
+  for _, childNode in ipairs(nodeTable.children or {}) do
+    fn(childNode)
+  end
+  if nodeTable.states then
+    for _, stateName in ipairs(tableUtils.getKeys(nodeTable.states)) do
+      for _, stateNode in ipairs(nodeTable.states[stateName]) do
+        fn(stateNode)
+      end
+    end
+  end
+end
+
+-- Indexes the drawables of each of the node's states, the states in name order. A drawable at the top of a state's list may have
+-- the id of one at the top of another state's list when it is written the same, as it is one drawable the two states share (see
+-- UIStyle), so it is indexed once. Errors naming the file, the id and the states for a shared id written differently.
+---@param rootFolders string[]
+---@param nodeTable table a node as an animation file writes it
+---@param filePath string the path of the file the node is in
+---@param idLookupTable table<string, table>
+---@param loadedFileTables table<string, table>
+local function indexStateNodes(rootFolders, nodeTable, filePath, idLookupTable, loadedFileTables)
+  if not nodeTable.states then
+    return
+  end
+  local sharedNodes = {}
+  for _, stateName in ipairs(tableUtils.getKeys(nodeTable.states)) do
+    for _, stateNode in ipairs(nodeTable.states[stateName]) do
+      local shared = stateNode.id and sharedNodes[stateNode.id]
+      if shared and shared.stateName ~= stateName then
+        if not tableUtils.deep_content_equal(shared.node, stateNode) then
+          error(filePath .. " has the id " .. stateNode.id .. " in the states " .. shared.stateName .. " and " .. stateName ..
+                  " written differently, but two states share a drawable only by writing it the same in both")
+        end
+      else
+        if stateNode.id then
+          sharedNodes[stateNode.id] = {node = stateNode, stateName = stateName}
+        end
+        AnimationLoader.indexNodesRecursively(rootFolders, stateNode, filePath, idLookupTable, loadedFileTables)
+      end
+    end
+  end
+end
+
 -- Loads all files referenced and records a map of ID's to their nodes
 function AnimationLoader.indexNodesRecursively(rootFolders, nodeTable, filePath, idLookupTable, loadedFileTables)
     if nodeTable.ref ~= nil and nodeTable.ref:match("(.*%.json)#?") then
@@ -312,11 +396,10 @@ function AnimationLoader.indexNodesRecursively(rootFolders, nodeTable, filePath,
         idLookupTable[qualifiedId] = nodeTable
     end
 
-    if nodeTable.children ~= nil then
-        for _, childNode in ipairs(nodeTable.children) do
-            AnimationLoader.indexNodesRecursively(rootFolders, childNode, filePath, idLookupTable, loadedFileTables)
-        end
+    for _, childNode in ipairs(nodeTable.children or {}) do
+        AnimationLoader.indexNodesRecursively(rootFolders, childNode, filePath, idLookupTable, loadedFileTables)
     end
+    indexStateNodes(rootFolders, nodeTable, filePath, idLookupTable, loadedFileTables)
 end
 
 function AnimationLoader.readFileAndCollectIdsRecursively(rootFolders, filePath, loadedFileTables, idLookupTable)
@@ -413,11 +496,9 @@ function AnimationLoader.resolveRefsRecursively(rootFolders, nodeTable, filePath
         end
     end
 
-    if nodeTable.children ~= nil then
-        for _, childNode in ipairs(nodeTable.children) do
-            AnimationLoader.resolveRefsRecursively(rootFolders, childNode, filePath, loadedFileTables, idLookupTable, visitedTables)
-        end
-    end
+    forEachHeldNode(nodeTable, function(heldNode)
+        AnimationLoader.resolveRefsRecursively(rootFolders, heldNode, filePath, loadedFileTables, idLookupTable, visitedTables)
+    end)
 end
 
 -- Calls fn with each node under the nodes and its parent, each before its children, in draw order
@@ -487,7 +568,7 @@ local function releaseUndrawnImages(drawables, images)
   end
 end
 
--- Builds the drawables of animation data that has no refs left to resolve
+-- Builds the drawables of animation data that has no refs left to resolve and starts their tracks
 ---@param rootFolders string[] the folders image file paths are written from, each tried in order
 ---@param rootData table the animation data, with its nodes in drawables
 ---@param animator Animator? the animator the tracks run on, its owner updates it, needed only when the data has tracks
@@ -498,8 +579,9 @@ local function buildDrawables(rootFolders, rootData, animator, images)
   local drawables = {}
   images = images or SharedImages()
   for _, data in ipairs(rootData.drawables) do
-    local drawable = loadDrawables(rootFolders, data, animator, images)
+    local drawable = loadDrawables(rootFolders, data, images)
     if drawable then
+      AnimationLoader.startTracks(drawable, animator)
       drawables[#drawables+1] = drawable
     end
   end
@@ -574,6 +656,17 @@ end
 ---@return Drawable[] drawables
 function AnimationLoader.loadFromData(rootFolders, rootData, animator, images)
   return (buildDrawables(rootFolders, rootData, animator, images))
+end
+
+-- Builds a node that has no refs left to resolve as a child of a drawable already built, for a caller that adds it to the drawable's
+-- children and starts its tracks once it is drawn. Like the drawable's other children, a shape with no size fills the drawable.
+---@param rootFolders string[] the folders image file paths are written from, each tried in order
+---@param parent Drawable the drawable the node is a child of
+---@param node table the node as an animation file writes it
+---@param images SharedImages the images the builds sharing it loaded so far, see loadFromData
+---@return Drawable? child nil for a template, which isn't drawn
+function AnimationLoader.buildChild(rootFolders, parent, node, images)
+  return loadDrawables(rootFolders, node, images, parent)
 end
 
 -- Draws a scene's drawables in order, starting from the default blend mode the nodes assume and restoring the graphics state afterwards so their colors don't leak into what draws next.

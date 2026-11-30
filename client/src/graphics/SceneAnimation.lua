@@ -96,7 +96,9 @@ end
 ---@param animator Animator
 function SceneAnimation:play(animator)
   if self.animator ~= animator or self:isStale() then
-    AnimationLoader.stopTracks(self.drawables, self.animator)
+    for _, drawable in ipairs(self.drawables) do
+      AnimationLoader.stopTracks(drawable, self.animator)
+    end
     self:load(animator)
   end
   local fallbackImage = self:getFallbackImage()

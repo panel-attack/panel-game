@@ -47,7 +47,7 @@ function SliderMenuItem.create(options)
 end
 
 function SliderMenuItem:drawSelf()
-  if self:hasDrawState("selected") and self.slider.getSelectedItemRect then
+  if self.isSelected and self.slider.getSelectedItemRect then
     -- Get the rectangle of the currently selected slider item
     local rect = self.slider:getSelectedItemRect()
 

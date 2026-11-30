@@ -833,6 +833,11 @@ local function testUnknownTypeErrors()
   assertNodeFailsToLoad({id = "Small", type = "rectangle", size = size}, {"Small", "rectangle", "\"Rectangle\""})
 end
 
+-- Only the root of a UI style file has states, which its style builds, so states anywhere else would never be drawn
+local function testStatesOnADrawableError()
+  assertNodeFailsToLoad({id = "Stateful", states = {default = {}}}, {"Stateful", "states", "UI style file"})
+end
+
 -- A drawable has only the fields it draws with: a shape has a color and no image or tint, an image a tint and no color, and only a
 -- rectangle a line width or corner radius
 local function testFieldsOfAnotherTypeError()
@@ -922,6 +927,7 @@ local function runAllTests()
   testFieldsOfAnotherTypeError()
   testShapeColorIsThreeNumbers()
   testShapeSizeNeedsAWidthAndAHeight()
+  testStatesOnADrawableError()
 
   print("✓ All AnimationLoader tests passed!")
 end

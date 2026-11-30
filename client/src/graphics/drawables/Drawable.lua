@@ -39,6 +39,7 @@ local sharedTransform = love.math.newTransform()
 ---@field anchor string the point of the drawable its position places, see anchorOffset
 ---@field pivot string the point of the drawable it rotates and scales about
 ---@field animationTracks table[] its tracks as the animation file writes them
+---@field trackStartValues table<string, number>? the value its node gives each property its tracks animate, put back as they start
 ---@field originalRef string? the id of the node it was a ref to
 ---@field children Drawable[] drawn after it in its space, in order
 ---@field fillsParent boolean? whether its size is its parent's, taken again each time it is drawn; set by fillParent
