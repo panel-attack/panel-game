@@ -1,7 +1,9 @@
 local PATH = (...):gsub('%.[^%.]+$', '')
 local ButtonGroup = require(PATH .. ".ButtonGroup")
+local MenuButtonGroupDivider = require(PATH .. ".MenuButtonGroupDivider")
 local Layout = require(PATH .. ".Layout")
 local class = require("common.lib.class")
+local tableUtils = require("common.lib.tableUtils")
 
 local HEIGHT = 28
 -- the room between the group's edges and its choices
@@ -16,6 +18,7 @@ local PADDING = 2
 -- Sets a value by picking one of a few choices laid out side by side at the right of a menu row.
 ---@class MenuButtonGroup : ButtonGroup
 ---@field buttons MenuButtonGroupChoice[]
+---@field dividers MenuButtonGroupDivider[] the divider between each two choices side by side, in their order
 ---@overload fun(options: MenuButtonGroupOptions): MenuButtonGroup
 local MenuButtonGroup = class(
 ---@param self MenuButtonGroup
@@ -25,10 +28,33 @@ function(self, options)
   self:setLayoutRule("padding", Layout.padding(PADDING))
   self:setLayoutRule("childGap", 0)
   self:setLayoutRule("childAlignment", Layout.CENTER_VERTICALLY)
+  self.dividers = {}
+  self:placeDividers()
 end, ButtonGroup)
 
 MenuButtonGroup.TYPE = "MenuButtonGroup"
 MenuButtonGroup.uiStyle = "MenuButtonGroup"
+
+-- Puts a divider between each two choices side by side, in place of the ones there were
+function MenuButtonGroup:placeDividers()
+  for _, divider in ipairs(self.dividers) do
+    divider:detach()
+  end
+  self.dividers = {}
+  for i = 2, #self.buttons do
+    local divider = MenuButtonGroupDivider({choiceBefore = self.buttons[i - 1], choiceAfter = self.buttons[i]})
+    self.dividers[i - 1] = divider
+    self:addChild(divider)
+    self:moveChild(divider, tableUtils.indexOf(self.children, self.buttons[i]))
+  end
+end
+
+-- Removes the choice and its value, and divides the choices left again
+---@param button MenuButtonGroupChoice
+function MenuButtonGroup:removeButton(button)
+  ButtonGroup.removeButton(self, button)
+  self:placeDividers()
+end
 
 -- Colors each choice's name for whether the menu's selection is on the group's row
 ---@param isRowSelected boolean

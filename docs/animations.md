@@ -62,6 +62,7 @@ The elements drawn from a UI style file, and the states each can be in:
 | `KeyBindingMenuItem.json` | A row of the input configuration that sets the key for one input | `default`, `selected`, `pressed` |
 | `MenuButtonGroup.json` | The well a menu row's group of choices sits on | none |
 | `MenuButtonGroupChoice.json` | One choice of a menu row's group | `default`, `pressed`, `picked` (it is the group's chosen one), `pickedPressed`, as a button's |
+| `MenuButtonGroupDivider.json` | The line between two choices of a menu row's group, drawn only while neither choice beside it is picked; it has no width, so a drawable at its left edge reaches into the choice after it | none |
 | `MenuSwitch.json` | The switch of a menu row that switches something on or off | `default` (off), `on`, `pressed` (off, and a touch or click is holding it down), `onPressed` (on, and a touch or click is holding it down) |
 | `MenuSliderBar.json` | The track of a menu row's slider | none |
 | `MenuSliderFill.json` | The part of a menu slider's track filled up to its value, with the knob at its end | none |

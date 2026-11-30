@@ -70,6 +70,8 @@ local ui = {
   MenuButtonGroup = import("./MenuButtonGroup"),
   ---@source MenuButtonGroupChoice.lua
   MenuButtonGroupChoice = import("./MenuButtonGroupChoice"),
+  ---@source MenuButtonGroupDivider.lua
+  MenuButtonGroupDivider = import("./MenuButtonGroupDivider"),
   ---@source MenuItem.lua
   MenuItem = import("./MenuItem"),
   ---@source MenuSlider.lua

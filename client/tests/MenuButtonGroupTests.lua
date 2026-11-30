@@ -17,6 +17,20 @@ local function offOnGroup()
   })
 end
 
+-- Returns a menu button group of the choices Low, Medium and High with Low picked
+---@return MenuButtonGroup
+local function lowMediumHighGroup()
+  return MenuButtonGroup({
+    buttons = {
+      MenuButtonGroupChoice({text = "Low", translate = false}),
+      MenuButtonGroupChoice({text = "Medium", translate = false}),
+      MenuButtonGroupChoice({text = "High", translate = false})
+    },
+    values = {1, 2, 3},
+    selectedIndex = 1
+  })
+end
+
 -- Returns a row titled Show FPS with an Off and On group, Off picked
 ---@return ButtonGroupMenuItem
 local function showFpsRow()
@@ -83,6 +97,44 @@ local function thePickedChoiceIsWrittenInThePickedColor()
   assertEqual(off.label.textColor, subtitle, "The color of the choice no longer picked")
 end
 
+-- A group has a divider between each two choices side by side, and divides them again when a choice is removed
+local function aDividerSitsBetweenEachTwoChoices()
+  local group = lowMediumHighGroup()
+  local low, medium, high = group.buttons[1], group.buttons[2], group.buttons[3]
+  local firstDivider, secondDivider = group.children[2], group.children[4]
+
+  assertEqual(#group.children, 5, "The group's children, three choices and two dividers")
+  assert(group.children[1] == low and group.children[3] == medium and group.children[5] == high,
+         "The choices should be the group's first, third and fifth children")
+  assert(firstDivider.choiceBefore == low and firstDivider.choiceAfter == medium, "The first divider should be between Low and Medium")
+  assert(secondDivider.choiceBefore == medium and secondDivider.choiceAfter == high,
+         "The second divider should be between Medium and High")
+
+  group:removeButton(medium)
+
+  assertEqual(#group.children, 3, "The group's children once Medium is removed")
+  local divider = group.children[2]
+  assert(divider.choiceBefore == low and divider.choiceAfter == high, "The divider should be between Low and High")
+end
+
+-- A divider is drawn only between two choices that aren't picked, as the picked choice's tile stands apart on its own
+local function aDividerIsDrawnOnlyBetweenChoicesThatArentPicked()
+  local group = lowMediumHighGroup()
+  local firstDivider, secondDivider = group.children[2], group.children[4]
+  assert(not firstDivider:isBetweenUnpickedChoices(), "The divider beside picked Low should not be drawn")
+  assert(secondDivider:isBetweenUnpickedChoices(), "The divider between Medium and High should be drawn while Low is picked")
+
+  group:setActiveButton(2)
+  assert(not firstDivider:isBetweenUnpickedChoices() and not secondDivider:isBetweenUnpickedChoices(),
+         "Neither divider beside picked Medium should be drawn")
+
+  group:setActiveButton(3)
+  assert(firstDivider:isBetweenUnpickedChoices(), "The divider between Low and Medium should be drawn while High is picked")
+  assert(not secondDivider:isBetweenUnpickedChoices(), "The divider beside picked High should not be drawn")
+end
+
 aButtonGroupRowHasItsTitleLeftAndItsGroupRight()
 everyChoiceIsAsWideAsTheWidest()
 thePickedChoiceIsWrittenInThePickedColor()
+aDividerSitsBetweenEachTwoChoices()
+aDividerIsDrawnOnlyBetweenChoicesThatArentPicked()

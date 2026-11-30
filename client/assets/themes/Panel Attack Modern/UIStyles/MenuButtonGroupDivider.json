@@ -1,0 +1,11 @@
+{
+  "drawables": [
+    {
+      "id": "Root",
+      "children": [
+        {"id": "Line", "type": "Rectangle", "parentAnchor": [0, 0.5], "anchor": "centerLeft", "size": {"width": 1, "height": 14},
+         "color": [0.639, 0.694, 0.839], "alpha": 0.5}
+      ]
+    }
+  ]
+}
