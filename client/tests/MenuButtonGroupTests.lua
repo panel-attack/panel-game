@@ -23,7 +23,7 @@ local function showFpsRow()
   return ButtonGroupMenuItem({title = "Show FPS", translate = false, buttonGroup = offOnGroup()})
 end
 
--- A button group row is a row of the new menu with its title at its left and its group, a pill 28 high, at its right, with the
+-- A button group row is a row of the new menu with its title at its left and its group, 28 high, at its right, with the
 -- group's choices 2 in from its edges and written in the strong font
 local function aButtonGroupRowHasItsTitleLeftAndItsGroupRight()
   local row = showFpsRow()

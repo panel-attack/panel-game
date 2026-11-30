@@ -784,7 +784,8 @@ local function testButtonGroupDrawsOnlyItsPickedButtonAsPicked()
   assertButtonMiddle(pixels, second, {0, 0, 1}, "The theme's picked fill on the newly picked button")
 end
 
-local function runAllTests()
+-- Runs the tests that need no window, kept apart from the others as a Lua function can use at most 60 of the file's locals
+local function runTestsThatDrawNothing()
   withTestThemes(testThemesOwnFileReplacesTheDefaultThemes)
   withTestThemes(testThemeWithoutTheFileGetsTheDefaultThemes)
   withTestThemes(testFileInNeitherThemeErrors)
@@ -818,6 +819,10 @@ local function runAllTests()
   testButtonIsPressedWhileATouchHoldsIt()
   testMenuItemIsPressedWhileATouchHoldsIt()
   testPickedButtonHasItsOwnStatesHeldOrNot()
+end
+
+local function runAllTests()
+  runTestsThatDrawNothing()
   -- elements need a window to draw on
   withTestThemes(testPressedMenuItemKeepsTheDrawableItSharesWithTheSelectedState)
   testEachKindOfSettingRowHasItsOwnFile()

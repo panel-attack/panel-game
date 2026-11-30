@@ -1,9 +1,9 @@
 {
   "drawables": [
-    {"id": "PickedFill", "templateOnly": true, "type": "SlicedImage", "filePath": "menu/Pill", "slice": [11, 11, 11, 11],
+    {"id": "PickedFill", "templateOnly": true, "type": "SlicedImage", "filePath": "menu/Tile", "slice": [6, 6, 6, 6],
      "tint": [0.839, 0.659, 0.235]},
-    {"id": "PressedFill", "templateOnly": true, "type": "SlicedImage", "filePath": "menu/Pill", "slice": [11, 11, 11, 11],
-     "tint": [1, 1, 1], "alpha": 0.15},
+    {"id": "PickedBevel", "templateOnly": true, "type": "SlicedImage", "filePath": "menu/TileBevel", "slice": [6, 8, 6, 8]},
+    {"id": "PressedFill", "templateOnly": true, "ref": "PickedFill", "overrides": {"tint": [1, 1, 1], "alpha": 0.15}},
     {
       "id": "Root",
       "states": {
@@ -11,10 +11,12 @@
           {"ref": "PressedFill"}
         ],
         "picked": [
-          {"ref": "PickedFill"}
+          {"ref": "PickedFill"},
+          {"ref": "PickedBevel"}
         ],
         "pickedPressed": [
           {"ref": "PickedFill"},
+          {"ref": "PickedBevel"},
           {"ref": "PressedFill"}
         ]
       }

@@ -60,7 +60,7 @@ The elements drawn from a UI style file, and the states each can be in:
 | `SliderMenuItem.json` | A row of a menu that sets a value with a slider | `default`, `selected`, `pressed` |
 | `SwitchMenuItem.json` | A row of a menu that switches something on or off | `default`, `selected`, `pressed` |
 | `KeyBindingMenuItem.json` | A row of the input configuration that sets the key for one input | `default`, `selected`, `pressed` |
-| `MenuButtonGroup.json` | The pill a menu row's group of choices sits on | none |
+| `MenuButtonGroup.json` | The well a menu row's group of choices sits on | none |
 | `MenuButtonGroupChoice.json` | One choice of a menu row's group | `default`, `pressed`, `picked` (it is the group's chosen one), `pickedPressed`, as a button's |
 | `MenuSwitch.json` | The switch of a menu row that switches something on or off | `default` (off), `on`, `pressed` (off, and a touch or click is holding it down), `onPressed` (on, and a touch or click is holding it down) |
 | `MenuSliderBar.json` | The track of a menu row's slider | none |

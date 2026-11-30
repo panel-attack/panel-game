@@ -1,9 +1,10 @@
 {
   "drawables": [
     {
+      "id": "Root",
       "children": [
-        {"ref": "UIStyles/MenuSwitch.json#Well"},
-        {"ref": "UIStyles/MenuSwitch.json#Outline"}
+        {"id": "Well", "type": "Rectangle", "cornerRadius": 8, "color": [0.071, 0.055, 0.173], "alpha": 0.9},
+        {"id": "Rim", "type": "Rectangle", "lineWidth": 1.5, "inset": 0.75, "cornerRadius": 7.25, "color": [0.639, 0.694, 0.839]}
       ]
     }
   ]
