@@ -31,7 +31,7 @@
             {"repeat": "loop", "steps": [{"durationSeconds": 8, "easeType": "linear", "animateProperties": {"rotation": 6.28318}}]}
           ]
         },
-        {"filePath": "scenes/Disc", "anchor": "center", "size": {"width": 30, "height": 30}, "tint": [0.3, 0.2, 0.09]}
+        {"filePath": "scenes/Disc", "anchor": "center", "size": {"width": 30, "height": 30}, "tint": [0.302, 0.2, 0.09]}
       ]
     },
     {"id": "PlacedSparkle1", "templateOnly": true, "ref": "Sparkle", "overrides": {"parentAnchor": [0.08, 0.82]}},

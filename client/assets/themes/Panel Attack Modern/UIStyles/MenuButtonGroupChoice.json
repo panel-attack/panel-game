@@ -1,7 +1,7 @@
 {
   "drawables": [
     {"id": "PickedFill", "templateOnly": true, "type": "SlicedImage", "filePath": "menu/Pill", "slice": [11, 11, 11, 11],
-     "tint": [0.118, 0.745, 0.263]},
+     "tint": [0.839, 0.659, 0.235]},
     {"id": "PressedFill", "templateOnly": true, "type": "SlicedImage", "filePath": "menu/Pill", "slice": [11, 11, 11, 11],
      "tint": [1, 1, 1], "alpha": 0.15},
     {
