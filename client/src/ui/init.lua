@@ -66,6 +66,10 @@ local ui = {
   LobbyChallengeButton = import("./LobbyChallengeButton"),
   ---@source Menu.lua
   Menu = import("./Menu"),
+  ---@source MenuButtonGroup.lua
+  MenuButtonGroup = import("./MenuButtonGroup"),
+  ---@source MenuButtonGroupChoice.lua
+  MenuButtonGroupChoice = import("./MenuButtonGroupChoice"),
   ---@source MenuItem.lua
   MenuItem = import("./MenuItem"),
   ---@source MenuSlider.lua

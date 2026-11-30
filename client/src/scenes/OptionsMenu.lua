@@ -31,8 +31,6 @@ end, Scene)
 OptionsMenu.name = "OptionsMenu"
 
 local SCROLL_STEP = 14
--- On and off buttons are 60 wide, or wider when their text needs it, as TextButton fits its text
-local TOGGLE_BUTTON_RULES = {sizing = {horizontal = Layout.fixed(60)}}
 
 function OptionsMenu:loadScreens()
   local menus = {}
@@ -86,17 +84,8 @@ function OptionsMenu:switchToScreen(screenName)
 end
 
 local function createToggleButtonGroup(configField, onChangeFn)
-  return ui.ButtonGroup({
-    buttons = {
-      ui.TextButton({
-        layoutRules = TOGGLE_BUTTON_RULES,
-        label = ui.Label.createBody({text = "op_off"})
-      }),
-      ui.TextButton({
-        layoutRules = TOGGLE_BUTTON_RULES,
-        label = ui.Label.createBody({text = "op_on"})
-      })
-    },
+  return ui.MenuButtonGroup({
+    buttons = {ui.MenuButtonGroupChoice({text = "op_off"}), ui.MenuButtonGroupChoice({text = "op_on"})},
     values = {false, true},
     selectedIndex = config[configField] and 2 or 1,
     onChange = function(group, value)
@@ -221,17 +210,11 @@ end
 
 function OptionsMenu:loadGeneralMenu()
   local saveReplaysPubliclyIndexMap = {["with my name"] = 1, ["anonymously"] = 2, ["not at all"] = 3}
-  local publicReplayButtonGroup = ui.ButtonGroup({
+  local publicReplayButtonGroup = ui.MenuButtonGroup({
     buttons = {
-      ui.TextButton({
-        label = ui.Label.createBody({text = "op_replay_public_with_name"})
-      }),
-      ui.TextButton({
-        label = ui.Label.createBody({text = "op_replay_public_anonymously"})
-      }),
-      ui.TextButton({
-        label = ui.Label.createBody({text = "op_replay_public_no"})
-      })
+      ui.MenuButtonGroupChoice({text = "op_replay_public_with_name"}),
+      ui.MenuButtonGroupChoice({text = "op_replay_public_anonymously"}),
+      ui.MenuButtonGroupChoice({text = "op_replay_public_no"})
     },
     values = {"with my name", "anonymously", "not at all"},
     selectedIndex = saveReplaysPubliclyIndexMap[config.save_replays_publicly],
@@ -258,9 +241,7 @@ function OptionsMenu:loadGeneralMenu()
     local buttons = {}
 
     for i = 1, #releaseStreams do
-      buttons[#buttons+1] = ui.TextButton({
-        label = ui.Label.createBody({text = releaseStreams[i], translate = false})
-      })
+      buttons[#buttons+1] = ui.MenuButtonGroupChoice({text = releaseStreams[i], translate = false})
     end
 
     local function updateReleaseStreamConfig(releaseStreamName)
@@ -285,7 +266,7 @@ function OptionsMenu:loadGeneralMenu()
       return true
     end
 
-    releaseStreamSelection = ui.ButtonGroup({
+    releaseStreamSelection = ui.MenuButtonGroup({
       buttons = buttons,
       values = releaseStreams,
       selectedIndex = tableUtils.indexOf(releaseStreams, GAME.updater.activeVersion.releaseStream.name),
@@ -303,16 +284,17 @@ function OptionsMenu:loadGeneralMenu()
 
   ---@type MenuItem[]
   local generalMenuOptions = {
-    ui.ButtonGroupMenuItem.create("op_fps", nil, nil, createToggleButtonGroup("show_fps")),
-    ui.ButtonGroupMenuItem.create("op_ingame_infos", nil, nil, createToggleButtonGroup("show_ingame_infos")),
-    ui.ButtonGroupMenuItem.create("op_analytics", nil, nil, createToggleButtonGroup("enable_analytics", function()
+    ui.ButtonGroupMenuItem({title = "op_fps", buttonGroup = createToggleButtonGroup("show_fps")}),
+    ui.ButtonGroupMenuItem({title = "op_ingame_infos", buttonGroup = createToggleButtonGroup("show_ingame_infos")}),
+    ui.ButtonGroupMenuItem({title = "op_analytics", buttonGroup = createToggleButtonGroup("enable_analytics", function()
       analytics.init()
-    end)),
-    ui.ButtonGroupMenuItem.create("op_replay_public", nil, nil, publicReplayButtonGroup),
+    end)}),
+    ui.ButtonGroupMenuItem({title = "op_replay_public", buttonGroup = publicReplayButtonGroup}),
   }
 
   if releaseStreamSelection then
-    generalMenuOptions[#generalMenuOptions+1] = ui.ButtonGroupMenuItem.create("Release Stream", nil, false, releaseStreamSelection)
+    generalMenuOptions[#generalMenuOptions+1] = ui.ButtonGroupMenuItem({title = "Release Stream", translate = false,
+                                                                         buttonGroup = releaseStreamSelection})
   end
 
   generalMenuOptions[#generalMenuOptions + 1] = ui.ButtonMenuItem({title = "back", onClick = function()
@@ -403,9 +385,9 @@ function OptionsMenu:loadGraphicsMenu()
     value.index = index
   end
 
-  local scaleButtonGroup = ui.ButtonGroup({
+  local scaleButtonGroup = ui.MenuButtonGroup({
     buttons = tableUtils.map(scaleTypeData, function(scaleType)
-      return ui.TextButton({label = ui.Label.createBody({text = scaleType.text})})
+      return ui.MenuButtonGroupChoice({text = scaleType.text})
     end),
     values = tableUtils.map(scaleTypeData, function(scaleType)
       return scaleType.value
@@ -435,11 +417,8 @@ function OptionsMenu:loadGraphicsMenu()
   end
 
   -- the renderer is chosen in love.conf, so a change only applies on the next launch
-  local rendererButtonGroup = ui.ButtonGroup({
-    buttons = {
-      ui.TextButton({label = ui.Label.createBody({text = "op_renderer_auto"})}),
-      ui.TextButton({label = ui.Label.createBody({text = "OpenGL", translate = false})})
-    },
+  local rendererButtonGroup = ui.MenuButtonGroup({
+    buttons = {ui.MenuButtonGroupChoice({text = "op_renderer_auto"}), ui.MenuButtonGroupChoice({text = "OpenGL", translate = false})},
     values = RendererSetting.VALUES,
     selectedIndex = tableUtils.indexOf(RendererSetting.VALUES, config.renderer),
     onChange = function(group, value)
@@ -451,16 +430,16 @@ function OptionsMenu:loadGraphicsMenu()
   ---@type MenuItem[]
   local graphicsMenuOptions = {
     ui.StepperMenuItem({title = "op_theme", stepper = themeStepper}),
-    ui.ButtonGroupMenuItem.create("op_scale", nil, nil, scaleButtonGroup),
+    ui.ButtonGroupMenuItem({title = "op_scale", buttonGroup = scaleButtonGroup}),
     ui.SliderMenuItem({title = "op_portrait_darkness", slider = createConfigSlider("portrait_darkness", 0, 100)}),
-    ui.ButtonGroupMenuItem.create("op_popfx", nil, nil, createToggleButtonGroup("popfx")),
-    ui.ButtonGroupMenuItem.create("op_renderTelegraph", nil, nil, createToggleButtonGroup("renderTelegraph")),
-    ui.ButtonGroupMenuItem.create("op_renderAttacks", nil, nil, createToggleButtonGroup("renderAttacks")),
+    ui.ButtonGroupMenuItem({title = "op_popfx", buttonGroup = createToggleButtonGroup("popfx")}),
+    ui.ButtonGroupMenuItem({title = "op_renderTelegraph", buttonGroup = createToggleButtonGroup("renderTelegraph")}),
+    ui.ButtonGroupMenuItem({title = "op_renderAttacks", buttonGroup = createToggleButtonGroup("renderAttacks")}),
     ui.SliderMenuItem({title = "op_shakeIntensity", slider = getShakeIntensitySlider()}),
   }
   -- LÖVE 11 has only OpenGL
   if love.getVersion() >= 12 then
-    graphicsMenuOptions[#graphicsMenuOptions + 1] = ui.ButtonGroupMenuItem.create("op_renderer", nil, nil, rendererButtonGroup)
+    graphicsMenuOptions[#graphicsMenuOptions + 1] = ui.ButtonGroupMenuItem({title = "op_renderer", buttonGroup = rendererButtonGroup})
   end
   graphicsMenuOptions[#graphicsMenuOptions + 1] = ui.ButtonMenuItem({title = "back", onClick = function()
     GAME.showGameScaleUntil = GAME.timer
@@ -500,9 +479,10 @@ function OptionsMenu:loadSoundMenu()
     ui.SliderMenuItem({title = "op_vol_music", slider = createConfigSlider("music_volume", 0, 100, function()
         SoundController:applyConfigVolumes()
       end)}),
-      ui.ButtonGroupMenuItem.create("op_menu_music", nil, nil, createToggleButtonGroup("enableMenuMusic", function() self:applyMusic() end)),
+      ui.ButtonGroupMenuItem({title = "op_menu_music",
+                              buttonGroup = createToggleButtonGroup("enableMenuMusic", function() self:applyMusic() end)}),
       ui.StepperMenuItem({title = "op_use_music_from", stepper = musicFrequencyStepper}),
-      ui.ButtonGroupMenuItem.create("op_music_delay", nil, nil, createToggleButtonGroup("danger_music_changeback_delay")),
+      ui.ButtonGroupMenuItem({title = "op_music_delay", buttonGroup = createToggleButtonGroup("danger_music_changeback_delay")}),
     ui.ButtonMenuItem({title = "mm_music_test", onClick = function()
         GAME.navigationStack:push(SoundTest())
       end}),

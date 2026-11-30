@@ -38,8 +38,7 @@ local function aMenuThatFitsItemsOfFractionalHeightsMarksNoneCut()
   local menuItems = {}
   for i = 1, 3 do
     -- before rounding, the items end at 14.6, 37.2 and 59.8, none on an even point
-    menuItems[i] = ui.MenuItem.createMenuItem(ui.UiElement({layoutRules = {sizing = Layout.fixedSize(40, 10.6)}}),
-                                              ui.UiElement({layoutRules = {sizing = Layout.fixedSize(40, 10.6)}}))
+    menuItems[i] = ui.MenuItem({layoutRules = {sizing = Layout.fixedSize(44, 14.6)}})
   end
   local menu = ui.Menu({menuItems = menuItems})
   menu:layOut()
@@ -51,13 +50,13 @@ local function aMenuThatFitsItemsOfFractionalHeightsMarksNoneCut()
   assert(not menu.upIndicator.isVisible and not menu.downIndicator.isVisible, "the menu marks items cut off")
 end
 
--- Returns a laid out menu 50 high of count items at least 20 high, so no more than two of them fit
+-- Returns a laid out menu 50 high of count items 24 high, so no more than two of them fit
 ---@param count integer
 ---@return Menu
 local function scrollingMenu(count)
   local menuItems = {}
   for i = 1, count do
-    menuItems[i] = ui.MenuItem.createMenuItem(ui.UiElement({layoutRules = {sizing = Layout.fixedSize(40, 20)}}))
+    menuItems[i] = ui.MenuItem({layoutRules = {sizing = Layout.fixedSize(44, 24)}})
   end
   local menu = ui.Menu({menuItems = menuItems, layoutRules = {sizing = {vertical = Layout.fixed(50)}}})
   menu:layOut()

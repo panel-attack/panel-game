@@ -1,0 +1,88 @@
+local MenuButtonGroup = require("client.src.ui.MenuButtonGroup")
+local MenuButtonGroupChoice = require("client.src.ui.MenuButtonGroupChoice")
+local ButtonGroupMenuItem = require("client.src.ui.ButtonGroupMenuItem")
+local Theme = require("client.src.mods.Theme")
+local TestUtils = require("common.tests.TestUtils")
+
+local assertEqual = TestUtils.assertEqual
+local positionIn = TestUtils.positionIn
+
+-- Returns a menu button group of the choices Off and On with Off picked
+---@return MenuButtonGroup
+local function offOnGroup()
+  return MenuButtonGroup({
+    buttons = {MenuButtonGroupChoice({text = "Off", translate = false}), MenuButtonGroupChoice({text = "On", translate = false})},
+    values = {false, true},
+    selectedIndex = 1
+  })
+end
+
+-- Returns a row titled Show FPS with an Off and On group, Off picked
+---@return ButtonGroupMenuItem
+local function showFpsRow()
+  return ButtonGroupMenuItem({title = "Show FPS", translate = false, buttonGroup = offOnGroup()})
+end
+
+-- A button group row is a row of the new menu with its title at its left and its group, a pill 28 high, at its right, with the
+-- group's choices 2 in from its edges and written in the strong font
+local function aButtonGroupRowHasItsTitleLeftAndItsGroupRight()
+  local row = showFpsRow()
+  row:layOut()
+  local group = row.buttonGroup
+  local groupX, groupY = positionIn(group, row)
+  local off = group.buttons[1]
+  local offX, offY = positionIn(off, group)
+
+  assertEqual(row.layoutRect.height, 44, "The row's height")
+  assertEqual(row.title.fontName, "strong", "The title's font")
+  assertEqual(positionIn(row.title, row), 22, "The title's distance from the row's left")
+  assertEqual(group.layoutRect.height, 28, "The group's height")
+  assertEqual(groupX + group.layoutRect.width, row.layoutRect.width - 22, "The group's right edge in the row")
+  assertEqual(groupY, 8, "The group's distance from the row's top")
+  assertEqual(offX, 2, "The first choice's distance from the group's left")
+  assertEqual(offY, 2, "The first choice's distance from the group's top")
+  assertEqual(off.layoutRect.height, 24, "A choice's height")
+  assertEqual(off.label.fontName, "strong", "A choice's font")
+end
+
+-- Every choice of a group is as wide as its widest, so a short name sits in as wide a slot as a long one
+local function everyChoiceIsAsWideAsTheWidest()
+  local group = MenuButtonGroup({
+    buttons = {
+      MenuButtonGroupChoice({text = "Off", translate = false}),
+      MenuButtonGroupChoice({text = "Windowed fullscreen", translate = false})
+    },
+    values = {1, 2},
+    selectedIndex = 1
+  })
+  group:layOut()
+  local off, long = group.buttons[1], group.buttons[2]
+
+  assert(long.layoutRect.width > 56, "The long name's choice should be wider than the narrowest a choice is")
+  assertEqual(off.layoutRect.width, long.layoutRect.width, "The width of Off beside a longer name")
+end
+
+-- The picked choice is written in the picked text color, on its fill, and the others in the subtitle color, or the normal color
+-- while the selection is on the row
+local function thePickedChoiceIsWrittenInThePickedColor()
+  local row = showFpsRow()
+  local off, on = row.buttonGroup.buttons[1], row.buttonGroup.buttons[2]
+  local picked = Theme.getTextColor(Theme.TEXT_COLOR_NAMES.PICKED)
+  local normal = Theme.getTextColor(Theme.TEXT_COLOR_NAMES.NORMAL)
+  local subtitle = Theme.getTextColor(Theme.TEXT_COLOR_NAMES.SUBTITLE)
+  assertEqual(off.label.textColor, picked, "The picked choice's color")
+  assertEqual(on.label.textColor, subtitle, "The color of a choice that isn't picked")
+
+  row:setSelected(true)
+  assertEqual(off.label.textColor, picked, "The picked choice's color while the row is selected")
+  assertEqual(on.label.textColor, normal, "The color of a choice that isn't picked while the row is selected")
+
+  row:setSelected(false)
+  row.buttonGroup:setActiveButton(2)
+  assertEqual(on.label.textColor, picked, "The newly picked choice's color")
+  assertEqual(off.label.textColor, subtitle, "The color of the choice no longer picked")
+end
+
+aButtonGroupRowHasItsTitleLeftAndItsGroupRight()
+everyChoiceIsAsWideAsTheWidest()
+thePickedChoiceIsWrittenInThePickedColor()

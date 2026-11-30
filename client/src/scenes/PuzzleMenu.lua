@@ -25,7 +25,7 @@ local SECOND_ICON_OFFSET = -34
 ---@field menu Menu
 ---@field puzzleLibrary PuzzleLibrary
 ---@field levelSlider LevelSlider
----@field randomColorsButtons ButtonGroup
+---@field randomColorsButtons MenuButtonGroup
 ---@field battleRoom BattleRoom
 ---@field rootPuzzleSet table
 ---@field currentPuzzleSetIndices table<integer, integer> integer index into sub puzzle sets
@@ -51,9 +51,6 @@ local PuzzleMenu = class(
 )
 
 PuzzleMenu.name = "PuzzleMenu"
-
-local BUTTON_WIDTH = 60
-local BUTTON_HEIGHT = 25
 
 function PuzzleMenu:setupPuzzleSetForStartGame(puzzleSet, puzzleSetIterator)
 
@@ -142,18 +139,9 @@ function PuzzleMenu:load(sceneParams)
       end
     })
 
-  self.randomColorsButtons = ui.ButtonGroup(
+  self.randomColorsButtons = ui.MenuButtonGroup(
     {
-      buttons = {
-        ui.TextButton({
-          label = ui.Label.createBody({text = "op_off"}),
-          layoutRules = {sizing = Layout.fixedSize(BUTTON_WIDTH, BUTTON_HEIGHT)}
-        }),
-        ui.TextButton({
-          label = ui.Label.createBody({text = "op_on"}),
-          layoutRules = {sizing = Layout.fixedSize(BUTTON_WIDTH, BUTTON_HEIGHT)}
-        }),
-      },
+      buttons = {ui.MenuButtonGroupChoice({text = "op_off"}), ui.MenuButtonGroupChoice({text = "op_on"})},
       values = {false, true},
       selectedIndex = config.puzzle_randomColors and 2 or 1,
       onChange = function(group, value)
@@ -257,7 +245,7 @@ function PuzzleMenu:loadMenu()
 
   if self:currentlyAtRootLevel() == false then
     menuOptions[#menuOptions+1] = levelSliderMenuItem
-    menuOptions[#menuOptions+1] = ui.ButtonGroupMenuItem.create("randomColors", nil, nil, self.randomColorsButtons)
+    menuOptions[#menuOptions+1] = ui.ButtonGroupMenuItem({title = "randomColors", buttonGroup = self.randomColorsButtons})
     for index, value in ipairs(menuOptions) do
       value.onSelectedFunction = self:clearPreviewFunction()
     end

@@ -468,6 +468,8 @@ Theme.TEXT_COLOR_NAMES = {
   SUBTITLE = "subtitle",
   -- the key a key binding row binds, written on its light pill
   KEY_BINDING = "keyBinding",
+  -- the name of a button group's picked choice, written on its fill
+  PICKED = "picked",
 }
 
 -- Errors if the textColors of the theme's config aren't three numbers by the name of a text color themes have

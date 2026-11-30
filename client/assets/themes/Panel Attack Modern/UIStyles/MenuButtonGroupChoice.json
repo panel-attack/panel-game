@@ -1,0 +1,23 @@
+{
+  "drawables": [
+    {"id": "PickedFill", "templateOnly": true, "type": "SlicedImage", "filePath": "menu/Pill", "slice": [11, 11, 11, 11],
+     "tint": [0.118, 0.745, 0.263]},
+    {"id": "PressedFill", "templateOnly": true, "type": "SlicedImage", "filePath": "menu/Pill", "slice": [11, 11, 11, 11],
+     "tint": [1, 1, 1], "alpha": 0.15},
+    {
+      "id": "Root",
+      "states": {
+        "pressed": [
+          {"ref": "PressedFill"}
+        ],
+        "picked": [
+          {"ref": "PickedFill"}
+        ],
+        "pickedPressed": [
+          {"ref": "PickedFill"},
+          {"ref": "PressedFill"}
+        ]
+      }
+    }
+  ]
+}

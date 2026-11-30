@@ -9,6 +9,8 @@ local ButtonGroupMenuItem = require("client.src.ui.ButtonGroupMenuItem")
 local SliderMenuItem = require("client.src.ui.SliderMenuItem")
 local SwitchMenuItem = require("client.src.ui.SwitchMenuItem")
 local KeyBindingMenuItem = require("client.src.ui.KeyBindingMenuItem")
+local MenuButtonGroup = require("client.src.ui.MenuButtonGroup")
+local MenuButtonGroupChoice = require("client.src.ui.MenuButtonGroupChoice")
 local Button = require("client.src.ui.Button")
 local ButtonGroup = require("client.src.ui.ButtonGroup")
 local Layout = require("client.src.ui.Layout")
@@ -600,9 +602,9 @@ local function testPressedMenuItemKeepsTheDrawableItSharesWithTheSelectedState()
   assert(math.abs(fade.alpha - 0.25) < 0.001, "The fade should have run on through the press, its alpha is " .. fade.alpha)
 end
 
--- Returns a laid out menu item of no particular kind whose one part draws nothing, so only the item's own drawing shows
+-- Returns a laid out menu item of no particular kind without parts, so only the item's own drawing shows
 local function emptyMenuItem()
-  local menuItem = MenuItem.createMenuItem(UIElement({layoutRules = {sizing = Layout.fixedSize(40, 10)}}))
+  local menuItem = MenuItem({layoutRules = {sizing = Layout.fixedSize(44, 14)}})
   menuItem:layOut()
   return menuItem
 end
@@ -700,6 +702,34 @@ end
 local function isOnGreen(pixels, x, y)
   local r, g, b = pixels:getPixel(x, y)
   return g > 0.6 and r < 0.3 and b < 0.4
+end
+
+-- Returns whether the menu button group's choice is drawn green 6 in from its left, past its round end and left of its text
+---@param pixels love.ImageData the group's pixels
+---@param group MenuButtonGroup
+---@param choice MenuButtonGroupChoice
+---@return boolean
+local function isChoiceGreen(pixels, group, choice)
+  local groupX, groupY = group:getScreenPos()
+  local choiceX, choiceY = choice:getScreenPos()
+  return isOnGreen(pixels, choiceX - groupX + 6, choiceY - groupY + choice.layoutRect.height / 2)
+end
+
+-- The default theme draws a menu button group's picked choice green and its other choices on the group's dark pill
+local function testDefaultThemesMenuButtonGroupHasItsPickedChoiceGreen()
+  local off = MenuButtonGroupChoice({text = "Off", translate = false})
+  local on = MenuButtonGroupChoice({text = "On", translate = false})
+  local group = MenuButtonGroup({buttons = {off, on}, values = {false, true}, selectedIndex = 1})
+  group:layOut()
+  local width, height = group.layoutRect.width, group.layoutRect.height
+  local offPicked = pixelsOfFrame(group, width, height)
+  group:setActiveButton(2)
+  local onPicked = pixelsOfFrame(group, width, height)
+
+  assert(isChoiceGreen(offPicked, group, off), "The picked choice should be green")
+  assert(not isChoiceGreen(offPicked, group, on), "A choice that isn't picked should be dark")
+  assert(isChoiceGreen(onPicked, group, on), "The newly picked choice should be green")
+  assert(not isChoiceGreen(onPicked, group, off), "The choice no longer picked should be dark")
 end
 
 -- Returns a laid out button 40 by 12 with nothing in it, made with the options
@@ -852,6 +882,7 @@ local function runAllTests()
     withRealDefaultTheme(consts.DEFAULT_THEME_ID, testMenuItemOfNoKindDrawsNothing)
     withTestThemes(testThemesOwnButtonMenuItemFileReplacesTheDefaultThemes)
     withTestThemes(testButtonMenuItemFilledByItsCodeShowsTheFillOverItsFile)
+    withRealDefaultTheme(consts.DEFAULT_THEME_ID, testDefaultThemesMenuButtonGroupHasItsPickedChoiceGreen)
     withTestThemes(testThemesOwnButtonFileReplacesTheDefaultThemes)
     withTestThemes(testButtonColoredByItsCodeIsDrawnInThatColor)
     withTestThemes(testButtonGroupDrawsOnlyItsPickedButtonAsPicked)

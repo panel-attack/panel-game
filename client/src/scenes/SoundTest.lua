@@ -19,12 +19,9 @@ SoundTest.name = "SoundTest"
 -- sound of its own over the music the choice starts
 ---@param text string
 ---@param translate boolean?
----@return TextButton
+---@return MenuButtonGroupChoice
 local function createChoiceButton(text, translate)
-  return ui.TextButton({
-    label = ui.Label.createBody({text = text, translate = translate}),
-    onClick = function() end
-  })
+  return ui.MenuButtonGroupChoice({text = text, translate = translate, onClick = function() end})
 end
 
 local function playMusic(source, id, musicType)
@@ -119,11 +116,11 @@ function SoundTest:load()
     }
   )
   
-  musicTypeButtonGroup = ui.ButtonGroup(
+  musicTypeButtonGroup = ui.MenuButtonGroup(
     {
       buttons = {
         createChoiceButton("Normal", false),
-        createChoiceButton("Danger", false),
+        createChoiceButton("Danger", false)
       },
       values = {"normal_music", "danger_music"},
       selectedIndex = 1,
@@ -138,12 +135,12 @@ function SoundTest:load()
     }
   )
   
-  playButtonGroup = ui.ButtonGroup(
+  playButtonGroup = ui.MenuButtonGroup(
     {
       buttons = {
         createChoiceButton("op_off"),
         createChoiceButton("character"),
-        createChoiceButton("stage"),
+        createChoiceButton("stage")
       },
       values = {"", "character", "stage"},
       selectedIndex = 1,
@@ -183,8 +180,8 @@ function SoundTest:load()
   local soundTestMenuOptions = {
     ui.StepperMenuItem({title = "character", stepper = characterStepper}),
     ui.StepperMenuItem({title = "stage", stepper = stageStepper}),
-    ui.ButtonGroupMenuItem.create("op_music_type", nil, nil, musicTypeButtonGroup),
-    ui.ButtonGroupMenuItem.create("Background", nil, false, playButtonGroup),
+    ui.ButtonGroupMenuItem({title = "op_music_type", buttonGroup = musicTypeButtonGroup}),
+    ui.ButtonGroupMenuItem({title = "Background", translate = false, buttonGroup = playButtonGroup}),
     ui.StepperMenuItem({title = "op_music_sfx", stepper = sfxStepper}),
     ui.ButtonMenuItem({title = "op_music_play", onClick = playCharacterSFXFn}),
     ui.ButtonMenuItem({title = "back", onClick = function()
