@@ -1,5 +1,6 @@
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local logger = require("common.lib.logger")
+local TestUtils = require("common.tests.TestUtils")
 
 local WIDTH = 20
 
@@ -93,23 +94,12 @@ local function testClippingAllocatesNothingOnceEachDepthIsReached()
   local grownKilobytes
   pixelsAfter(function()
     local clipStack = GraphicsUtil.clipStack
-    local function clipOnce()
+    grownKilobytes = TestUtils.kilobytesAllocatedBy(10000, function()
       clipStack:pushRectangle(0, 0, 10, 1)
       clipStack:pushShape(fillRow)
       clipStack:pop()
       clipStack:pop()
-    end
-    -- reaches each depth and lets LuaJIT compile the loop, which allocates a few kilobytes once
-    for _ = 1, 1000 do
-      clipOnce()
-    end
-    collectgarbage("stop")
-    local before = collectgarbage("count")
-    for _ = 1, 10000 do
-      clipOnce()
-    end
-    grownKilobytes = collectgarbage("count") - before
-    collectgarbage("restart")
+    end)
   end)
   -- a table a push would make is at least 32 bytes, over 300 kilobytes in the 10000 rounds. Without one the growth is about 2
   -- kilobytes from the LÖVE calls, and in some runs about 11, likely LuaJIT compiling a trace inside the measured rounds

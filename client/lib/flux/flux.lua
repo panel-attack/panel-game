@@ -76,7 +76,7 @@ local function makefsetter(field)
       error("expected function or callable", 2)
     end
     local old = self[field]
-    self[field] = old and function() old() x() end or x
+    self[field] = old and function(...) old(...) x(...) end or x
     return self
   end
 end
@@ -97,6 +97,7 @@ tween.ease  = makesetter("_ease",
 tween.delay = makesetter("_delay",
                          function(x) return type(x) == "number" end,
                          "bad delay time; expected number")
+-- each callback is called with the tween, so one function can serve many tweens without capturing each
 tween.onstart     = makefsetter("_onstart")
 tween.onupdate    = makefsetter("_onupdate")
 tween.oncomplete  = makefsetter("_oncomplete")
@@ -177,7 +178,7 @@ function tween:advance(deltatime)
     self:init()
   end
   if self._onstart then
-    self._onstart()
+    self._onstart(self)
     self._onstart = nil
   end
   self.progress = self.progress + self.rate * deltatime
@@ -186,7 +187,7 @@ function tween:advance(deltatime)
   for k, v in pairs(self.vars) do
     self.obj[k] = v.start + x * v.diff
   end
-  if self._onupdate then self._onupdate() end
+  if self._onupdate then self._onupdate(self) end
   if p >= 1 then
     self.overshoot = self.rate > 0 and (p - 1) / self.rate or deltatime
     return true
@@ -199,7 +200,7 @@ end
 function flux:advance(t, deltatime)
   if t:advance(deltatime) then
     flux.remove(self, t)
-    if t._oncomplete then t._oncomplete() end
+    if t._oncomplete then t._oncomplete(t) end
   end
 end
 
@@ -209,7 +210,7 @@ function flux:update(deltatime)
     local t = self[i]
     if t:advance(deltatime) then
       flux.remove(self, i)
-      if t._oncomplete then t._oncomplete() end
+      if t._oncomplete then t._oncomplete(t) end
     end
   end
 end
@@ -231,7 +232,11 @@ end
 function flux:add(tween)
   -- Add to object table, create table if it does not exist
   local obj = tween.obj
-  self[obj] = self[obj] or {}
+  if not self[obj] then
+    -- the table the object's last tween left, as a step's oncomplete adds the next step's tween right after removing its own
+    self[obj] = self._emptiedObjTweens or {}
+    self._emptiedObjTweens = nil
+  end
   self[obj][tween] = true
   -- Add to array
   table.insert(self, tween)
@@ -244,8 +249,12 @@ function flux:remove(x)
   if type(x) == "number" then
     -- Remove from object table, destroy table if it is empty
     local obj = self[x].obj
-    self[obj][self[x]] = nil
-    if not next(self[obj]) then self[obj] = nil end
+    local objTweens = self[obj]
+    objTweens[self[x]] = nil
+    if not next(objTweens) then
+      self[obj] = nil
+      self._emptiedObjTweens = objTweens
+    end
     -- Remove from array
     self[x] = self[#self]
     return table.remove(self)

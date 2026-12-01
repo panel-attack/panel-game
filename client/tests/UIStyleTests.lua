@@ -344,21 +344,10 @@ end
 local function testChangingStateAllocatesNothingWhenNoTrackStarts()
   local style = UIStyle("SharedStateElement", STATES)
   style:update(0, 20, 10, "selected")
-  local function changeStateTwice()
+  local grownKilobytes = TestUtils.kilobytesAllocatedBy(10000, function()
     style:update(0, 20, 10, "pressed")
     style:update(0, 20, 10, "selected")
-  end
-  -- lets LuaJIT compile the loop, which allocates a few kilobytes once
-  for _ = 1, 1000 do
-    changeStateTwice()
-  end
-  collectgarbage("stop")
-  local before = collectgarbage("count")
-  for _ = 1, 10000 do
-    changeStateTwice()
-  end
-  local grownKilobytes = collectgarbage("count") - before
-  collectgarbage("restart")
+  end)
 
   -- a drawable built on each change is hundreds of bytes, over a megabyte in the 10000 rounds
   assert(grownKilobytes < 100, "changing state 20000 times allocated " .. grownKilobytes .. " kilobytes")

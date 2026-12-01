@@ -107,4 +107,24 @@ function TestUtils.pixelsDrawnBy(width, height, draw)
   return GraphicsUtil.readbackTexture(canvas)
 end
 
+-- Returns how many kilobytes calling the function the given number of times allocates. It calls the function 1000 times before it
+-- measures, so what a call makes only once, such as a pool reaching its size or LuaJIT compiling the loop, isn't counted.
+---@param rounds integer
+---@param fn fun()
+---@return number kilobytes
+function TestUtils.kilobytesAllocatedBy(rounds, fn)
+  for _ = 1, 1000 do
+    fn()
+  end
+  collectgarbage("collect")
+  collectgarbage("stop")
+  local before = collectgarbage("count")
+  for _ = 1, rounds do
+    fn()
+  end
+  local kilobytes = collectgarbage("count") - before
+  collectgarbage("restart")
+  return kilobytes
+end
+
 return TestUtils

@@ -48,10 +48,63 @@ local function validateTrackRepeat(track)
   end
 end
 
--- Builds the given track step on the target in the given animator
+-- The flux tween of a step of a track. It holds what the step's callbacks read, so every step shares the same callbacks rather than
+-- making its own.
+---@class TrackStepTween
+---@field obj Drawable the drawable the track animates
+---@field track table the track as an animation file writes it
+---@field stepIndex integer the step's index in the track
+---@field stepAmount integer 1 while the track runs its steps forward, -1 while a yoyo runs them back
+---@field animator Animator the animator the step runs on
+---@field overshoot number? the time the update that finished the tween ran past its end, set by flux
+
+-- Saves the values the tween's step starts from, which a loop puts back and a yoyo goes back to, into the table it saved them in
+-- before
+---@param tween TrackStepTween
+local function saveStepStartValues(tween)
+  local step = tween.track.steps[tween.stepIndex]
+  local reverseProperties = step.reverseProperties or {}
+  for property in pairs(step.animateProperties) do
+    reverseProperties[property] = tween.obj[property]
+  end
+  step.reverseProperties = reverseProperties
+end
+
+local buildTrackStep
+
+-- Starts the step after the tween's: the first again for a loop, the same end step going the other way for a yoyo at either end,
+-- nothing after the last step of a track that doesn't repeat
+---@param tween TrackStepTween
+local function startNextStep(tween)
+  local track, target, stepAmount = tween.track, tween.obj, tween.stepAmount
+  local nextStep = tween.stepIndex + stepAmount
+  if nextStep < 1 or nextStep > #track.steps then
+    if track["repeat"] == "yoyo" then
+      stepAmount = stepAmount * -1
+      nextStep = #track.steps
+      if stepAmount > 0 then
+        nextStep = 1
+      end
+    elseif track["repeat"] == "loop" then
+      nextStep = 1
+      -- Reset to the first properties in reverse order in case some properties aren't covered by all steps
+      for stepIndex = #track.steps, 1, -1 do
+        for key, value in pairs(track.steps[stepIndex].reverseProperties) do
+          target[key] = value
+        end
+      end
+    end
+  end
+
+  if nextStep >= 1 and nextStep <= #track.steps then
+    buildTrackStep(target, track, nextStep, stepAmount, tween.animator, tween.overshoot)
+  end
+end
+
+-- Builds the given track step on the target in the given animator, as a TrackStepTween
 ---@param animator Animator the animator the step runs on
 ---@param carriedSeconds number? the time the previous step's last update ran past its end, which this step spends on that same update
-local function buildTrackStep(target, track, currentStep, stepAmount, animator, carriedSeconds)
+function buildTrackStep(target, track, currentStep, stepAmount, animator, carriedSeconds)
   local step = track.steps[currentStep]
   local targetProperties
   if stepAmount > 0 then
@@ -60,43 +113,18 @@ local function buildTrackStep(target, track, currentStep, stepAmount, animator, 
     targetProperties = step.reverseProperties
   end
   local tween = animator:to(target, step.durationSeconds, targetProperties)
+  tween.track = track
+  tween.stepIndex = currentStep
+  tween.stepAmount = stepAmount
+  tween.animator = animator
 
   -- Save off the previous properties on the track in case they are needed for looping or yoyo
   if stepAmount > 0 then
-    tween:onstart(function ()
-      step.reverseProperties = {}
-      for k in pairs(step.animateProperties) do
-        step.reverseProperties[k] = target[k]
-      end
-    end)
+    tween:onstart(saveStepStartValues)
   end
 
   tween:ease(step.easeType):delay(step.delaySeconds or 0)
-
-  tween:oncomplete(function()
-    local nextStep = currentStep + stepAmount
-    if nextStep < 1 or nextStep > #track.steps then
-      if track["repeat"] == "yoyo" then
-        stepAmount = stepAmount * -1
-        nextStep = #track.steps
-        if stepAmount > 0 then
-          nextStep = 1
-        end
-      elseif track["repeat"] == "loop" then
-        nextStep = 1
-        -- Reset to the first properties in reverse order in case some properties aren't covered by all steps
-        for stepIndex = #track.steps, 1, -1 do
-          for key, value in pairs(track.steps[stepIndex].reverseProperties) do
-            target[key] = value
-          end
-        end
-      end
-    end
-
-    if nextStep >= 1 and nextStep <= #track.steps then
-      buildTrackStep(target, track, nextStep, stepAmount, animator, tween.overshoot)
-    end
-  end)
+  tween:oncomplete(startNextStep)
 
   if carriedSeconds then
     animator:advance(tween, carriedSeconds)

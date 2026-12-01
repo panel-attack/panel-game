@@ -627,6 +627,20 @@ local function testDelayKeepsTheTimePastIt()
   assertApproxEqual(drawable.alpha, 0.25, nil, "The step should be a quarter in after its delay")
 end
 
+-- A menu starts dozens of tracks each time its selection moves, so a step makes its tween and nothing more
+local function testATrackStepMakesOnlyItsTween()
+  local testPath = "client/tests/AnimationLoaderTestData/"
+  local animator = Animator()
+  AnimationLoader.loadFromFile({testPath}, testPath .. "repeatLoop.json", animator, DRAW_SCALE)
+  -- each update runs one pass of the loop's one second step
+  local bytesPerStep = TestUtils.kilobytesAllocatedBy(10000, function()
+    animator:update(1)
+  end) * 1024 / 10000
+  -- the tween and its tables of the values it goes between are about 670 bytes. A step that also made its own callbacks and
+  -- table of its start values made about 1380
+  assert(bytesPerStep < 1000, "a step made " .. bytesPerStep .. " bytes")
+end
+
 -- A repeating track that takes no time would start over forever within one update, so it fails instead
 local function testRepeatingTrackWithoutLengthErrors()
   local testPath = "client/tests/AnimationLoaderTestData/"
@@ -1148,6 +1162,7 @@ local function runAllTests()
   testRepeatYoyoKeepsTheTimePastItsEnd()
   testRepeatLoopShowsTheTimePastItsEndOnTheSameUpdate()
   testDelayKeepsTheTimePastIt()
+  testATrackStepMakesOnlyItsTween()
   testRepeatingTrackWithoutLengthErrors()
   testUnknownRepeatErrors()
   testOldRepeatBooleansError()
