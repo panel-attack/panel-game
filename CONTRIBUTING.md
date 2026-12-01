@@ -23,6 +23,38 @@ In particular avoid the use of shortlived tables to not overwhelm the garbage co
 - Gameplay graphics have to be able to derive their state from the game state at any time and cannot rely on being updated  
 This is to ensure that graphics remain functional and consistent with rollback and rewind
 
+## Design guidelines
+
+### One way of doing things
+
+Before adding a helper, constant, field, callback or mechanism, find the one the code already has for that job and use or extend it. A second way of doing something beside an existing one is a bug, and so is a change that adds two ways at once, such as two press handlers, two ways of defining layout rules or two ways of scrolling. If the existing way is wrong, fix it rather than adding another.
+
+### Failures are loud
+
+- A state our own code should never reach is a bug: let it error, with `assert` or `error` saying what was wrong. Don't add a fallback value, a default branch, an option or a special case that carries on.
+- Use `pcall` only where a failure comes from outside our code and is then reported: a mod's or theme's files, the user's files, the network. Never wrap our own code in `pcall` to keep going.
+- A mod or theme may leave out what the default one provides, and the default's is used. Anything it does give that is wrong, such as a file it names that is missing, an unknown key or a bad value, is shown to the user the way a broken mod is, never silently replaced.
+
+### Small decoupled classes, no global state
+
+- Each class has one main purpose; prefer several small classes over one large one. Functions are small, do one thing and don't nest deeply.
+- A class gets what it needs from whoever owns it (constructor arguments, its scene, its parent element), not from a global. Don't add reads of `GAME` or other globals, or module-level state that tracks instances so a global function can act on them all; the owner of each instance calls it instead, as the owner of a UI tree lays it out.
+- UI elements change state, lay out and draw at set times, given in the class docs of `client/src/ui/UIElement.lua`.
+
+### Naming
+
+- A name tells the reader what a value holds or what a function does without reading its body; a function's name is the action and what it acts on.
+- A boolean, and a function returning one, reads as a yes/no question: `isPressed`, `isOnScreen`, `shouldDispatchInputs`.
+- Name things by what they mean, not by how they were computed or where they came from. Put units and coordinate spaces in the name when they matter: `secondsHeld`.
+- Use the words the project, or the API it follows, already uses, such as Clay's terms in layout and "touch" for touch and mouse input; never invent a synonym.
+- Use American spelling: center, color, behavior.
+
+### Documentation
+
+- Document each fact once, in the file that owns it, usually its class docs; other docs point there. `docs/Understanding the Codebase.md` only points to where each part is documented.
+- Document the contract and the intent: what a class is for, what a function does and what its callers must know. Leave out defaults a reader would assume, implementation details that may change, and how the code happens to be used today.
+- The docs for modders in `docs/` describe only what is released and supported; leave out features and formats that aren't ready for mods to rely on.
+
 ## Pull requests
 
 Pull requests should typically target the `beta` branch unless they are built on another branch or a hot fix for main only.
@@ -99,7 +131,7 @@ end
 
 - Use `""` for strings and `''` to escape quotation marks
 - Constants should be `ALL_CAPS_WITH_UNDERSCORES_BETWEEN_WORDS`
-- Class names start with a capital like `BattleRoom`
+- Class names are nouns starting with a capital, with acronyms in capitals, like `BattleRoom` or `UIKeyPress`
 - All other names use `camelCase`
 - Class functions taking `self` as an argument should use `:` notation
 - You should set your editor to use 2 spaces of identation. (not tabs)

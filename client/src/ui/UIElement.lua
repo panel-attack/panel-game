@@ -59,14 +59,17 @@ local NO_PADDING = {}
 -- An element sits in its parent's flow unless its rules make it float; only what overlaps others or sits outside the
 -- flow should float.
 -- A layout solves only a tree that changed since the last one. Change rules or children in response to an event (input,
--- a data change, a new screen), never every frame, and never during a layout or a draw.
+-- a data change, a new screen), never every frame, and never during a layout or a draw. The owner of a tree lays it out
+-- in its update or in response to an event, never while drawing.
 -- An element whose rules clip scrolls the children in its flow: setScroll and scrollChildIntoView move where they are
 -- drawn and touched inside its rect and never lay anything out.
--- Drawing reads state and never changes it; an animation moves what is drawn rather than the layout, and starts once a
--- layout has given it any size it depends on.
+-- Drawing reads state and never changes it or lays anything out; an animation moves what is drawn rather than the layout,
+-- and starts once a layout has given it any size it depends on.
 --
 -- Input. An element acts on input in three ways and no others: handlePress for presses it reads itself, such as the
--- directions, activate for what a select, a click or a tap on it does, and back for what a back does.
+-- directions, activate for what a select, a click or a tap on it does, and back for what a back does. What an element
+-- controls, such as a setting or the screen shown, changes only there, never because the element was selected, focused,
+-- updated or drawn.
 -- Focus is where presses go. Every input source (see InputSource) has a focus of its own: an element gives it to another
 -- with focusChild, and the other gives it back with resignFocus. Something always has the focus, the scene's root when
 -- nothing else does. Once a frame the scene offers each source's presses to the element with its focus and on up through
