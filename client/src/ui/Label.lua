@@ -108,8 +108,14 @@ function Label:getEffectiveDimensions()
   return self.drawable:getDimensions()
 end
 
+-- Shows the text, doing nothing when it shows it already
+---@param text string? the text, or its localization key when it is translated; nil for none
+---@param replacementTable table? the values its placeholders are replaced with, nil to keep the ones it has
+---@param translate boolean? whether the text is a localization key, nil to keep what it was
 function Label:setText(text, replacementTable, translate)
-  if text == self.text and replacementTable == self.replacementTable and self.translate == translate then
+  local keepsReplacements = replacementTable == nil or replacementTable == self.replacementTable
+  local keepsTranslate = translate == nil or translate == self.translate
+  if text == self.text and keepsReplacements and keepsTranslate then
     return
   end
 

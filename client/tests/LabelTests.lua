@@ -160,6 +160,17 @@ local function testSettingALabelsTextColorNameWritesItInThatColor()
   logger.trace("passed test testSettingALabelsTextColorNameWritesItInThatColor")
 end
 
+-- A menu sets a label's text each frame, so setting the text it already shows, without replacements, makes it no new text
+local function testSettingTheTextALabelShowsKeepsItsText()
+  local label = Label.createBody({text = "back"})
+  local drawable = label.drawable
+
+  label:setText("back")
+
+  assert(label.drawable == drawable, "setting the text the label shows should keep its text")
+  logger.trace("passed test testSettingTheTextALabelShowsKeepsItsText")
+end
+
 -- A label holds the theme's table of its text color, so it is drawn in the color of the theme that becomes current
 local function testALabelIsDrawnInTheTextColorOfTheThemeThatBecomesCurrent()
   local label = Label.createDimmed({text = "Hi", translate = false, fontSize = 18})
@@ -176,6 +187,7 @@ testALabelWithAFontNameFollowsTheLanguagesFont()
 testALabelWithoutATextColorNameErrors()
 testABodyLabelIsInTheNormalTextColorAndADimmedOneInTheDimmedColor()
 testSettingALabelsTextColorNameWritesItInThatColor()
+testSettingTheTextALabelShowsKeepsItsText()
 -- a label needs a window to draw on
 if love.graphics.isActive() then
   testALabelsTextIsDrawnOnceInItsTextColor()
