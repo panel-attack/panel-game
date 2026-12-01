@@ -20,6 +20,17 @@ require("client.src.input.JoystickProvider")
 ---@field deviceName string? Human-readable device name
 ---@field controllerImageVariant string? Controller icon variant
 ---@field deviceNumber number? Device count of this type (e.g., 2nd keyboard)
+---@field Up string? the key or controller button bound to Up, nil while unbound; the same for each name of consts.KEY_NAMES
+---@field Down string?
+---@field Left string?
+---@field Right string?
+---@field Swap1 string?
+---@field Swap2 string?
+---@field TauntUp string?
+---@field TauntDown string?
+---@field Raise1 string?
+---@field Raise2 string?
+---@field Start string?
 local InputConfiguration = class(
   function(self, index, joystickProvider)
     self.index = index

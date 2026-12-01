@@ -13,6 +13,13 @@ local Theme = require("client.src.mods.Theme")
 -- Sometimes controllers register buttons as "pressed" even though they aren't. If they have been pressed longer than this they don't count.
 local MAX_PRESS_DURATION = 0.5
 
+-- Returns whether a key held for the given seconds was pressed recently enough to count
+---@param pressDuration number
+---@return boolean
+local function isRecentPress(pressDuration)
+  return pressDuration < MAX_PRESS_DURATION
+end
+
 -- Represents the state of the InputConfigMenu
 -- NOT_SETTING: when we are not polling for a new key
 -- SETTING_KEY_TRANSITION: skip a frame so we don't use the button activation key as the configured key
@@ -21,6 +28,7 @@ local MAX_PRESS_DURATION = 0.5
 local KEY_SETTING_STATE = { NOT_SETTING = nil, SETTING_KEY_TRANSITION = 1, SETTING_KEY = 2, SETTING_ALL_KEYS_TRANSITION = 3, SETTING_ALL_KEYS = 4 }
 
 -- Scene for configuring input
+---@class InputConfigMenu : Scene
 local InputConfigMenu = class(
   function (self, sceneParams)
     self.music = "main"
@@ -33,10 +41,12 @@ local InputConfigMenu = class(
     self:loadUI()
 
     self:autoConfigureJoysticks()
+    self:refreshUI()
 
     self:setSettingKeyState(KEY_SETTING_STATE.NOT_SETTING)
 
     inputManager:connectSignal("unconfiguredJoystickAdded", self, self.onUnconfiguredJoystickAdded)
+    inputManager:connectSignal("joystickAddedOrRemoved", self, self.refreshUI)
   end,
   Scene
 )
@@ -312,9 +322,7 @@ function InputConfigMenu:update(dt)
     self.backgroundImg:play(self.animator)
   end
 
-  local noKeysHeld = (tableUtils.first(inputManager.allKeys.isPressed, function (value)
-    return value < MAX_PRESS_DURATION
-  end)) == nil
+  local noKeysHeld = tableUtils.first(inputManager.allKeys.isPressed, isRecentPress) == nil
 
   if self.settingKeyState == KEY_SETTING_STATE.SETTING_KEY_TRANSITION then
     if noKeysHeld then
@@ -329,10 +337,10 @@ function InputConfigMenu:update(dt)
   elseif self.settingKeyState == KEY_SETTING_STATE.SETTING_ALL_KEYS then
     self:setAllKeys()
   end
-
-  self:refreshUI()
 end
 
+-- Shows the configurations and the bindings of the one picked as they are now; called on each change to them, and when a
+-- joystick connects or disconnects, which renames the bindings to its buttons
 function InputConfigMenu:refreshUI()
   self.slider:refresh()
   self.newControllerLabel.isVisible = self.newInputsConfigured

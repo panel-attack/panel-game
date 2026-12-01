@@ -66,6 +66,7 @@ end
 function inputManager:onJoystickAdded(joystick)
   joystickManager:registerJoystick(joystick)
   self:updateUnconfiguredJoysticksCache()
+  self:emitSignal("joystickAddedOrRemoved", joystick)
   local unconfiguredJoysticks = self:getUnconfiguredJoysticks()
 
   for _, unconfiguredJoystick in ipairs(unconfiguredJoysticks) do
@@ -79,6 +80,7 @@ end
 function inputManager:onJoystickRemoved(joystick)
   joystickManager:unregisterJoystick(joystick)
   self:updateUnconfiguredJoysticksCache()
+  self:emitSignal("joystickAddedOrRemoved", joystick)
 end
 
 function inputManager:joystickPressed(joystick, button)
@@ -510,6 +512,8 @@ inputManager.allKeys.isPressedWithRepeat = isPressedWithRepeat
 -- Turn inputManager into a Signal emitter
 Signal.turnIntoEmitter(inputManager)
 inputManager:createSignal("unconfiguredJoystickAdded")
+-- a binding to a joystick's button is named by the joystick's mapping only while it is connected
+inputManager:createSignal("joystickAddedOrRemoved")
 
 function inputManager:importConfigurations(configurations)
   for i = 1, #configurations do

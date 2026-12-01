@@ -67,6 +67,7 @@ local allTests = {
   "client.tests.LanguageSelectSetupTests",
   "client.tests.MainMenuTests",
   "client.tests.OptionsMenuTests",
+  "client.tests.InputConfigMenuTests",
   "client.tests.TransitionTests",
   "client.tests.TextureAtlasTests",
   "client.tests.AnimationBakerTests",
