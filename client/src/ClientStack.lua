@@ -247,26 +247,6 @@ function ClientStack:setupForRenderIndex(renderIndex)
   self:assignAssets(GAME.theme:getIngameAssetPack(renderIndex))
 end
 
--- Calculates the horizontal position for centering a stack around a given coordinate
----@param centerCoordinate number The X coordinate to center around
----@return number The calculated outer edge position for horizontal centering
-function ClientStack:calculateHorizontallyCenteredPosition(centerCoordinate)
-  local centerX = centerCoordinate
-  local stackWidth = self:canvasWidth()
-  local innerStackXMovement = 100
-  local outerStackXMovement = stackWidth + innerStackXMovement
-
-  -- Calculate normal renderIndex 1 position (no offset)
-  local normalRenderIndex1X = centerX - outerStackXMovement
-  
-  -- Desired centered position
-  local stackWidthUnscaled = self.baseWidth + self.panelOriginXOffset
-  local desiredCenterX = (consts.CANVAS_WIDTH - stackWidthUnscaled * self.gfxScale) / 2
-  
-  -- Calculate and use centering offset instead of provided xOffset
-  return centerX - (outerStackXMovement) + (desiredCenterX - normalRenderIndex1X)
-end
-
 -- Positions the stack draw position for the given player
 function ClientStack:moveForRenderIndex(renderIndex)
   self:setupForRenderIndex(renderIndex)
@@ -287,10 +267,10 @@ end
 
 -- Positions the stack centered on screen (for puzzle mode)
 function ClientStack:moveToCenterPosition()
-  local centerX = (GAME.globalCanvas:getWidth() / 2)
-  local outerNonScaled = self:calculateHorizontallyCenteredPosition(centerX)
-  
-  self:moveToPosition(outerNonScaled, self.baseWidth + self.panelOriginXOffset)
+  local stackWidthUnscaled = self.baseWidth + self.panelOriginXOffset
+  local centeredX = (consts.CANVAS_WIDTH - stackWidthUnscaled * self.gfxScale) / 2
+
+  self:moveToPosition(centeredX, self.baseWidth + self.panelOriginXOffset)
 end
 
 ---@param x integer in screen coordinates
