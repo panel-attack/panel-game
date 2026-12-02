@@ -86,6 +86,25 @@ function PuzzleTests.validationGarbageCoherence4()
   assert(string.match(validationMessage, "extend"))
 end
 
+-- The stack is laid out from its bottom right, so with a length that isn't whole rows garbage that looks rectangular from the
+-- string's start is not on the board
+function PuzzleTests.validationGarbageShapeCountsRowsFromTheBottomRight()
+  -- "[" lands at the right end of the upper row and "]" in the middle of the row below
+  local straddlingCombo = Puzzle({puzzleType = "moves", moves = 2, stack = "[==]121"})
+  local isValid, validationMessage = straddlingCombo:validate()
+  assert(not isValid, "combo garbage over two board rows was accepted")
+  assert(string.match(validationMessage, "extend"), validationMessage)
+
+  -- two rows of garbage that start in the fifth column and end in the fourth
+  local offsetChain = Puzzle({puzzleType = "moves", moves = 2, stack = "[==========]12"})
+  isValid, validationMessage = offsetChain:validate()
+  assert(not isValid, "chain garbage not spanning whole board rows was accepted")
+  assert(string.match(validationMessage, "length"), validationMessage)
+
+  local alignedCombo = Puzzle({puzzleType = "moves", moves = 2, stack = "3[====]121212"})
+  assert(alignedCombo:validate(), "combo garbage within one board row was refused")
+end
+
 function PuzzleTests.validationValid()
   local puzzle = Puzzle({puzzleType = "moves", moves = 2, stack = "{====}929999[====]040000224999949999"})
   local isValid, validationMessage = puzzle:validate()
@@ -164,6 +183,7 @@ PuzzleTests.validationGarbageCoherence1()
 PuzzleTests.validationGarbageCoherence2()
 PuzzleTests.validationGarbageCoherence3()
 PuzzleTests.validationGarbageCoherence4()
+PuzzleTests.validationGarbageShapeCountsRowsFromTheBottomRight()
 PuzzleTests.validationValid()
 
 function PuzzleTests.testFilledPuzzleString()

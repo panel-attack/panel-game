@@ -457,6 +457,17 @@ function Puzzle:goalProblems()
   return problems
 end
 
+-- Returns the board row, counted from the bottom, and column of a character of a stack string, which fills the board from its
+-- bottom right however long the string is
+---@param index integer the character's position in the stack string
+---@param stackLength integer
+---@return integer row
+---@return integer column
+local function boardRowAndColumn(index, stackLength)
+  local panelsAfter = stackLength - index
+  return math.floor(panelsAfter / 6) + 1, 6 - panelsAfter % 6
+end
+
 ---@return boolean isValid
 ---@return string problems
 function Puzzle:validate()
@@ -504,17 +515,17 @@ function Puzzle:validate()
         "\nPuzzlestring contains invalid garbage notation, make sure to not mix the symbols for opening/closing regular and shock garbage in your puzzle."
     elseif char == "]" and pendingGarbageStart == "["
       or char == "}" and pendingGarbageStart == "{" then
-        if (i + 1 - pendingGarbageStartIndex) - 6 > 0 then-- more than 6 panels in the garbage -> chain garbage
-          if ((i + 1 - pendingGarbageStartIndex) % 6 > 0 -- length of the garbage is not valid (needs to be divisable by 6)
-            or (i % 6 > 0)) then -- end position of the garbage is not valid (needs to be at the end of a row)
+        -- the garbage has to be a rectangle on the board, which is filled from the stack's bottom right
+        local startRow, startColumn = boardRowAndColumn(pendingGarbageStartIndex, #self.stack)
+        local endRow, endColumn = boardRowAndColumn(i, #self.stack)
+        if i + 1 - pendingGarbageStartIndex > 6 then -- chain garbage
+          if startColumn ~= 1 or endColumn ~= 6 then
             errMessage = errMessage ..
             "\nPuzzlestring contains invalid garbage notation, make sure to enter a valid length for chain type garbage, creating garbage that is  possible to encounter in the game."
           end
-        else -- combo garbage
-          if math.floor((i - 1) / 6) ~= math.floor(pendingGarbageStartIndex / 6) then
-            errMessage = errMessage ..
-            "\nPuzzlestring contains invalid garbage notation, make sure that your combo garbage does not extend over the scope of a single row."
-          end
+        elseif startRow ~= endRow then -- combo garbage
+          errMessage = errMessage ..
+          "\nPuzzlestring contains invalid garbage notation, make sure that your combo garbage does not extend over the scope of a single row."
         end
         -- garbage has been properly closed - most likely
         pendingGarbageStart = nil

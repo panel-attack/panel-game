@@ -180,7 +180,7 @@ function PuzzleSource:createPanels(panelBuffer, stack)
         if color == "[" or color == "{" then
           -- calculate dimensions of the garbage and add it to the relevant width/height properties
           local height = connectedGarbagePanels[#connectedGarbagePanels].y_offset + 1
-          -- this is disregarding the possible existence of irregularly shaped garbage
+          -- Puzzle:validate only accepts rectangular garbage
           local width = garbageStartColumn - column + 1
           local shake_time = stack:shakeFramesForGarbageSize(width, height)
           for i = 1, #connectedGarbagePanels do
