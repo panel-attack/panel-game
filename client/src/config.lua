@@ -156,9 +156,7 @@ config = {
   function readConfigFile(configTable)
     pcall(
       function()
-        -- config current values are defined in globals.lua,
-        -- we consider those values are currently in config
-
+        -- configTable already holds the defaults, a value read from conf.json replaces one only if it is valid
         local read_data = fileUtils.readJsonFile("conf.json")
 
         if read_data then

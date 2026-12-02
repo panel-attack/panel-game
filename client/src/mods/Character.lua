@@ -123,7 +123,7 @@ function Character.json_init(self)
         self.popfx_burstRotate = read_data.popfx_burstRotate
       end
 
-      --popfx_type
+      --popfx_style
       if read_data.popfx_style and type(read_data.popfx_style) == "string" then
         self.popfx_style = read_data.popfx_style
       end
@@ -881,14 +881,10 @@ function Character.fillInMissingSounds(self, sfxTable,  name, maxIndex)
     end
   end
 
-  if sfxTable[0] == nil then
-    if default_character.sounds[name] and default_character.sounds[name][0] then
-      sfxTable[0] = default_character.sounds[name][0]
-    end
-  else
-    -- shock falls back to combo if nil
-    -- combo falls back to chain if nil
-    -- chain is bundled with the default character and should never be nil
+  -- a table left without a fallback is fine: shock falls back to combo and combo to chain,
+  -- and chain is bundled with the default character so it is never nil
+  if sfxTable[0] == nil and default_character.sounds[name] and default_character.sounds[name][0] then
+    sfxTable[0] = default_character.sounds[name][0]
   end
 end
 

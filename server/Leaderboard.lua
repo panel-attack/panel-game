@@ -79,12 +79,10 @@ function Leaderboard:importData(data)
 ---@diagnostic disable-next-line: missing-fields
       self.players[data[row][1]] = {}
       for col = 1, #data[1] do
-        --Note csv_table[row][1] will be the player's user_id
-        --csv_table[1][col] will be a property name such as "rating"
+        -- data[row][1] is the player's user_id and data[1][col] a property name such as "rating"
         if data[row][col] == "" then
           data[row][col] = nil
         end
-        --player with this user_id gets this property equal to the csv_table cell's value
         if data[1][col] == "user_name" then
           self.players[data[row][1]][data[1][col]] = tostring(data[row][col])
         elseif data[1][col] == "rating" then

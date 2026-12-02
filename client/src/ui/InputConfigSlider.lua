@@ -149,7 +149,6 @@ function InputConfigSlider:rebuildLayout()
       -- Get error indicator icon
       local errorIcon = GAME.theme:getInputPromptIcon("controller_error")
       if errorIcon then
-        -- Create error indicator as child with red tint
         local errorIndicator = ImageContainer({
           image = errorIcon,
           scale = 0.18,

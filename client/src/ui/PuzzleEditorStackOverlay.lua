@@ -86,11 +86,10 @@ end
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 
 -- Override drawing functions to add transparency for preview
-local originalDrawGfxScaled = nil
+local originalGraphicsUtilDraw = nil
 local function enablePreviewMode()
-  if not originalDrawGfxScaled then
-    -- Store reference to original drawGfxScaled from PlayerStack
-    originalDrawGfxScaled = GraphicsUtil.draw
+  if not originalGraphicsUtilDraw then
+    originalGraphicsUtilDraw = GraphicsUtil.draw
   end
   -- Replace with transparent version
   ---@diagnostic disable-next-line: duplicate-set-field
@@ -99,14 +98,14 @@ local function enablePreviewMode()
     local prevBlendMode, prevAlphaMode = love.graphics.getBlendMode()
     love.graphics.setBlendMode("alpha", "alphamultiply")
     love.graphics.setColor(1, 1, 1, 0.7)
-    originalDrawGfxScaled(img, x, y, rot, xScale, yScale)
+    originalGraphicsUtilDraw(img, x, y, rot, xScale, yScale)
     love.graphics.setBlendMode(prevBlendMode, prevAlphaMode)
   end
 end
 
 local function disablePreviewMode()
-  if originalDrawGfxScaled then
-    GraphicsUtil.draw = originalDrawGfxScaled
+  if originalGraphicsUtilDraw then
+    GraphicsUtil.draw = originalGraphicsUtilDraw
     love.graphics.setColor(1, 1, 1, 1)
   end
 end

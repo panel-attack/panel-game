@@ -471,19 +471,29 @@ end
 
 ---@param a AABBGarbage
 ---@param b AABBGarbage
+---@return boolean # if a and b share at least one column
+local function columnsOverlap(a, b)
+  return a.left <= b.right and b.left <= a.right
+end
+
+---@param a AABBGarbage
+---@param b AABBGarbage
+---@return boolean # if a and b share at least one row
+local function rowsOverlap(a, b)
+  return a.bottom <= b.top and b.bottom <= a.top
+end
+
+---@param a AABBGarbage
+---@param b AABBGarbage
 ---@return boolean # if a would match b (or vice versa) if it was matched
 --- true if they are both (not) metal and are adjacent to each other,
 --- false otherwise
 local function matchOnContact(a, b)
   if a.metal == b.metal then
     if a.top == b.bottom - 1 or a.bottom == b.top + 1 then
-      -- the matching panel could be vertically touching from below or above
-      -- verify vertical contact
-        return  (a.left <= b.right and b.left <= a.left) or (b.left <= a.right and a.left <= b.left)
+      return columnsOverlap(a, b)
     elseif a.right == b.left - 1 or a.left == b.right + 1 then
-      -- the matching panel could be touching horizontally
-      -- verify horizontal contact
-      return (b.top >= a.bottom and b.top <= a.top) or (a.top >= b.bottom and a.top <= b.top)
+      return rowsOverlap(a, b)
     else
       return false
     end
@@ -547,17 +557,12 @@ function Stack:getConnectedGarbagePanels2(matchingPanels)
       local garbage = garbagePieces[i]
       for j, matchingPanel in ipairs(matchingPanels) do
         if matchingPanel.row == garbage.bottom - 1 or matchingPanel.row == garbage.top + 1 then
-          -- the matching panel could be vertically touching from below or above
-          -- verify horizontal contact
           if matchingPanel.column >= garbage.left and matchingPanel.column <= garbage.right then
             -- it's a match!!
             matchedIds[#matchedIds+1] = garbageId
             matchedById[garbageId] = true
           end
         elseif matchingPanel.column == garbage.left - 1 or matchingPanel.column == garbage.right + 1 then
-          -- matchingPanel.row >= bottomRow and matchingPanel.row <= topRow
-          -- the matching panel is horizontally touching from the left or right
-          -- verify horizontal contact
           if matchingPanel.row >= garbage.bottom and matchingPanel.row <= garbage.top then
             -- it's a match!!
             matchedIds[#matchedIds+1] = garbageId

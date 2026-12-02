@@ -467,7 +467,6 @@ end
 
 function ClientMatch:playTimeLimitDepletingSfx()
   if self.engine.timeLimit then
-    -- have to account for countdown
     if self.engine.clock >= self.panicTickStartTime then
       local tickIndex = math.ceil((self.engine.clock - self.panicTickStartTime) / 60)
       if self.panicTicksPlayed[tickIndex] == false then

@@ -129,7 +129,7 @@ function GridCursor:move(direction)
       newX = wrap(self.activeArea.x1, newX + direction.x, self.activeArea.x2)
       nextGridElement = self:getElementAt(self.selectedGridPos.y, newX)
       if self.selectedGridPos.x == newX then
-        -- if we get here that means we're looping in an empty column
+        -- if we get here that means we're looping in an empty row
         -- accept placeholders so the cursor can get back into legal area
         acceptPlaceholders = true
         newX = wrap(self.activeArea.x1, newX + direction.x, self.activeArea.x2)
@@ -137,7 +137,7 @@ function GridCursor:move(direction)
       end
     end
     if nextGridElement == selectedGridElement then
-      -- this must be the only UiElement in this column, abort here
+      -- this must be the only UiElement in this row, abort here
       self:updatePosition(self.selectedGridPos.x, self.selectedGridPos.y, false)
     else
       -- new UiElement was found!
@@ -160,7 +160,7 @@ function GridCursor:move(direction)
       end
     end
     if nextGridElement == selectedGridElement then
-      -- this must be the only UiElement in this row, abort here
+      -- this must be the only UiElement in this column, abort here
       self:updatePosition(self.selectedGridPos.x, self.selectedGridPos.y, false)
     else
       -- new UiElement was found!

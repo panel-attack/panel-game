@@ -276,7 +276,7 @@ function InputDeviceOverlay:processConfigHold(config, dt)
     state.holdTime = 0
   end
 
-  -- Update visual feedback on all slots
+  -- the next open slot shows the hold progress, and holding to join resets the hold to leave
   local progress = math.min(state.holdTime / self.holdThreshold, 1)
   for i, slot in ipairs(self.playerSlots) do
     if not slot.assignedDevice and progress > 0 then

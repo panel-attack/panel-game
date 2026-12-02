@@ -48,9 +48,6 @@ local GameBase = class(
 ---@param self GameBase
   function (self, sceneParams)
     self.saveReplay = true
-
-    -- set in load
-    self.text = nil
     self.keepMusic = false
     self.pauseState = {
       musicWasPlaying = false

@@ -15,7 +15,6 @@ function PanelCarousel:createPassenger(id)
     layoutRules = {sizing = {vertical = Layout.fixed(20)}, floating = Layout.floatAt("centerCenter")}
   })
   local panelImages = {}
-  -- outlineColor
   for color = 1, #panels[id].displayIcons do
     panelImages[color] = ImageContainer({
       image = panels[id].displayIcons[color],

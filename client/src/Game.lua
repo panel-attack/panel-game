@@ -81,7 +81,6 @@ local Game = class(
     self.scores = Scores.createFromScoreFile()
     self.challengeModeSave = ChallengeModeSave.load("challengeMode")
     self.input = inputManager
-    self.match = nil -- Match - the current match going on or nil if inbetween games
     self.battleRoom = nil -- BattleRoom - the current room being used for battles
     self.focused = true -- if the window is focused
     self.netClient = NetClient()
@@ -90,7 +89,6 @@ local Game = class(
     self.config = config
     self.localization = Localization
     self.replay = {}
-    self.currently_paused_tracks = {} -- list of tracks currently paused
     self.rich_presence = RichPresence()
     self.rich_presence:initialize("902897593049301004")
 

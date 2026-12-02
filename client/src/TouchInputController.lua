@@ -107,7 +107,7 @@ function TouchInputController:handleTouch(touchedCell, previousTouchedCell)
         -- once a lingering touch cursor is active, the player has to release and tap again to move the panel
         self.touchTargetColumn = 0
       elseif self.touchTargetColumn ~= 0 then
-        -- remove the cursor from display if it has reached self.touchTargetColumn
+        -- the touch was released before the panel reached its target, so keep swapping toward it
         return self:tryPerformTouchSwap(self.touchTargetColumn)
       end
       return self.lingeringTouchCursor.row, self.lingeringTouchCursor.col

@@ -35,7 +35,7 @@ local Stage =
   class(
   function(s, full_path, folder_name)
     s.path = full_path -- string | path to the stage folder content
-    s.id = folder_name -- string | id of the stage, specified in config.json
+    s.id = folder_name -- string | id of the stage, replaced by the id in config.json if it has one
     s.display_name = s.id -- string | display name of the stage
     s.images = {} -- images 
     s.musics = {} -- music

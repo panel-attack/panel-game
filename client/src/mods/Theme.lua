@@ -338,7 +338,7 @@ end
 
 function Theme:loadFont()
   for key, value in pairs(fileUtils.getFilteredDirectoryItems(self.path)) do
-    if value:lower():match(".*%.ttf") or value:lower():match(".*%.otf") then -- Any .ttf file
+    if value:lower():match("%.ttf$") or value:lower():match("%.otf$") then
       self.font.path = self.path .. "/" .. value
       break
     end
@@ -587,19 +587,15 @@ function Theme:loadCards()
   -- mystery combo
   self.images.IMG_cards[false][0] = self:load_theme_img("combo/combo00", nil, CARD_SIZE, CARD_SIZE)
 
-  -- Chain card loading
-  -- load as many chain cards as there are available until 99
-  -- we assume if the theme provided any chains, they want to control all of them so don't load backups
+  -- chain cards 2 to 13 fall back to the default theme's
+  -- above 13, a theme with its own chain folder shows only its own cards, and loading stops at the first missing one
   local hasChainCards = fileUtils.exists(self.path .. "/chain")
   local wantsBackupChainCards = not hasChainCards
   for i = 2, 13 do
-    -- with backup from default theme
     self.images.IMG_cards[true][i] = self:load_theme_img("chain/chain" .. tostring(math.floor(i / 10)) .. tostring(i % 10) .. "", nil, CARD_SIZE, CARD_SIZE)
   end
-  -- load as many more chain cards as there are available until 9999, we will stop upon the first missing card
   self.chainCardLimit = 9999
   for i = 14, self.chainCardLimit do
-    -- without backup from default theme
     self.images.IMG_cards[true][i] = self:load_theme_img("chain/chain" .. tostring(math.floor(i / 10)) .. tostring(i % 10) .. "", wantsBackupChainCards, CARD_SIZE, CARD_SIZE)
     if self.images.IMG_cards[true][i] == nil then
       self.chainCardLimit = i - 1

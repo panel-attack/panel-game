@@ -63,7 +63,7 @@ function PuzzleSetIterator:deferCurrentPuzzle()
   return true
 end
 
----Factory method to create iterator for specific puzzle set with breadth-first ordering
+---Factory method to create iterator for specific puzzle set, ordering each set's own puzzles before those of its child sets
 ---@param puzzleSet PuzzleSet
 ---@param puzzleSetIndices integer[]
 ---@param startIndex integer?
@@ -80,18 +80,13 @@ function PuzzleSetIterator.makePuzzleSetIterator(puzzleSet, puzzleSetIndices, st
       targetIndices[#targetIndices + 1] = index
       targetSet = targetSet.puzzleSets[index]
     else
-      assert(false)
-      -- Invalid index path, return empty iterator
-      iterator.puzzleIndicesList = {}
-      iterator.currentIndex = 0
-      return iterator
+      error("there is no puzzle set at indices " .. table.concat(puzzleSetIndices, ", "))
     end
   end
   
-  -- Collect all puzzle indices in breadth-first order from the target set
   local puzzleIndicesList = {}
   
-  -- Helper function to recursively collect puzzle indices in breadth-first order
+  -- depth-first: a set's own puzzles, then each child set's in turn
   local function collectPuzzlesRecursive(currentSet, currentIndices, depth)
     -- Add puzzles from current set at this depth level
     for i = 1, #currentSet.puzzles do

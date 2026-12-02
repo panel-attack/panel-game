@@ -163,7 +163,6 @@ function frames_to_time_string(frame_count, include_centiseconds)
   ret = ret .. min_sec_sep .. string.format("%02d", math.floor(frame_count / 60 % 60))
   
   if include_centiseconds then
-    --also include milliseconds
     ret = ret .. sec_60th_sep .. string.format("%02d", ((100 / 60) * (frame_count % 60)))
   end
   

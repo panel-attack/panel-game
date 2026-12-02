@@ -425,7 +425,7 @@ function PuzzleGame:customGameOverSetup()
     else
       self.puzzleSetIterator = nil
     end
-  else -- puzzle failed or manually reset
+  else -- puzzle failed or was aborted
     self.text = loc("pl_you_lose")
     if (self.match.engine.aborted == false) then
       self:savePuzzleRecordResult(false)
@@ -502,7 +502,6 @@ function PuzzleGame:restartAtCurrentPuzzle()
   -- Abort the current match to properly end it and reset BattleRoom state to Setup
   self.match:abort()
 
-  -- Setup the puzzle (same as losing does in customGameOverSetup)
   PuzzleGame.setupNextPuzzle(GAME.battleRoom, self.puzzleSetIterator, self.puzzleSet, false)
 
   GAME.battleRoom.sceneParameters.useInstantTransition = true

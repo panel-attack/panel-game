@@ -118,11 +118,7 @@ local function clear(panel, clearChaining, clearColor)
   --  . hover before FALLING
   -- depending on which one of these states the panel is in.
   panel.timer = 0
-  -- is_swapping is set if the panel is swapping.
-  -- The panel's timer then counts down from 3 to 0,
-  -- causing the swap to end 3 frames later.
-  -- The timer is also used to offset the panel's
-  -- position on the screen.
+  -- while swapping, the timer also offsets where the panel is drawn
 
   -- total time for the panel to go from being matched to converting into a non-garbage panel
   panel.initial_time = nil

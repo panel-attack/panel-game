@@ -163,7 +163,7 @@ function GeneratorSource:createNewRow(stack, row)
 
   local metalPanelsThisRow = 0
   if self.shockEnabled then
-    -- assign colors to the new row 0
+    -- a new row takes at most two of the queued shock panels
     if stack.metalPanelsQueued > 3 then
       stack.metalPanelsQueued = stack.metalPanelsQueued - 2
       metalPanelsThisRow = 2

@@ -82,14 +82,14 @@ end
 function InputConfigMenu:updateInputConfigMenuLabels()
   for i, key in ipairs(consts.KEY_NAMES) do
     local keyDisplayName = self:getKeyDisplayName(inputManager.inputConfigurations[self.configIndex][key])
-    self:currentKeyLabelForIndex(i + 1):setText(keyDisplayName, nil, false)
+    self:currentKeyLabelForKeyIndex(i):setText(keyDisplayName, nil, false)
   end
 end
 
-function InputConfigMenu:currentKeyLabelForIndex(index)
-  -- Index is 1-based for key bindings (1 = first key)
-  -- Menu item index = index + 1 (account for slider at index 1)
-  local menuItem = self.menu.menuItems[index]
+---@param keyIndex integer index of the key in consts.KEY_NAMES
+function InputConfigMenu:currentKeyLabelForKeyIndex(keyIndex)
+  -- the slider is the first menu item
+  local menuItem = self.menu.menuItems[keyIndex + 1]
   if menuItem.bindingButton and menuItem.bindingButton.label then
     return menuItem.bindingButton.label
   else

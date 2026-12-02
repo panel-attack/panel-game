@@ -151,7 +151,6 @@ function PuzzleEditorScene:createPaletteButtons()
 
   self.paletteButtons = {}
 
-  -- Arrange buttons in a 3x3 grid with one extra
   local buttonSize = 40
   local spacing = 10
   local buttonsPerRow = 3

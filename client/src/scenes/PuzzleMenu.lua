@@ -33,7 +33,7 @@ end
 ---@field menu Menu
 ---@field puzzleLibrary PuzzleLibrary
 ---@field levelSlider LevelSlider
----@field randomColorButtons ButtonGroup
+---@field randomColorsButtons ButtonGroup
 ---@field battleRoom BattleRoom
 ---@field rootPuzzleSet table
 ---@field currentPuzzleSetIndices table<integer, integer> integer index into sub puzzle sets
@@ -46,10 +46,6 @@ local PuzzleMenu = class(
   function (self, sceneParams)
     self.music = "select_screen"
     self.fallbackMusic = "main"
-    -- set in load
-    self.levelSlider = nil
-    self.randomColorButtons = nil
-    self.menu = nil
     self.puzzleLibrary = PuzzleLibrary(GAME.scores)
     self.puzzlePreviewStack = nil
     self.puzzleDescriptionLabel = nil

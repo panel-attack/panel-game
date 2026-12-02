@@ -206,11 +206,11 @@ local invalidSetsForTraining = { "puzzle_name_classic_set_1",
   "puzzle_name_classic_set_4",
   "puzzle_name_classic_set_5",
   "puzzle_name_classic_set_6"}
-function PuzzleLibrary.filterPuzzleSetForTraining(puzzleSet)
-  if tableUtils.contains(invalidSetsForTraining, puzzleSet.setName) then
-    puzzleSet.puzzles = {}
-    puzzleSet.puzzleSets = {}
-  end
+
+---@param puzzleSet PuzzleSet
+---@return boolean # if training skips the set and its child sets
+local function isExcludedFromTraining(puzzleSet)
+  return tableUtils.contains(invalidSetsForTraining, puzzleSet.setName)
 end
 
 -- Returns training puzzles with their indices in the original puzzle set hierarchy
@@ -223,9 +223,8 @@ function PuzzleLibrary:currentTrainingPuzzleIndicesForPuzzleSet(puzzleSet, puzzl
   -- Collect all puzzles with their indices while preserving hierarchy and applying filtering
   local puzzleWithIndices = {}
   local function collectPuzzlesRecursively(set, currentIndices)
-    -- Apply same filtering logic as filterPuzzleSetForTraining
-    if tableUtils.contains(invalidSetsForTraining, set.setName) then
-      return -- Skip this entire set and its children
+    if isExcludedFromTraining(set) then
+      return
     end
     
     -- Add puzzles from current set

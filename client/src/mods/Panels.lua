@@ -489,7 +489,7 @@ function Panels:getDrawProps(panel, x, y, dangerCol, dangerTimer, stopTime)
       else
         animationName = "flash"
         conf = self.sheetConfig.flash
-        -- matched panels flash until they counted down to panel.frameConstants.FACE
+        -- matched panels flash until they counted down to panel.frameTimes.FACE
         -- so to find out which frame of flash we're on, add face and subtract the timer
         local flashTime = panel.frameTimes.FLASH + panel.frameTimes.FACE - panel.timer
         frame = floor((flashTime % conf.totalFrames) / conf.durationPerFrame) + 1
@@ -605,7 +605,6 @@ function Panels:addToDraw(panel, x, y, stackScale, danger, dangerTimer, stopTime
 
     if conf then
       self.quad:setViewport((frame - 1) * self.size, (conf.row - 1) * self.size, self.size, self.size, self.sheets[panel.color]:getDimensions())
-      -- scale / 3 because for the current standard size of 16
       batch:add(self.quad, x * stackScale, y * stackScale, 0, self.scale * stackScale)
     end
   end

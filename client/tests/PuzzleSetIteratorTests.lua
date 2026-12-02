@@ -39,7 +39,7 @@ function PuzzleSetIteratorTests.testNextPuzzleMethod()
 end
 
 function PuzzleSetIteratorTests.testMakePuzzleSetIterator()
-  -- Test makePuzzleSetIterator factory method with breadth-first ordering on root
+  -- Test makePuzzleSetIterator factory method on root
   local puzzle1 = Puzzle({puzzleType = "moves", startTiming = "immediately", moves = 1, stack = "1111111111111111"})
   local puzzle2 = Puzzle({puzzleType = "moves", startTiming = "immediately", moves = 2, stack = "2222222222222222"})
   local puzzle3 = Puzzle({puzzleType = "moves", startTiming = "immediately", moves = 3, stack = "3333333333333333"})
@@ -50,10 +50,10 @@ function PuzzleSetIteratorTests.testMakePuzzleSetIterator()
   local childSet2 = PuzzleSet("Child 2", "Child description 2", {puzzle4})
   local parentSet = PuzzleSet("Parent", "Parent description", {puzzle1, puzzle2}, {childSet1, childSet2})
   
-  -- Test with empty indices to iterate through root set (breadth-first)
+  -- Test with empty indices to iterate through root set
   local iterator = PuzzleSetIterator.makePuzzleSetIterator(parentSet, {})
   
-  -- Should iterate through parent puzzles first (breadth-first), then child puzzles
+  -- Should iterate through parent puzzles first, then child puzzles
   local first = iterator:nextPuzzle()
   assert(type(first) == "table" and #first == 1 and first[1] == 1, "Should get indices {1} for first parent puzzle")
   
@@ -61,10 +61,10 @@ function PuzzleSetIteratorTests.testMakePuzzleSetIterator()
   assert(type(second) == "table" and #second == 1 and second[1] == 2, "Should get indices {2} for second parent puzzle")
   
   local third = iterator:nextPuzzle()
-  assert(type(third) == "table" and #third == 2 and third[1] == 1 and third[2] == 1, "Should get indices {1,1} for first child puzzle (breadth-first)")
+  assert(type(third) == "table" and #third == 2 and third[1] == 1 and third[2] == 1, "Should get indices {1,1} for first child puzzle")
   
   local fourth = iterator:nextPuzzle()
-  assert(type(fourth) == "table" and #fourth == 2 and fourth[1] == 2 and fourth[2] == 1, "Should get indices {2,1} for second child puzzle (breadth-first)")
+  assert(type(fourth) == "table" and #fourth == 2 and fourth[1] == 2 and fourth[2] == 1, "Should get indices {2,1} for second child puzzle")
   
   local none = iterator:nextPuzzle()
   assert(none == nil, "Should return nil when no more puzzles")

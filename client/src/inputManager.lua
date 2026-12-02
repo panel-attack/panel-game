@@ -759,7 +759,7 @@ function inputManager:updateUnconfiguredJoysticksCache()
 
   for _, joystick in ipairs(connectedJoysticks) do
     local guid = joystick:getGUID()
-    -- Check if this joystick could be auto-configured (has gamepad mapping)
+    -- only a joystick joystickManager has registered can be bound
     local customId = joystickManager.guidsToJoysticks[guid] and joystickManager.guidsToJoysticks[guid][joystick:getID()]
 
     if customId and not configuredGuids[guid] then
@@ -854,13 +854,6 @@ function inputManager:autoConfigureJoystick(joystick, shouldSave)
       local inputConfig = self.inputConfigurations[configIndex]
       for keyName, keyMapping in pairs(basicMapping) do
         self:changeKeyBindingOnInputConfiguration(inputConfig, keyName, keyMapping, true)
-      end
-
-      -- Make sure all required keys are set (fill any missing ones with nil to be explicit)
-      for _, keyName in ipairs(consts.KEY_NAMES) do
-        if inputConfig[keyName] == nil and not basicMapping[keyName] then
-          self:changeKeyBindingOnInputConfiguration(inputConfig, keyName, nil, true)
-        end
       end
 
       self:updateUnconfiguredJoysticksCache()
