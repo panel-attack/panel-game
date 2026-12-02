@@ -76,8 +76,7 @@ function ReplayV2:setOutcome(outcome)
       self.winnerIndex = nil
       self.winnerId = nil
     else
-      -- because attack engines are currently being saved with the player, the winning stack may not have a replayPlayer
-      -- this will be sensible to change in the future once e.g. "Arcade" mode is available but until then it wasn't deemed worthwhile to bump replay version
+      -- the winning stack may be an attack engine, which has no entry in players
       if self.players[outcome] then
         self.winnerIndex = outcome
         self.winnerId = self.players[outcome].publicId
@@ -193,7 +192,7 @@ function ReplayV2.createFromLegacyReplay(legacyReplay, timestamp, winnerIndex)
     gameMode.timeLimit = 120
   end
 
-  -- really bold assumption; serverside replays haven't been tracking engineVersion until very late into v047
+  -- server replays only record engineVersion from late in v047, older ones are taken to be 046
   local engineVersion = legacyReplay.engineVersion or "046"
 
   local replay = ReplayV2(engineVersion, v1r.seed, gameMode)

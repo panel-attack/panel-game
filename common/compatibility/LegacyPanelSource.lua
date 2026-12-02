@@ -59,9 +59,9 @@ function LegacyPanelSource:generateStartingBoard(stack)
 
   self.panelGenCount = self.panelGenCount + 1
 
-  -- legacy crutch, the arcane magic for the non-uniform starting board assumes this is there and it really doesn't work without it
+  -- the column indexing below expects an empty row above the generated rows, it is cut off again at the end
   ret = string.rep("0", stack.width) .. ret
-  -- arcane magic to get a non-uniform starting board
+  -- empty the tops of random columns for a non-uniform starting board
   local returnArray = procat(ret)
   local maxStartingHeight = 7
   local height = tableUtils.map(procat(string.rep(maxStartingHeight, stack.width)), function(s) return tonumber(s) end)
@@ -159,22 +159,10 @@ end
 ---@return string
 function LegacyPanelSource:getGarbagePanelRowString(stack)
   if string.len(self.garbagePanelBuffer) <= 10 * stack.width then
-    -- generateGarbagePanels already appends to the existing garbagePanelBuffer
+    -- generateGarbagePanels returns the remaining buffer with the new rows appended, so appending that to the buffer
+    -- repeats the up to 10 remaining rows of garbage colors; old replays depend on the repeat
     local newGarbagePanels = self:generateGarbagePanels(stack)
-    -- and then we append that result to the remaining buffer
     self.garbagePanelBuffer = self.garbagePanelBuffer .. newGarbagePanels
-    -- that means the next 10 rows of garbage will use the same colors as the 10 rows after
-    -- that's a bug
-    -- it is relatively hard to abuse as 
-    -- a) players would need to accurately track the 10 row cycles
-    -- b) "solve into the same thing" only applies to a limited degree:
-    --   a garbage panel row of 123456 solves into 1234 for ====00 but into 3456 for 00====
-    --   that means information may be incomplete and partial memorization may prove unreliable
-    -- c) garbage panels change every (10 + n * 20 rows) with n>0 in ℕ 
-    --    so the player needs to always survive the first 20 rows to start abusing
-    --    and can then only abuse for every 10 rows out of 20
-    -- overall it is to be expected that the strain of trying to memorize outweighs the gains
-    -- this bug is in part why this LegacyPanelSource was replaced with GeneratorSource
   end
   local garbagePanelRow = string.sub(self.garbagePanelBuffer, 1, stack.width)
   self.garbagePanelBuffer = string.sub(self.garbagePanelBuffer, stack.width + 1)
