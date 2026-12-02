@@ -271,6 +271,38 @@ end
 logger.info("running rollbackFromDeath")
 rollbackFromDeath()
 
+-- A match rewound from its end decides its winners like a match that never went past that frame
+local function rewindingFromTheEndForgetsTheWinners()
+  local replayPath = testReplayFolder .. "v046-2023-01-28-02-39-32-JamBox-L10-vs-Galadic97-L10-Casual-P1wins.txt"
+  local rewound = StackReplayTestingUtils:setupReplayWithPath(replayPath)
+  StackReplayTestingUtils:fullySimulateMatch(rewound)
+  local winnersAtTheEnd = rewound:getWinners()
+  local loser = rewound.stacks[1]
+  assert(loser.game_over_clock > 0, "expected player 1 to lose")
+  local rewindClock = loser.game_over_clock - 1
+  rewound:rewindToFrame(rewindClock)
+  assert(rewound.clock == rewindClock, "the rewind to " .. rewindClock .. " failed")
+
+  local neverEnded = StackReplayTestingUtils:setupReplayWithPath(replayPath)
+  StackReplayTestingUtils:simulateMatchUntil(neverEnded, rewindClock)
+
+  local rewoundWinners = rewound:getWinners()
+  local expectedWinners = neverEnded:getWinners()
+  assert(#rewoundWinners == #expectedWinners,
+         "the rewound match has " .. #rewoundWinners .. " winners instead of " .. #expectedWinners .. ", it kept the "
+         .. #winnersAtTheEnd .. " from its end")
+  for i = 1, #expectedWinners do
+    assert(tableUtils.indexOf(neverEnded.stacks, expectedWinners[i]) == tableUtils.indexOf(rewound.stacks, rewoundWinners[i]),
+           "winner " .. i .. " differs from the match that never ended")
+  end
+
+  StackReplayTestingUtils:cleanup(rewound)
+  StackReplayTestingUtils:cleanup(neverEnded)
+end
+
+logger.info("running rewindingFromTheEndForgetsTheWinners")
+rewindingFromTheEndForgetsTheWinners()
+
 local function testRewindTransitDataPreservation()
   local match = StackReplayTestingUtils:setupReplayWithPath(testReplayFolder .. "rollbackFromDeath.json")
   local stack = match.stacks[1]

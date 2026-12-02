@@ -366,6 +366,7 @@ function Match:rewindToFrame(clock)
   if not failed then
     self.clock = clock
     self.ended = false
+    self.winners = nil
   end
 end
 
