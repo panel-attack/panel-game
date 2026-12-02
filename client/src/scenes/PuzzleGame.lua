@@ -55,13 +55,10 @@ local PuzzleGame = class(
     self.puzzleSet = sceneParams.puzzleSet
     self.puzzleSetIterator = sceneParams.puzzleSetIterator
 
-    -- Pick up queued solution inputs if passed from previous scene
+    -- the match playing a puzzle's solution back is started with the solution's inputs
     if sceneParams.queuedSolutionInputs then
       self.queuedInputs = sceneParams.queuedSolutionInputs
-      self.hintUsed = sceneParams.hintWasUsed or false
-      -- Clear from battleRoom parameters so it doesn't persist
-      GAME.battleRoom.sceneParameters.queuedSolutionInputs = nil
-      GAME.battleRoom.sceneParameters.hintWasUsed = nil
+      self.hintUsed = true
     end
 
     local indices = deepcpy(self.puzzleSetIterator:currentPuzzle())
@@ -122,20 +119,6 @@ function PuzzleGame:customLoad()
   local playerStack = self.player.stack
   assert(playerStack, "PuzzleGame requires an associated player stack")
   self.playerStack = playerStack
-
-  -- Restore level if it was temporarily changed for solution playback
-  if GAME.battleRoom.sceneParameters.restoreLevelAfterCreation then
-    local restoreLevel = GAME.battleRoom.sceneParameters.restoreLevelAfterCreation
-    GAME.localPlayer:setLevel(restoreLevel)
-    GAME.localPlayer:setLevelData(LevelPresets.getModern(restoreLevel))
-    GAME.battleRoom.sceneParameters.restoreLevelAfterCreation = nil
-  end
-
-  -- Restore the touch input method if the solution playback match was created as a controller stack
-  if GAME.battleRoom.sceneParameters.restoreInputMethodAfterCreation then
-    GAME.localPlayer:setInputMethod(GAME.battleRoom.sceneParameters.restoreInputMethodAfterCreation)
-    GAME.battleRoom.sceneParameters.restoreInputMethodAfterCreation = nil
-  end
 
   -- Override drawTimer to prevent elapsed time display in puzzles
   ---@diagnostic disable-next-line: duplicate-set-field
@@ -480,9 +463,10 @@ function PuzzleGame:addKeyWithIdles(inputs, key, idleCount)
   end
 end
 
-function PuzzleGame:resetPuzzle()
+---@param matchOptions MatchStartOptions? what the restarted match changes from the puzzle's usual one
+function PuzzleGame:resetPuzzle(matchOptions)
   self:savePuzzleRecordResult(false)
-  self:restartAtCurrentPuzzle()
+  self:restartAtCurrentPuzzle(matchOptions)
 end
 
 -- Moves the current puzzle to the end of this session's queue and continues with the next one
@@ -493,9 +477,11 @@ function PuzzleGame:skipPuzzle()
   self:restartAtCurrentPuzzle()
 end
 
--- Aborts the running match and starts a fresh one on the iterator's current puzzle without showing the game over text
+-- Aborts the running match and starts a fresh one on the iterator's current puzzle without showing the game over text,
+-- switching to it without a fade
 -- Callers are responsible for recording a result and for moving the iterator beforehand if needed
-function PuzzleGame:restartAtCurrentPuzzle()
+---@param matchOptions MatchStartOptions? what the restarted match changes from the puzzle's usual one
+function PuzzleGame:restartAtCurrentPuzzle(matchOptions)
   -- Mark that we're resetting to avoid showing "you lose" text
   self.isResetting = true
 
@@ -504,17 +490,10 @@ function PuzzleGame:restartAtCurrentPuzzle()
 
   PuzzleGame.setupNextPuzzle(GAME.battleRoom, self.puzzleSetIterator, self.puzzleSet, false)
 
-  GAME.battleRoom.sceneParameters.useInstantTransition = true
-
-  -- Re-claim the player's last used input configuration before setting ready
-  -- This is needed because onMatchEnded unrestricted inputs, and setWantsReady
-  -- requires an input to be actively pressed to claim, which may not be the case
-  if self.player.lastUsedInputConfiguration then
-    self.player:restrictInputs(self.player.lastUsedInputConfiguration)
-  end
-
-  -- Trigger new match creation (same as startNextScene does after game over)
-  self.player:setWantsReady(true)
+  matchOptions = matchOptions or {}
+  matchOptions.sceneParameters = matchOptions.sceneParameters or {}
+  matchOptions.sceneParameters.useInstantTransition = true
+  GAME.battleRoom:startMatch(nil, matchOptions)
 end
 
 -- Execute a single hint (position cursor and swap)
@@ -592,26 +571,19 @@ function PuzzleGame:playPuzzleSolution(solutionInputs)
   local currentPuzzle = self:getCurrentPuzzle()
   local isMovePuzzle = currentPuzzle and currentPuzzle.puzzleType == "moves"
 
-  -- Store solution inputs for the new scene to pick up
-  GAME.battleRoom.sceneParameters.queuedSolutionInputs = procat(solutionInputs)
-  GAME.battleRoom.sceneParameters.hintWasUsed = true
-
-  -- For non-move puzzles, temporarily set to the level the solution was recorded at
-  -- Store the original level to restore after match is created
+  -- the solution is recorded as controller inputs, and a puzzle that isn't counted in moves at the level it was
+  -- recorded at, so the playback stack plays with those whatever the player's own settings are
+  ---@type StackSettings
+  local stackSettings = {inputMethod = "controller"}
   if not isMovePuzzle then
-    GAME.battleRoom.sceneParameters.restoreLevelAfterCreation = config.puzzle_level
-    GAME.localPlayer:setLevel(Puzzle.SOLUTION_LEVEL)
-    GAME.localPlayer:setLevelData(LevelPresets.getModern(Puzzle.SOLUTION_LEVEL))
+    stackSettings.level = Puzzle.SOLUTION_LEVEL
+    stackSettings.levelData = LevelPresets.getModern(Puzzle.SOLUTION_LEVEL)
   end
 
-  -- The solution is recorded as controller inputs, so a touch player's playback match is a controller stack
-  if GAME.localPlayer.settings.inputMethod == "touch" then
-    GAME.battleRoom.sceneParameters.restoreInputMethodAfterCreation = "touch"
-    GAME.localPlayer:setInputMethod("controller")
-  end
-
-  -- Reset puzzle (creates new scene via resetPuzzle)
-  self:resetPuzzle()
+  self:resetPuzzle({
+    sceneParameters = {queuedSolutionInputs = procat(solutionInputs)},
+    stackSettings = {[self.player] = stackSettings},
+  })
 
   return true
 end

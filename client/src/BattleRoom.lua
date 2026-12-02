@@ -14,6 +14,11 @@ local system = require("client.src.system")
 local GeneratorSource = require("common.engine.GeneratorSource")
 local DebugSettings = require("client.src.debug.DebugSettings")
 
+-- What one start of a match changes from the room's usual matches
+---@class MatchStartOptions
+---@field sceneParameters table? parameters for this match's scene alone, over the room's sceneParameters
+---@field stackSettings table<MatchParticipant, StackSettings>? settings players' stacks play with instead of their own
+
 -- A Battle Room is a session of matches, keeping track of the room number, player settings, wins / losses etc
 ---@class BattleRoom : Signal
 ---@field mode GameMode The game mode configuration defining rules, player count, and match settings for this battle room
@@ -338,13 +343,15 @@ end
 
 -- creates a match based on the room and player settings, starts it up and switches to the Game scene
 ---@param replay ReplayV3?
+---@param options MatchStartOptions?
 ---@return ClientMatch match
-function BattleRoom:startMatch(replay)
+function BattleRoom:startMatch(replay, options)
+  options = options or {}
   local match
   if replay then
     match = ClientMatch.createFromReplay(replay, self.players)
   else
-    match = ClientMatch.createFromBattleRoom(self)
+    match = ClientMatch.createFromBattleRoom(self, options.stackSettings)
   end
 
   match:connectSignal("matchEnded", self, self.onMatchEnded)
@@ -364,29 +371,36 @@ function BattleRoom:startMatch(replay)
   self.match = match
   self.state = BattleRoom.states.MatchInProgress
 
+  local sceneParams = self:getSceneParameters(match, options.sceneParameters)
   -- Use instant transition if requested, otherwise fade
   local transition = nil
-  if not (self.sceneParameters and self.sceneParameters.useInstantTransition) then
+  if not sceneParams.useInstantTransition then
     transition = BlackFadeTransition(GAME.timer, 0.4, Easings.getSineIn())
   end
 
-  local scene = self:createScene(match)
+  local scene = self:createScene(sceneParams)
   scene:load()
   GAME.navigationStack:push(scene, transition)
 
   return match
 end
 
-function BattleRoom:createScene(match)
+-- Returns the parameters the scene of the match is created with: the room's, and over them the ones for this match alone
+---@param match ClientMatch
+---@param matchSceneParameters table?
+---@return table
+function BattleRoom:getSceneParameters(match, matchSceneParameters)
   local sceneParams = {match = match}
-  
-  -- Merge any additional scene parameters
-  if self.sceneParameters then
-    for key, value in pairs(self.sceneParameters) do
+  for _, parameters in ipairs({self.sceneParameters or {}, matchSceneParameters or {}}) do
+    for key, value in pairs(parameters) do
       sceneParams[key] = value
     end
   end
-  
+  return sceneParams
+end
+
+---@param sceneParams table
+function BattleRoom:createScene(sceneParams)
   -- for touch android players load a different scene
   if (system.isMobileOS() or DebugSettings.simulateMobileOS()) and self.gameScene.name ~= "PuzzleGame" and
   --but only if they are the only local player cause for 2p vs local using portrait mode would be bad

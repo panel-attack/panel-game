@@ -128,6 +128,7 @@ local allTests = {
   "client.tests.PuzzleSetIteratorTests",
   "client.tests.PuzzleLibraryTests",
   "client.tests.PuzzleMenuTests",
+  "client.tests.PuzzleGameTests",
   "client.tests.PuzzleEditorSceneTests",
   "client.tests.PuzzleEditorStackOverlayTests",
   "client.tests.LocalizationTests",

@@ -102,8 +102,10 @@ function Player:reset()
 end
 
 ---@param engineStack Stack
+---@param stackSettings StackSettings? settings the stack plays with instead of the player's own
 ---@return PlayerStack
-function Player:createClientStack(engineStack)
+function Player:createClientStack(engineStack, stackSettings)
+  stackSettings = stackSettings or {}
   local args = {
     engine = engineStack,
     player_number = self.playerNumber,
@@ -112,11 +114,11 @@ function Player:createClientStack(engineStack)
     player = self,
   }
 
-  local presetInfo = LevelPresets.getStyleAndPreset(self.settings.levelData)
+  local presetInfo = LevelPresets.getStyleAndPreset(stackSettings.levelData or self.settings.levelData)
   if presetInfo then
     if presetInfo.style == GameModes.Styles.MODERN then
       if presetInfo.level then
-        args.level = self.settings.level
+        args.level = stackSettings.level or self.settings.level
       end
     else
       if presetInfo.difficulty then

@@ -38,6 +38,13 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 ---@field winners MatchParticipant[]
 ---@field panelSource PanelSource
 ---@field gameMode GameMode
+---@field stackSettings table<MatchParticipant, StackSettings>? settings human players' stacks play with instead of their own
+
+-- Settings a human player's stack is created with, each one in place of the player's own
+---@class StackSettings
+---@field level integer? the modern level the stack shows, matching levelData
+---@field levelData LevelData?
+---@field inputMethod InputMethod?
 
 --- The ClientMatch is a way to create a match that will run with graphics and sounds on a client.
 ---@class ClientMatch : Signal
@@ -66,8 +73,9 @@ end)
 local countdownEnd = consts.COUNTDOWN_START + consts.COUNTDOWN_LENGTH
 
 ---@param battleRoom BattleRoom
-function ClientMatch.createFromBattleRoom(battleRoom)
-  local clientMatch = ClientMatch.createFromGameMode(battleRoom.players, battleRoom.mode, battleRoom:createPanelSource(), battleRoom.ranked, battleRoom.preferredStageId)
+---@param stackSettings table<MatchParticipant, StackSettings>?
+function ClientMatch.createFromBattleRoom(battleRoom, stackSettings)
+  local clientMatch = ClientMatch.createFromGameMode(battleRoom.players, battleRoom.mode, battleRoom:createPanelSource(), battleRoom.ranked, battleRoom.preferredStageId, stackSettings)
 
   clientMatch.supportsPause = not battleRoom.online or (#battleRoom.players == 1 and battleRoom.players[1].isLocal)
 
@@ -75,11 +83,13 @@ function ClientMatch.createFromBattleRoom(battleRoom)
 end
 
 ---@param gameMode GameMode
+---@param stackSettings table<MatchParticipant, StackSettings>?
 ---@return ClientMatch
-function ClientMatch.createFromGameMode(players, gameMode, panelSource, ranked, stageId)
+function ClientMatch.createFromGameMode(players, gameMode, panelSource, ranked, stageId, stackSettings)
   local clientMatch = ClientMatch(players, ranked)
   clientMatch:setStage(stageId)
   clientMatch.gameMode = gameMode
+  clientMatch.stackSettings = stackSettings
   clientMatch.stackInteraction = gameMode.stackInteraction
   clientMatch.matchRules = gameMode.matchRules
   clientMatch.panelSource = panelSource
@@ -152,17 +162,18 @@ function ClientMatch:setupFromGameMode()
   self.stacks = {}
 
   for i, player in ipairs(self.players) do
+    local stackSettings = self.stackSettings and self.stackSettings[player]
     local engineStack
-    local clientStack
     if player.human then
-      engineStack = self.engine:createStackWithSettings(player.settings.levelData, player.isLocal, player.settings.inputMethod)
+      local levelData = stackSettings and stackSettings.levelData or player.settings.levelData
+      local inputMethod = stackSettings and stackSettings.inputMethod or player.settings.inputMethod
+      engineStack = self.engine:createStackWithSettings(levelData, player.isLocal, inputMethod)
     else
       ---@cast player ChallengeModePlayer
       engineStack = self.engine:createSimulatedStackWithSettings(player.settings.attackEngineSettings, player.settings.healthSettings)
     end
 
-    clientStack = player:createClientStack(engineStack)
-    self.stacks[i] = clientStack
+    self.stacks[i] = player:createClientStack(engineStack, stackSettings)
   end
 
   if self.stackInteraction == GameModes.StackInteractions.ATTACK_ENGINE then

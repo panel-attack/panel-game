@@ -166,9 +166,10 @@ function ChallengeMode:getAttackSettings(difficulty, stageIndex)
 end
 
 ---@param replay ReplayV3?
+---@param options MatchStartOptions?
 ---@return ClientMatch match
-function ChallengeMode:startMatch(replay)
-  local match = BattleRoom.startMatch(self, replay)
+function ChallengeMode:startMatch(replay, options)
+  local match = BattleRoom.startMatch(self, replay, options)
   self:recordStageStart(match)
   return match
 end
