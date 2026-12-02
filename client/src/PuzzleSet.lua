@@ -59,23 +59,18 @@ function PuzzleSet.findPuzzleSetWithFileSource(rootPuzzleSet, indices)
   
   for i, pathIndex in ipairs(indices) do
     if currentPuzzleSet.puzzleSets and currentPuzzleSet.puzzleSets[pathIndex] and currentPuzzleSet.puzzleSets[pathIndex].fileSource then
-      -- Found a puzzle set with fileSource
       currentPuzzleSet = currentPuzzleSet.puzzleSets[pathIndex]
-      -- Copy the remaining path after this point
       for j = i + 1, #indices do
         adjustedPath[#adjustedPath + 1] = indices[j]
       end
       return currentPuzzleSet, adjustedPath
     elseif currentPuzzleSet.puzzleSets and currentPuzzleSet.puzzleSets[pathIndex] then
-      -- Continue walking down the hierarchy
       currentPuzzleSet = currentPuzzleSet.puzzleSets[pathIndex]
     else
-      -- Path is invalid
       break
     end
   end
   
-  -- If we get here, no fileSource was found in the path, return the root
   return rootPuzzleSet, indices
 end
 
@@ -294,7 +289,6 @@ end
 ---@param puzzleSetData table
 ---@return boolean
 function PuzzleSet.validateV3Properties(puzzleSetData)
-  -- Validate puzzle set properties
   for key, _ in pairs(puzzleSetData) do
     if not PuzzleSet.isValidPuzzleSetProperty(key) then
       logger.warn("Unsupported puzzle set property found: " .. tostring(key))
@@ -302,7 +296,6 @@ function PuzzleSet.validateV3Properties(puzzleSetData)
     end
   end
   
-  -- Validate puzzle properties
   for _, puzzleData in pairs(puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLES] or {}) do
     for key, _ in pairs(puzzleData) do
       if not Puzzle.isValidPuzzleProperty(key) then
@@ -311,7 +304,6 @@ function PuzzleSet.validateV3Properties(puzzleSetData)
       end
     end
     
-    -- Validate cursor properties if present
     if puzzleData[Puzzle.PUZZLE_PROPERTY.CURSOR_START_LEFT] then
       for key, _ in pairs(puzzleData[Puzzle.PUZZLE_PROPERTY.CURSOR_START_LEFT]) do
         if not Puzzle.isValidCursorProperty(key) then
@@ -322,7 +314,6 @@ function PuzzleSet.validateV3Properties(puzzleSetData)
     end
   end
   
-  -- Recursively validate nested puzzle sets
   for _, nestedPuzzleSetData in pairs(puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLE_SETS] or {}) do
     if not PuzzleSet.validateV3Properties(nestedPuzzleSetData) then
       return false
@@ -439,13 +430,12 @@ end
 function PuzzleSet:getPuzzleSetFromIndices(puzzleSetIndices)  
   local puzzleSet = self
 
-  -- Navigate through puzzle set hierarchy
   for i = 1, #puzzleSetIndices do
     local index = puzzleSetIndices[i]
     if puzzleSet.puzzleSets and puzzleSet.puzzleSets[index] then
       puzzleSet = puzzleSet.puzzleSets[index]
     else
-      return nil -- Invalid path
+      return nil
     end
   end
   
@@ -456,7 +446,6 @@ end
 function PuzzleSet:getPuzzleFromIndices(puzzleSetIndices, puzzleIndex)
   local puzzleSet = self:getPuzzleSetFromIndices(puzzleSetIndices)
   
-  -- Get the final puzzle
   if puzzleSet and puzzleSet.puzzles and puzzleSet.puzzles[puzzleIndex] then
     return puzzleSet.puzzles[puzzleIndex]
   end
@@ -468,10 +457,8 @@ end
 -- This includes both direct puzzles and all puzzles in nested puzzle sets
 ---@return boolean
 function PuzzleSet:isCompleted()
-  -- A puzzle set is considered completed if it has content and all content is completed
   local hasContent = false
   
-  -- Check all direct puzzles in this set
   if self.puzzles and #self.puzzles > 0 then
     hasContent = true
     for _, puzzle in ipairs(self.puzzles) do
@@ -481,7 +468,6 @@ function PuzzleSet:isCompleted()
     end
   end
   
-  -- Check all nested puzzle sets recursively
   if self.puzzleSets and #self.puzzleSets > 0 then
     hasContent = true
     for _, nestedPuzzleSet in ipairs(self.puzzleSets) do
@@ -491,7 +477,6 @@ function PuzzleSet:isCompleted()
     end
   end
   
-  -- Return true only if the set has content and all of it is completed
   return hasContent
 end
 
@@ -499,7 +484,6 @@ end
 -- This includes both direct puzzles and all puzzles in nested puzzle sets
 ---@return boolean
 function PuzzleSet:isPartiallyCompleted()
-  -- If fully completed, it's not partially completed
   if self:isCompleted() then
     return false
   end
@@ -507,7 +491,6 @@ function PuzzleSet:isPartiallyCompleted()
   local hasContent = false
   local hasCompletedContent = false
   
-  -- Check all direct puzzles in this set
   if self.puzzles and #self.puzzles > 0 then
     hasContent = true
     for _, puzzle in ipairs(self.puzzles) do
@@ -518,7 +501,6 @@ function PuzzleSet:isPartiallyCompleted()
     end
   end
   
-  -- Check all nested puzzle sets recursively
   if self.puzzleSets and #self.puzzleSets > 0 then
     hasContent = true
     for _, nestedPuzzleSet in ipairs(self.puzzleSets) do
@@ -529,7 +511,6 @@ function PuzzleSet:isPartiallyCompleted()
     end
   end
   
-  -- Return true if the set has content and some (but not all) of it is completed
   return hasContent and hasCompletedContent
 end
 
@@ -553,12 +534,10 @@ local function puzzleSetToSaveData(puzzleSet)
     [PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLES] = {}
   }
   
-  -- Convert puzzles to save format
   for i, puzzle in ipairs(puzzleSet.puzzles) do
     puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLES][i] = puzzle:getSaveData()
   end
   
-  -- Recursively handle nested puzzle sets
   if puzzleSet.puzzleSets and #puzzleSet.puzzleSets > 0 then
     puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLE_SETS] = {}
     for i, nestedPuzzleSet in ipairs(puzzleSet.puzzleSets) do
@@ -604,28 +583,23 @@ function PuzzleSet:saveTargetPuzzleToFile(targetPuzzleSet, puzzleIndex, updatedP
     error("Cannot save puzzle: updatedPuzzle cannot be nil")
   end
   
-  -- Load the original JSON file data
   local originalData = FileUtils.readJsonFile(self.fileSource)
   if not originalData then
     error("Cannot load original file data from: " .. self.fileSource)
   end
   
-  -- Find and update the specific puzzle within the JSON data structure
   local updated = self:updatePuzzleInFileData(originalData, targetPuzzleSet, puzzleIndex, updatedPuzzle)
   if not updated then
     logger.warn("Cannot save solution to old puzzle format, please upgrade your puzzles to the latest file format")
-    return -- Early return, this is likely an old puzzle format.
+    return
   end
 
-  -- Extract directory and filename from fileSource path
   local directory, filename = self.fileSource:match("^(.+)/([^/]+)$")
   if not directory or not filename then
-    -- Handle case where fileSource is just a filename
     directory = ""
     filename = self.fileSource
   end
 
-  -- Write the modified data back to file
   local encodeArgs = {
     indent = true,
     pretty = true,
@@ -654,7 +628,6 @@ function PuzzleSet:updatePuzzleInFileData(fileData, targetPuzzleSet, puzzleIndex
   -- read from rather than its position in the set
   local fileIndex = updatedPuzzle.fileIndex or puzzleIndex
 
-  -- Recursively search and update in the file data
   return self:updatePuzzleInDataArray(fileData[PuzzleSet.ROOT_PROPERTY.PUZZLE_SETS], targetPuzzleSet, fileIndex, puzzleData)
 end
 
@@ -667,17 +640,14 @@ end
 function PuzzleSet:updatePuzzleInDataArray(puzzleSetsArray, targetPuzzleSet, puzzleIndex, puzzleData)
   for i, puzzleSetData in ipairs(puzzleSetsArray) do
     if puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.NAME] == targetPuzzleSet.setName then
-      -- Found the target puzzle set - update the specific puzzle
       if puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLES] and puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLES][puzzleIndex] then
         puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLES][puzzleIndex] = puzzleData
         return true
       else
-        -- Puzzle index out of range
         return false
       end
     end
     
-    -- Check nested puzzle sets
     if puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLE_SETS] then
       if self:updatePuzzleInDataArray(puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLE_SETS], targetPuzzleSet, puzzleIndex, puzzleData) then
         return true

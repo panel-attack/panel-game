@@ -27,14 +27,12 @@ function KeyBindingMenuItem.create(options)
 
   local menuItem = KeyBindingMenuItem(options)
 
-  -- Create key name label (left side)
   local keyLabel = Label({
     text = string.lower(options.keyName),
     fontSize = 12,
     layoutRules = {sizing = {horizontal = Layout.fixed(224)}}
   })
 
-  -- Create binding button (right side)
   local bindingButton = TextButton({
     label = Label({
       text = options.bindingText,
@@ -45,15 +43,12 @@ function KeyBindingMenuItem.create(options)
     layoutRules = {sizing = {horizontal = Layout.fixed(BUTTON_WIDTH)}}
   })
 
-  -- Store references
   menuItem.keyLabel = keyLabel
   menuItem.bindingButton = bindingButton
 
-  -- the label and the button in a row, centered on each other
   menuItem:setLayoutRule("childGap", SPACE_BETWEEN)
   menuItem:setLayoutRule("childAlignment", {y = "center"})
 
-  -- Add children
   menuItem:addChild(keyLabel)
   menuItem:addChild(bindingButton)
 
@@ -77,12 +72,10 @@ end
 function KeyBindingMenuItem:drawSelf()
   local baseOpacity = 0.15
 
-  -- Draw subtle glow on button area
   local buttonRect = self.bindingButton.layoutRect
   local buttonX = buttonRect.x
   local buttonY = buttonRect.y
   if self.settingKey then
-    -- Active key setting: strong glow on button area with pulse (regardless of selection state)
     local selectedAdditionalOpacity = 0.5
     local fillOpacity = (math.cos(6 * love.timer.getTime()) + 1) / 16 + baseOpacity + selectedAdditionalOpacity
     local borderOpacity = (math.cos(6 * love.timer.getTime()) + 1) / 4 + baseOpacity + selectedAdditionalOpacity
@@ -94,7 +87,6 @@ function KeyBindingMenuItem:drawSelf()
     GraphicsUtil.drawRectangle("line", buttonX, buttonY, buttonRect.width, buttonRect.height,
       borderColor[1], borderColor[2], borderColor[3], borderOpacity)
   elseif self.isSelected then
-    -- Normal selection: subtle pulse on button area
     local selectedAdditionalOpacity = 0.1
     local fillOpacity = (math.cos(6 * love.timer.getTime()) + 1) / 16 + baseOpacity + selectedAdditionalOpacity
     local borderOpacity = (math.cos(6 * love.timer.getTime()) + 1) / 4 + baseOpacity + selectedAdditionalOpacity
@@ -106,7 +98,6 @@ function KeyBindingMenuItem:drawSelf()
     GraphicsUtil.drawRectangle("line", buttonX, buttonY, buttonRect.width, buttonRect.height,
       borderColor[1], borderColor[2], borderColor[3], borderOpacity)
   else
-    -- no special drawing for base case for now, just the elements
   end
 end
 

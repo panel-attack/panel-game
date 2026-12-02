@@ -33,7 +33,6 @@ function(self, options)
   self.yScale = options.yScale or 1
   self.fontMap = options.fontMap or themes[config.theme].fontMaps.pixelFontBlue
 
-  -- effectively we'll draw a quad for each character this much apart
   self.charDistanceScaled = (self.fontMap.charWidth + self.charSpacing) * self.xScale
 
   self:setFixedSize(self.text:len() * self.charDistanceScaled, self.fontMap.charHeight * self.yScale)
@@ -58,7 +57,6 @@ function PixelFontLabel:drawSelf()
     if char ~= " " then
       local characterX = ((i - 1) * self.charDistanceScaled)
 
-      -- Render it at the proper digit location
       GraphicsUtil.drawQuad(self.fontMap.atlas, self.fontMap.charToQuad[char], characterX, 0, 0, self.xScale, self.yScale)
     end
   end

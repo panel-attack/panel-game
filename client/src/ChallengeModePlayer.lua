@@ -25,7 +25,6 @@ MatchParticipant)
 ChallengeModePlayer.TYPE = "ChallengeModePlayer"
 
 local function characterForStageNumber(stageNumber)
-  -- Get all other characters than the player character
   local otherCharacters = {}
   for _, currentCharacter in ipairs(visibleCharacters) do
     if currentCharacter ~= config.character and characters[currentCharacter]:isBundle() == false then
@@ -33,7 +32,6 @@ local function characterForStageNumber(stageNumber)
     end
   end
 
-  -- If we couldn't find any characters, try sub characters as a last resort
   if #otherCharacters == 0 then
     for _, currentCharacter in ipairs(visibleCharacters) do
       if characters[currentCharacter]:isBundle() == true then

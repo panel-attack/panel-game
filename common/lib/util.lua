@@ -47,7 +47,6 @@ function pairsSortedByKeys(tab)
   -- these are already sorted
   local keys = tableUtils.getKeys(tab)
   local vals = {}
-  -- and then assign the values with the corresponding indexes
   for i = 1, #keys do
     vals[i] = tab[keys[i]]
   end
@@ -156,10 +155,8 @@ function frames_to_time_string(frame_count, include_centiseconds)
   local sec_60th_sep = "'"
   local ret = ""
 
-  --minutes with only one digit if only one digit is needed
   ret = ret .. math.floor(frame_count / 3600 % 3600)
 
-  --seconds
   ret = ret .. min_sec_sep .. string.format("%02d", math.floor(frame_count / 60 % 60))
   
   if include_centiseconds then

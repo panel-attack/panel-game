@@ -106,8 +106,6 @@ end
 function ClientMatch.createFromReplay(replay, players)
   local engine = Match.createFromReplay(replay)
 
-  -- we only need to reconstruct the players from the metadata
-  -- unless we already got them passed in
   players = players or {}
 
   for _, stackMetadata in ipairs(replay.metadata.stacks) do
@@ -138,11 +136,9 @@ function ClientMatch.createFromReplay(replay, players)
 
   clientMatch.players = players
 
-  -- and assign their stacks from the engine
   for i, player in ipairs(clientMatch.players) do
     local clientStack = player:createClientStack(clientMatch.engine.stacks[i])
     if replay.metadata.completed then
-      -- watching a finished replay
       clientStack:setMaxRunsPerFrame(1)
     elseif not clientMatch:hasLocalPlayer() and player.human then
       ---@cast clientStack PlayerStack
@@ -220,10 +216,7 @@ function ClientMatch:run()
   end
 
   for _, stack in ipairs(self.stacks) do
-    -- if stack.cpu then
-    --   stack.cpu:run(stack)
-    -- end
-    if stack.is_local and stack.send_controls and not stack:game_ended() --[[and not stack.cpu]] then
+    if stack.is_local and stack.send_controls and not stack:game_ended() then
       ---@cast stack PlayerStack
       stack:send_controls()
     end
@@ -254,7 +247,6 @@ function ClientMatch:handleMatchEnd()
   self.ended = true
   -- this prepares everything about the replay except the save location
   self:finalizeReplay()
-  -- execute callbacks
   self:emitSignal("matchEnded", self)
 end
 
@@ -539,10 +531,8 @@ function ClientMatch:drawMatchLabel(drawable, themePositionOffset, scale)
   local y = self:matchelementOriginY() + themePositionOffset[2]
 
   if themes[config.theme]:offsetsAreFixed() then
-    -- align in center
     x = x - math.floor(drawable:getWidth() * 0.5 * scale)
   else 
-    -- align left, no adjustment
   end
   GraphicsUtil.draw(drawable, x, y, 0, scale, scale)
 end
@@ -554,7 +544,6 @@ function ClientMatch:drawMatchTime(timeString, themePositionOffset, scale)
 end
 
 function ClientMatch:drawTimer()
-  -- Draw the timer for time attack
   local frames = 0
   local stack = self.stacks[1]
   if stack ~= nil and stack.engine.stopWatch ~= nil and tonumber(stack.engine.stopWatch) ~= nil then
@@ -586,7 +575,6 @@ function ClientMatch:drawMatchType()
 end
 
 function ClientMatch:drawCommunityMessage()
-  -- Draw the community message
   if not DebugSettings.showStackDebugInfo() then
     GraphicsUtil.printf(join_community_msg or "", 0, 668, consts.CANVAS_WIDTH, "center")
   end
@@ -622,7 +610,6 @@ function ClientMatch:render()
 
     if self:hasLocalPlayer() then
       if tableUtils.trueForAny(self.stacks, isRollbackActive) then
-        -- let the player know that rollback is active
         local iconSize = 60
         local icon_width, icon_height = themes[config.theme].images.IMG_bug:getDimensions()
         local x = 5
@@ -631,7 +618,6 @@ function ClientMatch:render()
       end
     else
       if tableUtils.trueForAny(self.stacks, function(stack) return stack.engine.framesBehind > MAX_LAG * 0.75 end) then
-        -- let the spectator know the game is about to die
         local iconSize = 60
         local icon_width, icon_height = themes[config.theme].images.IMG_bug:getDimensions()
         local x = (consts.CANVAS_WIDTH / 2) - (iconSize / 2)
@@ -645,13 +631,6 @@ function ClientMatch:render()
     local padding = 14
     local drawX = 500
     local drawY = -4
-
-    -- drawY = drawY + padding
-    -- GraphicsUtil.printf("Time Spent Running " .. self.timeSpentRunning * 1000, drawX, drawY)
-
-    -- drawY = drawY + padding
-    -- local totalTime = love.timer.getTime() - self.createTime
-    -- GraphicsUtil.printf("Total Time " .. totalTime * 1000, drawX, drawY)
 
     drawY = drawY + padding
     local totalTime = love.timer.getTime() - self.engine.createTime
@@ -678,7 +657,6 @@ function ClientMatch:render()
 
     self:renderAttacksAndEffects()
 
-    -- Draw VS HUD
     if self.stackInteraction == GameModes.StackInteractions.VERSUS or self.replay.metadata.gameModeName == "VS" then
       if tableUtils.trueForAll(self.players, MatchParticipant.isHuman) or self.ranked then
         self:drawMatchType()
@@ -703,8 +681,7 @@ end
 function ClientMatch:draw_pause(title, subtitle)
   if not self.renderDuringPause then
     local image = themes[config.theme].images.pause
-    local scale = consts.CANVAS_WIDTH / math.max(image:getWidth(), image:getHeight()) -- keep image ratio
-    -- adjust coordinates to be centered
+    local scale = consts.CANVAS_WIDTH / math.max(image:getWidth(), image:getHeight())
     local x = consts.CANVAS_WIDTH / 2
     local y = consts.CANVAS_HEIGHT / 2
     local xOffset = math.floor(image:getWidth() * 0.5)

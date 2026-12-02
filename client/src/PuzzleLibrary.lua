@@ -220,14 +220,12 @@ function PuzzleLibrary:currentTrainingPuzzleIndicesForPuzzleSet(puzzleSet, puzzl
   assert(puzzleSet)
   assert(puzzleSetIndices)
 
-  -- Collect all puzzles with their indices while preserving hierarchy and applying filtering
   local puzzleWithIndices = {}
   local function collectPuzzlesRecursively(set, currentIndices)
     if isExcludedFromTraining(set) then
       return
     end
     
-    -- Add puzzles from current set
     for i, puzzle in ipairs(set.puzzles) do
       local indices = {}
       for _, idx in ipairs(currentIndices) do
@@ -237,7 +235,6 @@ function PuzzleLibrary:currentTrainingPuzzleIndicesForPuzzleSet(puzzleSet, puzzl
       puzzleWithIndices[#puzzleWithIndices + 1] = {puzzle = puzzle, indices = indices}
     end
     
-    -- Recursively process child sets
     for i, childSet in ipairs(set.puzzleSets) do
       local childIndices = {}
       for _, idx in ipairs(currentIndices) do
@@ -251,7 +248,6 @@ function PuzzleLibrary:currentTrainingPuzzleIndicesForPuzzleSet(puzzleSet, puzzl
 
   collectPuzzlesRecursively(currentPuzzleSet, puzzleSetIndices)
   
-  -- Apply training date filtering and histogram calculation
   local timedResults = {}
   local trainingPuzzles = {}
   local currentTime = to_UTC(os.time())
@@ -271,7 +267,6 @@ function PuzzleLibrary:currentTrainingPuzzleIndicesForPuzzleSet(puzzleSet, puzzl
     end
   end
   
-  -- Log histogram
   logger.debug("Training Puzzles Histogram")
   local total = 0
   for k, v in pairsSortedByKeys(timedResults) do
@@ -280,7 +275,6 @@ function PuzzleLibrary:currentTrainingPuzzleIndicesForPuzzleSet(puzzleSet, puzzl
   end
   logger.debug(total .. " total puzzles")
   
-  -- Sort by training date, then by UUID (same logic as original method)
   local sortFunction = function(a, b)
     if a.puzzle.trainingDate == b.puzzle.trainingDate then
       return a.puzzle.UUID < b.puzzle.UUID
@@ -290,7 +284,6 @@ function PuzzleLibrary:currentTrainingPuzzleIndicesForPuzzleSet(puzzleSet, puzzl
   
   table.sort(trainingPuzzles, sortFunction)
   
-  -- Return just the indices arrays
   local result = {}
   for _, puzzleData in ipairs(trainingPuzzles) do
     result[#result + 1] = puzzleData.indices

@@ -100,7 +100,6 @@ end
 function NavigationStack:popToName(name, transition, callback)
   local targetScene
   local targetIndex
-  -- if we're already at the desired scene, we also just stay
   for i = #self.scenes, 1, -1 do
     if self.scenes[i].name == name then
       targetIndex = i

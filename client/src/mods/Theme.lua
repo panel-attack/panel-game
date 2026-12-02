@@ -56,11 +56,11 @@ Theme =
     self.name = foldername
     self.id = foldername
     self.version = Theme.THEME_VERSIONS.original
-    self.images = {} -- theme images
+    self.images = {}
     self.fontMaps = {}
-    self.sounds = {} -- theme sfx
-    self.musics = {} -- theme music
-    self.font = {} -- font
+    self.sounds = {}
+    self.musics = {}
+    self.font = {}
     self.font.size = 12
 
     self.main_menu_screen_pos = {0, 0} -- the top center position of most menus
@@ -163,49 +163,49 @@ function Theme:loadVersion1DefaultValues()
   -- Version 1 values
   -- All of the default values below are legacy "version 1" values, the modern values are are loaded from the default theme config file
   -- Old themes inherit these values if they do not specify a version.
-  self.matchtypeLabel_Pos = {-40, -30} -- the position of the "match type" label
-  self.matchtypeLabel_Scale = 3 -- the scale size of the "match type" lavel
-  self.timeLabel_Pos = {-4, 2} -- the position of the timer label
-  self.timeLabel_Scale = 2 -- the scale size of the timer label
+  self.matchtypeLabel_Pos = {-40, -30}
+  self.matchtypeLabel_Scale = 3
+  self.timeLabel_Pos = {-4, 2}
+  self.timeLabel_Scale = 2
   self.time_Pos = {26, 26} -- the position of the timer
   self.time_Scale = 2 -- the scale size of the timer
-  self.name_Pos = {20, -30} -- the position of the name
-  self.name_Font_Size = 12 -- the font size of the name
-  self.moveLabel_Pos = {468, 170} -- the position of the move label
-  self.moveLabel_Scale = 2 -- the scale size of the move label
+  self.name_Pos = {20, -30}
+  self.name_Font_Size = 12
+  self.moveLabel_Pos = {468, 170}
+  self.moveLabel_Scale = 2
   self.move_Pos = {40, 34} -- the position of the move
   self.move_Scale = 1 -- the scale size of the move
-  self.scoreLabel_Pos = {104, 25} -- the position of the score label
-  self.scoreLabel_Scale = 2 -- the scale size of the score label
+  self.scoreLabel_Pos = {104, 25}
+  self.scoreLabel_Scale = 2
   self.score_Pos = {116, 32} -- the position of the score
   self.score_Scale = 1.5 -- the scale size of the score
-  self.speedLabel_Pos = {106, 42} -- the position of the speed label
-  self.speedLabel_Scale = 2 -- the scale size of the speed label
+  self.speedLabel_Pos = {106, 42}
+  self.speedLabel_Scale = 2
   self.speed_Pos = {116, 48} -- the position of the speed
   self.speed_Scale = 1.35 -- the scale size of the speed
-  self.levelLabel_Pos = {104, 58} -- the position of the level label
-  self.levelLabel_Scale = 2 -- the scale size of the level label
+  self.levelLabel_Pos = {104, 58}
+  self.levelLabel_Scale = 2
   self.level_Pos = {112, 66} -- the position of the level
   self.level_Scale = 1 -- the scale size of the level
-  self.winLabel_Pos = {10, 190} -- the position of the win label
-  self.winLabel_Scale = 2 -- the scale size of the win label
-  self.win_Pos = {40, 220} -- the position of the win counter
-  self.win_Scale = 2 -- the scale size of the win counter
-  self.ratingLabel_Pos = {5, 140} -- the position of the rating label
-  self.ratingLabel_Scale = 2 -- the scale size of the rating label
-  self.rating_Pos = {38, 160} -- the position of the rating value
-  self.rating_Scale = 1 -- the scale size of the rating value
-  self.spectators_Pos = {547, 460} -- the position of the spectator list
-  self.healthbar_frame_Pos = {-17, -4} -- the position of the healthbar frame
-  self.healthbar_frame_Scale = 3 -- the scale size of the healthbar frame
+  self.winLabel_Pos = {10, 190}
+  self.winLabel_Scale = 2
+  self.win_Pos = {40, 220}
+  self.win_Scale = 2
+  self.ratingLabel_Pos = {5, 140}
+  self.ratingLabel_Scale = 2
+  self.rating_Pos = {38, 160}
+  self.rating_Scale = 1
+  self.spectators_Pos = {547, 460}
+  self.healthbar_frame_Pos = {-17, -4}
+  self.healthbar_frame_Scale = 3
   self.healthbar_Pos = {-13, 148} -- the position of the healthbar
   self.healthbar_Scale = 1 -- the scale size of the healthbar
-  self.healthbar_Rotate = 0 -- the rotation of the healthbar
-  self.multibar_Pos = {-13, 96} -- the position of the multibar
-  self.multibar_Scale = 1 -- the scale size of the multibar
-  self.multibar_is_absolute = false -- if the multibar should render in absolute scale
-  self.bg_title_is_tiled = false -- if the image should tile (default is stretch)
-  self.bg_title_speed_x = 0 -- speed the various backgrounds move at
+  self.healthbar_Rotate = 0
+  self.multibar_Pos = {-13, 96}
+  self.multibar_Scale = 1
+  self.multibar_is_absolute = false
+  self.bg_title_is_tiled = false
+  self.bg_title_speed_x = 0
   self.bg_title_speed_y = 0
   self.bg_main_is_tiled = false -- if the image should tile (default is stretch)
   self.bg_main_speed_x = 0
@@ -221,28 +221,28 @@ end
 function Theme:loadVersion2DefaultValues()
   -- Version 2 values
   -- All of the default values below are legacy "version 2" values, the modern values are are loaded from the default theme config file
-  self.timeLabel_Pos = {-4, 2} -- the position of the timer label
+  self.timeLabel_Pos = {-4, 2}
   self.time_Pos = {26, 26} -- the position of the timer
-  self.name_Pos = {20, -30} -- the position of the name
-  self.name_Font_Size = 12 -- the font size of the name
-  self.scoreLabel_Pos = {104, 25} -- the position of the score label
+  self.name_Pos = {20, -30}
+  self.name_Font_Size = 12
+  self.scoreLabel_Pos = {104, 25}
   self.score_Pos = {116, 34} -- the position of the score
-  self.speedLabel_Pos = {104, 42} -- the position of the speed label
+  self.speedLabel_Pos = {104, 42}
   self.speed_Pos = {116, 50} -- the position of the speed
-  self.levelLabel_Scale = 1 -- the scale size of the level label
-  self.levelLabel_Pos = {105, 58} -- the position of the level label
+  self.levelLabel_Scale = 1
+  self.levelLabel_Pos = {105, 58}
   self.level_Pos = {112, 66} -- the position of the level
   self.level_Scale = 1 -- the scale size of the level
-  self.ratingLabel_Pos = {0, 140} -- the position of the rating label
-  self.rating_Pos = {38, 162} -- the position of the rating value
-  self.spectators_Pos = {547, 460} -- the position of the spectator list
-  self.winLabel_Pos = {10, 190} -- the position of the win label
-  self.win_Pos = {40, 212} -- the position of the win counter
-  self.moveLabel_Scale = 1 -- the scale size of the move label
-  self.moveLabel_Pos = {468, 170} -- the position of the move label
+  self.ratingLabel_Pos = {0, 140}
+  self.rating_Pos = {38, 162}
+  self.spectators_Pos = {547, 460}
+  self.winLabel_Pos = {10, 190}
+  self.win_Pos = {40, 212}
+  self.moveLabel_Scale = 1
+  self.moveLabel_Pos = {468, 170}
   self.move_Scale = 1 -- the scale size of the move
   self.move_Pos = {40, 34} -- the position of the move
-  self.healthbar_frame_Pos = {-17, -4} -- the position of the healthbar frame
+  self.healthbar_frame_Pos = {-17, -4}
 end
 
 function Theme:loadVersion3DefaultValues()
@@ -398,13 +398,11 @@ end
 local function loadInputPromptIcons(theme)
   local icons = {}
 
-  -- Load basic device types
   icons.controller = theme:load_theme_img("input/controller")
   icons.keyboard = theme:load_theme_img("input/keyboard")
   icons.touch = theme:load_theme_img("input/touch")
   icons.mouse = theme:load_theme_img("input/mouse")
 
-  -- Load specific controller variants
   icons.controller_variants = {}
   icons.controller_variants.generic = theme:load_theme_img("input/controller_generic")
   icons.controller_variants.playstation1 = theme:load_theme_img("input/controller_playstation1")
@@ -417,11 +415,9 @@ local function loadInputPromptIcons(theme)
   icons.controller_variants.xboxseries = theme:load_theme_img("input/controller_xboxseries")
   icons.controller_variants.switch_pro = theme:load_theme_img("input/controller_switch_pro")
 
-  -- Load add controller icon
   icons.controller_add = theme:load_theme_img("input/controller_add")
   icons.controller_error = theme:load_theme_img("input/error")
 
-  -- Load device number overlays
   icons.device_numbers = {}
   for i = 0, 9 do
     icons.device_numbers[i] = theme:load_theme_img("input/device_number_" .. i)
@@ -442,7 +438,7 @@ function Theme:loadSelectionGraphics()
   self.images.IMG_levels_unfocus = {}
   self.images.IMG_levels[1] = self:load_theme_img("level/level1")
   self.images.IMG_levels_unfocus[1] = nil -- meaningless by design
-  for i = 2, levelPresets.modernPresetCount do --which should equal the number of levels in the game
+  for i = 2, levelPresets.modernPresetCount do
     self.images.IMG_levels[i] = self:load_theme_img("level/level" .. i .. "")
     self.images.IMG_levels_unfocus[i] = self:load_theme_img("level/level" .. i .. "unfocus")
   end
@@ -501,7 +497,6 @@ function Theme:loadIngameGraphics()
 
   self.images.pause = self:load_theme_img("pause")
 
-  --play field frames, plus the wall at the bottom.
   self.images.frames = {}
   self.images.walls = {}
   for i = 1, MAX_SUPPORTED_PLAYERS do
@@ -665,21 +660,18 @@ end
 -- releases all quads loaded on the same back into the quad pool
 -- currently not in use but could routinely be done for theme switching in the future
 function Theme:deinitializeGraphics()
-  -- deinit cursor quads for recycling
   for i = 1, #self.images.cursor do
     for j = 1, #self.images.cursor[i].touchQuads do
       GraphicsUtil:releaseQuad(self.images.cursor[i].touchQuads[j])
     end
   end
 
-  -- deinit level atlas for recycling
   for i = 1, #self.images.levelNumberAtlas do
     for j = 1, #self.images.levelNumberAtlas[i].quads do
       GraphicsUtil:releaseQuad(self.images.levelNumberAtlas[i].quads[j])
     end
   end
 
-  -- deinit pixel font quads for recycling
   for index, fontMap in pairs(self.fontMaps) do
     if index == "numbers" then
       -- numbers have 1 more level of nesting so make a union of that and set it to fontMap
@@ -811,7 +803,6 @@ function Theme:saveVerboseConfig()
   local jsonData = fileUtils.readJsonFile(jsonPath)
   assert(jsonData)
 
-  -- Save off any configurable data that may have changed / upgraded
   local configurableKeys = self:configurableKeys()
   for key, _ in pairs(configurableKeys) do
     jsonData[key] = self[key]
@@ -824,7 +815,6 @@ end
 function Theme.json_init(self)
   self:loadDefaultConfig()
 
-  -- Then override with custom theme
   local customData = fileUtils.readJsonFile(self.path .. "/config.json")
   assert(customData)
   local version = self:versionForJSONVersion(customData.version)
@@ -1284,7 +1274,6 @@ function Theme:getSpecificInputIcon(deviceType, controllerImageVariant)
     end
   end
 
-  -- Fallback to basic device type
   return self.images.inputPrompts[deviceType]
 end
 

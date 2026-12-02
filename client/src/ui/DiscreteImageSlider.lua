@@ -35,16 +35,13 @@ local DiscreteImageSlider = class(
     -- fits the images instead of the size the slider takes
     self:setLayoutRule("sizing", nil)
 
-    -- Create StackPanel for layout (as a child)
     self.stackPanel = StackPanel({alignment = "left"})
 
-    -- Build index map, populate StackPanel, and calculate dimensions
     self:rebuildLayout()
 
     -- Add StackPanel as a child so it draws automatically
     self:addChild(self.stackPanel)
 
-    -- Set initial value
     local initialValue = options.selectedValue
     if initialValue then
       self.value = self:getIndexForId(initialValue) or 1
@@ -52,7 +49,6 @@ local DiscreteImageSlider = class(
       self.value = 1
     end
 
-    -- Update image selection for initial state
     self:updateImageSelection()
 
     -- Set tickAmount for parent Slider compatibility
@@ -94,10 +90,8 @@ end
 function DiscreteImageSlider:setValue(newValue, committed)
   local oldValue = self.value
 
-  -- Call parent to handle value change and callbacks
   Slider.setValue(self, newValue, committed)
 
-  -- Update images if value actually changed
   if oldValue ~= self.value then
     self:updateImageSelection()
   end
@@ -116,21 +110,17 @@ function DiscreteImageSlider:updateImageSelection()
 end
 
 function DiscreteImageSlider:rebuildLayout()
-  -- Clear existing layout
   while #self.stackPanel.children > 0 do
     self.stackPanel:remove(self.stackPanel.children[1])
   end
 
-  -- Rebuild index map
   self.valueIdToIndex = {}
   for i, value in ipairs(self.values) do
     self.valueIdToIndex[value.id] = i
   end
 
-  -- Store references to ImageContainers for updating selection state
   self.imageContainers = {}
 
-  -- Populate StackPanel with ImageContainers for each value
   for i, value in ipairs(self.values) do
     local scale = value.scale or 1
     local image = value.image
@@ -140,14 +130,12 @@ function DiscreteImageSlider:rebuildLayout()
       scale = scale,
     })
 
-    -- Store reference for tracking selection and value
     imageContainer.discreteIndex = i
     imageContainer.discreteValue = value
     self.imageContainers[i] = imageContainer
 
     self.stackPanel:addElement(imageContainer)
 
-    -- Add spacing after each item except the last
     if i < #self.values and self.itemSpacing > 0 then
       local spacer = UIElement({layoutRules = {sizing = {horizontal = Layout.fixed(self.itemSpacing)}}})
       self.stackPanel:addElement(spacer)
@@ -164,7 +152,6 @@ function DiscreteImageSlider:setValues(newValues)
   local oldValue = self.value
   self:rebuildLayout()
 
-  -- Try to maintain selection if possible
   local newValue
   if oldValue > #self.values then
     newValue = math.max(1, #self.values)
@@ -185,7 +172,6 @@ function DiscreteImageSlider:getValueForPos(x)
   local screenX, screenY = self:getScreenPos()
   local relativeX = x - screenX
 
-  -- Find which item was clicked based on StackPanel children positions
   local bestIndex = 1
   local bestDistance = math.huge
 
@@ -209,7 +195,6 @@ function DiscreteImageSlider:getCurrentXForValue()
     return 0
   end
 
-  -- Find the UI element for this value index
   for _, child in ipairs(self.stackPanel.children) do
     if child.discreteIndex == self.value then
       return self.stackPanel.layoutRect.x + child.layoutRect.x + child.layoutRect.width / 2
@@ -241,25 +226,21 @@ function DiscreteImageSlider:getSelectedItemRect()
 end
 
 function DiscreteImageSlider:drawSelf()
-  -- Draw simple static border around the currently selected item
   if self.value < 1 or self.value > #self.values then
     return
   end
 
-  -- Find the selected image container
   local selectedContainer = self.imageContainers[self.value]
   if not selectedContainer then
     return
   end
 
-  -- Draw static border
   local borderColor = GAME.theme.colors.menuDefaultBorderColor
 
   GraphicsUtil.setColor(borderColor[1], borderColor[2], borderColor[3], 0.8)
   local panelRect, rect = self.stackPanel.layoutRect, selectedContainer.layoutRect
   GraphicsUtil.drawRectangle("line", panelRect.x + rect.x, panelRect.y + rect.y, rect.width, rect.height)
 
-  -- Reset color
   GraphicsUtil.setColor(1, 1, 1, 1)
 end
 

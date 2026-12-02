@@ -41,7 +41,6 @@ function ModLoader.update()
   if not ModLoader.loading_mod and ModLoader.loading_queue:len() > 0 then
     local mod = ModLoader.loading_queue:pop()
     logger.debug("Preparing to load mod " .. mod.id)
-    -- if the load was cancelled, just abort here
     if ModLoader.cancellationList[mod] then
       logger.debug("Mod " .. mod.id .. " was in the cancellation list and has been cancelled")
       ModLoader.cancellationList[mod] = nil
@@ -95,7 +94,6 @@ function ModLoader.cancelLoad(mod)
       ModLoader.cancellationList[mod] = true
     else
       logger.debug("Mod is not in the process of being loaded")
-      -- the mod is currently not even queued to be loaded so there should be no cancel
     end
   else
     logger.debug("ModLoader is either not busy or mod " .. mod.id .. " is already on the cancellationList")
@@ -142,17 +140,15 @@ function ModLoader.fillModIdList(modType, modsById)
   local modIds = {}
 
   for modId, mod in pairs(modsById) do
-    -- bundle mod, needs to be filtered out if invalid
     if mod:isBundle() then
       if ModLoader.validateBundle(modsById, mod) then
         modIds[#modIds + 1] = modId
         logger.debug(mod.id .. " (bundle) has been added to the " .. modType.TYPE .. " list!")
       else
-        invalid[#invalid + 1] = modId -- mod is invalid
+        invalid[#invalid + 1] = modId
         logger.warn(mod.id .. " (bundle) is being ignored since it's invalid!")
       end
     else
-      -- non-bundle mod
       modIds[#modIds + 1] = modId
       logger.debug(mod.id .. " has been added to the " .. modType.TYPE .. " list!")
     end
@@ -185,7 +181,6 @@ function ModLoader.loadAllMods(modType)
 
   -- load bundled assets first so they are not ignored in favor of user mods
   ModLoader.addModTypeFromDirectoryRecursively("client/assets/default_data/" .. modType.SAVE_DIR, modType, all)
-  -- load user mods
   ModLoader.addModTypeFromDirectoryRecursively(modType.SAVE_DIR, modType, all)
 
   return all

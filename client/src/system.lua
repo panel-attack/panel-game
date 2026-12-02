@@ -88,7 +88,7 @@ function system.meetsLoveVersionRequirement(reqMajor, reqMinor)
     return true
   elseif reqMajor > major then
     return false
-  else--if reqMajor == major
+  else
     return minor >= reqMinor
   end
 end

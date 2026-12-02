@@ -206,7 +206,6 @@ function SoundTest:load()
   
   self.backgroundImg = themes[config.theme].images.bg_main
 
-  -- stop main music
   SoundController:stopMusic()
 
   GraphicsUtil.print(loc("op_music_load"), unpack(themes[config.theme].main_menu_screen_pos))

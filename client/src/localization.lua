@@ -106,7 +106,6 @@ function Localization.init(self)
   local tokens, leftover
   local i = 1
   local key = nil
-  -- Process all the localization strings
   if fileUtils.exists(FILENAME) then
     for line in love.filesystem.lines(FILENAME) do
       if num_line == 1 then
@@ -157,12 +156,6 @@ function Localization.init(self)
     end
   end
 
-  --[[    for k, v in pairs(self.data) do
-      print("LANG "..k)
-      for a, b in pairs(v) do
-        print(a..": "..b)
-      end
-    end--]]
 end
 
 -- Gets the localized string for a loc key

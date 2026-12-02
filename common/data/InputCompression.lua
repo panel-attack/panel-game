@@ -46,7 +46,6 @@ function InputCompression.compressInputString(inputs)
   local compressedTable = {}
   local function addToTable(codePoint, repeatCount)
     local currentInput = utf8.char(codePoint)
-    -- write the input
     if tonumber(currentInput) == nil then
       compressedTable[#compressedTable+1] = currentInput .. repeatCount
     else
@@ -124,7 +123,6 @@ function InputCompression.decompressInputString2(inputs)
       if codePointIsDigit(codePoint) then
         count = count * 10 + tonumber(utf8.char(codePoint))
       else
-        -- otherwise apply the repeats of the previous character
         inputChunks[#inputChunks+1] = string.rep(inputChunks[#inputChunks], count - 1)
 
         -- 40 is ( and indicates the start of an uncompressed segment of the same character
@@ -140,7 +138,6 @@ function InputCompression.decompressInputString2(inputs)
       if codePoint == 41 then
         readingState = readingStates.uninitialized
       else
-        -- in uncompressed segments we take any non ) character at face value
         inputChunks[#inputChunks+1] = utf8.char(codePoint)
       end
     end

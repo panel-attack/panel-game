@@ -147,7 +147,6 @@ end
 
 function Stack:checkMatches()
   prof.push("Stack:checkMatches")
-  --local reference = self:getMatchingPanels2()
   local matchingPanels = self:getMatchingPanels()
   local comboSize = #matchingPanels
 
@@ -161,13 +160,11 @@ function Stack:checkMatches()
     if comboSize > 3 then
       self.tally:addCombo(comboSize)
     end
-    -- interrupt any ongoing manual raise
     self.manual_raise = false
     self.rise_lock = true
 
     local attackGfxOrigin = self:applyMatchToPanels(matchingPanels, isChainLink, comboSize)
     local garbagePanels = self:getConnectedGarbagePanels2(matchingPanels)
-    --local reference = self:getConnectedGarbagePanels(matchingPanels)
     local garbagePanelCountOnScreen = 0
     if garbagePanels then
       logger.debug("Matched " .. comboSize .. " panels, clearing " .. #garbagePanels .. " panels of garbage")
@@ -210,7 +207,6 @@ local candidatePanels2 = table.new(144, 0)
 function Stack:getMatchingPanels2()
   local matchingPanels = {}
   local panels = self.panels
-  --local matches = {}
   table.clear(candidatePanels2)
 
   for row = 1, self.height do
@@ -243,7 +239,6 @@ function Stack:getMatchingPanels2()
 
   local p
   for _, candidatePanel in ipairs(candidatePanels2) do
-    -- check vertical match
     local color = candidatePanel.color
     local cRow = candidatePanel.row
     local cCol = candidatePanel.column
@@ -271,10 +266,8 @@ function Stack:getMatchingPanels2()
       end
 
       if up + down >= 2 then
-        --local match = {}
         for row = cRow - down, cRow + up do
           local panel = panels[row][cCol]
-          --match[#match+1] = panel
           if not panel.matching then
             panel.matching = 1
             matchingPanels[#matchingPanels+1] = panel
@@ -282,7 +275,6 @@ function Stack:getMatchingPanels2()
             panel.matching = 3
           end
         end
-        --matches[#matches + 1] = match
       end
     end
 
@@ -310,10 +302,8 @@ function Stack:getMatchingPanels2()
       end
 
       if left + right >= 2 then
-        --local match = {}
         for col = cCol - left, cCol + right do
           local panel = panels[cRow][col]
-          --match[#match+1] = panel
           if not panel.matching then
             panel.matching = 2
             matchingPanels[#matchingPanels+1] = panel
@@ -321,7 +311,6 @@ function Stack:getMatchingPanels2()
             panel.matching = 3
           end
         end
-        --matches[#matches + 1] = match
       end
     end
 
@@ -341,7 +330,7 @@ function Stack:getMatchingPanels2()
     end
   end
 
-  return matchingPanels--, matches
+  return matchingPanels
 end
 
 local candidatePanels = table.new(144, 0)
@@ -365,8 +354,6 @@ function Stack:getMatchingPanels()
 
   local panel
   for _, candidatePanel in ipairs(candidatePanels) do
-    -- check in all 4 directions until we found a panel of a different color
-    -- below
     for row = candidatePanel.row - 1, 1, -1 do
       panel = panels[row][candidatePanel.column]
       if panel.color == candidatePanel.color  and canMatch(panel) then
@@ -375,7 +362,6 @@ function Stack:getMatchingPanels()
         break
       end
     end
-    -- above
     for row = candidatePanel.row + 1, self.height do
       panel = panels[row][candidatePanel.column]
       if panel.color == candidatePanel.color  and canMatch(panel) then
@@ -384,7 +370,6 @@ function Stack:getMatchingPanels()
         break
       end
     end
-    -- to the left
     for column = candidatePanel.column - 1, 1, -1 do
       panel = panels[candidatePanel.row][column]
       if panel.color == candidatePanel.color  and canMatch(panel) then
@@ -393,7 +378,6 @@ function Stack:getMatchingPanels()
         break
       end
     end
-    -- to the right
     for column = candidatePanel.column + 1, self.width do
       panel = panels[candidatePanel.row][column]
       if panel.color == candidatePanel.color and canMatch(panel) then
@@ -409,7 +393,6 @@ function Stack:getMatchingPanels()
     end
 
     if #verticallyConnected >= 2 then
-      -- vertical match
       for j = 1, #verticallyConnected do
         if not verticallyConnected[j].matching then
           verticallyConnected[j].matching = true
@@ -418,7 +401,6 @@ function Stack:getMatchingPanels()
       end
     end
     if #horizontallyConnected >= 2 then
-      -- horizontal match
       for j = 1, #horizontallyConnected do
         if not horizontallyConnected[j].matching then
           horizontallyConnected[j].matching = true
@@ -427,7 +409,6 @@ function Stack:getMatchingPanels()
       end
     end
 
-    -- Clear out the tables for the next iteration
     table.clear(verticallyConnected)
     table.clear(horizontallyConnected)
   end
@@ -505,7 +486,6 @@ end
 ---@param matchingPanels Panel[] non-garbage panels that are matching this frame
 ---@return Panel[]? matchingGarbagePanels garbage panels that got matched by the matchingPanels; nil if none were matched
 function Stack:getConnectedGarbagePanels2(matchingPanels)
-  -- array of all garbageIds on the stack
   local garbageIds = {}
   -- records an enum state per garbageId
   local idGarbage = {}
@@ -558,7 +538,6 @@ function Stack:getConnectedGarbagePanels2(matchingPanels)
       for j, matchingPanel in ipairs(matchingPanels) do
         if matchingPanel.row == garbage.bottom - 1 or matchingPanel.row == garbage.top + 1 then
           if matchingPanel.column >= garbage.left and matchingPanel.column <= garbage.right then
-            -- it's a match!!
             matchedIds[#matchedIds+1] = garbageId
             matchedById[garbageId] = true
           end
@@ -572,9 +551,7 @@ function Stack:getConnectedGarbagePanels2(matchingPanels)
       end
     end
 
-    -- early exit in case no garbage was hit
     if #matchedIds > 0 then
-      -- defines singular panels
       local garbagePanels = {}
       local garbageMatching = {}
 
@@ -613,7 +590,6 @@ function Stack:getConnectedGarbagePanels2(matchingPanels)
         i = i + 1
       end
 
-      -- and then just iterate according to the bounding boxes of each piece of garbage
       for k, garbageId in ipairs(garbageIds) do
         if matchedById[garbageId] then
           local piece = garbagePieces[k]
@@ -625,7 +601,6 @@ function Stack:getConnectedGarbagePanels2(matchingPanels)
         end
       end
 
-      -- finally update the highest garbageId matched so far for the stack
       table.sort(matchedIds)
       if matchedIds[#matchedIds] > self.highestGarbageIdMatched then
         self.highestGarbageIdMatched = matchedIds[#matchedIds]
@@ -665,23 +640,18 @@ function Stack:getConnectedGarbagePanels(matchingPanels)
 
   for i = 1, #matchingPanels do
     local panel = matchingPanels[i]
-    -- Put all panels adjacent to the matching panel into the queue
-    -- below
     if panel.row > 1 then
       local panelToCheck = self.panels[panel.row - 1][panel.column]
       pushIfNotMatchingAlready(panel, panelToCheck, true)
     end
-    -- above
     if panel.row < #self.panels then
       local panelToCheck = self.panels[panel.row + 1][panel.column]
       pushIfNotMatchingAlready(panel, panelToCheck, true)
     end
-    -- to the left
     if panel.column > 1 then
       local panelToCheck = self.panels[panel.row][panel.column - 1]
       pushIfNotMatchingAlready(panel, panelToCheck, true)
     end
-    -- to the right
     if panel.column < self.width then
       local panelToCheck = self.panels[panel.row][panel.column + 1]
       pushIfNotMatchingAlready(panel, panelToCheck, true)
@@ -714,8 +684,6 @@ function Stack:getConnectedGarbagePanels(matchingPanels)
       --   where you could possibly push more than 1 piece of narrow high garbage offscreen
       and ((panel.row - panel.y_offset) <= self.height or panel.garbageId <= self.highestGarbageIdMatched) then
         if (panel.metal and panel.matchesMetal) or (not panel.metal and panel.matchesGarbage) then
-          -- if a panel is adjacent to a matching non-garbage panel or a matching garbage panel of the same type, 
-          -- it should match too
           panel.matching = true
           garbagePanels[#garbagePanels + 1] = panel
 
@@ -747,7 +715,6 @@ function Stack:getConnectedGarbagePanels(matchingPanels)
     -- are either matching already or non-garbage panels or garbage panels of the other type
   end
 
-  -- update the highest garbageId matched so far for the stack
   for i, garbagePanel in ipairs(garbagePanels) do
     if garbagePanel.garbageId > self.highestGarbageIdMatched then
       self.highestGarbageIdMatched = garbagePanel.garbageId
@@ -926,11 +893,9 @@ function Stack:clearChainingFlags()
       -- if a chaining panel wasn't matched but was eligible, we have to remove its chain flag
       if not panel.matching and panel.chaining and not panel.matchAnyway and (canMatch(panel) or panel.color == 9) then
         if row > 1 then
-          -- no swapping panel below so this panel loses its chain flag
           if self.panels[row - 1][column].state ~= "swapping" then
             panel.chaining = nil
           end
-          -- a panel landed on the bottom row, so it surely loses its chain flag.
         else
           panel.chaining = nil
         end

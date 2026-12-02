@@ -124,7 +124,6 @@ function BootScene:checkIfMigrationIsPossible()
       path = path .. love.filesystem.getIdentity()
 
       if not love.filesystem.mountFullPath(path, "oldInstall") then
-        -- if we couldn't mount that directory, that means there is no old install
         logger.debug("No old install found")
       else
         logger.debug("Successfully mounted old install under " .. path)

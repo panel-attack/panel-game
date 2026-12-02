@@ -63,14 +63,12 @@ function PuzzleHierarchyDisplay:buildParts()
   local currentSet = self.puzzleSet
   local depth = 0
 
-  -- Add root set name
   parts[#parts + 1] = {
     text = currentSet.localizedSetName or currentSet.setName,
     type = "root",
     depth = depth
   }
 
-  -- Navigate through hierarchy and collect set names
   if self.puzzleSetIndices then
     for i = 1, #self.puzzleSetIndices do
       local index = self.puzzleSetIndices[i]
@@ -88,7 +86,6 @@ function PuzzleHierarchyDisplay:buildParts()
     end
   end
 
-  -- Add current puzzle index only if specified
   if self.puzzleIndex then
     depth = depth + 1
     parts[#parts + 1] = {
@@ -114,7 +111,6 @@ function PuzzleHierarchyDisplay:calculateContentWidth()
   for i, part in ipairs(self.cachedParts) do
     totalWidth = totalWidth + font:getWidth(part.text)
 
-    -- Add separator width if not the last element
     if i < #self.cachedParts then
       totalWidth = totalWidth + SEPARATOR_WIDTH + 12 -- 6px padding on each side
     end
@@ -160,7 +156,6 @@ function PuzzleHierarchyDisplay:drawHierarchyWithStyling()
     return
   end
 
-  -- Draw background with auto-sized dimensions
   GraphicsUtil.setColor(COLORS.background)
   local width, height = self.layoutRect.width, self.layoutRect.height
   love.graphics.rectangle("fill", 0, 0, width, height)
@@ -168,13 +163,11 @@ function PuzzleHierarchyDisplay:drawHierarchyWithStyling()
   GraphicsUtil.setColor(COLORS.border)
   love.graphics.rectangle("line", 0, 0, width, height)
 
-  -- Center content within the component
   local contentWidth = self:calculateContentWidth()
   local startX = (width - contentWidth) / 2
   local drawY = BACKGROUND_PADDING
   local xOffset = 0
 
-  -- Draw each part with progressive gold colors
   for i, part in ipairs(self.cachedParts) do
     local goldColor = getGoldColorForDepth(part.depth)
     GraphicsUtil.setColor(goldColor)
@@ -184,7 +177,6 @@ function PuzzleHierarchyDisplay:drawHierarchyWithStyling()
     local currentFont = love.graphics.getFont() ---@diagnostic disable-line: assign-type-mismatch
     xOffset = xOffset + currentFont:getWidth(part.text)
 
-    -- Draw separator with spacing
     if i < #self.cachedParts then
       xOffset = xOffset + 6 -- Space before separator
       self:drawSteampunkSeparator(startX + xOffset, drawY - 2)

@@ -49,12 +49,10 @@ function Leaderboard:updateData(leaderboardData)
     end
   end
   if not self.data then
-    -- first update, set indexes to show our rank if we are on the leaderboard!
     self.firstVisibleIndex = math.max((self.myRank or 1) - 8, 1)
     self.lastVisibleIndex = math.min(self.firstVisibleIndex + self.visibleEntries, #leaderboardData)
   end
   self.data = leaderboardData
-  -- the leaderboard fits its label
   self:refreshView()
 end
 

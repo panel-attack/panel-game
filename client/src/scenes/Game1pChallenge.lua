@@ -29,10 +29,8 @@ end
 function Game1pChallenge:startNextScene()
   -- match:deinit is the responsibility of the one switching out of the game scene
   if GAME.battleRoom.run.complete then
-    -- We passed the last level, go to the recap.
     GAME.navigationStack:replace(ChallengeModeRecapScene({challengeMode = GAME.battleRoom}), nil, function() self.match:deinit() end)
   else
-    -- Level is done, go back to ready screen.
     GAME.navigationStack:pop(nil, function() self.match:deinit() end)
   end
 end
@@ -53,7 +51,6 @@ function Game1pChallenge:drawHUD()
     local width = 200
     local height = consts.CANVAS_HEIGHT - drawY
 
-    -- Background
     GraphicsUtil.drawRectangle("fill", drawX - width / 2, drawY, width, height, 0, 0, 0, 0.5)
 
     drawY = 110

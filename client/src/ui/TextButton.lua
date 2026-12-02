@@ -19,7 +19,6 @@ local TextButton = class(function(self, options)
                                    bottom = self.HEIGHT_PADDING})
   end
   self:setLayoutRule("childAlignment", Layout.CENTER)
-  -- stretch to fit text, at least as large as a fixed size the caller gave
   local sizing = self.layoutRules.sizing or {}
   self:setLayoutRule("sizing", {horizontal = self.fitAtLeast(sizing.horizontal), vertical = self.fitAtLeast(sizing.vertical)})
   self:addChild(self.label)

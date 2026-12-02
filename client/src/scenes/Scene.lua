@@ -146,7 +146,6 @@ function Scene:refreshLocalization()
 end
 
 function Scene:drawCommunityMessage()
-  -- Draw the community message
   if not DebugSettings.showStackDebugInfo() then
     GraphicsUtil.printf(join_community_msg or "", 0, (668 / 720) * GAME.globalCanvas:getHeight(), GAME.globalCanvas:getWidth(), "center")
   end

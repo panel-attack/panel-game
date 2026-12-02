@@ -225,7 +225,6 @@ function love.update(dt)
       success, err = pcall(require, tests[updateCount])
     end
     if not success then
-      -- Check if the error is due to missing file
       if err and string.find(err, "module.*not found") then
         logger.error("Test file does not exist: " .. tests[updateCount] .. " - " .. tostring(err))
         logger.error("Make sure the test file exists at the correct path and is properly named")
@@ -251,7 +250,6 @@ end
 
 function love.quit()
   logger.info("Tests completed in " .. love.timer.getTime() - t .. "s seconds")
-  --require("jit.p").stop()
   love.filesystem.write("test.log", tostring(logger.messageBuffer))
   
   if testsFailed then

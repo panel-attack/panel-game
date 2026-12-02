@@ -246,7 +246,6 @@ end
 function tableUtils.reassignIntegerKeysAfterJsonification(tab)
   local index, _ = next(tab)
   if index == nil then
-    -- table is empty
     return tab
   elseif type(index) == "number" then
     -- the table already uses number keys so the json used a sparse array instead of a key-value notation

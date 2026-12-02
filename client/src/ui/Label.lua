@@ -85,7 +85,6 @@ function Label:setText(text, replacementTable, translate)
     return
   end
 
-  -- whether we should translate the label or not
   if translate ~= nil then
     self.translate = translate
   elseif self.translate == nil then

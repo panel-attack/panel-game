@@ -22,18 +22,15 @@ local InputConfigSlider = class(
 ---@param self InputConfigSlider
 ---@param options InputConfigSliderOptions
   function(self, options)
-    -- Get controller image width to calculate icon size
     local controllerImage = GAME.theme:getInputPromptIcon("controller")
     local imageWidth = controllerImage and controllerImage:getWidth() or 128
     local iconSize = imageWidth / 2
 
-    -- Store iconSize for later use
     self.iconSize = iconSize
 
     self.itemSpacing = 2
     self.selectedValue = options.selectedValue or 1
 
-    -- Create label for device name
     local config = GAME.input.inputConfigurations[options.selectedValue or 1]
     local labelText = (config and not config:isEmpty() and config.deviceName) or "Empty Slot"
     self.deviceLabel = Label({
@@ -44,7 +41,6 @@ local InputConfigSlider = class(
       }
     })
 
-    -- Add label as child
     self:addChild(self.deviceLabel)
 
     self:refresh()
@@ -86,7 +82,6 @@ function InputConfigSlider:buildValuesArray()
 
   for i = 1, #input.inputConfigurations do
     if self:hasBindings(i) then
-      -- Get device-specific icon
       local config = GAME.input.inputConfigurations[i]
       if config and config.deviceType and config.deviceType ~= "touch" then
         local icon = GAME.theme:getSpecificInputIcon(config.deviceType, config.controllerImageVariant)
@@ -99,7 +94,6 @@ function InputConfigSlider:buildValuesArray()
         end
       end
     elseif i == nextAvailableSlot then
-      -- Show "+" icon for first empty slot
       local plusIcon = GAME.theme:getInputPromptIcon("controller_add")
       if plusIcon then
         values[#values + 1] = {
@@ -119,44 +113,35 @@ function InputConfigSlider:refresh()
   local newValues = self:buildValuesArray()
   self:setValues(newValues)
 
-  -- Update label text
   local config = GAME.input.inputConfigurations[self.value]
   local labelText = (config and not config:isEmpty() and config.deviceName) or "Empty Slot"
   self.deviceLabel:setText(labelText)
 end
 
 function InputConfigSlider:setValue(newValue, committed)
-  -- Call parent to handle value change
   DiscreteImageSlider.setValue(self, newValue, committed)
 
-  -- Update label text when selection changes
   local config = GAME.input.inputConfigurations[self.value]
   local labelText = (config and not config:isEmpty() and config.deviceName) or "Empty Slot"
   self.deviceLabel:setText(labelText)
 end
 
 function InputConfigSlider:rebuildLayout()
-  -- Call parent to rebuild layout
   DiscreteImageSlider.rebuildLayout(self)
 
-  -- Add error indicators to incomplete configurations
   for _, imageContainer in ipairs(self.imageContainers) do
     local valueId = imageContainer.discreteValue.id
     local config = GAME.input.inputConfigurations[valueId]
 
-    -- Check if configuration is incomplete (has bindings but not all keys)
     if config and not config:isEmpty() and not config:isFullyConfigured() then
-      -- Get error indicator icon
       local errorIcon = GAME.theme:getInputPromptIcon("controller_error")
       if errorIcon then
         local errorIndicator = ImageContainer({
           image = errorIcon,
           scale = 0.18,
-          -- centered at the bottom of its device icon, 2 up
           layoutRules = {floating = Layout.floatAt("centerBottom", 0, -2)}
         })
 
-        -- Add as child of the image container
         imageContainer:addChild(errorIndicator)
       end
     end

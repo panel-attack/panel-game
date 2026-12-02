@@ -136,7 +136,6 @@ function ReplayGame:drawHUD()
       prof.pop("Stack:drawMultibar")
     end
 
-    -- Draw VS HUD
     if stack.player then
       stack:drawPlayerName()
       stack:drawWinCount()

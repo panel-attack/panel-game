@@ -63,8 +63,7 @@ function(self)
 
   -- the stop table contains constants for calculating the awarded stop time from chains and combos
   self.stop = {
-    -- the formula used for calculating stop time
-    formula = nil, --self.STOP_FORMULAS.MODERN,
+    formula = nil,
     --formula 1 & 2: unconditional constant awarded for any combo while not topped out
     comboConstant = nil,
     --formula 1: unconditional constant awarded for any chain while not topped and any combo while topped out

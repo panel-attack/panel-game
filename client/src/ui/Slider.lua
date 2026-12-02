@@ -153,19 +153,15 @@ function Slider:drawSelf()
   local barWidth = self:tickCount() * self.tickLength
   local currentX = self:getCurrentXForValue()
 
-  -- Slider bar
   GraphicsUtil.setColor(gray, gray, gray, alpha)
   GraphicsUtil.drawRectangle("fill", xPadding, yPadding + valueTextHeight, barWidth, sliderBarThickness)
 
-  -- Slider circle
   GraphicsUtil.setColor(unpack(SLIDER_CIRCLE_COLOR))
   love.graphics.circle("fill", currentX, yPadding + valueTextHeight + sliderBarThickness / 2, handleRadius, 32)
 
-  -- Value background
   GraphicsUtil.setColor(gray, gray, gray, alpha)
   GraphicsUtil.drawRectangle("fill", currentX - valueTextWidth / 2 - valueBackgroundPaddingX, yPadding - valueBackgroundPaddingY, valueTextWidth + valueBackgroundPaddingX*2, valueTextHeight + valueBackgroundPaddingY*2)
 
-  -- Value centered at top
   GraphicsUtil.setColor(1, 1, 1, 1)
   GraphicsUtil.draw(self.valueText, currentX - valueTextWidth / 2, yPadding, 0, 1, 1, 0, 0)
 

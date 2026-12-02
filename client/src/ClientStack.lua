@@ -307,9 +307,7 @@ function ClientStack:resetDrawArea()
 end
 
 function ClientStack:drawCharacter()
-  -- Update portrait fade if needed
   if self.engine.do_countdown then
-    -- self.portraitFade starts at 0 (no fade)
     if self.engine.clock and self.engine.clock > 0 then
       local desiredFade = config.portrait_darkness / 100
       local startFrame = 50
@@ -322,7 +320,7 @@ function ClientStack:drawCharacter()
       end
     end
   else
-    self.portraitFade = config.portrait_darkness / 100 -- Set to desired fade if there's no countdown
+    self.portraitFade = config.portrait_darkness / 100
   end
 
   self.character:drawPortrait(self.renderIndex, self.panelOriginXOffset, self.panelOriginYOffset, self.portraitFade, self.gfxScale)
@@ -405,7 +403,6 @@ function ClientStack:drawAbsoluteMultibar(stop_time, shake_time, pre_stop_time)
     local shakeHeight = (shake_time / multiBarFrameCount) * multiBarMaxHeight
     self:drawBar(self.assets.multibar.shake, self.multi_shakeQuad, barPos, shakeHeight, bottomOffset, 0, themes[config.theme].multibar_Scale)
   else
-    -- stop/prestop are only drawn if greater than shake
     if stop_time > 0 then
       stopHeight = math.min(stop_time, multiBarFrameCount - self.engine.health) / multiBarFrameCount * multiBarMaxHeight
       self:drawBar(self.assets.multibar.stop, self.multi_stopQuad, barPos, stopHeight, bottomOffset, 0, themes[config.theme].multibar_Scale)
@@ -445,7 +442,6 @@ end
 
 function ClientStack.attackSoundInfoForMatch(isChainLink, chainSize, comboSize, metalCount)
   if metalCount > 0 then
-    -- override SFX with shock sound
     return {type = consts.ATTACK_TYPE.shock, size = metalCount}
   elseif isChainLink then
     return {type = consts.ATTACK_TYPE.chain, size = chainSize}

@@ -11,7 +11,6 @@ assert(utf8.len ~= nil)
 assert(utf8.offset ~= nil)
 
 function utf8.firstLetter(unicodeString)
-  --result = unicodeString:match("[%z\1-\127\194-\244][\128-\191]*")
   local result = string.match(unicodeString, utf8.charpattern)
   return result
 end

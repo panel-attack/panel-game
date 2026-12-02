@@ -46,11 +46,9 @@ function ImageContainer:setImage(image, width, height, scale)
     local scaledImageHeight = self.imageHeight * scale
 
     if width and height then
-      -- scale is getting capped to what width and height actually give us
       self.scale = math.min(width / scaledImageWidth, height / scaledImageHeight)
       self:setFixedSize(width * scale, height * scale)
     else
-      -- there are no size limits, set the size based on scale
       self:setFixedSize(scaledImageWidth, scaledImageHeight)
       self.scale = scale
     end

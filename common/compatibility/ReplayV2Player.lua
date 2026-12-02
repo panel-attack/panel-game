@@ -102,7 +102,6 @@ function ReplayV2Player:setInputs(inputs)
 end
 
 function ReplayV2Player:validate()
-  -- check for gameplay relevant settings
   if self.human == nil then
     return false
   end

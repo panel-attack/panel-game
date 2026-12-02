@@ -47,7 +47,6 @@ end
 
 function StageLoader.resolveStageSelection(stageId)
   if not stageId or not stages[stageId] then
-    -- resolve via random selection
     stageId = tableUtils.getRandomElement(visibleStages)
   end
 

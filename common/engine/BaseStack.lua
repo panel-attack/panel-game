@@ -57,7 +57,6 @@ function(self, args)
   self.stackOverConditions = args.stackOverConditions
   self.stackWinConditions = args.stackWinConditions
 
-  -- basics
   self.framesBehindArray = {}
   self.framesBehind = 0
   self.clock = 0
@@ -75,10 +74,9 @@ function(self, args)
   -- after completing the inTransit delay garbage sits in this queue ready to be popped as soon as the stack allows it
   self.incomingGarbage = GarbageQueue()
 
-  -- rollback
   self.rollbackBuffer = RollbackBuffer(MAX_LAG + 1)
   self.rollbackCount = 0
-  self.lastRollbackFrame = -1 -- the last frame we had to rollback from
+  self.lastRollbackFrame = -1
 end)
 
 BaseStack.TYPE = "BaseStack"

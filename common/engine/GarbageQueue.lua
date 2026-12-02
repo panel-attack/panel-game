@@ -46,9 +46,7 @@ end
 ---@param a Garbage
 ---@param b Garbage
 local function orderComboGarbage(a, b)
-  -- both are combos
   if a.width ~= b.width then
-    -- combos are ordered by width
     return a.width > b.width
   else
     -- same width ordered by time
@@ -73,15 +71,12 @@ local function orderGarbage(garbageQueue, treatMetalAsCombo)
       if a.isChain then
         return orderChainGarbage(a, b)
       else
-        -- we handle exclusively non-chain garbage!
         if a.isMetal == b.isMetal then
-          -- both pieces are of the same type
           return orderComboGarbage(a, b)
         else
           -- it's a combo and a shock!
           -- some special case to enable armageddon shenanigans here
           if treatMetalAsCombo then
-            -- under this setting, shock and combos are treated as if they were the same!
             return orderComboGarbage(a, b)
           else
             -- otherwise, combo always queues before shock
@@ -148,14 +143,12 @@ function GarbageQueue:saveIntoRollbackCopy(copy)
 
   table.clear(copy.garbageInTransit)
 
-  -- create a copy of the garbage in transit for rewind
   for i = self.transitTimers.first, self.transitTimers.last do
     local transitFrame = self.transitTimers[i]
     -- garbage in transit is definitely immutable so use the reference
     copy.garbageInTransit[transitFrame] = self.garbageInTransit[transitFrame]
   end
 
-  -- and the access table for transit garbage
   tableUtils.replaceContents(copy.transitTimers, self.transitTimers)
 
   -- these two should never change during the life time of a garbage queue
@@ -209,7 +202,6 @@ function GarbageQueue.transferStateVariables(destination, source)
     end
   end
 
-  -- create a copy of the history
   for i = 1, #source.history do
     if source.history[i] == source.currentChain then
       -- only need to make sure to use the deepcopied variant of the current chain (which won't change) as the source one could change
@@ -240,14 +232,12 @@ end
 --   use GarbageQueue:addChainLink and GarbageQueue:finalizeCurrentChain instead
 ---@param garbage Garbage
 function GarbageQueue:push(garbage)
-  --logger.debug("pushing garbage " .. table_to_string(garbage))
   correctChainingFlag(self, garbage)
   self.stagedGarbage[#self.stagedGarbage+1] = garbage
   self.history[#self.history+1] = garbage
 
   orderGarbage(self.stagedGarbage, self.treatMetalAsCombo)
   self:emitSignal("garbagePushed", garbage)
-  --logger.debug(self:toString())
 end
 
 -- accepts multiple pieces of garbage in an array <br>
@@ -255,7 +245,6 @@ end
 --   use GarbageQueue:addChainLink and GarbageQueue:finalizeCurrentChain instead
 ---@param garbageArray Garbage[]?
 function GarbageQueue:pushTable(garbageArray)
-  --logger.debug("pushing garbage table with " .. #garbageArray .. " entries")
   if garbageArray then
     for _, garbage in ipairs(garbageArray) do
       self:push(garbage)
@@ -270,10 +259,7 @@ end
 
 ---@return Garbage
 function GarbageQueue:pop()
-  -- default value for table.remove is the length, so the last index
   local garbage = table.remove(self.stagedGarbage)
-  --logger.debug("popping garbage piece\n" .. table_to_string(garbage))
-  --logger.debug("remaining staged garbage\n" .. self:toString())
   return garbage
 end
 
@@ -408,7 +394,6 @@ end
 
 ---@param clock integer
 function GarbageQueue:finalizeCurrentChain(clock)
-  --logger.debug("Finalizing chain at " .. clock)
   self.currentChain.finalized = true
   self.currentChain.finalizedClock = clock
   self:emitSignal("chainEnded", self.currentChain)

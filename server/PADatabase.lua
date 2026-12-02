@@ -303,7 +303,6 @@ end
 ---@param ip string
 ---@return DB_Ban?
 function PADatabase:getBanByIP(ip)
-  -- all ids associated with the information given
   local publicPlayerIDs = {}
   if ip then
     publicPlayerIDs = self:getIPIDS(ip)

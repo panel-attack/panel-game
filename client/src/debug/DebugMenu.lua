@@ -80,7 +80,6 @@ end, ui.Menu)
 -- We need a factory because menu items must be passed into the base class init
 function DebugMenu.makeDebugMenu(options)
   options = options or {}
-  -- centered on whatever it is added to
   local layoutRules = options.layoutRules and shallowcpy(options.layoutRules) or {}
   layoutRules.floating = layoutRules.floating or Layout.floatAt("centerCenter")
   options.layoutRules = layoutRules

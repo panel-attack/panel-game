@@ -282,7 +282,6 @@ function ReplayV3.replayCanBeViewed(replay)
       end
     end
 
-    -- can view this one
     return true
   end
 end
@@ -402,7 +401,6 @@ function ReplayV3.loadFromV2Replay(v2Replay)
     stackOverConditions = { HEALTH = 0 },
     -- StackWinConditions were always empty in v2 replays
     stackWinConditions = {},
-    -- new in v3
     stackSetupModifications = {}
   }
 

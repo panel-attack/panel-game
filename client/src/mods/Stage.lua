@@ -36,9 +36,9 @@ local Stage =
   function(s, full_path, folder_name)
     s.path = full_path -- string | path to the stage folder content
     s.id = folder_name -- string | id of the stage, replaced by the id in config.json if it has one
-    s.display_name = s.id -- string | display name of the stage
-    s.images = {} -- images 
-    s.musics = {} -- music
+    s.display_name = s.id
+    s.images = {}
+    s.musics = {}
     s.music_style = "normal"
     s.music_volume = 1
     s.stageTrack = nil
@@ -62,18 +62,15 @@ function Stage.json_init(self)
         self.subIds = read_data.sub_ids
       end
 
-      -- display name
       if read_data.name and type(read_data.name) == "string" then
         self.display_name = read_data.name
       end
-      -- is visible
       if read_data.visible ~= nil and type(read_data.visible) == "boolean" then
         self.isVisible = read_data.visible
       elseif read_data.visible and type(read_data.visible) == "string" then
         self.isVisible = read_data.visible == "true"
       end
 
-      --music style
       if read_data.music_style and type(read_data.music_style) == "string" then
         self.music_style = read_data.music_style
       end
@@ -116,13 +113,11 @@ end
 -- for reloading the graphics if the window was resized
 function stages_reload_graphics()
   if stages then
-    -- lazy load everything
     for _, stage in pairs(stages) do
       stage:graphics_init(false, false)
     end
     require("client.src.mods.StageLoader").loadBundleThumbnails()
 
-    -- reload the current stage graphics immediately
     local match = GAME.battleRoom and GAME.battleRoom.match
     if match and match.stageId then
       if stages[match.stageId] then
@@ -248,7 +243,6 @@ end
 
 -- uninits stage music
 function Stage.sound_uninit(self)
-  -- music
   for _, music in ipairs(other_musics) do
     self.musics[music] = nil
   end

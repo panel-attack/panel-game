@@ -326,7 +326,6 @@ function fileUtils.getMatchingFiles(files, pattern, validExtensions, separator)
     if not startIndex then
       return false
     elseif startIndex > 1 then
-      -- this means the name is prefixed with something else
       return false
     else
       local goodExtension
@@ -341,13 +340,9 @@ function fileUtils.getMatchingFiles(files, pattern, validExtensions, separator)
       if not goodExtension then
         return false
       else
-        -- now check for actual exact matching:
-        -- first cut off the matching part
         local middlePart = file:sub(stringLen + 1)
-        -- and then the extension
         middlePart = middlePart:sub(1, - goodExtension:len() - 1)
         if middlePart:len() == 0 then
-          -- this is just the exact pattern + file extension
           return true
         else
           local sepLen = separator:len()
@@ -418,14 +413,12 @@ local function prettifyJson(jsonString)
       if char == '{' then
         table.insert(result, char)
         indentLevel = indentLevel + 1
-        -- Always add newline after opening brace
         table.insert(result, '\n' .. getIndentation())
         i = i + 1
         goto continue
       elseif char == '[' then
         table.insert(result, char)
         indentLevel = indentLevel + 1
-        -- Always add newline after opening bracket
         table.insert(result, '\n' .. getIndentation())
         i = i + 1
         goto continue
@@ -440,7 +433,6 @@ local function prettifyJson(jsonString)
         i = i + 1
         goto continue
       elseif char == ':' then
-        -- Look ahead to see if next non-whitespace is '['
         local j = i + 1
         local nextNonSpace = nil
         while j <= len do
@@ -453,10 +445,8 @@ local function prettifyJson(jsonString)
         end
         
         if nextNonSpace == '[' then
-          -- For arrays, put colon, newline, then indentation
           table.insert(result, ':\n' .. getIndentation())
         else
-          -- For other values, just colon and space
           table.insert(result, ': ')
         end
         i = i + 1

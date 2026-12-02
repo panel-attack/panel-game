@@ -16,9 +16,6 @@ local Grid = class(function(self, options)
   self.cursors = {}
   for row = 1, options.gridHeight do
     self.grid[row] = {}
-    -- for col = 1, options.gridWidth do
-    --   self.grid[row][col] = {}
-    -- end
   end
   self.TYPE = "Grid"
 end, UiElement)
@@ -43,12 +40,10 @@ function Grid:createElementAt(x, y, width, height, description, uiElement, noPad
 
   for row = y, y + (height - 1) do
     for col = x, x + (width - 1) do
-      -- ensure the area is still free
       if self.grid[row][col] then
         error("Error trying to create a grid element:\n" .. "There is already element " .. self.grid[row][col].id .. " at coordinate " ..
                   row .. "|" .. col)
       else
-        -- assign the gridElement to the respective areas to make sure they are blocked
         self.grid[row][col] = gridElement
       end
     end
@@ -64,7 +59,6 @@ function Grid:drawSelf()
     local bottom = self.layoutRect.height
     GraphicsUtil.drawRectangle("line", 0, 0, right, bottom)
     GraphicsUtil.setColor(1, 1, 1, 1)
-    -- draw all units
     for i = 1, self.gridHeight - 1 do
       local y = self.unitSize * i
       GraphicsUtil.drawStraightLine(0, y, right, y, 1, 1, 1, 0.5)

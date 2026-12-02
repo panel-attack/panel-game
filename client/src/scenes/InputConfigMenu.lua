@@ -36,7 +36,6 @@ local InputConfigMenu = class(
 
     self:setSettingKeyState(KEY_SETTING_STATE.NOT_SETTING)
 
-    -- Listen for unconfigured joysticks being added
     inputManager:connectSignal("unconfiguredJoystickAdded", self, self.onUnconfiguredJoystickAdded)
   end,
   Scene
@@ -49,7 +48,6 @@ function InputConfigMenu:setSettingKeyState(keySettingState)
   self.settingKeyState = keySettingState
   self.menu:setEnabled(not self.settingKey)
 
-  -- Update back button color based on configuration completeness
   if self.backMenuItem and self.backMenuItem.textButton then
     if self:allInputConfigurationsValid() then
       self.backMenuItem.textButton.backgroundColor = GAME.theme.colors.configCorrectBackgroundColor
@@ -203,13 +201,10 @@ end
 
 function InputConfigMenu:autoConfigureJoysticks()
 
-  -- Auto-configure any newly connected joysticks
   for _, joystick in ipairs(inputManager:getUnconfiguredJoysticks()) do
-    -- Use inputManager to perform the actual configuration
     local configIndex = inputManager:autoConfigureJoystick(joystick, true)
 
     if configIndex then
-      -- Flag that a new controller was just configured
       self.newInputsConfigured = true
 
       self.configIndex = configIndex
@@ -221,14 +216,11 @@ end
 
 -- Signal handler called when an unconfigured joystick is added
 function InputConfigMenu:onUnconfiguredJoystickAdded(joystick)
-  -- Auto-configure the joystick
   local configIndex = inputManager:autoConfigureJoystick(joystick, true)
 
   if configIndex then
-    -- Flag that a new controller was just configured
     self.newInputsConfigured = true
 
-    -- Switch to the newly configured input
     self.configIndex = configIndex
     self.slider:setValue(configIndex)
     self:refreshUI()
@@ -257,7 +249,6 @@ function InputConfigMenu:loadUI()
 
   self.backgroundImg = themes[config.theme].images.bg_main
 
-  -- Create a centered vertical stack panel for all content
   local contentStack = ui.StackPanel({
     alignment = "top",
     layoutRules = {
@@ -267,7 +258,6 @@ function InputConfigMenu:loadUI()
     }
   })
 
-  -- Header text
   local headerText = ui.Label({
     text = "config_input_welcome",
     fontSize = 16
@@ -278,7 +268,6 @@ function InputConfigMenu:loadUI()
     layoutRules = {sizing = Layout.fixedSize(1, 10)}
   }))
 
-  -- New controller message (conditionally visible)
   self.newControllerLabel = ui.Label({
     text = "input_config_new_controller",
     textColor = GAME.theme.colors.highlightTextColor,
@@ -291,10 +280,8 @@ function InputConfigMenu:loadUI()
     layoutRules = {sizing = Layout.fixedSize(1, 10)}
   }))
 
-  -- Create menu options
   local menuOptions = {}
 
-  -- 1. Slider
   self.slider = InputConfigSlider({
     value = self.configIndex,
     onValueChange = function(slider)
@@ -307,7 +294,6 @@ function InputConfigMenu:loadUI()
     slider = self.slider
   })
 
-  -- 2. Key binding items
   for i, key in ipairs(consts.KEY_NAMES) do
     local keyDisplayName = self:getKeyDisplayName(inputManager.inputConfigurations[self.configIndex][key])
     local keyBindingItem = KeyBindingMenuItem.create({
@@ -322,12 +308,10 @@ function InputConfigMenu:loadUI()
     menuOptions[#menuOptions + 1] = keyBindingItem
   end
 
-  -- 3. Action buttons
   menuOptions[#menuOptions + 1] = ui.MenuItem.createButtonMenuItem("op_all_keys", nil, nil, function() self:setAllKeysStart() end)
   menuOptions[#menuOptions + 1] = ui.MenuItem.createButtonMenuItem("Clear All Inputs", nil, false, function() self:clearAllInputs() end)
   menuOptions[#menuOptions + 1] = ui.MenuItem.createButtonMenuItem("Reset Keys To Default", nil, false, function() self:resetToDefault() end)
 
-  -- Back button with warning for incomplete configurations
   self.backMenuItem = ui.MenuItem.createButtonMenuItem("back", nil, nil, self:createExitMenuFunction())
   menuOptions[#menuOptions + 1] = self.backMenuItem
 

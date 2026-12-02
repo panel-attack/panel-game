@@ -6,7 +6,6 @@ local logger = require("common.lib.logger")
 local PanelLoader = require("client.src.mods.PanelLoader")
 
 local function runSystemCommands()
-  -- toggle debug mode
   if input.allKeys.isDown["d"] then
     if GAME.debugOverlay then
       if GAME.debugOverlay.active then
@@ -15,16 +14,12 @@ local function runSystemCommands()
         GAME.debugOverlay:open()
       end
     end
-  -- reload characters
   elseif input.allKeys.isDown["c"] then
     characters_reload_graphics()
-  -- reload panels
   elseif input.allKeys.isDown["p"] then
     PanelLoader.initPanels()
-  -- reload stages
   elseif input.allKeys.isDown["s"] then
     stages_reload_graphics()
-  -- reload themes
   elseif input.allKeys.isDown["t"] then
     GAME.theme:reload()
   end

@@ -154,7 +154,6 @@ function BattleRoom.createLocalFromGameMode(gameMode, gameScene, settingChangesU
   local battleRoom = BattleRoom(gameMode, gameScene)
 
   if settingChangesUpdateConfig and gameMode.playerCount == 1 then
-    -- always use the game client's local player
     battleRoom:addPlayer(GAME.localPlayer)
   else
     -- with more than 1 local player we can't be sure which player is the "real" regular user
@@ -372,7 +371,6 @@ function BattleRoom:startMatch(replay, options)
   self.state = BattleRoom.states.MatchInProgress
 
   local sceneParams = self:getSceneParameters(match, options.sceneParameters)
-  -- Use instant transition if requested, otherwise fade
   local transition = nil
   if not sceneParams.useInstantTransition then
     transition = BlackFadeTransition(GAME.timer, 0.4, Easings.getSineIn())
@@ -441,10 +439,8 @@ function BattleRoom:restoreInputConfigurations()
     return false
   end
 
-  -- Try to restore previous device assignments
   for _, player in ipairs(localPlayers) do
     if player.lastUsedInputConfiguration then
-      -- Check if the device is available (not already claimed by another player)
       local deviceAvailable = true
       for _, otherPlayer in ipairs(localPlayers) do
         if otherPlayer ~= player and otherPlayer.inputConfiguration == player.lastUsedInputConfiguration then
@@ -501,7 +497,6 @@ function BattleRoom:update(dt)
   ModController:update()
 
   if self.state == BattleRoom.states.Setup then
-    -- the setup phase of the room
     self:updateLoadingState()
     self:refreshReadyStates()
     if self:allReady() then

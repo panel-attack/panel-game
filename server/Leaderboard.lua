@@ -138,9 +138,9 @@ function Leaderboard:get_report(server, user_id_of_requester)
   for k, v in pairs(self.players) do
     for insert_index = 1, leaderboard_player_count do
       local player_is_leaderboard_requester = nil
-      if server.playerbase.players[k] then --only include in the report players who are still listed in the playerbase
-        if v.placement_done then --don't include players who haven't finished placement
-          if v.rating then -- don't include entries who's rating is nil (which shouldn't happen anyway)
+      if server.playerbase.players[k] then
+        if v.placement_done then
+          if v.rating then
             if k == user_id_of_requester then
               player_is_leaderboard_requester = true
             end
@@ -148,7 +148,7 @@ function Leaderboard:get_report(server, user_id_of_requester)
               table.insert(report, insert_index, {user_name = server.playerbase.players[k], rating = v.rating, is_you = player_is_leaderboard_requester})
               break
             elseif insert_index == leaderboard_player_count or #report == 0 then
-              table.insert(report, {user_name = server.playerbase.players[k], rating = v.rating, is_you = player_is_leaderboard_requester}) -- at the end of the table.
+              table.insert(report, {user_name = server.playerbase.players[k], rating = v.rating, is_you = player_is_leaderboard_requester})
               break
             end
           end
@@ -177,23 +177,12 @@ end
 ---@return boolean processPlacementMatches if the player's placement matches should get processed
 ---@return string? reason why they should not get processed
 function Leaderboard:qualifies_for_placement(userId)
-  --local placement_match_win_ratio_requirement = .2
   self:loadPlacementMatches(userId)
   local placement_matches_played = #self.loadedPlacementMatches.incomplete[userId]
   if (self.players[userId] and self.players[userId].placement_done) then
     return false, "user is already placed"
   elseif placement_matches_played < self.consts.PLACEMENT_MATCH_COUNT_REQUIREMENT then
     return false, placement_matches_played .. "/" .. self.consts.PLACEMENT_MATCH_COUNT_REQUIREMENT .. " placement matches played."
-  -- else
-  -- local win_ratio
-  -- local win_count
-  -- for i=1,placement_matches_played do
-  -- win_count = win_count + self.loadedPlacementMatches.incomplete[user_id][i].outcome
-  -- end
-  -- win_ratio = win_count / placement_matches_played
-  -- if win_ratio < placement_match_win_ratio_requirement then
-  -- return false, "placement win ratio is currently "..math.round(win_ratio*100).."%.  "..math.round(placement_match_win_ratio_requirement*100).."% is required for placement."
-  -- end
   elseif not self.consts.PLACEMENT_MATCHES_ENABLED then
     return false, ""
   end
@@ -256,7 +245,7 @@ end
 ---@return string
 function Leaderboard:get_league(rating)
   if not rating then
-    return leagues[1].league --("Newcomer")
+    return leagues[1].league
   end
   for i = 1, #leagues do
     if i == #leagues or leagues[i + 1].min_rating > rating then
@@ -286,7 +275,6 @@ function Leaderboard:calculate_rating_adjustment(Rc, Ro, Oa, k) -- -- print("cal
   ]] -- print("vs")
   -- print(players[player_number].opponent.name.." Ranking: "..self.players[players[player_number].opponent.user_id].rating)
   Oe = 1 / (1 + 10 ^ ((Ro - Rc) / self.consts.RATING_SPREAD_MODIFIER))
-  -- print("expected outcome: "..Oe)
   Rn = Rc + k * (Oa - Oe)
   return Rn
 end
@@ -320,7 +308,6 @@ function Leaderboard:addPlacementResult(player, opponent, result)
   self.persistence.persistPlacementGames(player.userId, self.loadedPlacementMatches.incomplete[player.userId])
 
   local leaderboardPlayer = self.players[player.userId]
-  --adjust newcomer's placement_rating
   leaderboardPlayer.placement_rating = self:calculate_rating_adjustment(leaderboardPlayer.placement_rating or self.consts.DEFAULT_RATING, self.players[opponent.userId].rating, result, self:getK(player))
   logger.debug("New newcomer rating: " .. leaderboardPlayer.placement_rating)
 end
@@ -357,7 +344,6 @@ function Leaderboard:processGameResult(game)
   end
 
   for _, player in ipairs(game.players) do
-    --if they aren't on the leaderboard yet, give them the default rating
     self:addToLeaderboard(player)
   end
 
@@ -449,12 +435,10 @@ function Leaderboard:process_placement_matches(userId)
     return
   end
 
-  --assign the current placement_rating as the newcomer's official rating.
   self.players[userId].rating = self.players[userId].placement_rating
   self.players[userId].placement_done = true
   logger.debug("FINAL PLACEMENT RATING for " .. (self.players[userId].user_name or "nil") .. ": " .. (self.players[userId].rating or "nil"))
 
-  --Calculate changes to opponents ratings for placement matches won/lost
   logger.debug("adjusting opponent rating(s) for these placement matches")
   for i = 1, #placement_matches do
     if placement_matches[i].outcome == 0 then
@@ -477,14 +461,12 @@ end
 ---@return boolean # if the players can play ranked with their current settings
 ---@return string[] reasons why the players cannot play ranked with each other
 function Leaderboard:rating_adjustment_approved(players)
-  --returns whether both players in the room have game states such that rating adjustment should be approved
   local reasons = {}
   local caveats = {}
   local both_players_are_placed = nil
 
   if self.consts.PLACEMENT_MATCHES_ENABLED then
     if self.players[players[1].userId] and self.players[players[1].userId].placement_done and self.players[players[2].userId] and self.players[players[2].userId].placement_done then
-      --both players are placed on the leaderboard.
       both_players_are_placed = true
     elseif not (self.players[players[1].userId] and self.players[players[1].userId].placement_done) and not (self.players[players[2].userId] and self.players[players[2].userId].placement_done) then
       reasons[#reasons + 1] = "Neither player has finished enough placement matches against already ranked players"
@@ -492,12 +474,10 @@ function Leaderboard:rating_adjustment_approved(players)
   else
     both_players_are_placed = true
   end
-  -- don't let players use the same account
   if players[1].userId == players[2].userId then
     reasons[#reasons + 1] = "Players cannot use the same account"
   end
 
-  --don't let players too far apart in rating play ranked
   local ratings = {}
   for k, v in ipairs(players) do
     if self.players[v.userId] then
@@ -517,7 +497,7 @@ function Leaderboard:rating_adjustment_approved(players)
   end
 
   local player_level_out_of_bounds_for_ranked = false
-  for i = 1, 2 do --we'll change 2 here when more players are allowed.
+  for i = 1, 2 do
     if (players[i].level < self.consts.MIN_LEVEL_FOR_RANKED or players[i].level > self.consts.MAX_LEVEL_FOR_RANKED) then
       player_level_out_of_bounds_for_ranked = true
     end
@@ -525,19 +505,8 @@ function Leaderboard:rating_adjustment_approved(players)
   if player_level_out_of_bounds_for_ranked then
     reasons[#reasons + 1] = "Only levels between " .. self.consts.MIN_LEVEL_FOR_RANKED .. " and " .. self.consts.MAX_LEVEL_FOR_RANKED .. " are allowed for ranked play."
   end
-  -- local playerColorsOutOfBoundsForRanked = false
-  -- for i, player in ipairs(players) do
-  --   if player.levelData.colorCount < MIN_COLORS_FOR_RANKED or player.levelData.colorCount > MAX_COLORS_FOR_RANKED then
-  --     playerColorsOutOfBoundsForRanked = true
-  --   end
-  -- end
-  -- if playerColorsOutOfBoundsForRanked then
-  --   reasons[#reasons + 1] = "Only color counts between " .. MIN_COLORS_FOR_RANKED .. " and " .. MAX_COLORS_FOR_RANKED .. " are allowed for ranked play."
-  -- end
   if players[1].level ~= players[2].level then
     reasons[#reasons + 1] = "Levels don't match"
-  -- elseif not tableUtils.deep_content_equal(players[1].levelData or LevelPresets.getModern(players[1].level), players[2].levelData or LevelPresets.getModern(players[2].level)) then
-  --  reasons[#reasons + 1] = "Level data doesn't match"
   end
 
   for i, player in ipairs(players) do

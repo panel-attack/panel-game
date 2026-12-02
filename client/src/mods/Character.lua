@@ -97,48 +97,39 @@ function Character.json_init(self)
       if read_data.sub_ids and type(read_data.sub_ids) == "table" then
         self.subIds = read_data.sub_ids
       end
-      -- display name
       if read_data.name and type(read_data.name) == "string" then
         self.display_name = read_data.name
       end
-      -- is visible
       if read_data.visible ~= nil and type(read_data.visible) == "boolean" then
         self.isVisible = read_data.visible
       elseif read_data.visible and type(read_data.visible) == "string" then
         self.isVisible = read_data.visible == "true"
       end
 
-      -- chain_style
       if read_data.chain_style and type(read_data.chain_style) == "string" then
         self.chain_style = read_data.chain_style == "per_chain" and chainStyle.per_chain or chainStyle.classic
       end
 
-      -- combo_style
       if read_data.combo_style and type(read_data.combo_style) == "string" then
         self.combo_style = read_data.combo_style == "per_combo" and comboStyle.per_combo or comboStyle.classic
       end
 
-      --popfx_burstRotate
       if read_data.popfx_burstRotate and type(read_data.popfx_burstRotate) == "boolean" then
         self.popfx_burstRotate = read_data.popfx_burstRotate
       end
 
-      --popfx_style
       if read_data.popfx_style and type(read_data.popfx_style) == "string" then
         self.popfx_style = read_data.popfx_style
       end
 
-      --popfx_burstScale
       if read_data.popfx_burstScale and type(read_data.popfx_burstScale) == "number" then
         self.popfx_burstScale = read_data.popfx_burstScale
       end
 
-      --popfx_fadeScale
       if read_data.popfx_fadeScale and type(read_data.popfx_fadeScale) == "number" then
         self.popfx_fadeScale = read_data.popfx_fadeScale
       end
 
-      --music style
       if read_data.music_style and type(read_data.music_style) == "string" then
         self.music_style = read_data.music_style
       end
@@ -151,16 +142,13 @@ function Character.json_init(self)
         self.sfx_volume = read_data.sfx_volume
       end
 
-      -- associated stage
       if read_data.stage and type(read_data.stage) == "string" and stages[read_data.stage] and not stages[read_data.stage]:isBundle() then
         self.stage = read_data.stage
       end
-      -- associated panel
       if read_data.panels and type(read_data.panels) == "string" and panels[read_data.panels] then
         self.panels = read_data.panels
       end
 
-      -- flag
       if read_data.flag and type(read_data.flag) == "string" then
         self.flag = read_data.flag
       end
@@ -483,7 +471,6 @@ local basic_musics = {}
 local other_musics = {"normal_music", "danger_music"}
 
 function Character.sound_init(self, full, yields)
-  -- SFX
   local character_sfx = full and other_sfx or basic_sfx
   for _, sfx in ipairs(character_sfx) do
     self.sounds[sfx] = self:loadSfx(sfx)
@@ -497,8 +484,6 @@ function Character.sound_init(self, full, yields)
   if full then
     self:reassignLegacySfx()
   end
-
-  -- music
 
   self.hasMusic = not not fileUtils.getSoundFileName("normal_music", self.path)
   local character_musics = full and other_musics or basic_musics
@@ -530,12 +515,10 @@ function Character.sound_init(self, full, yields)
 end
 
 function Character.sound_uninit(self)
-  -- SFX
   for _, sound in ipairs(other_sfx) do
     self.sounds[sound] = nil
   end
 
-  -- music
   for _, music in ipairs(other_musics) do
     self.musics[music] = nil
   end
@@ -681,10 +664,6 @@ function Character:drawGarbage(x, y, width, height, scale)
   love.graphics.push("transform")
   love.graphics.scale(scale)
   love.graphics.draw(texture, x, y)
-  -- for debugging and development purposes, draw with the code creating the texture instead of the texture itself
-  -- useful when there are problems with texture generation
-  --love.graphics.translate(x, y)
-  --self:__drawGarbage(width, height)
   love.graphics.pop()
 end
 
@@ -827,7 +806,6 @@ function Character:loadSfx(name)
     local files = tableUtils.filter(self.files, function(file) return string.find(file, name, nil, true) end)
 
     local maxIndex = -1
-    -- load sounds
     for i = 1, #files do
       stringLen = string.len(name)
       local index = tonumber(string.match(files[i], "%d+", stringLen + 1))
@@ -835,7 +813,6 @@ function Character:loadSfx(name)
       -- for files with no suffix at all, index would be nil but they should go in sfx[1] instead
       local targetIndex = 1
       if index ~= nil then
-        -- otherwise use the index as normal
         targetIndex = index
       end
 
@@ -867,7 +844,6 @@ function Character.fillInMissingSounds(self, sfxTable,  name, maxIndex)
     -- unless set differently (such as for chains via the chain0 file)
     sfxTable[0] = sfxTable[maxIndex]
   end
-  -- fill up missing indexes up to the highest recorded one
   for i = 0, maxIndex do
     if sfxTable and sfxTable[i] then
       fillUpSound = sfxTable[i]
@@ -875,7 +851,6 @@ function Character.fillInMissingSounds(self, sfxTable,  name, maxIndex)
       if i >= perSizeSfxStart[name] then
         sfxTable[i] = fillUpSound
       else
-        -- leave it empty
         sfxTable[i] = nil
       end
     end
@@ -901,10 +876,8 @@ end
 function Character.playComboSfx(self, size)
   -- self.sounds.combo[0] is the fallback combo sound which is guaranteed to be set if there is a combo sfx
   if self.sounds.combo[0] == nil then
-    -- no combos loaded, try to fallback to the fallback chain sound
     self:playChainSfx(0)
   else
-    -- combo sfx available!
     if self.combo_style == comboStyle.classic then
       -- roll among all combos in case a per_combo style character had its combostyle changed to classic
       local rolledIndex = math.random(#self.sounds.combo)
@@ -976,12 +949,11 @@ function Character.playAttackSfx(self, attack)
   if self.sounds.chain then
     self:stopAttackSounds()
 
-    -- play combos or chains
     if attack.type == consts.ATTACK_TYPE.combo then
       self:playComboSfx(attack.size)
     elseif attack.type == consts.ATTACK_TYPE.shock then
       self:playShockSfx(attack.size)
-    else --elseif chain_combo.type == consts.ATTACK_TYPE.chain then
+    else
       self:playChainSfx(attack.size)
     end
   end

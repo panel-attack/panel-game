@@ -13,11 +13,11 @@ local BarGraph = class(function(self, x, y, width, height, delay, maxValue, valu
     table.insert(vals, {0})
   end
 
-  self.x = math.floor(x or 0) -- | position of the graph
-  self.y = math.floor(y or 0) -- |
+  self.x = math.floor(x or 0)
+  self.y = math.floor(y or 0)
   self.barWidth = math.floor(width / valueCount)
   self.width = self.barWidth * valueCount
-  self.height = height or 30 -- |
+  self.height = height or 30
   self.delay = delay or 0.5 -- delay until the next update
   self.vals = vals -- the values of the graph
   self.maxValue = maxValue -- fixed max value for graph if given
@@ -102,7 +102,6 @@ function BarGraph.draw(graph)
 end
 
 function BarGraph.drawGraphs(graphs)
-  -- loop through all of the graphs
   for j = 1, #graphs do
     local graph = graphs[j]
     graph:draw()

@@ -30,7 +30,6 @@ function DynamicStageTrack:changeMusic(useDangerMusic)
     self.state = "normal"
   end
 
-  -- only crossfade if the music actually changed
   if stateChanged then
     if self.crossfadeTimer == 0 then
       self.crossfadeTimer = CROSSFADE_DURATION

@@ -138,7 +138,7 @@ function Drawable:anchorOffset(anchor)
   elseif anchor == "bottomRight" then
     return w, h
   else
-    return 0, 0  -- fallback to topLeft
+    return 0, 0
   end
 end
 

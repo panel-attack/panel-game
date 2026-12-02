@@ -17,7 +17,6 @@ local Button = class(
     self.backgroundColor = options.backgroundColor or {.3, .3, .3, .7}
     self.outlineColor = options.outlineColor or {.5, .5, .5, .7}
 
-    -- callbacks
     self.onClick = options.onClick
   end,
   UIElement

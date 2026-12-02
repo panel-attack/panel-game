@@ -124,7 +124,6 @@ function GridCursor:move(direction)
   if direction.x ~= 0 then
     local newX = wrap(self.activeArea.x1, self.selectedGridPos.x + direction.x, self.activeArea.x2)
     nextGridElement = self:getElementAt(self.selectedGridPos.y, newX)
-    -- look for a different UiElement until we wrapped back to our position before the move
     while (not nextGridElement:isSelectable() and not acceptPlaceholders) or (selectedGridElement == nextGridElement and newX ~= self.selectedGridPos.x) do
       newX = wrap(self.activeArea.x1, newX + direction.x, self.activeArea.x2)
       nextGridElement = self:getElementAt(self.selectedGridPos.y, newX)
@@ -137,10 +136,8 @@ function GridCursor:move(direction)
       end
     end
     if nextGridElement == selectedGridElement then
-      -- this must be the only UiElement in this row, abort here
       self:updatePosition(self.selectedGridPos.x, self.selectedGridPos.y, false)
     else
-      -- new UiElement was found!
       self:updatePosition(newX, self.selectedGridPos.y, false)
     end
   else
@@ -160,7 +157,6 @@ function GridCursor:move(direction)
       end
     end
     if nextGridElement == selectedGridElement then
-      -- this must be the only UiElement in this column, abort here
       self:updatePosition(self.selectedGridPos.x, self.selectedGridPos.y, false)
     else
       -- new UiElement was found!
@@ -204,7 +200,6 @@ function GridCursor:drawSelf()
       x = (element.gridOriginX - 1) * self.target.unitSize
       y = (element.gridOriginY - 1) * self.target.unitSize
     else
-      -- we're in a subgrid!
       x = (topLevelElement.gridOriginX + element.gridOriginX - 2) * self.target.unitSize
       y = (topLevelElement.gridOriginY + element.gridOriginY - 2) * self.target.unitSize
     end

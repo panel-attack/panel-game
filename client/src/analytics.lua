@@ -26,11 +26,8 @@ local function create_blank_data(tally)
   return {
     -- the amount of destroyed panels; unlike Stack.panels_cleared it adds up across games in the overall analytics
     destroyed_panels = 0,
-    -- the amount of sent garbage
     sent_garbage_lines = 0,
-    -- the amount of times the cursor was moved
     move_count = 0,
-    -- the amount of times the panels were swapped
     swap_count = 0,
     -- sparse dictionary with a count of each chain reached, mystery chains are recorded as whatever chain they were, 1 is obviously meaningless
     reached_chains = tally.chains,
@@ -143,7 +140,6 @@ end
 ---@param chainLimit integer
 ---@return integer # How many chains in the data went above the specified chain limit
 local function compute_above_chain_card_limit(data, chainLimit)
-  --computing chain ? count
   local chain_above_limit = 0
   for k, v in pairs(data.reached_chains) do
     if k > chainLimit then
@@ -244,7 +240,6 @@ function analytics.init()
         analytic_clear(analytics_data.last_game)
         analytics_data = correctAllTimeIndices(analytics_data)
 
-        -- do stuff regarding version compatibility here, before we patch it
         if analytics_data.version < 2 then
           recalculateSentGarbageLinesForAnalyticsV1(analytics_data.overall)
         end

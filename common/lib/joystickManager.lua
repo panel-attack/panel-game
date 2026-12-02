@@ -129,7 +129,6 @@ end
 
 ---@param joystick love.Joystick
 function joystickManager:isRegistered(joystick)
-  -- converting the joystick into a bool
   return not not joystickManager.devices[joystick:getID()]
 end
 
@@ -188,7 +187,6 @@ function joystickManager:registerJoystick(joystick)
     logger.info("Connecting new Joystick")
     logger.info("Joystick has " .. joystick:getAxisCount() .. " axes")
 
-    -- if we don't have a known gamepad, just record everything
     for axisIndex = 1, joystick:getAxisCount() do
       local baseValue = joystick:getAxis(axisIndex)
       device.defaultAxisPositions[axisIndex] = baseValue

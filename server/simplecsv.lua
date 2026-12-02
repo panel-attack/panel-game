@@ -79,7 +79,7 @@ function read(path, sep, tonum, null)
   local file = assert(io.open(path, "r"))
   for line in file:lines() do
     fields = line:split(sep)
-    if tonum then -- convert numeric fields to numbers
+    if tonum then
       for i = 1, #fields do
         local field = fields[i]
         if field == "" then

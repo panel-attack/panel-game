@@ -68,7 +68,6 @@ function inputManager:onJoystickAdded(joystick)
   self:updateUnconfiguredJoysticksCache()
   local unconfiguredJoysticks = self:getUnconfiguredJoysticks()
 
-  -- Check if the newly added joystick is unconfigured
   for _, unconfiguredJoystick in ipairs(unconfiguredJoysticks) do
     if unconfiguredJoystick == joystick then
       self:emitSignal("unconfiguredJoystickAdded", joystick)
@@ -235,17 +234,14 @@ function inputManager:mergePressedKeys(key1, key2)
 end
 
 function inputManager:updateSystemKeys()
-  -- alt
   self.isDown["Alt"] = self.mappedKeys.isDown["lalt"] or self.mappedKeys.isDown["ralt"]
   self.isUp["Alt"] = self.mappedKeys.isUp["lalt"] and self.mappedKeys.isUp["ralt"]
   self.isPressed["Alt"] = self:mergePressedKeys("lalt", "ralt")
 
-  -- ctrl
   self.isDown["Ctrl"] = self.mappedKeys.isDown["lctrl"] or self.mappedKeys.isDown["rctrl"]
   self.isUp["Ctrl"] = self.mappedKeys.isUp["lctrl"] and self.mappedKeys.isUp["rctrl"]
   self.isPressed["Ctrl"] = self:mergePressedKeys("lctrl", "rctrl")
 
-  -- shift
   self.isDown["Shift"] = self.mappedKeys.isDown["lshift"] or self.mappedKeys.isDown["rshift"]
   self.isUp["Shift"] = self.mappedKeys.isUp["lshift"] and self.mappedKeys.isUp["rshift"]
   self.isPressed["Shift"] = self:mergePressedKeys("lshift", "rshift")
@@ -255,7 +251,6 @@ function inputManager:updateSystemKeys()
   self.isUp["Gui"] = self.allKeys.isUp["lgui"] and self.allKeys.isUp["rgui"]
   self.isPressed["Gui"] = self:mergePressedKeys("lgui", "rgui")
 
-  -- systemKey
   self.isDown["SystemKey"] = self.isDown["Alt"] and self.isDown["Ctrl"] and self.isDown["Shift"]
   self.isUp["SystemKey"] = self.isUp["Alt"] and self.isUp["Ctrl"] and self.isUp["Shift"]
   self.isPressed["SystemKey"] = (self.isPressed["Alt"] and self.isPressed["Ctrl"] and self.isPressed["Shift"]) and
@@ -328,7 +323,6 @@ function inputManager:updateMappedKeys()
 end
 
 function inputManager:update(dt)
-  --self:joystickToButtons()
   self:dPadToButtons()
   self:updateKeyStates(dt, self.allKeys)
   self:updateKeyStates(dt, self.mouse)
@@ -493,7 +487,6 @@ function inputManager:load()
   local filename, migrateInputs = self:hasKeyFile()
 
   if filename == nil then
-    -- No key file exists - set up default keys
     inputManager:setupDefaultKeyConfigurations()
     return inputManager.inputConfigurations
   end
@@ -501,7 +494,6 @@ function inputManager:load()
   local inputConfigs = FileUtils.readJsonFile(filename)
 
   if migrateInputs then
-    -- migrate old input configs
     inputConfigs = inputManager:migrateInputConfigs(inputConfigs)
   end
   self:importConfigurations(inputConfigs)
@@ -525,7 +517,6 @@ function inputManager:importConfigurations(configurations)
       self.inputConfigurations[i][key] = value
     end
   end
-  -- Update all cached properties after importing
   for _, inputConfig in ipairs(self.inputConfigurations) do
     inputConfig:updateCachedProperties()
   end
@@ -569,7 +560,6 @@ function inputManager:updateAllDeviceNumbers()
   local deviceTypeCounters = {}
 
   for _, inputConfig in ipairs(self.inputConfigurations) do
-    -- Only count non-empty configurations with bindings
     if not inputConfig:isEmpty() and inputConfig.deviceType then
       deviceTypeCounters[inputConfig.deviceType] = (deviceTypeCounters[inputConfig.deviceType] or 0) + 1
       inputConfig.deviceNumber = deviceTypeCounters[inputConfig.deviceType]
@@ -609,7 +599,6 @@ end
 ---@param skipSave boolean? If true, skip writing to file (for batch operations)
 function inputManager:changeKeyBindingOnInputConfiguration(inputConfiguration, keyName, keyToUse, skipSave)
 
-  -- Clear the new binding from all other configurations
   if keyToUse then
     self:clearButtonFromAllConfigs(keyToUse)
   end
@@ -676,13 +665,11 @@ function inputManager:setupDefaultKeyConfigurations()
     end
   end
 
-  -- Auto-configure all connected gamepads
   local connectedJoysticks = love.joystick.getJoysticks()
   for _, joystick in ipairs(connectedJoysticks) do
     self:autoConfigureJoystick(joystick, false)
   end
 
-  -- Update all cached properties after setting defaults
   for _, inputConfig in ipairs(self.inputConfigurations) do
     inputConfig:updateCachedProperties()
   end
@@ -752,7 +739,6 @@ end
 
 -- Updates the unconfigured joysticks cache immediately
 function inputManager:updateUnconfiguredJoysticksCache()
-  -- Build the list
   local unconfiguredJoysticks = {}
   local connectedJoysticks = love.joystick.getJoysticks()
   local configuredGuids = self:getConfiguredJoystickGuids()
@@ -767,7 +753,6 @@ function inputManager:updateUnconfiguredJoysticksCache()
     end
   end
 
-  -- Update the cache
   self.unconfiguredJoysticksCache = unconfiguredJoysticks
 end
 
@@ -793,7 +778,6 @@ function inputManager:findNextAvailableConfig()
       return i
     end
   end
-  -- If all slots are full, return nil to indicate no available slot
   return nil
 end
 
@@ -804,12 +788,10 @@ end
 function inputManager:autoConfigureJoystick(joystick, shouldSave)
   local configIndex = self:findNextAvailableConfig()
 
-  -- If no available slot, skip configuration
   if not configIndex then
     return nil
   end
 
-  -- Only auto-configure gamepads (devices with known button mappings)
   if not joystick:isGamepad() then
     return nil
   end
@@ -820,7 +802,6 @@ function inputManager:autoConfigureJoystick(joystick, shouldSave)
   local customId = joystickManager.guidsToJoysticks[guid] and joystickManager.guidsToJoysticks[guid][joystick:getID()]
 
   if customId ~= nil then
-    -- Map Panel Attack actions to Love2D gamepad button names
     local gamepadButtonMappings = {
       Up = "dpup",
       Down = "dpdown",
@@ -837,7 +818,6 @@ function inputManager:autoConfigureJoystick(joystick, shouldSave)
 
     local basicMapping = {}
 
-    -- Query the actual button mappings from Love2D
     for panelAttackAction, gamepadButton in pairs(gamepadButtonMappings) do
       local inputtype, inputindex, _ = joystick:getGamepadMapping(gamepadButton)
       if inputtype == "button" then
@@ -848,9 +828,7 @@ function inputManager:autoConfigureJoystick(joystick, shouldSave)
       end
     end
 
-    -- Only proceed if we got at least some mappings
     if next(basicMapping) then
-      -- Ensure the configuration slot has all the keys we need
       local inputConfig = self.inputConfigurations[configIndex]
       for keyName, keyMapping in pairs(basicMapping) do
         self:changeKeyBindingOnInputConfiguration(inputConfig, keyName, keyMapping, true)
@@ -872,14 +850,12 @@ end
 function inputManager:getAssignableDevices()
   local devices = {}
 
-  -- Add all non-empty InputConfigurations
   for _, inputConfig in ipairs(self.inputConfigurations) do
     if not inputConfig:isEmpty() then
       devices[#devices + 1] = inputConfig
     end
   end
 
-  -- Add touch configuration
   local touchConfig = InputConfiguration.getTouchConfiguration()
   devices[#devices + 1] = touchConfig
 

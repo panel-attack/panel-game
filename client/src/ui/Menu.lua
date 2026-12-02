@@ -291,7 +291,7 @@ end
 -- Also scrolls to show the button if off screen, in the next layout when the layout is out of date
 function Menu:setSelectedIndex(index)
   if index <= 0 then
-    index = 1 -- 1 index is the default if no items
+    index = 1
   end
 
   if #self.menuItems >= self.selectedIndex then

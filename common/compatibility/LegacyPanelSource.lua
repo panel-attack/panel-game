@@ -115,7 +115,6 @@ function LegacyPanelSource:createNewRow(stack, row)
   end
 
 
-  -- assign colors to the new row 0
   local metal_panels_this_row = 0
   if self.shockEnabled then
     if stack.metalPanelsQueued > 3 then

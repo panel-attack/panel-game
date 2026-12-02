@@ -32,7 +32,6 @@ local function login(tcpClient, ip, port)
     result.message = loc("ss_could_not_connect")
     return result
   else
-    -- this should also probably be elsewhere
     GAME.connected_server_ip = ip
     GAME.connected_server_port = port
 
@@ -89,7 +88,7 @@ local function login(tcpClient, ip, port)
             result.serverTime = value.serverTime
 
             return result
-          else --if result.login_denied then
+          else
             result.loggedIn = false
             result.message = loc("lb_error_msg") .. "\n" .. value.reason
             if value.ban_duration then

@@ -73,7 +73,7 @@ function ClientMessages.sanitizeMenuState(playerSettings)
   sanitized.character = playerSettings.character
   sanitized.character_is_random = playerSettings.character_is_random
   sanitized.cursor = playerSettings.cursor -- nil when from login
-  sanitized.inputMethod = (playerSettings.inputMethod or "controller") --one day we will require message to include input method, but it is not this day.
+  sanitized.inputMethod = (playerSettings.inputMethod or "controller")
   sanitized.level = playerSettings.level
   sanitized.panels_dir = playerSettings.panels_dir
   sanitized.ready = playerSettings.ready -- nil when from login
@@ -145,7 +145,7 @@ function ClientMessages.sanitizeLeaderboardRequest(leaderboardRequest)
   local sanitized =
   {
     leaderboard_request = leaderboardRequest.leaderboard_request,
-    -- default value only for slow adaption, remove and sanity check later
+    -- older clients don't send leaderboardType
     gameModeId = leaderboardRequest.leaderboardType or GameModes.IDs.TWO_PLAYER_VS,
   }
 

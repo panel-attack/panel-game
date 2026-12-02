@@ -13,7 +13,6 @@ local LanguageSelectSetup = class(function(self, sceneParams)
 end, Scene)
 
 function LanguageSelectSetup:load(sceneParams)
-  -- Create a centered vertical stack panel for all content
   local contentStack = ui.StackPanel({
     alignment = "top",
     layoutRules = {
@@ -24,14 +23,12 @@ function LanguageSelectSetup:load(sceneParams)
   })
   self.uiRoot:addChild(contentStack)
 
-  -- Title
   local titleLabel = ui.Label({
     text = "Select your language",
     translate = false
   })
   contentStack:addElement(titleLabel)
 
-  -- Spacer for gap between title and menu
   local spacer = ui.UiElement({
     layoutRules = {sizing = Layout.fixedSize(1, 30)}
   })
@@ -43,7 +40,6 @@ function LanguageSelectSetup:load(sceneParams)
     translate = false
   })
 
-  -- Language selection menu
   self.menu = self:createLanguageMenu()
   contentStack:addElement(self.menu)
   self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)

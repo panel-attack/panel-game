@@ -36,10 +36,7 @@ require("common.lib.util")
 ---@field combo_size integer? size of the regular match the panel is part of; size compared against index determines the pop timing; also used for determining popFX size
 ---@field combo_index integer? pop index among panels in the regular match; index compared against size determines the pop timing
 ---@field isSwappingFromLeft boolean? a direction indicator so we can check if swaps are possible with currently swapping panels and their surroundings
----@field dont_swap boolean? if a panel is not supposed to be swappable for arcane reasons it gets flagged down with this
---- in the future this should probably get axed
---- in about all scenarios swapping is forbidden cause a panel should hover after completing its swap
---- or something like that...maybe we could check "queuedHover" instead?
+---@field dont_swap boolean? set while the panel must not be swapped, in most cases because it has to hover once its swap completes
 ---@field queuedHover boolean? if a panel is swapping while the panel below finishes its popped state
 --- then this panel should be forced to hover after and the panels above as well
 --- indicated by this bool for itself and the panels above
@@ -58,39 +55,25 @@ local function clear_flags(panel, clearChaining)
   -- in normal state normally nothing happens until you touch it or its surroundings
   panel.state = "normal"
 
-  -- combo fields
-  -- index compared against size determines the pop timing
   panel.combo_index = nil
-  -- size compared against index determines the pop timing
-  -- also used for determining popFX size
   panel.combo_size = nil
 
-  -- a direction indicator so we can check if swaps are possible with currently swapping panels
-  -- ...and their surroundings
   panel.isSwappingFromLeft = nil
   -- if a panel is not supposed to be swappable it gets flagged down with this
   -- in the future this should probably get axed
   -- in about all scenarios swapping is forbidden cause a panel should hover after completing its swap
   -- or something like that...so we could check "queuedHover" instead (see below)
   panel.dont_swap = nil
-  -- if a panel is swapping while the panel below finishes its popped state
-  -- then this panel should be forced to hover after and the panels above as well
-  -- indicated by this bool for itself and the panels above
   panel.queuedHover = nil
 
   -- this is optional to be cleared cause a lot of times we want to keep that information
   if clearChaining then
     panel.chaining = nil
   end
-  -- Animation timer for "bounce" after falling from garbage.
   panel.fell_from_garbage = nil
 
-  -- a convenience bool to know whether we should take a closer look at a panel this frame or not
   panel.stateChanged = false
 
-  -- panels are updated bottom to top
-  -- panels will check if this is set on the panel below to update their chaining state
-  -- in combination with their own state
   panel.propagatesChaining = false
 
   -- a flag to determine if a hovering panel can be matched or not
@@ -120,29 +103,21 @@ local function clear(panel, clearChaining, clearColor)
   panel.timer = 0
   -- while swapping, the timer also offsets where the panel is drawn
 
-  -- total time for the panel to go from being matched to converting into a non-garbage panel
   panel.initial_time = nil
-  -- variables for handling pop FX
   panel.pop_time = nil
   panel.pop_index = nil
 
-  -- garbage fields
-  -- garbage is anchored at the bottom left corner with 0 for x and y offset
   panel.x_offset = nil
   panel.y_offset = nil
-  -- total width and height of the garbage block
   panel.width = nil
   panel.height = nil
-  -- may indicate shock garbage
   panel.metal = nil
   -- all panels in a garbage block have the same shake_time
   -- the shake_time gets cleared once the panel lands for the first time while on screen
   panel.shake_time = nil
 
-  -- garbage panels and regular panels behave differently in about any scenario
   panel.isGarbage = false
 
-  -- Also flags
   clear_flags(panel, clearChaining)
 end
 
@@ -188,7 +163,6 @@ local function getPanelBelow(panel, panels)
   --   return nil
   -- else
     return panels[panel.row - 1][panel.column]
-  -- end
 end
 
 ---@param panel Panel
@@ -200,7 +174,6 @@ local function supportedFromBelow(panel, panels)
   end
 
   if panel.isGarbage then
-    -- check if it supported in any column over the entire width of the garbage
     local startColumn = panel.column - panel.x_offset
     local endColumn = panel.column - panel.x_offset + panel.width - 1
     for column = startColumn, endColumn do
@@ -252,11 +225,10 @@ local function land(panel)
     panel.state = "normal"
   else
     if panel.fell_from_garbage then
-    -- terminate falling animation related stuff
       panel.fell_from_garbage = nil
     end
     panel.state = "landing"
-      -- This timer is solely for animation, should probably put that elsewhere
+      -- the landing timer only drives the landing animation
     panel.timer = 12
   end
   panel.stateChanged = true
@@ -314,7 +286,6 @@ normalState.update = function(panel, panels)
             -- in that case, skip the hover and fall immediately with the garbage
             fall(panel, panels)
           elseif panelBelow.state == "normal" then
-            -- this is a normal fall, give full hover time
             normalState.enterHoverState(panel, panelBelow, panel.frameTimes.HOVER, panels)
           end
           -- else
@@ -328,8 +299,7 @@ normalState.update = function(panel, panels)
           local hoverTime = panelBelow.timer
           local hoverPanel = getPanelBelow(panelBelow, panels)
           while hoverPanel and hoverPanel.state == "swapping" do
-            -- for every swapping panel below we add up the remaining time of the swap
-            -- this is how the old code did it, it is unclear whether that is actually correct behaviour confirmed in PdP/TA
+            -- every swapping panel below adds its remaining swap time, as the old code did; replays depend on it
             hoverTime = hoverTime + hoverPanel.timer
             hoverPanel = getPanelBelow(hoverPanel, panels)
           end
@@ -496,8 +466,6 @@ matchedState.changeState = function(panel, panels)
       panel.state = "normal"
     end
   else
-    -- This panel's match just finished the whole flashing and looking distressed thing.
-    -- It is given a pop time based on its place in the match.
     panel.state = "popping"
     panel.timer = panel.combo_index * panel.frameTimes.POP
     panel.stateChanged = true
@@ -556,11 +524,8 @@ end
 ---@param panel Panel
 ---@param panels nil
 poppedState.changeState = function(panel, panels)
-  -- It's time for this panel
-  -- to be gone forever :'(
   panel:onPopped()
   clear(panel, true, true)
-  -- Flag so panels above can know whether they should be chaining or not
   panel.propagatesChaining = true
   panel.stateChanged = true
 end
@@ -594,8 +559,6 @@ hoverState.changeState = function(panel, panels)
       -- if the panel below is not hovering and not empty, we land (commonly happens for panels transformed from garbage)
       land(panel)
     else
-      -- This panel is no longer hovering.
-      -- it will immediately commence to fall
       fall(panel, panels)
     end
   else
@@ -607,7 +570,6 @@ end
 ---@param panels Panel[][]
 fallingState.update = function(panel, panels)
   if panel.row == 1 then
-    -- if it's on the bottom row, it should surely land
     land(panel)
   elseif supportedFromBelow(panel, panels) then
     if panel.isGarbage then
@@ -622,7 +584,6 @@ fallingState.update = function(panel, panels)
       end
     end
   else
-    -- empty panel below
     fall(panel, panels)
   end
 
@@ -681,7 +642,6 @@ dimmedState.changeState = function(panel)
 end
 
 deadState.update = function(panel, panels)
-  -- dead is dead
 end
 
 -- returns true if this panel is allowed to be swapped based on its color, state and dont_swap flag
@@ -690,10 +650,8 @@ end
 ---@return boolean # if the panel can be swapped
 function Panel.allowsSwap(self)
   -- the panel was flagged as unswappable inside of the swap function
-  -- this flag should honestly go die and the connected checks should be part of the Stack's canSwap func if possible
   if self.dont_swap then
     return false
-  -- can't swap garbage panels or even garbage to start with
   elseif self.isGarbage then
     return false
   else
@@ -719,7 +677,6 @@ function Panel.regularColorsArray()
     5, -- diamonds
     6, -- inverse triangles
   }
-  -- Note see the methods below for square, shock, and colorless
 end
 
 ---@return integer[] extendedRegularColorsArray table with all non-shock panel color indices
@@ -800,11 +757,9 @@ end
 ---@param panel2 Panel
 ---@param panels Panel[][]
 function Panel.switch(panel1, panel2, panels)
-  -- confirm the panel positions are up to date
   assert(panel1.id == panels[panel1.row][panel1.column].id)
   assert(panel2.id == panels[panel2.row][panel2.column].id)
 
-  -- confirm the panels are directly adjacent to each other
   local rowDiff = panel1.row - panel2.row
   local colDiff = panel1.column - panel2.column
   assert(math.abs(rowDiff + colDiff) == 1)
@@ -812,7 +767,6 @@ function Panel.switch(panel1, panel2, panels)
   local p1row = panel1.row
   local p1col = panel1.column
 
-  -- update the coordinates on the panels
   panel1.row = panel2.row
   panel1.column = panel2.column
   panel2.row = p1row

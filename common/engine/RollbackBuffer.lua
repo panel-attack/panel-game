@@ -38,7 +38,6 @@ function RollbackBuffer:rollbackToFrame(frame)
   if frame < 0 then
     error("Cannot rollback to negative frame numbers")
   elseif frame > self.frames[wrap(1, self.currentIndex - 1, self.size)] then
-    -- target frame is greater than our most recent non-stale frame
     return nil
   elseif self.frames[self.currentIndex] and frame < self.frames[self.currentIndex] then
     -- self.frames[self.currentIndex] is verifiable the oldest copy we have (if we have one)

@@ -22,24 +22,19 @@ function SliderMenuItem.create(options)
 
   local menuItem = SliderMenuItem(options)
 
-  -- Create label (left side)
   local label = Label({
     text = options.labelText
   })
 
-  -- Position slider (right side)
   local slider = options.slider
 
-  -- Store references
   menuItem.label = label
   menuItem.slider = slider
 
-  -- the label and the slider in a row, centered on each other
   menuItem:setLayoutRule("childGap", SPACE_BETWEEN)
   menuItem:setLayoutRule("padding", {right = MenuItem.PADDING, top = MenuItem.PADDING, bottom = MenuItem.PADDING})
   menuItem:setLayoutRule("childAlignment", {y = "center"})
 
-  -- Add children
   menuItem:addChild(label)
   menuItem:addChild(slider)
 
@@ -48,7 +43,6 @@ end
 
 function SliderMenuItem:drawSelf()
   if self.isSelected and self.slider.getSelectedItemRect then
-    -- Get the rectangle of the currently selected slider item
     local rect = self.slider:getSelectedItemRect()
 
     if rect then
@@ -63,12 +57,10 @@ function SliderMenuItem:drawSelf()
       local absoluteX = sliderRect.x + rect.x
       local absoluteY = sliderRect.y + rect.y
 
-      -- Draw pulsing background fill
       local bgColor = GAME.theme.colors.menuSelectedBackgroundColor
       GraphicsUtil.drawRectangle("fill", absoluteX, absoluteY, rect.width, rect.height,
         bgColor[1], bgColor[2], bgColor[3], fillOpacity)
 
-      -- Draw pulsing border
       local borderColor = GAME.theme.colors.menuSelectedBorderColor
       GraphicsUtil.drawRectangle("line", absoluteX, absoluteY, rect.width, rect.height,
         borderColor[1], borderColor[2], borderColor[3], borderOpacity)

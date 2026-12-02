@@ -191,7 +191,6 @@ local Stack = class(
 
     s.speed = s.levelData.startingSpeed
     if s.levelData.speedIncreaseMode == LevelData.SPEED_INCREASE_MODES.TIME_INTERVAL then
-      -- mode 1: increase speed based on fixed intervals
       s.nextSpeedIncreaseClock = DT_SPEED_INCREASE
     else
       s.panels_to_speedup = PANELS_TO_NEXT_SPEED[s.speed]
@@ -244,7 +243,6 @@ local Stack = class(
     s.n_prev_active_panels = 0
     s.swappingPanelCount = 0
 
-    -- Player input stuff:
     s.manual_raise = false
     s.manual_raise_yet = false
     s.prevent_manual_raise = false
@@ -253,7 +251,7 @@ local Stack = class(
     -- number of ticks a movement key has to be held before the cursor begins to move at 1 movement per frame
     s.cur_wait_time = DEFAULT_INPUT_REPEAT_DELAY
     s.cur_timer = 0 -- number of ticks for which a new direction's been pressed
-    s.cursorDirection = nil -- the direction pressed
+    s.cursorDirection = nil
     s.cur_row = args.stackSetupModifications.startingRow or 7
     s.cur_col = args.stackSetupModifications.startingCol or 3
     s.queuedSwapColumn = 0
@@ -399,7 +397,6 @@ local function restoreStackData(stack, copy, frame)
     stack.currentGarbageDropColumnIndexes[garbageWidth] = copy.currentGarbageDropColumnIndexes[garbageWidth]
   end
 
-  -- roll up the panel copies into the table structure
   for i, panelCopy in ipairs(copy.panels) do
     local row = panelCopy.row
     local column = panelCopy.column
@@ -573,7 +570,6 @@ end
 
 function Stack:hasFallingGarbage()
   -- iterating top to bottom as finding falling garbage in upper rows is more likely
-  -- we shouldn't have to check quite 3 rows above height, but just to make sure...
   for row = math.min(self.height + 3, #self.panels), 1, -1 do
     for col = 1, self.width do
       if self.panels[row][col].isGarbage and self.panels[row][col].state == "falling" then
@@ -616,7 +612,6 @@ function Stack:controls()
 
     if canSetCursor then
       if self.cur_col ~= cursorColumn or self.cur_row ~= cursorRow or (cursorColumn == 0 and cursorRow == 0) then
-        -- We moved the cursor from a previous column, try to swap
         if self.cur_col ~= 0 and self.cur_row ~= 0 and cursorColumn ~= self.cur_col and cursorRow ~= 0 then
           local panel1 = self.panels[cursorRow][cursorColumn]
           local panel2 = self.panels[self.cur_row][self.cur_col]
@@ -627,11 +622,10 @@ function Stack:controls()
       end
     end
 
-    -- Make sure we don't set the cursor higher than the top allowed row
     if self.cur_row > 0 and self.cur_row > self.top_cur_row then
       self.cur_row = self.top_cur_row
     end
-  else --input method is controller
+  else
     local swap, up, down, left, right
     raise, swap, up, down, left, right = unpack(KeyDataEncoding.base64decode[sdata])
 
@@ -683,7 +677,6 @@ function Stack:shouldRun(runsSoFar)
     return true
   end
 
-  -- Decide how many frames of input we should run.
   local buffer_len = #self.confirmedInput - self.clock
 
   -- If we are local we always want to catch up and run the new input which is already appended
@@ -720,9 +713,7 @@ function Stack:run()
     end
   end
 
-  --prof.push("Stack:setupInput")
   self:setupInput()
-  --prof.pop("Stack:setupInput")
 
 
   if self.behaviours.delaySimulationUntil == "countdownEnded" and self.clock <= (consts.COUNTDOWN_START + consts.COUNTDOWN_LENGTH) then
@@ -732,7 +723,6 @@ function Stack:run()
     end
   end
 
-  --prof.push("Stack:simulate")
   if self.stopWatchIsRunning then
     self:runPhysics()
   else
@@ -752,9 +742,6 @@ function Stack:run()
     end
   end
 
-  -- Phase 3. /////////////////////////////////////////////////////////////
-  -- Actions performed according to player input
-
   self:applyCursorDirection(self.cursorDirection)
 
   --prof.push("new swap")
@@ -765,7 +752,6 @@ function Stack:run()
     local rightPanel = self.panels[self.cur_row][self.cur_col + 1]
     self:tryQueueSwap(leftPanel, rightPanel)
   end
-  --prof.pop("new swap")
 
   self:handleManualRaise()
 
@@ -779,7 +765,6 @@ function Stack:run()
   end
 
   self.clock = self.clock + 1
-  --prof.pop("Stack:simulate")
   prof.pop("Stack:run")
   self:emitSignal("finishedRun")
 end
@@ -809,7 +794,6 @@ function Stack:receiveConfirmedInput(input)
     local inputs = string.toCharTable(input)
     tableUtils.appendToList(self.confirmedInput, inputs)
   end
-  --logger.debug("Player " .. self.which .. " got new input. Total length: " .. #self.confirmedInput)
 end
 
 function Stack:isToppedOut()
@@ -834,20 +818,16 @@ function Stack:updatePanels()
 end
 
 function Stack:shouldDropGarbage()
-  -- this is legit ugly, these should rather be returned in a parameter table
-  -- or even better in a dedicated garbage class table
   local garbage = self.incomingGarbage:peek()
 
   if not garbage then
     return false
   elseif self:isToppedOut() then
-    -- new garbage can't drop if the stack is full
     return false
   elseif self:hasFallingGarbage() then
     -- new garbage always drops one by one
     return false
   else
-    -- Verify that there are no panels in the way above the stack
     for i = self.height + 1, #self.panels do
       if self.panels[i] then
         for j = 1, self.width do
@@ -868,7 +848,6 @@ function Stack:shouldDropGarbage()
   if not self:hasActivePanels() then
     return true
   elseif garbage.isChain then
-    -- drop chain garbage higher than 1 row immediately
     return garbage.height > 1
   else
     if garbage.height > 1 then
@@ -890,15 +869,10 @@ function Stack:runPhysics()
 
   self.wasToppedOut = self:isToppedOut()
 
-  --prof.push("simulate 1")
   self:decrementInvincibilityTimers()
   self:updateRiseLock()
   self:updateSpeed()
-  --prof.pop("simulate 1")
 
-  --prof.push("passive raise")
-  -- Phase 0 //////////////////////////////////////////////////////////////
-  -- Stack automatic rising
   if self.behaviours.passiveRaise then
     if self:advancePassiveRaise() then
       if self:checkGameOver() then
@@ -906,9 +880,7 @@ function Stack:runPhysics()
       end
     end
   end
-  --prof.pop("passive raise")
 
-  --prof.push("reset stuff")
   if not self.wasToppedOut and not self:hasFallingGarbage() then
     self.health = self.levelData.maxHealth
   end
@@ -916,7 +888,6 @@ function Stack:runPhysics()
   if self.displacement % 16 ~= 0 then
     self.top_cur_row = self.height - 1
   end
-  --prof.pop("reset stuff")
 
   --prof.push("old swap")
   -- Begin the swap we input last frame.
@@ -925,13 +896,10 @@ function Stack:runPhysics()
     self.queuedSwapColumn = 0
     self.queuedSwapRow = 0
   end
-  --prof.pop("old swap")
 
   self:checkMatches()
   self:updatePanels()
   self:updateActivePanelCount()
-  --prof.push("chain update")
-  -- if at the end of the routine there are no chain panels, the chain ends.
   if self.chain_counter ~= 0 and not self:hasChainingPanels() then
     self.tally:addChain(self.chain_counter)
     self.chain_counter = 0
@@ -941,11 +909,8 @@ function Stack:runPhysics()
       self.outgoingGarbage:finalizeCurrentChain(self.stopWatch)
     end
   end
-  --prof.pop("chain update")
 
-  --prof.push("process staged garbage")
   self.outgoingGarbage:processStagedGarbageForClock(self.stopWatch)
-  --prof.pop("process staged garbage")
 
   self:removeExtraRows()
 
@@ -972,8 +937,6 @@ function Stack:decrementInvincibilityTimers()
 end
 
 function Stack:handleManualRaise()
-  --prof.push("active raise")
-  -- MANUAL STACK RAISING
   if self.behaviours.allowManualRaise and self.manual_raise then
     if not self.rise_lock then
       -- no rise lock, the manual raise proceeds in the standard case
@@ -1014,12 +977,10 @@ function Stack:handleManualRaise()
   -- if the stack is rise locked when you press the raise button,
   -- the raising is suspended
   end
-  --prof.pop("active raise")
 end
 
 ---@param direction CursorDirection?
 function Stack:applyCursorDirection(direction)
-  --prof.push("cursor movement")
   if self.inputMethod == "touch" then
     --with touch, cursor movement happen at stack:control time
   else
@@ -1036,7 +997,6 @@ function Stack:applyCursorDirection(direction)
   if self.cur_timer ~= self.cur_wait_time then
     self.cur_timer = self.cur_timer + 1
   end
-  --prof.pop("cursor movement")
 end
 
 ---@param direction CursorDirection
@@ -1046,8 +1006,6 @@ function Stack:moveCursorInDirection(direction)
 end
 
 function Stack:updateSpeed()
-  --prof.push("speed increase")
-  -- Increase the speed if applicable
   if self.levelData.speedIncreaseMode == 1 then
     -- increase per interval
     if self.clock == self.nextSpeedIncreaseClock then
@@ -1059,13 +1017,11 @@ function Stack:updateSpeed()
     self.speed = min(self.speed + 1, 99)
     self.panels_to_speedup = self.panels_to_speedup + PANELS_TO_NEXT_SPEED[self.speed]
   end
-  --prof.pop("speed increase")
 end
 
 ---@return boolean? # if any raising did indeed happen
 function Stack:advancePassiveRaise()
   if self.manual_raise then
-    -- handle all of manual raise here sometime in the far future
     -- currently this finishes a raise from the PREVIOUS frame so it may ignore rise_lock
     if self.displacement == 0 and self.has_risen then
       -- edge case that only occurs when manual raise is pressed at displacement = 1 on the previous frame
@@ -1080,7 +1036,7 @@ function Stack:advancePassiveRaise()
         self.health = self.health - 1
       else
         self.rise_timer = self.rise_timer - 1
-        if self.rise_timer <= 0 then -- try to rise
+        if self.rise_timer <= 0 then
           self.displacement = self.displacement - 1
           if self.displacement == 0 then
             self.prevent_manual_raise = false
@@ -1134,7 +1090,6 @@ function Stack:runCountdown()
       end
     end
     if self.countdown_timer == 0 then
-      --we are done counting down
       self.do_countdown = false
       self.countdown_timer = nil
     end
@@ -1196,19 +1151,14 @@ end
 ---@return integer? healthCost
 function Stack:canSwap(panel1, panel2)
   if math.abs(panel1.column - panel2.column) ~= 1 or panel1.row ~= panel2.row then
-    -- panels are not horizontally adjacent, can't swap
     return false
   elseif self.do_countdown or self.clock <= 1 then
-    -- swapping is not possible during countdown and on the first frame
     return false
   elseif self.stackOverConditions[MatchRules.StackOverConditions.SWAPS] and self.stackOverConditions[MatchRules.StackOverConditions.SWAPS] <= self.swapCount then
-    -- used all available moves in a move puzzle
     return false
   elseif panel1.color == 0 and panel2.color == 0 then
-    -- can't swap two empty spaces with each other
     return false
   elseif not panel1:allowsSwap() or not panel2:allowsSwap() then
-    -- one of the panels can't be swapped based on its state / color / garbage
     return false
   end
 
@@ -1220,7 +1170,6 @@ function Stack:canSwap(panel1, panel2)
   if row < self.height then
     panelAbove1 = self.panels[row + 1][panel1.column]
     panelAbove2 = self.panels[row + 1][panel2.column]
-    -- neither space above us can be hovering
     if panelAbove1.state == "hovering" or panelAbove2.state == "hovering" then
       return false
     end
@@ -1295,7 +1244,6 @@ end
 
 -- Removes unneeded rows from the top of the stack
 function Stack:removeExtraRows()
-  --prof.push("removeExtraRows")
   for row = #self.panels, self.height + 1, -1 do
     for col = 1, self.width do
       if self.panels[row][col].color ~= 0 then
@@ -1304,7 +1252,6 @@ function Stack:removeExtraRows()
     end
     self.panels[row] = nil
   end
-  --prof.pop("removeExtraRows")
 end
 
 -- tries to drop a width x height garbage.
@@ -1324,7 +1271,6 @@ function Stack:getGarbageSpawnColumn(garbageWidth)
   local columns = self.garbageSizeDropColumnMaps[garbageWidth]
   local index = self.currentGarbageDropColumnIndexes[garbageWidth]
   local spawnColumn = columns[index]
-  -- the next piece of garbage of that width should fall at a different idx
   self.currentGarbageDropColumnIndexes[garbageWidth] = wrap(1, index + 1, #columns)
   return spawnColumn
 end
@@ -1373,7 +1319,6 @@ end
 -- Adds a new row to the play field
 function Stack:new_row()
   local panels = self.panels
-  -- move cursor up
   if self.cur_row ~= 0 then
     self.cur_row = util.bound(1, self.cur_row + 1, self.top_cur_row)
   end
@@ -1381,7 +1326,6 @@ function Stack:new_row()
     self.queuedSwapRow = self.queuedSwapRow + 1
   end
 
-  -- create new row at the top
   local stackHeight = #panels + 1
   panels[stackHeight] = {}
   self.panelSource:createNewRow(self, stackHeight)
@@ -1414,14 +1358,12 @@ function Stack:getAttackPatternData()
   if self.stopWatch > 0 then
     data.extraInfo.matchLength = frames_to_time_string(self.stopWatch)
   else
-    -- there is nothing to export!
     return
   end
   local now = os.date("*t", to_UTC(os.time()))
   data.extraInfo.dateGenerated = string.format("%04d-%02d-%02d-%02d-%02d-%02d", now.year, now.month, now.day, now.hour, now.min, now.sec)
 
   data.mergeComboMetalQueue = false
-  -- TODO: Adjust the export to account for presence of countdown for the delayBeforeStart once it has been moved to a behaviour
   data.delayBeforeStart = 0
   data.delayBeforeRepeat = 91
   local defaultEndTime = 70
@@ -1526,10 +1468,8 @@ function Stack:hasChainingPanels()
 end
 
 function Stack:updateActivePanelCount()
-  --prof.push("updateActivePanelCount")
   self.n_prev_active_panels = self.n_active_panels
   self.n_active_panels, self.swappingPanelCount = self:getActivePanelCount()
-  --prof.pop("updateActivePanelCount")
 end
 
 ---@return integer activePanelCount
@@ -1574,7 +1514,6 @@ function Stack:updateRiseLock()
     self.rise_lock = false
   end
 
-  -- prevent manual raise is set true when manually raising
   if previousRiseLock and not self.rise_lock then
     self.prevent_manual_raise = false
   end
@@ -1601,11 +1540,7 @@ function Stack:checkGameOver()
         if self.health <= value and self.shake_time <= 0 then
           return true
         elseif not self.rise_lock and self.behaviours.allowManualRaise and self.wasToppedOut and self.manual_raise then
-          -- this check is disputable, see https://github.com/panel-attack/panel-game/issues/437
-          -- with 1 maxHealth the difference is negligible as clearing out stop time means game over on the next frame if no swap was queued with the raise
-          -- but on lower levels it becomes rather easy to accidently kill yourself
-          -- this can be viewed as a positive (prepares for level 10 and punishes dangerous use of inputs; one tap -> one entire row, no need to hold down)
-          -- but also as a negative (accidently killing yourself in non-threatening circumstances)
+          -- disputed in https://github.com/panel-attack/panel-game/issues/437: on low levels it makes a raise into a game over easy
           return true
         end
       elseif not self:hasActivePanels() and not self:swapQueued() and self.stopWatchIsRunning then
@@ -1620,7 +1555,6 @@ function Stack:checkGameOver()
         elseif stackOverCondition == MatchRules.StackOverConditions.CHAIN then
           if value == false then
             if tableUtils.trueForAny(self.outgoingGarbage.history, isCompletedChain) then
-              -- the chain dropped
               return true
             elseif self.panels_cleared > 0 and self.chain_counter == 0 then
               return true
@@ -1809,7 +1743,6 @@ function Stack:shakeFramesForGarbageSize(width, height)
   -- shake time directly scales with the number of panels contained in the garbage
   local panelCount = width * height
 
-  -- sanitization for garbage dimensions has to happen elsewhere (garbage queue?), not here
 
   if panelCount > #GARBAGE_SIZE_TO_SHAKE_FRAMES then
     return GARBAGE_SIZE_TO_SHAKE_FRAMES[#GARBAGE_SIZE_TO_SHAKE_FRAMES]
@@ -1841,7 +1774,6 @@ function Stack:toReplayStack(stackIndex)
 end
 
 function Stack:deinit()
-  -- put allocations used for storing panel information back into the rollbackPanelBuffer
   for i = self.rollbackBuffer.size, 1, -1 do
     local copy = self.rollbackBuffer.buffer[i]
     if copy and copy.stackData then
@@ -1861,7 +1793,6 @@ function Stack:addScore(score)
   self.score = self.score + score
   if (self.score > 99999) then
     self.score = 99999
-  -- lol owned
   end
 end
 

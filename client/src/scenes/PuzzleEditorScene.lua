@@ -66,7 +66,6 @@ function PuzzleEditorScene:customLoad()
   if self.match.stacks[1] then
     self.match.stacks[1].engine.do_countdown = true
 
-    -- Initialize cursor position from puzzle if set
     if self.originalPuzzle.cursorStartLeft then
       self.match.stacks[1].engine.cur_row = self.originalPuzzle.cursorStartLeft.row
       self.match.stacks[1].engine.cur_col = self.originalPuzzle.cursorStartLeft.column
@@ -123,7 +122,6 @@ function PuzzleEditorScene:createPuzzleGrid()
   local scaledOriginX = stack.panelOriginX * stack.gfxScale
   local scaledOriginY = stack.panelOriginY * stack.gfxScale
 
-  -- Create single overlay for all touch interactions and drawing
   local stackOverlay = PuzzleEditorStackOverlay({
     layoutRules = {
       sizing = Layout.fixedSize(stack.engine.width * panelSize, stack.engine.height * panelSize),
@@ -133,7 +131,6 @@ function PuzzleEditorScene:createPuzzleGrid()
     puzzleEditor = self
   })
 
-  -- Store reference for access by other methods
   self.puzzleStackOverlay = stackOverlay
 
   return stackOverlay
@@ -173,7 +170,6 @@ function PuzzleEditorScene:createPaletteButtons()
     palettePanel:addChild(button)
   end
 
-  -- Add cursor button after the colorless button
   local cursorIndex = #colors + 1
   local row = math.floor((cursorIndex - 1) / buttonsPerRow)
   local col = (cursorIndex - 1) % buttonsPerRow
@@ -187,7 +183,6 @@ function PuzzleEditorScene:createPaletteButtons()
   self.paletteButtons[cursorIndex] = {button = cursorButton, color = "cursor"}
   palettePanel:addChild(cursorButton)
 
-  -- Add garbage button
   local garbageIndex = cursorIndex + 1
   row = math.floor((garbageIndex - 1) / buttonsPerRow)
   col = (garbageIndex - 1) % buttonsPerRow
@@ -201,7 +196,6 @@ function PuzzleEditorScene:createPaletteButtons()
   self.paletteButtons[garbageIndex] = {button = garbageButton, color = "garbage"}
   palettePanel:addChild(garbageButton)
 
-  -- Add shock garbage button
   local shockGarbageIndex = garbageIndex + 1
   row = math.floor((shockGarbageIndex - 1) / buttonsPerRow)
   col = (shockGarbageIndex - 1) % buttonsPerRow
@@ -234,7 +228,6 @@ end
 function PuzzleEditorScene:createEditorControls()
   local controls = {}
 
-  -- the title is centered across the panel
   local titleRow = ui.UiElement({layoutRules = {sizing = {horizontal = Layout.GROW}, childAlignment = Layout.CENTER_HORIZONTALLY}})
   titleRow:addChild(ui.Label({
     text = "Panel Editor",
@@ -445,7 +438,6 @@ function PuzzleEditorScene:startDrag(row, column)
     self.garbageDragCurrent = {row = row, column = column}
     logger.debug("Started garbage drag at row=" .. row .. ", column=" .. column)
   else
-    -- For normal panel editing, just place the panel immediately
     self:editPanel(row, column, self.selectedPanelType)
   end
 end
@@ -454,7 +446,6 @@ function PuzzleEditorScene:updateDrag(row, column)
   if self.isDraggingGarbage then
     self.garbageDragCurrent = {row = row, column = column}
   else
-    -- For normal panel editing, continue painting panels
     self:editPanel(row, column, self.selectedPanelType)
   end
 end
@@ -477,14 +468,12 @@ function PuzzleEditorScene:clearGarbageBlock(row, column)
   local stack = self.match.stacks[1]
   local panel = stack.engine.panels[row][column]
 
-  -- If this panel is not garbage, nothing to clear
   if not panel.isGarbage then
     return
   end
 
   local garbageId = panel.garbageId
 
-  -- Find and clear all panels with the same garbage ID
   for r = 1, stack.engine.height do
     for c = 1, stack.engine.width do
       local p = stack.engine.panels[r][c]
@@ -509,7 +498,6 @@ function PuzzleEditorScene:placeGarbageBlock()
   local endRow = self.garbageDragCurrent.row
   local endCol = self.garbageDragCurrent.column
 
-  -- Calculate garbage dimensions and position
   local minRow = math.min(startRow, endRow)
   local maxRow = math.max(startRow, endRow)
   local minCol = math.min(startCol, endCol)
@@ -520,7 +508,6 @@ function PuzzleEditorScene:placeGarbageBlock()
 
   -- Shock garbage is limited to 1 panel high
   if self.shockGarbageMode and height > 1 then
-    -- Keep only the start row for shock garbage
     maxRow = startRow
     minRow = startRow
     height = 1
@@ -531,7 +518,6 @@ function PuzzleEditorScene:placeGarbageBlock()
     width = 6
   end
 
-  -- Ensure we don't exceed board boundaries
   if maxCol > stack.engine.width then
     local excess = maxCol - stack.engine.width
     minCol = minCol - excess
@@ -553,7 +539,6 @@ function PuzzleEditorScene:placeGarbageBlock()
     height = maxRow - minRow + 1
   end
 
-  -- Clear any intersecting garbage blocks
   local clearedGarbageIds = {}
   for row = minRow, maxRow do
     for col = minCol, maxCol do
@@ -567,7 +552,6 @@ function PuzzleEditorScene:placeGarbageBlock()
     end
   end
 
-  -- Create garbage block
   self.garbageIdCounter = self.garbageIdCounter + 1
   local garbageId = self.garbageIdCounter
 
@@ -607,11 +591,8 @@ function PuzzleEditorScene:editPanel(row, column, newColor)
   end
 
   if self.cursorMode then
-    -- Handle cursor position setting
     if column >= 1 and column <= 5 then
-      -- Set cursor start position
       self.originalPuzzle.cursorStartLeft = {row = row, column = column}
-      -- Update the live stack cursor position
       stack.engine.cur_row = row
       stack.engine.cur_col = column
       logger.debug("Cursor start position set to row=" .. row .. ", column=" .. column)
@@ -629,7 +610,6 @@ function PuzzleEditorScene:editPanel(row, column, newColor)
       self.statusLabel:setText("* Unsaved changes")
     end
 
-    -- Stay in cursor mode until user selects a different tool
     return
   end
 
@@ -646,12 +626,10 @@ function PuzzleEditorScene:editPanel(row, column, newColor)
       self.statusLabel:setText("* Unsaved changes")
     end
 
-    -- If we're overwriting a garbage panel, clear the entire garbage block
     if panel.isGarbage then
       self:clearGarbageBlock(row, column)
     end
 
-    -- Properly clear all panel state before setting new color
     panel:clear(true, false)
     panel.color = newColor
     panel.stateChanged = true
@@ -714,10 +692,8 @@ function PuzzleEditorScene:promptSave()
 end
 
 function PuzzleEditorScene:clearSolution()
-  -- Clear the solution from the original puzzle
   self.originalPuzzle.solution = nil
 
-  -- Mark as having unsaved changes
   if not self.hasUnsavedChanges then
     self.hasUnsavedChanges = true
     self.statusLabel:setText("* Unsaved changes")

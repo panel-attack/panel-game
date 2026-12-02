@@ -10,7 +10,6 @@ local PuzzleSet = require("client.src.PuzzleSet")
 local PuzzleSetIterator = class(function(self, puzzleSet)
   self.puzzleSet = puzzleSet
   self.currentIndex = 0
-  -- Build puzzle indices list for basic iterator
   if puzzleSet then
     self.puzzleIndicesList = {}
     for i = 1, #puzzleSet.puzzles do
@@ -72,7 +71,6 @@ function PuzzleSetIterator.makePuzzleSetIterator(puzzleSet, puzzleSetIndices, st
   local iterator = PuzzleSetIterator()
   startIndex = startIndex or 1
   
-  -- Navigate to the target puzzle set using the indices
   local targetSet = puzzleSet
   local targetIndices = {}
   for _, index in ipairs(puzzleSetIndices) do
@@ -88,7 +86,6 @@ function PuzzleSetIterator.makePuzzleSetIterator(puzzleSet, puzzleSetIndices, st
   
   -- depth-first: a set's own puzzles, then each child set's in turn
   local function collectPuzzlesRecursive(currentSet, currentIndices, depth)
-    -- Add puzzles from current set at this depth level
     for i = 1, #currentSet.puzzles do
       local indices = {}
       for _, idx in ipairs(currentIndices) do
@@ -98,7 +95,6 @@ function PuzzleSetIterator.makePuzzleSetIterator(puzzleSet, puzzleSetIndices, st
       puzzleIndicesList[#puzzleIndicesList + 1] = indices
     end
     
-    -- Then recursively process child sets
     if currentSet.puzzleSets then
       for childIndex, childSet in ipairs(currentSet.puzzleSets) do
         local childIndices = {}
@@ -111,7 +107,6 @@ function PuzzleSetIterator.makePuzzleSetIterator(puzzleSet, puzzleSetIndices, st
     end
   end
   
-  -- Start recursive collection from target set
   collectPuzzlesRecursive(targetSet, targetIndices, 0)
   
   iterator.puzzleIndicesList = puzzleIndicesList

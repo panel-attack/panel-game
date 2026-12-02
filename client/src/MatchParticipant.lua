@@ -189,7 +189,6 @@ function MatchParticipant:setPanels(panelId)
     if panels[panelId] then
       self.settings.panelId = panelId
     else
-      -- default back to config panels always
       self.settings.panelId = config.panels
     end
     -- panels are always loaded so no loading is necessary
@@ -236,7 +235,6 @@ function MatchParticipant:onMatchEnded(match)
    if self.human then
     self:setWantsReady(false)
    end
-  -- Skip refresh if character and stage are locked (e.g., in puzzle mode)
   if not self.settings.lockCharacterAndStage then
     self:refreshCharacter()
     self:refreshStage()

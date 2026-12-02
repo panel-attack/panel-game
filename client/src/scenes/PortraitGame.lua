@@ -181,15 +181,12 @@ function PortraitGame:draw()
 end
 
 function PortraitGame:flipToPortrait()
-  -- recreate the global canvas in portrait dimensions
   GAME.globalCanvas = love.graphics.newCanvas(consts.CANVAS_HEIGHT, consts.CANVAS_WIDTH, {dpiscale=GAME:newCanvasSnappedScale()})
 
   local width, height, _ = love.window.getMode()
   if system.isMobileOS() or DebugSettings.simulateMobileOS() then
-    -- flip the window dimensions to portrait
     love.window.updateMode(height, width, {})
     love.window.setFullscreen(true)
-    --GAME:updateCanvasPositionAndScale(width, height)
   end
 
   for _, player in ipairs(self.match.players) do
@@ -197,13 +194,10 @@ function PortraitGame:flipToPortrait()
       -- modify the stack to use a higher gfxScale instead of the usual 3
       local stack = player.stack
       stack.gfxScale = 5
-      -- force center it horizontally
       local frameX = (GAME.globalCanvas:getWidth() / 2 - stack:canvasWidth() / 2)
-      -- and anchor at the bottom
       local frameY = (GAME.globalCanvas:getHeight() - stack:canvasHeight())
       stack:moveToPosition(frameX, frameY)
 
-      -- create a raise button that interacts with the touch controller
       local raiseButton = ui.TextButton({
         label = ui.Label({text = "raise", fontSize = 20}),
         -- the stack raises while the button is touched, so a tap is nothing more
@@ -239,14 +233,11 @@ function PortraitGame:flipToPortrait()
 end
 
 function PortraitGame:returnToLandscape()
-  -- recreate the global canvas in landscape dimensions
   GAME.globalCanvas = love.graphics.newCanvas(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT, {dpiscale=GAME:newCanvasSnappedScale()})
-  -- flip the window dimensions to landscape
   local width, height, _ = love.window.getMode()
   if system.isMobileOS() or DebugSettings.simulateMobileOS() then
     love.window.updateMode(height, width, {})
     love.window.setFullscreen(false)
-    --GAME:updateCanvasPositionAndScale(width, height)
   end
   for _, player in ipairs(self.match.players) do
     if player.isLocal and player.human and player.settings.inputMethod == "touch" then

@@ -394,17 +394,8 @@ function Room:handleGameAbort(sender)
       self:abortGame(sender, "latency_error")
     else
       logger.info("abort was judged as illegitimate with an inputCountDifference of " .. inputCountDifference)
-      -- if that is not the case, we're in a bit of a pickle as the sender already stopped the match client side
-      --  but there is no indication for the abort actually being legitimate
-      -- I don't think there is a truly fair way to resolve that situation as the assumption of manipulation makes it impossible to make a correct decision
-      --  as long as clients are given the "power" to abort (and realistically they can always do that just by Alt+F4)
-      -- ; up to now closing the room was the effective outcome either way
-      -- even running a simulation of the game to the end to see if there was a winner would not resolve it as clients could be modified to not send an input that leads to a game over
-
-      -- I think the fair thing is to assume that the client reported a loss in that scenario
-      -- if both clients end up sending an abort that is denied by above criteria they'll both report a loss
-      -- this leads to the outcome resolving as a tie which is fair as long as ties are discarded for the ladder (currently they are)
-      -- that would be a scenario in which the above condition was simply not enough to validate the abort
+      -- an abort that is not judged legitimate counts as a loss for its sender
+      -- if both players send one, the game resolves as a tie, which the ladder discards
       local outcome
       if sender.player_number == 1 then
         outcome = 2

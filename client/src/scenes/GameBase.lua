@@ -132,7 +132,6 @@ function GameBase:pickMusicSource()
   local preferredMusicSourceType = self:getPreferredMusicSourceType()
 
   if not stageHasMusic and not characterHasMusic then
-    -- fallback to default stage music if possible
     if GAME.theme.defaultStage and GAME.theme.defaultStage.hasMusic then
       return GAME.theme.defaultStage
     else
@@ -146,7 +145,7 @@ function GameBase:pickMusicSource()
     else
       return nil
     end
-  else --if preferredMusicSourceType == "characters" and characterHasMusic then
+  else
     return character
   end
 end
@@ -331,7 +330,6 @@ function GameBase:leaveWatchedMatch()
 end
 
 function GameBase:setupGameOver()
-  -- timestamp for when game over screen was first displayed
   self.gameOverStartTime = love.timer.getTime()
   self.minDisplayTime = 1 -- the minimum amount of seconds the game over screen will be displayed for
   self.maxDisplayTime = -1
@@ -357,12 +355,10 @@ function GameBase:setupGameOver()
 end
 
 function GameBase:runGameOver()
-  -- wait()
   local displayTime = love.timer.getTime() - self.gameOverStartTime
 
   self.match:run()
 
-  -- if conditions are met, leave the game over screen
   local keyPressed = self:readyToProceedToNextScene()
 
   if ((displayTime >= self.maxDisplayTime and self.maxDisplayTime ~= -1) or (displayTime >= self.minDisplayTime and keyPressed)) then
@@ -414,7 +410,7 @@ function GameBase:runGame(dt)
   self.frameInfo.currentTime = love.timer.getTime()
   self.frameInfo.expectedFrameCount = math.ceil((self.frameInfo.currentTime - self.frameInfo.startTime) * 60)
   repeat
-    prof.push("Match:run")--, self.match.clock)
+    prof.push("Match:run")
     self.frameInfo.frameCount = self.frameInfo.frameCount + 1
     framesRun = framesRun + 1
     self.match:run()
@@ -436,12 +432,10 @@ function GameBase:musicCanChange()
     return false
   end
 
-  -- someone is still catching up
   if tableUtils.trueForAny(self.match.stacks, ClientStack.isCatchingUp) then
     return false
   end
 
-  -- music waits until countdown is over
   if self.match.engine.doCountdown and self.match.engine.clock < (consts.COUNTDOWN_START + consts.COUNTDOWN_LENGTH) then
     return false
   end
@@ -552,7 +546,6 @@ function GameBase:drawHUD()
         stack:drawMultibar()
       end
 
-      -- Draw VS HUD
       if stack.player then
         stack:drawPlayerName()
         stack:drawWinCount()
@@ -561,9 +554,7 @@ function GameBase:drawHUD()
 
       stack:drawLevel()
       if stack.analytic and not DebugSettings.showStackDebugInfo() then
-        --prof.push("Stack:drawAnalyticData")
         stack:drawAnalyticData()
-        --prof.pop("Stack:drawAnalyticData")
       end
     end
 
@@ -592,7 +583,6 @@ function GameBase:drawEndGameText()
     local drawY = gameOverPosition[2]
     local continueY = drawY + padding + font:getHeight() + padding
 
-    -- Background
     GraphicsUtil.drawRectangle("fill", gameOverPosition[1] - maxWidth/2 - padding, drawY, maxWidth + 2*padding, height, 0, 0, 0, 0.8)
 
     if self.holdToContinue then

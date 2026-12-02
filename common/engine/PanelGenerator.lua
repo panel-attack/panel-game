@@ -53,9 +53,6 @@ end
 ---@param previousRow string
 ---@return string newPanels
 function PanelGenerator:generatePanels(rowWidth, ncolors, previousRow)
-  -- logger.info("generating panels with seed: " .. PanelGenerator.rng:getSeed() ..
-  --              "\nbuffer: " .. previousPanels ..
-  --              "\ncolors: " .. ncolors)
 
   if not previousRow or previousRow == "" then
     previousRow = string.rep("0", rowWidth)
@@ -108,8 +105,6 @@ function PanelGenerator:generatePanels(rowWidth, ncolors, previousRow)
     end
     newPanels = newPanels .. tostring(color)
   end
-  -- logger.debug(result)
-  -- only return the new panels
   return newPanels
 end
 

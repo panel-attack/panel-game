@@ -41,7 +41,6 @@ local Notification = class(
     self.slideOffset = 0
     self.pendingSlide = nil
     self.finished = false
-    -- the card fits its label, centered inside its padding, and is never narrower than MIN_WIDTH
     self:setLayoutRule("sizing", {horizontal = Layout.fit(MIN_WIDTH)})
     self:setLayoutRule("padding", {left = PADDING_X, right = PADDING_X, top = PADDING_Y, bottom = PADDING_Y})
     self:setLayoutRule("childAlignment", Layout.CENTER)

@@ -135,10 +135,8 @@ local function selectMenuItem(browser)
       elseif file_info.type == "directory" then
         updateBrowsingPath(current_path .. path_contents[cursor_pos] .. "/")
       else
-        --print(loc("rp_browser_error_unknown_filetype", file_info.type, selection))
       end
     else
-      --print(loc("rp_browser_error_file_not_found", selection))
     end
   end
 end

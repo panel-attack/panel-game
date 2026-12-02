@@ -355,7 +355,6 @@ function love.errorhandler(msg)
 
   print(messageToDraw)
 
-  -- Reset state.
   if love.mouse then
     love.mouse.setVisible(true)
     love.mouse.setGrabbed(false)
@@ -365,7 +364,6 @@ function love.errorhandler(msg)
     end
   end
   if love.joystick then
-    -- Stop all joystick vibrations.
     for i, v in ipairs(love.joystick.getJoysticks()) do
       v:setVibration()
     end

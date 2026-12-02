@@ -69,12 +69,6 @@ end
 -- dedicated method for sending inputs and magic prefixes
 -- this function avoids overhead by not logging outside of failure and accepting the message directly
 function Connection:send(message)
---   if type(message) == "string" then
---     local type = message:sub(1, 1)
---     if type ~= nil and NetworkProtocol.isMessageTypeVerbose(type) == false then
---       logger.debug("Connection " .. self.index .. " sending " .. message)
---     end
---   end
 
   self.outgoingMessageQueue:push(message)
 end
@@ -218,9 +212,6 @@ function Connection:recordPingReply()
 end
 
 function Connection:processMessage(messageType, data)
-  -- if messageType ~= NetworkProtocol.clientMessageTypes.acknowledgedPing.prefix then
-  --   logger.trace(self.index .. "- processing message:" .. messageType .. " data: " .. data)
-  -- end
   if messageType == "J" then
     self.incomingMessageQueue:push(data)
   elseif messageType == "I" then

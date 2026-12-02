@@ -69,7 +69,6 @@ function(self, panelSource, matchRules)
   self.ended = false
   self.aborted = false
 
-  -- Initialize internal debug configuration with non-debug defaults
   self.debug = {
     vsFramesBehind = 0
   }
@@ -85,7 +84,6 @@ Match.TYPE = "Match"
 -- the function caches the result of the first call so it should only be called when the match has ended
 ---@return BaseStack[]
 function Match:getWinners()
-  -- return a cached result if the function was already called before
   if self.winners then
     return self.winners
   end
@@ -96,7 +94,6 @@ function Match:getWinners()
 
   local winners = {}
   if #self.stacks == 1 then
-    -- with only a single stack, they always win I guess
     winners[1] = self.stacks[1]
   else
     -- the winner is determined through process of elimination
@@ -108,7 +105,6 @@ function Match:getWinners()
       local winCon, order = next(self.rules.matchWinRuleset[i])
       for j = 1, #potentialWinners do
         local potentialWinner = potentialWinners[j]
-        -- now we check for this stack whether they meet the current winCondition
         if winCon == MatchRules.MatchWinCriterias.GAME_OVER_CLOCK then
           local hasHighestGameOverClock = true
           if potentialWinner.game_over_clock > 0 then
@@ -144,8 +140,7 @@ function Match:getWinners()
             table.insert(metCondition, potentialWinner)
           end
         elseif winCon == MatchRules.MatchWinCriterias.TIME then
-          -- this currently assumes less time is better which would be correct for endless max score or challenge
-          -- probably need an alternative for a survival vs against an attack engine where more time wins
+          -- less time wins, which fits endless max score and challenges but not a survival mode where more time wins
           local hasLowestTime = true
           for k = 1, #potentialWinners do
             if k ~= j then
@@ -163,7 +158,6 @@ function Match:getWinners()
 
       if #metCondition == 1 then
         potentialWinners = metCondition
-        -- only one winner, we're done
         break
       elseif #metCondition > 1 then
         -- there is a tie in a condition, move on to the next one with only the ones still eligible
@@ -266,13 +260,6 @@ function Match:run()
     runsSoFar = runsSoFar + 1
   end
 
-  -- for i = 1, #self.players do
-  --   local stack = self.players[i].stack
-  --   if stack and stack.is_local not stack:game_ended() then
-  --     assert(#stack.confirmedInput == stack.clock, "Local games should always simulate all inputs")
-  --   end
-  -- end
-
   local endTime = love.timer.getTime()
   local timeDifference = endTime - startTime
   self.timeSpentRunning = self.timeSpentRunning + timeDifference
@@ -283,15 +270,12 @@ end
 
 ---@param stack BaseStack
 function Match:pushGarbageTo(stack)
-  -- check if anyone wants to push garbage into the stack's queue
   for _, st in ipairs(self.garbageSources[stack]) do
     local oldestTransitTime = st:getOldestFinishedGarbageTransitTime()
     if oldestTransitTime and ((not st.outgoingGarbage.illegalStuffIsAllowed) or (#stack.incomingGarbage.stagedGarbage < 72)) then
       if stack.stopWatch > oldestTransitTime then
         -- recipient went past the frame it was supposed to receive the garbage -> rollback to that frame
-        -- hypothetically, IF the receiving stack's garbage target was different than the sender forcing the rollback here
-        --  it may be necessary to perform extra steps to ensure the recipient of the stack getting rolled back is getting correct garbage
-        --  which may even include another rollback
+        -- this assumes the recipient sends its garbage back to the sender; any other target of its own would need a rollback too
         if not self:rollbackToStopWatch(stack, oldestTransitTime) and not stack.incomingGarbage.illegalStuffIsAllowed then
           -- if we can't rollback, it's a desync
           self.desyncError = true
@@ -300,7 +284,6 @@ function Match:pushGarbageTo(stack)
       end
       local garbageDelivery = st:getReadyGarbageAt(stack.stopWatch)
       if garbageDelivery then
-        --logger.debug("Pushing garbage delivery to incoming garbage queue: " .. table_to_string(garbageDelivery))
         stack:receiveGarbage(garbageDelivery)
       end
     end
@@ -352,7 +335,6 @@ end
 -- and also uses slightly different data required only in a both-sides rollback scenario that would never occur for online rollback
 ---@param clock integer
 function Match:rewindToFrame(clock)
-  -- Bounds check: don't allow rewinding to negative frames
   if clock < 0 then
     return
   end
@@ -550,7 +532,6 @@ function Match:hasEnded()
   end
 
   if deadCount == #self.stacks then
-    -- everyone died, match is over!
     self.ended = true
     return true
   end
@@ -605,7 +586,6 @@ end
 ---@param runsSoFar integer
 ---@return boolean
 function Match:shouldRun(stack, runsSoFar)
-  -- check the match specific conditions in match
   if not stack:game_ended() then
     if self.timeLimit then
       -- timeLimit will malfunction with SimulatedStack
@@ -621,7 +601,6 @@ function Match:shouldRun(stack, runsSoFar)
     end
   end
 
-  -- In debug mode allow non-local player 2 to fall a certain number of frames behind
   if not stack.is_local and self.debug.vsFramesBehind > 0 and tableUtils.indexOf(self.stacks, stack) == 2 then
     -- Only stay behind if the game isn't over for the local player (=garbageTarget) yet
     if self.garbageTargets[2][1] and self.garbageTargets[2][1]:game_ended() == false then
@@ -631,7 +610,6 @@ function Match:shouldRun(stack, runsSoFar)
     end
   end
 
-  -- and then the stack specific conditions in stack
   return stack:shouldRun(runsSoFar)
 end
 

@@ -26,7 +26,6 @@ local BoolSelector = class(function(self, options)
   self.widthPadding = 2
   self.onValueChange = options.onValueChange or function() end
 
-  -- Calculate initial dimensions
   self:setFixedSize(self:calculateWidth(), self:calculateHeight())
 end,
 UiElement)

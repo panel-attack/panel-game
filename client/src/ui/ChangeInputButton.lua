@@ -41,7 +41,6 @@ local ChangeInputButton = class(
     local width = 80
 
     self.titleLabel = Label({
-      -- fontSize = 8,
       wrapWidth = width,
       textAlign = "center",
       text = "change_input_device",
@@ -56,7 +55,6 @@ local ChangeInputButton = class(
     self:setLayoutRule("childAlignment", Layout.CENTER)
     self:addChild(self.iconContainer)
 
-    -- Subscribe to player signals and update initial state
     self:subscribeToPlayerSignals()
     self:updateSummary()
   end,
@@ -86,11 +84,9 @@ function ChangeInputButton:onClick()
 end
 
 function ChangeInputButton:onResize()
-  -- Icon container has fixed width now
 end
 
 function ChangeInputButton:updateSummary()
-  -- Clear existing player rows
   while #self.iconContainer.children > 0 do
     self.iconContainer:remove(self.iconContainer.children[1])
   end
@@ -110,11 +106,9 @@ function ChangeInputButton:updateSummary()
   local spacer = UiElement({layoutRules = {sizing = Layout.fixedSize(1, 4)}})
   self.iconContainer:addElement(spacer)
       
-  -- Create a row for each player
   for i, player in ipairs(self.localHumanPlayers) do
     self:addPlayerRow(player, i)
 
-    -- Add spacing between player rows (except after last)
     if i < #self.localHumanPlayers then
       spacer = UiElement({layoutRules = {sizing = Layout.fixedSize(1, 4)}})
       self.iconContainer:addElement(spacer)
@@ -129,7 +123,6 @@ local iconSize = 20
 ---@param player Player
 ---@param playerIndex number
 function ChangeInputButton:addPlayerRow(player, playerIndex)
-  -- Create horizontal StackPanel for this player's row
   local playerRow = StackPanel({
     alignment = "left",
     layoutRules = {sizing = {vertical = Layout.fixed(iconSize)}},
@@ -144,7 +137,6 @@ end
 ---@param playerIndex number
 function ChangeInputButton:addPlayerIcons(playerRow, player, playerIndex)
 
-  -- Add player number icon (P1, P2, etc.)
   local playerIcon = UiElement({layoutRules = {sizing = Layout.fixedSize(iconSize, iconSize)}})
   playerIcon.drawSelf = function(elementSelf)
     if GAME.theme then
@@ -157,13 +149,10 @@ function ChangeInputButton:addPlayerIcons(playerRow, player, playerIndex)
   end
   playerRow:addElement(playerIcon)
 
-  -- Add device type icon and index
   if player.inputConfiguration then
-    -- Small spacing between player icon and device icon
     local smallSpacer = UiElement({layoutRules = {sizing = Layout.fixedSize(4, iconSize)}})
     playerRow:addElement(smallSpacer)
 
-    -- Device icon
     local deviceIcon = UiElement({layoutRules = {sizing = Layout.fixedSize(iconSize, iconSize)}})
     deviceIcon.drawSelf = function(elementSelf)
       InputPromptRenderer.renderIconWithNumber(

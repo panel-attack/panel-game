@@ -72,7 +72,6 @@ function PuzzleMenu:setupPuzzleSetForStartGame(puzzleSet, puzzleSetIterator)
     write_conf_file()
   end
 
-  -- Set scene parameters for the puzzle game
   self.battleRoom.sceneParameters = {
     puzzleSet = puzzleSet,
     puzzleSetIterator = puzzleSetIterator
@@ -99,8 +98,6 @@ function PuzzleMenu:startGame(puzzleSet, puzzleSetIterator)
   GAME.localPlayer:setLevel(config.puzzle_level)
   GAME.localPlayer:setLevelData(LevelPresets.getModern(config.puzzle_level))
 
-  -- Lock character and stage for the entire puzzle session
-  -- This prevents them from changing between puzzles
   player.settings.lockCharacterAndStage = true
 
   -- Use the resolved stage for all matches in this session
@@ -110,7 +107,6 @@ function PuzzleMenu:startGame(puzzleSet, puzzleSetIterator)
   player:refreshCharacter()
   player:refreshStage()
 
-  -- Update loading state to ensure BattleRoom knows assets need to load
   self.battleRoom:updateLoadingState()
 
   self:setupPuzzleSetForStartGame(puzzleSet, puzzleSetIterator)
@@ -126,20 +122,17 @@ end
 
 
 function PuzzleMenu:refresh()
-  -- Preserve current selected index when refreshing from puzzle game
   local currentSelectedIndex = nil
   if self.menu then
     currentSelectedIndex = self.menu.selectedIndex
   end
   
   self:updateCurrentPuzzleSet()
-  -- Reload puzzle statistics to show updated completion status
   if self.rootPuzzleSet then
     self.puzzleLibrary:addStatisticsToPuzzleSet(self.rootPuzzleSet)
   end
   self:refreshMenu()
   
-  -- Restore the selected index after menu refresh
   if self.menu and currentSelectedIndex and currentSelectedIndex <= #self.menu.menuItems then
     self.menu:setSelectedIndex(currentSelectedIndex)
   end
@@ -181,10 +174,8 @@ function PuzzleMenu:load(sceneParams)
   self.puzzleDescriptionLabel:setStrokeColors(1, 1, 1, 1)
   self.puzzleDescriptionLabel:setWrap(400, "left")
 
-  -- Edit puzzle button (initially nil, created when needed)
   self.editPuzzleButton = nil
 
-  -- Create PuzzleHierarchyDisplay for navigation
   self.puzzleHierarchyDisplay = PuzzleHierarchyDisplay({
     puzzleSet = self.rootPuzzleSet,
     puzzleSetIndices = self.currentPuzzleSetIndices,
@@ -247,7 +238,6 @@ function PuzzleMenu:createInputDeviceOverlay()
 end
 
 function PuzzleMenu:onInputDeviceOverlayClosed()
-  -- Input device overlay closed, all assignments should be done
 end
 
 function PuzzleMenu:refreshMenu()
@@ -302,7 +292,6 @@ function PuzzleMenu:loadMenu()
     end
   end
 
-  -- Create the back button with left-aligned text
   local backTextButton = ui.TextButton({
     label = ui.Label({
       text = "back",
@@ -314,11 +303,9 @@ function PuzzleMenu:loadMenu()
         self:exit()
       else
         table.remove(self.currentPuzzleSetIndices)
-        -- Restore the previous selected index when going back
         local previousSelectedIndex = table.remove(self.selectedIndexStack) or 1
         self:updateCurrentPuzzleSet()
         self:refreshMenu()
-        -- Set the selected index after the menu is refreshed
         if self.menu and previousSelectedIndex <= #self.menu.menuItems then
           self.menu:setSelectedIndex(previousSelectedIndex)
         end
@@ -392,8 +379,6 @@ function PuzzleMenu:previewFunctionForPuzzleSet(puzzleSet, puzzleSetIndices, ind
         self:updatePuzzlePreviewStackForPuzzle(puzzle)
       end
     end
-    -- For individual puzzles, check if the puzzle itself has a description
-    -- For puzzle sets, use the set's description
     if isIndividualPuzzle and index and currentPuzzleSet.puzzles and currentPuzzleSet.puzzles[index] then
       local puzzle = currentPuzzleSet.puzzles[index]
       self:setPuzzleDescription(puzzle.helpDescription)
@@ -401,7 +386,6 @@ function PuzzleMenu:previewFunctionForPuzzleSet(puzzleSet, puzzleSetIndices, ind
       self:setPuzzleDescription(currentPuzzleSet.localizedDescription)
     end
     
-    -- Create edit button for individual puzzles only
     if isIndividualPuzzle and index and currentPuzzleSet.puzzles and currentPuzzleSet.puzzles[index] then
       self:createEditPuzzleButton(currentPuzzleSet, index)
     else
@@ -413,7 +397,6 @@ end
 function PuzzleMenu:createEditPuzzleButton(puzzleSet, index)
   self:removeEditButton()
   
-  -- Create clickable image button for edit
   local editImage = themes[config.theme].images.edit
   assert(editImage, "Edit icon must be loaded in theme")
   
@@ -432,12 +415,10 @@ function PuzzleMenu:createEditPuzzleButton(puzzleSet, index)
     end
   })
   
-  -- Add edit button directly to the UI root
   self.uiRoot:addChild(self.editPuzzleButton)
 end
 
 function PuzzleMenu:openPuzzleEditor(puzzleSet, index)
-  -- Create a match for the editor like BattleRoom does
   local puzzle = puzzleSet.puzzles[index]
   local gameMode = puzzle:toGameMode()
   local tempBattleRoom = BattleRoom.createLocalFromGameMode(gameMode)
@@ -459,15 +440,12 @@ function PuzzleMenu:openPuzzleEditor(puzzleSet, index)
   -- Start the match to position stacks properly
   match:start()
   
-  -- Find the puzzle set with fileSource and adjust the path
   local sourceRootPuzzleSet = self.rootPuzzleSet
   local adjustedPath = {}
   
-  -- Walk down the hierarchy to find the first puzzle set with a fileSource
   for i, pathIndex in ipairs(self.currentPuzzleSetIndices) do
     if sourceRootPuzzleSet.puzzleSets[pathIndex] and sourceRootPuzzleSet.puzzleSets[pathIndex].fileSource then
       sourceRootPuzzleSet = sourceRootPuzzleSet.puzzleSets[pathIndex]
-      -- Copy the remaining path after this point
       for j = i + 1, #self.currentPuzzleSetIndices do
         adjustedPath[#adjustedPath + 1] = self.currentPuzzleSetIndices[j]
       end
@@ -506,7 +484,6 @@ function PuzzleMenu:menuItemToPlayPuzzleSet(puzzleSet, puzzleSetIndices, index)
   
   assert(PuzzleSetIterator.makePuzzleSetIterator(puzzleSet, puzzleSetIndices, index):totalPuzzleCount() > 0)
 
-  -- Create the main text button
   local textButton = ui.TextButton({
     label = ui.Label({
       text = textString,
@@ -520,12 +497,10 @@ function PuzzleMenu:menuItemToPlayPuzzleSet(puzzleSet, puzzleSetIndices, index)
   
   alignLabelLeft(textButton)
 
-  -- If puzzle has been beaten, overlay completion icon on the right side (to the left of hint)
   if puzzle and puzzle.puzzleEverBeaten then
     local completeImage = themes[config.theme].images.complete
     assert(completeImage, "Complete icon must be loaded in theme")
     
-    -- Position completion icon based on whether there's also a hint icon
     local xOffset = puzzle and puzzle.solution and -32 or -8 -- Further left if there's also a hint icon
     
     local completeImageContainer = ui.ImageContainer({
@@ -536,7 +511,6 @@ function PuzzleMenu:menuItemToPlayPuzzleSet(puzzleSet, puzzleSetIndices, index)
     textButton:addChild(completeImageContainer)
   end
 
-  -- If puzzle has a solution, overlay hint image on the right side of the button
   if puzzle and puzzle.solution then
     local hintImage = themes[config.theme].images.hint
     assert(hintImage, "Hint icon must be loaded in theme")
@@ -560,7 +534,6 @@ end
 function PuzzleMenu:menuItemToViewPuzzleSet(puzzleSet, puzzleSetIndices, index)
   local currentPuzzleSet = self.rootPuzzleSet:getPuzzleSetFromIndices(puzzleSetIndices)
   
-  -- Create the main text button
   local textButton = ui.TextButton({
     label = ui.Label({
       text = currentPuzzleSet.localizedSetName,
@@ -568,7 +541,6 @@ function PuzzleMenu:menuItemToViewPuzzleSet(puzzleSet, puzzleSetIndices, index)
     }),
     onClick = function() 
       self:playValidationSfx()
-      -- Save current selected index before navigating
       if self.menu and self.menu.selectedIndex <= #self.menu.menuItems then
         self.selectedIndexStack[#self.selectedIndexStack+1] = self.menu.selectedIndex
       end
@@ -581,7 +553,6 @@ function PuzzleMenu:menuItemToViewPuzzleSet(puzzleSet, puzzleSetIndices, index)
   
   alignLabelLeft(textButton)
 
-  -- If puzzle set is fully completed, overlay completion icon on the right side
   if currentPuzzleSet:isCompleted() then
     local completeImage = themes[config.theme].images.complete
     assert(completeImage, "Complete icon must be loaded in theme")
@@ -647,7 +618,6 @@ function PuzzleMenu:menuItemToTrainWithIterator(puzzleSetIndices)
       end
     end
     
-    -- Set training description with puzzle count
     local trainingDescription = "Practice puzzles - the game learns which ones you find difficult and focuses on those. (" .. puzzleCount .. " available)"
     self:setPuzzleDescription(trainingDescription)
 
@@ -662,7 +632,6 @@ function PuzzleMenu:updateCurrentPuzzleSet()
     self.rootPuzzleSet = self.puzzleLibrary:getDefaultPuzzleSet()
   end
 
-  -- Update hierarchy display if it exists
   if self.puzzleHierarchyDisplay then
     self.puzzleHierarchyDisplay:updateDisplay(self.rootPuzzleSet, self.currentPuzzleSetIndices)
   end

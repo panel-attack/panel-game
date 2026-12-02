@@ -36,7 +36,6 @@ local PlayerInputDeviceSlot = class(function(self, options)
   self.maxPopScale = 1.12
   self.popAnimationSpeed = 1
 
-  -- Set size after parent initialization
   self:setFixedSize(PLAYER_SLOT_SIZE, PLAYER_SLOT_SIZE)
 
   self:createPlayerNumberImage()
@@ -46,7 +45,6 @@ end, UiElement)
 function PlayerInputDeviceSlot:drawSelf()
   love.graphics.push()
 
-  -- Apply scale animation from center of slot
   if self.popScale ~= 1.0 then
     local centerX = self.layoutRect.width / 2
     local centerY = self.layoutRect.height / 2
@@ -88,7 +86,6 @@ function PlayerInputDeviceSlot:getBackgroundColor(progress)
   if self.assignedDevice then
     return GAME.theme.colors.activeBackgroundColor
   else
-    -- Interpolate from inputSlotDefaultBackgroundColor to inputSlotSelectedBackgroundColor
     local defaultColor = GAME.theme.colors.inputSlotDefaultBackgroundColor
     local selectedColor = GAME.theme.colors.inputSlotSelectedBackgroundColor
     return {
@@ -107,7 +104,6 @@ function PlayerInputDeviceSlot:getBorderColor(progress)
   if self.assignedDevice then
     return GAME.theme.colors.inputSlotSelectedBorderColor
   else
-    -- Interpolate from inputSlotDefaultBorderColor to inputSlotSelectedBorderColor
     local defaultColor = GAME.theme.colors.inputSlotDefaultBorderColor
     local selectedColor = GAME.theme.colors.inputSlotSelectedBorderColor
     return {
@@ -162,16 +158,13 @@ function PlayerInputDeviceSlot:createDeviceIcon()
     local centerX = icon.layoutRect.width / 2
     local centerY = icon.layoutRect.height / 2
 
-    -- Get pre-calculated controller image variant and device number from config
     local controllerImageVariant = nil
     local deviceNumber = nil
 
     if self.assignedDevice then
-      -- Use pre-calculated values from assigned device config
       controllerImageVariant = self.assignedDevice.controllerImageVariant
       deviceNumber = self.assignedDevice.deviceNumber
     elseif self.pendingDeviceType and self.parentOverlay then
-      -- For pending devices, find the config being held to show specific controller icon
       for _, config in ipairs(inputManager:getAssignableDevices()) do
         if config.deviceType == self.pendingDeviceType then
           local state = self.parentOverlay.deviceState[config.id]
@@ -184,7 +177,6 @@ function PlayerInputDeviceSlot:createDeviceIcon()
       end
     end
 
-    -- Render the device icon with number if applicable
     InputPromptRenderer.renderIconWithNumber(self.deviceType, centerX, centerY, DEVICE_ICON_SIZE, alpha, controllerImageVariant,
                                              deviceNumber)
   end
@@ -222,10 +214,8 @@ end
 
 ---@param dt number Delta time in seconds
 function PlayerInputDeviceSlot:updateSelf(dt)
-  -- Update device icon if needed during each frame
   self:updateDeviceIcon()
 
-  -- Animate pop scale back to 1.0
   if self.popScale > 1.0 then
     self.popScale = self.popScale - (self.popAnimationSpeed * dt)
     if self.popScale < 1.0 then

@@ -52,7 +52,6 @@ local InputField = class(
     self.outlineColor = options.outlineColor or {.5, .5, .5, .7}
 
     self.text = GraphicsUtil.newText(currentFont, self.value)
-    -- stretch to fit text, at least as large as a fixed size the caller gave
     local textWidth, textHeight = self.text:getDimensions()
     local sizing = self.layoutRules.sizing or {}
     self:setLayoutRule("sizing", {horizontal = fixedAtLeast(sizing.horizontal, textWidth + 6),
@@ -135,7 +134,6 @@ function InputField:onBackspace()
     return
   end
 
-  -- get the byte offset to the last UTF-8 character in the string.
   local strByteLength = utf8.offset(self.value, -1) or 0
   local byteoffset = utf8.offset(self.value, self.offset - 1) or 0
   local byteoffset2 = utf8.offset(self.value, self.offset) or 0

@@ -33,7 +33,6 @@ local Lobby = class(
 function(self, sceneParams)
   self.music = "main"
 
-  -- ui
   self.leaderboard = ui.Leaderboard({isVisible = false, layoutRules = {floating = Layout.floatAt("centerCenter", 200)}})
   self.lobbyMessage = ui.Label({text = "lb_select_player"})
   self.backgroundImg = themes[config.theme].images.bg_main
@@ -547,7 +546,6 @@ function Lobby:onLobbyStateUpdate(lobbyDataV2)
         end
       end
 
-      -- if our previous selection disappeared, default to whatever is in its place now or the next selectable element before it
       if not found then
         for index = previousIndex, 2, -1 do
           if self.lobbyMenu:select(self.lobbyMenu.children[index]) then

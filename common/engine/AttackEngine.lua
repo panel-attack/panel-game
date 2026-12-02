@@ -126,7 +126,6 @@ function AttackEngine.run(self)
 
   local highestStartTime = self.attackPatterns[#self.attackPatterns].startTime
 
-  -- Finds the greatest startTime value found from all the attackPatterns
   for i = 1, #self.attackPatterns do
     highestStartTime = math.max(self.attackPatterns[i].startTime, highestStartTime)
   end

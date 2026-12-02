@@ -46,7 +46,6 @@ function(self, privatePlayerID, connection, name, publicId)
   self.name = name or "noname"
   self.publicPlayerID = publicId
 
-  -- Player Settings
   self.character = nil
   self.character_is_random = nil
   self.cursor = nil
@@ -94,7 +93,6 @@ function Player:updateSettings(settings)
   if settings.character_is_random ~= nil then
     self.character_is_random = settings.character_is_random
   end
-  -- self.cursor = playerSettings.cursor -- nil when from login
   if settings.inputMethod ~= nil then
     self.inputMethod = (settings.inputMethod or "controller")
   end

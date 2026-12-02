@@ -43,7 +43,6 @@ function Transition:update(dt)
 end
 
 function Transition:updateScenes(dt)
-  -- error("A transition should probably implement an updateScenes function")
 end
 
 function Transition:draw()

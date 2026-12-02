@@ -13,7 +13,6 @@ function(transition, startTime, duration, message, translate)
   end
   transition.message = message
   transition.label = Label({text = message, translate = translate})
-  -- the message is centered on the screen
   transition.uiRoot:setLayoutRule("childAlignment", Layout.CENTER)
   transition.uiRoot:addChild(transition.label)
   -- a select or a back skips the rest of the message

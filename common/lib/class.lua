@@ -14,16 +14,12 @@ local classMetaTable = {__call = newTable}
 ---@return table classTable table acting as metatable for the class and acting as the constructor; uses the parent as its metatable
 local class = function(init, parent, typeName)
   local classTable = {}
-  -- class table acts as the metatable for new tables
-  -- all function calls on the table should find the functions on the class table, so set __index
   classTable.__index = classTable
-  -- as far as I'm aware, __call is not getting bubbled through metatables in case of inheritance
-  -- so set the call metatable for every class table to make it easy for inheritance
+  -- Lua does not look up __call through the __index chain, so every class table gets its own
   classTable.__call = newTable
   -- make parent functions accessible, even if they may be shadowed
   classTable.super = parent
 
-  -- Set TYPE if provided
   if typeName then
     classTable.TYPE = typeName
   end

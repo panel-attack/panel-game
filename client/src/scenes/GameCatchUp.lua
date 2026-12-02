@@ -78,7 +78,6 @@ function GameCatchUp:update(dt)
     self.progress = self.match.stacks[1].engine.clock / #self.match.stacks[1].engine.confirmedInput
   end
   local t = love.timer.getTime()
-  -- convert the nil check into a bool
   local shouldCatchUp = not not ModLoader.loading_mod
   for _, stack in ipairs(self.match.stacks) do
     if shouldCatchUp then

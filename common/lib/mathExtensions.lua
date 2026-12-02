@@ -41,7 +41,7 @@ function math.floatsEqualWithPrecision(a, b, decimalPrecision)
   assert(type(decimalPrecision) == "number", "floatsEqualWithPrecision expects a number argument for the third argument")
 
   local threshold = math.pow(0.1, decimalPrecision)
-  local diff = math.abs(a - b) -- Absolute value of difference
+  local diff = math.abs(a - b)
   return diff < threshold
 end
 

@@ -114,7 +114,7 @@ end
 ---@param puzzle Puzzle
 ---@return string
 function Puzzle.getV1UUID(puzzle)
-  local nilString = tostring(nil) -- (puzzle.startTiming == Puzzle.START_TIMINGS.countdown) and tostring(true) or tostring(false)
+  local nilString = tostring(nil)
   local hashString = puzzle.stack .. puzzle.puzzleType .. tostring(false) .. tostring(puzzle.moves) .. nilString .. nilString
   return hashAndEncode(hashString)
 end
@@ -404,7 +404,6 @@ function Puzzle:fillMissingPanelsInPuzzleString(width, height)
   local puzzleString = self.stack
   local boardSizeInPanels = width * height
   if self:hasGoal(Puzzle.GOAL_KINDS.clear) then
-    -- first fill up the currently started row
     local fillUpLength = (puzzleString:len() % width)
     if fillUpLength > 0 then
       puzzleString = string.rep("0", width - fillUpLength) .. puzzleString
@@ -527,7 +526,6 @@ function Puzzle:validate()
           errMessage = errMessage ..
           "\nPuzzlestring contains invalid garbage notation, make sure that your combo garbage does not extend over the scope of a single row."
         end
-        -- garbage has been properly closed - most likely
         pendingGarbageStart = nil
     end
   end
@@ -606,7 +604,6 @@ function Puzzle.toPuzzleString(panels)
       -- but we need to go in our order of traversal, therefore...
       -- top left anchor point
       if panel.x_offset == 0 and panel.y_offset == panel.height - 1 then
-        -- garbage start
         if panel.metal then
           return "{"
         else
@@ -614,14 +611,12 @@ function Puzzle.toPuzzleString(panels)
         end
       -- bottom right anchor point
       elseif panel.x_offset == panel.width - 1 and panel.y_offset == panel.height - effectiveHeight then
-        -- garbage end
         if panel.metal then
           return "}"
         else
           return "]"
         end
       else
-        -- garbage body
         return "="
       end
     else

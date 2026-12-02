@@ -71,7 +71,6 @@ function PagedUniGrid:addElement(element)
 
   self.elements[#self.elements+1] = element
 
-  -- determining the next free position on the current page
   if self.lastFilledUnit.x == 0 or self.lastFilledUnit.x == self.gridWidth then
     self.lastFilledUnit.x = 1
     self.lastFilledUnit.y = self.lastFilledUnit.y + 1

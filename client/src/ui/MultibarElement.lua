@@ -37,17 +37,14 @@ local MultibarElement = class(
   function(self, options)
     self.stack = options.stack
     
-    -- Store position offsets
     self.framePos = options.framePos
     self.barPos = options.barPos
     self.overtimePos = options.overtimePos
     
-    -- Store scale values
     self.frameScale = options.frameScale
     self.barScale = options.barScale
     self.overtimeDecimals = options.overtimeDecimals
     
-    -- Get assets from stack
     self.frameAsset = self.stack.assets.multibar.frameAbsolute
     self.healthAsset = self.stack.assets.multibar.health
     self.shakeAsset = self.stack.assets.multibar.shake
@@ -134,12 +131,10 @@ function MultibarElement:drawMultibar(stop_time, shake_time, pre_stop_time)
   local relativeBarPos = self.barPos
   local relativeOvertimePos = self.overtimePos
   
-  -- Draw frame
   self:drawLabel(self.frameAsset, relativeFramePos, self.frameScale * (self.stack.gfxScale / 3))
 
   local bottomOffset = 0
 
-  -- Draw health bar
   local healthHeight = (self.stack.engine.health / self.multiBarFrameCount) * self.multiBarMaxHeight
   healthHeight = math.min(healthHeight, self.multiBarMaxHeight)
   self:drawBar(self.healthAsset, self.healthQuad, relativeBarPos, healthHeight, 0, 0, self.barScale)

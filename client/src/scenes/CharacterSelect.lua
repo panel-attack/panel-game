@@ -160,7 +160,6 @@ function CharacterSelect:createPlayerIcon(player)
 
   playerIcon:addChild(selectedCharacterIcon)
 
-  -- level icon
   if player.settings.style == GameModes.Styles.MODERN and player.settings.level then
     local levelIcon = ui.ImageContainer({
       image = themes[config.theme].images.IMG_levels[player.settings.level],
@@ -175,7 +174,6 @@ function CharacterSelect:createPlayerIcon(player)
     playerIcon:addChild(levelIcon)
   end
 
-  -- player number icon
   local playerIndex = tableUtils.indexOf(self.players, player)
   local playerNumberIcon = ui.ImageContainer({
     image = themes[config.theme].images.IMG_players[playerIndex],
@@ -184,7 +182,6 @@ function CharacterSelect:createPlayerIcon(player)
   })
   playerIcon:addChild(playerNumberIcon)
 
-  -- player name
   local playerName = ui.Label({
     text = player.name,
     translate = false,
@@ -192,7 +189,6 @@ function CharacterSelect:createPlayerIcon(player)
   })
   playerIcon:addChild(playerName)
 
-  -- load icon
   local loadIcon = ui.ImageContainer({
     image = themes[config.theme].images.IMG_loading,
     layoutRules = CENTERED_IMAGE_RULES,
@@ -200,7 +196,6 @@ function CharacterSelect:createPlayerIcon(player)
   })
   playerIcon:addChild(loadIcon)
 
-  -- ready icon
   local readyIcon = ui.ImageContainer({
     image = themes[config.theme].images.IMG_ready,
     layoutRules = CENTERED_IMAGE_RULES,
@@ -278,7 +273,6 @@ function CharacterSelect:createStageCarousel(player, width)
   -- to update the UI if code gets changed from the backend (e.g. network messages)
   player:connectSignal("selectedStageIdChanged", stageCarousel, stageCarousel.setPassengerById)
 
-  -- player number icon
   local playerIndex = tableUtils.indexOf(self.players, player)
   local playerNumberIcon = ui.ImageContainer({
     image = themes[config.theme].images.IMG_players[playerIndex],
@@ -397,7 +391,6 @@ function CharacterSelect:getCharacterButtons()
     end
 
     if character.stage and stages[character.stage] then
-      -- draw the stage icon in the center
       characterButton.stageIcon = ui.ImageContainer({
         image = stages[character.stage].images.thumbnail,
         layoutRules = {sizing = Layout.fixedSize(32, 16), floating = Layout.floatAt("centerBottom", 0, -2)}
@@ -431,7 +424,6 @@ function CharacterSelect:getCharacterButtons()
     characterButtons[#characterButtons + 1] = characterButton
   end
 
-  -- assign player generic callbacks
   for i = 1, #characterButtons do
     local characterButton = characterButtons[i]
     characterButton.onClick = function(selfElement, inputSource, holdTime)
@@ -496,7 +488,6 @@ end
 
 ---@param characterButton Button
 function CharacterSelect.applySuperSelectInteraction(characterButton)
-  -- creating the super select image + shader
   local superSelectImage = ui.ImageContainer({
     image = themes[config.theme].images.IMG_super,
     layoutRules = CENTERED_IMAGE_RULES
@@ -509,12 +500,10 @@ function CharacterSelect.applySuperSelectInteraction(characterButton)
     GraphicsUtil.setShader()
   end
 
-  -- add it to the button
   characterButton.superSelectImage = superSelectImage
   characterButton:addChild(characterButton.superSelectImage)
   superSelectImage:setVisibility(false)
 
-  -- set the generic update function
   characterButton.updateSuperSelectShader = updateSuperSelectShader
 
   -- touch interaction
@@ -676,7 +665,6 @@ function CharacterSelect:createPanelCarousel(player, height)
   player:connectSignal("levelDataChanged", panelCarousel, updateColor)
   player:connectSignal("panelIdChanged", panelCarousel, updatePanelSelection)
 
-  -- player number icon
   local playerIndex = tableUtils.indexOf(self.players, player)
   local playerNumberIcon = ui.ImageContainer({
     image = themes[config.theme].images.IMG_players[playerIndex],
@@ -743,7 +731,6 @@ function CharacterSelect:createLevelSlider(player, imageWidth, height)
   -- to update the UI if code gets changed from the backend (e.g. network messages)
   player:connectSignal("levelChanged", levelSlider, levelSlider.setValue)
 
-  -- player number icon
   local playerIndex = tableUtils.indexOf(self.players, player)
   local playerNumberIcon = ui.ImageContainer({
     image = themes[config.theme].images.IMG_players[playerIndex],
@@ -799,7 +786,6 @@ end
 ---@return StackPanel styleSelectionContainer
 ---@return BoolSelector styleSelector
 function CharacterSelect:createStyleSelection(player, width)
-  -- player number icon
   local playerIndex = tableUtils.indexOf(self.players, player)
   local playerNumberIcon = ui.ImageContainer({
     image = themes[config.theme].images.IMG_players[playerIndex],

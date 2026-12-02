@@ -88,15 +88,6 @@ local Server = class(
 
     initialize_mt_generator(self.persistence.getCsprngSeed())
     seed_from_mt(extract_mt())
-    -- local server_start_time = os.time()
-    -- print("current local time: "..server_start_time)
-    -- print("current UTC time: "..to_UTC(server_start_time))
-    -- local now = os.date("*t")
-    -- local formatted_local_time = string.format("%04d-%02d-%02d-%02d-%02d-%02d", now.year, now.month, now.day, now.hour, now.min, now.sec)
-    -- print("formatted local time: "..formatted_local_time)
-    -- now = os.date("*t",to_UTC(server_start_time))
-    -- local formatted_UTC_time = string.format("%04d-%02d-%02d-%02d-%02d-%02d", now.year, now.month, now.day, now.hour, now.min, now.sec)
-    -- print("formatted UTC time: "..formatted_UTC_time)
     logger.debug("COMPRESS_REPLAYS_ENABLED: " .. (COMPRESS_REPLAYS_ENABLED and "true" or "false"))
     logger.debug("initialized!")
   end
@@ -133,7 +124,6 @@ function Server:initializePlayerData(filePath, playerData)
     if not playerData then
       playerData = self.persistence.getPlayerData()
     else
-      -- do nothing, assume that's already parsed data
     end
 
     -- we don't want to design the API for persistence around the fact that we always need the entire playerData to write to disk
@@ -157,7 +147,6 @@ function Server:initializeLeaderboard(gameMode, filePath, data)
     if not data then
       data = self.persistence.getLeaderboardData()
     else
-      -- do nothing, assume that's already parsed data
     end
     if data then
       self.leaderboard:importData(data)
@@ -199,7 +188,7 @@ function Server:importDatabase()
   end
 
   local gameMatches = FileIO.readCsvFile("GameResults.csv")
-  if gameMatches then -- only do it if there was a gameResults file to begin with
+  if gameMatches then
     logger.info("Importing GameResults.csv to database")
     for _, result in ipairs(gameMatches) do
       local parsedPlayer1ID = tostring(result[1])
@@ -223,7 +212,7 @@ function Server:importDatabase()
       end
     end
   end
-  self.database:commitTransaction() -- bulk commit every statement from the start of beginTransaction
+  self.database:commitTransaction()
 end
 
 function Server:setLobbyChanged()
@@ -294,7 +283,6 @@ function Server:processChallengeUpdate(sender, receiver, gameModeId, challengeAc
     if previouslyProposedGameModes and previouslyProposedGameModes[gameModeId] then
       self:create_room(GameModes.getPreset(gameModeId), sender, receiver)
     else
-      -- no existing challenge for this game mode
       self:updateChallenge(sender, receiver, gameModeId, challengeActive)
       receiver:sendJson(ServerProtocol.sendChallengeUpdate(sender, receiver, gameModeId, challengeActive))
     end
@@ -318,9 +306,7 @@ end
 
 ---@param player ServerPlayer
 function Server:clearProposals(player)
-  -- blanket reset for the player
   self.proposals[player.publicPlayerID] = {}
-  -- reset all challenges to the player
   for _, challenges in pairs(self.proposals) do
     if challenges[player.publicPlayerID] then
       challenges[player.publicPlayerID] = nil
@@ -441,7 +427,6 @@ function Server:update()
     end
   end
 
-  -- If the lobby changed tell everyone
   self:broadCastLobbyIfChanged()
 end
 
@@ -464,7 +449,6 @@ end
 
 -- Process any data on all active connections
 function Server:updateConnections()
-  -- Make a list of all the sockets to listen to
   local socketsToRead = {self.socket}
   -- Make a list of all the sockets we want to send messages to
   -- the server socket cannot "send" in the traditional sense, only accept incoming connections (which is in the read domain) so it is not added here
@@ -640,7 +624,6 @@ function Server:processMessage(message, connection)
       self.playerToRoom[player]:handleTaunt(message, player)
       return true
     elseif player.state == "playing" and message.game_over then
-      -- Revisit when we have real annotations on server
       ---@diagnostic disable-next-line: param-type-mismatch
       self.playerToRoom[player]:handleGameOverOutcome(message, player)
       return true

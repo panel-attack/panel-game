@@ -45,7 +45,6 @@ local function unloadMod(modController, mod)
                 logger.warn("Found a user using a mod that was about to be disabled as part of submod disable routine")
                 return true
               elseif tableUtils.contains(m:getSubMods(), subMod) then
-                -- this is the main case we check for
                 logger.debug("Found a user that may still reroll into this character as part of their separate bundle")
                 return true
               else

@@ -186,7 +186,6 @@ function GraphicsUtil.drawPixelFont(str, fontMap, x, y, xScale, yScale, align, c
         characterX = x + ((characterIndex-#str)*characterDistanceScaled)
       end
 
-      -- Render it at the proper digit location
       GraphicsUtil.drawQuad(fontMap.atlas, fontMap.charToQuad[character], characterX, y, 0, xScale, yScale)
 
     end
@@ -365,7 +364,6 @@ end
 local _r, _g, _b, _a
 function GraphicsUtil.setColor(r, g, b, a)
   a = a or 1
-  -- only do it if this color isn't the same as the previous one...
   if _r~=r or _g~=g or _b~=b or _a~=a then
       _r,_g,_b,_a = r,g,b,a
       love.graphics.setColor(r, g, b, a)
@@ -446,7 +444,6 @@ function GraphicsUtil.renderToTexture(width, height, drawFunc, dpiscale, filterM
 
   canvas:renderTo(drawFunc)
 
-  -- Restore graphics state
   love.graphics.pop()
 
   if not system.meetsLoveVersionRequirement(12, 0) then
@@ -457,7 +454,6 @@ function GraphicsUtil.renderToTexture(width, height, drawFunc, dpiscale, filterM
 
     local image = love.graphics.newImage(imageData, {dpiscale = dpiscale})
 
-    -- Preserve filter settings on the image
     if filterMin and filterMag then
       image:setFilter(filterMin, filterMag)
     end

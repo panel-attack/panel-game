@@ -19,7 +19,6 @@ function(self, fileGroup, volumeMultiplier)
   -- fileGroup.indexedFiles may have gaps; this may be relevant to a SfxGroupGroup but not for a SfxGroup, just use all files
   local continuouslyIndexedFiles = tableUtils.toContinuouslyIndexedTable(fileGroup.indexedFiles)
   self.sources = {}
-  -- if there are gaps in indexedFiles, tough luck, they'll get ignored
   for i, filename in ipairs(continuouslyIndexedFiles) do
     self.sources[i] = love.audio.newSource(fileGroup.path .. "/" .. filename, "static")
   end

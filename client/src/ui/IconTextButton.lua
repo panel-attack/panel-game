@@ -22,13 +22,11 @@ function(self, options)
   self.label.textAlign = "left"
   self.label:refreshFormatting()
 
-  -- stretch to fit text+icon
   local labelWidth, labelHeight = self.label:getEffectiveDimensions()
   local width = Layout.fixedLength(self.layoutRules, "horizontal") or 0
   local height = math.max(math.max(self.iconSize, labelHeight) + self.HEIGHT_PADDING * 2,
                           Layout.fixedLength(self.layoutRules, "vertical") or 0)
 
-  -- place the label based on the new stretch, the icon going left of it
   local labelX
   if width > labelWidth + self.WIDTH_PADDING * 3 + self.iconSize then
     labelX = (width - (labelWidth + self.WIDTH_PADDING)) / 2 + self.WIDTH_PADDING

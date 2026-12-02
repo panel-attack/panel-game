@@ -187,7 +187,7 @@ function FileIO.read_user_placement_match_file(user_id)
       end
       local ret = {}
       for row = 2, #csv_table do
-        csv_table[row][1] = tostring(csv_table[row][1]) --change the op_user_id to a string
+        csv_table[row][1] = tostring(csv_table[row][1])
         ret[#ret + 1] = {}
         for col = 1, #csv_table[1] do
           --Note csv_table[row][1] will be the player's user_id
@@ -195,7 +195,6 @@ function FileIO.read_user_placement_match_file(user_id)
           if csv_table[row][col] == "" then
             csv_table[row][col] = nil
           end
-          --player with this user_id gets this property equal to the csv_table cell's value
           if csv_table[1][col] == "op_name" then
             ret[#ret][csv_table[1][col]] = tostring(csv_table[row][col])
           elseif csv_table[1][col] == "op_rating" then

@@ -12,9 +12,6 @@ DesignHelper.name = "DesignHelper"
 
 function DesignHelper:load()
   self:loadGrid()
-  --self:loadPanels()
-  --self:loadStages()
-  --self.grid:createElementAt(1, 2, 2, 1, "stage", self.stageCarousel)
   self.rankedSelection = ui.StackPanel({
     alignment = "left",
     layoutRules = {
@@ -37,17 +34,6 @@ function DesignHelper:loadGrid()
     layoutRules = {floating = Layout.floatAt("leftTop", 180, 60)},
     unitSize = 108, gridWidth = 9, gridHeight = 6, unitMargin = 6})
   self.uiRoot:addChild(self.grid)
-  -- self.cursor = GridCursor({
-  --   grid = self.grid,
-  --   activeArea = {x1 = 1, y1 = 2, x2 = 9, y2 = 5},
-  --   translateSubGrids = true,
-  --   startPosition = {x = 9, y = 2},
-  --   playerNumber = 1
-  -- })
-  -- self.uiRoot:addChild(self.cursor)
-  -- self.cursor.escapeCallback = function()
-  --   SoundController:playSfx(themes[config.theme].sounds.menu_cancel)
-  -- end
 end
 
 function DesignHelper:loadRankedSelection()

@@ -55,7 +55,6 @@ function EndlessMenu:loadUserInterface()
   local stageCell = self.ui.grid:createElementAt(3, 2, 2, 1, "stageSelection", self.ui.stageSelection, nil, true)
   stageCell:setLayoutRule("childAlignment", Layout.CENTER_HORIZONTALLY)
 
-  -- as tall as its cell, the player's toggle centered down it
   self.ui.styleSelection = ui.MultiPlayerSelectionWrapper({alignment = "left", layoutRules = Layout.ROW_SELECTION_RULES})
   self.ui.styleSelection:setTitle("endless_modern")
   local styleContainer, styleSelector = self:createStyleSelection(player, unitSize)

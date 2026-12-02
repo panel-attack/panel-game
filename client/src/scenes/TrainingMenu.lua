@@ -13,7 +13,7 @@ local TrainingMenu = class(
   function (self, sceneParams)
     self.backgroundImg = themes[config.theme].images.bg_main
     self.keepMusic = true
-    self.menu = nil -- set in load
+    self.menu = nil
     self:load(sceneParams)
   end,
   Scene

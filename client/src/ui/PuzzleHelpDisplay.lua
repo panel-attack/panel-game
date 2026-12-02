@@ -91,7 +91,6 @@ end
 function PuzzleHelpDisplay:update(dt)
   self.idleTimer = self.idleTimer + dt
   
-  -- Check for state transitions based on idle time
   if (self.state == PuzzleHelpState.HIDDEN or self.state == PuzzleHelpState.HINT_SHOWN) and self.idleTimer >= IDLE_TIME_THRESHOLD then
     self:transitionToState(PuzzleHelpState.SHOW_HELP)
   end
@@ -152,9 +151,9 @@ function PuzzleHelpDisplay:updateContent()
   elseif self.state == PuzzleHelpState.SHOW_HELP then
     if self:hasSolution() then
       if self.hintHelper:isMovePuzzle() then
-        self.buttonLabel:setText("puzzle_help_next_prompt", {}, true) -- "Press Taunt Down for Hint"
+        self.buttonLabel:setText("puzzle_help_next_prompt", {}, true)
       else
-        self.buttonLabel:setText("puzzle_help_solution_prompt", {}, true) -- "Press Taunt Down to see a Solution"
+        self.buttonLabel:setText("puzzle_help_solution_prompt", {}, true)
       end
     else
       if self.hintHelper:isMovePuzzle() then

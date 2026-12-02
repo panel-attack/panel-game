@@ -91,14 +91,10 @@ local DRAW_STATES = {"default"}
 local UIElement = class(
   ---@param self UiElement
   function(self, options)
-    -- whether the ui element is visible
     self.isVisible = options.isVisible or options.isVisible == nil and true
-    -- whether the ui element recieves events
     self.isEnabled = options.isEnabled or options.isEnabled == nil and true
 
-    -- the parent element, position is relative to it
     self.parent = options.parent
-    -- list of children elements
     self.children = options.children or {}
 
     self.focusedChild = {}

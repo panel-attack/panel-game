@@ -23,7 +23,6 @@ local ImageButton = class(function(self, options)
     layoutRules = {sizing = Layout.fixedSize(imageWidth, imageHeight)},
   })
 
-  -- the button is the image's size, the image centered in it
   self:setLayoutRule("sizing", Layout.fixedSize(imageWidth, imageHeight))
   self:setLayoutRule("childAlignment", Layout.CENTER)
   self:addChild(self.imageContainer)

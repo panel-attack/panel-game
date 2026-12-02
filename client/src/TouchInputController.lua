@@ -15,10 +15,7 @@ local TouchInputController =
     self.touchTargetColumn = 0
     -- origin of a failed swap due to the target panel being unswappable, leave the cursor here even if the touch is released.
     self.lingeringTouchCursor = {row = 0, col = 0}
-    -- number of swaps that have been initiated since the last touch
     self.swapsThisTouch = 0
-    -- if this is zero, a swap can happen.
-    -- set to TOUCH_SWAP_COOLDOWN on each swap after the first. decrement by 1 each frame.
     self.touchSwapCooldownTimer = 0
   end
 )
@@ -48,11 +45,8 @@ function TouchInputController:handleTouch(touchedCell, previousTouchedCell)
   end
 
   if self.stack.cursorLock then
-    -- whatever you touch, nothing shall happen if the cursor is locked
     return 0, 0
   else
-    -- depending on panel state transformations we may have to undo a lingering touch
-    -- if panel at cur_row, cur_col gets certain flags, deselect it, and end the touch
     if self:shouldUnselectPanel() then
       self:clearSelection()
       return 0, 0
@@ -64,12 +58,9 @@ function TouchInputController:handleTouch(touchedCell, previousTouchedCell)
       self.swapsThisTouch = 0
       self.touchSwapCooldownTimer = 0
 
-      -- check for attempt to swap with self.lingeringTouchCursor
       if self:lingeringTouchIsSet() then
         if self.lingeringTouchCursor.row == touchedCell.row
           and math.abs(touchedCell.col - self.lingeringTouchCursor.col) == 1 then
-          -- the touched panel is on the same row and adjacent to the selected panel
-          -- thus fulfilling the minimum condition to be swapped
           local cursorRow, cursorColumn = self:tryPerformTouchSwap(touchedCell.col)
           if cursorColumn ~= self.stack.cur_col then
           -- if the swap succeeded, the lingering touch has to be cleared
@@ -78,7 +69,6 @@ function TouchInputController:handleTouch(touchedCell, previousTouchedCell)
 
           return cursorRow, cursorColumn
         else
-          -- We touched somewhere else on the stack
           self:clearLingeringTouch()
           if self:panelIsSelectable(touchedCell.row, touchedCell.col) then
             return touchedCell.row, touchedCell.col
@@ -127,10 +117,8 @@ function TouchInputController:updateTouchTargetColumn(touchedCell, previousTouch
     self.touchTargetColumn = touchedCell.col
   elseif previousTouchedCell and previousTouchedCell.col ~= 0 then
     self.touchTargetColumn = previousTouchedCell.col
-    --else retain the value set to self.touchTargetColumn previously
   end
 
-  -- upon arriving at the target column or when the cursor is lost, target is lost as well
   if self.touchTargetColumn == self.stack.cur_col or self.stack.cur_col == 0 then
     self.touchTargetColumn = 0
   end
@@ -160,7 +148,6 @@ end
 function TouchInputController:tryPerformTouchSwap(targetColumn)
   if self.touchSwapCooldownTimer == 0
   and self.stack.cur_col ~= 0 and targetColumn ~= self.stack.cur_col then
-    -- +1 for swapping to the right, -1 for swapping to the left
     local swapDirection = math.sign(targetColumn - self.stack.cur_col)
     local originPanel = self.stack.panels[self.stack.cur_row][self.stack.cur_col]
     local destinationPanel = self.stack.panels[self.stack.cur_row][self.stack.cur_col + swapDirection]
@@ -173,19 +160,13 @@ function TouchInputController:tryPerformTouchSwap(targetColumn)
       end
       return self.stack.cur_row, destinationPanel.column
     else
-      --we failed to swap toward the target
-      --if both origin and destination are blank panels
       if (self.stack.panels[originPanel.row][originPanel.column].color == 0
       and self.stack.panels[destinationPanel.row][destinationPanel.column].color == 0) then
-        --we tried to swap two empty panels.  Let's put the cursor on swap_destination
         return destinationPanel.row, destinationPanel.column
       elseif not self.stack.panels[destinationPanel.row][destinationPanel.column]:allowsSwap() then
-        -- there are unswappable (likely clearing) panels in the way of the swap 
-        -- let's set lingeringTouchCursor to the origin of the failed swap
         logger.trace("lingeringTouchCursor was set because destination panel was not swappable")
         self.lingeringTouchCursor.row = self.stack.cur_row
         self.lingeringTouchCursor.col = self.stack.cur_col
-        -- and cancel the swap for consecutive frames
         self.touchTargetColumn = 0
       end
     end

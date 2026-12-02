@@ -38,7 +38,6 @@ local InputConfiguration = class(
     self.controllerImageVariant = nil
     self.deviceNumber = nil
 
-    -- Calculate initial cached properties
     self:updateCachedProperties()
   end
 )
@@ -187,7 +186,6 @@ function InputConfiguration.getControllerImageVariantFromName(controllerName)
 
   local name = controllerName:lower()
 
-  -- PlayStation controllers
   if name:find("playstation") or name:find("dualshock") or name:find("dualsense") or name:find("ps%d") then
     if name:find("5") or name:find("dualsense") then
       return "playstation5"
@@ -200,11 +198,10 @@ function InputConfiguration.getControllerImageVariantFromName(controllerName)
     elseif name:find("1") then
       return "playstation1"
     else
-      return "playstation4" -- Default to PS4 for generic PlayStation
+      return "playstation4"
     end
   end
 
-  -- Xbox controllers
   if name:find("xbox") or name:find("microsoft") then
     if name:find("series") or name:find("xbox series") then
       return "xboxseries"
@@ -213,7 +210,7 @@ function InputConfiguration.getControllerImageVariantFromName(controllerName)
     elseif name:find("360") then
       return "xbox360"
     else
-      return "xboxone" -- Default to Xbox One for generic Xbox
+      return "xboxone"
     end
   end
 
@@ -237,12 +234,10 @@ function InputConfiguration.getControllerImageVariantFromName(controllerName)
     return "gamecube"
   end
 
-  -- 8BitDo GameCube adapter
   if name:find("gbros") then
     return "gamecube"
   end
 
-  -- Nintendo Switch controllers
   if name:find("switch") or name:find("nintendo") or (name:find("pro controller") and not name:find("sn30") and not name:find("sf30")) then
     return "switch_pro"
   end
@@ -257,7 +252,6 @@ function InputConfiguration.getControllerImageVariantFromName(controllerName)
     return "snes"
   end
 
-  -- SEGA Genesis/Mega Drive controllers (M30 style)
   if name:find("m30") or name:find("genesis") or name:find("mega drive") or name:find("neogeo") then
     return "generic" -- No SEGA controller image, use generic
   end
@@ -382,7 +376,6 @@ function InputConfiguration:getButtonDisplayName(keyBinding)
   local guid, slot, buttonId = InputConfiguration.parseBindingString(keyBinding)
 
   if not guid or not slot or not buttonId then
-    -- Not a controller binding, return as-is
     return keyBinding
   end
 
@@ -405,7 +398,6 @@ function InputConfiguration.getTouchConfiguration()
     -- numbered 0, outside the slots of the configurations a device can be given
     touchConfiguration = InputConfiguration(0, love.joystick)
 
-    -- Set touch-specific properties
     touchConfiguration.id = "touch"
     touchConfiguration.deviceType = "touch"
     touchConfiguration.deviceName = "Touch"
@@ -416,7 +408,6 @@ function InputConfiguration.getTouchConfiguration()
     -- Override isEmpty to return false (touch is always "available")
     touchConfiguration.isEmpty = function() return false end
 
-    -- Link to the actual mouse input state
     touchConfiguration.isDown = GAME.input.mouse.isDown
     touchConfiguration.isPressed = GAME.input.mouse.isPressed
     touchConfiguration.isUp = GAME.input.mouse.isUp

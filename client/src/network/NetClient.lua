@@ -147,7 +147,6 @@ local function processLeaveRoomMessage(self, message)
       room.match:abort()
     end
 
-    -- and then shutdown the room, which deinits the match
     room:shutdown()
 
     GAME.navigationStack:popToName("Lobby")
@@ -234,10 +233,7 @@ local function processMatchStartMessage(self, message)
               end
             end
           end
-          -- generally I don't think it's a good idea to try and rematch the other diverging settings here
-          -- everyone is loaded and ready which can only happen after character/panel data was already exchanged
-          -- if they diverge it's because the chosen mod is missing on the other client
-          -- generally I think server should only send physics relevant data with match_start
+          -- other settings are not matched to the server's: they can only differ when a chosen mod is missing on this client
         end
       end
     end
@@ -280,11 +276,9 @@ end
 local function processMenuStateMessage(player, message)
   local menuState = message.menu_state
   if menuState.playerNumber then
-    -- only update if playernumber matches the player's
     if menuState.playerNumber == player.playerNumber then
       player:updateSettings(menuState)
     else
-      -- this update is for someone else
     end
   else
     player:updateSettings(menuState)
@@ -382,7 +376,6 @@ local function createListener(self, messageType, callback)
 end
 
 local function createListeners(self)
-  -- messageListener holds *all* available listeners
   local messageListeners = {}
   messageListeners[OPPONENT_INPUT] = createListener(self, OPPONENT_INPUT, processInputMessage)
   messageListeners[SECOND_OPPONENT_INPUT] = createListener(self, SECOND_OPPONENT_INPUT, processInputMessage)
@@ -486,7 +479,6 @@ local NetClient = class(function(self)
 
   local messageListeners = createListeners(self)
 
-  -- all listeners running while online but not in a room/match
   self.lobbyListeners = {
     lobbyStateV2 = messageListeners.lobbyStateV2,
     create_room = messageListeners.create_room,
@@ -495,7 +487,6 @@ local NetClient = class(function(self)
     pingUpdate = messageListeners.pingUpdate,
   }
 
-  -- all listeners running while in a room but not in a match
   self.roomListeners = {
     ranked_match_approved = messageListeners.ranked_match_approved,
     leave_room = messageListeners.leave_room,
@@ -505,7 +496,6 @@ local NetClient = class(function(self)
     pingUpdate = messageListeners.pingUpdate,
   }
 
-  -- all listeners running while in a match
   self.matchListeners = {
     [OPPONENT_INPUT] = messageListeners[OPPONENT_INPUT],
     [SECOND_OPPONENT_INPUT] = messageListeners[SECOND_OPPONENT_INPUT],

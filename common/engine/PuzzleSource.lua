@@ -59,7 +59,6 @@ end
 function PuzzleSource:generatePanels(stack)
   self.panelGenCount = self.panelGenCount + 1
   local panels = ""
-  -- only generate one row at a time 
   local desiredCount = stack.width
   if self.panelBuffer:len() > desiredCount then
     panels = self.panelBuffer:sub(1, desiredCount)
@@ -78,7 +77,6 @@ end
 function PuzzleSource:generateGarbagePanels(stack)
   self.garbageGenCount = self.garbageGenCount + 1
   local garbagePanels = ""
-  -- only generate one row at a time 
   local desiredCount = stack.width
   if self.garbagePanelBuffer:len() > desiredCount then
     garbagePanels = self.garbagePanelBuffer:sub(1, desiredCount)
@@ -104,7 +102,6 @@ function PuzzleSource:createNewRow(stack, row)
       self.panelBuffer = self:generatePanels(stack)
     end
     local panels = self:createPanels(self.panelBuffer, stack)
-    -- unroll the panels for consumption into self.panels
     for r = #panels, 1, -1 do
       for col = 1, #panels[r] do
         self.panels[#self.panels+1] = panels[r][col]
@@ -139,7 +136,6 @@ function PuzzleSource:createPanels(panelBuffer, stack)
   for row = 1, rowCount do
     local rowString = string.sub(puzzleString, #puzzleString - 5, #puzzleString)
     puzzleString = string.sub(puzzleString, 1, #puzzleString - 6)
-    -- copy the panels into the row
     panels[row] = {}
     for column = 6, 1, -1 do
       local panel = createPanelWithoutPosition(stack, column)
@@ -151,7 +147,6 @@ function PuzzleSource:createPanels(panelBuffer, stack)
         ---@cast numericColor integer
         panel.color = numericColor
       else
-        -- start of a garbage block
         if color == "]" or color == "}" then
           garbageStartRow = row
           garbageStartColumn = column
@@ -176,9 +171,7 @@ function PuzzleSource:createPanels(panelBuffer, stack)
         panel.x_offset = column
         panel.metal = isMetal
         table.insert(connectedGarbagePanels, panel)
-        -- garbage ends here
         if color == "[" or color == "{" then
-          -- calculate dimensions of the garbage and add it to the relevant width/height properties
           local height = connectedGarbagePanels[#connectedGarbagePanels].y_offset + 1
           -- Puzzle:validate only accepts rectangular garbage
           local width = garbageStartColumn - column + 1

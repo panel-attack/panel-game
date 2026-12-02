@@ -81,7 +81,7 @@ local Game = class(
     self.scores = Scores.createFromScoreFile()
     self.challengeModeSave = ChallengeModeSave.load("challengeMode")
     self.input = inputManager
-    self.battleRoom = nil -- BattleRoom - the current room being used for battles
+    self.battleRoom = nil
     self.focused = true -- if the window is focused
     self.netClient = NetClient()
     self.server_queue = ServerQueue()
@@ -109,7 +109,6 @@ local Game = class(
 
     self.crashTrace = nil -- set to the trace of your thread before throwing an error if you use a coroutine
 
-    -- private members
     self.pointer_hidden = false
     self.last_x = 0
     self.last_y = 0
@@ -121,7 +120,6 @@ local Game = class(
     self.debugOverlay = nil
     self.debugButton = nil
 
-    -- Root UI element that contains all UI (scenes + overlays + debug)
     self.uiRoot = UIElement({layoutRules = {sizing = Layout.fixedSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)}})
     self.notificationCenter = NotificationCenter({})
   end
@@ -133,7 +131,6 @@ function Game:load()
   DebugSettings.init()
   PuzzleLibrary.cleanupDefaultPuzzles(consts.PUZZLES_SAVE_DIRECTORY)
 
-  -- move to constructor
   self.updater = GAME_UPDATER or nil
   if self.updater then
     logger.debug("Launching game with updater")
@@ -243,7 +240,6 @@ function Game:writeReleaseStreamDefinition()
 end
 
 function Game:setupRoutine()
-  -- loading various assets into the game
   self:setLanguage(Localization:getCurrentLanguageCode())
 
   detectHardwareProblems()
@@ -286,7 +282,6 @@ function Game:initializeLocalPlayer()
   self.localPlayer:connectSignal("selectedStageIdChanged", config, function(config, newId) config.stage = newId end)
   self.localPlayer:connectSignal("panelIdChanged", config, function(config, newId) config.panels = newId end)
   self.localPlayer:connectSignal("inputMethodChanged", config, function(config, inputMethod) config.inputMethod = inputMethod end)
-  --self.localPlayer:connectSignal("startingSpeedChanged", config, function(config, speed) config.endless_speed = speed end)
   self.localPlayer:connectSignal("difficultyChanged", config, function(config, difficulty) config.endless_difficulty = difficulty end)
   self.localPlayer:connectSignal("levelChanged", config, function(config, level) config.level = level end)
   self.localPlayer:connectSignal("wantsRankedChanged", config, function(config, wantsRanked) config.ranked = wantsRanked end)
@@ -308,7 +303,6 @@ end
 function Game:createDirectoriesIfNeeded()
   coroutine.yield("Creating Folders")
 
-  -- create folders in appdata for those who don't have them already
   love.filesystem.createDirectory("characters")
   love.filesystem.createDirectory("panels")
   love.filesystem.createDirectory("themes")
@@ -338,8 +332,6 @@ end
 function Game:runPerformanceTests()
   coroutine.yield("Running Performance Tests")
   require("tests.StackReplayPerformanceTests")
-  -- Disabled since they just prove lua tables are faster for rapid concatenation of strings
-  --require("tests.StringPerformanceTests")
 end
 
 function Game:updateMouseVisibility(dt)
@@ -456,13 +448,11 @@ function Game:draw()
   love.graphics.setBackgroundColor(unpack(self.backgroundColor))
   love.graphics.clear()
 
-  -- With this, self.globalCanvas is clear and set as our active canvas everything is being drawn to
   self.uiRoot:draw()
 
   self:drawFPS()
   self:drawScaleInfo()
 
-  -- resetting the canvas means everything we draw is drawn to the screen
   love.graphics.setCanvas()
 
   love.graphics.setBlendMode("alpha", "premultiplied")
@@ -515,15 +505,6 @@ function Game.errorData(errorString, traceBack)
       rendererInfo = rendererInfo,
       theme = config.theme
     }
-
-  -- if GAME.battleRoom then
-  --   errorData.battleRoomInfo = GAME.battleRoom:getInfo()
-  -- end
-  -- if GAME.navigationStack and GAME.navigationStack.scenes
-  --     and #GAME.navigationStack.scenes > 0
-  --     and GAME.navigationStack.scenes[#GAME.navigationStack.scenes].match then
-  --   errorData.matchInfo = GAME.navigationStack.scenes[#GAME.navigationStack.scenes].match:getInfo()
-  -- end
 
   return errorData
 end
@@ -686,16 +667,12 @@ function Game:refreshCanvasAndImagesForNewScale()
   previousCanvas:release()
   -- We need to reload all assets and fonts to get the new scaling info and filters
 
-  -- Reload theme to get the new resolution assets
   themes[config.theme]:graphics_init(true)
   themes[config.theme]:final_init()
-  -- Reload stages to get the new resolution assets
   stages_reload_graphics()
   -- frees the theme and stage images just replaced before the panel sheets are drawn
   collectgarbage("collect")
-  -- Reload panels to get the new resolution assets
   PanelLoader.initPanels()
-  -- Reload characters to get the new resolution assets
   characters_reload_graphics()
 
   -- Reload loc to get the new font
@@ -769,7 +746,6 @@ function Game:initializeDebugOverlay()
     layoutRules = {floating = Layout.floatAt("leftTop")},
   })
 
-  -- Add debug UI to root
   self.uiRoot:addChild(self.debugButton)
   self.uiRoot:addChild(self.debugOverlay)
 end

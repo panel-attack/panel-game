@@ -92,7 +92,6 @@ end
 
 -- Builds the main UI elements for the overlay
 function InputDeviceOverlay:buildUi()
-  -- Title
   self.titleLabel = Label({
     text = "hold_button_device",
     layoutRules = {floating = Layout.floatAt("centerTop", 0, 60)},
@@ -100,7 +99,6 @@ function InputDeviceOverlay:buildUi()
   })
   self:addChild(self.titleLabel)
 
-  -- Subtitle
   self.subtitleLabel = Label({
     text = "or_touch_player_slot",
     layoutRules = {floating = Layout.floatAt("centerTop", 0, 100)},
@@ -108,7 +106,6 @@ function InputDeviceOverlay:buildUi()
   })
   self:addChild(self.subtitleLabel)
 
-  -- Player slots container
   self.slotsContainer = StackPanel({
     alignment = "left",
     layoutRules = {
@@ -170,13 +167,11 @@ function InputDeviceOverlay:buildPlayerSlots()
     self.playerSlots[i] = slot
     self.slotsContainer:addElement(slot)
 
-    -- Add spacing after each slot except the last
     if i < #players then
       local spacer = UiElement({layoutRules = {sizing = Layout.fixedSize(20, PLAYER_SLOT_SIZE)}})
       self.slotsContainer:addElement(spacer)
     end
 
-    -- Check if player is already assigned
     local assignedInputConfig = player.inputConfiguration
     if assignedInputConfig then
       slot:setAssignedDevice(assignedInputConfig)
@@ -228,7 +223,6 @@ function InputDeviceOverlay:assignDevice(inputConfig, targetPlayer)
   self:playValidationSfx()
   self:updatePlayerSlots()
 
-  -- Trigger pop animation on the slot that was just assigned
   for i, player in ipairs(self.players) do
     if player == targetPlayer and self.playerSlots[i] then
       self.playerSlots[i]:triggerPopAnimation()
@@ -340,7 +334,6 @@ end
 ---@param dt number Delta time in seconds
 ---@param touchConfig InputConfiguration Touch input configuration
 function InputDeviceOverlay:processTouchHold(dt, touchConfig)
-  -- Don't allow claiming another slot if touch is already assigned
   if self:isTouchAlreadyAssigned(touchConfig) then
     self:clearTouchTarget()
     return
@@ -401,7 +394,6 @@ function InputDeviceOverlay:clearTouchTarget()
     self.touchTargetSlot:setHoldProgress(0, nil)
     self.touchTargetSlot = nil
   end
-  -- Clear touch device state
   local touchConfig = self:getTouchDescriptor()
   if touchConfig then
     local state = self.deviceState[touchConfig.id]
@@ -425,7 +417,6 @@ end
 -- Checks if any button is currently being pressed on any device
 ---@return boolean # True if any device has active input
 function InputDeviceOverlay:isAnyButtonCurrentlyPressed()
-  -- Check if mouse is being held (for touch)
   if self:isMouseHolding() then
     return true
   end
@@ -453,7 +444,6 @@ function InputDeviceOverlay:updateSelf(dt)
 
   self:updateTouchHold(dt)
 
-  -- Handle auto-close timer
   if self.autoCloseTimer > 0 and not self:isAnyButtonCurrentlyPressed() then
     self.autoCloseTimer = self.autoCloseTimer - dt
     if self.autoCloseTimer <= 0 then
@@ -468,7 +458,6 @@ function InputDeviceOverlay:openInputDeviceOverlayIfNeeded()
   end
 
   if #self.players == 0 then
-    -- no local players
     return
   end
 

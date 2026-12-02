@@ -76,7 +76,6 @@ local function buildTrackStep(target, track, currentStep, stepAmount, animator, 
     local nextStep = currentStep + stepAmount
     if nextStep < 1 or nextStep > #track.steps then
       if track["repeat"] == "yoyo" then
-        -- start going throught the steps backwards
         stepAmount = stepAmount * -1
         nextStep = #track.steps
         if stepAmount > 0 then
@@ -261,7 +260,6 @@ end
 ---@return Drawable? drawable nil if it didn't need to be loaded
 local function loadDrawables(rootFolders, animationData, images, parent)
   if animationData.ref == nil and animationData.templateOnly then
-    -- Skip templateOnly items unless they are references
     return nil
   end
 
@@ -425,7 +423,7 @@ end
 -- Changes the nodeTable so it has all the same properties as the reference with overrides applied. Recursive.
 function AnimationLoader.resolveNodeReference(nodeTable, idLookupTable)
     if nodeTable.ref == nil then
-      return -- nothing to resolve
+      return
     end
 
     local originalRef = nodeTable.ref:match("#(.+)$")
@@ -484,7 +482,6 @@ function AnimationLoader.resolveRefsRecursively(rootFolders, nodeTable, filePath
 
     if nodeTable.ref ~= nil then
 
-        -- Check if this is a file reference (ends with .json)
         if nodeTable.ref:match("%.json$") then
             local referencedFileTable = loadedFileTables[referencedFilePath(rootFolders, nodeTable.ref, filePath)]
 
@@ -596,12 +593,10 @@ function AnimationLoader.readFile(rootFolders, filePath)
   local loadedFileTables = {}   -- filePath → parsed table
   local idLookupTable   = {}    -- "id" → node table
 
-  -- First all files are loaded from JSON and indexed
   AnimationLoader.readFileAndCollectIdsRecursively(rootFolders, filePath, loadedFileTables, idLookupTable)
 
   local rootData = loadedFileTables[filePath]
 
-  -- Then all references are resolved with overrides applied
   for _, drawable in ipairs(rootData.drawables) do
     AnimationLoader.resolveRefsRecursively(rootFolders, drawable, filePath, loadedFileTables, idLookupTable, {})
   end
@@ -620,7 +615,6 @@ end
 function AnimationLoader.loadFromFile(rootFolders, filePath, animator, drawScale)
   local rootData = AnimationLoader.readFile(rootFolders, filePath)
 
-  -- Once the full data structure is setup, it is converted into separate drawable objects.
   local drawables, images = buildDrawables(rootFolders, rootData, animator)
   -- without a window there is nothing to draw run images or pages with
   if love.graphics.isActive() then

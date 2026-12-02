@@ -17,7 +17,6 @@ local PuzzleEditorStackOverlay = class(
     self.touchInputDetector = TouchInputDetector(self.stack)
     self.puzzleEditor = options.puzzleEditor
     
-    -- Touch state tracking
     self.isDragging = false
     self.lastTouchedRow = 0
     self.lastTouchedCol = 0
@@ -49,7 +48,6 @@ function PuzzleEditorStackOverlay:onDrag(x, y)
   local row, col = self.touchInputDetector:touchedPanelCoordinate(x, y)
   
   if row and col and row > 0 and col > 0 then
-    -- Only update if we've moved to a different cell
     if row ~= self.lastTouchedRow or col ~= self.lastTouchedCol then
       self.lastTouchedRow = row
       self.lastTouchedCol = col
@@ -119,7 +117,6 @@ function PuzzleEditorStackOverlay:drawGarbagePreview()
   
   -- Shock garbage is limited to 1 panel high
   if self.puzzleEditor.shockGarbageMode and height > 1 then
-    -- Keep only the start row for shock garbage
     maxRow = startRow
     minRow = startRow
     height = 1
@@ -130,7 +127,6 @@ function PuzzleEditorStackOverlay:drawGarbagePreview()
     width = 6
   end
 
-  -- Ensure we don't exceed board boundaries
   if maxCol > stack.engine.width then
     local excess = maxCol - stack.engine.width
     minCol = minCol - excess

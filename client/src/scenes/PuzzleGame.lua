@@ -91,7 +91,6 @@ function PuzzleGame:getCurrentPuzzle()
 end
 
 function PuzzleGame.setupNextPuzzle(battleRoom, puzzleSetIterator, puzzleSet, advance)
-  -- Get puzzle indices - either advance to next or stay on current
   local puzzleIndices
   if advance == false then
     puzzleIndices = puzzleSetIterator:currentPuzzle()
@@ -166,7 +165,6 @@ function PuzzleGame:customLoad()
   
   self.uiRoot:addChild(self.multibarElement)
   
-  -- Connect to pause signal to handle multibar visibility
   self.match:connectSignal("pauseChanged", self, function(subscriber, match)
     if self.multibarElement then
       self.multibarElement:setVisibility(not match.isPaused)
@@ -253,7 +251,6 @@ function PuzzleGame:runGame(dt)
 end
 
 function PuzzleGame:customRun()
-  -- Reset idle timer and track input for help system
   if not self.player.inputConfiguration then
     return
   end
@@ -262,7 +259,6 @@ function PuzzleGame:customRun()
     self.puzzleHelpDisplay:resetIdleTimer()
   end
 
-  -- reset level
   if inputSource:isPressed(UIKeyPress.RESET_PUZZLE) then
     if not self.match.ended and not self.match.isPaused then
       self:playValidationSfx()
@@ -303,7 +299,6 @@ function PuzzleGame:startNextScene()
   local shouldPop = self.match.engine.aborted or not self.puzzleSetIterator
 
   if shouldPop then
-    -- Clear the character/stage lock when returning to puzzle menu
     if self.player then
       self.player.settings.lockCharacterAndStage = nil
     end
@@ -333,7 +328,6 @@ function PuzzleGame:recordPuzzleSolution()
 
   local currentPuzzle = self:getCurrentPuzzle()
   if not currentPuzzle or currentPuzzle.solution then
-    -- Don't overwrite existing solutions
     return
   end
 
@@ -358,13 +352,11 @@ function PuzzleGame:recordPuzzleSolution()
     ---@cast puzzleSet PuzzleSet
     local currentIndices = self.puzzleSetIterator:currentPuzzle()
     if currentIndices then
-      local targetIndices = {unpack(currentIndices)} -- copy the indices
-      local puzzleIndex = table.remove(targetIndices) -- remove last element (puzzle index)
+      local targetIndices = {unpack(currentIndices)}
+      local puzzleIndex = table.remove(targetIndices)
       
-      -- Find the puzzle set with fileSource and get the adjusted path
       local sourceRootPuzzleSet, adjustedPath = PuzzleSet.findPuzzleSetWithFileSource(puzzleSet, targetIndices)
       
-      -- Navigate to the target puzzle set using the adjusted path
       local targetPuzzleSet = sourceRootPuzzleSet
       for _, index in ipairs(adjustedPath) do
         if targetPuzzleSet.puzzleSets and targetPuzzleSet.puzzleSets[index] then
@@ -372,7 +364,6 @@ function PuzzleGame:recordPuzzleSolution()
         end
       end
       
-      -- Save the puzzle with solution using the root puzzle set that has the file source
       if sourceRootPuzzleSet and sourceRootPuzzleSet.saveTargetPuzzleToFile and targetPuzzleSet then
         ---@cast targetPuzzleSet PuzzleSet
         sourceRootPuzzleSet:saveTargetPuzzleToFile(targetPuzzleSet, puzzleIndex, currentPuzzle)
@@ -386,7 +377,6 @@ function PuzzleGame:drawEndGameText()
     return
   end
 
-  -- Call parent implementation first
   GameBase.drawEndGameText(self)
 end
 
@@ -402,7 +392,6 @@ function PuzzleGame:customGameOverSetup()
     self:savePuzzleRecordResult(not self.hintUsed)
     self:recordPuzzleSolution()
 
-    -- If hint/solution was used, stay on the same puzzle; otherwise advance to next
     local puzzleIndices = PuzzleGame.setupNextPuzzle(GAME.battleRoom, self.puzzleSetIterator, self.puzzleSet, not self.hintUsed)
     if puzzleIndices then
     else
@@ -512,7 +501,6 @@ function PuzzleGame:executePuzzleHint(targetRow, targetColumn)
     return true
   end
 
-  -- Calculate movement needed from current cursor position
   local currentRow = stack.cur_row 
   local currentColumn = stack.cur_col
   
@@ -521,12 +509,10 @@ function PuzzleGame:executePuzzleHint(targetRow, targetColumn)
   -- Add vertical movement inputs with 10 idle frames per move
   local rowDiff = targetRow - currentRow
   if rowDiff > 0 then
-    -- Move up
     for _ = 1, rowDiff do
       self:addKeyWithIdles(inputs, KeyDataEncoding.up, 10)
     end
   elseif rowDiff < 0 then
-    -- Move down
     for _ = 1, -rowDiff do
       self:addKeyWithIdles(inputs, KeyDataEncoding.down, 10)
     end
@@ -535,12 +521,10 @@ function PuzzleGame:executePuzzleHint(targetRow, targetColumn)
   -- Add horizontal movement inputs with 10 idle frames per move
   local colDiff = targetColumn - currentColumn
   if colDiff > 0 then
-    -- Move right
     for _ = 1, colDiff do
       self:addKeyWithIdles(inputs, KeyDataEncoding.right, 10)
     end
   elseif colDiff < 0 then
-    -- Move left  
     for _ = 1, -colDiff do
       self:addKeyWithIdles(inputs, KeyDataEncoding.left, 10)
     end
@@ -550,7 +534,6 @@ function PuzzleGame:executePuzzleHint(targetRow, targetColumn)
   for _ = 1, 10 do
     table.insert(inputs, KeyDataEncoding.idle)
   end
-  -- table.insert(inputs, KeyDataEncoding.swap)
   
   self.hintUsed = true
   self:queueInputs(inputs)
