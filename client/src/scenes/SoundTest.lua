@@ -19,7 +19,14 @@ SoundTest.name = "SoundTest"
 local BUTTON_WIDTH = 70
 local BUTTON_HEIGHT = 25
 
-local menuValidateSound
+-- Returns a button for a choice in a button group whose onChange plays the move sound; the button plays no validation
+-- sound of its own over the music the choice starts
+---@param text string
+---@param translate boolean?
+---@return TextButton
+local function createChoiceButton(text, translate)
+  return ui.TextButton({label = ui.Label({text = text, translate = translate}), onClick = function() end})
+end
 
 local function playMusic(source, id, musicType)
   local musicSource
@@ -85,10 +92,6 @@ function SoundTest:load()
 
         local labels, values = createSfxMenuInfo(value)
         sfxStepper:setLabels(labels, values, 1)
-        
-        -- redraw sfx stepper
-        self.soundTestMenu:removeMenuItemAtIndex(5);
-        self.soundTestMenu:addMenuItem(5, ui.MenuItem.createStepperMenuItem("op_music_sfx", nil, nil, sfxStepper))
 
         if playButtonGroup.value == "character" then
           playMusic("character", value, musicTypeButtonGroup.value)
@@ -124,8 +127,8 @@ function SoundTest:load()
   musicTypeButtonGroup = ui.ButtonGroup(
     {
       buttons = {
-        ui.TextButton({label = ui.Label({text = "Normal", translate = false})}),
-        ui.TextButton({label = ui.Label({text = "Danger", translate = false})}),
+        createChoiceButton("Normal", false),
+        createChoiceButton("Danger", false),
       },
       values = {"normal_music", "danger_music"},
       selectedIndex = 1,
@@ -143,9 +146,9 @@ function SoundTest:load()
   playButtonGroup = ui.ButtonGroup(
     {
       buttons = {
-        ui.TextButton({label = ui.Label({text = "op_off"})}),
-        ui.TextButton({label = ui.Label({text = "character"})}),
-        ui.TextButton({label = ui.Label({text = "stage"})}),
+        createChoiceButton("op_off"),
+        createChoiceButton("character"),
+        createChoiceButton("stage"),
       },
       values = {"", "character", "stage"},
       selectedIndex = 1,
@@ -192,7 +195,6 @@ function SoundTest:load()
     ui.MenuItem.createButtonMenuItem("back", nil, nil, function()
       SoundController:stopMusic()
       love.audio.stop()
-      themes[config.theme].sounds.menu_validate = menuValidateSound
       GAME.navigationStack:pop()
     end)
   }
@@ -206,10 +208,6 @@ function SoundTest:load()
 
   -- stop main music
   SoundController:stopMusic()
-
-  -- disable the menu_validate sound and keep a copy of it to restore later
-  menuValidateSound = themes[config.theme].sounds.menu_validate
-  themes[config.theme].sounds.menu_validate = themes[config.theme].zero_sound
 
   GraphicsUtil.print(loc("op_music_load"), unpack(themes[config.theme].main_menu_screen_pos))
 end
