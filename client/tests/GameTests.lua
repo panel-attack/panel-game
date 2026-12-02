@@ -67,3 +67,25 @@ local function testCleanupKeepsVersionsTheServerStillLists()
 end
 
 testCleanupKeepsVersionsTheServerStillLists()
+
+-- The updater numbers a version by reading the UTC time in its file name as local time,
+-- so the same build gets a different number in every timezone
+local function testReleaseVersionNameIsTheBuildTimeInTheFileName()
+  local updater = createUpdater("2026-05-07_12-45-08", {"2026-05-07_12-45-08"}, {})
+  updater.activeVersion.version = os.time({year = 2026, month = 5, day = 7, hour = 12, min = 45, sec = 8})
+
+  local game = {updater = updater}
+
+  local releaseVersionName = Game.releaseVersionName(game)
+
+  assert(releaseVersionName == "beta 2026-05-07_12-45-08", "expected the build's file name time, got " .. tostring(releaseVersionName))
+end
+
+testReleaseVersionNameIsTheBuildTimeInTheFileName()
+
+local function testReleaseVersionNameWithoutAnUpdaterIsUnknown()
+  local game = {}
+  assert(Game.releaseVersionName(game) == "Unknown")
+end
+
+testReleaseVersionNameWithoutAnUpdaterIsUnknown()
