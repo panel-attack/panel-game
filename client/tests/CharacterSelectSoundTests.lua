@@ -36,8 +36,7 @@ local function changeSettingsFromNetwork(player)
 end
 
 local function testCharacterSelectPlaysSoundsOnlyWhileShown()
-  local room = BattleRoom(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS))
-  room.online = true
+  local room = BattleRoom(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), nil, true)
   room.spectating = true
   room:addPlayer(Player("Player1", -1, false))
   room:addPlayer(Player("Player2", -2, false))

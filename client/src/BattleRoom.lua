@@ -24,16 +24,16 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 ---@field ranked boolean
 ---@field state BattleRoomState
 ---@field matchesPlayed integer
----@field online boolean
+---@field online boolean true for a room the server created, whose matches the server starts and scores
 ---@field gameScene table
 ---@field match ClientMatch
 ---@field panelSource table?
 ---@field roomNumber integer?
 ---@field sceneParameters table?
 ---@field preferredStageId string? if set, this stage will be used for all matches in the session
----@overload fun(mode: GameMode, gameScene: table?): BattleRoom
+---@overload fun(mode: GameMode, gameScene: table?, online: boolean?): BattleRoom
 BattleRoom = class(
-function(self, mode, gameScene)
+function(self, mode, gameScene, online)
   assert(mode)
   self.mode = mode
   self.players = {}
@@ -47,8 +47,7 @@ function(self, mode, gameScene)
   self.roomNumber = nil
   self.gameScene = gameScene or require("client.src.scenes." .. mode.gameScene)
   self.sceneParameters = nil
-  -- this is a bit naive but effective for now
-  self.online = GAME.netClient:isConnected()
+  self.online = online == true
   if self.online then
     GAME.netClient:connectSignal("clientDisconnected", self, self.onDisconnect)
   end
@@ -63,7 +62,7 @@ BattleRoom.states = { Setup = 1, MatchInProgress = 2 }
 
 function BattleRoom.createFromServerMessage(message)
   local gameMode = GameModes.createFromServerData(message.gameMode)
-  local battleRoom = BattleRoom(gameMode)
+  local battleRoom = BattleRoom(gameMode, nil, true)
   battleRoom.roomNumber = message.roomNumber
 
   if message.spectate_request_granted then

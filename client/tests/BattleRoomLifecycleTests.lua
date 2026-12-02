@@ -120,7 +120,7 @@ end
 -- An online room the net client has joined, the way NetClient sets one up from the server's create_room
 ---@return BattleRoom
 local function joinRoom()
-  local room = BattleRoom(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS))
+  local room = BattleRoom(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), nil, true)
   assert(room.online, "the room should consider itself online")
   local localPlayer = Player("LocalPlayer", 1, true)
   localPlayer.playerNumber = 1
@@ -254,7 +254,7 @@ local function testRoomsDoNotPileUpSettingsCallbacks()
   whileOnline(function()
     local player = Player("LocalPlayer", 1, true)
     for i = 1, 3 do
-      local room = BattleRoom(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS))
+      local room = BattleRoom(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), nil, true)
       room:addPlayer(player)
       GAME.netClient:registerPlayerUpdates(room)
       assert(settingsCallbacks(player) == 1, "room " .. i .. " should leave one settings callback, found " .. settingsCallbacks(player))
@@ -285,6 +285,15 @@ local function testAnOldRoomLeavesTheNewOneAlone()
 end
 
 testAnOldRoomLeavesTheNewOneAlone()
+
+local function testALocalRoomMadeWhileConnectedIsOffline()
+  whileOnline(function()
+    local room = BattleRoom(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_ENDLESS))
+    assert(not room.online, "a room the server did not create should be offline")
+  end)
+end
+
+testALocalRoomMadeWhileConnectedIsOffline()
 
 -- Puts what the server sent to serverPlayer on the client's socket, its json messages ahead of its inputs.
 -- The mock connection keeps the two apart, so a test that needs them in the server's order delivers after every server step.
@@ -363,7 +372,7 @@ local function aliceInARoomWithBen()
     t.pushed[#t.pushed + 1] = scene
   end
 
-  t.room = BattleRoom(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS))
+  t.room = BattleRoom(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), nil, true)
   t.localPlayer = playerWithConfigMods("Alice", t.alice.publicPlayerID, true)
   t.localPlayer.playerNumber = t.alice.player_number
   t.room:addPlayer(t.localPlayer)
