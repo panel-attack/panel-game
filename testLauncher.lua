@@ -112,6 +112,7 @@ local allTests = {
   "client.tests.RendererSettingTests",
   "client.tests.ReplayFileDropTests",
   "client.tests.ReplayGameTests",
+  "client.tests.SetUserIdMenuTests",
   "client.tests.ModLoaderTests",
   "client.tests.ModControllerTests",
   "client.tests.ModSettingsTests",

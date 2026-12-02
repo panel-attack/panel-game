@@ -6,7 +6,10 @@ local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local save = require("client.src.save")
 
--- Scene for setting the username
+-- Scene for setting the user id the client logs in to a server with
+---@class SetUserIdMenu : Scene
+---@field serverIp string the server whose user id is set
+---@field idInputField InputField
 local SetUserIdMenu = class(function(self, sceneParams)
   self.keepMusic = true
   self:load(sceneParams)
@@ -24,10 +27,7 @@ function SetUserIdMenu:load(sceneParams)
     value = save.read_user_id_file(self.serverIp),
     filter = ui.InputField.Filter.NUMERIC,
     onConfirm = function() self:confirmId() end,
-    onCancel = function()
-      self.idInputField:stopEditing()
-      GAME.navigationStack:pop()
-    end,
+    onCancel = function() self:leave() end,
   })
 
   self.confirmationButton = ui.TextButton({
@@ -59,7 +59,7 @@ end
 function SetUserIdMenu:confirmId()
   if self.idInputField.value == "" then
     -- nothing entered, leave whatever ID is saved (if any) untouched
-    GAME.navigationStack:pop()
+    self:leave()
     return
   end
 
@@ -68,12 +68,17 @@ function SetUserIdMenu:confirmId()
     -- not much point in doing validation but let's stay numeric at least
     self:playValidationSfx()
     save.write_user_id_file(self.idInputField.value, self.serverIp)
-    -- this is dirty but with how stupid nested OptionsMenu is, there is no way to get back right to where we came from
-    self.idInputField:stopEditing()
-    GAME.navigationStack:pop()
+    self:leave()
   else
     self:playCancelSfx()
   end
+end
+
+-- Returns to the scene the menu was opened from, which stays on the screen it showed
+function SetUserIdMenu:leave()
+  -- the field takes typed text until told to stop, even once its scene is gone
+  self.idInputField:stopEditing()
+  GAME.navigationStack:pop()
 end
 
 function SetUserIdMenu:drawSelf()

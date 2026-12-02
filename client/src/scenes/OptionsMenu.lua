@@ -18,7 +18,10 @@ local JsonSafePrecision = require("common.data.JsonSafePrecision")
 local logger = require("common.lib.logger")
 local InputSource = require("client.src.input.InputSource")
 
--- Scene for the options menu
+-- Scene for the options menu, showing one of its screens at a time
+---@class OptionsMenu : Scene
+---@field menus table<string, Menu> the screens by name
+---@field activeMenuName string the name of the screen shown
 local OptionsMenu = class(function(self, sceneParams)
   self.music = "main"
   self.activeMenuName = "baseMenu"
