@@ -24,7 +24,7 @@ local ANALYTICS_VERSION = 3
 local function create_blank_data(tally)
   tally = tally or ChainComboTally()
   return {
-    -- the amount of destroyed panels (do we need this? Stack.panels_cleared tracks the same)
+    -- the amount of destroyed panels; unlike Stack.panels_cleared it adds up across games in the overall analytics
     destroyed_panels = 0,
     -- the amount of sent garbage
     sent_garbage_lines = 0,
@@ -69,9 +69,8 @@ AnalyticsInstance =
     self.tally = tally or ChainComboTally()
     self.data = create_blank_data(self.tally)
 
-    -- temporary
-    self.lastGPM = 0
-    self.lastAPM = 0
+    self.lastGPM = "0"
+    self.lastAPM = "0"
 
     self.rollbackBuffer = RollbackBuffer(MAX_LAG + 1)
   end

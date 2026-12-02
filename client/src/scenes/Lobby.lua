@@ -42,9 +42,6 @@ function(self, sceneParams)
     [true] = -200,
     [false] = 0
   }
-  -- will be used to make room in case the leaderboard should be shown.
-  -- currently unused, need to find a new place to draw this later
-  self.notice = {[true] = loc("lb_select_player"), [false] = loc("lb_alone")}
 
   self:load(sceneParams)
 end, Scene)

@@ -160,8 +160,6 @@ config = {
         local read_data = fileUtils.readJsonFile("conf.json")
 
         if read_data then
-          -- do stuff using read_data.version for retrocompatibility here
-
           -- a theme id, which theme_init replaces with the default theme's if no theme has it
           if type(read_data.theme) == "string" then
             configTable.theme = read_data.theme

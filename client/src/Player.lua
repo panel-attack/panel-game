@@ -289,8 +289,6 @@ function Player.createFromReplayMetadata(stackMetadata)
     player:setDifficulty(stackMetadata.difficulty)
   end
 
-  -- see if things like inputMethod and levelData need to be loaded on the Player too - I think not
-
   return player
 end
 

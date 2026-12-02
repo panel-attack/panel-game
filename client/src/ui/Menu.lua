@@ -60,7 +60,6 @@ local Menu = class(
     self:addChild(self.upIndicator)
     self:addChild(self.downIndicator)
 
-    -- bogus this should be passed in?
     self.centerVertically = themes[config.theme].centerMenusVertically and not self.sizeToFit
 
     self.centerOffset = 0

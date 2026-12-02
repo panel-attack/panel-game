@@ -344,10 +344,11 @@ end
 --]]
 ------------------------------------------
 
+-- how many frames a flashing panel stays on, and then off
+local FLASH_FRAMES = 2
+
 local function shouldFlashForFrame(frame)
-  local flashFrames = 1
-  flashFrames = 2 -- add config
-  return frame % (flashFrames * 2) < flashFrames
+  return frame % (FLASH_FRAMES * 2) < FLASH_FRAMES
 end
 
 -- frames to use for bounce animation

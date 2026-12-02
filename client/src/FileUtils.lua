@@ -6,6 +6,8 @@ local json = require("common.lib.dkjson")
 local PREFIX_OF_IGNORED_DIRECTORIES = "__"
 -- how much of an undecodable file is logged, enough to recognise it without copying a large file into the log
 local LOGGED_CONTENT_LENGTH = 200
+-- how many times its file size a sound may decode to before loadSoundData stops decoding it
+local MAX_DECODED_TO_FILE_SIZE_RATIO = 500
 
 -- Collection of functions for file operations
 local fileUtils = {}
@@ -220,8 +222,8 @@ function fileUtils.loadSoundData(path, exactFilename)
     local chunks = {}
     local channelCount = decoder:getChannelCount()
     local chunk = decoder:decode()
-    -- basically limiting decoding to files that were encoded to more than 0.2% of their real size (I think...a conservative limit anyway)
-    local chunkLimit = math.ceil(info.size / buffersize) * 500
+    -- far beyond what audio compression reaches, so only a broken file hits the limit
+    local chunkLimit = math.ceil(info.size / buffersize) * MAX_DECODED_TO_FILE_SIZE_RATIO
     local totalSampleCount = 0
     while chunk and #chunks <= chunkLimit do
       totalSampleCount = totalSampleCount + chunk:getSampleCount()

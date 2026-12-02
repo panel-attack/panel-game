@@ -179,8 +179,7 @@ function GarbageQueue:restoreFromRollbackCopy(copy, stopWatch, isRewind)
     -- the transit tables interact with the outside world and are consumed elsewhere
     -- so we cannot roll them back completely as that may lead to duplicate consumption
     -- only eliminate transits that are going to be readded with further pushes and processing
-    -- this is somewhat based on the assumption that whenever we rollback surely our consumer must be behind in time
-    -- this may not universally work for multiplayer with more than 2 players
+    -- this assumes the consumer is behind whenever this queue rolls back, which only holds with a single opponent
     for i = self.transitTimers.last, self.transitTimers.first, -1 do
       local transitFrame = self.transitTimers[i]
       if transitFrame >= stopWatch + GARBAGE_DELAY_LAND_TIME then

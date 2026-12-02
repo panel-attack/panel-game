@@ -317,7 +317,6 @@ end
 
 -- returns true if all players are ready, false otherwise
 function BattleRoom:allReady()
-  -- ready should probably be a battleRoom prop, not a player prop? at least for local player(s)?
   for playerNumber = 1, #self.players do
     if not self.players[playerNumber].ready then
       return false

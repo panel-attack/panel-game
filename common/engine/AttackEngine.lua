@@ -4,6 +4,9 @@ local consts = require("common.engine.consts")
 local Queue = require("common.lib.Queue")
 local Signal = require("common.lib.signal")
 local Stack = require("common.engine.Stack")
+
+-- how many transit timers may be queued in the outgoing garbage before an attack engine with the queue limit stops attacking
+local TRANSIT_TIMER_QUEUE_LIMIT = 6
 require("common.engine.checkMatches")
 
 -- A pattern for sending garbage
@@ -129,10 +132,9 @@ function AttackEngine.run(self)
   end
 
   local totalAttackTimeBeforeRepeat = self.delayBeforeRepeat + highestStartTime - self.delayBeforeStart
-  -- assumption is that only things like combo storm don't disable the queue limit
-  -- as all garbage gets collected to a single timer thanks to the mechanic of the outgoing garbage queue having any value greater than 1 in the queue means
-  --  that the recipient is stalling acceptance so we shouldn't push more inside
-  if self.disableQueueLimit or Queue.len(self.outgoingGarbage.transitTimers) <= 6 then
+  -- the outgoing garbage collects each frame's garbage onto one timer, so queued timers mean the recipient is stalling
+  -- acceptance; settings that attack every frame, such as combo storm, keep the limit so they don't pile up garbage
+  if self.disableQueueLimit or Queue.len(self.outgoingGarbage.transitTimers) <= TRANSIT_TIMER_QUEUE_LIMIT then
     for i = 1, #self.attackPatterns do
       if self.stopWatch >= self.attackPatterns[i].startTime then
         local difference = self.stopWatch - self.attackPatterns[i].startTime

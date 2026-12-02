@@ -86,8 +86,6 @@ function ChallengeModePlayer.createFromReplayMetadata(stackMetadata)
   player.settings.difficulty = stackMetadata.challengeModeDifficulty
   player.settings.level = stackMetadata.stageIndex
 
-  -- see if things like attackEngineSettings and healthSettings need to be loaded on the ChallengeModePlayer too - I think not
-
   return player
 end
 
