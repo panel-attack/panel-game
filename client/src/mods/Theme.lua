@@ -538,14 +538,48 @@ function Theme:applyTextColors()
   end
 end
 
-function Theme:loadFont()
-  for key, value in pairs(fileUtils.getFilteredDirectoryItems(self.path)) do
-    if value:lower():match("%.ttf$") or value:lower():match("%.otf$") then
-      self.font.path = self.path .. "/" .. value
-      break
+-- Returns the first font file in the theme's folder by name, nil when it has none
+---@return string? file the file's name in the theme's folder
+function Theme:findFolderFontFile()
+  local fontFiles = {}
+  for _, file in ipairs(fileUtils.getFilteredDirectoryItems(self.path, "file")) do
+    local lowerCaseFile = file:lower()
+    if lowerCaseFile:match("%.ttf$") or lowerCaseFile:match("%.otf$") then
+      fontFiles[#fontFiles + 1] = file
     end
   end
+  table.sort(fontFiles)
+  return fontFiles[1]
+end
 
+-- Saves the first font file in the theme's folder to its config as each of its fonts when the config names none, leaving out
+-- the font_size that sized it, so the theme's maker can change each font there
+---@param configData table the theme's config as read from its file
+function Theme:saveFolderFontInConfig(configData)
+  if configData.fonts ~= nil then
+    return
+  end
+  local file = self:findFolderFontFile()
+  if not file then
+    return
+  end
+  local fonts = {}
+  for _, fontName in pairs(Theme.FONT_NAMES) do
+    fonts[fontName] = file
+  end
+  configData.fonts = fonts
+  configData.font_size = nil
+  self.fontFiles = fonts
+  self.fontPathsByLanguage = {}
+  fileUtils.writeJson(self.path, "config.json", configData, {indent = true, pretty = true})
+  logger.info("The theme " .. self.name .. " is written in the font file " .. file .. " in its folder, now named in its config's fonts")
+end
+
+function Theme:loadFont()
+  local file = self:findFolderFontFile()
+  if file then
+    self.font.path = self.path .. "/" .. file
+  end
 end
 
 -- Returns the theme's image of the path in its menu folder, or else the default theme's, such as "icons/endless"
@@ -1037,6 +1071,7 @@ function Theme.json_init(self)
     self:loadVersion2DefaultValues()
   end
   self:applyJSONData(customData)
+  self:saveFolderFontInConfig(customData)
 
   self:upgradeAndSaveVerboseConfig()
 end

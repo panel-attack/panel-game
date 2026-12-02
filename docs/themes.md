@@ -517,16 +517,12 @@ If `main` exists but `select_screen` does not, `main` will play in character sel
 
 ### Font
 
-You may provide a font by simply dropping a .ttf or .otf font file in the theme folder.  
-
-#### config
-
-The font's size can be changed in the config.json file with the parameter font_size.  
-The value given should be a whole number.
+A .ttf or .otf font file dropped in the theme folder, when config.json names no `fonts`, becomes each of the named fonts below: the first file by name, which the game saves to config.json as `fonts` the first time it loads the theme, leaving out `font_size`. Change each font there.  
+The file also replaces the font of all text that isn't written in a named font.
 
 #### Named fonts
 
-Besides that font, a theme has three named fonts that text can be written in:
+A theme has three named fonts that text can be written in:
 
 - `heading`: titles
 - `body`: running text

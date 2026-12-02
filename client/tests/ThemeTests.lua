@@ -175,6 +175,40 @@ assert(ownFonts:getFontPath("strong") == defaultTheme:getFontPath("strong"), "a 
 assert(ownFonts.font.path == nil, "a named font must not become the theme's global font")
 recursiveRemoveDirectory(ownFontsPath)
 
+-- A theme without fonts in its config that has font files in its folder is written in the first of them by name, which it
+-- saves to its config as each of its fonts in place of its font_size, so its maker can change them there
+local folderFontPath = Theme.themeDirectoryPath .. "FolderFont"
+love.filesystem.createDirectory(folderFontPath)
+love.filesystem.write(folderFontPath .. "/config.json", '{"version": 4, "id": "FolderFont", "font_size": 30}')
+love.filesystem.write(folderFontPath .. "/B.ttf", love.filesystem.read("client/assets/fonts/Oswald-Light.ttf"))
+love.filesystem.write(folderFontPath .. "/A.otf", love.filesystem.read("client/assets/fonts/Oswald-Light.ttf"))
+local folderFont = Theme(folderFontPath, "FolderFont")
+assert(folderFont:validate())
+folderFont:load()
+for _, fontName in ipairs({"heading", "body", "strong"}) do
+  assert(folderFont:getFontPath(fontName) == folderFontPath .. "/A.otf", "the folder's first font should be the theme's " .. fontName)
+end
+local savedConfig = fileUtils.readJsonFile(folderFontPath .. "/config.json")
+assert(savedConfig.fonts and savedConfig.fonts.heading == "A.otf" and savedConfig.fonts.body == "A.otf" and savedConfig.fonts.strong == "A.otf",
+       "the folder's first font should be saved to the config as each of the theme's fonts")
+assert(savedConfig.font_size == nil, "the saved config should leave font_size out")
+recursiveRemoveDirectory(folderFontPath)
+
+-- A theme whose config names its fonts keeps them and its config, whatever font files are in its folder
+local namedFontsPath = Theme.themeDirectoryPath .. "NamedFonts"
+local namedFontsConfig = '{"version": 4, "id": "NamedFonts", "fonts": {"heading": "Own.ttf"}}'
+love.filesystem.createDirectory(namedFontsPath)
+love.filesystem.write(namedFontsPath .. "/config.json", namedFontsConfig)
+love.filesystem.write(namedFontsPath .. "/Own.ttf", love.filesystem.read("client/assets/fonts/Oswald-Light.ttf"))
+love.filesystem.write(namedFontsPath .. "/Another.ttf", love.filesystem.read("client/assets/fonts/Oswald-Light.ttf"))
+local namedFonts = Theme(namedFontsPath, "NamedFonts")
+assert(namedFonts:validate())
+namedFonts:load()
+assert(namedFonts:getFontPath("heading") == namedFontsPath .. "/Own.ttf", "the theme's named heading font should be kept")
+assert(namedFonts:getFontPath("body") == defaultTheme:getFontPath("body"), "a font the theme doesn't name is the default theme's")
+assert(love.filesystem.read(namedFontsPath .. "/config.json") == namedFontsConfig, "a config naming its fonts should be left as it is")
+recursiveRemoveDirectory(namedFontsPath)
+
 -- A theme can't be used if its config names a font themes don't have, or a font file the theme doesn't have
 local unknownFontReason = reasonConfigIsInvalid('{"version": 4, "id": "ConfigCheck", "fonts": {"title": "fonts/Own.ttf"}}')
 assert(unknownFontReason and unknownFontReason:find("title", 1, true) and unknownFontReason:find("heading, body, strong", 1, true),
