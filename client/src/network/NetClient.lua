@@ -631,9 +631,10 @@ function NetClient:requestRoom(gameMode)
   end
 end
 
-function NetClient:sendMatchAbort()
+---@param reason ("latency")? why the match was aborted, nil when the player chose to leave it
+function NetClient:sendMatchAbort(reason)
   if self:isConnected() then
-    self.tcpClient:sendRequest(ClientMessages.sendMatchAbort())
+    self.tcpClient:sendRequest(ClientMessages.sendMatchAbort(nil, reason))
     if self.state == states.INGAME then
       self:setState(states.ROOM)
     end

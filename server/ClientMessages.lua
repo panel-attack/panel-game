@@ -205,7 +205,8 @@ function ClientMessages.sanitizeMatchAbort(matchAbort)
   local sanitized =
   {
     roomNumber = matchAbort.recipientId,
-    matchAbort = true
+    matchAbort = true,
+    reason = matchAbort.reason == "latency" and "latency" or nil,
   }
 
   return sanitized
