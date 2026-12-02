@@ -371,8 +371,7 @@ function AnalyticsInstance:register_move()
 end
 
 function AnalyticsInstance:registerShock()
-  -- we don't track shock garbage sent in all-time analytics - for now
-  self.data.shockGarbageCount = self.data.shockGarbageCount
+  self.data.shockGarbageCount = self.data.shockGarbageCount + 1
 
   local analytics_filters = self:data_update_list()
   for _, analytic in pairs(analytics_filters) do
