@@ -1,5 +1,4 @@
 local class = require("common.lib.class")
-local tableUtils = require("common.lib.tableUtils")
 local PanelGenerator = require("common.engine.PanelGenerator")
 require("common.lib.util")
 table.new = require("table.new")
@@ -39,33 +38,32 @@ end
 ---@param stack Stack
 ---@return string startingBoard
 function GeneratorSource:generateStartingBoard(stack)
-  for i = 1, self:getStartingBoardHeight(stack) do
+  local maxStartingHeight = self:getStartingBoardHeight(stack)
+  for i = 1, maxStartingHeight do
     self:growPanelBuffer(stack)
   end
 
-  -- legacy crutch, the arcane magic for the non-uniform starting board assumes this is there and it really doesn't work without it
-  --  even though the chunk is removed at the end of the function
-  local startingBoard = string.rep("0", stack.width) .. self.panelBuffer
+  local startingBoardArray = procat(self.panelBuffer)
   self.panelBuffer = ""
-  -- arcane magic to get a non-uniform starting board
-  local startingBoardArray = procat(startingBoard)
-  local maxStartingHeight = 7
-  local height = tableUtils.map(procat(string.rep(maxStartingHeight, stack.width)), function(s) return tonumber(s) end)
+  local columnHeights = {}
+  for column = 1, stack.width do
+    columnHeights[column] = maxStartingHeight
+  end
+
+  -- empty the tops of random columns for a non-uniform starting board
   local toRemove = 2 * stack.width
   while toRemove > 0 do
-    local idx = self.panelGenerator:random(1, stack.width) -- pick a random column
-    if height[idx] > 0 then
-      -- delete the topmost panel in this column
-      startingBoardArray[idx + stack.width * (-height[idx] + 8)] = "0"
-      height[idx] = height[idx] - 1
+    local column = self.panelGenerator:random(1, stack.width)
+    if columnHeights[column] > 0 then
+      -- the buffer's first row is the top row of the board
+      local topRow = maxStartingHeight - columnHeights[column] + 1
+      startingBoardArray[column + stack.width * (topRow - 1)] = "0"
+      columnHeights[column] = columnHeights[column] - 1
       toRemove = toRemove - 1
     end
   end
 
-  startingBoard = table.concat(startingBoardArray)
-  startingBoard = string.sub(startingBoard, stack.width + 1)
-
-  return startingBoard
+  return table.concat(startingBoardArray)
 end
 
 ---@param stack Stack
