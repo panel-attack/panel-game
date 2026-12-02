@@ -85,30 +85,8 @@ end
 
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 
--- Override drawing functions to add transparency for preview
-local originalGraphicsUtilDraw = nil
-local function enablePreviewMode()
-  if not originalGraphicsUtilDraw then
-    originalGraphicsUtilDraw = GraphicsUtil.draw
-  end
-  -- Replace with transparent version
-  ---@diagnostic disable-next-line: duplicate-set-field
-  GraphicsUtil.draw = function(img, x, y, rot, xScale, yScale)
-    if not img then return end
-    local prevBlendMode, prevAlphaMode = love.graphics.getBlendMode()
-    love.graphics.setBlendMode("alpha", "alphamultiply")
-    love.graphics.setColor(1, 1, 1, 0.7)
-    originalGraphicsUtilDraw(img, x, y, rot, xScale, yScale)
-    love.graphics.setBlendMode(prevBlendMode, prevAlphaMode)
-  end
-end
-
-local function disablePreviewMode()
-  if originalGraphicsUtilDraw then
-    GraphicsUtil.draw = originalGraphicsUtilDraw
-    love.graphics.setColor(1, 1, 1, 1)
-  end
-end
+-- The garbage preview is see-through so the panels it would replace stay visible
+local GARBAGE_PREVIEW_ALPHA = 0.7
 
 -- Draws the garbage preview in the parent's space, which the stack's panel origin is measured in, rather than the overlay's own
 function PuzzleEditorStackOverlay:drawSelf()
@@ -174,48 +152,19 @@ function PuzzleEditorStackOverlay:drawGarbagePreview()
     height = maxRow - minRow + 1
   end
 
-  -- Enable transparent drawing mode
-  enablePreviewMode()
-  
+  -- Garbage is placed from its bottom right panel, the one with y_offset 0 on minRow
+  local bottomRightX = stack.panelOriginX + (maxCol - 1) * 16
+  local bottomRightY = stack.panelOriginY + (11 - minRow) * 16 + stack.engine.displacement
+
+  GraphicsUtil.setColor(1, 1, 1, GARBAGE_PREVIEW_ALPHA)
   if self.puzzleEditor.shockGarbageMode then
-    -- Draw shock garbage using existing PlayerStack logic
-    local panelsData = panels[stack.panels_dir]
-    if panelsData and panelsData.images and panelsData.images.metals then
-      local shockImages = panelsData.images.metals
-      local metal_w, metal_h = shockImages.mid:getDimensions()
-      local metall_w, metall_h = shockImages.left:getDimensions()
-      local metalr_w, metalr_h = shockImages.right:getDimensions()
-      
-      -- For shock garbage, the bottom-right panel is at (minRow, maxCol) since y_offset=0 is at minRow
-      local bottomRightRow = minRow
-      local bottomRightCol = maxCol
-      local draw_x = stack.panelOriginX + (bottomRightCol - 1) * 16 
-      local draw_y = stack.panelOriginY + (11 - bottomRightRow) * 16 + stack.engine.displacement
-      
-      -- Use GraphicsUtil.draw which is now overridden with transparency
-      GraphicsUtil.draw(shockImages.left, (draw_x - (16 * (width - 1))) * stack.gfxScale, draw_y * stack.gfxScale, 0, (8 / metall_w) * stack.gfxScale, (16 / metall_h) * stack.gfxScale)
-      GraphicsUtil.draw(shockImages.right, (draw_x + 8) * stack.gfxScale, draw_y * stack.gfxScale, 0, (8 / metalr_w) * stack.gfxScale, (16 / metalr_h) * stack.gfxScale)
-      for i = 0, 2 * (width - 1) - 1 do
-        GraphicsUtil.draw(shockImages.mid, (draw_x - 8 * i) * stack.gfxScale, draw_y * stack.gfxScale, 0, (8 / metal_w) * stack.gfxScale, (16 / metal_h) * stack.gfxScale)
-      end
-    end
+    panels[stack.panels_dir]:drawMetalGarbage(bottomRightX, bottomRightY, width, stack.gfxScale)
   else
-    -- For regular garbage, the bottom-right panel is at (minRow, maxCol) since y_offset=0 is at minRow
-    local bottomRightRow = minRow
-    local bottomRightCol = maxCol
-    local bottomRightX = stack.panelOriginX + (bottomRightCol - 1) * 16
-    local bottomRightY = stack.panelOriginY + (11 - bottomRightRow) * 16 + stack.engine.displacement
-
-    -- Convert to top-left corner for drawGarbage
-    local garbageX = bottomRightX - (width - 1) * 16
-    local garbageY = bottomRightY - (height - 1) * 16
-
-    -- Use Character:drawGarbage method (it handles scaling internally)
-    stack.character:drawGarbage(garbageX, garbageY, width, height, stack.gfxScale)
+    local topLeftX = bottomRightX - (width - 1) * 16
+    local topLeftY = bottomRightY - (height - 1) * 16
+    stack.character:drawGarbage(topLeftX, topLeftY, width, height, stack.gfxScale)
   end
-  
-  -- Restore normal drawing mode
-  disablePreviewMode()
+  GraphicsUtil.setColor(1, 1, 1, 1)
 end
 
 return PuzzleEditorStackOverlay
