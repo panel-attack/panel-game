@@ -445,11 +445,11 @@ function PuzzleMenu:openPuzzleEditor(puzzleSet, index)
   local puzzle = puzzleSet.puzzles[index]
   local gameMode = puzzle:toGameMode()
   local tempBattleRoom = BattleRoom.createLocalFromGameMode(gameMode)
-  tempBattleRoom.panelSource = puzzleSet.puzzles[index]:toPanelSource(false)
   if not tempBattleRoom then
     logger.warn("Failed to create BattleRoom for puzzle editor")
     return
   end
+  tempBattleRoom.panelSource = puzzle:toPanelSource(false)
   
   if not tempBattleRoom.players[1].inputConfiguration then
     local player = tempBattleRoom.players[1]

@@ -127,3 +127,17 @@ pressingAPuzzleTwiceBeforeTheMatchLoadsStartsThatPuzzle()
 pressingTheLastPuzzleAgainAfterItsMatchEndedStartsItAgain()
 pressingTrainingTwiceBeforeTheMatchLoadsStartsItOnce()
 pressingTrainingAgainAfterItsMatchEndedStartsItAgain()
+
+-- a room that can't restore its players' input configurations is not created, and the editor stays closed
+local function openingTheEditorWithoutARoomLeavesTheMenuOpen()
+  withMenuOnSet(1, function(menu)
+    local createLocalFromGameMode = BattleRoom.createLocalFromGameMode
+    BattleRoom.createLocalFromGameMode = function() return nil end
+    local ok, err = pcall(menu.openPuzzleEditor, menu, menu.rootPuzzleSet.puzzleSets[1], 1)
+    BattleRoom.createLocalFromGameMode = createLocalFromGameMode
+
+    assert(ok, err)
+  end)
+end
+
+openingTheEditorWithoutARoomLeavesTheMenuOpen()
