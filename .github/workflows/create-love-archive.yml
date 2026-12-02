@@ -1,5 +1,18 @@
 name: Create Love Archive
-on: [push]
+
+# A pull request from a fork never pushes to this repository, so it only gets a build through the pull_request trigger.
+# This isn't a required check, so a pull request that changes nothing the game uses can skip it at the trigger.
+on:
+  push:
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.gitignore'
+      - 'COPYING*'
+      - '.vscode/**'
+      - 'VsCodeStyleConfig.lua-format'
+      - '.luarc.json'
 
 jobs:
   create-love-archive:
@@ -19,8 +32,11 @@ jobs:
           # it's already a zip
           compression-level: 0
       - name: Add artifact link to PR check
+        env:
+          ARTIFACT_URL: ${{ steps.upload-artifact.outputs.artifact-url }}
         run: |
-          echo "## Love Archive Build Complete ✓" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "📦 **Download:** [panel-attack.love](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})" >> $GITHUB_STEP_SUMMARY
-
+          {
+            echo "## Love Archive Build Complete ✓"
+            echo ""
+            echo "📦 **Download:** [panel-attack.love]($ARTIFACT_URL) (a zip holding the .love file)"
+          } >> "$GITHUB_STEP_SUMMARY"
