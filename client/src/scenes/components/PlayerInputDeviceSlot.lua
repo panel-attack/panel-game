@@ -150,14 +150,12 @@ function PlayerInputDeviceSlot:createDeviceIcon()
   -- Intentional override
   ---@diagnostic disable-next-line: duplicate-set-field
   iconElement.drawSelf = function(icon)
-    -- Device icon transitions from gray to blue based on progress
+    -- a held device's icon fades in from 40% opacity with the hold, an assigned one is opaque
     local progress = self.holdProgress or 0
     local alpha
     if self.assignedDevice then
-      -- Assigned device: full opacity
       alpha = 1
     else
-      -- Pending device: gray to blue transition (fade in)
       alpha = 0.4 + progress * 0.6
     end
 

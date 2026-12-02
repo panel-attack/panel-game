@@ -600,7 +600,7 @@ function Lobby:onLobbyStateUpdate(lobbyDataV2)
         end
       end
 
-      -- the menu and its warning are pinned to the button's id, so they follow the new button on their own
+      -- the menu is pinned to the button's id and the warning to the menu, so both follow the new button on their own
       self.playerSubMenuButton = subMenuPlayerButton
     end
   end

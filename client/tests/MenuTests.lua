@@ -37,7 +37,7 @@ end
 local function aMenuThatFitsItemsOfFractionalHeightsMarksNoneCut()
   local menuItems = {}
   for i = 1, 3 do
-    -- the items end at 10.6, 29.2 and 47.8, none on an even point
+    -- before rounding, the items end at 14.6, 37.2 and 59.8, none on an even point
     menuItems[i] = ui.MenuItem.createMenuItem(ui.UiElement({layoutRules = {sizing = Layout.fixedSize(40, 10.6)}}),
                                               ui.UiElement({layoutRules = {sizing = Layout.fixedSize(40, 10.6)}}))
   end
