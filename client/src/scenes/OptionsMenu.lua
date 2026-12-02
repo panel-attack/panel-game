@@ -12,7 +12,6 @@ local SoundTest = require("client.src.scenes.SoundTest")
 local SetUserIdMenu = require("client.src.scenes.SetUserIdMenu")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local RendererSetting = require("client.src.graphics.RendererSetting")
-local util = require("common.lib.util")
 local ModManagement = require("client.src.scenes.ModManagement")
 local system = require("client.src.system")
 local JsonSafePrecision = require("common.data.JsonSafePrecision")
@@ -276,14 +275,9 @@ function OptionsMenu:loadGeneralMenu()
         self:playMoveSfx()
         local success = updateReleaseStreamConfig(value)
         if not success then
-          -- there are no versions for the picked stream
-          -- for safety reasons remove the option for that button so the updater does not start in a potentially unsalvageable configuration
-          local index = tableUtils.indexOf(releaseStreams, value)
+          -- the stream has no versions, so the updater must not be left launching it; removing it selects another
+          -- stream, which comes back through onChange
           group:removeButtonByValue(value)
-          ---@cast index integer
-          index = util.bound(1, index, #group.buttons)
-          -- simulate changing to the button that replaces the one that got removed due to no attached versions
-          group.buttons[index]:onClick(nil, 0)
         end
       end
     })

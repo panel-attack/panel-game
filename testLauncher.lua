@@ -138,6 +138,7 @@ local allTests = {
   "client.tests.ChallengeModeMenuTests",
   "client.tests.ChallengeModePlayerStackSoundTests",
   "client.tests.MenuTests",
+  "client.tests.ButtonGroupTests",
   "client.tests.GameBaseLeaveWarningTests",
   "client.tests.graphics_PuzzleHierarchyDisplayTests",
   "client.tests.graphics_PuzzleGoalDisplayTests",

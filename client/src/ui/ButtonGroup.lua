@@ -51,7 +51,7 @@ end
 ---@field buttons Button[]
 ---@field value any
 ---@field values any[]
----@field onChange fun(self: ButtonGroup)
+---@field onChange fun(self: ButtonGroup, value: any)
 local ButtonGroup = class(
   function(self, options)
     self.selectedIndex = options.selectedIndex or 1
@@ -97,14 +97,22 @@ function ButtonGroup:refreshSelection()
   self.value = self.values[self.selectedIndex]
 end
 
+-- Removes the button; when it was the selected one, the button taking its place is selected and onChange reports it
 function ButtonGroup:removeButton(button)
   local index = tableUtils.indexOf(self.buttons, button)
+  local wasSelected = index == self.selectedIndex
   table.remove(self.buttons, index)
   table.remove(self.values, index)
   button:detach()
+  if index < self.selectedIndex then
+    self.selectedIndex = self.selectedIndex - 1
+  end
   if #self.buttons > 0 then
     self.selectedIndex = util.bound(1, self.selectedIndex, #self.buttons)
     self:refreshSelection()
+    if wasSelected then
+      self:onChange(self.value)
+    end
   end
 end
 
