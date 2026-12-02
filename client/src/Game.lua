@@ -335,13 +335,6 @@ function Game:createDirectoriesIfNeeded()
   end
 end
 
-function Game:runPerformanceTests()
-  coroutine.yield("Running Performance Tests")
-  require("tests.StackReplayPerformanceTests")
-  -- Disabled since they just prove lua tables are faster for rapid concatenation of strings
-  --require("tests.StringPerformanceTests")
-end
-
 function Game:updateMouseVisibility(dt)
   if love.mouse.getX() == self.last_x and love.mouse.getY() == self.last_y then
     if not self.pointer_hidden then
