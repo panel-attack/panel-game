@@ -8,6 +8,11 @@ local prof = require("common.lib.zoneProfiler")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 
+-- Plays a replay back at a chosen speed, forward or backward, and a frame at a time while paused
+---@class ReplayGame : GameBase
+---@field frameAdvance boolean whether the paused replay moves by a frame on the next update
+---@field playbackSpeeds number[] the speeds to pick from, in frames per update; negative ones rewind
+---@field playbackSpeedIndex integer the index of the current speed in playbackSpeeds
 local ReplayGame = class(
   function (self, sceneParams)
     self.frameAdvance = false
@@ -46,24 +51,13 @@ function ReplayGame:runGame()
   tick = tick + 1
   local playbackSpeed = self.playbackSpeeds[self.playbackSpeedIndex]
 
-  if self.match.ended and playbackSpeed < 0 then
-    -- we can rewind from death this way
-    -- Before clearing the ended state, decrement any incremented win counts
-    if self.match.winners and #self.match.winners == 1 then
-      self.match.winners[1]:setWinCount(self.match.winners[1].wins - 1)
-    end
-    self.match.ended = false
-    -- Clear cached winner state so it can be recalculated if we reach a different match end
-    self.match.winners = nil
-  end
-
   if not self.match.isPaused then
     if playbackSpeed >= 1 then
       for i = 1, playbackSpeed do
         self.match:run()
       end
     elseif playbackSpeed < 0 then
-      self.match:rewindToFrame(self.match.engine.clock + playbackSpeed)
+      self:rewindToFrame(self.match.engine.clock + playbackSpeed)
     elseif playbackSpeed < 1 then
       local inverse = math.round(1 / playbackSpeed, 0)
       if tick % inverse == 0 then
@@ -76,13 +70,23 @@ function ReplayGame:runGame()
       if playbackSpeed > 0 then
         self.match:run()
       elseif playbackSpeed < 0 then
-        self.match:rewindToFrame(self.match.engine.clock - 1)
+        self:rewindToFrame(self.match.engine.clock - 1)
       end
       self.frameAdvance = false
       self.match.isPaused = true
     end
   end
 
+end
+
+-- Rewinds the replay to the frame, taking back the win credited at its end when it rewinds from there
+---@param frame integer
+function ReplayGame:rewindToFrame(frame)
+  local winner = self.match.ended and self.match:getSoleWinner()
+  self.match:rewindToFrame(frame)
+  if winner and not self.match.ended then
+    winner:setWinCount(winner.wins - 1)
+  end
 end
 
 -- Select advances a paused replay by a frame, left and right change the playback speed, start pauses and resumes, and a
@@ -113,7 +117,7 @@ function ReplayGame:handlePress(inputSource, dt)
   return true
 end
 
--- maybe we can rewind from death this way
+-- the replay keeps playing past its end, so it can be rewound from there
 ReplayGame.runGameOver = ReplayGame.runGame
 
 function ReplayGame:customDraw()
@@ -148,19 +152,15 @@ function ReplayGame:drawHUD()
   end
 end
 
+-- A replay has no battle room to credit its winner, so it credits them itself, showing the win count after the match
 ---@param match ClientMatch
 function ReplayGame:genericOnMatchEnded(match)
-  -- Call parent implementation first
   GameBase.genericOnMatchEnded(self, match)
-  
-  -- Add win count increment logic like BattleRoom does
-  if not match.engine.aborted then
-    local winners = match:getWinners()
-    if #winners == 1 then
-      winners[1].stack.character:playWinSfx()
-      -- increment win count on winning player if there is only one
-      winners[1]:incrementWinCount()
-    end
+
+  local winner = match:getSoleWinner()
+  if winner then
+    winner.stack.character:playWinSfx()
+    winner:incrementWinCount()
   end
 end
 

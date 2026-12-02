@@ -385,8 +385,13 @@ function ClientMatch:setCountdown(doCountdown)
   self.engine:setCountdown(doCountdown)
 end
 
+-- A match rewound from its end runs again, and is decided anew when it reaches an end
 function ClientMatch:rewindToFrame(frame)
   self.engine:rewindToFrame(frame)
+  if self.ended and not self.engine:hasEnded() then
+    self.ended = false
+    self.winners = nil
+  end
 end
 
 ---@return ReplayV3?
@@ -728,6 +733,18 @@ function ClientMatch:getWinners()
     return self.winners
   else
     return self.winners
+  end
+end
+
+-- Returns the player who won the match alone, nil while it runs and when it was aborted, drawn or won by several
+---@return MatchParticipant?
+function ClientMatch:getSoleWinner()
+  if self.engine.aborted then
+    return nil
+  end
+  local winners = self:getWinners()
+  if winners and #winners == 1 then
+    return winners[1]
   end
 end
 
