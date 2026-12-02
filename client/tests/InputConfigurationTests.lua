@@ -616,6 +616,7 @@ end
 local function testGameCubeControllers()
   assert(InputConfiguration.getControllerImageVariantFromName("GameCube Controller") == "gamecube")
   assert(InputConfiguration.getControllerImageVariantFromName("Game Cube Controller") == "gamecube")
+  assert(InputConfiguration.getControllerImageVariantFromName("Nintendo GameCube Controller") == "gamecube")
   assert(InputConfiguration.getControllerImageVariantFromName("8BitDo GameCube") == "gamecube")
   assert(InputConfiguration.getControllerImageVariantFromName("8BitDo GBros") == "gamecube")
   assert(InputConfiguration.getControllerImageVariantFromName("GBros Adapter") == "gamecube")

@@ -232,6 +232,16 @@ function InputConfiguration.getControllerImageVariantFromName(controllerName)
     return "n64"
   end
 
+  -- GameCube controllers - Check before Switch to avoid "Nintendo GameCube" matching "Nintendo"
+  if name:find("gamecube") or name:find("game cube") then
+    return "gamecube"
+  end
+
+  -- 8BitDo GameCube adapter
+  if name:find("gbros") then
+    return "gamecube"
+  end
+
   -- Nintendo Switch controllers
   if name:find("switch") or name:find("nintendo") or (name:find("pro controller") and not name:find("sn30") and not name:find("sf30")) then
     return "switch_pro"
@@ -249,30 +259,7 @@ function InputConfiguration.getControllerImageVariantFromName(controllerName)
 
   -- SEGA Genesis/Mega Drive controllers (M30 style)
   if name:find("m30") or name:find("genesis") or name:find("mega drive") or name:find("neogeo") then
-    -- Check it's not a Nintendo M30 variant
-    if not name:find("nintendo") then
-      return "generic" -- No SEGA controller image, use generic
-    end
-  end
-
-  -- GameCube controllers
-  if name:find("gamecube") or name:find("game cube") then
-    return "gamecube"
-  end
-
-  -- 8BitDo GameCube adapter
-  if name:find("gbros") then
-    return "gamecube"
-  end
-
-  -- Hori Xbox-style controllers (Horipad for Xbox) - Check first
-  if name:find("hori") and name:find("xbox") then
-    return "xboxone"
-  end
-
-  -- Hori Nintendo Switch controllers - Check for explicit Switch mention
-  if name:find("hori") and name:find("switch") then
-    return "switch_pro"
+    return "generic" -- No SEGA controller image, use generic
   end
 
   -- Hori GameCube-style controllers (Battle Pad and generic Horipad default to GameCube)
