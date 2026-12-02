@@ -1,13 +1,15 @@
 local LoginRoutine = require("client.src.network.LoginRoutine")
 
--- A tcp client that connects at once and answers each request with the next of replies, in order
+-- A tcp client that connects at once and answers each request with the next of replies, in order,
+-- keeping every request it was sent in sentRequests
 ---@param replies table[]
 local function fakeTcpClient(replies)
-  local tcpClient = {}
+  local tcpClient = {sentRequests = {}}
   function tcpClient:connectToServer()
     return true
   end
-  function tcpClient:sendRequest()
+  function tcpClient:sendRequest(request)
+    self.sentRequests[#self.sentRequests + 1] = request
     local reply = table.remove(replies, 1)
     return {tryGetValue = function() return "received", reply end}
   end
@@ -18,14 +20,16 @@ end
 -- Runs the login routine against replies to the end and returns its result, putting back the server the game was connected to
 ---@param replies table[]
 ---@return table result
+---@return table[] sentRequests the requests the routine sent, in order
 local function loginWith(replies)
   local connectedIp, connectedPort = GAME.connected_server_ip, GAME.connected_server_port
-  local routine = LoginRoutine(fakeTcpClient(replies), "127.0.0.1", 49569)
+  local tcpClient = fakeTcpClient(replies)
+  local routine = LoginRoutine(tcpClient, "127.0.0.1", 49569)
   local ok, done, result = pcall(routine.progress, routine)
   GAME.connected_server_ip, GAME.connected_server_port = connectedIp, connectedPort
   assert(ok, done)
   assert(done, "the login should finish once every reply is received")
-  return result
+  return result, tcpClient.sentRequests
 end
 
 local function testServerNoticeIsAppendedToTheLoginMessage()
@@ -40,3 +44,16 @@ local function testServerNoticeIsAppendedToTheLoginMessage()
 end
 
 testServerNoticeIsAppendedToTheLoginMessage()
+
+local function testLoginSendsTheReleaseVersion()
+  local _, sentRequests = loginWith({
+    {versionCompatible = true},
+    {login_successful = true},
+  })
+
+  local loginRequest = sentRequests[2].messageText
+  assert(loginRequest.login_request, "the second request should be the login")
+  assert(loginRequest.release_version == GAME:releaseVersionName(), "the login should name the running build, got " .. tostring(loginRequest.release_version))
+end
+
+testLoginSendsTheReleaseVersion()
