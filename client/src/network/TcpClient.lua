@@ -115,6 +115,28 @@ function TcpClient:resetNetwork()
   self.outgoingMessageQueue:clear()
 end
 
+-- Sends the messages still queued, tells the server nothing more follows and waits for it to close the connection, at
+-- most timeoutSeconds in all, before closing the socket. Closing a socket with data from the server still unread resets
+-- the connection, which can drop what was sent last.
+---@param timeoutSeconds number
+function TcpClient:closeGracefully(timeoutSeconds)
+  if self:isConnected() then
+    local deadline = love.timer.getTime() + timeoutSeconds
+    local function secondsLeft()
+      return math.max(0, deadline - love.timer.getTime())
+    end
+    self.socket:settimeout(secondsLeft(), "t")
+    while self.outgoingMessageQueue:len() > 0 and secondsLeft() > 0 and self:sendQueuedMessages() do
+      self.socket:settimeout(secondsLeft(), "t")
+    end
+    self.socket:shutdown("send")
+    self.socket:settimeout(secondsLeft(), "t")
+    -- returns once the server closes the connection or the time is up
+    self.socket:receive("*a")
+  end
+  self:resetNetwork()
+end
+
 ---@return boolean # if the connection is still considered open
 function TcpClient:sendQueuedMessages()
   while self.outgoingMessageQueue:len() > 0 do

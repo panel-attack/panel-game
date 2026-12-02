@@ -18,6 +18,8 @@ local GameModes = require("common.data.GameModes")
 
 ---@enum NetClientStates
 local states = { OFFLINE = 1, LOGIN = 2, ONLINE = 3, ROOM = 4, INGAME = 5, LEAVING_ROOM = 6 }
+-- the longest logging out waits for the logout to be sent and the server to close the connection
+local LOGOUT_TIMEOUT_SECONDS = 0.5
 
 -- Most functions of NetClient are private as they only should get triggered via incoming server messages
 --  that get automatically processed via NetClient:update
@@ -711,11 +713,9 @@ end
 
 function NetClient:logout()
   self.tcpClient:sendRequest(ClientMessages.logout())
-  -- we want to give the message a chance to actually be sent to the network before we free the socket
-  -- otherwise the socket might get cleared before that and the server will only disconnect the player after a delay (which means they still get shown in lobby for ~10s)
-  -- it would be more reliable to only actually reset the socket after a server confirmation so there is no delay (however small)
-  --  but then we'd have the same problem on the server (how does the server know the client received logout?) so it's actually not nearly as simple as this
-  love.timer.sleep(0.05)
+  -- the server closes the connection when it reads the logout, which ends the wait right away; without the logout it
+  -- would keep showing the player in the lobby until it noticed the connection was gone
+  self.tcpClient:closeGracefully(LOGOUT_TIMEOUT_SECONDS)
   self:disconnect(true)
 end
 

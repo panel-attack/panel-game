@@ -250,3 +250,47 @@ local function testOnlyTheFirstErrorReportIsSent()
 end
 
 testOnlyTheFirstErrorReportIsSent()
+
+-- A connected socket whose send buffer is full for the first send, and whose server closes the connection once the client
+-- says it sends nothing more; records what was sent and whether the client said so before it closed the socket
+local function socketFullForTheFirstSend()
+  local socket = fakeSocket()
+  local sendsRefused = 0
+  local send = socket.send
+  function socket:send(message)
+    if sendsRefused == 0 then
+      sendsRefused = 1
+      return nil, "timeout", 0
+    end
+    return send(self, message)
+  end
+  function socket:settimeout() end
+  function socket:shutdown(side)
+    self.shutDownSide = side
+  end
+  function socket:receive()
+    return nil, self.shutDownSide and "closed" or "timeout", ""
+  end
+  function socket:close()
+    self.closedAfterShutdown = self.shutDownSide == "send"
+  end
+  return socket
+end
+
+-- the logout still waiting to be sent when the player logs out reaches the server before the connection is closed
+local function testLoggingOutSendsTheLogoutBeforeClosing()
+  withStandInLocalPlayer(function()
+    local netClient = NetClient()
+    local socket = socketFullForTheFirstSend()
+    netClient.tcpClient.socket = socket
+    netClient:setState(NetClient.STATES.ONLINE)
+
+    netClient:logout()
+
+    assert(#socket.sent == 1 and socket.sent[1]:find("logout", 1, true), "the logout should be sent, but " .. #socket.sent .. " messages were")
+    assert(socket.closedAfterShutdown, "the client should tell the server it sends nothing more before closing the socket")
+    assert(netClient.state == NetClient.STATES.OFFLINE)
+  end)
+end
+
+testLoggingOutSendsTheLogoutBeforeClosing()
