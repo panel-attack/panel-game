@@ -42,6 +42,9 @@ UIKeyPress.SCROLL_PAGE_DOWN = UIKeyPress("Right")
 
 UIKeyPress.PAUSE = UIKeyPress("Start")
 
+-- picking a row of a list up to move it, and dropping it again
+UIKeyPress.MOVE_ROW = UIKeyPress("TauntUp")
+
 UIKeyPress.RESET_PUZZLE = UIKeyPress("TauntUp")
 UIKeyPress.SHOW_PUZZLE_HELP = UIKeyPress("TauntDown")
 

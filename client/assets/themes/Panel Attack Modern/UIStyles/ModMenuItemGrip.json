@@ -1,0 +1,33 @@
+{
+  "drawables": [
+    {"id": "Dot", "templateOnly": true, "type": "Rectangle", "anchor": "center", "size": {"width": 3, "height": 3}, "cornerRadius": 1.5,
+     "color": [0.7216, 0.7529, 0.8784]},
+    {
+      "id": "Dots",
+      "templateOnly": true,
+      "children": [
+        {"ref": "Dot", "overrides": {"position": {"x": 5, "y": 10}}},
+        {"ref": "Dot", "overrides": {"position": {"x": 11, "y": 10}}},
+        {"ref": "Dot", "overrides": {"position": {"x": 5, "y": 15}}},
+        {"ref": "Dot", "overrides": {"position": {"x": 11, "y": 15}}},
+        {"ref": "Dot", "overrides": {"position": {"x": 5, "y": 20}}},
+        {"ref": "Dot", "overrides": {"position": {"x": 11, "y": 20}}}
+      ]
+    },
+    {"id": "MovingDots", "templateOnly": true, "ref": "Dots", "overrides": {"children": [
+      {"color": [0.9647, 0.7804, 0.3686]}, {"color": [0.9647, 0.7804, 0.3686]}, {"color": [0.9647, 0.7804, 0.3686]},
+      {"color": [0.9647, 0.7804, 0.3686]}, {"color": [0.9647, 0.7804, 0.3686]}, {"color": [0.9647, 0.7804, 0.3686]}
+    ]}},
+    {
+      "id": "Root",
+      "states": {
+        "default": [
+          {"ref": "Dots"}
+        ],
+        "moving": [
+          {"ref": "MovingDots"}
+        ]
+      }
+    }
+  ]
+}

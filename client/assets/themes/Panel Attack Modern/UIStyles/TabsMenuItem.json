@@ -1,0 +1,13 @@
+{
+  "drawables": [
+    {
+      "states": {
+        "selected": [
+          {"ref": "UIStyles/ButtonMenuItem.json#Frame"},
+          {"ref": "UIStyles/ButtonMenuItem.json#LeftGear"},
+          {"ref": "UIStyles/ButtonMenuItem.json#RightGear"}
+        ]
+      }
+    }
+  ]
+}

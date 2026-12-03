@@ -80,6 +80,8 @@ local ui = {
   MenuSlider = import("./MenuSlider"),
   ---@source MenuSwitch.lua
   MenuSwitch = import("./MenuSwitch"),
+  ---@source ModMenuItem.lua
+  ModMenuItem = import("./ModMenuItem"),
   ---@source MultiPlayerSelectionWrapper.lua
   MultiPlayerSelectionWrapper = import("./MultiPlayerSelectionWrapper"),
   ---@source PagedUniGrid.lua
@@ -110,6 +112,8 @@ local ui = {
   StepperMenuItem = import("./StepperMenuItem"),
   ---@source SwitchMenuItem.lua
   SwitchMenuItem = import("./SwitchMenuItem"),
+  ---@source TabsMenuItem.lua
+  TabsMenuItem = import("./TabsMenuItem"),
   ---@source TextButton.lua
   TextButton = import("./TextButton"),
   ---@source UiElement.lua

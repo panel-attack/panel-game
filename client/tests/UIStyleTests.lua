@@ -12,6 +12,8 @@ local KeyBindingMenuItem = require("client.src.ui.KeyBindingMenuItem")
 local Button = require("client.src.ui.Button")
 local ButtonGroup = require("client.src.ui.ButtonGroup")
 local ImageButton = require("client.src.ui.ImageButton")
+local ui = require("client.src.ui")
+local tableUtils = require("common.lib.tableUtils")
 local Layout = require("client.src.ui.Layout")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local Theme = require("client.src.mods.Theme")
@@ -564,6 +566,23 @@ local function testEveryDefaultThemeFileDrawsInEachOfItsStates()
   end
 end
 
+-- Every kind of element the UI offers that is drawn from a UI style file can be in each state the default theme's file draws, as
+-- a file with a state its element is never in can't be used
+local function testEveryElementCanBeInEachStateOfItsDefaultThemeFile()
+  local kindNames = tableUtils.getKeys(ui)
+  table.sort(kindNames)
+  for _, kindName in ipairs(kindNames) do
+    local kind = ui[kindName]
+    if type(kind) == "table" and kind.uiStyle and kind.getAllDrawStates then
+      local elementStates = kind.getAllDrawStates(kind)
+      for _, state in ipairs(statesOfFile(themes[config.theme]:getUIStyleFile(kind.uiStyle))) do
+        assert(tableUtils.contains(elementStates, state),
+               kindName .. " is never in the state " .. state .. " that " .. kind.uiStyle .. ".json draws")
+      end
+    end
+  end
+end
+
 -- A menu row drawn from the test themes' file whose pressed state shares a drawable with its selected state
 local SharedStateMenuItem = class(function(self, options)
 end, MenuItem)
@@ -855,6 +874,7 @@ local function runAllTests()
   if love.graphics.isActive() then
     withRealDefaultTheme(consts.DEFAULT_THEME_ID, testEveryDefaultThemeFileDrawsInEachOfItsStates)
     withRealDefaultTheme("UIStylePlainTheme", testEveryDefaultThemeFileDrawsInEachOfItsStates)
+    withRealDefaultTheme(consts.DEFAULT_THEME_ID, testEveryElementCanBeInEachStateOfItsDefaultThemeFile)
     withTestThemes(testDrawablesPlacedFromTheRectFollowItsSize)
     withTestThemes(testElementDrawsItsFileOverItsLayoutRect)
     withTestThemes(testUpdatingAnElementRunsItsFilesTracks)
