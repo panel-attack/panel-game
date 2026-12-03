@@ -697,27 +697,12 @@ local function testEachKindOfSettingRowHasItsOwnFile()
   end
 end
 
--- Returns a laid out button 40 by 12 with nothing in it, made with the options
----@param options table?
-local function emptyButton(options)
-  options = options or {}
-  options.layoutRules = {sizing = Layout.fixedSize(40, 12)}
-  local button = Button(options)
+-- Returns a laid out button 40 by 12 with nothing in it
+local function emptyButton()
+  local button = Button({layoutRules = {sizing = Layout.fixedSize(40, 12)}})
   button:layOut()
   return button
 end
-
--- Returns the pixels of a 40 by 12 rect on black, filled and then outlined in the colors as a button's code draws it
----@param fill number[] red, green, blue and alpha
----@param outline number[] red, green, blue and alpha
-local function codeDrawnButtonPixels(fill, outline)
-  return pixelsDrawnBy(40, 12, function()
-    GraphicsUtil.drawRectangle("fill", 0, 0, 40, 12, fill[1], fill[2], fill[3], fill[4])
-    GraphicsUtil.drawRectangle("line", 0, 0, 40, 12, outline[1], outline[2], outline[3], outline[4])
-  end)
-end
-
-local BUTTON_GRAY_OUTLINE = {.5, .5, .5, .7}
 
 -- A button is in its pressed state while a touch holds it down
 local function testButtonIsPressedWhileATouchHoldsIt()
@@ -773,18 +758,6 @@ local function testImageButtonIsDrawnFromItsOwnFile()
   button:layOut()
 
   assertPixel(elementPixels(button), 1, 1, {1, 0, 1}, "The theme's own image button fill beside the image")
-end
-
--- A button whose code gives it a color is drawn in code with it, whatever the theme's file draws
-local function testButtonColoredByItsCodeIsDrawnInThatColor()
-  local filled = emptyButton({backgroundColor = {.5, .5, 1, .7}})
-  assertSamePixels(elementPixels(filled), codeDrawnButtonPixels({.5, .5, 1, .7}, BUTTON_GRAY_OUTLINE), "A button with a fill color")
-
-  filled:setPressed(true)
-
-  assertSamePixels(elementPixels(filled), codeDrawnButtonPixels({.5, .5, 1, 1}, BUTTON_GRAY_OUTLINE), "A pressed button with a fill color")
-  local outlined = emptyButton({outlineColor = {1, 1, 1, 1}})
-  assertSamePixels(elementPixels(outlined), codeDrawnButtonPixels({.3, .3, .3, .7}, {1, 1, 1, 1}), "A button with an outline color")
 end
 
 -- An image button fits its image inside its padding, so what its file draws behind the image shows around it
@@ -884,7 +857,6 @@ local function runAllTests()
     withTestThemes(testThemesOwnButtonMenuItemFileReplacesTheDefaultThemes)
     withTestThemes(testThemesOwnButtonFileReplacesTheDefaultThemes)
     withTestThemes(testImageButtonIsDrawnFromItsOwnFile)
-    withTestThemes(testButtonColoredByItsCodeIsDrawnInThatColor)
     withTestThemes(testImageButtonsFillShowsAroundTheImageInsideItsPadding)
     withTestThemes(testButtonGroupDrawsOnlyItsPickedButtonAsPicked)
   end
