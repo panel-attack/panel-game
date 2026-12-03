@@ -251,7 +251,7 @@ end
 -- Moves one of the loader's folders or mods within its folder and rebuilds its globals, see ModFolderTree:moveWithinFolderAndSave
 ---@param loader ModTypeLoader
 ---@param node ModFolderNode
----@param offset integer
+---@param offset integer places to move, negative to move up
 ---@return boolean moved
 function ModLoader.moveModInDisplayOrder(loader, node, offset)
   local moved = loader.tree:moveWithinFolderAndSave(node, offset)

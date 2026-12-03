@@ -378,12 +378,13 @@ function ModFolderTree:setStatusAndSave(node, status)
   return true
 end
 
--- Moves a folder or mod among the children of its folder by offset places and saves the folder's order
+-- Moves a folder or mod among the children of its folder by offset places, shifting the children it passes, and saves the
+-- folder's order
 ---@param node ModFolderNode
----@param offset integer -1 to move up, 1 to move down
----@return boolean moved false if the node is already first or last
+---@param offset integer places to move, negative to move up
+---@return boolean moved false for no places or past the first or last place
 function ModFolderTree:moveWithinFolderAndSave(node, offset)
-  if not node.parent then
+  if not node.parent or offset == 0 then
     return false
   end
   local siblings = self:getOrderedChildren(node.parent)
@@ -397,7 +398,7 @@ function ModFolderTree:moveWithinFolderAndSave(node, offset)
   for i, sibling in ipairs(siblings) do
     names[i] = sibling.name
   end
-  names[index], names[target] = names[target], names[index]
+  table.insert(names, target, table.remove(names, index))
 
   self.settings:setOrder(self.saveDir, node.parent.key, names, self:getOwnStatus(node.parent))
   self:saveAndMirrorBlacklist()

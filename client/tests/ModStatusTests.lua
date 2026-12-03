@@ -179,6 +179,16 @@ local function testMovingAModUpSavesTheFolderOrder()
   assert(tree.settings:getStatus("characters", "Pack") == "shown", "the new entry records the folder's status")
 end
 
+-- a drag drops a mod several places away, which moves it there and leaves the mods it passed in their order
+local function testMovingAModSeveralPlacesShiftsTheModsItPasses()
+  local tree = buildFolderTree()
+
+  local moved = tree:moveWithinFolderAndSave(tree:getNodeByKey("Pack/Brock"), 2)
+
+  assert(moved, "brock can move to the end")
+  assertIds(tree.settings:getEntries("characters")["Pack"].order, {"Leaders", "Misty", "Brock"}, "the pack's order")
+end
+
 local function testMovingTheFirstModUpIsRefused()
   local tree = buildFolderTree()
 
@@ -279,6 +289,7 @@ run(testHidingTheLastShownModIsRefused)
 run(testTurningOffTheLastSubModOfAnEnabledBundleIsRefused)
 run(testTurningOffTheFolderOfABundleAndItsSubModsIsAllowed)
 run(testMovingAModUpSavesTheFolderOrder)
+run(testMovingAModSeveralPlacesShiftsTheModsItPasses)
 run(testMovingTheFirstModUpIsRefused)
 testThemeListsNoLongerFilterTheSelection()
 testHidingACharacterTakesItOutOfRandom()
