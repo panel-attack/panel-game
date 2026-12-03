@@ -138,3 +138,68 @@ everyChoiceIsAsWideAsTheWidest()
 thePickedChoiceIsWrittenInThePickedColor()
 aDividerSitsBetweenEachTwoChoices()
 aDividerIsDrawnOnlyBetweenChoicesThatArentPicked()
+
+-- Returns a group of two choices drawn as the theme's keyboard and controller icons, the keyboard picked, at the height
+---@param height number?
+---@return MenuButtonGroup
+local function keyboardControllerGroup(height)
+  return MenuButtonGroup({
+    buttons = {
+      MenuButtonGroupChoice({image = GAME.theme:getInputPromptIcon("keyboard")}),
+      MenuButtonGroupChoice({image = GAME.theme:getSpecificInputIcon("controller", "generic")})
+    },
+    values = {1, 2},
+    selectedIndex = 1,
+    height = height
+  })
+end
+
+-- A choice drawn as an icon is tinted as a name is written: in the picked color while picked, the normal color while the
+-- selection is on its row and the subtitle color otherwise
+local function aChoiceDrawnAsAnIconIsTintedAsANameIsWritten()
+  local row = ButtonGroupMenuItem({title = "Configuration", translate = false, buttonGroup = keyboardControllerGroup()})
+  local keyboard, controller = row.buttonGroup.buttons[1], row.buttonGroup.buttons[2]
+  local picked = Theme.getTextColor(Theme.TEXT_COLOR_NAMES.PICKED)
+  local normal = Theme.getTextColor(Theme.TEXT_COLOR_NAMES.NORMAL)
+  local subtitle = Theme.getTextColor(Theme.TEXT_COLOR_NAMES.SUBTITLE)
+  assert(keyboard.label == nil, "A choice drawn as an icon should have no name")
+  assertEqual(keyboard.icon.color, picked, "The picked icon's color")
+  assertEqual(controller.icon.color, subtitle, "The color of an icon that isn't picked")
+
+  row:setSelected(true)
+
+  assertEqual(controller.icon.color, normal, "The color of an icon that isn't picked while the row is selected")
+end
+
+-- A group given a height is that high, its choices 2 in from its edges
+local function aGroupGivenAHeightIsThatHigh()
+  local group = keyboardControllerGroup(40)
+  group:layOut()
+
+  assertEqual(group.layoutRect.height, 40, "The group's height")
+  assertEqual(group.buttons[1].layoutRect.height, 36, "A choice's height")
+end
+
+-- Setting a group's choices replaces the ones it had, divides the new ones and colors them for the selection on its row
+local function settingTheChoicesDividesAndColorsTheNewOnes()
+  local row = ButtonGroupMenuItem({title = "Configuration", translate = false, buttonGroup = keyboardControllerGroup()})
+  local group = row.buttonGroup
+  row:setSelected(true)
+  local keyboard = MenuButtonGroupChoice({image = GAME.theme:getInputPromptIcon("keyboard")})
+  local controller = MenuButtonGroupChoice({image = GAME.theme:getSpecificInputIcon("controller", "generic")})
+  local add = MenuButtonGroupChoice({image = GAME.theme:getInputPromptIcon("controller_add")})
+
+  group:setButtons({keyboard, controller, add}, {1, 2, 3}, 2)
+
+  assertEqual(#group.children, 5, "The group's children, three choices and two dividers")
+  assert(group.children[2].choiceBefore == keyboard and group.children[4].choiceAfter == add,
+         "The dividers should be between the new choices")
+  assertEqual(group.value, 2, "The group's value")
+  assertEqual(controller.icon.color, Theme.getTextColor(Theme.TEXT_COLOR_NAMES.PICKED), "The picked new choice's color")
+  assertEqual(add.icon.color, Theme.getTextColor(Theme.TEXT_COLOR_NAMES.NORMAL),
+              "The color of a new choice that isn't picked while the row is selected")
+end
+
+aChoiceDrawnAsAnIconIsTintedAsANameIsWritten()
+aGroupGivenAHeightIsThatHigh()
+settingTheChoicesDividesAndColorsTheNewOnes()

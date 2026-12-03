@@ -1,7 +1,6 @@
 local PATH = (...):gsub('%.[^%.]+$', '')
 local MenuItem = require(PATH .. ".MenuItem")
 local class = require("common.lib.class")
-local GraphicsUtil = require("client.src.graphics.graphics_util")
 
 ---@class ButtonMenuItemOptions : MenuItemOptions
 ---@field title string localization key of the row's title, or the text itself when translate is false
@@ -11,7 +10,6 @@ local GraphicsUtil = require("client.src.graphics.graphics_util")
 ---@class ButtonMenuItem : MenuItem
 ---@field title Label
 ---@field onClick fun(row: ButtonMenuItem, inputSource: InputSource?, secondsHeld: number?) what running the row does
----@field backgroundColor number[]? red, green, blue and alpha the row's code fills it with, nil while it has none
 ---@overload fun(options: ButtonMenuItemOptions): ButtonMenuItem
 local ButtonMenuItem = class(function(self, options)
   self.onClick = options.onClick
@@ -42,15 +40,6 @@ end
 ---@param secondsHeld number? how long the click or tap was held
 function ButtonMenuItem:activate(inputSource, secondsHeld)
   self:onClick(inputSource, secondsHeld)
-end
-
--- Draws the row's UI style file, and the fill its code gave it over that
-function ButtonMenuItem:drawSelf()
-  self:drawUIStyle()
-  local color = self.backgroundColor
-  if color then
-    GraphicsUtil.drawRectangle("fill", 0, 0, self.layoutRect.width, self.layoutRect.height, color[1], color[2], color[3], color[4])
-  end
 end
 
 return ButtonMenuItem

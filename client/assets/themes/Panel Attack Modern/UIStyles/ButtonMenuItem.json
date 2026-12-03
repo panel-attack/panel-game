@@ -34,6 +34,8 @@
         {"filePath": "scenes/Disc", "anchor": "center", "size": {"width": 30, "height": 30}, "tint": [0.302, 0.2, 0.09]}
       ]
     },
+    {"id": "WarningFill", "templateOnly": true, "type": "Rectangle", "inset": 3, "cornerRadius": 11, "color": [0.918, 0.251, 0.275],
+     "alpha": 0.85},
     {"id": "PlacedSparkle1", "templateOnly": true, "ref": "Sparkle", "overrides": {"parentAnchor": [0.08, 0.82]}},
     {"id": "PlacedSparkle2", "templateOnly": true, "ref": "Sparkle", "overrides": {
       "parentAnchor": [0.17, 0.92], "size": {"width": 15, "height": 15},
@@ -137,6 +139,47 @@
         ],
         "pressed": [
           {"id": "Frame", "type": "SlicedImage", "filePath": "menu/SelectionFrame", "slice": [38, 38, 38, 38], "inset": -18},
+          {"id": "PressedFill", "type": "Rectangle", "cornerRadius": 14, "color": [1, 1, 1], "alpha": 0.15},
+          {"id": "Sparkle1", "ref": "PlacedSparkle1"},
+          {"id": "Sparkle2", "ref": "PlacedSparkle2"},
+          {"id": "Sparkle3", "ref": "PlacedSparkle3"},
+          {"id": "Sparkle4", "ref": "PlacedSparkle4"},
+          {"id": "Sparkle5", "ref": "PlacedSparkle5"},
+          {"id": "Sparkle6", "ref": "PlacedSparkle6"},
+          {"id": "Sparkle7", "ref": "PlacedSparkle7"},
+          {"id": "Sparkle8", "ref": "PlacedSparkle8"},
+          {"id": "Sparkle9", "ref": "PlacedSparkle9"},
+          {"id": "Sparkle10", "ref": "PlacedSparkle10"},
+          {"id": "Sparkle11", "ref": "PlacedSparkle11"},
+          {"id": "Sparkle12", "ref": "PlacedSparkle12"},
+          {"id": "LeftGear", "ref": "Gear", "overrides": {"parentAnchor": [0, 0.5]}},
+          {"id": "RightGear", "ref": "Gear", "overrides": {"parentAnchor": [1, 0.5]}}
+        ],
+        "warning": [
+          {"id": "Plate", "type": "SlicedImage", "filePath": "menu/Row", "slice": [16, 16, 16, 16]},
+          {"id": "Warning", "ref": "WarningFill"}
+        ],
+        "warningSelected": [
+          {"id": "Frame", "type": "SlicedImage", "filePath": "menu/SelectionFrame", "slice": [38, 38, 38, 38], "inset": -18},
+          {"id": "Warning", "ref": "WarningFill"},
+          {"id": "Sparkle1", "ref": "PlacedSparkle1"},
+          {"id": "Sparkle2", "ref": "PlacedSparkle2"},
+          {"id": "Sparkle3", "ref": "PlacedSparkle3"},
+          {"id": "Sparkle4", "ref": "PlacedSparkle4"},
+          {"id": "Sparkle5", "ref": "PlacedSparkle5"},
+          {"id": "Sparkle6", "ref": "PlacedSparkle6"},
+          {"id": "Sparkle7", "ref": "PlacedSparkle7"},
+          {"id": "Sparkle8", "ref": "PlacedSparkle8"},
+          {"id": "Sparkle9", "ref": "PlacedSparkle9"},
+          {"id": "Sparkle10", "ref": "PlacedSparkle10"},
+          {"id": "Sparkle11", "ref": "PlacedSparkle11"},
+          {"id": "Sparkle12", "ref": "PlacedSparkle12"},
+          {"id": "LeftGear", "ref": "Gear", "overrides": {"parentAnchor": [0, 0.5]}},
+          {"id": "RightGear", "ref": "Gear", "overrides": {"parentAnchor": [1, 0.5]}}
+        ],
+        "warningPressed": [
+          {"id": "Frame", "type": "SlicedImage", "filePath": "menu/SelectionFrame", "slice": [38, 38, 38, 38], "inset": -18},
+          {"id": "Warning", "ref": "WarningFill"},
           {"id": "PressedFill", "type": "Rectangle", "cornerRadius": 14, "color": [1, 1, 1], "alpha": 0.15},
           {"id": "Sparkle1", "ref": "PlacedSparkle1"},
           {"id": "Sparkle2", "ref": "PlacedSparkle2"},

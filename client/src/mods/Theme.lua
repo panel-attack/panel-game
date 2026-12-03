@@ -73,16 +73,12 @@ Theme =
     self.uiStyleFiles = {}
 
     self.colors = {
-      menuDefaultBorderColor = {1, 1, 1, 0.15},
-      menuSelectedBackgroundColor = {0.6, 0.6, 1, 0.15},
-      menuSelectedBorderColor = {0.6, 0.6, 1, 0.15},
       activeBackgroundColor = {0.2, 0.3, 0.4, 0.9},
       darkTransparentBackgroundColor = {0, 0, 0, 0.75},
       inputSlotDefaultBackgroundColor = {0.2, 0.2, 0.2, 0.9},
       inputSlotDefaultBorderColor = {0.4, 0.4, 0.4, 0.9},
       inputSlotSelectedBackgroundColor = {0.2, 0.2, 0.34, 1.0},
       inputSlotSelectedBorderColor = {0.5, 0.5, 0.8, 1.0},
-      incompleteConfigBackgroundColor = {0.918, 0.251, 0.275, 1.0}
     }
   end
 )

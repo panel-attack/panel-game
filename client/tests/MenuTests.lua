@@ -130,7 +130,16 @@ local function aMenuUpdatesItsItems()
   assert(updatedSeconds == 0.5, "the menu's second item was updated by " .. updatedSeconds .. " seconds of 0.5")
 end
 
+local function aMenuGivenAGapSpacesItsItemsByIt()
+  local menu = ui.Menu({menuItems = itemsOfDifferentWidths(), layoutRules = {childGap = 6}})
+  menu:layOut()
+
+  local first, second = menu.menuItems[1].layoutRect, menu.menuItems[2].layoutRect
+  assert(second.y - (first.y + first.height) == 6, "the items are " .. second.y - (first.y + first.height) .. " apart")
+end
+
 onlyTheSelectedItemIsInTheSelectedDrawState()
+aMenuGivenAGapSpacesItsItemsByIt()
 aMenuUpdatesItsItems()
 aWheelStepOverAMenuSelectsTheNextItemAndStopsAtTheEnds()
 selectingAnItemBelowScrollsToItWithoutALayout()

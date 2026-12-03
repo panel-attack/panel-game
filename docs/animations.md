@@ -54,7 +54,7 @@ The elements drawn from a UI style file, and the states each can be in:
 
 | File | Element | States |
 |---|---|---|
-| `ButtonMenuItem.json` | A row of a menu that is a button, such as the main menu's | `default`, `selected` (the menu's selection is on the row), `pressed` (a touch or click is holding the row down) |
+| `ButtonMenuItem.json` | A row of a menu that is a button, such as the main menu's | `default`, `selected` (the menu's selection is on the row), `pressed` (a touch or click is holding the row down), and `warning`, `warningSelected` and `warningPressed`, each the state before it while the row warns that running it can't do what it does yet, such as the input configuration's back row while a configuration is incomplete |
 | `StepperMenuItem.json` | A row of a menu that sets one of a list of values with a stepper | `default`, `selected`, `pressed` |
 | `ButtonGroupMenuItem.json` | A row of a menu that sets a value by picking one of a group of choices | `default`, `selected`, `pressed` |
 | `SliderMenuItem.json` | A row of a menu that sets a value with a slider | `default`, `selected`, `pressed` |
@@ -71,8 +71,6 @@ The elements drawn from a UI style file, and the states each can be in:
 | `Button.json` | A button | `default`, `pressed` (a touch or click is holding it down), `picked` (it is the chosen one of the buttons it is shown with, such as the On of an Off and On pair), `pickedPressed` (it is picked and a touch or click is holding it down) |
 
 A row's file draws only the row; the stepper, group of choices, slider, switch or key on a setting row draw themselves. A row is `pressed` only while a touch holds the row itself. The stepper, group, slider and switch rows give their touches to those controls, so of the rows only a button row and a key binding row are ever pressed. The default theme's setting row files import the button row's art with `{"ref": "UIStyles/ButtonMenuItem.json#Root"}`, so every row of its menus looks the same. A ref is read from the theme of the file it is in, so a theme with only its own `ButtonMenuItem.json` still has the default theme's setting rows. A theme that gives all its rows a new look writes each of the six files, and its setting row files can import its own `ButtonMenuItem.json` with the same ref.
-
-The game still draws on some rows itself, over their file: the back row of the input configuration is filled red while a configuration is incomplete, and the input configuration's slider row has a pulsing box around the configuration it has chosen.
 
 A `Button.json` that leaves out `picked` or `pickedPressed` draws only its `children` on a button in that state, so a theme with its own file writes all four.
 

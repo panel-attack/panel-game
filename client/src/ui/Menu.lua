@@ -14,8 +14,9 @@ local BUTTON_VERTICAL_PADDING = 8
 local VERTICAL_CLIP = {vertical = true}
 
 -- Menu is a collection of buttons that stack vertically and supports scrolling and keyboard navigation.
--- It requires the passed in menu items to have valid widths and adds padding between each. Its height is its
--- layoutRules' sizing.vertical, fitting all items when that isn't fixed, and the width is the maximum of all buttons.
+-- It requires the passed in menu items to have valid widths and puts its layoutRules' childGap between each, 8 when that
+-- isn't given. Its height is its layoutRules' sizing.vertical, fitting all items when that isn't fixed, and its width is its
+-- sizing.horizontal, the maximum of all buttons when that isn't given.
 -- Items that don't fit wholly where the menu is scrolled to are hidden.
 ---@class Menu : UiElement
 ---@field scrollToSelected boolean true from a selection made while the layout was out of date until the next layout
@@ -28,6 +29,7 @@ local Menu = class(
     self.TYPE = "VerticalScrollingButtonMenu"
 
     self.selectedIndex = 1
+    local widthSizing = self.layoutRules.sizing and self.layoutRules.sizing.horizontal
     local heightSizing = self.layoutRules.sizing and self.layoutRules.sizing.vertical
     self.sizeToFit = heightSizing == nil or heightSizing.type == "fit"
     self.supportsBackButton = true
@@ -36,8 +38,8 @@ local Menu = class(
     end
 
     self:setLayoutRule("layoutDirection", "topToBottom")
-    self:setLayoutRule("childGap", BUTTON_VERTICAL_PADDING)
-    self:setLayoutRule("sizing", {horizontal = Layout.FIT, vertical = heightSizing or Layout.FIT})
+    self:setLayoutRule("childGap", self.layoutRules.childGap or BUTTON_VERTICAL_PADDING)
+    self:setLayoutRule("sizing", {horizontal = widthSizing or Layout.FIT, vertical = heightSizing or Layout.FIT})
     if not self.sizeToFit then
       -- keeps the items at their size when they don't all fit
       self:setLayoutRule("clip", VERTICAL_CLIP)

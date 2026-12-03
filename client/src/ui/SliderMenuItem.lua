@@ -1,6 +1,5 @@
 local PATH = (...):gsub('%.[^%.]+$', '')
 local MenuItem = require(PATH .. ".MenuItem")
-local GraphicsUtil = require("client.src.graphics.graphics_util")
 local class = require("common.lib.class")
 
 ---@class SliderMenuItemOptions : MenuItemOptions
@@ -24,33 +23,5 @@ end, MenuItem)
 
 SliderMenuItem.TYPE = "SliderMenuItem"
 SliderMenuItem.uiStyle = "SliderMenuItem"
-
--- Draws the row's UI style file, and while the row is selected the box around the item a slider of images has chosen
-function SliderMenuItem:drawSelf()
-  self:drawUIStyle()
-  if self.isSelected and self.slider.getSelectedItemRect then
-    local rect = self.slider:getSelectedItemRect()
-
-    if rect then
-      local baseOpacity = 0.15
-      local selectedAdditionalOpacity = 0.5
-      local fillOpacity = (math.cos(6 * love.timer.getTime()) + 1) / 16 + baseOpacity + selectedAdditionalOpacity
-      local borderOpacity = (math.cos(6 * love.timer.getTime()) + 1) / 4 + baseOpacity + selectedAdditionalOpacity
-
-      -- Convert slider-relative coordinates to this item's drawing coordinates
-      local sliderRect = self.slider.layoutRect
-      local absoluteX = sliderRect.x + rect.x
-      local absoluteY = sliderRect.y + rect.y
-
-      local bgColor = GAME.theme.colors.menuSelectedBackgroundColor
-      GraphicsUtil.drawRectangle("fill", absoluteX, absoluteY, rect.width, rect.height,
-        bgColor[1], bgColor[2], bgColor[3], fillOpacity)
-
-      local borderColor = GAME.theme.colors.menuSelectedBorderColor
-      GraphicsUtil.drawRectangle("line", absoluteX, absoluteY, rect.width, rect.height,
-        borderColor[1], borderColor[2], borderColor[3], borderOpacity)
-    end
-  end
-end
 
 return SliderMenuItem

@@ -5,13 +5,26 @@ local Layout = require("client.src.ui.Layout")
 local consts = require("common.engine.consts")
 local inputManager = require("client.src.inputManager")
 local class = require("common.lib.class")
-local InputConfigSlider = require("client.src.ui.InputConfigSlider")
 local KeyBindingMenuItem = require("client.src.ui.KeyBindingMenuItem")
 local InputSource = require("client.src.input.InputSource")
 local Theme = require("client.src.mods.Theme")
 
 -- Sometimes controllers register buttons as "pressed" even though they aren't. If they have been pressed longer than this they don't count.
 local MAX_PRESS_DURATION = 0.5
+-- the width of the menu of the configuration row, the key rows and the buttons under them
+local MENU_WIDTH = 520
+-- the height of that menu, which scrolls its rows in it, down to near the screen's bottom
+local MENU_HEIGHT = 600
+-- the room between two rows of the menu
+local MENU_ROW_GAP = 6
+-- the room above the description at the top of the screen
+local TOP_MARGIN = 24
+-- the height of the configuration row's group of choices
+local CONFIGURATION_GROUP_HEIGHT = 40
+-- the width and height of the mark on the choice of a configuration that has some of its keys bound but not all
+local INCOMPLETE_MARK_SIZE = 14
+-- what the configuration row says the picked configuration is when no device has it
+local EMPTY_CONFIGURATION_NAME = "Empty Slot"
 
 -- Returns whether a key held for the given seconds was pressed recently enough to count
 ---@param pressDuration number
@@ -25,10 +38,104 @@ end
 -- SETTING_KEY_TRANSITION: skip a frame so we don't use the button activation key as the configured key
 -- SETTING_KEY: currently polling for a single key
 -- SETTING_ALL_KEYS: currently polling for all keys
-local KEY_SETTING_STATE = { NOT_SETTING = nil, SETTING_KEY_TRANSITION = 1, SETTING_KEY = 2, SETTING_ALL_KEYS_TRANSITION = 3, SETTING_ALL_KEYS = 4 }
+local KEY_SETTING_STATE = {
+  NOT_SETTING = nil, SETTING_KEY_TRANSITION = 1, SETTING_KEY = 2, SETTING_ALL_KEYS_TRANSITION = 3, SETTING_ALL_KEYS = 4
+}
+
+-- A configuration the configuration row offers to pick
+---@class ConfigurationChoice
+---@field configIndex integer the configuration's index in inputManager.inputConfigurations
+---@field image love.Texture the icon of its device, or the add icon for the next empty configuration
+---@field isIncomplete boolean whether it has some of its keys bound but not all
+
+-- Returns the configurations to offer, in their order: each that a device other than touch has, and the first empty one to add
+---@return ConfigurationChoice[]
+local function getConfigurationChoices()
+  local choices = {}
+  local hasEmptyChoice = false
+  for configIndex, configuration in ipairs(inputManager.inputConfigurations) do
+    if configuration:isEmpty() then
+      if not hasEmptyChoice then
+        hasEmptyChoice = true
+        choices[#choices + 1] = {configIndex = configIndex, image = GAME.theme:getInputPromptIcon("controller_add"), isIncomplete = false}
+      end
+    elseif configuration.deviceType and configuration.deviceType ~= "touch" then
+      local image = GAME.theme:getSpecificInputIcon(configuration.deviceType, configuration.controllerImageVariant)
+      if image then
+        choices[#choices + 1] = {configIndex = configIndex, image = image, isIncomplete = not configuration:isFullyConfigured()}
+      end
+    end
+  end
+  return choices
+end
+
+-- Returns whether the two lists offer the same configurations drawn the same way
+---@param choices ConfigurationChoice[]
+---@param otherChoices ConfigurationChoice[]
+---@return boolean
+local function isSameChoices(choices, otherChoices)
+  if #choices ~= #otherChoices then
+    return false
+  end
+  for i, choice in ipairs(choices) do
+    local other = otherChoices[i]
+    if choice.configIndex ~= other.configIndex or choice.image ~= other.image or choice.isIncomplete ~= other.isIncomplete then
+      return false
+    end
+  end
+  return true
+end
+
+-- Returns the button group choice drawn as the configuration's icon, marked when the configuration is incomplete
+---@param choice ConfigurationChoice
+---@return MenuButtonGroupChoice
+local function createConfigurationChoiceButton(choice)
+  local button = ui.MenuButtonGroupChoice({image = choice.image})
+  if choice.isIncomplete then
+    button:addChild(ui.ImageContainer({
+      image = GAME.theme:getInputPromptIcon("controller_error"),
+      layoutRules = {
+        sizing = Layout.fixedSize(INCOMPLETE_MARK_SIZE, INCOMPLETE_MARK_SIZE),
+        floating = Layout.floatAt("rightBottom", -3, -3)
+      }
+    }))
+  end
+  return button
+end
+
+-- Returns a button group choice for each of the configurations, and the index of each in inputManager.inputConfigurations
+---@param choices ConfigurationChoice[]
+---@return MenuButtonGroupChoice[] buttons
+---@return integer[] values
+local function createConfigurationChoiceButtons(choices)
+  local buttons, values = {}, {}
+  for i, choice in ipairs(choices) do
+    buttons[i] = createConfigurationChoiceButton(choice)
+    values[i] = choice.configIndex
+  end
+  return buttons, values
+end
+
+-- Returns the place among the choices of the configuration at the index, the first choice's when none is
+---@param choices ConfigurationChoice[]
+---@param configIndex integer
+---@return integer
+local function findChoiceOf(choices, configIndex)
+  for i, choice in ipairs(choices) do
+    if choice.configIndex == configIndex then
+      return i
+    end
+  end
+  return 1
+end
 
 -- Scene for configuring input
 ---@class InputConfigMenu : Scene
+---@field configurationGroup MenuButtonGroup the configurations to pick from, the picked one the one the key rows bind
+---@field configurationRow ButtonGroupMenuItem the row of the configurations, with the picked one's device name under its title
+---@field configurationChoices ConfigurationChoice[] the configurations the group offers, in its choices' order
+---@field buttonRow ButtonRowMenuItem the buttons under the key rows
+---@field backButton ButtonMenuItem leaves the screen, warning while a configuration is incomplete
 local InputConfigMenu = class(
   function (self, sceneParams)
     self.music = "main"
@@ -37,6 +144,7 @@ local InputConfigMenu = class(
     self.backgroundImg = nil
     self.newInputsConfigured = inputManager.hasUnsavedChanges
     self.configIndex = 1
+    self.configurationChoices = {}
 
     self:loadUI()
 
@@ -57,21 +165,12 @@ function InputConfigMenu:setSettingKeyState(keySettingState)
   self.settingKey = keySettingState ~= KEY_SETTING_STATE.NOT_SETTING
   self.settingKeyState = keySettingState
   self.menu:setEnabled(not self.settingKey)
-
-  if self.backMenuItem then
-    if self:allInputConfigurationsValid() then
-      self.backMenuItem.backgroundColor = nil
-    else
-      self.backMenuItem.backgroundColor = GAME.theme.colors.incompleteConfigBackgroundColor
-    end
-  end
 end
 
 function InputConfigMenu:allInputConfigurationsValid()
   local result = true
 
   for _, config in ipairs(inputManager.inputConfigurations) do
-    
     local isIncomplete = not config:isEmpty() and not config:isFullyConfigured()
     if isIncomplete then
       result = false
@@ -94,7 +193,7 @@ function InputConfigMenu:updateInputConfigMenuLabels()
   end
 end
 
--- The key binding row of the key at the index of consts.KEY_NAMES, after the slider at the menu's index 1
+-- The key binding row of the key at the index of consts.KEY_NAMES, after the configuration row at the menu's index 1
 ---@param index integer
 ---@return KeyBindingMenuItem
 function InputConfigMenu:keyBindingRowForIndex(index)
@@ -169,11 +268,10 @@ function InputConfigMenu:clearAllInputs()
   self:setSettingKeyState(KEY_SETTING_STATE.NOT_SETTING)
 end
 
-function InputConfigMenu:resetToDefault(menuOptions)
+function InputConfigMenu:resetToDefault()
   self:playValidationSfx()
   inputManager:setupDefaultKeyConfigurations()
   self:playMoveSfx()
-  self.slider:setValue(1)
   self.configIndex = 1
   self:refreshUI()
   self:setSettingKeyState(KEY_SETTING_STATE.NOT_SETTING)
@@ -188,7 +286,6 @@ function InputConfigMenu:autoConfigureJoysticks()
       self.newInputsConfigured = true
 
       self.configIndex = configIndex
-      self.slider:setValue(configIndex)
       self:refreshUI()
     end
   end
@@ -202,27 +299,72 @@ function InputConfigMenu:onUnconfiguredJoystickAdded(joystick)
     self.newInputsConfigured = true
 
     self.configIndex = configIndex
-    self.slider:setValue(configIndex)
     self:refreshUI()
   end
 end
 
-function InputConfigMenu:createExitMenuFunction()
-  return function ()
-    local currentConfig = inputManager.inputConfigurations[self.configIndex]
+-- Leaves the screen, saving the configurations if they changed, unless the picked configuration has some of its keys bound
+-- but not all
+function InputConfigMenu:exit()
+  local currentConfig = inputManager.inputConfigurations[self.configIndex]
 
-    -- Check if current configuration is half-configured
-    if not currentConfig:isEmpty() and not currentConfig:isFullyConfigured() then
-      return
-    end
-
-    self:playValidationSfx()
-    if inputManager.hasUnsavedChanges then
-      inputManager:saveInputConfigurationMappings()
-    end
-
-    GAME.navigationStack:pop()
+  if not currentConfig:isEmpty() and not currentConfig:isFullyConfigured() then
+    return
   end
+
+  self:playValidationSfx()
+  if inputManager.hasUnsavedChanges then
+    inputManager:saveInputConfigurationMappings()
+  end
+
+  GAME.navigationStack:pop()
+end
+
+-- Returns the row of the configurations to pick from, with the picked one's device name under its title
+---@return ButtonGroupMenuItem
+function InputConfigMenu:createConfigurationRow()
+  self.configurationChoices = getConfigurationChoices()
+  local pickedIndex = findChoiceOf(self.configurationChoices, self.configIndex)
+  self.configIndex = self.configurationChoices[pickedIndex].configIndex
+  local buttons, values = createConfigurationChoiceButtons(self.configurationChoices)
+  self.configurationGroup = ui.MenuButtonGroup({
+    buttons = buttons,
+    values = values,
+    selectedIndex = pickedIndex,
+    height = CONFIGURATION_GROUP_HEIGHT,
+    onChange = function(group, configIndex)
+      self.configIndex = configIndex
+      self:refreshUI()
+    end
+  })
+  self.configurationRow = ui.ButtonGroupMenuItem({
+    title = "configuration",
+    subtitle = EMPTY_CONFIGURATION_NAME,
+    translateSubtitle = false,
+    buttonGroup = self.configurationGroup
+  })
+  return self.configurationRow
+end
+
+-- Returns a button for the row under the key rows
+---@param title string localization key of the button's title
+---@param onClick fun()
+---@return ButtonMenuItem
+local function createButton(title, onClick)
+  return ui.ButtonMenuItem.createForButtonRow({title = title, onClick = onClick})
+end
+
+-- Returns the row of the buttons under the key rows
+---@return ButtonRowMenuItem
+function InputConfigMenu:createButtonRow()
+  self.backButton = createButton("back", function() self:exit() end)
+  self.buttonRow = ui.ButtonRowMenuItem({buttons = {
+    createButton("op_all_keys", function() self:setAllKeysStart() end),
+    createButton("input_clear_all", function() self:clearAllInputs() end),
+    createButton("input_reset_to_default", function() self:resetToDefault() end),
+    self.backButton
+  }})
+  return self.buttonRow
 end
 
 function InputConfigMenu:loadUI()
@@ -234,13 +376,15 @@ function InputConfigMenu:loadUI()
     layoutRules = {
       sizing = {horizontal = Layout.fixed(consts.CANVAS_WIDTH)},
       childAlignment = {x = "center"},
-      floating = Layout.floatAt("centerCenter")
+      floating = Layout.floatAt("centerTop", 0, TOP_MARGIN)
     }
   })
 
-  local headerText = ui.Label.createBody({
+  local headerText = ui.Label({
     text = "config_input_welcome",
-    fontSize = 16
+    fontName = Theme.FONT_NAMES.BODY,
+    textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE,
+    fontSize = 18
   })
   contentStack:addElement(headerText)
 
@@ -261,20 +405,12 @@ function InputConfigMenu:loadUI()
     layoutRules = {sizing = Layout.fixedSize(1, 10)}
   }))
 
-  local menuOptions = {}
+  ---@type MenuItem[]
+  local menuItems = {self:createConfigurationRow()}
 
-  self.slider = InputConfigSlider({
-    value = self.configIndex,
-    onValueChange = function(slider)
-      self.configIndex = slider.value
-      self:refreshUI()
-    end
-  })
-  menuOptions[1] = ui.SliderMenuItem({title = "configuration", slider = self.slider})
-
-  for i, key in ipairs(consts.KEY_NAMES) do
+  for _, key in ipairs(consts.KEY_NAMES) do
     local keyDisplayName = self:getKeyDisplayName(inputManager.inputConfigurations[self.configIndex][key])
-    local keyBindingItem = KeyBindingMenuItem({
+    menuItems[#menuItems + 1] = KeyBindingMenuItem({
       keyName = key,
       bindingText = keyDisplayName,
       onActivate = function()
@@ -283,23 +419,18 @@ function InputConfigMenu:loadUI()
         end
       end
     })
-    menuOptions[#menuOptions + 1] = keyBindingItem
   end
 
-  menuOptions[#menuOptions + 1] = ui.ButtonMenuItem({title = "op_all_keys", onClick = function() self:setAllKeysStart() end})
-  menuOptions[#menuOptions + 1] = ui.ButtonMenuItem({title = "Clear All Inputs", translate = false,
-                                                     onClick = function() self:clearAllInputs() end})
-  menuOptions[#menuOptions + 1] = ui.ButtonMenuItem({title = "Reset Keys To Default", translate = false,
-                                                     onClick = function() self:resetToDefault() end})
+  menuItems[#menuItems + 1] = self:createButtonRow()
 
-  self.backMenuItem = ui.ButtonMenuItem({title = "back", onClick = self:createExitMenuFunction()})
-  menuOptions[#menuOptions + 1] = self.backMenuItem
-
-  -- scrolls when its rows are taller than the room the screen leaves it
   self.menu = ui.Menu({
-    menuItems = menuOptions,
-    layoutRules = {sizing = {vertical = Layout.fixed(themes[config.theme].main_menu_max_height)}}
+    menuItems = menuItems,
+    supportsBackButton = false,
+    layoutRules = {sizing = {horizontal = Layout.fixed(MENU_WIDTH), vertical = Layout.fixed(MENU_HEIGHT)}, childGap = MENU_ROW_GAP}
   })
+  self.menu.back = function()
+    self:exit()
+  end
   contentStack:addElement(self.menu)
   self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
 
@@ -340,12 +471,34 @@ function InputConfigMenu:update(dt)
   end
 end
 
--- Shows the configurations and the bindings of the one picked as they are now; called on each change to them, and when a
--- joystick connects or disconnects, which renames the bindings to its buttons
+-- Offers the configurations as they are now, building the choices again only when what they offer changed, and picks the one
+-- the key rows bind, or the first when that is no longer offered
+function InputConfigMenu:refreshConfigurationChoices()
+  local choices = getConfigurationChoices()
+  local pickedIndex = findChoiceOf(choices, self.configIndex)
+  self.configIndex = choices[pickedIndex].configIndex
+
+  local group = self.configurationGroup
+  if not isSameChoices(choices, self.configurationChoices) then
+    self.configurationChoices = choices
+    local buttons, values = createConfigurationChoiceButtons(choices)
+    group:setButtons(buttons, values, pickedIndex)
+  elseif group.selectedIndex ~= pickedIndex then
+    group:buttonClicked(group.buttons[pickedIndex])
+  end
+
+  local configuration = inputManager.inputConfigurations[self.configIndex]
+  local deviceName = not configuration:isEmpty() and configuration.deviceName or EMPTY_CONFIGURATION_NAME
+  self.configurationRow.subtitle:setText(deviceName, nil, false)
+end
+
+-- Shows the configurations and the bindings of the one picked as they are now, and has Back warn while one is incomplete;
+-- called on each change to them, and when a joystick connects or disconnects, which renames the bindings to its buttons
 function InputConfigMenu:refreshUI()
-  self.slider:refresh()
+  self:refreshConfigurationChoices()
   self.newControllerLabel.isVisible = self.newInputsConfigured
   self:updateInputConfigMenuLabels()
+  self.backButton:setWarning(not self:allInputConfigurationsValid())
 end
 
 function InputConfigMenu:draw()

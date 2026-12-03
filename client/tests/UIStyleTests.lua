@@ -642,6 +642,23 @@ local function testMenuItemIsPressedWhileATouchHoldsIt()
   assertEqual(menuItem:getCurrentDrawState(), "selected", "The state of a row let go")
 end
 
+-- A row that warns is in the warning state of each state it is in, and back in that state once it stops warning
+local function testMenuItemThatWarnsIsInTheWarningStates()
+  local menuItem = MenuItem({})
+  menuItem:setWarning(true)
+  assertEqual(menuItem:getCurrentDrawState(), "warning", "The state of a row that warns")
+
+  menuItem:setSelected(true)
+  assertEqual(menuItem:getCurrentDrawState(), "warningSelected", "The state of a selected row that warns")
+
+  menuItem:setPressed(true)
+  assertEqual(menuItem:getCurrentDrawState(), "warningPressed", "The state of a held row that warns")
+
+  menuItem:setPressed(false)
+  menuItem:setWarning(false)
+  assertEqual(menuItem:getCurrentDrawState(), "selected", "The state of a selected row no longer warning")
+end
+
 -- A theme with its own button row file shows that and none of the default theme's plate
 local function testThemesOwnButtonMenuItemFileReplacesTheDefaultThemes()
   local menuItem = emptyButtonMenuItem()
@@ -652,17 +669,6 @@ local function testThemesOwnButtonMenuItemFileReplacesTheDefaultThemes()
   menuItem:setSelected(true)
 
   assertPixel(elementPixels(menuItem), 10, 7, {1, 0, 0}, "The theme's own selected fill")
-end
-
--- A button row whose code gives it a fill color is filled with it over what its file draws, selected or not
-local function testButtonMenuItemFilledByItsCodeShowsTheFillOverItsFile()
-  local menuItem = emptyButtonMenuItem()
-  menuItem.backgroundColor = {1, 0, 1, 1}
-  assertPixel(elementPixels(menuItem), 10, 7, {1, 0, 1}, "The code's fill over the theme's fill")
-
-  menuItem:setSelected(true)
-
-  assertPixel(elementPixels(menuItem), 10, 7, {1, 0, 1}, "The code's fill over the theme's selected fill")
 end
 
 -- Each kind of setting row is drawn from a UI style file of its own, named for its kind, so a theme can draw each its own way
@@ -837,6 +843,7 @@ local function runTestsThatDrawNothing()
   withTestThemes(testElementDrawnBeforeItsFirstUpdateErrors)
   testButtonIsPressedWhileATouchHoldsIt()
   testMenuItemIsPressedWhileATouchHoldsIt()
+  testMenuItemThatWarnsIsInTheWarningStates()
   testPickedButtonHasItsOwnStatesHeldOrNot()
 end
 
@@ -855,7 +862,6 @@ local function runAllTests()
     withTestThemes(testMenuItemOfNoKindDrawsNothing)
     withRealDefaultTheme(consts.DEFAULT_THEME_ID, testMenuItemOfNoKindDrawsNothing)
     withTestThemes(testThemesOwnButtonMenuItemFileReplacesTheDefaultThemes)
-    withTestThemes(testButtonMenuItemFilledByItsCodeShowsTheFillOverItsFile)
     withTestThemes(testThemesOwnButtonFileReplacesTheDefaultThemes)
     withTestThemes(testImageButtonIsDrawnFromItsOwnFile)
     withTestThemes(testButtonColoredByItsCodeIsDrawnInThatColor)

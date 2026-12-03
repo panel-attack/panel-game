@@ -7,7 +7,9 @@ local class = require("common.lib.class")
 local Theme = require("client.src.mods.Theme")
 
 local PILL_HEIGHT = 24
--- the room left and right of the binding in its pill
+-- the width of every pill whose binding fits, so the pills of a column of rows line up
+local PILL_WIDTH = 110
+-- the least room left and right of the binding in its pill
 local PILL_PADDING = 10
 local BINDING_FONT_SIZE = 15
 -- what the binding shows while the row waits for its key
@@ -41,7 +43,8 @@ end
 ---@field bindingText string the name of the key it is bound to
 ---@field onActivate fun() what a select or a tap on the row does
 
--- Lays out a row of the input configuration that binds a key to one of the game's inputs, showing the bound key at its right.
+-- Lays out a row of the input configuration that binds a key to one of the game's inputs, showing the bound key centered in a
+-- pill at its right, which is as wide in every row unless the key's name needs more room.
 ---@class KeyBindingMenuItem : MenuItem
 ---@field title Label
 ---@field bindingText string the name of the key it is bound to
@@ -61,9 +64,9 @@ function(self, options)
   self.onActivate = options.onActivate
   self:addIconAndTexts({title = string.lower(options.keyName)})
   self.pill = KeyBindingKey({layoutRules = {
-    sizing = {vertical = Layout.fixed(PILL_HEIGHT)},
+    sizing = {horizontal = Layout.fit(PILL_WIDTH), vertical = Layout.fixed(PILL_HEIGHT)},
     padding = {left = PILL_PADDING, right = PILL_PADDING, top = 0, bottom = 0},
-    childAlignment = Layout.CENTER_VERTICALLY
+    childAlignment = Layout.CENTER
   }})
   self.bindingLabel = Label({text = options.bindingText, translate = false, fontName = Theme.FONT_NAMES.STRONG,
                              fontSize = BINDING_FONT_SIZE, textColorName = Theme.TEXT_COLOR_NAMES.KEY_BINDING})

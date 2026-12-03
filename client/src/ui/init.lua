@@ -36,6 +36,8 @@ local ui = {
   ButtonGroupMenuItem = import("./ButtonGroupMenuItem"),
   ---@source ButtonMenuItem.lua
   ButtonMenuItem = import("./ButtonMenuItem"),
+  ---@source ButtonRowMenuItem.lua
+  ButtonRowMenuItem = import("./ButtonRowMenuItem"),
   ---@source Carousel.lua
   Carousel = import("./Carousel"),
   ---@source ChangeInputButton.lua

@@ -21,6 +21,7 @@ local Theme = require("client.src.mods.Theme")
 ---@field textSizes MenuItemTextSizes? how big the title, subtitle and icon are, MenuItem.TEXT_SIZES when nil
 ---@field centersTexts boolean? whether the texts are centered in the row with little room at its sides, as for one of a few
 --- buttons side by side, rather than at its left; such a row is as wide as its texts unless widened
+---@field translateSubtitle boolean? whether the subtitle is a localization key, as translate says when nil
 ---@field leastWidth number? how wide the row is at least: MenuItem.WIDTH when nil, or none for a row that centers its texts
 
 -- Lays out a row of a menu and tracks whether the menu's selection is on it, with a subclass and UI style file for each kind of row.
@@ -32,25 +33,27 @@ local Theme = require("client.src.mods.Theme")
 ---@field icon ImageContainer? the picture left of the title, nil for a row without one
 ---@field title Label? the row's title, nil for a row not made with addIconAndTexts
 ---@field subtitle Label? the line under the title, nil for a row without one
+---@field isWarning boolean whether the row warns that running it can't do what it does yet, which its warning draw states show
 ---@overload fun(options: MenuItemOptions): MenuItem
 local MenuItem = class(
   function(self, options)
   self.isSelected = false
+  self.isWarning = false
 end,
 UiElement)
 
 MenuItem.TYPE = "MenuItem"
-local DRAW_STATES = {"default", "selected", "pressed"}
+local DRAW_STATES = {"default", "selected", "pressed", "warning", "warningSelected", "warningPressed"}
 
 -- how wide a row made with addIconAndTexts is at least, the width of the new menu's list
 MenuItem.WIDTH = 470
-
 -- the sizes of the title, subtitle and icon of a row that names none
 ---@type MenuItemTextSizes
 MenuItem.TEXT_SIZES = {title = 20, subtitle = 14, icon = 26}
 -- the sizes of the title, subtitle and icon of a main menu row, larger as the main menu has few rows
 ---@type MenuItemTextSizes
 MenuItem.MAIN_MENU_TEXT_SIZES = {title = 24, subtitle = 16, icon = 32}
+
 -- the room left of the icon and right of the row's last part
 local ICON_AND_TEXTS_PADDING_LEFT = 22
 local ICON_AND_TEXTS_PADDING_RIGHT = 18
@@ -67,12 +70,16 @@ local ICON_AND_TEXTS_GAP = 20
 local TITLE_GAP = 2
 
 -- Lays the row out as an optional icon, the title and an optional subtitle under it, as high as they are and their padding but
--- never lower than a touch target, and at least as wide as its least width. The parts added after them go at the row's right.
+-- never lower than a touch target, and at least as wide as its least width
 ---@param options MenuItemOptions
 function MenuItem:addIconAndTexts(options)
   assert(options.title ~= nil, "A row needs a title")
   local textSizes = options.textSizes or MenuItem.TEXT_SIZES
   local translate = options.translate ~= false
+  local translateSubtitle = translate
+  if options.translateSubtitle ~= nil then
+    translateSubtitle = options.translateSubtitle
+  end
   local paddingLeft = options.centersTexts and CENTERED_TEXTS_PADDING or ICON_AND_TEXTS_PADDING_LEFT
   local paddingRight = options.centersTexts and CENTERED_TEXTS_PADDING or ICON_AND_TEXTS_PADDING_RIGHT
   self:setLayoutRule("padding", {left = paddingLeft, right = paddingRight, top = 0, bottom = 0})
@@ -100,8 +107,8 @@ function MenuItem:addIconAndTexts(options)
                       fontSize = textSizes.title, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
   texts:addChild(self.title)
   if options.subtitle then
-    self.subtitle = Label({text = options.subtitle, translate = translate, fontName = Theme.FONT_NAMES.STRONG, fontSize = textSizes.subtitle,
-                           textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE})
+    self.subtitle = Label({text = options.subtitle, translate = translateSubtitle, fontName = Theme.FONT_NAMES.STRONG,
+                           fontSize = textSizes.subtitle, textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE})
     texts:addChild(self.subtitle)
   end
   self:addChild(texts)
@@ -154,16 +161,29 @@ function MenuItem:setSelected(selected)
   end
 end
 
--- Returns the default, selected and pressed states
+-- Sets whether the row warns that running it can't do what it does yet, which its warning draw states show
+---@param isWarning boolean
+function MenuItem:setWarning(isWarning)
+  self.isWarning = isWarning
+end
+
+-- Returns the default, selected and pressed states, and the warning state of each
 ---@return string[]
 function MenuItem:getAllDrawStates()
   return DRAW_STATES
 end
 
--- Returns the pressed state while a touch holds the row down, else the selected state while the menu's selection is on it. Only a
--- row that takes touches itself, rather than giving them to a control, is ever pressed.
+-- Returns the pressed state while a touch holds the row down, else the selected state while the menu's selection is on it, else
+-- the default state, each the warning one while the row warns. Only a row that takes touches itself, rather than giving them to a
+-- control, is ever pressed.
 ---@return string
 function MenuItem:getCurrentDrawState()
+  if self.isWarning then
+    if self.isPressed then
+      return "warningPressed"
+    end
+    return self.isSelected and "warningSelected" or "warning"
+  end
   if self.isPressed then
     return "pressed"
   end

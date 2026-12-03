@@ -21,8 +21,8 @@ local function layOutUpRow()
   return row, runs
 end
 
--- A key row is a row of the new menu with the key's name at its left and, in a pill 24 high at its right, the key it is bound to
--- in the strong font 15 in the theme's key binding color
+-- A key row is a row of the new menu with the key's name at its left and, in a pill 110 wide and 24 high at its right, the key it
+-- is bound to centered in the strong font 15 in the theme's key binding color
 local function aKeyRowHasItsNameLeftAndItsBindingInAPillRight()
   local row = layOutUpRow()
   local pillX, pillY = positionIn(row.pill, row)
@@ -32,10 +32,12 @@ local function aKeyRowHasItsNameLeftAndItsBindingInAPillRight()
   assertEqual(row.title.fontName, "strong", "The title's font")
   assertEqual(row.title.fontSize, MenuItem.TEXT_SIZES.title, "The title's font size")
   assertEqual(positionIn(row.title, row), 22, "The title's distance from the row's left")
+  assertEqual(row.pill.layoutRect.width, 110, "The pill's width")
   assertEqual(row.pill.layoutRect.height, 24, "The pill's height")
   assertEqual(pillX + row.pill.layoutRect.width, row.layoutRect.width - 18, "The pill's right edge in the row")
   assertEqual(pillY, 10, "The pill's distance from the row's top")
-  assertEqual(bindingX - pillX, 10, "The room left of the binding in its pill")
+  local roomRight = pillX + row.pill.layoutRect.width - (bindingX + row.bindingLabel.layoutRect.width)
+  assert(math.abs((bindingX - pillX) - roomRight) <= 2, "The binding should be centered in its pill")
   assertEqual(row.bindingLabel.text, "up", "The binding's text")
   assertEqual(row.bindingLabel.fontName, "strong", "The binding's font")
   assertEqual(row.bindingLabel.fontSize, 15, "The binding's font size")
@@ -92,7 +94,19 @@ local function aTouchOnAKeyRowPressesTheRow()
   end
 end
 
+-- Rows of a column bound to keys of short and long names have their pills as wide and as far in, so the pills form one column
+local function thePillsOfAColumnOfKeyRowsLineUp()
+  local up = KeyBindingMenuItem({keyName = "Up", bindingText = "up", onActivate = function() end})
+  local start = KeyBindingMenuItem({keyName = "Start", bindingText = "return", onActivate = function() end})
+  up:layOut()
+  start:layOut()
+
+  assertEqual(start.pill.layoutRect.width, up.pill.layoutRect.width, "The width of the pill of return beside the one of up")
+  assertEqual(positionIn(start.pill, start), positionIn(up.pill, up), "The distance of the pill of return from its row's left")
+end
+
 aKeyRowHasItsNameLeftAndItsBindingInAPillRight()
+thePillsOfAColumnOfKeyRowsLineUp()
 aKeyRowShowsItIsWaitingUntilItsKeyIsBound()
 aSelectOnAKeyRowRunsIt()
 aTouchOnAKeyRowPressesTheRow()
