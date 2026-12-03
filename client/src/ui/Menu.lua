@@ -22,6 +22,8 @@ local VERTICAL_CLIP = {vertical = true}
 ---@field scrollToSelected boolean true from a selection made while the layout was out of date until the next layout
 --- scrolls the selected item into view
 ---@field centerOffset number how far the items shown are drawn down to center them vertically
+---@field wrapsAround boolean whether up on the first item selects the last and down on the last the first; when false
+--- those presses go on up the focus chain, to what is above or below the menu
 local Menu = class(
   function(self, options)
     ---@class Menu
@@ -31,7 +33,7 @@ local Menu = class(
     self.selectedIndex = 1
     local widthSizing = self.layoutRules.sizing and self.layoutRules.sizing.horizontal
     local heightSizing = self.layoutRules.sizing and self.layoutRules.sizing.vertical
-    self.sizeToFit = heightSizing == nil or heightSizing.type == "fit"
+    self.wrapsAround = options.wrapsAround ~= false
     self.supportsBackButton = true
     if options.supportsBackButton ~= nil and options.supportsBackButton == false then
       self.supportsBackButton = false
@@ -40,10 +42,6 @@ local Menu = class(
     self:setLayoutRule("layoutDirection", "topToBottom")
     self:setLayoutRule("childGap", self.layoutRules.childGap or BUTTON_VERTICAL_PADDING)
     self:setLayoutRule("sizing", {horizontal = widthSizing or Layout.FIT, vertical = heightSizing or Layout.FIT})
-    if not self.sizeToFit then
-      -- keeps the items at their size when they don't all fit
-      self:setLayoutRule("clip", VERTICAL_CLIP)
-    end
 
     self.upIndicator = Label.createBody({
       text = "^",
@@ -59,8 +57,6 @@ local Menu = class(
     })
     self:addChild(self.upIndicator)
     self:addChild(self.downIndicator)
-
-    self.centerVertically = themes[config.theme].centerMenusVertically and not self.sizeToFit
 
     self.centerOffset = 0
     self.scrollToSelected = false
@@ -98,8 +94,26 @@ end
 --   {{Label/Button, ButtonGroup/Stepper/Slider}, ...}
 -- the actual self.menuItems list is formated slightly differently, consisting of a list of Labels or Buttons
 -- each of which may have a ButtonGroup, Stepper, or Slider child element which controls the action for that item
+-- Sets the layout rule; a height that isn't fit scrolls the items in it rather than growing with them, centered when the
+-- theme asks for it
+---@param key string
+---@param value any
+function Menu:setLayoutRule(key, value)
+  UIElement.setLayoutRule(self, key, value)
+  if key == "sizing" then
+    self.sizeToFit = value.vertical == nil or value.vertical.type == "fit"
+    -- keeps the items at their size when they don't all fit
+    UIElement.setLayoutRule(self, "clip", not self.sizeToFit and VERTICAL_CLIP or nil)
+    self.centerVertically = themes[config.theme].centerMenusVertically and not self.sizeToFit
+  end
+end
+
 function Menu:setMenuItems(menuItems)
   if self.menuItems then
+    -- an item the new ones keep would otherwise stay drawn selected
+    if self.menuItems[self.selectedIndex] then
+      self.menuItems[self.selectedIndex]:setSelected(false)
+    end
     for i, menuItem in ipairs(self.menuItems) do
       menuItem:detach()
     end
@@ -121,8 +135,8 @@ function Menu:addItemChild(menuItem)
   self:addChild(menuItem)
 end
 
--- Shows the items that fit wholly in the menu where it is scrolled to, shows an indicator on each side items are cut
--- off, and centers the items shown vertically when the theme asks for it
+-- Shows the items that fit wholly in the menu where it is scrolled to, updating each it newly shows, shows an indicator on
+-- each side items are cut off, and centers the items shown vertically when the theme asks for it
 function Menu:showItemsInView()
   self.upIndicator:setVisibility(false)
   self.downIndicator:setVisibility(false)
@@ -134,6 +148,7 @@ function Menu:showItemsInView()
   local menuFull = false
   for i, menuItem in ipairs(self.menuItems) do
     local rect = menuItem.layoutRect
+    local wasVisible = menuItem.isVisible
     menuItem:setVisibility(false)
     local scrolledY = rect.y + self.scrollY
     if scrolledY < 0 then
@@ -145,6 +160,10 @@ function Menu:showItemsInView()
           self.firstActiveIndex = i
         end
         menuItem:setVisibility(true)
+        if not wasVisible then
+          -- a hidden item isn't updated, so one scrolled into view is updated now, before it is drawn
+          menuItem:update(0)
+        end
       else
         self.downIndicator:setVisibility(true)
         menuFull = true
@@ -177,6 +196,21 @@ function Menu:scrollSelectedIntoView()
     end
     self:setScroll(0, -self.menuItems[currentIndex].layoutRect.y)
   end
+end
+
+-- Scrolls to the top of the item closest to the offset, as the menu shows only whole items, so a touch dragging the menu
+-- leaves no gap where an item cut off at the top was
+---@param x number
+---@param y number
+function Menu:setScroll(x, y)
+  local closestTop
+  for _, menuItem in ipairs(self.menuItems) do
+    local top = menuItem.layoutRect.y
+    if closestTop == nil or math.abs(top + y) < math.abs(closestTop + y) then
+      closestTop = top
+    end
+  end
+  UIElement.setScroll(self, x, closestTop and -closestTop or y)
 end
 
 -- Returns how far the menu scrolls: to the first item that, at the top, leaves the last item wholly in the menu
@@ -329,27 +363,47 @@ function Menu:onFocus(inputSource)
   end
 end
 
--- Moves the selection up an item, from the first to the last
+-- Moves the selection up an item, from the first to the last when the menu wraps around
+---@return boolean # false on the first item of a menu that doesn't wrap around, where the selection stays
 function Menu:selectPreviousItem()
+  if not self.wrapsAround and self.selectedIndex <= 1 then
+    return false
+  end
   self:setSelectedIndex(wrap(1, self.selectedIndex - 1, #self.menuItems))
   self:playMoveSfx()
+  return true
 end
 
--- Moves the selection down an item, from the last to the first
+-- Moves the selection down an item, from the last to the first when the menu wraps around
+---@return boolean # false on the last item of a menu that doesn't wrap around, where the selection stays
 function Menu:selectNextItem()
+  if not self.wrapsAround and self.selectedIndex >= #self.menuItems then
+    return false
+  end
   self:setSelectedIndex(wrap(1, self.selectedIndex + 1, #self.menuItems))
   self:playMoveSfx()
+  return true
 end
 
----Up and down move the selection. With a back button as its last item, a back goes to that item and then activates it
+-- Selects the item a touch landed in. The menu stays scrolled where it is, as only items wholly in view can be touched.
+---@param child UiElement
+function Menu:selectChild(child)
+  local index = tableUtils.indexOf(self.menuItems, child)
+  if index and index ~= self.selectedIndex then
+    self:setSelectedIndex(index)
+  end
+end
+
+---Up and down move the selection, but not past the ends of a menu that doesn't wrap around. With a back button as its last
+---item, a back goes to that item and then activates it
 ---@param inputSource InputSource
 ---@param dt number
 ---@return boolean
 function Menu:handlePress(inputSource, dt)
   if inputSource:isPressedOrRepeating(UIKeyPress.UP) then
-    self:selectPreviousItem()
+    return self:selectPreviousItem()
   elseif inputSource:isPressedOrRepeating(UIKeyPress.DOWN) then
-    self:selectNextItem()
+    return self:selectNextItem()
   elseif self.supportsBackButton and inputSource:isPressed(UIKeyPress.BACK) then
     if self.selectedIndex ~= #self.menuItems then
       self:setSelectedIndex(#self.menuItems)

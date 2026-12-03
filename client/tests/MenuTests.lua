@@ -2,8 +2,12 @@ local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
 local touchHandler = require("client.src.ui.touchHandler")
 local TestUtils = require("common.tests.TestUtils")
+local InputSource = require("client.src.input.InputSource")
+local UIKeyPress = require("client.src.input.UIKeyPress")
+local inputManager = require("client.src.inputManager")
 
 local positionIn = TestUtils.positionIn
+local assertEqual = TestUtils.assertEqual
 
 -- Returns a button row of the list's width and one whose title widens it past that
 local function itemsOfDifferentWidths()
@@ -117,6 +121,53 @@ local function onlyTheSelectedItemIsInTheSelectedDrawState()
   end
 end
 
+-- Offers the menu a press of the any-player source and returns whether the menu used it
+---@param menu Menu
+---@param press UIKeyPress
+---@return boolean
+local function pressIn(menu, press)
+  local everyDevice = inputManager.everyDevice
+  local isDown = everyDevice.isDown[press.keyName]
+  everyDevice.isDown[press.keyName] = 1
+  local used = menu:handlePress(InputSource.anyPlayer, 0)
+  everyDevice.isDown[press.keyName] = isDown
+  return used
+end
+
+-- A menu that doesn't wrap around leaves up on its first item and down on its last to the elements that focused it
+local function aMenuThatDoesNotWrapAroundPassesOnUpFromItsFirstItemAndDownFromItsLast()
+  local menu = ui.Menu({menuItems = itemsOfDifferentWidths(), wrapsAround = false})
+
+  assert(not pressIn(menu, UIKeyPress.UP), "the menu used up on its first item")
+  assert(menu.selectedIndex == 1, "up from the first item selected item " .. menu.selectedIndex)
+  assert(pressIn(menu, UIKeyPress.DOWN) and menu.selectedIndex == 2, "down from the first item selects the second")
+  assert(not pressIn(menu, UIKeyPress.DOWN), "the menu used down on its last item")
+  assert(menu.selectedIndex == 2, "down from the last item selected item " .. menu.selectedIndex)
+end
+
+local function aMenuWrapsAroundFromItsFirstItemToItsLast()
+  local menu = ui.Menu({menuItems = itemsOfDifferentWidths()})
+
+  assert(pressIn(menu, UIKeyPress.UP) and menu.selectedIndex == 2, "up from the first item selects the last")
+end
+
+-- A touch on an item selects it, as a select would before running it
+local function aTouchOnAnItemSelectsIt()
+  local menu = ui.Menu({menuItems = itemsOfDifferentWidths(), layoutRules = {floating = Layout.floatAt("leftTop", 0, 0)}})
+  GAME.uiRoot:addChild(menu)
+  local ok, err = pcall(function()
+    GAME.uiRoot:layOut()
+    local x, y = menu.menuItems[2]:getScreenPos()
+    touchHandler:touch(x + 1, y + 1)
+    assert(menu.selectedIndex == 2, "the touched item isn't selected, item " .. menu.selectedIndex .. " is")
+  end)
+  touchHandler:release(-1, -1)
+  menu:detach()
+  if not ok then
+    error(err, 0)
+  end
+end
+
 local function aMenuUpdatesItsItems()
   local menu = ui.Menu({menuItems = itemsOfDifferentWidths()})
   local updatedSeconds = 0
@@ -130,6 +181,70 @@ local function aMenuUpdatesItsItems()
   assert(updatedSeconds == 0.5, "the menu's second item was updated by " .. updatedSeconds .. " seconds of 0.5")
 end
 
+local function aMenuGivenAHeightAfterItIsMadeScrollsToAnItemBelow()
+  local menuItems = {}
+  for i = 1, 5 do
+    menuItems[i] = ui.MenuItem({layoutRules = {sizing = Layout.fixedSize(44, 24)}})
+  end
+  local menu = ui.Menu({menuItems = menuItems})
+  menu:setLayoutRule("sizing", {horizontal = Layout.FIT, vertical = Layout.fixed(50)})
+  menu:layOut()
+
+  menu:setSelectedIndex(5)
+  menu:layOut()
+
+  assert(menu.scrollY < 0, "the menu stayed scrolled to " .. menu.scrollY)
+  assert(menuItems[5].isVisible, "the selected last item is hidden")
+end
+
+-- A scroll that stops part way down an item, as a touch dragging the menu leaves it, lands on the closest item's top, so the
+-- first item shown starts at the menu's top rather than below a gap where the cut-off one was
+local function aScrollLandsOnTheClosestItemsTop()
+  local menuItems = {}
+  for i = 1, 5 do
+    menuItems[i] = ui.MenuItem({layoutRules = {sizing = Layout.fixedSize(44, 24)}})
+  end
+  local menu = ui.Menu({menuItems = menuItems, layoutRules = {sizing = {vertical = Layout.fixed(50)}}})
+  menu:layOut()
+  local secondTop = menuItems[2].layoutRect.y
+  local thirdTop = menuItems[3].layoutRect.y
+
+  menu:setScroll(0, -(secondTop + 5))
+  assertEqual(menu.scrollY, -secondTop, "The scroll a little past the second item's top")
+
+  menu:setScroll(0, -(thirdTop - 5))
+  assertEqual(menu.scrollY, -thirdTop, "The scroll a little before the third item's top")
+end
+
+local function aMenuUpdatesAnItemItScrollsIntoViewBeforeItIsDrawn()
+  local menuItems = {}
+  for i = 1, 5 do
+    menuItems[i] = ui.ButtonMenuItem({title = "item " .. i, translate = false, onClick = function() end})
+    menuItems[i]:setLayoutRule("sizing", Layout.fixedSize(200, 24))
+  end
+  local menu = ui.Menu({menuItems = menuItems, layoutRules = {sizing = {vertical = Layout.fixed(50)}}})
+  menu:layOut()
+  menu:update(0)
+
+  menu:setSelectedIndex(5)
+  menu:layOut()
+
+  local ok, err = pcall(menu.draw, menu)
+  assert(ok, "drawing the menu scrolled to its last item failed: " .. tostring(err))
+end
+
+local function anItemKeptByNewItemsIsSelectedOnlyIfItIsTheSelectedOne()
+  local items = itemsOfDifferentWidths()
+  local kept = ui.ButtonMenuItem({title = "kept", translate = false, onClick = function() end})
+  local menu = ui.Menu({menuItems = {items[1], items[2], kept}})
+  menu:setSelectedIndex(3)
+
+  menu:setMenuItems({items[1], kept})
+
+  assert(not kept.isSelected, "the kept item is still drawn selected after the menu selected its first item")
+  assert(items[1].isSelected, "the first item isn't selected")
+end
+
 local function aMenuGivenAGapSpacesItsItemsByIt()
   local menu = ui.Menu({menuItems = itemsOfDifferentWidths(), layoutRules = {childGap = 6}})
   menu:layOut()
@@ -138,8 +253,15 @@ local function aMenuGivenAGapSpacesItsItemsByIt()
   assert(second.y - (first.y + first.height) == 6, "the items are " .. second.y - (first.y + first.height) .. " apart")
 end
 
+aMenuThatDoesNotWrapAroundPassesOnUpFromItsFirstItemAndDownFromItsLast()
+aMenuWrapsAroundFromItsFirstItemToItsLast()
+aTouchOnAnItemSelectsIt()
 onlyTheSelectedItemIsInTheSelectedDrawState()
 aMenuGivenAGapSpacesItsItemsByIt()
+anItemKeptByNewItemsIsSelectedOnlyIfItIsTheSelectedOne()
+aMenuGivenAHeightAfterItIsMadeScrollsToAnItemBelow()
+aScrollLandsOnTheClosestItemsTop()
+aMenuUpdatesAnItemItScrollsIntoViewBeforeItIsDrawn()
 aMenuUpdatesItsItems()
 aWheelStepOverAMenuSelectsTheNextItemAndStopsAtTheEnds()
 selectingAnItemBelowScrollsToItWithoutALayout()
