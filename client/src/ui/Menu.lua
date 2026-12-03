@@ -94,14 +94,15 @@ end
 --   {{Label/Button, ButtonGroup/Stepper/Slider}, ...}
 -- the actual self.menuItems list is formated slightly differently, consisting of a list of Labels or Buttons
 -- each of which may have a ButtonGroup, Stepper, or Slider child element which controls the action for that item
--- Sets the layout rule; a height that isn't fit scrolls the items in it rather than growing with them, centered when the
--- theme asks for it
+-- Sets the layout rule; a height that isn't fit, or fits up to a most height, scrolls the items in it rather than growing with
+-- them, centered when the theme asks for it
 ---@param key string
 ---@param value any
 function Menu:setLayoutRule(key, value)
   UIElement.setLayoutRule(self, key, value)
   if key == "sizing" then
-    self.sizeToFit = value.vertical == nil or value.vertical.type == "fit"
+    -- a fit with a most height scrolls the items past it
+    self.sizeToFit = value.vertical == nil or value.vertical.type == "fit" and value.vertical.max == nil
     -- keeps the items at their size when they don't all fit
     UIElement.setLayoutRule(self, "clip", not self.sizeToFit and VERTICAL_CLIP or nil)
     self.centerVertically = themes[config.theme].centerMenusVertically and not self.sizeToFit

@@ -662,11 +662,6 @@ op_about_attack_files,Information about attack files and mod installation,About 
 op_system_info,Button for showing system information,System Info,Informations système,Informações do sistema,システム情報,Información del sistema,Systeminformationen,Informazioni di sistema,ข้อมูลระบบ
 op_performance_drain,Label for the option to configure the amount of active garbage collection in favor of sleeping,Performance/Battery Drain,Performance/Consommation de la batterie,Desempenho/Dreno de bateria,パフォーマンス/バッテリー消費,Rendimiento/Consumo de batería,Performance/Stromverbrauch,Prestazioni/Consumo batteria,ประสิทธิภาพ/การใช้แบตเตอรี่
 op_about_installing_mods,Information about installing mods,Installing Mods,Installation de mods,Instalando mods,MODのインストール,Cómo instalar mods,Mods installieren,Installazione mod,การติดตั้งม็อด
-mod_manage_name,Label for name in mod management,Name,Nom,Nome,名前,Nombre,Name,Nome,ชื่อ
-mod_manage_music,Label for music in mod management,Music,Musique,Música,音楽,Música,Musik,Musica,เพลง
-mod_manage_submods,Label for submods in mod management,Sub Mods,Sous-mods,Submods,サブMOD,Submods,Submods,Submod,ซับม็อด
-mod_manage_status,Label for the status column in mod management,Status,Statut,Status,状態,Estado,Status,Stato,สถานะ
-mod_manage_order,Label for the order column in mod management,Order,Ordre,Ordem,順番,Orden,Reihenfolge,Ordine,ลำดับ
 mod_manage_off,Status of a mod that is not loaded,Off,Désactivé,Desligado,オフ,Apagado,Aus,Disattivato,ปิด
 mod_manage_hidden,Status of a mod that is loaded but not offered for selection,Hidden,Caché,Oculto,非表示,Oculto,Versteckt,Nascosto,ซ่อน
 mod_manage_shown,Status of a mod that is offered for selection,Shown,Affiché,Visível,表示,Visible,Sichtbar,Visibile,แสดง
@@ -748,3 +743,4 @@ menu_audio_sub,Options: under Audio,Volume and music,Volume et musique,Volume e 
 menu_developer_sub,Options: under Debug,Debug tools,Outils de débogage,Ferramentas de depuração,デバッグツール,Herramientas de depuración,Debug-Werkzeuge,Strumenti di debug,เครื่องมือดีบัก
 menu_about_sub,Options: under About,Guides and system info,Guides et infos système,Guias e informações do sistema,ガイドとシステムじょうほう,Guías e información del sistema,Anleitungen und Systeminfos,Guide e info di sistema,คู่มือและข้อมูลระบบ
 menu_mods_sub,Options: under Mod Management,Characters and stages,Personnages et décors,Personagens e cenários,キャラクターとステージ,Personajes y escenarios,Figuren und Bühnen,Personaggi e scenari,ตัวละครและฉาก
+mod_manage_downloaded,Origin of a mod the player installed rather than one that comes with the game,Downloaded,Téléchargé,Baixado,ダウンロード済み,Descargado,Heruntergeladen,Scaricato,ดาวน์โหลดแล้ว

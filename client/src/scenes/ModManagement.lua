@@ -8,53 +8,33 @@ local PanelLoader = require("client.src.mods.PanelLoader")
 local ModSettings = require("client.src.mods.ModSettings")
 local ModLoader = require("client.src.mods.ModLoader")
 local ModFolderTree = require("client.src.mods.ModFolderTree")
-local system = require("client.src.system")
-local consts = require("common.engine.consts")
 local InputSource = require("client.src.input.InputSource")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local Theme = require("client.src.mods.Theme")
+local system = require("client.src.system")
 
-local UNIT_SIZE = 40
-local UNIT_MARGIN = 4
-local GRID_WIDTH = 19
-local NAME_WIDTH = 7
-local STATUS_WIDTH = 2
 local STATUSES = {"off", "hidden", "shown"}
-local STATUS_X = {off = 8, hidden = 10, shown = 12}
-local UP_X = 14
-local DOWN_X = 15
-local MUSIC_X = 16
-local SUB_MODS_X = 18
-local EXTRA_WIDTH = 2
--- deeper rows stop indenting so the name keeps room next to the arrow and icon
-local MAX_INDENT = NAME_WIDTH - 4
--- the tab is centered on the screen, like the menu it replaces, this far from the top
-local PANEL_Y = 16
--- the column headings sit below the tabs
-local HEADER_Y = 50
-local SCROLL_HEIGHT = 14 * UNIT_SIZE
--- space between a row's name and the grey text after it
-local NAME_GAP = 6
--- the back button sits centered under the list, inside the panel
-local BACK_WIDTH = 4 * UNIT_SIZE
-local BACK_HEIGHT = UNIT_SIZE - 2 * UNIT_MARGIN
--- the elements filling a grid cell
-local FILL_CELL = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}}
--- a mod's icon, fitted into its grid cell and centered in it
-local ICON_IN_CELL = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}, childAlignment = {x = "center", y = "center"}}
-
--- what a tab's back button is filled with while the focus is on it rather than on the rows
-local FOCUSED_BACK_BUTTON_COLOR = {.5, .5, 1, .7}
-local LOCKED_BACKGROUND_COLOR = {.3, .3, .3, .25}
-local LOCKED_OUTLINE_COLOR = {.5, .5, .5, .25}
--- the tint of the icon of a mod that is off
-local OFF_COLOR = {1, 1, 1, .45}
+-- the tabs, centered at the top of the screen
+local TABS_Y = 28
+local TAB_WIDTH = 150
+-- the list of rows, at the left of the screen under the tabs
+local ROWS_X = 96
+local ROWS_Y = 110
+local ROW_WIDTH = 720
+-- the most height the list takes before it scrolls, which ends it near the screen's bottom
+local MOST_ROWS_HEIGHT = 568
+-- the details of the selected row, right of the list
+local DETAILS_X = 872
+local DETAILS_WIDTH = 312
+local DETAILS_GAP = 12
+local IMAGE_SIZE = 240
+local DETAILS_NAME_FONT_SIZE = 24
+local DETAILS_ORIGIN_FONT_SIZE = 17
 
 ---@class ModManagementTab
 ---@field title string localization key of the tab's name
 ---@field loader ModTypeLoader CharacterLoader, StageLoader or PanelLoader
 ---@field getIcon fun(mod: table): love.Texture
----@field getAllMods (fun(): table<string, table>)? every installed mod by id, nil for a tab without music and sub mods
 
 ---@type ModManagementTab[]
 local TABS = {
@@ -62,13 +42,11 @@ local TABS = {
     title = "mod_manage_characters",
     loader = CharacterLoader,
     getIcon = function(character) return character.images.icon end,
-    getAllMods = function() return allCharacters end,
   },
   {
     title = "mod_manage_stages",
     loader = StageLoader,
     getIcon = function(stage) return stage.images.thumbnail end,
-    getAllMods = function() return allStages end,
   },
   {
     title = "mod_manage_panels",
@@ -77,18 +55,34 @@ local TABS = {
   },
 }
 
--- Lets the player set the status and order of every mod folder and mod, one tab per mod type
+-- Lets the player set the status and order of every mod folder and mod, one tab per mod type: a menu of rows under the tabs,
+-- each picking its status from those its folder allows, and the selected row's details beside it
 ---@class ModManagement : Scene
 ---@field TABS ModManagementTab[]
----@field tab ModManagementTab? the tab on display
+---@field tab ModManagementTab the tab on display
 ---@field collapsedKeys table<ModManagementTab, table<string, boolean>> keys of the collapsed folders per tab
----@field backButton TextButton closes the open tab, below its list
+---@field movingNode ModFolderNode? the folder or mod picked up to be moved within its folder, nil while none is
+---@field isTabsFocused boolean whether the presses go to the tabs rather than the rows
+---@field tabGroup MenuButtonGroup the tabs, one choice per tab
+---@field tabsItem TabsMenuItem the tabs as a row the selection can be on
+---@field rowsMenu Menu the rows of the tab on display and the back row
+---@field rowItems ModMenuItem[] the rows of the tab on display, in the order of rows
+---@field rows ModFolderRow[] what each row shows
+---@field lastItems ButtonMenuItem[] the rows after the mods: opening the save folder where the system can, and leaving the screen
+---@field details UiElement the selected mod's image, name and origin, hidden while a row after the mods is selected
+---@field imageBox UiElement the room the selected mod's image is fitted into
+---@field detailsImage ImageContainer? the selected mod's image, nil until a mod is first selected
+---@field detailsName Label the selected row's name
+---@field detailsOrigin Label whether the selected row came with the game or was downloaded
 local ModManagement = class(function(self, options)
   self.keepMusic = true
   self.collapsedKeys = {}
   for _, tab in ipairs(TABS) do
     self.collapsedKeys[tab] = {}
   end
+  self.isTabsFocused = false
+  self.rows = {}
+  self.rowItems = {}
   self:load()
 end,
 Scene)
@@ -97,263 +91,206 @@ ModManagement.name = "ModManagement"
 ModManagement.TABS = TABS
 
 function ModManagement:load()
-  -- the column headings, the list and the back button stacked down the panel
-  self.panel = ui.UiElement({
+  self:createTabs()
+  self.rowsMenu = ui.Menu({
+    menuItems = {},
+    wrapsAround = false,
+    supportsBackButton = false,
+    layoutRules = {floating = Layout.floatAt("leftTop", ROWS_X, ROWS_Y)},
+  })
+  -- a touch on a row brings the presses back to the rows
+  self.rowsMenu.selectChild = function(menu, child)
+    ui.Menu.selectChild(menu, child)
+    if self.isTabsFocused then
+      self:focusRows()
+    end
+  end
+  -- the wheel moves the selection like a touch, but not off a row picked up
+  self.rowsMenu.onScroll = function(menu, dx, dy)
+    if self.movingNode then
+      return
+    end
+    ui.Menu.onScroll(menu, dx, dy)
+    if self.isTabsFocused then
+      self:focusRows()
+    end
+  end
+  self.uiRoot:addChild(self.rowsMenu)
+  self.lastItems = {}
+  if system.supportsFileBrowserOpen() then
+    self.lastItems[#self.lastItems + 1] = self:createButtonRow("op_openSaveDir", function()
+      love.system.openURL("file://" .. love.filesystem.getSaveDirectory())
+    end)
+  end
+  self.lastItems[#self.lastItems + 1] = self:createButtonRow("back", function()
+    self:leave()
+  end)
+  self:createDetails()
+  self:openTab(TABS[1])
+  self:focusRows()
+end
+
+-- Returns a row after the mods that runs the action, which hides the details while it is selected
+---@param title string localization key
+---@param onClick fun()
+---@return ButtonMenuItem
+function ModManagement:createButtonRow(title, onClick)
+  local item = ui.ButtonMenuItem({title = title, onClick = onClick})
+  item.onSelectedFunction = function()
+    self.details:setVisibility(false)
+  end
+  item:setLayoutRule("sizing", {horizontal = Layout.fit(ROW_WIDTH), vertical = item.layoutRules.sizing.vertical})
+  return item
+end
+
+-- Creates the tabs centered at the top of the screen, a choice per tab
+function ModManagement:createTabs()
+  local choices = {}
+  for i, tab in ipairs(TABS) do
+    -- the group's change plays the tab's sound
+    choices[i] = ui.MenuButtonGroupChoice({text = tab.title, onClick = function() end})
+    choices[i]:setLayoutRule("sizing", Layout.fixedSize(TAB_WIDTH, Layout.TOUCH_TARGET_SIZE))
+  end
+  self.tabGroup = ui.MenuButtonGroup({
+    buttons = choices,
+    values = TABS,
+    onChange = function(group, tab)
+      group:playMoveSfx()
+      self:openTab(tab)
+    end,
+  })
+  self.tabGroup:setLayoutRule("sizing", {horizontal = Layout.FIT, vertical = Layout.FIT})
+  self.tabsItem = ui.TabsMenuItem({buttonGroup = self.tabGroup, layoutRules = {floating = Layout.floatAt("centerTop", 0, TABS_Y)}})
+  self.uiRoot:addChild(self.tabsItem)
+end
+
+-- Creates the image, name and origin of the selected row, stacked down the right of the screen
+function ModManagement:createDetails()
+  self.details = ui.UiElement({
     layoutRules = {
-      sizing = Layout.fixedSize(GRID_WIDTH * UNIT_SIZE, consts.CANVAS_HEIGHT - PANEL_Y),
-      padding = {top = HEADER_Y},
+      sizing = {horizontal = Layout.fixed(DETAILS_WIDTH)},
       layoutDirection = "topToBottom",
-      childAlignment = {x = "center"},
-      floating = Layout.floatAt("centerTop", 0, PANEL_Y),
+      childAlignment = Layout.CENTER_HORIZONTALLY,
+      childGap = DETAILS_GAP,
+      floating = Layout.floatAt("leftTop", DETAILS_X, ROWS_Y),
     }
   })
-  self.titleLabel = ui.Label.createBody({
-    text = "mod_manage_title",
-    fontSize = 16,
-    layoutRules = {floating = Layout.floatAt("centerTop", 0, PANEL_Y)}
-  })
-  self.uiRoot:addChild(self.titleLabel)
-  self.headerGrid = self:createHeaderGrid()
-  self.panel:addChild(self.headerGrid)
-  self.scrollContainer = ui.ScrollContainer({layoutRules = {sizing = Layout.fixedSize(GRID_WIDTH * UNIT_SIZE, SCROLL_HEIGHT)}})
-  self.panel:addChild(self.scrollContainer)
-  self.panel:addChild(ui.UiElement({layoutRules = {sizing = Layout.fixedSize(1, UNIT_MARGIN)}}))
-  self.backButton = ui.TextButton({
-    label = ui.Label.createBody({text = "back"}),
-    layoutRules = {sizing = Layout.fixedSize(BACK_WIDTH, BACK_HEIGHT)},
-  })
-  self.backButton.onClick = function()
-    self:pressBackButton()
-  end
-  self.backButton.back = self.backButton.onClick
-  -- up and down from the back button return to the last and the first row
-  self.backButton.handlePress = function(backButton, inputSource)
-    if inputSource:isPressedOrRepeating(UIKeyPress.UP) then
-      self:focusRows(self.cursor.target.gridHeight)
-    elseif inputSource:isPressedOrRepeating(UIKeyPress.DOWN) then
-      self:focusRows(1)
-    else
-      return false
-    end
-    return true
-  end
-  self.panel:addChild(self.backButton)
-
-  self.cursor = ui.GridCursor({
-    player = GAME.localPlayer,
-    frameImages = themes[config.theme]:getGridCursor(1),
-  })
-  self.cursor.onMove = function(cursor)
-    self.scrollContainer:scrollAreaIntoView(0, UNIT_SIZE * (cursor.selectedGridPos.y - 1), 0, UNIT_SIZE)
-  end
-  self.cursor.back = function(cursor)
-    self:pressBackButton()
-  end
-  -- down from the lowest button of a column goes to the back button below the list instead of wrapping to the first row
-  local move = self.cursor.move
-  self.cursor.move = function(cursor, direction)
-    if direction == ui.GridCursor.directions.down and not ModManagement.hasSelectableBelow(cursor) then
-      self:focusBackButton()
-    else
-      move(cursor, direction)
-    end
-  end
-
-  local menuItems = {}
-  for _, tab in ipairs(TABS) do
-    menuItems[#menuItems + 1] = ui.ButtonMenuItem({title = tab.title, onClick = function()
-      self:playValidationSfx()
-      self:openTab(tab)
-    end})
-  end
-  if system.supportsFileBrowserOpen() then
-    menuItems[#menuItems + 1] = ui.ButtonMenuItem({title = "op_openSaveDir", onClick = function()
-      love.system.openURL("file://" .. love.filesystem.getSaveDirectory())
-    end})
-  end
-  menuItems[#menuItems + 1] = ui.ButtonMenuItem({title = "back", onClick = function()
-    self:playCancelSfx()
-    GAME.navigationStack:pop()
-  end})
-
-  self.menu = ui.Menu({
-    menuItems = menuItems,
-    layoutRules = {
-      sizing = {vertical = Layout.fixed(300)},
-      floating = Layout.floatAt("centerCenter"),
-    },
-  })
-
-  self.uiRoot:addChild(self.menu)
-  self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
+  self.imageBox = ui.UiElement({layoutRules = {sizing = Layout.fixedSize(IMAGE_SIZE, IMAGE_SIZE)}})
+  self.details:addChild(self.imageBox)
+  self.detailsName = ui.Label({text = "", translate = false, fontName = Theme.FONT_NAMES.HEADING, fontSize = DETAILS_NAME_FONT_SIZE,
+                               textColorName = Theme.TEXT_COLOR_NAMES.NORMAL, wrapWidth = DETAILS_WIDTH, textAlign = "center"})
+  self.details:addChild(self.detailsName)
+  self.detailsOrigin = ui.Label({text = "", translate = false, fontName = Theme.FONT_NAMES.BODY, fontSize = DETAILS_ORIGIN_FONT_SIZE,
+                                 textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE})
+  self.details:addChild(self.detailsOrigin)
+  self.uiRoot:addChild(self.details)
 end
 
----@return table grid with the column names
-function ModManagement:createHeaderGrid()
-  local headerGrid = ui.Grid({unitSize = UNIT_SIZE, unitMargin = UNIT_MARGIN, gridWidth = GRID_WIDTH, gridHeight = 1})
-  local function addHeader(x, width, text, point)
-    local label = ui.Label.createBody({text = text, layoutRules = {floating = Layout.floatAt(point or "centerCenter")}})
-    headerGrid:createElementAt(x, 1, width, 1, text, label)
-  end
-  addHeader(1, NAME_WIDTH, "mod_manage_name", "leftCenter")
-  addHeader(STATUS_X.off, STATUS_WIDTH * #STATUSES, "mod_manage_status")
-  addHeader(UP_X, DOWN_X - UP_X + 1, "mod_manage_order")
-  self.musicHeader = ui.Label.createBody({text = "mod_manage_music", layoutRules = {floating = Layout.floatAt("centerCenter")}})
-  self.subModsHeader = ui.Label.createBody({text = "mod_manage_submods", layoutRules = {floating = Layout.floatAt("centerCenter")}})
-  headerGrid:createElementAt(MUSIC_X, 1, EXTRA_WIDTH, 1, "music", self.musicHeader)
-  headerGrid:createElementAt(SUB_MODS_X, 1, EXTRA_WIDTH, 1, "subMods", self.subModsHeader)
-  return headerGrid
-end
-
--- Shows the tab in place of the menu and hands the inputs to the cursor on its rows
+-- Shows the tab's rows with the selection on the first, dropping a row that was picked up
 ---@param tab ModManagementTab
 function ModManagement:openTab(tab)
   self.tab = tab
-  self.menu:setVisibility(false)
-  self.titleLabel:setText(tab.title)
-  local hasExtras = tab.getAllMods ~= nil
-  self.musicHeader:setVisibility(hasExtras)
-  self.subModsHeader:setVisibility(hasExtras)
-  self.scrollContainer:setScroll(0, 0)
-  self:rebuildRows(nil, STATUS_X.shown)
-  self.uiRoot:addChild(self.panel)
-  self.uiRoot:focusChild(self.cursor, InputSource.anyPlayer)
+  self.movingNode = nil
+  self:rebuildRows()
 end
 
--- Hides the tab and gives the screen and the inputs back to the menu
-function ModManagement:closeTab()
-  self.cursor:setVisibility(true)
-  self.backButton.backgroundColor = nil
-  self.cursor:setTarget()
-  self.panel:detach()
-  self.tab = nil
-  self.titleLabel:setText("mod_manage_title")
-  self.menu:setVisibility(true)
-  self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
+-- Moves the presses from the rows to the tabs, and the selection with them
+function ModManagement:focusTabs()
+  self.isTabsFocused = true
+  self.rowsMenu.menuItems[self.rowsMenu.selectedIndex]:setSelected(false)
+  self.tabsItem:setSelected(true)
+  self.uiRoot:focusChild(self.tabsItem, InputSource.anyPlayer)
+  self.tabsItem:playMoveSfx()
 end
 
--- Plays the cancel sound, closes the tab and returns to the menu
-function ModManagement:pressBackButton()
+-- Moves the presses from the tabs to the rows, and the selection with them
+function ModManagement:focusRows()
+  self.isTabsFocused = false
+  self.tabsItem:setSelected(false)
+  self.rowsMenu.menuItems[self.rowsMenu.selectedIndex]:setSelected(true)
+  self.uiRoot:focusChild(self.rowsMenu, InputSource.anyPlayer)
+end
+
+-- Leaves the screen
+function ModManagement:leave()
   self:playCancelSfx()
-  self:closeTab()
+  GAME.navigationStack:pop()
 end
 
--- Moves the focus from the rows to the back button below them
-function ModManagement:focusBackButton()
-  self.uiRoot:focusChild(self.backButton, InputSource.anyPlayer)
-  self.cursor:setVisibility(false)
-  self.backButton.backgroundColor = FOCUSED_BACK_BUTTON_COLOR
+-- Up from the first row reaches the tabs and down from the tabs the rows; a back drops a row that is picked up, or else
+-- leaves the screen
+---@param inputSource InputSource
+---@param dt number
+---@return boolean
+function ModManagement:handlePress(inputSource, dt)
+  if inputSource:isPressed(UIKeyPress.BACK) then
+    if self.movingNode then
+      self:dropRow()
+    else
+      self:leave()
+    end
+  elseif not self.isTabsFocused and inputSource:isPressedOrRepeating(UIKeyPress.UP) then
+    self:focusTabs()
+  elseif self.isTabsFocused and inputSource:isPressedOrRepeating(UIKeyPress.DOWN) then
+    self:focusRows()
+    self.rowsMenu:playMoveSfx()
+  else
+    return false
+  end
+  return true
 end
 
--- Gives the focus back to the rows, putting the cursor on the row at y
----@param y integer
-function ModManagement:focusRows(y)
-  self.uiRoot:focusChild(self.cursor, InputSource.anyPlayer)
-  self.cursor:setVisibility(true)
-  self.backButton.backgroundColor = nil
-  local grid = self.cursor.target
-  self.cursor:updatePosition(ModManagement.findNearestSelectableColumn(grid, y, self.cursor.selectedGridPos.x), y)
-end
-
--- Rebuilds the rows of the tab on display, putting the cursor on the row of the node or the first row
+-- Rebuilds the rows of the tab on display, putting the selection on the row of the node or the first row
 ---@param focusNode ModFolderNode?
----@param cursorX integer column the cursor should stay in, or the nearest one it can select on that row
----@param focusLinkedFrom ModFolderNode? the bundle the focused row is listed under when it is a sub mod from another folder
-function ModManagement:rebuildRows(focusNode, cursorX, focusLinkedFrom)
+---@param focusLinkedFrom ModFolderNode? the bundle the selected row is listed under when it is a sub mod from another folder
+function ModManagement:rebuildRows(focusNode, focusLinkedFrom)
   local tree = self.tab.loader.tree
-  local rows = tree:getDisplayRows(self.collapsedKeys[self.tab])
-  local grid = ui.Grid({unitSize = UNIT_SIZE, unitMargin = UNIT_MARGIN, gridWidth = GRID_WIDTH, gridHeight = #rows})
-  local cursorY = 1
-  for y, row in ipairs(rows) do
-    self:addRow(grid, tree, row, y)
+  self.rows = tree:getDisplayRows(self.collapsedKeys[self.tab])
+  self.rowItems = {}
+  local menuItems = {}
+  local selectedIndex = 1
+  for i, row in ipairs(self.rows) do
+    self.rowItems[i] = self:createRow(tree, row)
+    menuItems[i] = self.rowItems[i]
     if row.node == focusNode and row.linkedFrom == focusLinkedFrom then
-      cursorY = y
+      selectedIndex = i
     end
   end
+  for _, item in ipairs(self.lastItems) do
+    menuItems[#menuItems + 1] = item
+    item:setEnabled(self.movingNode == nil)
+  end
 
-  self.scrollContainer:setContent(grid)
-
-  self.cursor:setTarget(grid, {x = ModManagement.findNearestSelectableColumn(grid, cursorY, cursorX), y = cursorY})
-  self.cursor:onMove()
+  -- the menu is as high as its rows, up to its most height, so a short list starts at the top
+  self.rowsMenu:setLayoutRule("sizing", {horizontal = Layout.FIT, vertical = Layout.fit(0, MOST_ROWS_HEIGHT)})
+  self.rowsMenu:setMenuItems(menuItems)
+  self.rowsMenu:setSelectedIndex(selectedIndex)
+  if self.isTabsFocused then
+    menuItems[selectedIndex]:setSelected(false)
+  end
 end
 
--- Returns whether a row below the cursor holds something the cursor can press in its column
----@param cursor table
+-- Returns whether the node is inside the folder, at any depth
+---@param node ModFolderNode
+---@param folder ModFolderNode
 ---@return boolean
-function ModManagement.hasSelectableBelow(cursor)
-  local grid = cursor.target
-  local x = cursor.selectedGridPos.x
-  for y = cursor.selectedGridPos.y + 1, grid.gridHeight do
-    if grid:getElementAt(y, x):isSelectable() then
+local function isInside(node, folder)
+  local parent = node.parent
+  while parent do
+    if parent == folder then
       return true
     end
+    parent = parent.parent
   end
   return false
 end
 
--- Returns the column on the row closest to x that holds something the cursor can press, preferring the right
----@param grid table
----@param y integer
----@param x integer
----@return integer
-function ModManagement.findNearestSelectableColumn(grid, y, x)
-  for distance = 0, grid.gridWidth do
-    for _, column in ipairs({x + distance, x - distance}) do
-      if column >= 1 and column <= grid.gridWidth and grid:getElementAt(y, column):isSelectable() then
-        return column
-      end
-    end
-  end
-  return x
-end
-
--- Adds the row at y: indented expand arrow, icon and name, status and order buttons, and the music and sub mod columns
----@param grid table
----@param tree ModFolderTree
----@param row ModFolderRow
----@param y integer
-function ModManagement:addRow(grid, tree, row, y)
-  local node = row.node
-  local status = tree:getEffectiveStatus(node)
-  local x = 1 + math.min(row.depth, MAX_INDENT)
-  if row.modCount > 0 then
-    grid:createElementAt(x, y, 1, 1, "expand", self:createExpandButton(node))
-    x = x + 1
-  end
-  if node.mod then
-    local icon = ui.ImageContainer({
-      image = self.tab.getIcon(node.mod),
-      drawBorders = true,
-      layoutRules = ICON_IN_CELL,
-      color = status == "off" and OFF_COLOR or nil,
-    })
-    grid:createElementAt(x, y, 1, 1, "icon", icon)
-    x = x + 1
-  end
-  grid:createElementAt(x, y, NAME_WIDTH + 1 - x, 1, "name", self:createNameLabel(row, status))
-
-  self:addStatusButtons(grid, tree, row, status, y)
-  if not row.linkedFrom then
-    self:addOrderButtons(grid, row, y)
-  end
-  if node.mod and self.tab.getAllMods then
-    self:addMusicAndSubModColumns(grid, node.mod, status, y)
-  end
-end
-
--- Returns the arrow that collapses or expands the folder's rows
+-- Returns whether the node came with the game rather than being downloaded
 ---@param node ModFolderNode
----@return ArrowButton
-function ModManagement:createExpandButton(node)
-  local collapsedKeys = self.collapsedKeys[self.tab]
-  local button = ui.ArrowButton({direction = collapsedKeys[node.key] and "right" or "down", layoutRules = FILL_CELL})
-  local function toggle()
-    self:playValidationSfx()
-    collapsedKeys[node.key] = not collapsedKeys[node.key] or nil
-    self:rebuildRows(node, self.cursor.selectedGridPos.x)
-  end
-  button.onClick = toggle
-  return button
+---@return boolean
+local function isBuiltin(node)
+  local builtin = ModFolderTree.BUILTIN
+  return node.key:sub(1, #builtin) == builtin
 end
 
 -- Returns how a row's folder is named next to a sub mod listed under a bundle in another folder
@@ -361,7 +298,7 @@ end
 ---@return string
 local function getLinkedFolderText(folder)
   local builtin = ModFolderTree.BUILTIN
-  if folder.key:sub(1, #builtin) == builtin then
+  if isBuiltin(folder) then
     return loc("mod_manage_builtin") .. folder.key:sub(#builtin + 1)
   end
   return folder.key
@@ -377,161 +314,236 @@ function ModManagement.getModCountLocalizationKey(count)
   return "mod_manage_mod_count"
 end
 
--- Returns a label of a row's text, dimmed while the row's mod is off
----@param status ModStatus effective status of the row's node
----@param options LabelTextOptions
----@return Label
-local function createLabelForStatus(status, options)
-  if status == "off" then
-    return ui.Label.createDimmed(options)
-  end
-  return ui.Label.createBody(options)
-end
-
--- Returns the row's name followed by its mod count or, for a linked sub mod, its folder, greyed out while it is off
----@param row ModFolderRow
----@param status ModStatus effective status of the node
----@return UiElement
-function ModManagement:createNameLabel(row, status)
-  local node = row.node
-  -- the name and the gray text after it in a row down the middle of the cell
-  local name = ui.UiElement({
-    layoutRules = {
-      sizing = {horizontal = Layout.GROW, vertical = Layout.GROW},
-      childAlignment = {y = "center"},
-      childGap = NAME_GAP,
-    }
-  })
-  local nameLabel
+-- Returns the row's name and whether it is a localization key
+---@param node ModFolderNode
+---@return string name
+---@return boolean translate
+local function getName(node)
   if node.mod then
-    local modName = node.mod.display_name or node.mod.name or node.mod.id
-    nameLabel = createLabelForStatus(status, {text = modName, translate = false})
+    return node.mod.display_name or node.mod.name or node.mod.id, false
   elseif node.key == ModFolderTree.BUILTIN then
-    nameLabel = createLabelForStatus(status, {text = "mod_manage_builtin"})
-  else
-    nameLabel = createLabelForStatus(status, {text = node.name, translate = false})
+    return "mod_manage_builtin", true
   end
-  name:addChild(nameLabel)
-
-  if row.linkedFrom then
-    name:addChild(ui.Label.createDimmed({
-      text = getLinkedFolderText(node.parent),
-      translate = false,
-    }))
-  elseif row.modCount > 0 then
-    name:addChild(ui.Label.createDimmed({
-      text = ModManagement.getModCountLocalizationKey(row.modCount),
-      replacements = {tostring(row.modCount)},
-    }))
-  end
-  return name
+  return node.name, false
 end
 
--- Creates a button the cursor and touch can press that fills its grid cell
----@param text string localization key
----@param onPress function
----@return TextButton
-local function createTextButton(text, onPress)
-  local button = ui.TextButton({label = ui.Label.createBody({text = text}), layoutRules = FILL_CELL})
-  button.onClick = onPress
-  return button
+-- Returns the statuses the node can be given, those up to its folder's
+---@param tree ModFolderTree
+---@param node ModFolderNode
+---@return ModStatus[]
+function ModManagement.getAllowedStatuses(tree, node)
+  local limit = ModSettings.STATUS_RANK[tree:getHighestAllowedStatus(node)]
+  local allowed = {}
+  for _, status in ipairs(STATUSES) do
+    if ModSettings.STATUS_RANK[status] <= limit then
+      allowed[#allowed + 1] = status
+    end
+  end
+  return allowed
 end
 
--- Adds the Off, Hidden and Shown buttons, marking the row's status and locking the ones above its folder's
----@param grid table
+-- Returns the group of the statuses the row's node can be given, its own picked
 ---@param tree ModFolderTree
 ---@param row ModFolderRow
----@param status ModStatus effective status of the node
----@param y integer
-function ModManagement:addStatusButtons(grid, tree, row, status, y)
-  local node = row.node
-  local limit = tree:getHighestAllowedStatus(node)
-  for _, buttonStatus in ipairs(STATUSES) do
-    local isLocked = ModSettings.STATUS_RANK[buttonStatus] > ModSettings.STATUS_RANK[limit]
-    local button = createTextButton("mod_manage_" .. buttonStatus, function()
-      self:onStatusButtonPressed(row, buttonStatus, isLocked)
-    end)
-    if isLocked then
-      button.backgroundColor = LOCKED_BACKGROUND_COLOR
-      button.outlineColor = LOCKED_OUTLINE_COLOR
-      button.label:setTextColorName(Theme.TEXT_COLOR_NAMES.DIMMED)
-    elseif buttonStatus == status then
-      button:setPicked(true)
+---@param status ModStatus the node's effective status
+---@return MenuButtonGroup
+function ModManagement:createStatusGroup(tree, row, status)
+  local allowed = ModManagement.getAllowedStatuses(tree, row.node)
+  local choices = {}
+  local selectedIndex = 1
+  for i, allowedStatus in ipairs(allowed) do
+    -- setting the status plays its sound, which tells whether it was set
+    choices[i] = ui.MenuButtonGroupChoice({text = "mod_manage_" .. allowedStatus, onClick = function() end})
+    if allowedStatus == status then
+      selectedIndex = i
     end
-    grid:createElementAt(STATUS_X[buttonStatus], y, STATUS_WIDTH, 1, buttonStatus, button)
   end
+  return ui.MenuButtonGroup({
+    buttons = choices,
+    values = allowed,
+    selectedIndex = selectedIndex,
+    onChange = function(group, value)
+      self:setStatus(row, value)
+    end,
+  })
 end
 
--- Adds the up and down arrows that move the node within its folder
----@param grid table
+-- Returns the row of a folder or mod
+---@param tree ModFolderTree
 ---@param row ModFolderRow
----@param y integer
-function ModManagement:addOrderButtons(grid, row, y)
+---@return ModMenuItem
+function ModManagement:createRow(tree, row)
   local node = row.node
-  local function addMoveButton(x, direction, offset)
-    local button = ui.ArrowButton({direction = direction, layoutRules = FILL_CELL})
-    local function move()
-      self:onMoveButtonPressed(node, offset)
+  local status = tree:getEffectiveStatus(node)
+  local name, translateName = getName(node)
+  local isMoving = self.movingNode ~= nil
+  local isOutsideMovingFolder = isMoving and (row.linkedFrom ~= nil or not isInside(node, self.movingNode.parent))
+  -- a sub mod listed under a bundle in another folder is listed again in its own, the row that moves
+  local isMovingRow = node == self.movingNode and row.linkedFrom == nil
+  local options = {
+    title = name,
+    translate = translateName,
+    depth = row.depth,
+    icon = node.mod and self.tab.getIcon(node.mod) or nil,
+    isExpandable = row.modCount > 0,
+    isExpanded = not self.collapsedKeys[self.tab][node.key],
+    isMovable = row.linkedFrom == nil,
+    isMoving = isMovingRow,
+    isDimmed = status == "off",
+    isSetBack = isOutsideMovingFolder,
+    onMoveToggled = function()
+      self:toggleMoving(row)
+    end,
+    onMoveStep = function(offset)
+      self:moveRow(row, offset)
+    end,
+  }
+  if row.linkedFrom then
+    -- a sub mod at the top of the save folder is in no folder to name
+    if node.parent ~= tree.root then
+      options.note = getLinkedFolderText(node.parent)
+      options.translateNote = false
     end
-    button.onClick = move
-    grid:createElementAt(x, y, 1, 1, direction, button)
+  elseif row.modCount > 0 then
+    options.note = ModManagement.getModCountLocalizationKey(row.modCount)
+    options.noteReplacements = {tostring(row.modCount)}
   end
-  if row.position > 1 then
-    addMoveButton(UP_X, "up", -1)
+  if isMoving then
+    options.statusText = "mod_manage_" .. status
+  else
+    options.statusGroup = self:createStatusGroup(tree, row, status)
   end
-  if row.position < row.siblingCount then
-    addMoveButton(DOWN_X, "down", 1)
+  if options.isExpandable then
+    options.onToggleExpanded = function()
+      self:toggleExpanded(row)
+    end
   end
+  local item = ui.ModMenuItem(options)
+  item:setLayoutRule("sizing", {horizontal = Layout.fit(ROW_WIDTH), vertical = item.layoutRules.sizing.vertical})
+  item.onDragEnded = function(offsetY)
+    self:dropDraggedRow(item, row, offsetY)
+  end
+  item.onSelectedFunction = function()
+    self:showDetails(row)
+  end
+  -- while a row is picked up, only it takes presses and touches
+  item:setEnabled(not isMoving or isMovingRow)
+  return item
 end
 
--- Adds the mod's music and sub mod count columns
----@param grid table
----@param mod table
----@param status ModStatus effective status of the mod
----@param y integer
-function ModManagement:addMusicAndSubModColumns(grid, mod, status, y)
-  local allMods = self.tab.getAllMods()
-  local subModCount = 0
-  for _, subId in ipairs(mod.subIds) do
-    if allMods[subId] then
-      subModCount = subModCount + 1
+-- Shows the row's image, name and origin beside the list
+---@param row ModFolderRow
+function ModManagement:showDetails(row)
+  local node = row.node
+  self.details:setVisibility(true)
+  if node.mod then
+    local image = self.tab.getIcon(node.mod)
+    if self.detailsImage then
+      self.detailsImage:setImage(image)
+    else
+      self.detailsImage = ui.ImageContainer({
+        image = image,
+        layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}, childAlignment = Layout.CENTER},
+      })
+      self.imageBox:addChild(self.detailsImage)
     end
   end
-  local hasMusic = tostring(mod.hasMusic):upper()
-  local music = createLabelForStatus(status, {
-    text = hasMusic, translate = false, layoutRules = {floating = Layout.floatAt("centerCenter")}
-  })
-  local subMods = createLabelForStatus(status, {
-    text = tostring(subModCount), translate = false, layoutRules = {floating = Layout.floatAt("centerCenter")}
-  })
-  grid:createElementAt(MUSIC_X, y, EXTRA_WIDTH, 1, "music", music)
-  grid:createElementAt(SUB_MODS_X, y, EXTRA_WIDTH, 1, "subMods", subMods)
+  if self.detailsImage then
+    self.detailsImage:setVisibility(node.mod ~= nil)
+  end
+  local name, translate = getName(node)
+  self.detailsName:setText(name, nil, translate)
+  self.detailsOrigin:setText(isBuiltin(node) and "mod_manage_builtin" or "mod_manage_downloaded", nil, true)
 end
 
--- Sets the row's node's status unless the button is locked or the change would leave nothing to select
+-- Shows or hides the rows inside the row's folder
+---@param row ModFolderRow
+function ModManagement:toggleExpanded(row)
+  self:playValidationSfx()
+  local collapsedKeys = self.collapsedKeys[self.tab]
+  collapsedKeys[row.node.key] = not collapsedKeys[row.node.key] or nil
+  self:rebuildRows(row.node, row.linkedFrom)
+end
+
+-- Sets the row's node's status unless the change would leave nothing to select, which puts its pick back
 ---@param row ModFolderRow
 ---@param status ModStatus
----@param isLocked boolean
-function ModManagement:onStatusButtonPressed(row, status, isLocked)
-  if isLocked or not ModLoader.setModStatusAndRefresh(self.tab.loader, row.node, status) then
+function ModManagement:setStatus(row, status)
+  if ModLoader.setModStatusAndRefresh(self.tab.loader, row.node, status) then
+    self:playValidationSfx()
+    GAME.localPlayer:refreshDisabledSelections()
+  else
     self:playCancelSfx()
-    return
   end
-  self:playValidationSfx()
-  GAME.localPlayer:refreshDisabledSelections()
-  self:rebuildRows(row.node, self.cursor.selectedGridPos.x, row.linkedFrom)
+  self:rebuildRows(row.node, row.linkedFrom)
 end
 
--- Moves the node within its folder unless it is already first or last, keeping the cursor on it
----@param node ModFolderNode
+-- Picks the row up to move it within its folder, or drops it; a sub mod listed under a bundle in another folder can't move
+---@param row ModFolderRow
+function ModManagement:toggleMoving(row)
+  if self.movingNode then
+    self:dropRow()
+  elseif row.linkedFrom then
+    self:playCancelSfx()
+  else
+    self:playValidationSfx()
+    self.movingNode = row.node
+    self:rebuildRows(row.node)
+  end
+end
+
+-- Drops the row picked up where it is
+function ModManagement:dropRow()
+  local node = self.movingNode
+  self.movingNode = nil
+  self:playValidationSfx()
+  self:rebuildRows(node)
+end
+
+-- Moves the row picked up within its folder, unless it is already first or last
+---@param row ModFolderRow
 ---@param offset integer -1 to move up, 1 to move down
-function ModManagement:onMoveButtonPressed(node, offset)
-  if not ModLoader.moveModInDisplayOrder(self.tab.loader, node, offset) then
+function ModManagement:moveRow(row, offset)
+  if not ModLoader.moveModInDisplayOrder(self.tab.loader, row.node, offset) then
     self:playCancelSfx()
     return
   end
   self:playMoveSfx()
-  self:rebuildRows(node, self.cursor.selectedGridPos.x)
+  self:rebuildRows(row.node)
+end
+
+-- Returns how many places within its folder a row dragged this far moves: past each row of its folder whose middle it passed
+---@param item ModMenuItem
+---@param row ModFolderRow
+---@param offsetY number how far the row was dragged down, up when negative
+---@return integer
+function ModManagement:getDraggedPlaces(item, row, offsetY)
+  local middleY = item.layoutRect.y + item.layoutRect.height / 2 + offsetY
+  local places = 0
+  for i, other in ipairs(self.rows) do
+    if other.linkedFrom == nil and other.node.parent == row.node.parent and other.node ~= row.node then
+      local rect = self.rowItems[i].layoutRect
+      local otherMiddleY = rect.y + rect.height / 2
+      if other.position > row.position and otherMiddleY < middleY then
+        places = places + 1
+      elseif other.position < row.position and otherMiddleY > middleY then
+        places = places - 1
+      end
+    end
+  end
+  return places
+end
+
+-- Moves the row a touch dragged by its grip past the rows of its folder whose middles it passed
+---@param item ModMenuItem
+---@param row ModFolderRow
+---@param offsetY number how far the row was dragged down, up when negative
+function ModManagement:dropDraggedRow(item, row, offsetY)
+  local places = self:getDraggedPlaces(item, row, offsetY)
+  if places ~= 0 and ModLoader.moveModInDisplayOrder(self.tab.loader, row.node, places) then
+    self:playMoveSfx()
+    self:rebuildRows(row.node)
+  end
 end
 
 function ModManagement:draw()
