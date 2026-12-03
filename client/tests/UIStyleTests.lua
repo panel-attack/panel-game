@@ -11,6 +11,7 @@ local SwitchMenuItem = require("client.src.ui.SwitchMenuItem")
 local KeyBindingMenuItem = require("client.src.ui.KeyBindingMenuItem")
 local Button = require("client.src.ui.Button")
 local ButtonGroup = require("client.src.ui.ButtonGroup")
+local ImageButton = require("client.src.ui.ImageButton")
 local Layout = require("client.src.ui.Layout")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local Theme = require("client.src.mods.Theme")
@@ -738,6 +739,17 @@ local function testThemesOwnButtonFileReplacesTheDefaultThemes()
   assertPixel(elementPixels(button), 20, 6, {0, 0, 1}, "The theme's own picked fill")
 end
 
+-- An image button is drawn from its own file, not the button file, so a theme can draw an image's button apart from a text's
+local function testImageButtonIsDrawnFromItsOwnFile()
+  local button = ImageButton({
+    image = love.graphics.newImage(love.image.newImageData(4, 4)),
+    layoutRules = {sizing = Layout.fixedSize(40, 12)},
+  })
+  button:layOut()
+
+  assertPixel(elementPixels(button), 1, 1, {1, 0, 1}, "The theme's own image button fill beside the image")
+end
+
 -- A button whose code gives it a color is drawn in code with it, whatever the theme's file draws
 local function testButtonColoredByItsCodeIsDrawnInThatColor()
   local filled = emptyButton({backgroundColor = {.5, .5, 1, .7}})
@@ -748,6 +760,24 @@ local function testButtonColoredByItsCodeIsDrawnInThatColor()
   assertSamePixels(elementPixels(filled), codeDrawnButtonPixels({.5, .5, 1, 1}, BUTTON_GRAY_OUTLINE), "A pressed button with a fill color")
   local outlined = emptyButton({outlineColor = {1, 1, 1, 1}})
   assertSamePixels(elementPixels(outlined), codeDrawnButtonPixels({.3, .3, .3, .7}, {1, 1, 1, 1}), "A button with an outline color")
+end
+
+-- An image button fits its image inside its padding, so what its file draws behind the image shows around it
+local function testImageButtonsFillShowsAroundTheImageInsideItsPadding()
+  local white = love.image.newImageData(4, 4)
+  white:mapPixel(function()
+    return 1, 1, 1, 1
+  end)
+  local button = ImageButton({
+    image = love.graphics.newImage(white),
+    layoutRules = {sizing = Layout.fixedSize(20, 20), padding = Layout.padding(4)},
+  })
+  button:layOut()
+
+  local pixels = elementPixels(button)
+  assertPixel(pixels, 10, 10, {1, 1, 1}, "The image in the middle of the button")
+  assertPixel(pixels, 1, 1, {1, 0, 1}, "The fill in the top left padding")
+  assertPixel(pixels, 18, 18, {1, 0, 1}, "The fill in the bottom right padding")
 end
 
 -- Errors unless the middle of the button has the color in the pixels its group drew
@@ -827,7 +857,9 @@ local function runAllTests()
     withTestThemes(testThemesOwnButtonMenuItemFileReplacesTheDefaultThemes)
     withTestThemes(testButtonMenuItemFilledByItsCodeShowsTheFillOverItsFile)
     withTestThemes(testThemesOwnButtonFileReplacesTheDefaultThemes)
+    withTestThemes(testImageButtonIsDrawnFromItsOwnFile)
     withTestThemes(testButtonColoredByItsCodeIsDrawnInThatColor)
+    withTestThemes(testImageButtonsFillShowsAroundTheImageInsideItsPadding)
     withTestThemes(testButtonGroupDrawsOnlyItsPickedButtonAsPicked)
   end
 end

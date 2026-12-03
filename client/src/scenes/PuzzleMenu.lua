@@ -377,8 +377,6 @@ function PuzzleMenu:createEditPuzzleButton(puzzleSet, index)
       sizing = Layout.fixedSize(40, 40),
       floating = Layout.floatAt("centerCenter", 256, -236)
     },
-    backgroundColor = {0, 0, 0, 0},
-    outlineColor = {0, 0, 0, 0},
     onClick = function()
       self:openPuzzleEditor(puzzleSet, index)
       self:playValidationSfx()

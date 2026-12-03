@@ -18,6 +18,22 @@ local function placePaletteButton(button, x, y)
   button:setLayoutRule("floating", Layout.floatAt("leftTop", x, y))
 end
 
+-- room between a palette button's edge and its image, where the picked tool's fill shows
+local PALETTE_IMAGE_PADDING = 4
+
+-- Returns a palette button that shows the image inside its padding and runs the action when pressed
+---@param image love.Texture
+---@param size number the button's width and height
+---@param onClick fun()
+---@return ImageButton
+local function createPaletteImageButton(image, size, onClick)
+  return ui.ImageButton({
+    image = image,
+    layoutRules = {sizing = Layout.fixedSize(size, size), padding = Layout.padding(PALETTE_IMAGE_PADDING)},
+    onClick = onClick,
+  })
+end
+
 ---@class PuzzleEditorScene : GameBase
 ---@field puzzleSet PuzzleSet
 ---@field puzzleIndex integer
@@ -299,70 +315,54 @@ function PuzzleEditorScene:createPanelButtonSmall(color, size)
     local stack = self.match.stacks[1]
     local panelsData = panels[stack.panels_dir]
 
-    return ui.ImageButton({
-      image = panelsData.greyPanel,
-      layoutRules = {sizing = Layout.fixedSize(size, size)},
-      onClick = function()
-        self.selectedPanelType = color
-        self.cursorMode = false
-        self.garbageMode = false
-        self.shockGarbageMode = false
-        self:updatePaletteSelection()
-        self:playValidationSfx()
-      end
-    })
+    return createPaletteImageButton(panelsData.greyPanel, size, function()
+      self.selectedPanelType = color
+      self.cursorMode = false
+      self.garbageMode = false
+      self.shockGarbageMode = false
+      self:updatePaletteSelection()
+      self:playValidationSfx()
+    end)
   else
     -- Regular colored panels (1-8) - use the actual panel image
     local stack = self.match.stacks[1]
     local panelsData = panels[stack.panels_dir]
     local panelImage = panelsData.displayIcons[color]
 
-    return ui.ImageButton({
-      image = panelImage,
-      layoutRules = {sizing = Layout.fixedSize(size, size)},
-      onClick = function()
-        self.selectedPanelType = color
-        self.cursorMode = false
-        self.garbageMode = false
-        self.shockGarbageMode = false
-        self:updatePaletteSelection()
-        self:playValidationSfx()
-      end
-    })
+    return createPaletteImageButton(panelImage, size, function()
+      self.selectedPanelType = color
+      self.cursorMode = false
+      self.garbageMode = false
+      self.shockGarbageMode = false
+      self:updatePaletteSelection()
+      self:playValidationSfx()
+    end)
   end
 end
 
 function PuzzleEditorScene:createCursorButton(size)
   local cursorImage = GAME.theme.images.cursor[1].image
 
-  return ui.ImageButton({
-    image = cursorImage,
-    layoutRules = {sizing = Layout.fixedSize(size, size)},
-    onClick = function()
-      self.cursorMode = true
-      self.garbageMode = false
-      self.shockGarbageMode = false
-      self:updatePaletteSelection()
-      self:playValidationSfx()
-    end
-  })
+  return createPaletteImageButton(cursorImage, size, function()
+    self.cursorMode = true
+    self.garbageMode = false
+    self.shockGarbageMode = false
+    self:updatePaletteSelection()
+    self:playValidationSfx()
+  end)
 end
 
 function PuzzleEditorScene:createGarbageButton(size)
   local stack = self.match.stacks[1]
   local garbageImage = stack.character.images.pop
 
-  return ui.ImageButton({
-    image = garbageImage,
-    layoutRules = {sizing = Layout.fixedSize(size, size)},
-    onClick = function()
-      self.garbageMode = true
-      self.shockGarbageMode = false
-      self.cursorMode = false
-      self:updatePaletteSelection()
-      self:playValidationSfx()
-    end
-  })
+  return createPaletteImageButton(garbageImage, size, function()
+    self.garbageMode = true
+    self.shockGarbageMode = false
+    self.cursorMode = false
+    self:updatePaletteSelection()
+    self:playValidationSfx()
+  end)
 end
 
 function PuzzleEditorScene:createShockGarbageButton(size)
@@ -400,17 +400,13 @@ function PuzzleEditorScene:createShockGarbageButton(size)
     filterMag
   )
 
-  return ui.ImageButton({
-    image = garbageImage,
-    layoutRules = {sizing = Layout.fixedSize(size, size)},
-    onClick = function()
-      self.shockGarbageMode = true
-      self.garbageMode = false
-      self.cursorMode = false
-      self:updatePaletteSelection()
-      self:playValidationSfx()
-    end
-  })
+  return createPaletteImageButton(garbageImage, size, function()
+    self.shockGarbageMode = true
+    self.garbageMode = false
+    self.cursorMode = false
+    self:updatePaletteSelection()
+    self:playValidationSfx()
+  end)
 end
 
 function PuzzleEditorScene:getColorName(color)

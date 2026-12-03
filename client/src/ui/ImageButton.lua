@@ -7,9 +7,7 @@ local class = require("common.lib.class")
 ---@class ImageButtonOptions : ButtonOptions
 ---@field image love.Texture shown on the button; a fixed width and height size the button and image, else the image's size
 
--- An ImageButton is a button that displays an image instead of text
--- This follows the same pattern as TextButton but uses an ImageContainer instead of a Label
--- The button automatically sizes itself to fit the image if width/height are not specified
+-- A button that shows an image fitted inside its padding, as large as the image unless given a fixed width and height.
 ---@class ImageButton : Button
 ---@field imageContainer ImageContainer The container holding the image
 local ImageButton = class(function(self, options)
@@ -20,7 +18,7 @@ local ImageButton = class(function(self, options)
 
   self.imageContainer = ImageContainer({
     image = options.image,
-    layoutRules = {sizing = Layout.fixedSize(imageWidth, imageHeight)},
+    layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}, childAlignment = Layout.CENTER},
   })
 
   self:setLayoutRule("sizing", Layout.fixedSize(imageWidth, imageHeight))
@@ -29,5 +27,6 @@ local ImageButton = class(function(self, options)
 end, Button)
 
 ImageButton.TYPE = "ImageButton"
+ImageButton.uiStyle = "ImageButton"
 
 return ImageButton
