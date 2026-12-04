@@ -174,8 +174,12 @@ function ClientMessages.sanitizeGameResult(gameResult)
   local sanitized =
   {
     game_over = gameResult.game_over,
-    outcome = gameResult.outcome
+    outcome = gameResult.outcome,
   }
+  local gameOverClock = gameResult.game_over_clock
+  if type(gameOverClock) == "number" and gameOverClock >= 0 and gameOverClock == math.floor(gameOverClock) then
+    sanitized.game_over_clock = gameOverClock
+  end
 
   return sanitized
 end

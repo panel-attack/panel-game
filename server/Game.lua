@@ -16,6 +16,7 @@ local LevelPresets    = require("common.data.LevelPresets")
 ---@field ranked boolean
 ---@field package inputs string[][]
 ---@field package outcomeReports integer[]
+---@field package gameOverClocks table<integer, integer> by player number, the frame each client's game was decided on
 ---@field complete boolean
 ---@field creationTime integer
 local Game = class(
@@ -30,6 +31,7 @@ function(self, players, id)
   end
   self.id = id
   self.outcomeReports = {}
+  self.gameOverClocks = {}
   self.complete = false
   self.creationTime = os.time()
 end)
@@ -144,8 +146,12 @@ function Game:getPartialReplay(compressInputs)
   end
 end
 
-function Game:receiveOutcomeReport(player, outcome)
+---@param player ServerPlayer
+---@param outcome integer
+---@param gameOverClock integer? the frame the player's game was decided on, nil from clients that don't send it
+function Game:receiveOutcomeReport(player, outcome, gameOverClock)
   self.outcomeReports[player.player_number] = outcome
+  self.gameOverClocks[player.player_number] = gameOverClock
 
   -- cannot compare #self.outcomeReports == #self.players because # is undefined regarding gaps near 0
   -- so if we have the report for player 2 but not player 1, #self.outcomeReports may return 2 instead of 0
@@ -160,10 +166,16 @@ function Game:receiveOutcomeReport(player, outcome)
   if not result then
     --if clients disagree, the server needs to decide the outcome, perhaps by watching a replay it had created during the game.
     --for now though...
-    logger.warn("clients " .. self.players[1].name .. " and " .. self.players[2].name .. " disagree on their game outcome. So the server will declare a tie.")
+    logger.warn("Desync: clients " .. self:describePlayers() .. " disagree on their game outcome, reporting outcomes "
+                .. self:describeReports(self.outcomeReports) .. " on frames " .. self:describeReports(self.gameOverClocks)
+                .. ". So the server will declare a tie.")
     result = 0
     self.aborted = true
   else
+    if self:gameOverClocksDiffer() then
+      logger.warn("Desync: clients " .. self:describePlayers() .. " agree on outcome " .. result .. " but end the game on frames "
+                  .. self:describeReports(self.gameOverClocks))
+    end
     if result ~= 0 then
       self.winnerIndex = result
       self.winnerId = self.players[result].publicPlayerID
@@ -173,6 +185,43 @@ function Game:receiveOutcomeReport(player, outcome)
 
   self.complete = true
   self:finalizeReplay(result)
+end
+
+-- Names each player with the build they play on, such as "Alice on beta 2026-11-25_05-07-40 and Ben on stable 2026-05-07_12-45-08"
+---@return string
+function Game:describePlayers()
+  local descriptions = {}
+  for i, player in ipairs(self.players) do
+    descriptions[i] = player.name .. " on " .. tostring(player.releaseVersion)
+  end
+  return table.concat(descriptions, " and ")
+end
+
+-- Lists what each player reported in player order, "unknown" for a player that didn't report one
+---@param reports table<integer, integer>
+---@return string
+function Game:describeReports(reports)
+  local descriptions = {}
+  for i = 1, #self.players do
+    descriptions[i] = tostring(reports[i] or "unknown")
+  end
+  return table.concat(descriptions, " and ")
+end
+
+-- returns true if two clients report deciding the game on different frames; clients that don't send one aren't compared
+---@return boolean
+function Game:gameOverClocksDiffer()
+  local firstClock
+  for i = 1, #self.players do
+    local clock = self.gameOverClocks[i]
+    if clock then
+      if firstClock and clock ~= firstClock then
+        return true
+      end
+      firstClock = firstClock or clock
+    end
+  end
+  return false
 end
 
 ---@param outcomeReports integer[]

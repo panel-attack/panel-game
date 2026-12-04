@@ -327,11 +327,11 @@ function Room:handleTaunt(message, sender)
   self:broadcastJson(msg, sender)
 end
 
----@param message { outcome: integer, [any]: any }
+---@param message { outcome: integer, game_over_clock: integer?, [any]: any }
 ---@param sender ServerPlayer
 function Room:handleGameOverOutcome(message, sender)
   logger.debug(self.roomNumber .. ": Received game result from " .. sender.name .. ": " .. message.outcome)
-  self.game:receiveOutcomeReport(sender, message.outcome)
+  self.game:receiveOutcomeReport(sender, message.outcome, message.game_over_clock)
 
   if self.game.complete then
     self:updateWinCounts(self.game)

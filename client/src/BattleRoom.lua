@@ -549,7 +549,7 @@ function BattleRoom:onMatchEnded(match)
       end
     end
     if self.online and match:hasLocalPlayer() then
-      GAME.netClient:reportLocalGameResult(winners)
+      GAME.netClient:reportLocalGameResult(winners, match.engine.gameOverClock)
     end
   else
     -- in the case of a network based abort (== opponent left / disconnected in some way),

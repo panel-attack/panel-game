@@ -131,8 +131,10 @@ function ClientProtocol.leaveRoom()
   }
 end
 
-function ClientProtocol.reportLocalGameResult(outcome)
-  local gameResultMessage = {game_over = true, outcome = outcome}
+---@param outcome integer the winner's player number, 0 for a draw
+---@param gameOverClock integer? the frame the game was decided on, nil when no stack lost
+function ClientProtocol.reportLocalGameResult(outcome, gameOverClock)
+  local gameResultMessage = {game_over = true, outcome = outcome, game_over_clock = gameOverClock}
   return {
     messageType = msgTypes.jsonMessage,
     messageText = gameResultMessage,

@@ -540,6 +540,31 @@ local function endTheMatch(match)
   match:handleMatchEnd()
 end
 
+local function testTheResultNamesTheFrameTheGameEndedOn()
+  whileOnline(function(sent)
+    local t = aliceInARoomWithBen()
+    bothReadyUp(t)
+    deliverToClient(t.socket, t.alice)
+    GAME.netClient:update()
+    local match = t.room.match
+
+    match.engine.gameOverClock = 1234
+    endTheMatch(match)
+    local result
+    for _, message in ipairs(sent) do
+      if message.game_over then
+        result = message
+      end
+    end
+
+    releaseAliceInARoomWithBen(t, {match})
+    assert(result, "the client should report the result")
+    assert(result.game_over_clock == 1234, "the result should name the frame the game ended on, got " .. tostring(result.game_over_clock))
+  end)
+end
+
+testTheResultNamesTheFrameTheGameEndedOn()
+
 -- Alice's client sees the match end and is on the game over screen when Ben's abort on a desync reaches it
 local function testAnAbortAfterTheMatchEndedLetsTheNextMatchStart()
   whileOnline(function(sent)

@@ -1,5 +1,7 @@
 ---@diagnostic disable: undefined-field, invisible, inject-field
 local Room = require("server.Room")
+local ClientMessages = require("server.ClientMessages")
+local ClientProtocol = require("common.network.ClientProtocol")
 local ServerTesting = require("server.tests.ServerTesting")
 local GameModes = require("common.data.GameModes")
 
@@ -272,6 +274,70 @@ local function anonymousReplayTest()
   end
 end
 
+-- Plays a short match in which each player reports an outcome and the frame their game ended on, as their client sends it.
+-- Returns what the server logged on hearing the reports.
+---@param p1Report {outcome: integer, gameOverClock: integer?}
+---@param p2Report {outcome: integer, gameOverClock: integer?}
+---@return string[] logged
+---@return ServerPlayer p1
+---@return ServerPlayer p2
+local function serverLogsOfResults(p1Report, p2Report)
+  local room, p1, p2 = getRoom()
+  p1.releaseVersion = "beta 2026-11-25_05-07-40"
+  p2.releaseVersion = "stable 2026-05-07_12-45-08"
+  room:start_match()
+  for i = 1, 120 do
+    room:broadcastInput("A", p1)
+    room:broadcastInput("A", p2)
+  end
+  local logged = ServerTesting.collectLogs(function()
+    for _, report in ipairs({{p1, p1Report}, {p2, p2Report}}) do
+      local message = ClientProtocol.reportLocalGameResult(report[2].outcome, report[2].gameOverClock).messageText
+      room:handleGameOverOutcome(ClientMessages.sanitizeGameResult(message), report[1])
+    end
+  end)
+  room:close()
+  -- the players are shared with later test files, which expect them as they found them
+  p1.releaseVersion, p2.releaseVersion = nil, nil
+  ServerTesting.clearOutgoingMessages({p1, p2})
+  return logged, p1, p2
+end
+
+local function testGamesEndingOnDifferentFramesAreLoggedAsADesync()
+  local logged, p1, p2 = serverLogsOfResults({outcome = 1, gameOverClock = 1234}, {outcome = 1, gameOverClock = 1240})
+
+  local expected = "Desync: clients " .. p1.name .. " on beta 2026-11-25_05-07-40 and " .. p2.name .. " on stable 2026-05-07_12-45-08"
+                   .. " agree on outcome 1 but end the game on frames 1234 and 1240"
+  assert(ServerTesting.countMatching(logged, expected) == 1, "expected the desync to be logged, logged:\n" .. table.concat(logged, "\n"))
+end
+
+local function testGamesEndingOnTheSameFrameAreNotADesync()
+  local logged = serverLogsOfResults({outcome = 1, gameOverClock = 1234}, {outcome = 1, gameOverClock = 1234})
+
+  assert(ServerTesting.countMatching(logged, "Desync") == 0, "agreeing games should not be logged as a desync")
+end
+
+local function testAClientThatSendsNoFrameIsNotADesync()
+  local logged = serverLogsOfResults({outcome = 1, gameOverClock = 1234}, {outcome = 1})
+
+  assert(ServerTesting.countMatching(logged, "Desync") == 0, "a client from before game over clocks can't be compared")
+end
+
+local function testDisagreeingOutcomesAreLoggedAsADesyncWithTheirFrames()
+  local logged, p1, p2 = serverLogsOfResults({outcome = 1, gameOverClock = 1234}, {outcome = 2, gameOverClock = 1234})
+
+  local expected = "Desync: clients " .. p1.name .. " on beta 2026-11-25_05-07-40 and " .. p2.name .. " on stable 2026-05-07_12-45-08"
+                   .. " disagree on their game outcome, reporting outcomes 1 and 2 on frames 1234 and 1234. So the server will declare a tie."
+  assert(ServerTesting.countMatching(logged, expected) == 1, "expected the disagreement to be logged, logged:\n" .. table.concat(logged, "\n"))
+end
+
+local function testAGameOverClockThatIsNotAWholeNumberIsDropped()
+  for _, gameOverClock in ipairs({"1234", 12.5, -1}) do
+    local sanitized = ClientMessages.sanitizeGameResult({game_over = true, outcome = 1, game_over_clock = gameOverClock})
+    assert(sanitized.game_over_clock == nil, "expected " .. tostring(gameOverClock) .. " to be dropped")
+  end
+end
+
 basicTest()
 replayWinnerTest()
 anonymousReplayTest()
@@ -279,3 +345,8 @@ abortTest1()
 abortTest2()
 abortTest3()
 pauseTest()
+testGamesEndingOnDifferentFramesAreLoggedAsADesync()
+testGamesEndingOnTheSameFrameAreNotADesync()
+testAClientThatSendsNoFrameIsNotADesync()
+testDisagreeingOutcomesAreLoggedAsADesyncWithTheirFrames()
+testAGameOverClockThatIsNotAWholeNumberIsDropped()
