@@ -55,16 +55,33 @@ Menu.NAVIGATION_BUTTON_WIDTH = NAVIGATION_BUTTON_WIDTH
 Menu.BUTTON_HORIZONTAL_PADDING = 0
 Menu.BUTTON_VERTICAL_PADDING = BUTTON_VERTICAL_PADDING
 
+-- Returns the height rule of a menu that has the screen to itself: the whole height of what it floats on, its items centered
+-- while they fit and scrolling to its top and bottom edges when they don't. A theme that doesn't center menus keeps its menu
+-- height instead.
+---@return LayoutSizing
+function Menu.screenHeightSizing()
+  local theme = themes[config.theme]
+  if theme.centerMenusVertically then
+    return Layout.GROW
+  end
+  return Layout.fixed(theme.main_menu_max_height)
+end
+
 -- Creates a menu centered in its parent unless options.layoutRules float it elsewhere
 ---@param items MenuItem[]
----@param height number? the menu's height, the theme's main_menu_max_height if nil, fitting the items if 0
+---@param height number? the menu's height: the screen's (see screenHeightSizing) if nil, fitting the items if 0
 ---@param options table? the Menu's options
 ---@return Menu
 function Menu.createCenteredMenu(items, height, options)
   options = options or {}
   local layoutRules = options.layoutRules and shallowcpy(options.layoutRules) or {}
-  height = height or themes[config.theme].main_menu_max_height
-  layoutRules.sizing = {vertical = height ~= 0 and Layout.fixed(height) or nil}
+  local heightSizing = nil
+  if height == nil then
+    heightSizing = Menu.screenHeightSizing()
+  elseif height ~= 0 then
+    heightSizing = Layout.fixed(height)
+  end
+  layoutRules.sizing = {vertical = heightSizing}
   layoutRules.floating = layoutRules.floating or Layout.floatAt("centerCenter")
   options.layoutRules = layoutRules
   options.menuItems = items

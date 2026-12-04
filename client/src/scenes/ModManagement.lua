@@ -12,6 +12,7 @@ local InputSource = require("client.src.input.InputSource")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local Theme = require("client.src.mods.Theme")
 local system = require("client.src.system")
+local consts = require("common.engine.consts")
 
 local STATUSES = {"off", "hidden", "shown"}
 -- the tabs, centered at the top of the screen
@@ -21,8 +22,8 @@ local TAB_WIDTH = 150
 local ROWS_X = 96
 local ROWS_Y = 110
 local ROW_WIDTH = 720
--- the most height the list takes before it scrolls, which ends it near the screen's bottom
-local MOST_ROWS_HEIGHT = 568
+-- the most height the list takes before it scrolls, which runs it to the screen's bottom edge
+local MOST_ROWS_HEIGHT = consts.CANVAS_HEIGHT - ROWS_Y
 -- the details of the selected row, right of the list
 local DETAILS_X = 872
 local DETAILS_WIDTH = 312

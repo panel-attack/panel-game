@@ -188,7 +188,7 @@ function PuzzleMenu:load(sceneParams)
     {
       alignment = "left",
       layoutRules = {
-        sizing = {vertical = Layout.fixed(themes[config.theme].main_menu_max_height)},
+        sizing = {vertical = ui.Menu.screenHeightSizing()},
         childAlignment = {y = "center"},
         floating = Layout.floatAt("centerCenter")
       },
@@ -293,7 +293,7 @@ function PuzzleMenu:loadMenu()
 
   self.menu = ui.Menu({
     menuItems = menuOptions,
-    layoutRules = {sizing = {vertical = Layout.fixed(themes[config.theme].main_menu_max_height)}}
+    layoutRules = {sizing = {vertical = ui.Menu.screenHeightSizing()}}
   })
 end
 

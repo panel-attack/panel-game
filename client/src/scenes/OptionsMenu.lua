@@ -501,7 +501,7 @@ function OptionsMenu:loadDebugMenu()
     onBack = function()
       self:switchToScreen("baseMenu")
     end,
-    layoutRules = {sizing = {vertical = Layout.fixed(themes[config.theme].main_menu_max_height)}}
+    layoutRules = {sizing = {vertical = ui.Menu.screenHeightSizing()}}
   })
   return debugMenu
 end
