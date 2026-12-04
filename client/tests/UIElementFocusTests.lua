@@ -21,34 +21,9 @@ local Leaderboard = require("client.src.ui.Leaderboard")
 local CharacterSelect = require("client.src.scenes.CharacterSelect")
 local InputSource = require("client.src.input.InputSource")
 local inputManager = require("client.src.inputManager")
-local Player = require("client.src.Player")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local logger = require("common.lib.logger")
-
-local function createFakeInputs()
-  return {isDown = {}, isPressed = {}, isUp = {}}
-end
-
-local function createPlayerSource(name)
-  local player = Player(name, -1, true)
-  player.inputConfiguration = createFakeInputs()
-  return player.inputSource
-end
-
--- Dispatches one frame from root in which the source makes the press, or none
----@param root UiElement
----@param source InputSource
----@param press UIKeyPress?
-local function dispatch(root, source, press)
-  local device = source:getDevice()
-  if press then
-    device.isDown[press.keyName] = true
-  end
-  root:dispatchPresses(source, 0)
-  if press then
-    device.isDown[press.keyName] = nil
-  end
-end
+local TestInput = require("client.tests.TestInput")
 
 -- an element that counts the frames it is offered presses, uses them if told to, and resigns its focus when told to
 local function createRecordingElement(usesPresses)
@@ -78,50 +53,50 @@ local function testEditingAnInputFieldKeepsHasFocusAMethod()
 end
 
 local function testAPressGoesToTheEndOfTheFocusChainFirst()
-  local source = createPlayerSource("p1")
+  local source = TestInput.playerSource()
   local root = createRecordingElement(true)
   local middle = createRecordingElement(true)
   local deepest = createRecordingElement(true)
   root:focusChild(middle, source)
   middle:focusChild(deepest, source)
 
-  dispatch(root, source, UIKeyPress.SELECT)
+  TestInput.dispatch(root, source, UIKeyPress.SELECT)
 
   assert(deepest.received[source] == 1, "the end of the focus chain should be offered the press")
   assert(middle.received[source] == nil and root.received[source] == nil, "a press that was used should go no further up the chain")
 end
 
 local function testAPressNobodyUsedClimbsTheChainOnce()
-  local source = createPlayerSource("p1")
+  local source = TestInput.playerSource()
   local root = createRecordingElement()
   local middle = createRecordingElement()
   local deepest = createRecordingElement()
   root:focusChild(middle, source)
   middle:focusChild(deepest, source)
 
-  dispatch(root, source, UIKeyPress.SELECT)
+  TestInput.dispatch(root, source, UIKeyPress.SELECT)
 
   assert(deepest.received[source] == 1 and middle.received[source] == 1 and root.received[source] == 1,
     "each element of the chain should be offered an unused press exactly once")
 end
 
 local function testAPressOutsideTheChainIsNotOffered()
-  local source = createPlayerSource("p1")
-  local other = createPlayerSource("p2")
+  local source = TestInput.playerSource()
+  local other = TestInput.playerSource()
   local root = createRecordingElement()
   local focused = createRecordingElement()
   local unfocused = createRecordingElement()
   root:addChild(unfocused)
   root:focusChild(focused, source)
 
-  dispatch(root, source, UIKeyPress.SELECT)
+  TestInput.dispatch(root, source, UIKeyPress.SELECT)
 
   assert(unfocused.received[source] == nil, "an element the source has not focused should get none of its presses")
   assert(focused.received[other] == nil, "an element should get no presses of a source that has not focused it")
 end
 
 local function testSelectActivatesAndBackGoesBack()
-  local source = createPlayerSource("p1")
+  local source = TestInput.playerSource()
   local root = UIElement({})
   local element = UIElement({})
   local activations, backs = 0, 0
@@ -134,17 +109,17 @@ local function testSelectActivatesAndBackGoesBack()
   end
   root:focusChild(element, source)
 
-  dispatch(root, source, UIKeyPress.SELECT)
+  TestInput.dispatch(root, source, UIKeyPress.SELECT)
   assert(activations == 1 and backs == 0, "a select should run the activate action")
-  dispatch(root, source, UIKeyPress.BACK)
+  TestInput.dispatch(root, source, UIKeyPress.BACK)
   assert(activations == 1 and backs == 1, "a back should run the back action")
-  dispatch(root, source, UIKeyPress.LEFT)
-  dispatch(root, source)
+  TestInput.dispatch(root, source, UIKeyPress.LEFT)
+  TestInput.dispatch(root, source)
   assert(activations == 1 and backs == 1, "no other press and no frame without one should run an action")
 end
 
 local function testAnActionOnlyRunsOnTheFirstElementThatHasOne()
-  local source = createPlayerSource("p1")
+  local source = TestInput.playerSource()
   local root = UIElement({})
   local child = UIElement({})
   local rootBacks, childActivations, rootActivations = 0, 0, 0
@@ -153,42 +128,42 @@ local function testAnActionOnlyRunsOnTheFirstElementThatHasOne()
   child.activate = function() childActivations = childActivations + 1 end
   root:focusChild(child, source)
 
-  dispatch(root, source, UIKeyPress.SELECT)
-  dispatch(root, source, UIKeyPress.BACK)
+  TestInput.dispatch(root, source, UIKeyPress.SELECT)
+  TestInput.dispatch(root, source, UIKeyPress.BACK)
 
   assert(childActivations == 1 and rootActivations == 0, "a select should activate the deepest element with an activate action only")
   assert(rootBacks == 1, "a back should reach the closest element up the chain that has a back action")
 end
 
 local function testHandlePressWinsOverActivate()
-  local source = createPlayerSource("p1")
+  local source = TestInput.playerSource()
   local root = UIElement({})
   local element = createRecordingElement(true)
   local activations = 0
   element.activate = function() activations = activations + 1 end
   root:focusChild(element, source)
 
-  dispatch(root, source, UIKeyPress.SELECT)
+  TestInput.dispatch(root, source, UIKeyPress.SELECT)
 
   assert(activations == 0, "an element that used the select in handlePress should not also be activated")
 end
 
 local function testADisabledElementEndsTheChainAboveIt()
-  local source = createPlayerSource("p1")
+  local source = TestInput.playerSource()
   local root = createRecordingElement()
   local disabled = createRecordingElement()
   disabled.isEnabled = false
   root:focusChild(disabled, source)
 
-  dispatch(root, source, UIKeyPress.SELECT)
+  TestInput.dispatch(root, source, UIKeyPress.SELECT)
 
   assert(disabled.received[source] == nil, "a disabled element should be offered no presses")
   assert(root.received[source] == 1, "the element above a disabled one should be the end of the chain")
 end
 
 local function testTwoSourcesFocusTheSameElementIndependently()
-  local p1 = createPlayerSource("p1")
-  local p2 = createPlayerSource("p2")
+  local p1 = TestInput.playerSource()
+  local p2 = TestInput.playerSource()
   local p1Cursor = createRecordingElement()
   local p2Cursor = createRecordingElement()
   local shared = createRecordingElement(true)
@@ -196,9 +171,9 @@ local function testTwoSourcesFocusTheSameElementIndependently()
   p2Cursor:focusChild(shared, p2)
 
   shared.resignOnNextPress[p2] = true
-  dispatch(p2Cursor, p2)
-  dispatch(p1Cursor, p1)
-  dispatch(p2Cursor, p2)
+  TestInput.dispatch(p2Cursor, p2)
+  TestInput.dispatch(p1Cursor, p1)
+  TestInput.dispatch(p2Cursor, p2)
 
   assert(p2Cursor.received[p2] == 1, "p2's cursor should have p2's focus again after the shared element resigned it")
   assert(shared:hasFocus(p1) and not shared:hasFocus(p2), "p2 resigning should not take p1's focus")
@@ -206,7 +181,7 @@ local function testTwoSourcesFocusTheSameElementIndependently()
 end
 
 local function testResigningFocusGivesItToTheElementThatFocused()
-  local source = createPlayerSource("p1")
+  local source = TestInput.playerSource()
   local root = createRecordingElement()
   local middle = createRecordingElement(true)
   local deepest = createRecordingElement(true)
@@ -214,7 +189,7 @@ local function testResigningFocusGivesItToTheElementThatFocused()
   middle:focusChild(deepest, source)
 
   deepest:resignFocus(source)
-  dispatch(root, source, UIKeyPress.SELECT)
+  TestInput.dispatch(root, source, UIKeyPress.SELECT)
 
   assert(middle:hasFocus(source) and not deepest:hasFocus(source), "the focus should go up one")
   assert(middle.received[source] == 1 and deepest.received[source] == nil, "the presses should go to the element with the focus")
@@ -223,8 +198,8 @@ local function testResigningFocusGivesItToTheElementThatFocused()
 end
 
 local function testOnlyTheDeepestFocusedElementHasFocus()
-  local p1 = createPlayerSource("p1")
-  local p2 = createPlayerSource("p2")
+  local p1 = TestInput.playerSource()
+  local p2 = TestInput.playerSource()
   local root = UIElement({})
   root.isFocusRoot = true
   local middle, deepest = UIElement({}), UIElement({})
@@ -240,7 +215,7 @@ local function testOnlyTheDeepestFocusedElementHasFocus()
 end
 
 local function testTheRootCannotResignItsFocus()
-  local source = createPlayerSource("p1")
+  local source = TestInput.playerSource()
   local root = UIElement({})
   root.isFocusRoot = true
 
@@ -250,7 +225,7 @@ local function testTheRootCannotResignItsFocus()
 end
 
 local function testFocusingAChildDropsWhatWasFocusedBelow()
-  local source = createPlayerSource("p1")
+  local source = TestInput.playerSource()
   local root = UIElement({})
   local first, inner, second = UIElement({}), UIElement({}), UIElement({})
   root:focusChild(first, source)
@@ -273,7 +248,7 @@ local function createLoggingElement(name, log)
 end
 
 local function testFocusCallbacksFollowWhatIsPushedAndPopped()
-  local source = createPlayerSource("p1")
+  local source = TestInput.playerSource()
   local root = UIElement({})
   local log = {}
   local first, inner, second = createLoggingElement("first", log), createLoggingElement("inner", log), createLoggingElement("second", log)
@@ -287,7 +262,7 @@ local function testFocusCallbacksFollowWhatIsPushedAndPopped()
 end
 
 local function testFocusingTheDeepestFocusedChildAgainDoesNothing()
-  local source = createPlayerSource("p1")
+  local source = TestInput.playerSource()
   local root = UIElement({})
   local log = {}
   local child = createLoggingElement("child", log)
@@ -298,27 +273,27 @@ local function testFocusingTheDeepestFocusedChildAgainDoesNothing()
 end
 
 local function testAScrollTextKeepsItsDirectionsAndIgnoresASelect()
-  local source = createPlayerSource("p1")
+  local source = TestInput.playerSource()
   local root = createRecordingElement()
   local text = ScrollText({label = Label.createBody({text = "t", translate = false})})
   root:focusChild(text, source)
 
-  dispatch(root, source, UIKeyPress.DOWN)
+  TestInput.dispatch(root, source, UIKeyPress.DOWN)
   assert(root.received[source] == nil, "a direction the text scrolled with should go no further")
-  dispatch(root, source, UIKeyPress.SELECT)
+  TestInput.dispatch(root, source, UIKeyPress.SELECT)
   assert(text:hasFocus(source), "a select should do nothing to the text")
 end
 
 local function testALeaderboardRunsItsBackOnASelect()
-  local source = createPlayerSource("p1")
+  local source = TestInput.playerSource()
   local root = UIElement({})
   local leaderboard = Leaderboard({})
   local backs = 0
   leaderboard.back = function() backs = backs + 1 end
   root:focusChild(leaderboard, source)
 
-  dispatch(root, source, UIKeyPress.SELECT)
-  dispatch(root, source, UIKeyPress.BACK)
+  TestInput.dispatch(root, source, UIKeyPress.SELECT)
+  TestInput.dispatch(root, source, UIKeyPress.BACK)
 
   assert(backs == 2, "a select and a back should both run the back action, ran " .. backs .. " times")
 end
@@ -334,25 +309,25 @@ local function createMenu(itemCount)
 end
 
 local function testAMenuFocusesItsSelectedItem()
-  local source = createPlayerSource("p1")
+  local source = TestInput.playerSource()
   local root = UIElement({})
   local menu, items = createMenu(3)
   root:focusChild(menu, source)
 
-  dispatch(root, source, UIKeyPress.DOWN)
+  TestInput.dispatch(root, source, UIKeyPress.DOWN)
   assert(menu.selectedIndex == 2, "down should select the next item")
   assert(items[2]:hasFocus(source), "the selected item should have the focus")
-  dispatch(root, source, UIKeyPress.SELECT)
+  TestInput.dispatch(root, source, UIKeyPress.SELECT)
   assert(items[2].clicks == 1 and not items[1].clicks, "a select should run the selected item")
-  dispatch(root, source, UIKeyPress.UP)
+  TestInput.dispatch(root, source, UIKeyPress.UP)
   assert(menu.selectedIndex == 1, "up should select the previous item")
   menu.menuItems[1].isEnabled = false
-  dispatch(root, source, UIKeyPress.SELECT)
+  TestInput.dispatch(root, source, UIKeyPress.SELECT)
   assert(not items[1].clicks, "a disabled item should take no presses")
 end
 
 local function testAMenuMovesTheFocusWhenItsItemsChange()
-  local source = createPlayerSource("p1")
+  local source = TestInput.playerSource()
   local root = UIElement({})
   local menu, items = createMenu(3)
   menu:setSelectedIndex(2)
@@ -371,19 +346,19 @@ local function testAMenuMovesTheFocusWhenItsItemsChange()
 end
 
 local function testBackInAMenuGoesToItsLastItemAndThenActivatesIt()
-  local source = createPlayerSource("p1")
+  local source = TestInput.playerSource()
   local root = UIElement({})
   local menu, items = createMenu(3)
   root:focusChild(menu, source)
 
-  dispatch(root, source, UIKeyPress.BACK)
+  TestInput.dispatch(root, source, UIKeyPress.BACK)
   assert(menu.selectedIndex == 3 and not items[3].clicks, "a back should first go to the last item")
-  dispatch(root, source, UIKeyPress.BACK)
+  TestInput.dispatch(root, source, UIKeyPress.BACK)
   assert(items[3].clicks == 1, "a back on the last item should activate it")
 end
 
 local function testAControlInAMenuItemGetsItsItemsPresses()
-  local source = createPlayerSource("p1")
+  local source = TestInput.playerSource()
   local root = UIElement({})
   local slider = Slider({min = 1, max = 10, value = 5})
   local selector = MenuSwitch({})
@@ -391,18 +366,18 @@ local function testAControlInAMenuItemGetsItsItemsPresses()
     SwitchMenuItem({title = "bool", translate = false, switch = selector})}})
   root:focusChild(menu, source)
 
-  dispatch(root, source, UIKeyPress.RIGHT)
+  TestInput.dispatch(root, source, UIKeyPress.RIGHT)
   assert(slider.value == 6, "right on a slider item should raise the slider, which is at " .. slider.value)
-  dispatch(root, source, UIKeyPress.DOWN)
+  TestInput.dispatch(root, source, UIKeyPress.DOWN)
   assert(menu.selectedIndex == 2, "a press the slider has no use for should reach the menu")
   assert(selector:hasFocus(source), "a selected toggle should have the focus")
-  dispatch(root, source, UIKeyPress.RIGHT)
+  TestInput.dispatch(root, source, UIKeyPress.RIGHT)
   assert(selector.value == false, "a direction should not change a toggle")
-  dispatch(root, source, UIKeyPress.SELECT)
+  TestInput.dispatch(root, source, UIKeyPress.SELECT)
   assert(selector.value == true and selector:hasFocus(source), "a select on a toggle in a menu should flip it")
-  dispatch(root, source, UIKeyPress.SELECT)
+  TestInput.dispatch(root, source, UIKeyPress.SELECT)
   assert(selector.value == false, "every select on a toggle should flip it")
-  dispatch(root, source, UIKeyPress.UP)
+  TestInput.dispatch(root, source, UIKeyPress.UP)
   assert(menu.selectedIndex == 1, "a direction the toggle has no use for should reach the menu")
   assert(slider.value == 6, "an item the selection moved off should get no more presses")
 end
@@ -418,7 +393,7 @@ local function createClickCountingButton()
 end
 
 local function testAGridCursorFocusesTheCellItIsOn()
-  local source = createPlayerSource("p1")
+  local source = TestInput.playerSource()
   local grid = Grid({unitSize = 8, gridWidth = 2, gridHeight = 1})
   local left, right = createClickCountingButton(), createClickCountingButton()
   grid:createElementAt(1, 1, 1, 1, "left", left)
@@ -429,11 +404,11 @@ local function testAGridCursorFocusesTheCellItIsOn()
   local root = UIElement({})
   root:focusChild(cursor, source)
 
-  dispatch(root, source, UIKeyPress.RIGHT)
+  TestInput.dispatch(root, source, UIKeyPress.RIGHT)
   assert(right:hasFocus(source), "the content of the cell the cursor is on should have the focus")
-  dispatch(root, source, UIKeyPress.SELECT)
+  TestInput.dispatch(root, source, UIKeyPress.SELECT)
   assert(right.clicks == 1 and not left.clicks, "a select should activate the content of the cell the cursor is on")
-  dispatch(root, source, UIKeyPress.BACK)
+  TestInput.dispatch(root, source, UIKeyPress.BACK)
   assert(backs == 1, "a back nothing in the cell uses should run the cursor's back action")
 end
 
@@ -471,53 +446,53 @@ local function createSharedSelectorGrid(sources, createSelector)
 end
 
 local function testACursorOnASharedToggleCellFocusesThatPlayersToggle()
-  local source = createPlayerSource("p1")
+  local source = TestInput.playerSource()
   local root, cursors, selectors, wrapper = createSharedSelectorGrid({source}, createToggle)
   local toggle, position = selectors[1], cursors[1].selectedGridPos
 
   assert(toggle:hasFocus(source), "the cursor on the cell should focus the player's toggle")
   assert(not wrapper:isAPlayerSelecting(), "a toggle under a cursor is not one a player has entered")
-  dispatch(root, source, UIKeyPress.SELECT)
+  TestInput.dispatch(root, source, UIKeyPress.SELECT)
   assert(toggle.value == true and toggle:hasFocus(source), "a select should flip the toggle and leave it focused")
-  dispatch(root, source, UIKeyPress.RIGHT)
+  TestInput.dispatch(root, source, UIKeyPress.RIGHT)
   assert(position.x == 2 and toggle.value == true, "a direction should move the cursor off the toggle")
-  dispatch(root, source, UIKeyPress.LEFT)
+  TestInput.dispatch(root, source, UIKeyPress.LEFT)
   assert(position.x == 1 and toggle:hasFocus(source), "the cursor coming back should focus the toggle again")
-  dispatch(root, source, UIKeyPress.DOWN)
+  TestInput.dispatch(root, source, UIKeyPress.DOWN)
   assert(position.y == 2 and not toggle:hasFocus(source), "every direction should move the cursor off the toggle")
 end
 
 local function testASharedCarouselIsOnlyFocusedByASelect()
-  local source = createPlayerSource("p1")
+  local source = TestInput.playerSource()
   local root, cursors, selectors, wrapper = createSharedSelectorGrid({source}, createThreePassengerCarousel)
   local carousel, position = selectors[1], cursors[1].selectedGridPos
 
   assert(wrapper:hasFocus(source), "the cursor on the cell should not focus the carousel")
-  dispatch(root, source, UIKeyPress.SELECT)
+  TestInput.dispatch(root, source, UIKeyPress.SELECT)
   assert(carousel:hasFocus(source) and wrapper:isAPlayerSelecting(), "a select should focus the player's carousel")
   for _, press in ipairs({UIKeyPress.RIGHT, UIKeyPress.DOWN, UIKeyPress.UP}) do
-    dispatch(root, source, press)
+    TestInput.dispatch(root, source, press)
   end
   assert(carousel.selectedId == 2, "right should spin the focused carousel")
   assert(position.x == 1 and position.y == 1, "the cursor should stay while a carousel has the focus")
-  dispatch(root, source, UIKeyPress.SELECT)
+  TestInput.dispatch(root, source, UIKeyPress.SELECT)
   assert(wrapper:hasFocus(source), "a select should give the focus back to the cell")
 end
 
 -- local 2P character select (#606): both players use the same selector, and one leaving it must not free the other
 local function testOnePlayerLeavingASharedSelectorKeepsTheOtherIn()
-  local p1 = createPlayerSource("p1")
-  local p2 = createPlayerSource("p2")
+  local p1 = TestInput.playerSource()
+  local p2 = TestInput.playerSource()
   local root, _, selectors, wrapper = createSharedSelectorGrid({p1, p2}, createThreePassengerCarousel)
-  dispatch(root, p1, UIKeyPress.SELECT)
-  dispatch(root, p2, UIKeyPress.SELECT)
+  TestInput.dispatch(root, p1, UIKeyPress.SELECT)
+  TestInput.dispatch(root, p2, UIKeyPress.SELECT)
   assert(selectors[1]:hasFocus(p1) and selectors[2]:hasFocus(p2), "each player should be in their own selector")
   assert(not selectors[1]:hasFocus(p2) and not selectors[2]:hasFocus(p1), "neither should be in the other's")
 
-  dispatch(root, p1, UIKeyPress.BACK)
+  TestInput.dispatch(root, p1, UIKeyPress.BACK)
   assert(wrapper:hasFocus(p1), "p1 leaving should put p1 back on the cell")
   assert(selectors[2]:hasFocus(p2), "p1 leaving should not take p2 out of the selector")
-  dispatch(root, p2, UIKeyPress.RIGHT)
+  TestInput.dispatch(root, p2, UIKeyPress.RIGHT)
 
   assert(selectors[2].selectedId == 2 and selectors[1].selectedId == 1, "p2's presses should still reach p2's selector only")
 end
@@ -540,11 +515,11 @@ local function createPagedGridUnderACursor(source)
 end
 
 local function testASelectAfterAPageTurnActivatesTheNewPage()
-  local source = createPlayerSource("p1")
+  local source = TestInput.playerSource()
   local root, pagedGrid, buttons = createPagedGridUnderACursor(source)
 
   pagedGrid:turnPage(1)
-  dispatch(root, source, UIKeyPress.SELECT)
+  TestInput.dispatch(root, source, UIKeyPress.SELECT)
 
   assert(buttons[2].clicks == 1 and not buttons[1].clicks, "a select should activate what the cursor is on after the turn")
 end
@@ -561,7 +536,7 @@ local function pressInCharacterSelect(scene, press)
 end
 
 local function testTheRaiseKeysTurnTheCharacterPageFromAnywhereInCharacterSelect()
-  local source = createPlayerSource("p1")
+  local source = TestInput.playerSource()
   local _, pagedGrid = createPagedGridUnderACursor(source)
   local overlayOpen = false
   local scene = {ui = {characterGrid = pagedGrid}, inputDeviceOverlay = {isActive = function() return overlayOpen end}}
@@ -576,12 +551,15 @@ local function testTheRaiseKeysTurnTheCharacterPageFromAnywhereInCharacterSelect
   assert(pagedGrid.currentPage == 1, "no page should turn under the input device overlay")
 end
 
--- a character button that can be super selected, recording how long each of its clicks was held, under a cursor
+-- a character button that can be super selected, recording how long each of its clicks was held and by which source,
+-- under a cursor
 local function createSuperSelectButtonUnderACursor(source)
   local button = createClickCountingButton()
   button.holds = {}
+  button.holdSources = {}
   button.onClick = function(self, inputSource, secondsHeld)
     self.holds[#self.holds + 1] = secondsHeld
+    self.holdSources[#self.holdSources + 1] = inputSource
   end
   CharacterSelect.applySuperSelectInteraction(button)
   local grid = Grid({unitSize = 8, gridWidth = 2, gridHeight = 1})
@@ -602,29 +580,30 @@ local function dispatchHeldSelect(root, source, dt)
 end
 
 local function testACharacterButtonClicksWithTheTimeItsSelectWasHeld()
-  local source = createPlayerSource("p1")
+  local source = TestInput.playerSource()
   local root, cursor, button = createSuperSelectButtonUnderACursor(source)
 
-  dispatch(root, source, UIKeyPress.SELECT)
+  TestInput.dispatch(root, source, UIKeyPress.SELECT)
   dispatchHeldSelect(root, source, 0.5)
   dispatchHeldSelect(root, source, 0.25)
   assert(#button.holds == 0, "the button should not click while the select is held")
-  dispatch(root, source)
+  TestInput.dispatch(root, source)
   assert(#button.holds == 1 and button.holds[1] == 0.75, "the release should click with the time held")
-  dispatch(root, source, UIKeyPress.RIGHT)
+  assert(button.holdSources[1] == source, "the release should click for the source that held the select")
+  TestInput.dispatch(root, source, UIKeyPress.RIGHT)
 
   assert(cursor.selectedGridPos.x == 2, "the cursor should move once no select is held")
 end
 
 local function testASuperSelectThatLostTheFocusDoesNotClick()
-  local source = createPlayerSource("p1")
+  local source = TestInput.playerSource()
   local root, cursor, button = createSuperSelectButtonUnderACursor(source)
-  dispatch(root, source, UIKeyPress.SELECT)
+  TestInput.dispatch(root, source, UIKeyPress.SELECT)
   dispatchHeldSelect(root, source, 0.5)
 
   cursor:updatePosition(2, 1, true)
   cursor:updatePosition(1, 1, true)
-  dispatch(root, source)
+  TestInput.dispatch(root, source)
 
   assert(#button.holds == 0, "a hold the button lost the focus during should not click")
 end

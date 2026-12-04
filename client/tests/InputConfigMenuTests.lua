@@ -5,7 +5,7 @@ local consts = require("common.engine.consts")
 local tableUtils = require("common.lib.tableUtils")
 local TestUtils = require("common.tests.TestUtils")
 local logger = require("common.lib.logger")
-local Player = require("client.src.Player")
+local TestInput = require("client.tests.TestInput")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local NavigationStack = require("client.src.NavigationStack")
 
@@ -65,30 +65,13 @@ local function testAnIdleFrameKeepsTheConfigurationChoices()
   logger.trace("passed test testAnIdleFrameKeepsTheConfigurationChoices")
 end
 
--- Returns the keys of a device that has none of them down, for the test to press
-local function createFakeInputs()
-  return {isDown = {}, isPressed = {}, isUp = {}}
-end
-
 -- Returns the input source of a new player whose presses the test sets, focused on the menu's rows
 ---@param menu InputConfigMenu
 ---@return InputSource
 local function focusAPlayerOn(menu)
-  local player = Player("inputConfigMenuTester", -1, true)
-  player.inputConfiguration = createFakeInputs()
-  menu.uiRoot:focusChild(menu.screen, player.inputSource)
-  return player.inputSource
-end
-
--- Dispatches one frame of the menu in which the source makes the press
----@param menu InputConfigMenu
----@param source InputSource
----@param press UIKeyPress
-local function dispatch(menu, source, press)
-  local device = source:getDevice()
-  device.isDown[press.keyName] = true
-  menu.uiRoot:dispatchPresses(source, 0)
-  device.isDown[press.keyName] = nil
+  local source = TestInput.playerSource()
+  menu.uiRoot:focusChild(menu.screen, source)
+  return source
 end
 
 -- The configuration row and the buttons are on the screen, the key rows between them scrolling in the room they leave
@@ -123,27 +106,27 @@ local function testUpAndDownMoveBetweenTheConfigurationRowTheKeysAndTheButtons()
   local source = focusAPlayerOn(menu)
   assert(menu.configurationRow.isSelected, "The configuration row should start selected")
 
-  dispatch(menu, source, UIKeyPress.DOWN)
+  TestInput.dispatch(menu.uiRoot, source, UIKeyPress.DOWN)
   assert(rowOfKey(menu, "Up").isSelected and not menu.configurationRow.isSelected, "Down should select the Up row alone")
-  dispatch(menu, source, UIKeyPress.UP)
+  TestInput.dispatch(menu.uiRoot, source, UIKeyPress.UP)
   assert(menu.configurationRow.isSelected and not rowOfKey(menu, "Up").isSelected, "Up should select the configuration row alone")
-  dispatch(menu, source, UIKeyPress.UP)
+  TestInput.dispatch(menu.uiRoot, source, UIKeyPress.UP)
   assert(menu.configurationRow.isSelected, "Up from the configuration row should stay on it")
 
   for _ = 1, #consts.KEY_NAMES do
-    dispatch(menu, source, UIKeyPress.DOWN)
+    TestInput.dispatch(menu.uiRoot, source, UIKeyPress.DOWN)
   end
   assert(rowOfKey(menu, "Start").isSelected, "Down through the key rows should reach Start")
-  dispatch(menu, source, UIKeyPress.DOWN)
+  TestInput.dispatch(menu.uiRoot, source, UIKeyPress.DOWN)
   assert(menu.buttonRow.isSelected and not rowOfKey(menu, "Start").isSelected, "Down from Start should select the buttons alone")
   assertEqual(menu.buttonRow:getControl().title.text, "op_all_keys", "The button selected on reaching the row")
-  dispatch(menu, source, UIKeyPress.LEFT)
+  TestInput.dispatch(menu.uiRoot, source, UIKeyPress.LEFT)
   assertEqual(menu.buttonRow:getControl().title.text, "op_all_keys", "The button selected after left from the first, which doesn't wrap")
-  dispatch(menu, source, UIKeyPress.RIGHT)
+  TestInput.dispatch(menu.uiRoot, source, UIKeyPress.RIGHT)
   assertEqual(menu.buttonRow:getControl().title.text, "input_clear_all", "The button selected after right")
-  dispatch(menu, source, UIKeyPress.DOWN)
+  TestInput.dispatch(menu.uiRoot, source, UIKeyPress.DOWN)
   assert(menu.buttonRow.isSelected, "Down from the buttons should stay on them")
-  dispatch(menu, source, UIKeyPress.UP)
+  TestInput.dispatch(menu.uiRoot, source, UIKeyPress.UP)
   assert(rowOfKey(menu, "Start").isSelected and not menu.buttonRow.isSelected, "Up from the buttons should select Start alone")
   logger.trace("passed test testUpAndDownMoveBetweenTheConfigurationRowTheKeysAndTheButtons")
 end
@@ -154,7 +137,7 @@ local function testSelectingAKeyRowScrollsItIntoView()
   local source = focusAPlayerOn(menu)
   menu.uiRoot:layOut()
   for _ = 1, #consts.KEY_NAMES do
-    dispatch(menu, source, UIKeyPress.DOWN)
+    TestInput.dispatch(menu.uiRoot, source, UIKeyPress.DOWN)
   end
   menu.uiRoot:layOut()
 
@@ -174,10 +157,10 @@ local function testRightOnTheConfigurationRowPicksTheNextConfiguration()
     error("the test needs two configuration choices, there are " .. #group.buttons)
   end
 
-  dispatch(menu, source, UIKeyPress.RIGHT)
+  TestInput.dispatch(menu.uiRoot, source, UIKeyPress.RIGHT)
 
   assertEqual(menu.configIndex, group.values[2], "The configuration picked after right")
-  dispatch(menu, source, UIKeyPress.LEFT)
+  TestInput.dispatch(menu.uiRoot, source, UIKeyPress.LEFT)
   assertEqual(menu.configIndex, group.values[1], "The configuration picked after left")
   logger.trace("passed test testRightOnTheConfigurationRowPicksTheNextConfiguration")
 end

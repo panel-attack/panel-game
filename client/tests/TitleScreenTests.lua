@@ -1,5 +1,8 @@
 local TitleScreen = require("client.src.scenes.TitleScreen")
 local Theme = require("client.src.mods.Theme")
+local InputSource = require("client.src.input.InputSource")
+local inputManager = require("client.src.inputManager")
+local logger = require("common.lib.logger")
 
 local TITLE_IMAGE = {}
 
@@ -41,6 +44,53 @@ local function testDrawsNoBackgroundImageWithoutATitleImage()
   assert(titleScreen.backgroundImg == nil, "There is no title image to draw")
 end
 
+-- Returns the name of the scene the title screen replaced itself with while the action ran, if any
+---@param action function
+---@return string?
+local function sceneReplacedWhile(action)
+  local navigationStack = GAME.navigationStack
+  local replacedWith
+  GAME.navigationStack = {replace = function(_, scene, _transition, _callback) replacedWith = scene.name end}
+  local ok, err = pcall(action)
+  GAME.navigationStack = navigationStack
+  assert(ok, err)
+  return replacedWith
+end
+
+local function testAnyKeyLeavesForTheMainMenu()
+  local titleScreen = TitleScreen()
+  local replacedWith = sceneReplacedWhile(function()
+    inputManager.mappedKeys.isDown.q = 1
+    local ok, err = pcall(titleScreen.uiRoot.dispatchPresses, titleScreen.uiRoot, InputSource.anyPlayer, 0)
+    inputManager.mappedKeys.isDown.q = nil
+    inputManager.ignoredKeys.q = nil
+    assert(ok, err)
+  end)
+  assert(replacedWith == "MainMenu", "any key goes on to the main menu")
+  logger.trace("passed test testAnyKeyLeavesForTheMainMenu")
+end
+
+local function testNoKeyStaysOnTheTitleScreen()
+  local titleScreen = TitleScreen()
+  local replacedWith = sceneReplacedWhile(function()
+    titleScreen.uiRoot:dispatchPresses(InputSource.anyPlayer, 0)
+  end)
+  assert(replacedWith == nil, "the title screen waits for a key")
+  logger.trace("passed test testNoKeyStaysOnTheTitleScreen")
+end
+
+local function testAClickLeavesForTheMainMenu()
+  local titleScreen = TitleScreen()
+  local replacedWith = sceneReplacedWhile(function()
+    titleScreen.uiRoot:activate(InputSource.anyPlayer)
+  end)
+  assert(replacedWith == "MainMenu", "a click or tap anywhere goes on to the main menu")
+  logger.trace("passed test testAClickLeavesForTheMainMenu")
+end
+
 withTheme("client/tests/SceneAnimationTestData/FirstTheme", testDrawsTheTitleImageWithoutATitleScene)
 withTheme(Theme.defaultThemeDirectoryPath, testDrawsTheTitleImageAndTheTitleScene)
 withTheme(Theme.defaultThemeDirectoryPath, testDrawsNoBackgroundImageWithoutATitleImage)
+testAnyKeyLeavesForTheMainMenu()
+testNoKeyStaysOnTheTitleScreen()
+testAClickLeavesForTheMainMenu()

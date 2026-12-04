@@ -2,7 +2,10 @@ local ReplayGame = require("client.src.scenes.ReplayGame")
 local ClientMatch = require("client.src.ClientMatch")
 local ReplayV3 = require("common.data.ReplayV3")
 local FileUtils = require("client.src.FileUtils")
+local UIKeyPress = require("client.src.input.UIKeyPress")
+local ui = require("client.src.ui")
 local logger = require("common.lib.logger")
+local TestInput = require("client.tests.TestInput")
 
 -- a one player replay whose stack tops out, so its player wins it
 local replayPath = "common/tests/engine/replays/rollbackFromDeath.json"
@@ -93,7 +96,110 @@ local function testRewindingWhilePausedAtTheEndWaitsForAFrame()
   logger.trace("passed test testRewindingWhilePausedAtTheEndWaitsForAFrame")
 end
 
+-- Returns a replay scene at normal speed, paused or playing, whose match only records its pause and its abort
+---@param paused boolean?
+---@return ReplayGame
+local function replayWithAStandInMatch(paused)
+  return setmetatable({
+    uiRoot = ui.UiElement({}),
+    playbackSpeeds = {-1, 0, 0.5, 1, 2},
+    playbackSpeedIndex = 4,
+    frameAdvance = false,
+    match = {
+      isPaused = paused == true,
+      ended = false,
+      togglePause = function(match)
+        match.isPaused = not match.isPaused
+      end,
+      abort = function(match)
+        match.aborted = true
+      end,
+    },
+  }, ReplayGame)
+end
+
+-- Returns a replay at normal speed, paused or playing, after a player made the press
+---@param press UIKeyPress
+---@param paused boolean?
+---@return ReplayGame
+local function replayPressing(press, paused)
+  local replay = replayWithAStandInMatch(paused)
+  replay:handlePress(TestInput.sourcePressing(press), 0)
+  return replay
+end
+
+---@param replay ReplayGame
+---@return number # frames per update
+local function playbackSpeed(replay)
+  return replay.playbackSpeeds[replay.playbackSpeedIndex]
+end
+
+local function testSelectAdvancesAFrame()
+  assert(replayPressing(UIKeyPress.SELECT, true).frameAdvance, "select advances a paused replay a frame")
+  logger.trace("passed test testSelectAdvancesAFrame")
+end
+
+-- Start held does nothing after the pause it made
+local function testAHeldStartDoesNotToggleThePauseAgain()
+  local player = TestInput.playerWithDevice()
+  player.inputConfiguration.isPressed[UIKeyPress.PAUSE.keyName] = 1
+  local replay = replayWithAStandInMatch(true)
+  replay:handlePress(player.inputSource, 0)
+  assert(not replay.frameAdvance, "a held start doesn't advance frames")
+  assert(replay.match.isPaused, "a held start doesn't toggle the pause again")
+  logger.trace("passed test testAHeldStartDoesNotToggleThePauseAgain")
+end
+
+local function testRightPlaysFaster()
+  assert(playbackSpeed(replayPressing(UIKeyPress.RIGHT)) == 2, "right raises the speed")
+  logger.trace("passed test testRightPlaysFaster")
+end
+
+local function testLeftPlaysSlower()
+  assert(playbackSpeed(replayPressing(UIKeyPress.LEFT)) == 0.5, "left lowers the speed")
+  logger.trace("passed test testLeftPlaysSlower")
+end
+
+local function testStartPausesAndResumes()
+  assert(replayPressing(UIKeyPress.PAUSE).match.isPaused, "start pauses")
+  assert(not replayPressing(UIKeyPress.PAUSE, true).match.isPaused, "start resumes")
+  logger.trace("passed test testStartPausesAndResumes")
+end
+
+local function testBackPausesAPlayingReplay()
+  local replay = replayPressing(UIKeyPress.BACK)
+  assert(replay.match.isPaused and not replay.match.aborted, "back pauses a playing replay")
+  logger.trace("passed test testBackPausesAPlayingReplay")
+end
+
+local function testBackLeavesAPausedReplay()
+  local navigationStack = GAME.navigationStack
+  local popped = false
+  GAME.navigationStack = {pop = function() popped = true end}
+  local ok, replay = pcall(replayPressing, UIKeyPress.BACK, true)
+  GAME.navigationStack = navigationStack
+  assert(ok, replay)
+  assert(replay.match.aborted and popped, "back leaves a paused replay")
+  logger.trace("passed test testBackLeavesAPausedReplay")
+end
+
+local function testAnEndedReplayKeepsItsPlaybackControls()
+  local replay = replayWithAStandInMatch()
+  replay.match.ended = true
+  replay:handlePress(TestInput.sourcePressing(UIKeyPress.LEFT), 0)
+  assert(playbackSpeed(replay) == 0.5, "left still lowers the speed at the replay's end, so it can be rewound")
+  logger.trace("passed test testAnEndedReplayKeepsItsPlaybackControls")
+end
+
 logger.info("running ReplayGameTests")
 testRewindingFromTheEndTakesTheWinBack()
 testReachingTheEndAgainCreditsTheWinOnce()
 testRewindingWhilePausedAtTheEndWaitsForAFrame()
+testSelectAdvancesAFrame()
+testAHeldStartDoesNotToggleThePauseAgain()
+testRightPlaysFaster()
+testLeftPlaysSlower()
+testStartPausesAndResumes()
+testBackPausesAPlayingReplay()
+testBackLeavesAPausedReplay()
+testAnEndedReplayKeepsItsPlaybackControls()

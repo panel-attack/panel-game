@@ -6,16 +6,7 @@ local UIElement = require("client.src.ui.UIElement")
 local inputManager = require("client.src.inputManager")
 local consts = require("common.engine.consts")
 local logger = require("common.lib.logger")
-
-local function createFakeDevice()
-  return {isDown = {}, isPressed = {}, isUp = {}}
-end
-
-local function createPlayerWithDevice()
-  local player = Player("p1", -1, true)
-  player.inputConfiguration = createFakeDevice()
-  return player
-end
+local TestInput = require("client.tests.TestInput")
 
 -- Runs test with only the given keys bound and in the given state, putting the real bindings and keys back afterwards
 ---@param bindings table<string, string>[] per input configuration, the key each key name is bound to
@@ -50,16 +41,16 @@ local function withKeys(bindings, keys, test)
 end
 
 local function testPlayerSourceReadsClaimedDevice()
-  local player = createPlayerWithDevice()
+  local player = TestInput.playerWithDevice()
 
   assert(player.inputSource:getDevice() == player.inputConfiguration, "a player's source should read the player's claimed device")
   logger.trace("passed test testPlayerSourceReadsClaimedDevice")
 end
 
 local function testPlayerSourceKeepsIdentityAcrossDeviceSwap()
-  local player = createPlayerWithDevice()
+  local player = TestInput.playerWithDevice()
   local source = player.inputSource
-  local secondDevice = createFakeDevice()
+  local secondDevice = TestInput.device()
   player.inputConfiguration = secondDevice
 
   assert(player.inputSource == source, "swapping devices should not replace the player's source")
@@ -83,7 +74,7 @@ local function testEachPressReadsItsKeyOfThePlayersDevice()
   }
   for name, keyName in pairs(keyNames) do
     local press = UIKeyPress[name]
-    local player = createPlayerWithDevice()
+    local player = TestInput.playerWithDevice()
     assert(not player.inputSource:isPressed(press), name .. " should not be pressed while no key is down")
     player.inputConfiguration.isDown[keyName] = true
     assert(player.inputSource:isPressed(press), name .. " should be pressed on the frame " .. keyName .. " goes down")
@@ -92,7 +83,7 @@ local function testEachPressReadsItsKeyOfThePlayersDevice()
 end
 
 local function testReadingSomethingThatIsNoPressAsserts()
-  local player = createPlayerWithDevice()
+  local player = TestInput.playerWithDevice()
 
   assert(not pcall(player.inputSource.isPressed, player.inputSource, "select"), "a press name is no press")
   assert(not pcall(player.inputSource.isPressed, player.inputSource, nil), "a misspelled press should assert")
@@ -100,7 +91,7 @@ local function testReadingSomethingThatIsNoPressAsserts()
 end
 
 local function testStartDoesNotSelect()
-  local player = createPlayerWithDevice()
+  local player = TestInput.playerWithDevice()
   player.inputConfiguration.isDown.Start = true
 
   assert(not player.inputSource:isPressed(UIKeyPress.SELECT), "start should not select")
@@ -112,7 +103,7 @@ local function testStartDoesNotSelect()
 end
 
 local function testPlayerSourceDoesNotReadOtherDevicesOrFallbackKeys()
-  local player = createPlayerWithDevice()
+  local player = TestInput.playerWithDevice()
 
   withKeys({{Swap1 = "j"}}, {down = {"j", "return"}}, function()
     assert(not player.inputSource:isPressed(UIKeyPress.SELECT), "a player's source should read only the player's device")
@@ -198,7 +189,7 @@ end
 
 -- changing the input device in character select releases every player's device from one player's press
 local function testASceneSkipsASourceWhoseDeviceAnEarlierPressReleased()
-  local first, second = createPlayerWithDevice(), createPlayerWithDevice()
+  local first, second = TestInput.playerWithDevice(), TestInput.playerWithDevice()
   local scene = Scene({})
   scene.getInputSources = function()
     return {first.inputSource, second.inputSource}

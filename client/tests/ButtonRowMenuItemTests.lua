@@ -3,7 +3,7 @@ local ButtonMenuItem = require("client.src.ui.ButtonMenuItem")
 local Menu = require("client.src.ui.Menu")
 local UIElement = require("client.src.ui.UIElement")
 local Layout = require("client.src.ui.Layout")
-local Player = require("client.src.Player")
+local TestInput = require("client.tests.TestInput")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local touchHandler = require("client.src.ui.touchHandler")
 local TestUtils = require("common.tests.TestUtils")
@@ -25,30 +25,6 @@ local function oneTwoThreeRow()
   return ButtonRowMenuItem({buttons = buttons}), runs
 end
 
--- Returns the keys of a device that has none of them down, for the test to press
-local function createFakeInputs()
-  return {isDown = {}, isPressed = {}, isUp = {}}
-end
-
--- Returns the input source of a new player whose presses the test sets
----@return InputSource
-local function createPlayerSource()
-  local player = Player("buttonRowTester", -1, true)
-  player.inputConfiguration = createFakeInputs()
-  return player.inputSource
-end
-
--- Dispatches one frame from root in which the source makes the press
----@param root UiElement
----@param source InputSource
----@param press UIKeyPress
-local function dispatch(root, source, press)
-  local device = source:getDevice()
-  device.isDown[press.keyName] = true
-  root:dispatchPresses(source, 0)
-  device.isDown[press.keyName] = nil
-end
-
 -- Returns a menu of a button row under a key row stand-in, the menu focused by a new player from a root, the button row selected
 ---@return UiElement root
 ---@return Menu menu
@@ -62,7 +38,7 @@ local function focusedMenuWithARowSelected()
   local root = UIElement({})
   root.isFocusRoot = true
   root:addChild(menu)
-  local source = createPlayerSource()
+  local source = TestInput.playerSource()
   root:focusChild(menu, source)
   menu:setSelectedIndex(2)
   return root, menu, row, runs, source
@@ -97,10 +73,10 @@ end
 local function rightLeftAndSelectRunTheButtonMovedTo()
   local root, menu, row, runs, source = focusedMenuWithARowSelected()
 
-  dispatch(root, source, UIKeyPress.RIGHT)
-  dispatch(root, source, UIKeyPress.RIGHT)
-  dispatch(root, source, UIKeyPress.LEFT)
-  dispatch(root, source, UIKeyPress.SELECT)
+  TestInput.dispatch(root, source, UIKeyPress.RIGHT)
+  TestInput.dispatch(root, source, UIKeyPress.RIGHT)
+  TestInput.dispatch(root, source, UIKeyPress.LEFT)
+  TestInput.dispatch(root, source, UIKeyPress.SELECT)
 
   assertEqual(menu.selectedIndex, 2, "The menu's selection")
   assert(row.buttons[2].isSelected and not row.buttons[1].isSelected, "Two should be the selected button")
@@ -112,11 +88,11 @@ end
 local function theSelectionStopsAtTheRowsEnds()
   local root, _, row, _, source = focusedMenuWithARowSelected()
 
-  dispatch(root, source, UIKeyPress.LEFT)
+  TestInput.dispatch(root, source, UIKeyPress.LEFT)
   assert(row.buttons[1].isSelected, "Left on the first button should keep it selected")
 
   for _ = 1, 3 do
-    dispatch(root, source, UIKeyPress.RIGHT)
+    TestInput.dispatch(root, source, UIKeyPress.RIGHT)
   end
   assert(row.buttons[3].isSelected, "Right on the last button should keep it selected")
 end
@@ -125,7 +101,7 @@ end
 local function upLeavesTheRow()
   local root, menu, _, _, source = focusedMenuWithARowSelected()
 
-  dispatch(root, source, UIKeyPress.UP)
+  TestInput.dispatch(root, source, UIKeyPress.UP)
 
   assertEqual(menu.selectedIndex, 1, "The menu's selection after up from the button row")
 end
