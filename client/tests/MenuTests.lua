@@ -38,6 +38,15 @@ local function aStretchedButtonRowKeepsItsTitleAtItsLeft()
   assert(titleX == 22, "the title is " .. titleX .. " from the row's left")
 end
 
+-- Returns whether the item is wholly inside the menu where the menu is scrolled to
+---@param menu Menu
+---@param item MenuItem
+---@return boolean
+local function isWhollyInView(menu, item)
+  local top = item.layoutRect.y + menu.scrollY
+  return top >= 0 and top + item.layoutRect.height <= menu.layoutRect.height
+end
+
 local function aMenuThatFitsItemsOfFractionalHeightsMarksNoneCut()
   local menuItems = {}
   for i = 1, 3 do
@@ -50,8 +59,7 @@ local function aMenuThatFitsItemsOfFractionalHeightsMarksNoneCut()
   local last = menuItems[3].layoutRect
   local height = menu.layoutRect.height
   assert(last.y + last.height == height, "the last item ends at " .. last.y + last.height .. " of the menu's " .. height)
-  assert(menuItems[3].isVisible, "the menu hides its last item")
-  assert(not menu.upIndicator.isVisible and not menu.downIndicator.isVisible, "the menu marks items cut off")
+  assert(not menu:hasContentPast("top") and not menu:hasContentPast("bottom"), "the menu marks items cut off")
 end
 
 -- Returns a laid out menu 50 high of count items 24 high, so no more than two of them fit
@@ -72,17 +80,19 @@ local function selectingAnItemBelowScrollsToItWithoutALayout()
   menu:setSelectedIndex(4)
 
   assert(not menu.layoutDirty, "selecting an item should leave the layout as it is")
-  assert(menu.menuItems[4].isVisible and not menu.menuItems[1].isVisible, "the menu should show the selected item")
-  assert(menu.upIndicator.isVisible, "items are cut off above")
+  assert(isWhollyInView(menu, menu.menuItems[4]), "the menu should show the selected item")
+  assert(menu:hasContentPast("top"), "items are cut off above")
 end
 
-local function aMenuScrollsNoFurtherThanItsLastItemWhollyInView()
+local function aMenuScrollsNoFurtherThanItsLastItem()
   local menu = scrollingMenu(5)
   menu:scrollBy(0, -1000)
 
   local _, maxY = menu:getMaxScroll()
   assert(maxY > 0 and menu.scrollY == -maxY, "scrolled to " .. menu.scrollY .. " of " .. maxY)
-  assert(menu.menuItems[5].isVisible and not menu.downIndicator.isVisible, "the last item should be wholly in the menu")
+  local last = menu.menuItems[5].layoutRect
+  assertEqual(last.y + last.height + menu.scrollY, menu.layoutRect.height, "The last item's bottom in the menu")
+  assert(not menu:hasContentPast("bottom"), "nothing should continue past the bottom")
 end
 
 local function aWheelStepOverAMenuSelectsTheNextItemAndStopsAtTheEnds()
@@ -92,7 +102,7 @@ local function aWheelStepOverAMenuSelectsTheNextItemAndStopsAtTheEnds()
   GAME.uiRoot:layOut()
   touchHandler:scroll(510, 510, 0, -1)
   local selectedAfterOneStepDown = menu.selectedIndex
-  local secondItemIsShown = menu.menuItems[2].isVisible
+  local secondItemIsShown = isWhollyInView(menu, menu.menuItems[2])
   for _ = 1, 3 do
     touchHandler:scroll(510, 510, 0, 1)
   end
@@ -106,7 +116,7 @@ local function aWheelStepOverAMenuSelectsTheNextItemAndStopsAtTheEnds()
   assert(secondItemIsShown, "the item one step down selected should be in view")
   assert(selectedAfterStepsUp == 1, "steps up past the first item selected item " .. selectedAfterStepsUp)
   assert(menu.selectedIndex == 5, "steps down past the last item selected item " .. menu.selectedIndex)
-  assert(menu.menuItems[5].isVisible, "the last item should be in view once it is selected")
+  assert(isWhollyInView(menu, menu.menuItems[5]), "the last item should be in view once it is selected")
 end
 
 local function onlyTheSelectedItemIsInTheSelectedDrawState()
@@ -194,26 +204,60 @@ local function aMenuGivenAHeightAfterItIsMadeScrollsToAnItemBelow()
   menu:layOut()
 
   assert(menu.scrollY < 0, "the menu stayed scrolled to " .. menu.scrollY)
-  assert(menuItems[5].isVisible, "the selected last item is hidden")
+  assert(isWhollyInView(menu, menuItems[5]), "the selected last item is cut off")
 end
 
--- A scroll that stops part way down an item, as a touch dragging the menu leaves it, lands on the closest item's top, so the
--- first item shown starts at the menu's top rather than below a gap where the cut-off one was
-local function aScrollLandsOnTheClosestItemsTop()
+-- A scroll that stops part way down an item, as a touch dragging the menu leaves it, stays there, the item cut off by the
+-- menu's top still shown
+local function aScrollCanStopPartWayDownAnItem()
+  local menu = scrollingMenu(5)
+  local secondTop = menu.menuItems[2].layoutRect.y
+
+  menu:setScroll(0, -(secondTop + 6))
+
+  assertEqual(menu.scrollY, -(secondTop + 6), "The scroll a little past the second item's top")
+  assert(menu.menuItems[2].isVisible, "the item cut off by the top should still be drawn")
+end
+
+-- A touch on an item the menu's bottom cuts off selects it and scrolls it wholly into view
+local function aTouchOnACutOffItemScrollsItIntoView()
   local menuItems = {}
   for i = 1, 5 do
-    menuItems[i] = ui.MenuItem({layoutRules = {sizing = Layout.fixedSize(44, 24)}})
+    menuItems[i] = ui.ButtonMenuItem({title = "item " .. i, translate = false, onClick = function() end})
+    menuItems[i]:setLayoutRule("sizing", Layout.fixedSize(200, 24))
   end
-  local menu = ui.Menu({menuItems = menuItems, layoutRules = {sizing = {vertical = Layout.fixed(50)}}})
+  local menu = ui.Menu({menuItems = menuItems, layoutRules = {sizing = {vertical = Layout.fixed(50)}, floating = Layout.floatAt("leftTop", 0, 0)}})
+  GAME.uiRoot:addChild(menu)
+  local ok, err = pcall(function()
+    GAME.uiRoot:layOut()
+    -- items 24 high 8 apart in a menu 50 high: the second one is cut off by the bottom
+    local cutItem = menu.menuItems[2]
+    assert(not isWhollyInView(menu, cutItem), "the second item should start cut off")
+    local x, y = cutItem:getScreenPos()
+    touchHandler:touch(x + 1, y + 1)
+    assertEqual(menu.selectedIndex, 2, "The selected item")
+    assert(isWhollyInView(menu, cutItem), "the touched item should be scrolled wholly into view")
+  end)
+  touchHandler:release(-1, -1)
+  menu:detach()
+  if not ok then
+    error(err, 0)
+  end
+end
+
+-- An element put above an item, such as a section heading, is skipped by the selection and scrolled into view with its item
+local function anElementAboveAnItemScrollsIntoViewWithIt()
+  local menu = scrollingMenu(5)
+  local heading = ui.UiElement({layoutRules = {sizing = Layout.fixedSize(44, 10)}})
+  menu:addElementAbove(heading, menu.menuItems[4])
   menu:layOut()
-  local secondTop = menuItems[2].layoutRect.y
-  local thirdTop = menuItems[3].layoutRect.y
+  menu:setSelectedIndex(5)
+  menu:setSelectedIndex(4)
 
-  menu:setScroll(0, -(secondTop + 5))
-  assertEqual(menu.scrollY, -secondTop, "The scroll a little past the second item's top")
-
-  menu:setScroll(0, -(thirdTop - 5))
-  assertEqual(menu.scrollY, -thirdTop, "The scroll a little before the third item's top")
+  local headingTop = heading.layoutRect.y + menu.scrollY
+  assertEqual(headingTop, 0, "The heading's top in the menu")
+  assertEqual(menu.selectedIndex, 4, "The selected item")
+  assert(pressIn(menu, UIKeyPress.UP) and menu.selectedIndex == 3, "up from the item under the heading should select the one above it")
 end
 
 local function aMenuUpdatesAnItemItScrollsIntoViewBeforeItIsDrawn()
@@ -260,12 +304,14 @@ onlyTheSelectedItemIsInTheSelectedDrawState()
 aMenuGivenAGapSpacesItsItemsByIt()
 anItemKeptByNewItemsIsSelectedOnlyIfItIsTheSelectedOne()
 aMenuGivenAHeightAfterItIsMadeScrollsToAnItemBelow()
-aScrollLandsOnTheClosestItemsTop()
+aScrollCanStopPartWayDownAnItem()
+aTouchOnACutOffItemScrollsItIntoView()
+anElementAboveAnItemScrollsIntoViewWithIt()
 aMenuUpdatesAnItemItScrollsIntoViewBeforeItIsDrawn()
 aMenuUpdatesItsItems()
 aWheelStepOverAMenuSelectsTheNextItemAndStopsAtTheEnds()
 selectingAnItemBelowScrollsToItWithoutALayout()
-aMenuScrollsNoFurtherThanItsLastItemWhollyInView()
+aMenuScrollsNoFurtherThanItsLastItem()
 aMenuStretchesEveryItemToTheWidest()
 aStretchedButtonRowKeepsItsTitleAtItsLeft()
 aMenuThatFitsItemsOfFractionalHeightsMarksNoneCut()

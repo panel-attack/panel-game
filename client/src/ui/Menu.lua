@@ -2,7 +2,6 @@ local table = table
 
 local PATH = (...):gsub('%.[^%.]+$', '')
 local UIElement = require(PATH .. ".UIElement")
-local Label = require(PATH .. ".Label")
 local Layout = require(PATH .. ".Layout")
 local LayoutSolver = require(PATH .. ".LayoutSolver")
 local class = require("common.lib.class")
@@ -17,7 +16,9 @@ local VERTICAL_CLIP = {vertical = true}
 -- It requires the passed in menu items to have valid widths and puts its layoutRules' childGap between each, 8 when that
 -- isn't given. Its height is its layoutRules' sizing.vertical, fitting all items when that isn't fixed, and its width is its
 -- sizing.horizontal, the maximum of all buttons when that isn't given.
--- Items that don't fit wholly where the menu is scrolled to are hidden.
+-- When its items don't all fit it scrolls them, drawing those cut off by its edges clipped with the theme's scroll cue on
+-- each side more continues (see UIElement), and scrolls a selected item wholly into view. Other elements, such as section
+-- headings, can sit between the items; the selection skips them.
 ---@class Menu : UiElement
 ---@field scrollToSelected boolean true from a selection made while the layout was out of date until the next layout
 --- scrolls the selected item into view
@@ -43,25 +44,8 @@ local Menu = class(
     self:setLayoutRule("childGap", self.layoutRules.childGap or BUTTON_VERTICAL_PADDING)
     self:setLayoutRule("sizing", {horizontal = widthSizing or Layout.FIT, vertical = heightSizing or Layout.FIT})
 
-    self.upIndicator = Label.createBody({
-      text = "^",
-      translate = false,
-      isVisible = false,
-      layoutRules = {floating = Layout.floatAt("centerTop", 0, -14)}
-    })
-    self.downIndicator = Label.createBody({
-      text = "v",
-      translate = false,
-      isVisible = false,
-      layoutRules = {floating = Layout.floatAt("centerBottom")}
-    })
-    self:addChild(self.upIndicator)
-    self:addChild(self.downIndicator)
-
     self.centerOffset = 0
     self.scrollToSelected = false
-    self.firstActiveIndex = 1
-    self.lastActiveIndex = 1
     self:setMenuItems(options.menuItems)
   end,
   UIElement
@@ -136,120 +120,57 @@ function Menu:addItemChild(menuItem)
   self:addChild(menuItem)
 end
 
--- Shows the items that fit wholly in the menu where it is scrolled to, updating each it newly shows, shows an indicator on
--- each side items are cut off, and centers the items shown vertically when the theme asks for it
-function Menu:showItemsInView()
-  self.upIndicator:setVisibility(false)
-  self.downIndicator:setVisibility(false)
-  self.firstActiveIndex = nil
-  self.lastActiveIndex = nil
-
-  local height = self.layoutRect.height
-  local shownHeight = 0
-  local menuFull = false
-  for i, menuItem in ipairs(self.menuItems) do
-    local rect = menuItem.layoutRect
-    local wasVisible = menuItem.isVisible
-    menuItem:setVisibility(false)
-    local scrolledY = rect.y + self.scrollY
-    if scrolledY < 0 then
-      self.upIndicator:setVisibility(true)
-    end
-    if menuFull == false and scrolledY >= 0 then
-      if scrolledY + rect.height <= height + LayoutSolver.FLOAT_TOLERANCE then
-        if self.firstActiveIndex == nil then
-          self.firstActiveIndex = i
-        end
-        menuItem:setVisibility(true)
-        if not wasVisible then
-          -- a hidden item isn't updated, so one scrolled into view is updated now, before it is drawn
-          menuItem:update(0)
-        end
-      else
-        self.downIndicator:setVisibility(true)
-        menuFull = true
-      end
-    end
-    if menuFull == false then
-      self.lastActiveIndex = i
-      shownHeight = scrolledY + rect.height
-    end
-  end
-  self.centerOffset = self.centerVertically and LayoutSolver.toEvenPoints((height - shownHeight) / 2) or 0
+-- Puts the element, such as a section heading, in the menu's flow right above the item; the selection skips it, and selecting
+-- the item scrolls it into view with the item
+---@param element UiElement
+---@param menuItem MenuItem
+function Menu:addElementAbove(element, menuItem)
+  self:addChild(element)
+  self:moveChild(element, tableUtils.indexOf(self.children, menuItem))
 end
 
--- Scrolls the selected item into view, to the item that puts it at the top, or the bottom when it was below
+-- Returns the top of the elements in the flow right above the item that aren't items, such as its section heading, or the
+-- item's own top when there are none
+---@param menuItem MenuItem
+---@return number
+function Menu:getTopAbove(menuItem)
+  local top = menuItem.layoutRect.y
+  local index = tableUtils.indexOf(self.children, menuItem)
+  for i = index - 1, 1, -1 do
+    local child = self.children[i]
+    if child.layoutRules.floating ~= nil or tableUtils.indexOf(self.menuItems, child) then
+      break
+    end
+    top = child.layoutRect.y
+  end
+  return top
+end
+
+-- Scrolls just far enough that the selected item, and the elements right above it that aren't items, are wholly in view
 function Menu:scrollSelectedIntoView()
-  local index = self.selectedIndex
-  if #self.menuItems == 0 then
+  local item = self.menuItems[self.selectedIndex]
+  if not item then
     return
   end
-  if self.firstActiveIndex == nil or self.firstActiveIndex > index then
-    self:setScroll(0, -self.menuItems[index].layoutRect.y)
-  elseif self.lastActiveIndex < index then
-    local currentIndex = 1
-    local bottomOfDesiredIndex = self.menuItems[index].layoutRect.y + self.menuItems[index].layoutRect.height
-    while self.menuItems[currentIndex].layoutRect.y + self.layoutRect.height + LayoutSolver.FLOAT_TOLERANCE < bottomOfDesiredIndex do
-      currentIndex = currentIndex + 1
-      if currentIndex >= #self.menuItems then
-        break
-      end
-    end
-    self:setScroll(0, -self.menuItems[currentIndex].layoutRect.y)
-  end
+  local top = self:getTopAbove(item)
+  local rect = item.layoutRect
+  self:scrollAreaIntoView(rect.x, top, rect.width, rect.y + rect.height - top)
 end
 
--- Scrolls to the top of the item closest to the offset, as the menu shows only whole items, so a touch dragging the menu
--- leaves no gap where an item cut off at the top was
----@param x number
----@param y number
-function Menu:setScroll(x, y)
-  local closestTop
-  for _, menuItem in ipairs(self.menuItems) do
-    local top = menuItem.layoutRect.y
-    if closestTop == nil or math.abs(top + y) < math.abs(closestTop + y) then
-      closestTop = top
-    end
-  end
-  UIElement.setScroll(self, x, closestTop and -closestTop or y)
-end
-
--- Returns how far the menu scrolls: to the first item that, at the top, leaves the last item wholly in the menu
----@return number maxX
----@return number maxY
-function Menu:getMaxScroll()
-  local lastItem = self.menuItems[#self.menuItems]
-  if not self.layoutRules.clip or not lastItem then
-    return 0, 0
-  end
-  local contentHeight = lastItem.layoutRect.y + lastItem.layoutRect.height
-  local reach = self.layoutRect.height + LayoutSolver.FLOAT_TOLERANCE
-  if contentHeight <= reach then
-    return 0, 0
-  end
-  for _, menuItem in ipairs(self.menuItems) do
-    if menuItem.layoutRect.y + reach >= contentHeight then
-      return 0, menuItem.layoutRect.y
-    end
-  end
-  return 0, lastItem.layoutRect.y
-end
-
--- Shows the items in view once the layout placed them, after scrolling to an item selected since the last layout
+-- Centers the items once the layout placed them, when they all fit and the theme asks for it, then scrolls to an item
+-- selected since the last layout
 ---@param width number
 ---@param height number
 function Menu:onLayoutSized(width, height)
   UIElement.onLayoutSized(self, width, height)
-  self:showItemsInView()
+  local _, maxY = self:getMaxScroll()
+  local lastItem = self.menuItems[#self.menuItems]
+  local contentHeight = lastItem and lastItem.layoutRect.y + lastItem.layoutRect.height or 0
+  self.centerOffset = self.centerVertically and maxY == 0 and LayoutSolver.toEvenPoints((height - contentHeight) / 2) or 0
   if self.scrollToSelected then
     self.scrollToSelected = false
     self:scrollSelectedIntoView()
   end
-end
-
--- Shows the items that fit where the menu was scrolled to
-function Menu:onScrollChanged()
-  self:showItemsInView()
 end
 
 -- The items are drawn and touched where the menu is scrolled to, moved down when they are centered
@@ -386,7 +307,7 @@ function Menu:selectNextItem()
   return true
 end
 
--- Selects the item a touch landed in. The menu stays scrolled where it is, as only items wholly in view can be touched.
+-- Selects the item a touch landed in, scrolling it wholly into view when the menu's edge cut it off
 ---@param child UiElement
 function Menu:selectChild(child)
   local index = tableUtils.indexOf(self.menuItems, child)
@@ -435,18 +356,6 @@ function Menu:onScroll(dx, dy)
   if dy ~= 0 and index ~= self.selectedIndex then
     self:setSelectedIndex(index)
     self:playMoveSfx()
-  end
-end
-
--- Draws the items unclipped where the menu is scrolled to, as the ones cut off are hidden, and the indicators moved
--- with the centered items
-function Menu:drawChildren()
-  local _, flowOffsetY = self:getFlowOffset()
-  for _, uiElement in ipairs(self.children) do
-    love.graphics.push("transform")
-    love.graphics.translate(0, uiElement.layoutRules.floating and self.centerOffset or flowOffsetY)
-    uiElement:draw()
-    love.graphics.pop()
   end
 end
 

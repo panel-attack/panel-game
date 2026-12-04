@@ -164,10 +164,7 @@ local function testMenuStacksItsItems()
   assert(near(screenY(items[2]) - screenY(items[1]), step), "items " .. step .. " apart expected")
   local height = menu.layoutRect.height
   assert(height == 3 * itemHeight + 2 * ui.Menu.BUTTON_VERTICAL_PADDING, "menu height " .. height)
-  for i, item in ipairs(items) do
-    assert(item.isVisible, "item " .. i .. " of a menu that fits its items is hidden")
-  end
-  assert(not menu.upIndicator.isVisible and not menu.downIndicator.isVisible, "a menu showing all its items marks none cut")
+  assert(not menu:hasContentPast("top") and not menu:hasContentPast("bottom"), "a menu showing all its items marks none cut")
   logger.trace("passed test testMenuStacksItsItems")
 end
 
@@ -185,11 +182,9 @@ local function testMenuScrollsTheSelectedItemIntoView()
   menu:layOut()
   local menuTop = screenY(menu)
   local itemTop = screenY(items[6])
-  assert(items[6].isVisible, "item 6 is hidden")
   assert(itemTop >= menuTop and itemTop + itemHeight <= menuTop + menu.layoutRect.height,
          "item 6 at " .. itemTop .. ", menu at " .. menuTop)
-  assert(menu.upIndicator.isVisible and not menu.downIndicator.isVisible, "only the up indicator shows")
-  assert(not items[1].isVisible, "a menu hides the items cut off")
+  assert(menu:hasContentPast("top") and not menu:hasContentPast("bottom"), "only the top should be marked cut off")
   logger.trace("passed test testMenuScrollsTheSelectedItemIntoView")
 end
 
