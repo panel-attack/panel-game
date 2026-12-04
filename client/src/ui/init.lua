@@ -90,6 +90,8 @@ local ui = {
   PanelCarousel = import("./PanelCarousel"),
   ---@source PixelFontLabel.lua
   PixelFontLabel = import("./PixelFontLabel"),
+  ---@source ScreenBar.lua
+  ScreenBar = import("./ScreenBar"),
   ---@source ScrollContainer.lua
   ScrollContainer = import("./ScrollContainer"),
   ---@source ScrollMenu.lua

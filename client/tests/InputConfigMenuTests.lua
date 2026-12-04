@@ -76,7 +76,7 @@ end
 local function focusAPlayerOn(menu)
   local player = Player("inputConfigMenuTester", -1, true)
   player.inputConfiguration = createFakeInputs()
-  menu.uiRoot:focusChild(menu.menu, player.inputSource)
+  menu.uiRoot:focusChild(menu.screen, player.inputSource)
   return player.inputSource
 end
 
@@ -91,32 +91,78 @@ local function dispatch(menu, source, press)
   device.isDown[press.keyName] = nil
 end
 
--- The menu ends on the screen, scrolling its rows in it
-local function testTheMenuEndsOnTheScreen()
+-- The configuration row and the buttons are on the screen, the key rows between them scrolling in the room they leave
+local function testTheKeyRowsScrollBetweenBarsHoldingTheConfigurationRowAndTheButtons()
   local menu = InputConfigMenu()
   menu.uiRoot:layOut()
 
-  local _, menuY = menu.menu:getScreenPos()
-  assert(menuY + menu.menu.layoutRect.height <= consts.CANVAS_HEIGHT, "The menu should end on the screen")
-  logger.trace("passed test testTheMenuEndsOnTheScreen")
+  local topBarX, topBarY = menu.topBar:getScreenPos()
+  local _, bottomBarY = menu.bottomBar:getScreenPos()
+  local _, rowY = menu.configurationRow:getScreenPos()
+  local _, keysY = menu.keysMenu:getScreenPos()
+  local _, buttonsY = menu.buttonRow:getScreenPos()
+  assertEqual(topBarX, 0, "The top bar's left")
+  assertEqual(topBarY, 0, "The top bar's top")
+  assertEqual(menu.topBar.layoutRect.width, consts.CANVAS_WIDTH, "The top bar's width")
+  assertEqual(bottomBarY + menu.bottomBar.layoutRect.height, consts.CANVAS_HEIGHT, "The bottom bar's bottom")
+  assertEqual(menu.bottomBar.layoutRect.width, consts.CANVAS_WIDTH, "The bottom bar's width")
+  assert(rowY >= topBarY and rowY + menu.configurationRow.layoutRect.height <= topBarY + menu.topBar.layoutRect.height,
+         "The configuration row should be on the top bar")
+  assert(buttonsY >= bottomBarY, "The buttons should be on the bottom bar")
+  assertEqual(keysY, topBarY + menu.topBar.layoutRect.height, "The key rows' top, the top bar's bottom")
+  assertEqual(keysY + menu.keysMenu.layoutRect.height, bottomBarY, "The key rows' bottom, the bottom bar's top")
+  assertEqual(menu.keysMenu.layoutRect.width, 470, "The key rows' width on the canvas")
+  assertEqual(menu.configurationRow.layoutRect.width, 470, "The configuration row's width on the canvas")
+  logger.trace("passed test testTheKeyRowsScrollBetweenBarsHoldingTheConfigurationRowAndTheButtons")
 end
 
--- Down from the last key row reaches the row of buttons under it, on Set all keys, and right moves to Clear all
-local function testDownFromTheLastKeyRowReachesTheButtonRow()
+-- Down goes from the configuration row through every key row to the buttons, and up from the first key row back; only the
+-- part the presses go to is drawn selected
+local function testUpAndDownMoveBetweenTheConfigurationRowTheKeysAndTheButtons()
   local menu = InputConfigMenu()
   local source = focusAPlayerOn(menu)
-  menu.menu:setSelectedIndex(#consts.KEY_NAMES + 1)
+  assert(menu.configurationRow.isSelected, "The configuration row should start selected")
 
   dispatch(menu, source, UIKeyPress.DOWN)
+  assert(rowOfKey(menu, "Up").isSelected and not menu.configurationRow.isSelected, "Down should select the Up row alone")
+  dispatch(menu, source, UIKeyPress.UP)
+  assert(menu.configurationRow.isSelected and not rowOfKey(menu, "Up").isSelected, "Up should select the configuration row alone")
+  dispatch(menu, source, UIKeyPress.UP)
+  assert(menu.configurationRow.isSelected, "Up from the configuration row should stay on it")
 
-  assert(menu.menu.menuItems[menu.menu.selectedIndex] == menu.buttonRow, "Down from the last key row should select the button row")
+  for _ = 1, #consts.KEY_NAMES do
+    dispatch(menu, source, UIKeyPress.DOWN)
+  end
+  assert(rowOfKey(menu, "Start").isSelected, "Down through the key rows should reach Start")
+  dispatch(menu, source, UIKeyPress.DOWN)
+  assert(menu.buttonRow.isSelected and not rowOfKey(menu, "Start").isSelected, "Down from Start should select the buttons alone")
   assertEqual(menu.buttonRow:getControl().title.text, "op_all_keys", "The button selected on reaching the row")
-
+  dispatch(menu, source, UIKeyPress.LEFT)
+  assertEqual(menu.buttonRow:getControl().title.text, "op_all_keys", "The button selected after left from the first, which doesn't wrap")
   dispatch(menu, source, UIKeyPress.RIGHT)
-
   assertEqual(menu.buttonRow:getControl().title.text, "input_clear_all", "The button selected after right")
-  assert(menu.buttonRow:getControl().isSelected, "Clear all should be drawn selected")
-  logger.trace("passed test testDownFromTheLastKeyRowReachesTheButtonRow")
+  dispatch(menu, source, UIKeyPress.DOWN)
+  assert(menu.buttonRow.isSelected, "Down from the buttons should stay on them")
+  dispatch(menu, source, UIKeyPress.UP)
+  assert(rowOfKey(menu, "Start").isSelected and not menu.buttonRow.isSelected, "Up from the buttons should select Start alone")
+  logger.trace("passed test testUpAndDownMoveBetweenTheConfigurationRowTheKeysAndTheButtons")
+end
+
+-- Selecting a key row the screen's room cuts off scrolls it, with its section heading over it, wholly into view
+local function testSelectingAKeyRowScrollsItIntoView()
+  local menu = InputConfigMenu()
+  local source = focusAPlayerOn(menu)
+  menu.uiRoot:layOut()
+  for _ = 1, #consts.KEY_NAMES do
+    dispatch(menu, source, UIKeyPress.DOWN)
+  end
+  menu.uiRoot:layOut()
+
+  local keys = menu.keysMenu
+  local start = rowOfKey(menu, "Start").layoutRect
+  local startBottom = start.y + start.height + keys.scrollY
+  assert(startBottom <= keys.layoutRect.height, "Start should end in the key rows' room, it ends at " .. startBottom)
+  logger.trace("passed test testSelectingAKeyRowScrollsItIntoView")
 end
 
 -- Left and right on the configuration row pick the configuration beside the picked one
@@ -325,8 +371,9 @@ end
 
 testAnIdleFrameKeepsTheConfigurationChoices()
 testDisconnectingAGamepadRenamesItsBindings()
-testTheMenuEndsOnTheScreen()
-testDownFromTheLastKeyRowReachesTheButtonRow()
+testTheKeyRowsScrollBetweenBarsHoldingTheConfigurationRowAndTheButtons()
+testUpAndDownMoveBetweenTheConfigurationRowTheKeysAndTheButtons()
+testSelectingAKeyRowScrollsItIntoView()
 testRightOnTheConfigurationRowPicksTheNextConfiguration()
 testBackWarnsWhileAConfigurationIsIncomplete()
 testEveryConfigurationChoiceFitsBesideTheRowsTitle()

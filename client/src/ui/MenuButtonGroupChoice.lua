@@ -14,7 +14,7 @@ local NAME_FONT_SIZE = 16
 -- the width and height of a choice's icon
 local ICON_SIZE = 28
 -- the room left and right of a choice's icon, narrower than a name's so a row fits a group of many icons
-local ICON_PADDING = 6
+local ICON_PADDING = 4
 
 ---@class MenuButtonGroupChoiceOptions : ButtonOptions
 ---@field text string? localization key of the choice's name, or the name itself when translate is false; nil for a choice drawn

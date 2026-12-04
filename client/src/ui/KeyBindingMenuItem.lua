@@ -40,6 +40,7 @@ end
 
 ---@class KeyBindingMenuItemOptions : MenuItemOptions
 ---@field keyName string the input it binds, one of consts.KEY_NAMES, whose lowercase name is the title's localization key
+---@field subtitle string? localization key of the line under the title, saying what else the input does
 ---@field bindingText string the name of the key it is bound to
 ---@field onActivate fun() what a select or a tap on the row does
 
@@ -62,7 +63,7 @@ function(self, options)
   self.bindingText = options.bindingText
   self.isWaitingForKey = false
   self.onActivate = options.onActivate
-  self:addIconAndTexts({title = string.lower(options.keyName)})
+  self:addIconAndTexts({title = string.lower(options.keyName), subtitle = options.subtitle, leastWidth = options.leastWidth})
   self.pill = KeyBindingKey({layoutRules = {
     sizing = {horizontal = Layout.fit(PILL_WIDTH), vertical = Layout.fixed(PILL_HEIGHT)},
     padding = {left = PILL_PADDING, right = PILL_PADDING, top = 0, bottom = 0},

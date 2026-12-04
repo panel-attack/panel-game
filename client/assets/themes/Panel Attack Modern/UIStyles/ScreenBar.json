@@ -1,0 +1,12 @@
+{
+  "drawables": [
+    {
+      "states": {
+        "default": [
+          {"id": "Fill", "type": "Rectangle", "color": [0.063, 0.071, 0.165], "alpha": 0.96},
+          {"id": "Edge", "type": "Rectangle", "lineWidth": 2, "inset": -1, "color": [0.227, 0.255, 0.502]}
+        ]
+      }
+    }
+  ]
+}

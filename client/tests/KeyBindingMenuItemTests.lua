@@ -94,6 +94,17 @@ local function aTouchOnAKeyRowPressesTheRow()
   end
 end
 
+-- A key row given a subtitle says under the key's name what else the key does, and is high enough for both
+local function aKeyRowWithASubtitleShowsItUnderTheName()
+  local row = KeyBindingMenuItem({keyName = "Swap1", subtitle = "swap1_sub", bindingText = "z", onActivate = function() end})
+  row:layOut()
+  local _, subtitleY = positionIn(row.subtitle, row)
+
+  assertEqual(row.title.text, "swap1", "The title's localization key")
+  assertEqual(row.subtitle.text, "swap1_sub", "The subtitle's localization key")
+  assertEqual(row.layoutRect.height, subtitleY + row.subtitle.layoutRect.height + 8, "The row's height, its texts and the room below them")
+end
+
 -- Rows of a column bound to keys of short and long names have their pills as wide and as far in, so the pills form one column
 local function thePillsOfAColumnOfKeyRowsLineUp()
   local up = KeyBindingMenuItem({keyName = "Up", bindingText = "up", onActivate = function() end})
@@ -106,6 +117,7 @@ local function thePillsOfAColumnOfKeyRowsLineUp()
 end
 
 aKeyRowHasItsNameLeftAndItsBindingInAPillRight()
+aKeyRowWithASubtitleShowsItUnderTheName()
 thePillsOfAColumnOfKeyRowsLineUp()
 aKeyRowShowsItIsWaitingUntilItsKeyIsBound()
 aSelectOnAKeyRowRunsIt()
