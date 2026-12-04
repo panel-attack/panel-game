@@ -49,6 +49,8 @@ local LAYOUT_RULE_KEYS = {
 --- its children, where it is beside them; set on a menu row's control, whose touch target is the whole row's height
 ---@field uiStyle string? set on a class whose elements draw with a UI style file: the file's name without its extension, see UIStyle
 ---@field loadedUIStyle UIStyle? the element's own UI style, from its first update
+---@field scrollCueStyles table<string, UIStyle>? per side of an element that clips, the ScrollCue style drawn there while its
+--- content continues past that side, from its first update
 ---@field [any] any
 
 ---@class UiElementOptions
@@ -60,6 +62,12 @@ local uniqueId = 0
 local NO_PADDING = {}
 -- the states an element is drawn in unless its class has more
 local DRAW_STATES = {"default"}
+-- the sides an element that clips can have content past, which are the states of its ScrollCue style
+local SCROLL_CUE_SIDES = {"top", "bottom", "left", "right"}
+-- how far in from its side the cue on a side reaches
+local SCROLL_CUE_DEPTH = 36
+-- how far past its sides an element that clips along only one axis draws its children along the other, past any screen
+local UNCLIPPED_REACH = 10000
 
 -- The base class of every UI element. An element's place and size come only from the layout solver (see LayoutSolver):
 -- code reads them from layoutRect, the last layout's result, and never computes or writes them itself.
@@ -69,7 +77,8 @@ local DRAW_STATES = {"default"}
 -- a data change, a new screen), never every frame, and never during a layout or a draw. The owner of a tree lays it out
 -- in its update or in response to an event, never while drawing.
 -- An element whose rules clip scrolls the children in its flow: setScroll and scrollChildIntoView move where they are
--- drawn and touched inside its rect and never lay anything out.
+-- drawn and touched inside its rect and never lay anything out. It draws the theme's ScrollCue style on each side its content
+-- continues past.
 -- Drawing reads state and never changes it or lays anything out; an animation moves what is drawn rather than the layout,
 -- and starts once a layout has given it any size it depends on.
 -- A class whose elements a theme can restyle names a UI style file in uiStyle, which draws over the element's layout rect
@@ -205,6 +214,7 @@ function UIElement:onLayoutSized(width, height)
     if self.loadedUIStyle then
       self.loadedUIStyle:resize(width, height)
     end
+    self:resizeScrollCues()
     self:onResize()
   end
   if self.layoutRules.clip then
@@ -471,6 +481,7 @@ end
 function UIElement:update(dt)
   if self.isVisible then
     self:updateUIStyle(dt)
+    self:updateScrollCues(dt)
     self:updateSelf(dt)
     self:updateChildren(dt)
   end
@@ -485,6 +496,93 @@ function UIElement:updateUIStyle(dt)
       self.loadedUIStyle = UIStyle(self.uiStyle, self:getAllDrawStates())
     end
     self.loadedUIStyle:update(dt, self.layoutRect.width, self.layoutRect.height, self:getCurrentDrawState())
+  end
+end
+
+-- Returns whether the children in the flow of an element that clips reach past the side where it is scrolled to
+---@param side "top"|"bottom"|"left"|"right"
+---@return boolean
+function UIElement:hasContentPast(side)
+  local clip = self.layoutRules.clip
+  if not clip then
+    return false
+  end
+  if side == "top" or side == "bottom" then
+    if not clip.vertical then
+      return false
+    end
+    local _, maxY = self:getMaxScroll()
+    return side == "top" and self.scrollY < 0 or side == "bottom" and -self.scrollY < maxY
+  end
+  if not clip.horizontal then
+    return false
+  end
+  local maxX = self:getMaxScroll()
+  return side == "left" and self.scrollX < 0 or side == "right" and -self.scrollX < maxX
+end
+
+-- Returns where the strip the cue on the side is drawn over starts in the element, and its size
+---@param side "top"|"bottom"|"left"|"right"
+---@return number x
+---@return number y
+---@return number width
+---@return number height
+function UIElement:getScrollCueRect(side)
+  local width, height = self.layoutRect.width, self.layoutRect.height
+  local depth = math.min(SCROLL_CUE_DEPTH, side == "top" and height / 2 or side == "bottom" and height / 2 or width / 2)
+  if side == "top" then
+    return 0, 0, width, depth
+  elseif side == "bottom" then
+    return 0, height - depth, width, depth
+  elseif side == "left" then
+    return 0, 0, depth, height
+  end
+  return width - depth, 0, depth, height
+end
+
+-- Runs the tracks of the cues of an element that clips and fits them to its sides, loading the ScrollCue style for each side
+-- the first time
+---@param dt number seconds since the last update
+function UIElement:updateScrollCues(dt)
+  if not self.layoutRules.clip then
+    return
+  end
+  self.scrollCueStyles = self.scrollCueStyles or {}
+  for _, side in ipairs(SCROLL_CUE_SIDES) do
+    local style = self.scrollCueStyles[side]
+    if not style then
+      style = UIStyle("ScrollCue", SCROLL_CUE_SIDES)
+      self.scrollCueStyles[side] = style
+    end
+    local _, _, width, height = self:getScrollCueRect(side)
+    style:update(dt, width, height, side)
+  end
+end
+
+-- Gives the cue on each side the size of its strip of the element's new layout rect, once the cues are loaded
+function UIElement:resizeScrollCues()
+  if not self.scrollCueStyles then
+    return
+  end
+  for side, style in pairs(self.scrollCueStyles) do
+    local _, _, width, height = self:getScrollCueRect(side)
+    style:resize(width, height)
+  end
+end
+
+-- Draws the cue on each side the content continues past, over the children in the flow
+function UIElement:drawScrollCues()
+  if not self.scrollCueStyles then
+    return
+  end
+  for _, side in ipairs(SCROLL_CUE_SIDES) do
+    if self:hasContentPast(side) then
+      local x, y = self:getScrollCueRect(side)
+      love.graphics.push("transform")
+      love.graphics.translate(x, y)
+      self.scrollCueStyles[side]:draw()
+      love.graphics.pop()
+    end
   end
 end
 
@@ -538,15 +636,22 @@ function UIElement:drawUIStyle()
   self.loadedUIStyle:draw()
 end
 
--- Draws the children; an element that clips draws the children in its flow scrolled inside its rect, and its floating
--- children on top
+-- Draws the children; an element that clips draws the children in its flow scrolled inside its rect with a cue on each side
+-- they continue past, and its floating children on top
 function UIElement:drawChildren()
-  if self.layoutRules.clip then
-    GraphicsUtil.clipStack:pushRectangle(0, 0, self.layoutRect.width, self.layoutRect.height)
+  local clip = self.layoutRules.clip
+  if clip then
+    -- along an axis it doesn't clip, what reaches past its sides, such as a selected row's frame, is drawn whole
+    local left = clip.horizontal and 0 or -UNCLIPPED_REACH
+    local top = clip.vertical and 0 or -UNCLIPPED_REACH
+    local width = clip.horizontal and self.layoutRect.width or self.layoutRect.width + 2 * UNCLIPPED_REACH
+    local height = clip.vertical and self.layoutRect.height or self.layoutRect.height + 2 * UNCLIPPED_REACH
+    GraphicsUtil.clipStack:pushRectangle(left, top, width, height)
     love.graphics.push("transform")
     love.graphics.translate(self:getFlowOffset())
     self:drawChildrenInFlow(true)
     love.graphics.pop()
+    self:drawScrollCues()
     GraphicsUtil.clipStack:pop()
     self:drawChildrenInFlow(false)
   else

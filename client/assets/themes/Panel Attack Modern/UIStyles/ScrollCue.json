@@ -1,0 +1,30 @@
+{
+  "drawables": [
+    {"id": "Pill", "templateOnly": true, "type": "SlicedImage", "filePath": "menu/Pill", "slice": [9, 9, 9, 9],
+     "size": {"width": 36, "height": 20}, "anchor": "center", "tint": [0.165, 0.19, 0.36], "alpha": 0.95},
+    {"id": "Arrow", "templateOnly": true, "filePath": "menu/ArrowRight", "anchor": "center", "pivot": "center",
+     "size": {"width": 14, "height": 14}, "tint": [0.91, 0.925, 0.973]},
+    {"id": "TallPill", "templateOnly": true, "ref": "Pill", "overrides": {"size": {"width": 20, "height": 36}}},
+    {
+      "id": "Root",
+      "states": {
+        "top": [
+          {"ref": "Pill", "overrides": {"parentAnchor": [0.5, 0], "position": {"x": 0, "y": 14}}},
+          {"ref": "Arrow", "overrides": {"parentAnchor": [0.5, 0], "position": {"x": 0, "y": 14}, "rotation": -1.5708}}
+        ],
+        "bottom": [
+          {"ref": "Pill", "overrides": {"parentAnchor": [0.5, 1], "position": {"x": 0, "y": -14}}},
+          {"ref": "Arrow", "overrides": {"parentAnchor": [0.5, 1], "position": {"x": 0, "y": -14}, "rotation": 1.5708}}
+        ],
+        "left": [
+          {"ref": "TallPill", "overrides": {"parentAnchor": [0, 0.5], "position": {"x": 14, "y": 0}}},
+          {"ref": "Arrow", "overrides": {"parentAnchor": [0, 0.5], "position": {"x": 14, "y": 0}, "rotation": 3.1416}}
+        ],
+        "right": [
+          {"ref": "TallPill", "overrides": {"parentAnchor": [1, 0.5], "position": {"x": -14, "y": 0}}},
+          {"ref": "Arrow", "overrides": {"parentAnchor": [1, 0.5], "position": {"x": -14, "y": 0}}}
+        ]
+      }
+    }
+  ]
+}

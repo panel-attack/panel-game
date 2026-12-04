@@ -157,5 +157,34 @@ testADragScrollsTheContainerAndReleasesNothing()
 testAShortDragOverAContainerStillReleasesOnItsContent()
 testASidewaysDragOverAContainerThatScrollsVerticallyStillReleasesOnItsContent()
 testADragOnASliderInAContainerMovesTheSliderAndScrollsNothing()
+-- A container marks the sides its content continues past where it is scrolled to, and only along the axis it scrolls
+local function testAContainerMarksTheSidesItsContentContinuesPast()
+  local container = createContainer()
+  assert(not container:hasContentPast("top") and container:hasContentPast("bottom"), "at the top only the bottom continues")
+  assert(not container:hasContentPast("left") and not container:hasContentPast("right"), "a vertical container continues on no side")
+  container:setScroll(0, -150)
+  assert(container:hasContentPast("top") and container:hasContentPast("bottom"), "part way down both ends continue")
+  container:setScroll(0, -300)
+  assert(container:hasContentPast("top") and not container:hasContentPast("bottom"), "at the bottom only the top continues")
+
+  local sideways = ScrollContainer({layoutRules = {sizing = Layout.fixedSize(100, 100)}, scrollOrientation = "horizontal"})
+  sideways:addChild(box(400, 100))
+  sideways:layOut()
+  assert(sideways:hasContentPast("right") and not sideways:hasContentPast("left"), "at its left only the right continues")
+  logger.trace("passed test testAContainerMarksTheSidesItsContentContinuesPast")
+end
+
+-- A container draws its scroll cues without error once it is updated, which loads them
+local function testAContainerDrawsItsScrollCues()
+  local container = createContainer()
+  container:update(0)
+  container:setScroll(0, -150)
+  local ok, err = pcall(container.draw, container)
+  assert(ok, "drawing the container with its cues failed: " .. tostring(err))
+  logger.trace("passed test testAContainerDrawsItsScrollCues")
+end
+
 testHorizontalContainerScrollsSideways()
+testAContainerMarksTheSidesItsContentContinuesPast()
+testAContainerDrawsItsScrollCues()
 testSetContentReplacesTheChildAndLowersTheScrollLimit()
