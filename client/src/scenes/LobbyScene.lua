@@ -28,6 +28,7 @@ end
 ---@field lobbyMessage Label
 ---@field playerSubMenuConnectionWarning ConnectionWarning? beside the challenge menu while it is open
 ---@field playerSubMenuButton Button? the player's button the open challenge menu is beside
+---@field isReconnectPending boolean? if the connection dropped unintentionally and the lobby logs back in on its next update
 local LobbyScene = class(
 function(self, sceneParams)
   self.music = {"main"}
@@ -618,6 +619,11 @@ function LobbyScene:getInputSources()
 end
 
 function LobbyScene:updateSelf(dt)
+  if self.isReconnectPending then
+    self.isReconnectPending = false
+    GAME.netClient:login(GAME.connected_server_ip, GAME.connected_server_port)
+  end
+
   self.backgroundImg:play(self.animator)
 
   self:updateRoomPanel()
@@ -720,11 +726,10 @@ function LobbyScene:drawSubMenuLine()
   GraphicsUtil.setColor(1, 1, 1, 1)
 end
 
+-- An unintended disconnect logs back in on the lobby's next update, which only runs while the lobby is the active scene.
+-- A room's scene returns to the lobby on the same disconnect, so this always reconnects once that transition finishes.
 function LobbyScene:onDisconnect(voluntary)
-  if not GAME.navigationStack.transition and not voluntary then
-    -- automatic reconnect if we're not about to switch scene
-    GAME.netClient:login(GAME.connected_server_ip, GAME.connected_server_port)
-  end
+  self.isReconnectPending = not voluntary
 end
 
 function LobbyScene:onLoginFinish(result)

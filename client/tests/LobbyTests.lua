@@ -2,6 +2,11 @@ local LobbyScene = require("client.src.scenes.LobbyScene")
 local TestScreen = require("client.tests.TestScreen")
 local ReleaseBuild = require("client.tests.ReleaseBuild")
 local ConnectionWarning = require("client.src.ui.ConnectionWarning")
+local NavigationStack = require("client.src.NavigationStack")
+local NetClient = require("client.src.network.NetClient")
+local Scene = require("client.src.scenes.Scene")
+local MessageTransition = require("client.src.scenes.Transitions.MessageTransition")
+local class = require("common.lib.class")
 
 ---@param publicIds PublicPlayerID[]
 ---@return PersonalizedLobbyDataV2
@@ -217,3 +222,97 @@ local function testTheLobbyDropsItsPlayersWhenTheClientClearsItsLobbyData()
 end
 
 testTheLobbyDropsItsPlayersWhenTheClientClearsItsLobbyData()
+
+-- Stands in for the room's scenes above the lobby: its character select and its match
+---@class RoomSceneStandIn : Scene
+local RoomSceneStandIn = class(function(self) end, Scene)
+RoomSceneStandIn.name = "RoomSceneStandIn"
+
+-- Runs the test on a lobby under a room's character select and match, the way the lobby sits while its player plays,
+-- with logins counted instead of opening a connection
+---@param test fun(lobby: LobbyScene, navigationStack: NavigationStack, loginCount: fun(): integer)
+local function withLobbyUnderAMatch(test)
+  local savedNavigationStack = GAME.navigationStack
+  local savedState = GAME.netClient.state
+  local savedLoginTime = GAME.netClient.loginTime
+  -- the lobby's player logged in before going into the room
+  GAME.netClient.loginTime = GAME.timer
+  local lobby = LobbyScene({})
+  local navigationStack = NavigationStack({})
+  navigationStack.scenes = {lobby, RoomSceneStandIn({}), RoomSceneStandIn({})}
+  GAME.navigationStack = navigationStack
+  local logins = 0
+  GAME.netClient.login = function(netClient)
+    logins = logins + 1
+    netClient.state = NetClient.STATES.LOGIN
+  end
+  local success, err = pcall(test, lobby, navigationStack, function()
+    return logins
+  end)
+  GAME.netClient.login = nil
+  GAME.netClient.state = savedState
+  GAME.netClient.loginTime = savedLoginTime
+  GAME.netClient:disconnectSubscriber(lobby)
+  GAME.navigationStack = savedNavigationStack
+  if not success then
+    error(err, 0)
+  end
+end
+
+-- Updates the navigation stack until it has shown the lobby and updated it once
+---@param navigationStack NavigationStack
+---@param lobby LobbyScene
+local function updateUntilTheLobbyHasUpdated(navigationStack, lobby)
+  for _ = 1, 10 do
+    local wasLobbyActive = navigationStack:getActiveScene() == lobby and not navigationStack.transition
+    navigationStack:updateSelf(1)
+    if wasLobbyActive then
+      return
+    end
+  end
+  error("the navigation stack should have gone back to the lobby")
+end
+
+-- A match aborted for latency goes back to character select behind a message that shows for 5 seconds, and the
+-- connection that caused the latency error often drops while it shows. The net client tells the lobby and the room of
+-- the drop in no set order; the room's handler goes back to the lobby.
+---@param firstTold "lobby"|"room" which of the two the net client tells first
+local function assertLosingTheConnectionDuringALatencyMessageReconnectsOnce(firstTold)
+  withLobbyUnderAMatch(function(lobby, navigationStack, loginCount)
+    navigationStack:pop(MessageTransition(GAME.timer, 5, "ss_latency_error"))
+    assert(navigationStack.transition, "the latency message should be showing")
+
+    if firstTold == "lobby" then
+      lobby:onDisconnect(false)
+      navigationStack:popToLowest(LobbyScene)
+    else
+      navigationStack:popToLowest(LobbyScene)
+      lobby:onDisconnect(false)
+    end
+    updateUntilTheLobbyHasUpdated(navigationStack, lobby)
+
+    assert(loginCount() == 1, "with the " .. firstTold .. " told first, the lobby should log back in once, but logged in " .. loginCount() .. " times")
+  end)
+end
+
+local function testLosingTheConnectionDuringALatencyMessageReconnectsWithTheLobbyToldFirst()
+  assertLosingTheConnectionDuringALatencyMessageReconnectsOnce("lobby")
+end
+
+local function testLosingTheConnectionDuringALatencyMessageReconnectsWithTheRoomToldFirst()
+  assertLosingTheConnectionDuringALatencyMessageReconnectsOnce("room")
+end
+
+local function testLoggingOutInARoomDoesNotReconnect()
+  withLobbyUnderAMatch(function(lobby, navigationStack, loginCount)
+    lobby:onDisconnect(true)
+    navigationStack:popToLowest(LobbyScene)
+    updateUntilTheLobbyHasUpdated(navigationStack, lobby)
+
+    assert(loginCount() == 0, "a voluntary logout should stay offline, but logged in " .. loginCount() .. " times")
+  end)
+end
+
+testLosingTheConnectionDuringALatencyMessageReconnectsWithTheRoomToldFirst()
+testLosingTheConnectionDuringALatencyMessageReconnectsWithTheLobbyToldFirst()
+testLoggingOutInARoomDoesNotReconnect()
