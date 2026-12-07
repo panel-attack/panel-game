@@ -201,13 +201,13 @@ function GameBaseScene:load()
   self:loadStageBackground()
   self.stageTrack = self:getStageTrack()
 
-  self:createPauseMenu()
-
   leftover_time = 1 / 120
 
   self:initializeFrameInfo()
 
   self:customLoad()
+
+  self:createPauseMenu()
 end
 
 -- Creates the pause menu, hidden until the game is paused

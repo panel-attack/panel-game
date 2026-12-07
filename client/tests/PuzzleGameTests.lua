@@ -143,6 +143,16 @@ local function testRestartingKeepsTheInputConfigurationThePlayerHolds()
   logger.trace("passed test testRestartingKeepsTheInputConfigurationThePlayerHolds")
 end
 
+-- The scene's root draws its children in order, so the pause menu, drawn last, covers the goal and help boxes
+local function testThePauseMenuDrawsOverThePuzzleGoals()
+  withPuzzleGame(clearPuzzleWithSolution(), 3, function(game)
+    assert(game.puzzleGoalDisplay, "the puzzle shows its goal")
+    local children = game.uiRoot.children
+    assert(children[#children] == game.pauseMenu, "the pause menu is the last of the scene's elements drawn")
+  end)
+  logger.trace("passed test testThePauseMenuDrawsOverThePuzzleGoals")
+end
+
 -- Each retry replaces the game it retries, so backing out of the puzzle after retries takes one press
 local function testRetryingLeavesOneGameAboveThePuzzleMenu()
   withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom)
@@ -176,5 +186,6 @@ end
 testRestartingKeepsTheInputConfigurationThePlayerHolds()
 testPlayingTheSolutionLeavesThePlayersSettingsAlone()
 testResettingAfterThePlaybackPlaysThePuzzleAtThePlayersLevel()
+testThePauseMenuDrawsOverThePuzzleGoals()
 testRetryingLeavesOneGameAboveThePuzzleMenu()
 testTheFirstGameFadesInAndARetryReplacesItAtOnce()
