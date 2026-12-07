@@ -106,7 +106,7 @@ function ServerMessages.sanitizeRoomMessage(message)
       reasons = message.content.reasons,
     }
   elseif message.type == "gameAbort" then
-    return { gameAbort = true, source = message.content.source }
+    return { gameAbort = true, source = message.content.source, reason = message.content.reason }
   end
   return message
 end

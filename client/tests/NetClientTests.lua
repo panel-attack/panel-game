@@ -3,6 +3,8 @@ local TcpClient = require("client.src.network.TcpClient")
 local Player = require("client.src.Player")
 local NetworkProtocol = require("common.network.NetworkProtocol")
 local ClientProtocol = require("common.network.ClientProtocol")
+local ServerProtocol = require("common.network.ServerProtocol")
+local ServerMessages = require("client.src.network.ServerMessages")
 local json = require("common.lib.dkjson")
 
 -- A connected socket that delivers whatever is put in incoming on the next read and records what is sent
@@ -294,3 +296,13 @@ local function testLoggingOutSendsTheLogoutBeforeClosing()
 end
 
 testLoggingOutSendsTheLogoutBeforeClosing()
+
+local function testAnAbortKeepsTheReasonTheServerGives()
+  local aborter = {name = "Rattles"}
+  local abort = json.decode(json.encode(ServerProtocol.sendGameAbort(aborter --[[@as ServerPlayer]], "latency_error").messageText))
+  local message = ServerMessages.sanitizeMessage(abort)
+  assert(message.gameAbort and message.source == "Rattles", "the abort should name who aborted")
+  assert(message.reason == "latency_error", "the abort should keep its reason, got " .. tostring(message.reason))
+end
+
+testAnAbortKeepsTheReasonTheServerGives()
