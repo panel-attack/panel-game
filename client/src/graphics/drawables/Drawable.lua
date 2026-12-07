@@ -61,6 +61,7 @@ local placeFromParentAnchor
 ---@field quad love.Quad? the part of the texture a class that draws an image draws, its region of an atlas page for one
 ---@field bakedRun {texture: love.Texture, transform: love.Transform}? the image of a run of still parts AnimationBaker has it draw first
 ---@field drawsNothing boolean? set by AnimationBaker when neither it nor anything under it draws any more
+---@field refusals string[]? what is wrong with its node, each a problem the loader adds; a drawable with any isn't drawn
 ---@overload fun(data: table, parent: Drawable?): Drawable
 local Drawable = class(
 ---@param self Drawable
@@ -105,10 +106,19 @@ function Drawable.nameOf(kind, id)
   return kind .. " " .. tostring(id)
 end
 
--- Errors with "The", what an error calls the drawable and the description of what is wrong with it
+-- Returns what a problem calls the drawable
+---@return string
+function Drawable:describe()
+  return Drawable.nameOf(self.KIND, self.id)
+end
+
+-- Records what is wrong with the drawable's node in its refusals, after "The" and what a problem calls the drawable, so the loader
+-- adds it to the file's problems and leaves the drawable out. The constructor that refuses stops reading what the description is
+-- about.
 ---@param description string what is wrong with the drawable, written after its name
 function Drawable:refuse(description)
-  error("The " .. Drawable.nameOf(self.KIND, self.id) .. " " .. description)
+  self.refusals = self.refusals or {}
+  self.refusals[#self.refusals + 1] = "The " .. self:describe() .. " " .. description
 end
 
 -- Reads what every drawable with a drawSelf takes from its node: how opaque it is, how it blends and whether its siblings mask it
@@ -143,7 +153,7 @@ local function followParent(drawable, parent)
 end
 
 -- Measures the drawable's position from the parent anchor's point of its parent from now on, following the parent's size when
--- that changes. Errors if the parent anchor isn't two numbers or there is no parent with a size.
+-- that changes. Refuses a parent anchor that isn't two numbers or a drawable with no parent with a size.
 ---@param drawable Drawable
 ---@param parentAnchor any the parentAnchor as the drawable's node writes it
 ---@param parent Drawable? the drawable it is a child of
@@ -151,16 +161,18 @@ function placeFromParentAnchor(drawable, parentAnchor, parent)
   if not tableUtils.isNumbers(parentAnchor, 2) then
     drawable:refuse("needs a parentAnchor of two numbers: the point of its parent its position is measured from, as " ..
                       "fractions of the parent's width and height")
+    return
   end
   if not hasSize(parent) then
     drawable:refuse("has a parentAnchor, so it is placed in its parent's size, but it has no parent with a size")
+    return
   end
   ---@cast parent -nil
   drawable.parentAnchorX, drawable.parentAnchorY = parentAnchor[1], parentAnchor[2]
   followParent(drawable, parent)
 end
 
--- Errors unless the node's size has a width and a height and the node has no inset, which only a drawable filling its parent has
+-- Refuses a node whose size lacks a width or a height, or that has an inset, which only a drawable filling its parent has
 ---@param drawable Drawable
 ---@param data table the node as the animation file writes it
 local function validateOwnSize(drawable, data)
@@ -174,8 +186,8 @@ local function validateOwnSize(drawable, data)
 end
 
 -- For a drawable drawn over its size: with no size on its node it fills its parent from now on, less its inset on every side, and
--- follows the parent's size when that changes. Errors if the size lacks a width or a height or comes with an inset, the inset isn't
--- a number, or there is no size and no parent with one.
+-- follows the parent's size when that changes. Refuses a size that lacks a width or a height or comes with an inset, an inset that
+-- isn't a number, or no size and no parent with one.
 ---@param data table the node as the animation file writes it
 ---@param parent Drawable? the drawable it is a child of
 function Drawable:fillParentUnlessSized(data, parent)
@@ -185,9 +197,11 @@ function Drawable:fillParentUnlessSized(data, parent)
   end
   if data.inset ~= nil and type(data.inset) ~= "number" then
     self:refuse("needs an inset of one number: how far inside its parent's sides it stays, or outside them when negative")
+    return
   end
   if not hasSize(parent) then
     self:refuse("has no size, so it fills its parent, but it has no parent with a size")
+    return
   end
   ---@cast parent -nil
   self.fillsParent = true

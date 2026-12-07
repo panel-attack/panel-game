@@ -52,27 +52,34 @@ local REFUSED_ROOT_FIELDS = {
   {field = "type", reason = "it is a container, so a child draws the shape"},
 }
 
--- Returns the file's root: its one top-level drawable that is drawn, templates aside. Errors naming the file unless there is
--- exactly one and it is a container the layout can size and place.
+-- Returns the file's root: its first top-level drawable that is drawn, templates aside, without the fields the layout gives it. Adds
+-- a problem unless there is exactly one and it is a container the layout can size and place, and returns nil if there is none.
 ---@param data table the file's animation data
----@param filePath string
----@return table root the root as the file writes it
-local function rootOf(data, filePath)
+---@param filePath string the file's path, which each problem names
+---@param problems string[]
+---@return table? root the root as the file writes it
+local function rootOf(data, filePath, problems)
   local root
   for _, drawable in ipairs(data.drawables) do
     if not drawable.templateOnly then
       if root then
-        error(filePath .. " must have one top-level drawable, the container drawn over the element's layout rect, it has more")
+        problems[#problems + 1] = "The UI style file " .. filePath .. " must have one top-level drawable, the container drawn " ..
+          "over the element's layout rect, it has more"
+        break
       end
       root = drawable
     end
   end
   if not root then
-    error(filePath .. " must have one top-level drawable, the container drawn over the element's layout rect, it has none")
+    problems[#problems + 1] = "The UI style file " .. filePath .. " must have one top-level drawable, the container drawn over " ..
+      "the element's layout rect, it has none"
+    return nil
   end
   for _, refused in ipairs(REFUSED_ROOT_FIELDS) do
     if root[refused.field] ~= nil then
-      error(filePath .. " gives its top-level drawable a " .. refused.field .. ", but " .. refused.reason)
+      problems[#problems + 1] = "The UI style file " .. filePath .. " gives its top-level drawable a " .. refused.field .. ", but " ..
+        refused.reason
+      root[refused.field] = nil
     end
   end
   return root
@@ -84,24 +91,32 @@ end
 ---@param width number
 ---@param height number
 ---@param animator Animator
+---@param problems string[]
 ---@return Drawable[]
-local function buildDrawables(file, width, height, animator)
+local function buildDrawables(file, width, height, animator, problems)
   -- the tracks change the data as they run, so each build takes its own copy
   local data = deepcpy(file.data)
   data.drawables[1].size = {width = width, height = height}
-  return AnimationLoader.loadFromData(file.rootFolders, data, animator, file.images)
+  return AnimationLoader.loadFromData(file.rootFolders, data, animator, file.images, problems)
 end
 
--- Returns the UI style file at the path as it is read, drawing its images from the given ones. Errors naming the file for a root
--- the layout can't size and place.
+-- Returns the UI style file at the path as it is read, drawing its images from the given ones. Adds each problem reading it finds,
+-- and returns nil for a file that can't be read or has no root.
 ---@param rootFolders string[] the folders its image paths and refs are written from, each tried in order
 ---@param filePath string
 ---@param images SharedImages
----@return UIStyleFile
-local function readFileWith(rootFolders, filePath, images)
-  local data = AnimationLoader.readFile(rootFolders, filePath)
+---@param problems string[]
+---@return UIStyleFile?
+local function readFileWith(rootFolders, filePath, images, problems)
+  local data = AnimationLoader.readFile(rootFolders, filePath, problems)
+  if not data then
+    return nil
+  end
   -- only the root is built, so the templates beside it are dropped once the refs to them are resolved
-  local root = rootOf(data, filePath)
+  local root = rootOf(data, filePath, problems)
+  if not root then
+    return nil
+  end
   data.drawables = {root}
   -- a state's drawables are only children of the root while the element is in the state, so they are kept apart from its children
   local states = root.states or {}
@@ -113,8 +128,9 @@ end
 -- A drawable two states list with the same id is one drawable, which the two states share.
 ---@param file UIStyleFile
 ---@param root Drawable the root built from the file
+---@param problems string[] the list the problems of the drawables are added to, each one with a problem left out
 ---@return table<string, Drawable[]>
-local function buildStateDrawables(file, root)
+local function buildStateDrawables(file, root, problems)
   -- the tracks change the data as they run, so each build takes its own copy
   local states = deepcpy(file.states)
   local drawablesByState = {}
@@ -122,7 +138,10 @@ local function buildStateDrawables(file, root)
   for _, state in ipairs(tableUtils.getKeys(states)) do
     local drawables = {}
     for _, node in ipairs(states[state]) do
-      local drawable = node.id and builtById[node.id] or AnimationLoader.buildChild(file.rootFolders, root, node, file.images)
+      local drawable = node.id and builtById[node.id]
+      if not drawable then
+        drawable = AnimationLoader.buildChild(file.rootFolders, root, node, file.images, problems)
+      end
       if drawable then
         drawables[#drawables + 1] = drawable
         if node.id then
@@ -135,30 +154,48 @@ local function buildStateDrawables(file, root)
   return drawablesByState
 end
 
--- Builds the file once with each of its states, which gets every image it draws
+-- Builds the file once with each of its states, which gets every image it draws, adding each problem building it finds
 ---@param file UIStyleFile
-local function buildEveryState(file)
-  buildStateDrawables(file, buildDrawables(file, 0, 0, Animator())[1])
+---@param problems string[]
+local function buildEveryState(file, problems)
+  local root = buildDrawables(file, 0, 0, Animator(), problems)[1]
+  if root then
+    buildStateDrawables(file, root, problems)
+  end
 end
 
 -- Reads the UI style file at the path and builds it once with each of its states, which loads its images, so every style built
--- from it draws its images from the same textures. Errors as validateFile does, which finds what is wrong without loading them.
+-- from it draws its images from the same textures. The file's theme was validated, see validateFile, so it errors listing the
+-- file's problems if it has any.
 ---@param rootFolders string[] the folders its image paths and refs are written from, each tried in order
 ---@param filePath string
 ---@return UIStyleFile
 function UIStyle.readFile(rootFolders, filePath)
-  local file = readFileWith(rootFolders, filePath, SharedImages())
-  buildEveryState(file)
+  local problems = {}
+  local file = readFileWith(rootFolders, filePath, SharedImages(), problems)
+  if file then
+    buildEveryState(file, problems)
+  end
+  AnimationLoader.assertNoProblems(problems, filePath)
+  ---@cast file -nil
   return file
 end
 
 -- Reads the UI style file at the path and builds it once with each of its states as readFile does, but with a stand-in for each
--- image it draws, so it loads no image. Errors for a root the layout can't size and place, naming the file, a drawable that can't
--- be built, or an image that isn't there.
+-- image it draws, so it loads no image. Adds each problem it finds, each naming the file once: a file that can't be read, a root the
+-- layout can't size and place, a drawable that can't be built, or an image that isn't there.
 ---@param rootFolders string[] the folders its image paths and refs are written from, each tried in order
 ---@param filePath string
-function UIStyle.validateFile(rootFolders, filePath)
-  buildEveryState(readFileWith(rootFolders, filePath, SharedImages.standIns()))
+---@param problems string[]
+function UIStyle.validateFile(rootFolders, filePath, problems)
+  local file = readFileWith(rootFolders, filePath, SharedImages.standIns(), problems)
+  if file then
+    local problemsNotNamingTheFile = {}
+    buildEveryState(file, problemsNotNamingTheFile)
+    for _, problem in ipairs(problemsNotNamingTheFile) do
+      problems[#problems + 1] = "The UI style file " .. filePath .. ": " .. problem
+    end
+  end
 end
 
 -- Errors naming the file and the state if the file has drawables for a state that isn't among the given ones
@@ -208,9 +245,11 @@ function UIStyle:load(width, height)
   self.themePath = themes[config.theme].path
   self.file = themes[config.theme]:getUIStyleFile(self.name)
   validateStates(self.file, self.states)
-  self.drawables = buildDrawables(self.file, width, height, self.animator)
+  local problems = {}
+  self.drawables = buildDrawables(self.file, width, height, self.animator, problems)
   self.root = self.drawables[1]
-  self.drawablesByState = buildStateDrawables(self.file, self.root)
+  self.drawablesByState = buildStateDrawables(self.file, self.root, problems)
+  AnimationLoader.assertNoProblems(problems, self.file.path)
   self.stateDrawables = NO_DRAWABLES
   if self.state then
     self:replaceStateDrawables()

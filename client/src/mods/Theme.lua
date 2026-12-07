@@ -1240,7 +1240,7 @@ local function ownUIStyleRootFolders(theme)
 end
 
 -- Validates the theme's own UI style files without loading their images, see UIStyle.validateFile: each file of the default
--- theme's UI styles folder that the theme has too. Adds to the problems each file that can't be read or drawn, with why, and each
+-- theme's UI styles folder that the theme has too. Adds to the problems each thing wrong in those files, and each
 -- file of a name the default theme has no file of, which is no element's.
 ---@param problems string[]
 function Theme:addUIStyleFileProblems(problems)
@@ -1249,10 +1249,7 @@ function Theme:addUIStyleFileProblems(problems)
     isElementsFile[name] = true
     local filePath = uiStyleFilePath(self.path, name)
     if fileUtils.exists(filePath) then
-      local isValid, whyNot = pcall(UIStyle.validateFile, ownUIStyleRootFolders(self), filePath)
-      if not isValid then
-        problems[#problems + 1] = "The UI style file " .. filePath .. " can't be used: " .. tostring(whyNot)
-      end
+      UIStyle.validateFile(ownUIStyleRootFolders(self), filePath, problems)
     end
   end
   for _, name in ipairs(uiStyleFileNamesIn(self.path)) do

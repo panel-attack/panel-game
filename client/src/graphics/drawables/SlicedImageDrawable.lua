@@ -1,18 +1,22 @@
 local class = require("common.lib.class")
 local Drawable = require("client.src.graphics.drawables.Drawable")
 
--- Errors unless the slice is four distances of 0 or more
+-- Returns whether the slice is four distances of 0 or more, refusing the drawable if not
 ---@param drawable SlicedImageDrawable
 ---@param slice any the slice as the animation file writes it
-local function validateSlice(drawable, slice)
+---@return boolean
+local function isSliceValid(drawable, slice)
   if type(slice) ~= "table" or #slice ~= 4 then
     drawable:refuse("needs a slice of four numbers: how far its corners reach in from its image's left, top, right and bottom")
+    return false
   end
   for _, distance in ipairs(slice) do
     if type(distance) ~= "number" or distance < 0 then
       drawable:refuse("has " .. tostring(distance) .. " in its slice, which is four distances of 0 or more")
+      return false
     end
   end
+  return true
 end
 
 -- Draws an image over any size by cutting it into nine pieces with its slice, so its corners keep their size while its edges and
@@ -33,8 +37,11 @@ local SlicedImageDrawable = class(
 function(self, data, parent, texture)
   if not texture then
     self:refuse("has no filePath, so it has no image to slice")
+    return
   end
-  validateSlice(self, data.slice)
+  if not isSliceValid(self, data.slice) then
+    return
+  end
   local imageWidth, imageHeight = texture:getDimensions()
   self:readDrawingFields(data)
   self.texture = texture

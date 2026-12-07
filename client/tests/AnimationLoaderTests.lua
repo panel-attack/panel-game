@@ -668,36 +668,48 @@ local function testOldRepeatBooleansError()
   assert(tostring(err):find("repeat", 1, true), "The error should point at repeat, got: " .. tostring(err))
 end
 
--- Asserts that building the data fails with an error holding every one of the parts
+-- Returns the problems building the data finds, and the drawables built without the parts that have them
 ---@param data table animation data with no refs
 ---@param animator Animator?
----@param errorParts string[]
-local function assertDataFailsToLoad(data, animator, errorParts)
-  local loaded, err = pcall(AnimationLoader.loadFromData, {}, data, animator)
+---@return string[] problems
+---@return Drawable[] drawables
+local function problemsBuilding(data, animator)
+  local problems = {}
+  local drawables = AnimationLoader.loadFromData({}, data, animator, nil, problems)
+  return problems, drawables
+end
 
-  assertEqual(loaded, false, "The data should fail to load")
-  for _, part in ipairs(errorParts) do
-    assert(tostring(err):find(part, 1, true), "The error should say " .. part .. ", got: " .. tostring(err))
+-- Asserts that building the data finds a problem, described with every one of the parts
+---@param data table animation data with no refs
+---@param animator Animator?
+---@param problemParts string[]
+local function assertDataHasAProblem(data, animator, problemParts)
+  local problems = problemsBuilding(data, animator)
+
+  local described = table.concat(problems, "\n")
+  assert(#problems > 0, "The data should have a problem")
+  for _, part in ipairs(problemParts) do
+    assert(described:find(part, 1, true), "The problem should say " .. part .. ", got: " .. described)
   end
 end
 
 local function testFieldOnlyAnotherDrawableHasErrors()
   local data = {drawables = {{id = "Group", tint = {1, 0, 0}, children = {}}}}
 
-  assertDataFailsToLoad(data, nil, {"container Group", "tint", "an image"})
+  assertDataHasAProblem(data, nil, {"container Group", "tint", "an image"})
 end
 
 local function testFieldNoDrawableHasErrors()
   local data = {drawables = {{id = "Group", colour = {1, 0, 0}}}}
 
-  assertDataFailsToLoad(data, nil, {"container Group", "colour", "no drawable"})
+  assertDataHasAProblem(data, nil, {"container Group", "colour", "no drawable"})
 end
 
 local function testTrackOnAPropertyTheDrawableLacksErrors()
   local track = {steps = {{animateProperties = {alpha = 1}, durationSeconds = 1, easeType = "linear"}}}
   local data = {drawables = {{id = "Group", animationTracks = {track}}}}
 
-  assertDataFailsToLoad(data, Animator(), {"container Group", "alpha"})
+  assertDataHasAProblem(data, Animator(), {"container Group", "alpha"})
 end
 
 -- Adds the paths of the animation files in the folder and the folders under it to the paths, in name order
@@ -881,45 +893,75 @@ local function testShapeWithoutASizeFillsItsParent()
   assertPixel(pixels, 6, 7, BLACK, "Right of the narrowed parent")
 end
 
--- Asserts that building the node fails with an error holding every one of the parts
+-- Asserts that building the node finds a problem, described with every one of the parts
 ---@param node table a node of animation data with no refs
----@param errorParts string[]
-local function assertNodeFailsToLoad(node, errorParts)
-  assertDataFailsToLoad({drawables = {node}}, nil, errorParts)
+---@param problemParts string[]
+local function assertNodeHasAProblem(node, problemParts)
+  assertDataHasAProblem({drawables = {node}}, nil, problemParts)
 end
 
 -- A shape without a size has nothing to fill unless its parent has one
 local function testShapeWithoutASizeNeedsASizedParent()
-  assertNodeFailsToLoad({id = "Lost", type = "Rectangle"}, {"Rectangle Lost", "parent"})
-  assertNodeFailsToLoad({children = {{id = "Unsized", type = "Circle"}}}, {"Circle Unsized", "parent"})
+  assertNodeHasAProblem({id = "Lost", type = "Rectangle"}, {"Rectangle Lost", "parent"})
+  assertNodeHasAProblem({children = {{id = "Unsized", type = "Circle"}}}, {"Circle Unsized", "parent"})
 end
 
 -- A type is the name of a kind of drawable as it is written, so any other fails naming the types there are
 local function testUnknownTypeErrors()
   local size = {width = 4, height = 4}
 
-  assertNodeFailsToLoad({id = "Odd", type = "Triangle", size = size},
+  assertNodeHasAProblem({id = "Odd", type = "Triangle", size = size},
                         {"Odd", "Triangle", "\"Rectangle\", \"Circle\", \"SlicedImage\" or \"DashedRectangle\""})
-  assertNodeFailsToLoad({id = "Small", type = "rectangle", size = size}, {"Small", "rectangle", "\"Rectangle\""})
+  assertNodeHasAProblem({id = "Small", type = "rectangle", size = size}, {"Small", "rectangle", "\"Rectangle\""})
 end
 
 -- A dashed rectangle is an outline, so it needs the width of its dashes, and lengths above 0 for its dashes and gaps
 local function testDashedRectangleNeedsALineWidthAndItsLengths()
   local size = {width = 4, height = 4}
 
-  assertNodeFailsToLoad({id = "Edge", type = "DashedRectangle", size = size, dashLength = 2, gapLength = 2},
+  assertNodeHasAProblem({id = "Edge", type = "DashedRectangle", size = size, dashLength = 2, gapLength = 2},
                         {"DashedRectangle Edge", "lineWidth"})
-  assertNodeFailsToLoad({id = "Edge", type = "DashedRectangle", size = size, lineWidth = 1, gapLength = 2},
+  assertNodeHasAProblem({id = "Edge", type = "DashedRectangle", size = size, lineWidth = 1, gapLength = 2},
                         {"DashedRectangle Edge", "dashLength", "above 0"})
-  assertNodeFailsToLoad({id = "Edge", type = "DashedRectangle", size = size, lineWidth = 1, dashLength = 2, gapLength = 0},
+  assertNodeHasAProblem({id = "Edge", type = "DashedRectangle", size = size, lineWidth = 1, dashLength = 2, gapLength = 0},
                         {"DashedRectangle Edge", "gapLength", "above 0"})
-  assertNodeFailsToLoad({id = "Edge", type = "Rectangle", size = size, lineWidth = 1, dashLength = 2},
+  assertNodeHasAProblem({id = "Edge", type = "Rectangle", size = size, lineWidth = 1, dashLength = 2},
                         {"Rectangle Edge", "dashLength", "a DashedRectangle"})
 end
 
 -- Only the root of a UI style file has states, which its style builds, so states anywhere else would never be drawn
 local function testStatesOnADrawableError()
-  assertNodeFailsToLoad({id = "Stateful", states = {default = {}}}, {"Stateful", "states", "UI style file"})
+  assertNodeHasAProblem({id = "Stateful", states = {default = {}}}, {"Stateful", "states", "UI style file"})
+end
+
+-- Every problem of the data is found in one build, so whoever wrote it can fix them all at once, and the drawables without a problem
+-- are still built
+local function testEveryProblemIsFoundAndTheRestIsBuilt()
+  local size = {width = 4, height = 4}
+  local problems, drawables = problemsBuilding({drawables = {
+    {id = "Wide", size = size, xScale = 2},
+    {id = "Fine", size = size},
+    {id = "Box", type = "Rectangle", size = size, color = "red", children = {{id = "Inside", size = size}}},
+  }})
+
+  assertEqual(#problems, 2, "Each broken drawable should have one problem, got: " .. table.concat(problems, "; "))
+  assert(problems[1]:find("Wide", 1, true) and problems[2]:find("Rectangle Box", 1, true), table.concat(problems, "; "))
+  assertEqual(#drawables, 1, "Only the drawable without a problem should be built")
+  assertEqual(drawables[1].id, "Fine", "The drawable built")
+end
+
+-- Every ref of a file that can't be resolved is a problem of its own, and the drawables around them are still built
+local function testEveryRefThatCantBeResolvedIsFound()
+  local testPath = "client/tests/AnimationLoaderTestData/"
+  local problems = {}
+
+  local drawables = AnimationLoader.loadFromFile({testPath}, testPath .. "brokenRefs.json", Animator(), DRAW_SCALE, problems)
+
+  local described = table.concat(problems, "; ")
+  assertEqual(#problems, 2, "Both refs should have a problem, got: " .. described)
+  assert(described:find("NoSuchId", 1, true) and described:find("tint", 1, true), described)
+  assertEqual(#drawables[1].children, 1, "The holder should keep only the drawable that isn't a broken ref")
+  assertEqual(drawables[1].children[1].id, "Kept", "The drawable kept")
 end
 
 -- A drawable has only the fields it draws with: a shape has a color and no image or tint, an image or a sliced image a tint and
@@ -928,28 +970,28 @@ local function testFieldsOfAnotherTypeError()
   local size = {width = 4, height = 4}
   local image = TestUtils.solidImage(2, 2, {1, 1, 1})
 
-  assertNodeFailsToLoad({id = "Box", type = "Rectangle", size = size, tint = {1, 0, 0}},
+  assertNodeHasAProblem({id = "Box", type = "Rectangle", size = size, tint = {1, 0, 0}},
                         {"Rectangle Box", "tint", "an image or a SlicedImage"})
-  assertNodeFailsToLoad({id = "Box", type = "Rectangle", size = size, filePath = "test_image"}, {"Rectangle Box", "filePath"})
-  assertNodeFailsToLoad({id = "Picture", texture = image, color = {1, 0, 0}},
+  assertNodeHasAProblem({id = "Box", type = "Rectangle", size = size, filePath = "test_image"}, {"Rectangle Box", "filePath"})
+  assertNodeHasAProblem({id = "Picture", texture = image, color = {1, 0, 0}},
                         {"image Picture", "color", "a Rectangle, a Circle or a DashedRectangle"})
-  assertNodeFailsToLoad({id = "Dot", type = "Circle", size = size, lineWidth = 2},
+  assertNodeHasAProblem({id = "Dot", type = "Circle", size = size, lineWidth = 2},
                         {"Circle Dot", "lineWidth", "a Rectangle or a DashedRectangle"})
-  assertNodeFailsToLoad({id = "Dot", type = "Circle", size = size, cornerRadius = 2}, {"Circle Dot", "cornerRadius"})
-  assertNodeFailsToLoad({id = "Group", size = size, lineWidth = 2}, {"container Group", "lineWidth"})
+  assertNodeHasAProblem({id = "Dot", type = "Circle", size = size, cornerRadius = 2}, {"Circle Dot", "cornerRadius"})
+  assertNodeHasAProblem({id = "Group", size = size, lineWidth = 2}, {"container Group", "lineWidth"})
 end
 
 -- A color is its red, green and blue, with how opaque it is in alpha
 local function testShapeColorIsThreeNumbers()
   local size = {width = 4, height = 4}
 
-  assertNodeFailsToLoad({id = "Box", type = "Rectangle", size = size, color = {1, 0, 0, 0.5}}, {"Rectangle Box", "color"})
-  assertNodeFailsToLoad({id = "Box", type = "Rectangle", size = size, color = "red"}, {"Rectangle Box", "color"})
+  assertNodeHasAProblem({id = "Box", type = "Rectangle", size = size, color = {1, 0, 0, 0.5}}, {"Rectangle Box", "color"})
+  assertNodeHasAProblem({id = "Box", type = "Rectangle", size = size, color = "red"}, {"Rectangle Box", "color"})
 end
 
 -- A shape is drawn over a width and a height, so a size giving only one of them says which one is missing
 local function testShapeSizeNeedsAWidthAndAHeight()
-  assertNodeFailsToLoad({id = "Thin", type = "Rectangle", size = {width = 4}}, {"Rectangle Thin", "height"})
+  assertNodeHasAProblem({id = "Thin", type = "Rectangle", size = {width = 4}}, {"Rectangle Thin", "height"})
 end
 
 local RED = {1, 0, 0}
@@ -1050,23 +1092,23 @@ local function testSlicedImageNeedsAnImageAndASlice()
   local size = {width = 8, height = 8}
   local image = TestUtils.solidImage(6, 6, {1, 1, 1})
 
-  assertNodeFailsToLoad({id = "Plate", type = "SlicedImage", texture = image, size = size}, {"SlicedImage Plate", "slice"})
-  assertNodeFailsToLoad({id = "Plate", type = "SlicedImage", texture = image, size = size, slice = {2, 2}}, {"SlicedImage Plate", "slice"})
-  assertNodeFailsToLoad({id = "Plate", type = "SlicedImage", texture = image, size = size, slice = {2, -1, 2, 2}},
+  assertNodeHasAProblem({id = "Plate", type = "SlicedImage", texture = image, size = size}, {"SlicedImage Plate", "slice"})
+  assertNodeHasAProblem({id = "Plate", type = "SlicedImage", texture = image, size = size, slice = {2, 2}}, {"SlicedImage Plate", "slice"})
+  assertNodeHasAProblem({id = "Plate", type = "SlicedImage", texture = image, size = size, slice = {2, -1, 2, 2}},
                         {"SlicedImage Plate", "-1", "slice"})
-  assertNodeFailsToLoad({id = "Plate", type = "SlicedImage", size = size, slice = TWO_FROM_EACH_SIDE}, {"SlicedImage Plate", "filePath"})
-  assertNodeFailsToLoad({id = "Plate", type = "SlicedImage", texture = image, size = size, slice = TWO_FROM_EACH_SIDE, wrap = "repeat"},
+  assertNodeHasAProblem({id = "Plate", type = "SlicedImage", size = size, slice = TWO_FROM_EACH_SIDE}, {"SlicedImage Plate", "filePath"})
+  assertNodeHasAProblem({id = "Plate", type = "SlicedImage", texture = image, size = size, slice = TWO_FROM_EACH_SIDE, wrap = "repeat"},
                         {"SlicedImage Plate", "wrap", "an image"})
-  assertNodeFailsToLoad({id = "Picture", texture = image, slice = TWO_FROM_EACH_SIDE}, {"image Picture", "slice", "a SlicedImage"})
-  assertNodeFailsToLoad({id = "Box", type = "Rectangle", size = size, slice = TWO_FROM_EACH_SIDE}, {"Rectangle Box", "slice"})
+  assertNodeHasAProblem({id = "Picture", texture = image, slice = TWO_FROM_EACH_SIDE}, {"image Picture", "slice", "a SlicedImage"})
+  assertNodeHasAProblem({id = "Box", type = "Rectangle", size = size, slice = TWO_FROM_EACH_SIDE}, {"Rectangle Box", "slice"})
 end
 
 -- A sliced image without a size has nothing to fill unless its parent has one, and with a size needs both its width and height
 local function testSlicedImageWithoutASizeNeedsASizedParent()
   local image = TestUtils.solidImage(6, 6, {1, 1, 1})
 
-  assertNodeFailsToLoad({id = "Plate", type = "SlicedImage", texture = image, slice = TWO_FROM_EACH_SIDE}, {"SlicedImage Plate", "parent"})
-  assertNodeFailsToLoad({id = "Plate", type = "SlicedImage", texture = image, slice = TWO_FROM_EACH_SIDE, size = {height = 4}},
+  assertNodeHasAProblem({id = "Plate", type = "SlicedImage", texture = image, slice = TWO_FROM_EACH_SIDE}, {"SlicedImage Plate", "parent"})
+  assertNodeHasAProblem({id = "Plate", type = "SlicedImage", texture = image, slice = TWO_FROM_EACH_SIDE, size = {height = 4}},
                         {"SlicedImage Plate", "width"})
 end
 
@@ -1163,10 +1205,10 @@ local function testParentAnchorNeedsTwoFractionsAndASizedParent()
   local size = {width = 2, height = 2}
   local errorParts = {"Rectangle Gear", "parentAnchor"}
 
-  assertNodeFailsToLoad({id = "Gear", type = "Rectangle", size = size, parentAnchor = {1, 0.5}}, errorParts)
-  assertNodeFailsToLoad({children = {{id = "Gear", type = "Rectangle", size = size, parentAnchor = {1, 0.5}}}}, errorParts)
-  assertNodeFailsToLoad(inASizedParent({id = "Gear", type = "Rectangle", size = size, parentAnchor = {1}}), errorParts)
-  assertNodeFailsToLoad(inASizedParent({id = "Gear", type = "Rectangle", size = size, parentAnchor = "center"}), errorParts)
+  assertNodeHasAProblem({id = "Gear", type = "Rectangle", size = size, parentAnchor = {1, 0.5}}, errorParts)
+  assertNodeHasAProblem({children = {{id = "Gear", type = "Rectangle", size = size, parentAnchor = {1, 0.5}}}}, errorParts)
+  assertNodeHasAProblem(inASizedParent({id = "Gear", type = "Rectangle", size = size, parentAnchor = {1}}), errorParts)
+  assertNodeHasAProblem(inASizedParent({id = "Gear", type = "Rectangle", size = size, parentAnchor = "center"}), errorParts)
 end
 
 -- An inset is one distance from the parent's sides, so only a drawable that fills its parent has one
@@ -1174,12 +1216,12 @@ local function testInsetIsOneDistanceOnADrawableFillingItsParent()
   local size = {width = 2, height = 2}
   local image = TestUtils.solidImage(2, 2, {1, 1, 1})
 
-  assertNodeFailsToLoad(inASizedParent({id = "Frame", type = "Rectangle", size = size, inset = 2}), {"Rectangle Frame", "inset", "size"})
-  assertNodeFailsToLoad(inASizedParent({id = "Frame", type = "Rectangle", inset = {2, 2, 2, 2}}),
+  assertNodeHasAProblem(inASizedParent({id = "Frame", type = "Rectangle", size = size, inset = 2}), {"Rectangle Frame", "inset", "size"})
+  assertNodeHasAProblem(inASizedParent({id = "Frame", type = "Rectangle", inset = {2, 2, 2, 2}}),
                         {"Rectangle Frame", "inset", "one number"})
-  assertNodeFailsToLoad(inASizedParent({id = "Frame", texture = image, inset = 2}),
+  assertNodeHasAProblem(inASizedParent({id = "Frame", texture = image, inset = 2}),
                         {"image Frame", "inset", "a Rectangle, a Circle, a SlicedImage or a DashedRectangle"})
-  assertNodeFailsToLoad(inASizedParent({id = "Frame", size = size, inset = 2}), {"container Frame", "inset"})
+  assertNodeHasAProblem(inASizedParent({id = "Frame", size = size, inset = 2}), {"container Frame", "inset"})
 end
 
 -- Shapes and images made in code need a window to draw on
@@ -1261,6 +1303,8 @@ local function runAllTests()
   testInsetIsOneDistanceOnADrawableFillingItsParent()
   testInsetDeeperThanItsParentLeavesNothingToDraw()
   testStatesOnADrawableError()
+  testEveryProblemIsFoundAndTheRestIsBuilt()
+  testEveryRefThatCantBeResolvedIsFound()
 
   print("✓ All AnimationLoader tests passed!")
 end

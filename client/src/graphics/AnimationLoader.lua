@@ -29,14 +29,16 @@ local DRAWABLE_CLASSES = {Drawable, ImageDrawable, unpack(TYPED_CLASSES)}
 -- The ways a track can repeat once it has played all its steps
 local TRACK_REPEATS = {none = true, loop = true, yoyo = true}
 
--- Errors if the track's repeat isn't one of TRACK_REPEATS, it still uses the old loopTrack or yoyo booleans,
--- or it repeats without taking any time, which would start it over forever within one update
+-- Returns what is wrong with the track's repeat, or nil if nothing is: it isn't one of TRACK_REPEATS, it still uses the old
+-- loopTrack or yoyo booleans, or it repeats without taking any time, which would start it over forever within one update
+---@param track table the track as an animation file writes it
+---@return string?
 local function validateTrackRepeat(track)
   if track.loopTrack ~= nil or track.yoyo ~= nil then
-    error("Animation tracks repeat with \"repeat\": \"loop\" or \"yoyo\" instead of loopTrack or yoyo")
+    return "has a track repeating with loopTrack or yoyo, tracks repeat with \"repeat\": \"loop\" or \"yoyo\" instead"
   end
   if track["repeat"] ~= nil and not TRACK_REPEATS[track["repeat"]] then
-    error("Unknown track repeat " .. tostring(track["repeat"]) .. ", use \"none\", \"loop\" or \"yoyo\"")
+    return "has a track with the unknown repeat " .. tostring(track["repeat"]) .. ", use \"none\", \"loop\" or \"yoyo\""
   end
   if track["repeat"] == "loop" or track["repeat"] == "yoyo" then
     local seconds = 0
@@ -44,7 +46,7 @@ local function validateTrackRepeat(track)
       seconds = seconds + (step.durationSeconds or 0) + (step.delaySeconds or 0)
     end
     if seconds <= 0 then
-      error("A repeating animation track takes no time, give one of its steps a duration")
+      return "has a repeating track that takes no time, give one of its steps a duration"
     end
   end
 end
@@ -132,46 +134,61 @@ function buildTrackStep(target, track, currentStep, stepAmount, animator, carrie
   end
 end
 
--- Errors if a step of the track animates a property the target has no number for, as nothing would be drawn with it
+-- Returns what is wrong with the track on the target, or nil if nothing is: its repeat, see validateTrackRepeat, or a step animating a
+-- property the target has no number for, as nothing would be drawn with it
 ---@param target Drawable
 ---@param track table the track as an animation file writes it
-local function validateTrackProperties(target, track)
+---@return string?
+local function validateTrack(target, track)
+  local repeatProblem = validateTrackRepeat(track)
+  if repeatProblem then
+    return repeatProblem
+  end
   for _, step in ipairs(track.steps) do
     for _, property in ipairs(tableUtils.getKeys(step.animateProperties)) do
       if type(target[property]) ~= "number" then
-        target:refuse("has a track animating " .. tostring(property) .. ", which it doesn't have")
+        return "has a track animating " .. tostring(property) .. ", which it doesn't have"
       end
     end
   end
 end
 
--- Starts the track on the target in the animator, from its first step
+-- Starts the track on the target in the animator, from its first step. Errors for a track that can't run, as code made it.
 ---@param target Drawable the drawable whose properties the track changes
----@param track table the track as an animation file writes it
+---@param track table the track as code made it
 ---@param animator Animator
 function AnimationLoader.playTrack(target, track, animator)
-  validateTrackRepeat(track)
-  validateTrackProperties(target, track)
+  local problem = validateTrack(target, track)
+  if problem then
+    error("The " .. target:describe() .. " " .. problem)
+  end
   buildTrackStep(target, track, 1, 1, animator)
 end
 
--- Errors if the drawable's tracks can't run, and records the value its node gives each property they animate, which startTracks puts
--- back each time it starts them
+-- Leaves out the drawable's tracks that can't run, adding a problem for each, and records the value its node gives each property the
+-- others animate, which startTracks puts back each time it starts them
 ---@param drawable Drawable
-local function prepareTracks(drawable)
+---@param problems string[]
+local function prepareTracks(drawable, problems)
   if #drawable.animationTracks == 0 then
     return
   end
+  local tracks = {}
   drawable.trackStartValues = {}
   for _, track in ipairs(drawable.animationTracks) do
-    validateTrackRepeat(track)
-    validateTrackProperties(drawable, track)
-    for _, step in ipairs(track.steps) do
-      for property in pairs(step.animateProperties) do
-        drawable.trackStartValues[property] = drawable[property]
+    local problem = validateTrack(drawable, track)
+    if problem then
+      problems[#problems + 1] = "The " .. drawable:describe() .. " " .. problem
+    else
+      tracks[#tracks + 1] = track
+      for _, step in ipairs(track.steps) do
+        for property in pairs(step.animateProperties) do
+          drawable.trackStartValues[property] = drawable[property]
+        end
       end
     end
   end
+  drawable.animationTracks = tracks
 end
 
 -- Starts the tracks of the drawable and its children in the animator from their first steps, each property they animate put back at
@@ -203,14 +220,16 @@ function AnimationLoader.stopTracks(drawable, animator)
   end
 end
 
--- Returns the image the node draws, loaded if it gives a file path, or nil for a node that draws no image
+-- Returns the image the node draws, loaded if it gives a file path, or nil for a node that draws no image or whose image adds a
+-- problem
 ---@param rootFolders string[] the folders image file paths are written from, each tried in order
 ---@param animationData table the node as the animation file writes it
 ---@param images SharedImages the images the builds sharing it loaded so far
+---@param problems string[]
 ---@return love.Texture?
-local function imageOf(rootFolders, animationData, images)
+local function imageOf(rootFolders, animationData, images, problems)
   if animationData.filePath then
-    return images:get(rootFolders, animationData.filePath, animationData.wrap or "clamp")
+    return images:get(rootFolders, animationData.filePath, animationData.wrap or "clamp", problems)
   end
   local texture = animationData.texture
   if texture and animationData.wrap == "repeat" then
@@ -259,24 +278,32 @@ local function kindsTaking(field)
   return listedWithOr(kinds)
 end
 
--- Errors if the node has a field its class of drawable doesn't take, which would change nothing drawn
+-- Returns a problem for each field of the node its class of drawable doesn't take, which would change nothing drawn
 ---@param animationData table the node as the animation file writes it
 ---@param drawableClass Drawable
+---@return string[] problems
 local function validateFields(animationData, drawableClass)
+  local problems = {}
   for _, field in ipairs(tableUtils.getKeys(animationData)) do
     if not takesField(drawableClass, field) then
       local kinds = kindsTaking(field)
       local has = "The " .. Drawable.nameOf(drawableClass.KIND, animationData.id) .. " has the field " .. tostring(field)
-      error(has .. (kinds == "" and ", which no drawable has" or ", which only " .. kinds .. " has"))
+      local whichHaveIt = ", which only " .. kinds .. " has"
+      if kinds == "" then
+        whichHaveIt = ", which no drawable has"
+      end
+      problems[#problems + 1] = has .. whichHaveIt
     end
   end
+  return problems
 end
 
 -- Returns the class of drawable the node is built as: the one its type names, or with no type an image if it has one, or else a
--- container. Errors if no class has its type.
+-- container. Adds a problem and returns nil if no class has its type.
 ---@param animationData table the node as the animation file writes it
----@return Drawable drawableClass
-local function classOf(animationData)
+---@param problems string[]
+---@return Drawable? drawableClass
+local function classOf(animationData, problems)
   local typeName = animationData.type
   if typeName == nil then
     return (animationData.filePath or animationData.texture) and ImageDrawable or Drawable
@@ -288,46 +315,86 @@ local function classOf(animationData)
     end
     typeNames[#typeNames + 1] = "\"" .. typedClass.KIND .. "\""
   end
-  error("The drawable " .. tostring(animationData.id) .. " has the unknown type " .. tostring(typeName) .. ", use " ..
-          listedWithOr(typeNames) .. ", or no type for an image or a container")
+  problems[#problems + 1] = "The drawable " .. tostring(animationData.id) .. " has the unknown type " .. tostring(typeName) ..
+    ", use " .. listedWithOr(typeNames) .. ", or no type for an image or a container"
 end
 
--- Loads one drawable from the given animation data, as the class of drawable the node is, its tracks checked but not started.
+-- Returns a problem for each way the node gives one thing twice or has what only another drawable has, which would leave which one
+-- is drawn unclear, before its class is known
+---@param animationData table the node as the animation file writes it
+---@return string[] problems
+local function validateNode(animationData)
+  local problems = {}
+  local name = "The drawable " .. tostring(animationData.id)
+  local size = animationData.size
+  if size and size.width ~= nil and animationData.xScale ~= nil then
+    problems[#problems + 1] = name .. " has both an xScale and a width, give one of them for its width"
+  end
+  if size and size.height ~= nil and animationData.yScale ~= nil then
+    problems[#problems + 1] = name .. " has both a yScale and a height, give one of them for its height"
+  end
+  if animationData.states then
+    problems[#problems + 1] = name .. " has states, which only the top-level drawable of a UI style file has"
+  end
+  return problems
+end
+
+-- Returns a problem for each point of the drawable its anchor or pivot names that its size can't place, as it has none
+---@param drawable Drawable
+---@return string[] problems
+local function validateSize(drawable)
+  local problems = {}
+  -- a drawable filling its parent has the parent's size, which can be nothing
+  local width = drawable.width or 0
+  local height = drawable.height or 0
+  local hasArea = width > 0 and height > 0
+  local hasSize = drawable.fillsParent or hasArea
+  if drawable.anchor ~= "topLeft" and not hasSize then
+    problems[#problems + 1] = "The " .. drawable:describe() .. " has the anchor " .. drawable.anchor .. " but no width and height"
+  end
+  if drawable.pivot ~= "topLeft" and not hasSize then
+    problems[#problems + 1] = "The " .. drawable:describe() .. " has the pivot " .. drawable.pivot .. " but no width and height"
+  end
+  return problems
+end
+
+-- Builds one drawable from the given animation data, as the class of drawable the node is, its tracks checked but not started. A node
+-- with a problem adds it and is left out with its children; a track with one is left out of its drawable.
 ---@param rootFolders string[] the folders image file paths are written from, each tried in order
 ---@param images SharedImages the images the builds sharing it loaded so far
 ---@param parent Drawable? the drawable the node is a child of
----@return Drawable? drawable nil if it didn't need to be loaded
-local function loadDrawables(rootFolders, animationData, images, parent)
+---@param problems string[]
+---@return Drawable? drawable nil for a template, which isn't drawn, or a node with a problem
+local function loadDrawables(rootFolders, animationData, images, parent, problems)
   if animationData.ref == nil and animationData.templateOnly then
     return nil
   end
 
-  local size = animationData.size
-  if size and size.width ~= nil and animationData.xScale ~= nil then
-    error("Node has both xScale and width set, pick only one way to specify the width")
+  local problemCount = #problems
+  tableUtils.appendToList(problems, validateNode(animationData))
+  local drawableClass = classOf(animationData, problems)
+  if drawableClass then
+    tableUtils.appendToList(problems, validateFields(animationData, drawableClass))
   end
-  if size and size.height ~= nil and animationData.yScale ~= nil then
-    error("Node has both yScale and height set, pick only one way to specify the height")
+  local texture = imageOf(rootFolders, animationData, images, problems)
+  if #problems > problemCount then
+    return nil
   end
-  if animationData.states then
-    error("The drawable " .. tostring(animationData.id) .. " has states, which only the top-level drawable of a UI style file has")
+  ---@cast drawableClass -nil
+  local obj = drawableClass(animationData, parent, texture)
+  if obj.refusals then
+    for _, refusal in ipairs(obj.refusals) do
+      problems[#problems + 1] = refusal
+    end
   end
-  local drawableClass = classOf(animationData)
-  validateFields(animationData, drawableClass)
-  local obj = drawableClass(animationData, parent, imageOf(rootFolders, animationData, images))
+  tableUtils.appendToList(problems, validateSize(obj))
+  if #problems > problemCount then
+    return nil
+  end
 
-  -- a drawable filling its parent has the parent's size, which can be nothing
-  local hasSize = obj.fillsParent or (obj.width or 0) > 0 and (obj.height or 0) > 0
-  if obj.anchor ~= "topLeft" and not hasSize then
-    error("Objects must have width and height if you have a non top left anchor")
-  end
-  if obj.pivot ~= "topLeft" and not hasSize then
-    error("Objects must have width and height if you have a non top left pivot")
-  end
-
-  prepareTracks(obj)
+  prepareTracks(obj, problems)
   for _, childData in ipairs(animationData.children or {}) do
-    local drawable = loadDrawables(rootFolders, childData, images, obj)
+    local drawable = loadDrawables(rootFolders, childData, images, obj, problems)
     if drawable then
       obj.children[#obj.children+1] = drawable
     end
@@ -336,74 +403,82 @@ local function loadDrawables(rootFolders, animationData, images, parent)
   return obj
 end
 
-function AnimationLoader.applyOverridesRecursively(destinationTable, overridesTable)
-    for key, overrideValue in pairs(overridesTable) do
-        local destinationValue = destinationTable[key]
-
-        if type(overrideValue) == "table"
-        and type(destinationValue) == "table" then
-            AnimationLoader.applyOverridesRecursively(destinationValue, overrideValue)
-        else
-            destinationTable[key] = overrideValue
-        end
+-- Applies the overrides to the destination, going into each table both have
+---@param destinationTable table
+---@param overridesTable table
+local function applyOverridesRecursively(destinationTable, overridesTable)
+  for key, overrideValue in pairs(overridesTable) do
+    local destinationValue = destinationTable[key]
+    if type(overrideValue) == "table" and type(destinationValue) == "table" then
+      applyOverridesRecursively(destinationValue, overrideValue)
+    else
+      destinationTable[key] = overrideValue
     end
+  end
 end
 
-function AnimationLoader.cloneNodeWithOverrides(sourceNode, overridesTable)
-    assert(sourceNode and sourceNode.id)
-    local clonedNode = deepcpy(sourceNode)
-
-    if overridesTable ~= nil then
-        AnimationLoader.applyOverridesRecursively(clonedNode, overridesTable)
-    end
-
-    return clonedNode
+-- Returns a copy of the node with the overrides applied
+---@param sourceNode table
+---@param overridesTable table?
+---@return table
+local function cloneNodeWithOverrides(sourceNode, overridesTable)
+  assert(sourceNode and sourceNode.id)
+  local clonedNode = deepcpy(sourceNode)
+  if overridesTable ~= nil then
+    applyOverridesRecursively(clonedNode, overridesTable)
+  end
+  return clonedNode
 end
+
+-- What loading an animation file and the files it refs has found so far
+---@class AnimationLoadState
+---@field rootFolders string[] the folders image file paths and file refs are written from, each tried in order
+---@field files table<string, table|false> each file read by path, false for one that couldn't be read
+---@field nodesById table<string, table> each node with an id, the first one read for an id two nodes have
+---@field refPaths table<string, string|false> the path of the file each ref naming a file imports, false for one that names none
+---@field problems string[]
 
 -- Returns the path of the file a ref imports in the first of the root folders that has it, refs are written from the root folders
--- like image file paths
----@param rootFolders string[] each tried in order
+-- like image file paths. Adds a problem and returns nil, once for each ref, if it steps up a folder or no root folder has the file.
+---@param loadState AnimationLoadState
 ---@param ref string
 ---@param filePath string the path of the file the ref is in
----@return string
-local function referencedFilePath(rootFolders, ref, filePath)
-    if ref:find("..", 1, true) then
-      error("The ref " .. ref .. " in " .. filePath .. " steps up a folder, refs are written from the root folder")
-    end
+---@return string?
+local function referencedFilePath(loadState, ref, filePath)
+  local known = loadState.refPaths[ref]
+  if known ~= nil then
+    return known or nil
+  end
+  local path = false
+  if ref:find("..", 1, true) then
+    loadState.problems[#loadState.problems + 1] = "The ref " .. ref .. " in " .. filePath ..
+      " steps up a folder, refs are written from the root folder"
+  else
     local writtenPath = ref:match("(.*%.json)")
-    for _, rootFolder in ipairs(rootFolders) do
+    for _, rootFolder in ipairs(loadState.rootFolders) do
       if FileUtils.exists(rootFolder .. writtenPath) then
-        return rootFolder .. writtenPath
+        path = rootFolder .. writtenPath
+        break
       end
     end
-    error("The ref " .. ref .. " in " .. filePath .. " names a file in none of " .. table.concat(rootFolders, " or "))
+    if not path then
+      loadState.problems[#loadState.problems + 1] = "The ref " .. ref .. " in " .. filePath .. " names a file in none of " ..
+        table.concat(loadState.rootFolders, " or ")
+    end
+  end
+  loadState.refPaths[ref] = path
+  return path or nil
 end
 
--- Calls fn with each node the node holds: its children, then the drawables of each of its states, the states in name order
----@param nodeTable table a node as an animation file writes it
----@param fn fun(heldNode: table)
-local function forEachHeldNode(nodeTable, fn)
-  for _, childNode in ipairs(nodeTable.children or {}) do
-    fn(childNode)
-  end
-  if nodeTable.states then
-    for _, stateName in ipairs(tableUtils.getKeys(nodeTable.states)) do
-      for _, stateNode in ipairs(nodeTable.states[stateName]) do
-        fn(stateNode)
-      end
-    end
-  end
-end
+local indexNodesRecursively
 
 -- Indexes the drawables of each of the node's states, the states in name order. A drawable at the top of a state's list may have
 -- the id of one at the top of another state's list when it is written the same, as it is one drawable the two states share (see
--- UIStyle), so it is indexed once. Errors naming the file, the id and the states for a shared id written differently.
----@param rootFolders string[]
+-- UIStyle), so it is indexed once. Adds a problem naming the file, the id and the states for a shared id written differently.
+---@param loadState AnimationLoadState
 ---@param nodeTable table a node as an animation file writes it
 ---@param filePath string the path of the file the node is in
----@param idLookupTable table<string, table>
----@param loadedFileTables table<string, table>
-local function indexStateNodes(rootFolders, nodeTable, filePath, idLookupTable, loadedFileTables)
+local function indexStateNodes(loadState, nodeTable, filePath)
   if not nodeTable.states then
     return
   end
@@ -413,138 +488,174 @@ local function indexStateNodes(rootFolders, nodeTable, filePath, idLookupTable, 
       local shared = stateNode.id and sharedNodes[stateNode.id]
       if shared and shared.stateName ~= stateName then
         if not tableUtils.deep_content_equal(shared.node, stateNode) then
-          error(filePath .. " has the id " .. stateNode.id .. " in the states " .. shared.stateName .. " and " .. stateName ..
-                  " written differently, but two states share a drawable only by writing it the same in both")
+          loadState.problems[#loadState.problems + 1] = filePath .. " has the id " .. stateNode.id .. " in the states " ..
+            shared.stateName .. " and " .. stateName .. " written differently, but two states share a drawable only by writing it " ..
+            "the same in both"
         end
       else
         if stateNode.id then
           sharedNodes[stateNode.id] = {node = stateNode, stateName = stateName}
         end
-        AnimationLoader.indexNodesRecursively(rootFolders, stateNode, filePath, idLookupTable, loadedFileTables)
+        indexNodesRecursively(loadState, stateNode, filePath)
       end
     end
   end
 end
 
--- Loads all files referenced and records a map of ID's to their nodes
-function AnimationLoader.indexNodesRecursively(rootFolders, nodeTable, filePath, idLookupTable, loadedFileTables)
-    if nodeTable.ref ~= nil and nodeTable.ref:match("(.*%.json)#?") then
-      local referencedPath = referencedFilePath(rootFolders, nodeTable.ref, filePath)
-      AnimationLoader.readFileAndCollectIdsRecursively(rootFolders, referencedPath, loadedFileTables, idLookupTable)
-    end
-    if nodeTable.id ~= nil then
-        local qualifiedId = nodeTable.id
+local readFileAndIndexIds
 
-        if idLookupTable[qualifiedId] ~= nil then
-            error("Duplicate id detected: " .. qualifiedId)
-        end
-
-        idLookupTable[qualifiedId] = nodeTable
-    end
-
-    for _, childNode in ipairs(nodeTable.children or {}) do
-        AnimationLoader.indexNodesRecursively(rootFolders, childNode, filePath, idLookupTable, loadedFileTables)
-    end
-    indexStateNodes(rootFolders, nodeTable, filePath, idLookupTable, loadedFileTables)
-end
-
-function AnimationLoader.readFileAndCollectIdsRecursively(rootFolders, filePath, loadedFileTables, idLookupTable)
-    if loadedFileTables[filePath] ~= nil then
-        return
-    end
-
-    local sceneTable, failure, decodeError = FileUtils.readJsonFile(filePath)
-    if failure == "decode" then
-      error(filePath .. " isn't valid JSON: " .. decodeError, 0)
-    elseif sceneTable == nil then
-      error("Couldn't read the animation file " .. filePath, 0)
-    end
-
-    sceneTable.filePath = filePath
-    loadedFileTables[filePath] = sceneTable
-
-    if sceneTable.drawables ~= nil then
-        for _, drawableNode in ipairs(sceneTable.drawables) do
-            AnimationLoader.indexNodesRecursively(rootFolders, drawableNode, filePath, idLookupTable, loadedFileTables)
-        end
-    end
-end
-
--- Changes the nodeTable so it has all the same properties as the reference with overrides applied. Recursive.
-function AnimationLoader.resolveNodeReference(nodeTable, idLookupTable)
-    if nodeTable.ref == nil then
-      return
-    end
-
-    local originalRef = nodeTable.ref:match("#(.+)$")
-
-    if originalRef == nil then
-      originalRef = nodeTable.ref
-    end
-    assert(originalRef ~= nil)
-    local sourceNode = idLookupTable[originalRef]
-    
-    if sourceNode == nil then
-        error("Unknown ref: " .. tostring(originalRef))
-    end
-
-    -- Validate the reference doesn't have invalid keys, the user likely intended overrides.
-    for key in pairs(nodeTable) do
-      if key ~= "id" and key ~= "ref" and key ~= "overrides" and key ~= "templateOnly" then
-        error("Reference has unexpected key " .. key .. " did you mean to override instead?")
-      end
-    end
-
-    if sourceNode.ref then
-      AnimationLoader.resolveNodeReference(sourceNode, idLookupTable)
-    end
-
-    local clonedNode = AnimationLoader.cloneNodeWithOverrides(
-        sourceNode,
-        nodeTable.overrides
-    )
-    clonedNode.id = nodeTable.id
-
-    for key, value in pairs(clonedNode) do
-      if key ~= "templateOnly" then
-        nodeTable[key] = value
-      end
-    end
-    nodeTable.overrides = nil
-    nodeTable.ref = nil
-    nodeTable.originalRef = originalRef
-    
-end
-
--- Resolves the refs in the node and its children
+-- Reads each file the node and the nodes it holds ref, and records each of them with an id by it. Adds a problem for an id read
+-- before, keeping the first node of it.
+---@param loadState AnimationLoadState
+---@param nodeTable table a node as an animation file writes it
 ---@param filePath string the path of the file the node is in
-function AnimationLoader.resolveRefsRecursively(rootFolders, nodeTable, filePath, loadedFileTables, idLookupTable, visitedTables)
-    if type(nodeTable) ~= "table" then
-        return
+function indexNodesRecursively(loadState, nodeTable, filePath)
+  if nodeTable.ref ~= nil and nodeTable.ref:match("(.*%.json)#?") then
+    local referencedPath = referencedFilePath(loadState, nodeTable.ref, filePath)
+    if referencedPath then
+      readFileAndIndexIds(loadState, referencedPath)
     end
-
-    if visitedTables[nodeTable] ~= nil then
-        error("Circular ref detected at " .. tostring(nodeTable.ref))
+  end
+  if nodeTable.id ~= nil then
+    if loadState.nodesById[nodeTable.id] ~= nil then
+      loadState.problems[#loadState.problems + 1] = filePath .. " has the id " .. nodeTable.id .. ", which another drawable has"
+    else
+      loadState.nodesById[nodeTable.id] = nodeTable
     end
+  end
+  for _, childNode in ipairs(nodeTable.children or {}) do
+    indexNodesRecursively(loadState, childNode, filePath)
+  end
+  indexStateNodes(loadState, nodeTable, filePath)
+end
 
-    visitedTables[nodeTable] = true
+-- Reads the file, unless it was read already, and indexes its nodes. Adds a problem for a file that can't be read or has no drawables.
+---@param loadState AnimationLoadState
+---@param filePath string
+function readFileAndIndexIds(loadState, filePath)
+  if loadState.files[filePath] ~= nil then
+    return
+  end
+  local fileTable, failure, decodeError = FileUtils.readJsonFile(filePath)
+  if failure == "decode" then
+    loadState.problems[#loadState.problems + 1] = filePath .. " isn't valid JSON: " .. decodeError
+    loadState.files[filePath] = false
+    return
+  elseif fileTable == nil then
+    loadState.problems[#loadState.problems + 1] = "Couldn't read the animation file " .. filePath
+    loadState.files[filePath] = false
+    return
+  end
+  if type(fileTable.drawables) ~= "table" then
+    loadState.problems[#loadState.problems + 1] = "The animation file " .. filePath .. " has no list of drawables"
+    loadState.files[filePath] = false
+    return
+  end
+  loadState.files[filePath] = fileTable
+  for _, drawableNode in ipairs(fileTable.drawables) do
+    indexNodesRecursively(loadState, drawableNode, filePath)
+  end
+end
 
-    if nodeTable.ref ~= nil then
+-- Changes the node so it has all the same properties as the node of the id it refs, with its overrides applied, resolving that
+-- node's own ref first. Adds a problem and returns false for an id no node has or a field the ref gives of its own.
+---@param loadState AnimationLoadState
+---@param nodeTable table a node with a ref to a node's id
+---@param filePath string the path of the file the node is in
+---@return boolean resolved
+local function resolveNodeReference(loadState, nodeTable, filePath)
+  local originalRef = nodeTable.ref:match("#(.+)$") or nodeTable.ref
+  local sourceNode = loadState.nodesById[originalRef]
+  if sourceNode == nil then
+    loadState.problems[#loadState.problems + 1] = "The ref " .. tostring(nodeTable.ref) .. " in " .. filePath ..
+      " names an id no drawable has"
+    return false
+  end
 
-        if nodeTable.ref:match("%.json$") then
-            local referencedFileTable = loadedFileTables[referencedFilePath(rootFolders, nodeTable.ref, filePath)]
-
-            nodeTable.ref = nil
-            -- every import gets its own copy, so importing a file twice neither shares nodes nor looks circular
-            nodeTable.children = deepcpy(referencedFileTable.drawables)
-        else
-            AnimationLoader.resolveNodeReference(nodeTable, idLookupTable)
-        end
+  local problemCount = #loadState.problems
+  for _, key in ipairs(tableUtils.getKeys(nodeTable)) do
+    if key ~= "id" and key ~= "ref" and key ~= "overrides" and key ~= "templateOnly" then
+      loadState.problems[#loadState.problems + 1] = "The ref " .. nodeTable.ref .. " in " .. filePath .. " has the field " .. key ..
+        ", which a ref changes in its overrides"
     end
+  end
+  if #loadState.problems > problemCount then
+    return false
+  end
 
-    forEachHeldNode(nodeTable, function(heldNode)
-        AnimationLoader.resolveRefsRecursively(rootFolders, heldNode, filePath, loadedFileTables, idLookupTable, visitedTables)
-    end)
+  if sourceNode.ref and not resolveNodeReference(loadState, sourceNode, filePath) then
+    return false
+  end
+
+  local clonedNode = cloneNodeWithOverrides(sourceNode, nodeTable.overrides)
+  clonedNode.id = nodeTable.id
+
+  for key, value in pairs(clonedNode) do
+    if key ~= "templateOnly" then
+      nodeTable[key] = value
+    end
+  end
+  nodeTable.overrides = nil
+  nodeTable.ref = nil
+  nodeTable.originalRef = originalRef
+  return true
+end
+
+local resolveRefsRecursively
+
+-- Returns the nodes whose refs and whose held nodes' refs resolve, each resolved, leaving out each one with a ref that doesn't
+---@param loadState AnimationLoadState
+---@param nodes table[]
+---@param filePath string the path of the file the nodes are in
+---@param visitedTables table<table, boolean> the nodes resolved so far under the same top-level node
+---@return table[]
+local function resolveNodes(loadState, nodes, filePath, visitedTables)
+  local resolved = {}
+  for _, node in ipairs(nodes) do
+    if resolveRefsRecursively(loadState, node, filePath, visitedTables) then
+      resolved[#resolved + 1] = node
+    end
+  end
+  return resolved
+end
+
+-- Resolves the refs in the node and the nodes it holds, leaving out each held node whose ref doesn't resolve. Returns false if the
+-- node's own ref doesn't, adding a problem unless reading the file it names did already.
+---@param loadState AnimationLoadState
+---@param nodeTable table
+---@param filePath string the path of the file the node is in
+---@param visitedTables table<table, boolean> the nodes resolved so far under the same top-level node
+---@return boolean resolved
+function resolveRefsRecursively(loadState, nodeTable, filePath, visitedTables)
+  if visitedTables[nodeTable] ~= nil then
+    loadState.problems[#loadState.problems + 1] = "The ref " .. tostring(nodeTable.ref) .. " in " .. filePath .. " refs itself"
+    return false
+  end
+  visitedTables[nodeTable] = true
+
+  if nodeTable.ref ~= nil then
+    if nodeTable.ref:match("%.json$") then
+      local referencedPath = referencedFilePath(loadState, nodeTable.ref, filePath)
+      local referencedFileTable = referencedPath and loadState.files[referencedPath]
+      if not referencedFileTable then
+        return false
+      end
+      nodeTable.ref = nil
+      nodeTable.children = deepcpy(referencedFileTable.drawables)
+    elseif not resolveNodeReference(loadState, nodeTable, filePath) then
+      return false
+    end
+  end
+
+  if nodeTable.children then
+    nodeTable.children = resolveNodes(loadState, nodeTable.children, filePath, visitedTables)
+  end
+  if nodeTable.states then
+    for _, stateName in ipairs(tableUtils.getKeys(nodeTable.states)) do
+      nodeTable.states[stateName] = resolveNodes(loadState, nodeTable.states[stateName], filePath, visitedTables)
+    end
+  end
+  return true
 end
 
 -- Calls fn with each node under the nodes and its parent, each before its children, in draw order
@@ -614,18 +725,30 @@ local function releaseUndrawnImages(drawables, images)
   end
 end
 
--- Builds the drawables of animation data that has no refs left to resolve and starts their tracks
+-- Errors listing the problems, if there are any, for a caller whose data is made in code or whose files were validated before, so
+-- that a problem is a mistake in the game
+---@param problems string[]
+---@param what string what was loaded, written before the problems
+function AnimationLoader.assertNoProblems(problems, what)
+  if #problems > 0 then
+    error(what .. " has problems:\n" .. table.concat(problems, "\n"), 2)
+  end
+end
+
+-- Builds the drawables of animation data that has no refs left to resolve and starts their tracks, leaving out each node with a
+-- problem, which it adds
 ---@param rootFolders string[] the folders image file paths are written from, each tried in order
 ---@param rootData table the animation data, with its nodes in drawables
 ---@param animator Animator? the animator the tracks run on, its owner updates it, needed only when the data has tracks
 ---@param images SharedImages? the images already loaded for the data's file paths, none when left out
+---@param problems string[]
 ---@return Drawable[] drawables
 ---@return SharedImages images the images loaded for the data's file paths
-local function buildDrawables(rootFolders, rootData, animator, images)
+local function buildDrawables(rootFolders, rootData, animator, images, problems)
   local drawables = {}
   images = images or SharedImages()
   for _, data in ipairs(rootData.drawables) do
-    local drawable = loadDrawables(rootFolders, data, images)
+    local drawable = loadDrawables(rootFolders, data, images, nil, problems)
     if drawable then
       AnimationLoader.startTracks(drawable, animator)
       drawables[#drawables+1] = drawable
@@ -634,39 +757,54 @@ local function buildDrawables(rootFolders, rootData, animator, images)
   return drawables, images
 end
 
--- Reads an animation file and the files it refs, and returns its data with every ref resolved, which loadFromData builds
+-- Reads an animation file and the files it refs, and returns its data with every ref resolved, which loadFromData builds. Adds a
+-- problem for each thing in the files that can't be read or resolved, leaving out each node with a ref that doesn't resolve, and
+-- returns nil if the file itself can't be read.
 ---@param rootFolders string[] the folders image file paths and file refs are written from, each tried in order
 ---@param filePath string the full path of the file to read
----@return table rootData the animation data, with its nodes in drawables
-function AnimationLoader.readFile(rootFolders, filePath)
-  local loadedFileTables = {}   -- filePath → parsed table
-  local idLookupTable   = {}    -- "id" → node table
-
-  AnimationLoader.readFileAndCollectIdsRecursively(rootFolders, filePath, loadedFileTables, idLookupTable)
-
-  local rootData = loadedFileTables[filePath]
-
-  for _, drawable in ipairs(rootData.drawables) do
-    AnimationLoader.resolveRefsRecursively(rootFolders, drawable, filePath, loadedFileTables, idLookupTable, {})
+---@param problems string[]? the list the problems are added to; left out, it errors listing them
+---@return table? rootData the animation data, with its nodes in drawables
+function AnimationLoader.readFile(rootFolders, filePath, problems)
+  ---@type AnimationLoadState
+  local loadState = {rootFolders = rootFolders, files = {}, nodesById = {}, refPaths = {}, problems = problems or {}}
+  readFileAndIndexIds(loadState, filePath)
+  local rootData = loadState.files[filePath]
+  if rootData then
+    local resolved = {}
+    for _, drawable in ipairs(rootData.drawables) do
+      if resolveRefsRecursively(loadState, drawable, filePath, {}) then
+        resolved[#resolved + 1] = drawable
+      end
+    end
+    rootData.drawables = resolved
   end
-  return rootData
+  if not problems then
+    AnimationLoader.assertNoProblems(loadState.problems, filePath)
+  end
+  return rootData or nil
 end
 
--- Loads all drawables for a animation file.
--- When a window can draw them, the parts that never change are baked into one image per run at the given density, as far as the
--- longer side of the canvas either way it is turned, and the images left are packed into atlas pages, so the caller reloads the file
--- when the density it draws at changes. Only the file's drawables draw its images, so releaseImages can free them.
+-- Loads the drawables of an animation file, leaving out each part with a problem, which it adds. With a window, the
+-- parts that never change are baked into images at the given density, so the caller reloads the file when that
+-- density changes.
 ---@param rootFolders string[] the folders image file paths and file refs are written from, each tried in order
 ---@param filePath string the full path of the file to load
 ---@param animator Animator the animator the tracks run on, its owner updates it
 ---@param drawScale number the pixel density the drawables are drawn at, GAME:newCanvasSnappedScale() for the canvas
+---@param problems string[]? the list the problems are added to; left out, it errors listing them
 ---@return Drawable[] drawables all the objects with their tracks running
-function AnimationLoader.loadFromFile(rootFolders, filePath, animator, drawScale)
-  local rootData = AnimationLoader.readFile(rootFolders, filePath)
-
-  local drawables, images = buildDrawables(rootFolders, rootData, animator)
+function AnimationLoader.loadFromFile(rootFolders, filePath, animator, drawScale, problems)
+  local ownProblems = problems or {}
+  local rootData = AnimationLoader.readFile(rootFolders, filePath, ownProblems)
+  local drawables, images = {}, nil
+  if rootData then
+    drawables, images = buildDrawables(rootFolders, rootData, animator, nil, ownProblems)
+  end
+  if not problems then
+    AnimationLoader.assertNoProblems(ownProblems, filePath)
+  end
   -- without a window there is nothing to draw run images or pages with
-  if love.graphics.isActive() then
+  if images and love.graphics.isActive() then
     AnimationBaker.bake(drawables, worldTransforms(drawables), drawScale)
     moveOntoAtlas(drawables)
     releaseUndrawnImages(drawables, images)
@@ -688,17 +826,21 @@ function AnimationLoader.releaseImages(drawables)
   end)
 end
 
--- Loads the drawables of animation data that has no refs left to resolve, such as data made in code, drawing each part on its own.
--- Data made in code can give a node a texture, an image that's already loaded, in place of its filePath.
--- Builds given the same shared images draw each image file from one texture, loaded by the first build that needs it; the tracks
--- change the data as they run, so each build takes its own copy of data that has tracks.
+-- Loads the drawables of animation data with no refs left to resolve, such as data made in code, leaving out each
+-- part with a problem, which it adds. Builds given the same shared images draw each image file from one texture.
 ---@param rootFolders string[] the folders image file paths are written from, each tried in order, none for data with no file paths
 ---@param rootData table the animation data, with its nodes in drawables
 ---@param animator Animator? the animator the tracks run on, its owner updates it, needed only when the data has tracks
 ---@param images SharedImages? the images the builds sharing it loaded so far; left out, the build loads its own
+---@param problems string[]? the list the problems are added to; left out, it errors listing them
 ---@return Drawable[] drawables
-function AnimationLoader.loadFromData(rootFolders, rootData, animator, images)
-  return (buildDrawables(rootFolders, rootData, animator, images))
+function AnimationLoader.loadFromData(rootFolders, rootData, animator, images, problems)
+  local ownProblems = problems or {}
+  local drawables = buildDrawables(rootFolders, rootData, animator, images, ownProblems)
+  if not problems then
+    AnimationLoader.assertNoProblems(ownProblems, "The animation data")
+  end
+  return drawables
 end
 
 -- Builds a node that has no refs left to resolve as a child of a drawable already built, for a caller that adds it to the drawable's
@@ -708,9 +850,10 @@ end
 ---@param parent Drawable the drawable the node is a child of
 ---@param node table the node as an animation file writes it
 ---@param images SharedImages the images the builds sharing it loaded so far, see loadFromData
----@return Drawable? child nil for a template, which isn't drawn
-function AnimationLoader.buildChild(rootFolders, parent, node, images)
-  return loadDrawables(rootFolders, node, images, parent)
+---@param problems string[] the list the problems of the node are added to
+---@return Drawable? child nil for a template, which isn't drawn, or a node with a problem
+function AnimationLoader.buildChild(rootFolders, parent, node, images, problems)
+  return loadDrawables(rootFolders, node, images, parent, problems)
 end
 
 -- Draws a scene's drawables in order, starting from the default blend mode the nodes assume and restoring the graphics state afterwards so their colors don't leak into what draws next.

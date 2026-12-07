@@ -175,12 +175,43 @@ local function testRootHasTheSizeOfTheElementsLayoutRect()
   assert(style.drawables == drawables, "Resizing the rect should not reload the file")
 end
 
--- Asserts that validating the file fails with an error naming it and holding the reason
+-- Returns the problems validating the refused file of the name finds
+---@param name string
+---@return string[]
+local function problemsOfRefusedFile(name)
+  local problems = {}
+  UIStyle.validateFile({REFUSED_FILES}, REFUSED_FILES .. name .. ".json", problems)
+  return problems
+end
+
+-- Asserts that validating the file finds a problem naming the file and holding the reason
 local function assertRefused(name, reason)
-  local isValid, message = pcall(UIStyle.validateFile, {REFUSED_FILES}, REFUSED_FILES .. name .. ".json")
-  assertEqual(isValid, false, name .. " should fail to validate")
-  assert(tostring(message):find(name .. ".json", 1, true), "The error should name the file, it is: " .. tostring(message))
-  assert(tostring(message):find(reason, 1, true), "The error should say " .. reason .. ", it is: " .. tostring(message))
+  local described = table.concat(problemsOfRefusedFile(name), "\n")
+  assert(described:find(name .. ".json", 1, true), "The problem should name the file, it is: " .. described)
+  assert(described:find(reason, 1, true), "The problem should say " .. reason .. ", it is: " .. described)
+end
+
+-- Every problem of a file is found, each naming the file
+local function testEveryProblemOfAFileIsFound()
+  local problems = problemsOfRefusedFile("TwoProblems")
+
+  assertEqual(#problems, 2, "The root's size and the rectangle's color should each be a problem, got: " .. table.concat(problems, "; "))
+  for _, problem in ipairs(problems) do
+    assert(problem:find("TwoProblems.json", 1, true), "Each problem should name the file, it is: " .. problem)
+  end
+end
+
+-- Each problem names its file once, whether reading, laying out or building the file found it
+local function testEachProblemNamesItsFileOnce()
+  for _, name in ipairs({"NotJson", "SharedIdWrittenDifferently", "TwoRoots", "SizedRoot", "TwoProblems"}) do
+    local problems = problemsOfRefusedFile(name)
+    assert(#problems > 0, name .. ".json should have a problem")
+    for _, problem in ipairs(problems) do
+      local _, timesNamed = problem:gsub(name .. "%.json", "")
+      assertEqual(timesNamed, 1, "How many times the problem names " .. name .. ".json: " .. problem)
+    end
+  end
+  assertRefused("NotJson", "isn't valid JSON")
 end
 
 -- The layout sizes and places the root, so a file can't, and the root is one container
@@ -372,10 +403,7 @@ end
 
 -- A file is validated with each of its states, so an image a state draws that isn't there is found when its theme is validated
 local function testStatesImageThatIsntThereIsRefused()
-  local isValid, message = pcall(UIStyle.validateFile, {REFUSED_FILES}, REFUSED_FILES .. "StateImageMissing.json")
-
-  assertEqual(isValid, false, "A file whose state draws an image that isn't there should fail to validate")
-  assert(tostring(message):find("noSuchImage", 1, true), "The error should name the image, it is: " .. tostring(message))
+  assertRefused("StateImageMissing", "noSuchImage")
 end
 
 -- A file with drawables for a state its element never shows has a mistake in it, such as a misspelled state
@@ -834,6 +862,8 @@ local function runTestsThatDrawNothing()
   withTestThemes(testStatesDrawablesAreBuiltOnceWhenTheStyleLoads)
   withTestThemes(testChangingStateAllocatesNothingWhenNoTrackStarts)
   testSharedIdWrittenDifferentlyIsRefused()
+  testEveryProblemOfAFileIsFound()
+  testEachProblemNamesItsFileOnce()
   testStatesImageThatIsntThereIsRefused()
   withTestThemes(testFileWithAStateItsElementDoesNotHaveErrors)
   withTestThemes(testStateTheElementDidNotListErrors)
