@@ -350,10 +350,10 @@ local function handleGameAbort(self, gameAbortMessage)
     -- and return the room to character select the way the callback would have
     self.room:endMatch()
     self.state = states.ROOM
-    if not gameAbortMessage.source or gameAbortMessage.source ~= GAME.localPlayer.name then
-      -- only pop if the local player is not the source of the abort
+    if gameAbortMessage.source ~= GAME.localPlayer.name then
+      -- only pop if the local player is not the source of the abort, whom the server always names
       -- otherwise this might obscure the network error
-      local infoMessage = loc("game_abort", gameAbortMessage.source or loc("unknown_player"))
+      local infoMessage = loc("game_abort", gameAbortMessage.source)
       if gameAbortMessage.reason and gameAbortMessage.reason == "latency_error" then
         infoMessage = infoMessage .. ": " .. loc("ss_latency_error")
       end
