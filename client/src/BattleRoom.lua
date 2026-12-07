@@ -201,17 +201,6 @@ function BattleRoom:updateWinrates()
   end
 end
 
-local RATING_SPREAD_MODIFIER = 400
-function BattleRoom:updateExpectedWinrates()
-  -- this isn't feasible to do for n-player matchups at this point
-  if #self.players == 2 and tableUtils.trueForAll(self.players, function(p) return p.rating and tonumber(p.rating) end) then
-    local p1 = self.players[1]
-    local p2 = self.players[2]
-    p1:setExpectedWinrate((100 * math.round(1 / (1 + 10 ^ ((p2.rating - p1.rating) / RATING_SPREAD_MODIFIER)), 2)))
-    p2:setExpectedWinrate((100 * math.round(1 / (1 + 10 ^ ((p1.rating - p2.rating) / RATING_SPREAD_MODIFIER)), 2)))
-  end
-end
-
 -- returns the total amount of games played, derived from the sum of wins across all players
 -- (this means draws don't count as games, reference BattleRoom.matchesPlayed if you want draws included)
 function BattleRoom:totalGames()

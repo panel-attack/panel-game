@@ -895,21 +895,10 @@ function CharacterSelectScene:createPlayerInfo(player)
     self:setText("  " .. loc("ss_current_rating") .. tostring(winrate) .. "%", nil, false)
   end
 
-  stackPanel.winrateExpectedLabel = ui.Label.createBody({
-    text = ""
-  })
-  if self.battleRoom.ranked then
-    stackPanel.winrateExpectedLabel:setText(loc("ss_expected_rating") .. " " .. player.expectedWinrate .. "%")
-  end
-  stackPanel.winrateExpectedLabel.updateLabel = function(self, expectedWinrate)
-    self:setText("  " .. loc("ss_expected_rating") .. tostring(expectedWinrate) .. "%", nil, false)
-  end
-
   player:connectSignal("leagueChanged", stackPanel.leagueLabel, stackPanel.leagueLabel.updateLabel)
   player:connectSignal("ratingChanged", stackPanel.ratingLabel, stackPanel.ratingLabel.updateLabel)
   player:connectSignal("winsChanged", stackPanel.winsLabel, stackPanel.winsLabel.updateLabel)
   player:connectSignal("winrateChanged", stackPanel.winrateValueLabel, stackPanel.winrateValueLabel.updateLabel)
-  player:connectSignal("expectedWinrateChanged", stackPanel.winrateExpectedLabel, stackPanel.winrateExpectedLabel.updateLabel)
 
   stackPanel:addElement(stackPanel.leagueLabel)
   stackPanel:addElement(stackPanel.ratingLabel)

@@ -132,7 +132,6 @@ local function processGameResultMessage(self, message)
   end
 
   self.room:updateWinrates()
-  self.room:updateExpectedWinrates()
   self:setState(states.ROOM)
 end
 

@@ -474,7 +474,6 @@ ss_average_frames_behind_player,Prints the average number of frames behind a pla
 ss_draw,,Draw,Egalité,Empate,引き分け,Empate,Unentschieden,Pareggio,เสมอ
 ss_err_no_reason,,Reason unknown,Erreur inconnue,Motivo desconhecido,理由不明,Razón desconocida,Grund unbekannt,Ragione sconosciuta,สาเหตุไม่แน่ชัด
 ss_error_leave,,Error when leaving online,Erreur en quittant le serveur,Erro ao sair do servidor,オンラインを離れる際のエラー,Error al salir del servidor,Fehler beim Verlassen des Servers,Errore nell'uscita dal server,Error ขณะออกจากโหมดออนไลน์
-ss_expected_rating,,expected:,attendu :,expectativa:,予想：,Esperado:,erwartet:,atteso:,ที่คาดไว้คือ :
 ss_init,,Waiting for room initialization...,En attente de la création de la salle...,Aguardando inicialização da sala...,ルームの初期化を待っています…,Esperando la inicialización de la sala.,Warte auf Initialisierung des Raumes...,Attesa per l'inizializzazione della stanza...,กำลังสร้างห้อง...
 ss_init_fail,,Room initialization failed.,La création de la salle a échoué.,Falha ao iniciar sala.,ルームの初期化に失敗しました。,Falló la inicialización de la sala.,Initialisierung des Raumes fehlgeschlagen.,Inizializzazione della stanza fallita.,การสร้างห้องไม่สำเร็จ
 ss_not_ranked,Message indicating not ranked right before the reason why,Not ranked.,Non classé.,Casual,レート変動なし。,No clasificatoria.,Nicht bewertet.,Non classificato.,ไม่ได้เล่นแบบ ranked
