@@ -40,3 +40,24 @@ local function testServerNoticeIsAppendedToTheLoginMessage()
 end
 
 testServerNoticeIsAppendedToTheLoginMessage()
+
+-- A tcp client that connects at once and never hears back from the server
+local function silentTcpClient()
+  local tcpClient = fakeTcpClient({})
+  function tcpClient:sendRequest()
+    return {tryGetValue = function() return "waiting" end}
+  end
+  return tcpClient
+end
+
+local function testWaitingForTheServerSaysLoggingInInTheGamesLanguage()
+  local connectedIp, connectedPort = GAME.connected_server_ip, GAME.connected_server_port
+  local routine = LoginRoutine(silentTcpClient(), "127.0.0.1", 49569)
+  local ok, done, status = pcall(routine.progress, routine)
+  GAME.connected_server_ip, GAME.connected_server_port = connectedIp, connectedPort
+  assert(ok, done)
+  assert(not done, "the login should still be waiting for the server")
+  assert(status == loc("lb_login"), "expected the status " .. loc("lb_login") .. " but got " .. tostring(status))
+end
+
+testWaitingForTheServerSaysLoggingInInTheGamesLanguage()

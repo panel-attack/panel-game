@@ -38,7 +38,7 @@ local function login(tcpClient, ip, port)
     local response = tcpClient:sendRequest(ClientMessages.requestVersionCompatibilityCheck())
     local status, value = response:tryGetValue()
     while status == "waiting" do
-      coroutine.yield("Checking version compatibility with the server")
+      coroutine.yield(loc("lb_login"))
       status, value = response:tryGetValue()
     end
 
@@ -60,7 +60,7 @@ local function login(tcpClient, ip, port)
         response = tcpClient:sendRequest(ClientMessages.requestLogin(userId, toLoginData(config, GAME.localPlayer)))
         status, value = response:tryGetValue()
         while status == "waiting" do
-          coroutine.yield("Logging in")
+          coroutine.yield(loc("lb_login"))
           status, value = response:tryGetValue()
         end
 
