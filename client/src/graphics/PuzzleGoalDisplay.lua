@@ -126,7 +126,8 @@ function PuzzleGoalDisplay:isOldType()
   return self.puzzle.puzzleType ~= Puzzle.GOALS_TYPE
 end
 
--- The localization key of the box's heading, named after the puzzle's type or the kinds of goal it asks for
+-- The localization key of the box's heading, named after the puzzle's type or the kinds of goal it asks for. A puzzle that is
+-- left without a chain, a combo or a clear asks for an empty board, as a puzzle with no goal or an unknown one doesn't load.
 ---@return string
 function PuzzleGoalDisplay:getHeadingKey()
   if self.puzzle.puzzleType == Puzzle.PUZZLE_TYPES.moves then
@@ -147,10 +148,8 @@ function PuzzleGoalDisplay:getHeadingKey()
     return "puzzle_goal_combo_heading"
   elseif self.puzzle:hasGoal(Puzzle.GOAL_KINDS.clear) then
     return "puzzle_goal_clear_heading"
-  elseif self.puzzle:hasGoal(Puzzle.GOAL_KINDS.emptyBoard) then
-    return "puzzle_goal_move_heading"
   end
-  return "puzzle_goal_unknown_heading"
+  return "puzzle_goal_move_heading"
 end
 
 -- Adds a line of objective text under the cards
