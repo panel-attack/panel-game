@@ -452,9 +452,11 @@ function AnimationLoader.readFileAndCollectIdsRecursively(rootFolders, filePath,
         return
     end
 
-    local sceneTable = FileUtils.readJsonFile(filePath)
-    if sceneTable == nil then
-      error("Couldn't read the animation file " .. filePath)
+    local sceneTable, failure, decodeError = FileUtils.readJsonFile(filePath)
+    if failure == "decode" then
+      error(filePath .. " isn't valid JSON: " .. decodeError, 0)
+    elseif sceneTable == nil then
+      error("Couldn't read the animation file " .. filePath, 0)
     end
 
     sceneTable.filePath = filePath

@@ -150,6 +150,7 @@ end
 ---@param file love.File
 ---@return table? # nil if the file could not be read or deserialization failed
 ---@return ("read"|"decode")? failure
+---@return string? decodeError why the text isn't JSON, for a failure to decode
 function fileUtils.readJsonFromFile(file)
   local filename = file:getFilename()
   if not file:isOpen() then
@@ -173,7 +174,7 @@ function fileUtils.readJsonFromFile(file)
   local value, _, errorMsg = json.decode(fileContent)
   if errorMsg then
     logger.error("Error reading " .. filename .. ":\n" .. errorMsg .. ":\n" .. fileContent:sub(1, LOGGED_CONTENT_LENGTH))
-    return nil, "decode"
+    return nil, "decode", errorMsg
   end
   ---@cast value table
   return value
@@ -183,6 +184,7 @@ end
 ---@param path string
 ---@return table?
 ---@return ("read"|"decode")? failure
+---@return string? decodeError why the text isn't JSON, for a failure to decode
 function fileUtils.readJsonFile(path)
   if not fileUtils.exists(path) then
     logger.debug("No file at specified path " .. path)

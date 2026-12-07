@@ -295,6 +295,27 @@ assert(wordReason and wordReason:find("highlighted", 1, true), "a text color wri
 local textColorsNotByNameReason = reasonConfigIsInvalid('{"version": 4, "id": "ConfigCheck", "textColors": "white"}')
 assert(textColorsNotByNameReason and textColorsNotByNameReason:find("textColors", 1, true),
        "text colors that aren't colors by name should make the theme invalid, got: " .. tostring(textColorsNotByNameReason))
+
+local twoProblemsReason = reasonConfigIsInvalid('{"version": 4, "id": "ConfigCheck", "fonts": {"title": "fonts/Own.ttf", ' ..
+                                                '"body": "fonts/Missing.ttf"}, "textColors": {"caption": [1, 0, 0]}}')
+assert(twoProblemsReason and twoProblemsReason:find("title", 1, true) and twoProblemsReason:find("fonts/Missing.ttf", 1, true)
+       and twoProblemsReason:find("caption", 1, true),
+       "every font and text color problem should be given, got: " .. tostring(twoProblemsReason))
+
+-- A UI style file that isn't JSON is named with why, without the place in the game's code that found it
+local function aUIStyleFileThatIsNotJSONIsNamedWithWhy()
+  local path = Theme.themeDirectoryPath .. "ConfigCheck"
+  love.filesystem.createDirectory(path .. "/UIStyles")
+  love.filesystem.write(path .. "/config.json", '{"version": 4, "id": "ConfigCheck"}')
+  love.filesystem.write(path .. "/UIStyles/Button.json", '{"drawables": [')
+  local isValid, reason = Theme(path, "ConfigCheck"):validate()
+  recursiveRemoveDirectory(path)
+  assert(not isValid, "a UI style file that isn't JSON should make the theme invalid")
+  assert(reason:find("UIStyles/Button.json isn't valid JSON", 1, true), "the reason should say the file isn't JSON, got: " .. reason)
+  assert(not reason:find(".lua:", 1, true), "the reason shouldn't name a place in the game's code, got: " .. reason)
+end
+aUIStyleFileThatIsNotJSONIsNamedWithWhy()
+
 -- the default theme's analytics icons are found on a filesystem that tells "apm" from "APM", as Linux and Android do
 local function theAnalyticsIconsLoadOnACaseSensitiveFilesystem()
   local exists = fileUtils.exists

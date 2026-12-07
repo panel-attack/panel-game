@@ -352,25 +352,28 @@ Theme.FONT_NAMES = {
   STRONG = "strong",
 }
 
--- Errors if the fonts of the theme's config aren't files the theme has by the name of a font themes have
+-- Adds to the problems each way the fonts of the theme's config aren't files the theme has by the name of a font themes have
 ---@param configFonts any the fonts of the theme's config
-function Theme:validateFonts(configFonts)
+---@param problems string[]
+function Theme:addFontProblems(configFonts, problems)
   if configFonts == nil then
     return
   end
   local configPath = self.path .. "/config.json"
   if type(configFonts) ~= "table" then
-    error(configPath .. " needs its fonts as the file of each font by name", 0)
+    problems[#problems + 1] = configPath .. " needs its fonts as the file of each font by name"
+    return
   end
   local fontNames = tableUtils.getKeys(configFonts)
   table.sort(fontNames)
   for _, fontName in ipairs(fontNames) do
     local file = configFonts[fontName]
     if not tableUtils.contains(Theme.FONT_NAMES, fontName) then
-      error(configPath .. " names a font " .. tostring(fontName) .. ", which themes don't have. Their fonts are: "
-              .. joinNamesAlphabetically(Theme.FONT_NAMES), 0)
+      problems[#problems + 1] = configPath .. " names a font " .. tostring(fontName) .. ", which themes don't have. Their fonts are: "
+        .. joinNamesAlphabetically(Theme.FONT_NAMES)
     elseif type(file) ~= "string" or not fileUtils.exists(self.path .. "/" .. file) then
-      error(configPath .. " names the file " .. tostring(file) .. " for its " .. fontName .. " font, which the theme doesn't have", 0)
+      problems[#problems + 1] = configPath .. " names the file " .. tostring(file) .. " for its " .. fontName ..
+        " font, which the theme doesn't have"
     end
   end
 end
@@ -481,24 +484,27 @@ Theme.TEXT_COLOR_NAMES = {
   PICKED = "picked",
 }
 
--- Errors if the textColors of the theme's config aren't three numbers by the name of a text color themes have
+-- Adds to the problems each way the textColors of the theme's config aren't three numbers by the name of a text color themes have
 ---@param configTextColors any the textColors of the theme's config
-function Theme:validateTextColors(configTextColors)
+---@param problems string[]
+function Theme:addTextColorProblems(configTextColors, problems)
   if configTextColors == nil then
     return
   end
   local configPath = self.path .. "/config.json"
   if type(configTextColors) ~= "table" then
-    error(configPath .. " needs its textColors as the red, green and blue of each text color by name", 0)
+    problems[#problems + 1] = configPath .. " needs its textColors as the red, green and blue of each text color by name"
+    return
   end
   local names = tableUtils.getKeys(configTextColors)
   table.sort(names)
   for _, name in ipairs(names) do
     if not tableUtils.contains(Theme.TEXT_COLOR_NAMES, name) then
-      error(configPath .. " gives a text color " .. tostring(name) .. ", which themes don't have. Their text colors are: "
-              .. joinNamesAlphabetically(Theme.TEXT_COLOR_NAMES), 0)
+      problems[#problems + 1] = configPath .. " gives a text color " .. tostring(name) ..
+        ", which themes don't have. Their text colors are: " .. joinNamesAlphabetically(Theme.TEXT_COLOR_NAMES)
     elseif not tableUtils.isNumbers(configTextColors[name], 3) then
-      error(configPath .. " needs three numbers from 0 to 1 for its " .. name .. " text color: its red, green and blue", 0)
+      problems[#problems + 1] = configPath .. " needs three numbers from 0 to 1 for its " .. name ..
+        " text color: its red, green and blue"
     end
   end
 end
@@ -1235,8 +1241,9 @@ end
 
 -- Validates the theme's own UI style files without loading their images, see UIStyle.validateFile: each file of the default
 -- theme's UI styles folder that the theme has too. A file the default theme doesn't have is no element's, so it is logged and not
--- read. Errors naming a file that can't be read or drawn.
-function Theme:validateUIStyleFiles()
+-- read. Adds to the problems each file that can't be read or drawn, with why.
+---@param problems string[]
+function Theme:addUIStyleFileProblems(problems)
   local isElementsFile = {}
   for _, name in ipairs(uiStyleFileNamesIn(Theme.defaultThemeDirectoryPath)) do
     isElementsFile[name] = true
@@ -1244,7 +1251,7 @@ function Theme:validateUIStyleFiles()
     if fileUtils.exists(filePath) then
       local isValid, whyNot = pcall(UIStyle.validateFile, ownUIStyleRootFolders(self), filePath)
       if not isValid then
-        error("The UI style file " .. filePath .. " can't be used: " .. tostring(whyNot), 0)
+        problems[#problems + 1] = "The UI style file " .. filePath .. " can't be used: " .. tostring(whyNot)
       end
     end
   end
@@ -1279,7 +1286,7 @@ function Theme:getUIStyleFile(name)
 end
 
 -- Reads the theme's id from its config and validates its fonts, text colors and UI style files. Returns whether the theme can be used, and if
--- not, why.
+-- not, why: each of its problems on its own line.
 ---@return boolean valid
 ---@return string? reason
 function Theme:validate()
@@ -1294,13 +1301,12 @@ function Theme:validate()
     end
     self.id = configData.id
   end
-  local isValid, whyNot = pcall(function()
-    self:validateFonts(configData.fonts)
-    self:validateTextColors(configData.textColors)
-    self:validateUIStyleFiles()
-  end)
-  if not isValid then
-    return false, tostring(whyNot)
+  local problems = {}
+  self:addFontProblems(configData.fonts, problems)
+  self:addTextColorProblems(configData.textColors, problems)
+  self:addUIStyleFileProblems(problems)
+  if #problems > 0 then
+    return false, table.concat(problems, "\n")
   end
   return true
 end
