@@ -21,6 +21,9 @@ local MatchRules = require("common.data.MatchRules")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local InputSource = require("client.src.input.InputSource")
 local UIKeyPress = require("client.src.input.UIKeyPress")
+local ClientMatch = require("client.src.ClientMatch")
+
+local PAUSE_MENU_GAP = 12
 
 -- Scene template for running any type of game instance (endless, vs-self, replays, etc.)
 ---@class GameBaseScene : Scene
@@ -238,8 +241,8 @@ function GameBaseScene:createPauseMenu()
   self.pauseMenu = ui.Menu({
     menuItems = self.pauseMenuItems,
     layoutRules = {
-      sizing = {vertical = Layout.fixed(200)},
-      floating = Layout.floatAt("centerCenter")
+      sizing = {vertical = Layout.fit(nil, 200)},
+      floating = Layout.floatAt("centerTop", 0, ClientMatch.PAUSE_SUBTITLE_Y + GraphicsUtil.getGlobalFont():getHeight() + PAUSE_MENU_GAP)
     }
   })
   self.pauseMenu:setVisibility(false)

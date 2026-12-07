@@ -72,6 +72,9 @@ end)
 
 local countdownEnd = consts.COUNTDOWN_START + consts.COUNTDOWN_LENGTH
 
+ClientMatch.PAUSE_TITLE_Y = 260
+ClientMatch.PAUSE_SUBTITLE_Y = 290
+
 ---@param battleRoom BattleRoom
 ---@param stackSettings table<MatchParticipant, StackSettings>?
 function ClientMatch.createFromBattleRoom(battleRoom, stackSettings)
@@ -689,9 +692,8 @@ function ClientMatch:draw_pause(title, subtitle)
 
     GraphicsUtil.draw(image, x, y, 0, scale, scale, xOffset, yOffset)
   end
-  local y = 260
-  GraphicsUtil.printf(loc(title), 0, y, consts.CANVAS_WIDTH, "center", nil, 1, 10)
-  GraphicsUtil.printf(loc(subtitle), 0, y + 30, consts.CANVAS_WIDTH, "center", nil, 1)
+  GraphicsUtil.printf(loc(title), 0, ClientMatch.PAUSE_TITLE_Y, consts.CANVAS_WIDTH, "center", nil, 1, 10)
+  GraphicsUtil.printf(loc(subtitle), 0, ClientMatch.PAUSE_SUBTITLE_Y, consts.CANVAS_WIDTH, "center", nil, 1)
 end
 
 function ClientMatch:getWinners()
