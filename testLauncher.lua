@@ -40,25 +40,34 @@ local system = require("client.src.system")
 local Game = require("client.src.Game")
 local fileUtils = require("client.src.FileUtils")
 local DebugSettings = require("client.src.debug.DebugSettings")
+local Localization = require("client.src.localization")
 
-local profileDebugConfig = config.debug
+---@class TestLauncherSettings
+---@field debug DebugConfig
+---@field languageCode string?
+
+---@type TestLauncherSettings
+local profileSettings = {debug = config.debug, languageCode = config.language_code}
 local writeConfFile = write_conf_file
 
--- Sets the debug settings to the config's and lays the canvas out by them, in a game already running, as when
+-- Puts the settings in the config, and lays the canvas out and writes texts by them, in a game already running, as when
 -- panelAttackControl runs the tests, or the one love.load makes
----@param debugConfig DebugConfig
-local function applyDebugConfig(debugConfig)
-  config.debug = debugConfig
+---@param settings TestLauncherSettings
+local function applySettings(settings)
+  config.debug = settings.debug
+  config.language_code = settings.languageCode
   DebugSettings.init()
   if GAME then
     GAME:resizeCanvasForDebugSetting()
+    GAME:setLanguage(Localization:getCurrentLanguageCode())
   end
 end
 
--- the tests run on the default debug settings whatever the profile saved, as one like canvasMatchesWindow changes every
--- layout, and never write the profile's conf.json; _G, as panelAttackControl runs this file with globals of its own
+-- the tests run in English on the default debug settings whatever the profile saved, as a language or a setting like
+-- canvasMatchesWindow changes what they find, and never write the profile's conf.json; _G, as panelAttackControl runs
+-- this file with globals of its own
 _G.write_conf_file = function() end
-applyDebugConfig(DebugSettings.getDefaultConfigValues())
+applySettings({debug = DebugSettings.getDefaultConfigValues(), languageCode = "EN"})
 
 function love.load()
   -- this is necessary setup of globals while non-client tests still depend on client components
@@ -288,7 +297,7 @@ function love.draw()
 end
 
 function love.quit()
-  applyDebugConfig(profileDebugConfig)
+  applySettings(profileSettings)
   _G.write_conf_file = writeConfFile
   logger.info("Tests completed in " .. love.timer.getTime() - t .. "s seconds")
   love.filesystem.write("test.log", tostring(logger.messageBuffer))
