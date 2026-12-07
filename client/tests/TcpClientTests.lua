@@ -75,3 +75,13 @@ local function testClosingGracefullyDeliversTheLastMessageThenCloses()
 end
 
 testClosingGracefullyDeliversTheLastMessageThenCloses()
+
+-- A server message that isn't JSON stops the game with an English error holding the message, for the crash report
+local function testAnUndecodableMessageStopsTheGameNamingIt()
+  local tcpClient = TcpClient()
+  local ok, failure = pcall(tcpClient.queueMessage, tcpClient, NetworkProtocol.serverMessageTypes.jsonMessage.prefix, "{ not json")
+  assert(not ok, "an undecodable message stops the game")
+  assert(tostring(failure):find("Network error, the server's message could not be decoded: { not json", 1, true), tostring(failure))
+end
+
+testAnUndecodableMessageStopsTheGameNamingIt()

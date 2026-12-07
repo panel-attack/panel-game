@@ -253,7 +253,7 @@ function TcpClient:queueMessage(type, data)
     logger.trace("Queuing JSON: " .. dump(data))
     local current_message = json.decode(data)
     if not current_message then
-      error(loc("nt_msg_err", (data or "nil")))
+      error("Network error, the server's message could not be decoded: " .. tostring(data))
     end
     self.receivedMessageQueue:push(ServerMessages.sanitizeMessage(current_message))
   end
