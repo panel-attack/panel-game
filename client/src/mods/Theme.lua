@@ -1240,8 +1240,8 @@ local function ownUIStyleRootFolders(theme)
 end
 
 -- Validates the theme's own UI style files without loading their images, see UIStyle.validateFile: each file of the default
--- theme's UI styles folder that the theme has too. A file the default theme doesn't have is no element's, so it is logged and not
--- read. Adds to the problems each file that can't be read or drawn, with why.
+-- theme's UI styles folder that the theme has too. Adds to the problems each file that can't be read or drawn, with why, and each
+-- file of a name the default theme has no file of, which is no element's.
 ---@param problems string[]
 function Theme:addUIStyleFileProblems(problems)
   local isElementsFile = {}
@@ -1257,8 +1257,8 @@ function Theme:addUIStyleFileProblems(problems)
   end
   for _, name in ipairs(uiStyleFileNamesIn(self.path)) do
     if not isElementsFile[name] then
-      logger.warn("The theme " .. self.id .. " has the UI style file " .. name .. ".json, which the default theme doesn't have, " ..
-                    "so no element draws it")
+      problems[#problems + 1] = "The UI style file " .. uiStyleFilePath(self.path, name) .. " has a name the default theme has no " ..
+        "file of, so no element draws it"
     end
   end
 end

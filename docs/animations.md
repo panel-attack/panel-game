@@ -12,7 +12,7 @@ A scene is laid out in the game's own 1280x720 canvas units, never laid out smal
 
 ## UI styles in a theme
 
-A theme keeps the look of its UI elements in its `UIStyles` folder, one animation file per kind of element, named after it, e.g. `UIStyles/ButtonMenuItem.json`. The default theme has a file for every element. A theme without a file for an element gets the default theme's file, so a theme only has files for the elements it wants to look different. A file the default theme doesn't have is no element's, so the game logs it and doesn't read it.
+A theme keeps the look of its UI elements in its `UIStyles` folder, one animation file per kind of element, named after it, e.g. `UIStyles/ButtonMenuItem.json`. The default theme has a file for every element. A theme without a file for an element gets the default theme's file, so a theme only has files for the elements it wants to look different. A file the default theme doesn't have is no element's, so the theme can't be used, and the game lists it with the theme's other problems when it starts.
 
 Image paths and file refs in a file are relative to the folder of the theme the file is in. An image or file a theme's own file names that the theme doesn't have comes from the default theme at the same path, so a theme can change a file and keep the default theme's images.
 

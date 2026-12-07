@@ -123,6 +123,16 @@ local function testThemeWithAFileThatCantBeLoadedIsInvalid()
   assert(tostring(reason):find("size", 1, true), "The reason should say what is wrong, it is: " .. tostring(reason))
 end
 
+-- A theme's file of a name the default theme has no file of is no element's, so the theme can't be used, and says which file it is
+local function testThemeWithAFileTheDefaultThemeLacksIsInvalid()
+  local theme = Theme(TEST_DATA .. "ExtraFileTheme", "UIStyleExtraFileTheme")
+
+  local isValid, reason = theme:validate()
+
+  assertEqual(isValid, false, "The theme should be invalid")
+  assert(tostring(reason):find("NotInDefault.json", 1, true), "The reason should name the file, it is: " .. tostring(reason))
+end
+
 -- The game ships the default theme, so a default theme whose file can't be loaded stops the game
 local function testDefaultThemeWithAFileThatCantBeLoadedErrors()
   Theme.defaultThemeDirectoryPath = TEST_DATA .. "BrokenTheme"
@@ -809,6 +819,7 @@ local function runTestsThatDrawNothing()
   withTestThemes(testThemesOwnFileTakesWhatItLacksFromTheDefaultTheme)
   withTestThemes(testThemesFileTheDefaultThemeLacksIsIgnored)
   withTestThemes(testThemeWithAFileThatCantBeLoadedIsInvalid)
+  withTestThemes(testThemeWithAFileTheDefaultThemeLacksIsInvalid)
   withTestThemes(testDefaultThemeWithAFileThatCantBeLoadedErrors)
   withTestThemes(testValidatingAThemeLoadsNoImage)
   withTestThemes(testRootHasTheSizeOfTheElementsLayoutRect)
