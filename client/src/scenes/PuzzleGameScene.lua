@@ -35,6 +35,7 @@ local HINT_BUTTON_HEIGHT = 48
 ---@field currentPuzzleIndices integer[]?
 ---@field puzzleGoalDisplay PuzzleGoalDisplay?
 ---@field puzzleHelpDisplay PuzzleHelpDisplay?
+---@field puzzleDisplays UiElement? the goal box over the help box, right of the stack
 ---@field hintButton TextButton? the button a touch player taps for a hint, as they have no hint key
 ---@field queuedInputs string[] Queue of inputs to be fed one per frame
 ---@field inputQueueIndex integer Current position in the input queue
@@ -165,9 +166,14 @@ function PuzzleGameScene:customLoad()
   
   self.uiRoot:addChild(self.multibarElement)
   
+  -- the pause screen covers the match, so what is drawn over the match hides with it
   self.match:connectSignal("pauseChanged", self, function(subscriber, match)
-    if self.multibarElement then
-      self.multibarElement:setVisibility(not match.isPaused)
+    self.multibarElement:setVisibility(not match.isPaused)
+    if self.puzzleDisplays then
+      self.puzzleDisplays:setVisibility(not match.isPaused)
+    end
+    if self.hintButton then
+      self.hintButton:setVisibility(not match.isPaused)
     end
   end)
   
@@ -179,14 +185,14 @@ function PuzzleGameScene:customLoad()
     local stackRightEdge = stack.frameOriginX * stack.gfxScale + (stackWidth * stack.gfxScale)
     
     -- the goal display over the help display, right of the stack
-    local displays = ui.UiElement({
+    self.puzzleDisplays = ui.UiElement({
       layoutRules = {
         layoutDirection = "topToBottom",
         childGap = GOAL_HELP_GAP,
         floating = Layout.floatAt("leftTop", stackRightEdge + 2, GOAL_DISPLAY_Y)
       }
     })
-    self.uiRoot:addChild(displays)
+    self.uiRoot:addChild(self.puzzleDisplays)
 
     self.puzzleGoalDisplay = PuzzleGoalDisplay({
       puzzle = currentPuzzle,
@@ -197,14 +203,14 @@ function PuzzleGameScene:customLoad()
       layoutRules = {sizing = {vertical = Layout.fit(HELP_DISPLAY_Y - GOAL_DISPLAY_Y - GOAL_HELP_GAP)}}
     })
     goalSpace:addChild(self.puzzleGoalDisplay)
-    displays:addChild(goalSpace)
+    self.puzzleDisplays:addChild(goalSpace)
 
     self.puzzleHelpDisplay = PuzzleHelpDisplay({
       puzzle = currentPuzzle,
       puzzleGame = self,
       stack = stack.engine
     })
-    displays:addChild(self.puzzleHelpDisplay)
+    self.puzzleDisplays:addChild(self.puzzleHelpDisplay)
 
     -- a touch player has no hint key; a solution's playback match is a controller stack and gets no button
     if stack.engine.inputMethod == "touch" and currentPuzzle.solution then

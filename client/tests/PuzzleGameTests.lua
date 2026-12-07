@@ -153,6 +153,34 @@ local function testThePauseMenuDrawsOverThePuzzleGoals()
   logger.trace("passed test testThePauseMenuDrawsOverThePuzzleGoals")
 end
 
+-- Returns whether the element and every element above it up to the scene's root are visible
+---@param element UiElement
+---@param root UiElement
+---@return boolean
+local function isShownInScene(element, root)
+  while element and element ~= root do
+    if not element.isVisible then
+      return false
+    end
+    element = element.parent
+  end
+  return element == root
+end
+
+-- The pause screen covers the match, so the puzzle's goal and help boxes hide while it is paused, as its multibar does
+local function testPausingHidesTheGoalAndHelpBoxes()
+  withPuzzleGame(clearPuzzleWithSolution(), 3, function(game)
+    game.match:togglePause()
+    assert(not isShownInScene(game.puzzleGoalDisplay, game.uiRoot), "the goal box hides while paused")
+    assert(not isShownInScene(game.puzzleHelpDisplay, game.uiRoot), "the help box hides while paused")
+
+    game.match:togglePause()
+    assert(isShownInScene(game.puzzleGoalDisplay, game.uiRoot), "the goal box shows again on resuming")
+    assert(isShownInScene(game.puzzleHelpDisplay, game.uiRoot), "the help box shows again on resuming")
+  end)
+  logger.trace("passed test testPausingHidesTheGoalAndHelpBoxes")
+end
+
 -- Each retry replaces the game it retries, so backing out of the puzzle after retries takes one press
 local function testRetryingLeavesOneGameAboveThePuzzleMenu()
   withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom)
@@ -187,5 +215,6 @@ testRestartingKeepsTheInputConfigurationThePlayerHolds()
 testPlayingTheSolutionLeavesThePlayersSettingsAlone()
 testResettingAfterThePlaybackPlaysThePuzzleAtThePlayersLevel()
 testThePauseMenuDrawsOverThePuzzleGoals()
+testPausingHidesTheGoalAndHelpBoxes()
 testRetryingLeavesOneGameAboveThePuzzleMenu()
 testTheFirstGameFadesInAndARetryReplacesItAtOnce()
