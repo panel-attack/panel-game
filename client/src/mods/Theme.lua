@@ -379,10 +379,16 @@ end
 ---@type table?
 local defaultThemeConfig
 
+-- Returns the default theme's config. The game ships the default theme and validated it at boot, so it errors if the config can't
+-- be read.
 ---@return table
 local function getDefaultThemeConfig()
   if not defaultThemeConfig then
-    defaultThemeConfig = fileUtils.readJsonFile(Theme.defaultThemeDirectoryPath .. "/config.json") or {}
+    local configPath = Theme.defaultThemeDirectoryPath .. "/config.json"
+    defaultThemeConfig = fileUtils.readJsonFile(configPath)
+    if not defaultThemeConfig then
+      error("The default theme's config " .. configPath .. " can't be read")
+    end
   end
   return defaultThemeConfig
 end
