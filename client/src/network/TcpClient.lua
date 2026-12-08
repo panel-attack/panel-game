@@ -122,6 +122,9 @@ function TcpClient:closeGracefully(timeoutSeconds)
     local function secondsLeft()
       return math.max(0, deadline - love.timer.getTime())
     end
+    -- the socket's block timeout is 0 while connected, which ends every call at once whatever its total timeout; with no
+    -- block timeout the total timeouts below are what end the calls
+    self.socket:settimeout(nil)
     self.socket:settimeout(secondsLeft(), "t")
     while self.outgoingMessageQueue:len() > 0 and secondsLeft() > 0 and self:sendQueuedMessages() do
       self.socket:settimeout(secondsLeft(), "t")

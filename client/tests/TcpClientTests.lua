@@ -76,6 +76,21 @@ end
 
 testClosingGracefullyDeliversTheLastMessageThenCloses()
 
+-- closing gracefully from a server that never closes the connection waits out the whole time for it, rather than closing at
+-- once and resetting the connection on what the server sends meanwhile
+local function testClosingGracefullyWaitsOutItsTimeForTheServerToClose()
+  local tcpClient, server, serverSideSocket = connectClient()
+  local timeoutSeconds = 0.1
+  local start = love.timer.getTime()
+  tcpClient:closeGracefully(timeoutSeconds)
+  local waitedSeconds = love.timer.getTime() - start
+  assert(waitedSeconds >= timeoutSeconds * 0.9, "closing gracefully waits out its " .. timeoutSeconds .. " seconds, waited " .. waitedSeconds)
+  serverSideSocket:close()
+  server:close()
+end
+
+testClosingGracefullyWaitsOutItsTimeForTheServerToClose()
+
 -- A server message that isn't JSON stops the game with an English error holding the message, for the crash report
 local function testAnUndecodableMessageStopsTheGameNamingIt()
   local tcpClient = TcpClient()
