@@ -40,7 +40,6 @@ local flags = {
 ---@field fontMaps table<string, PixelFontMap | PixelFontMap[]>
 ---@field sounds table<string, (love.Source | table | nil)>
 ---@field musics table<string, Music>
----@field font table
 ---@field fontFiles table<ThemeFontName, string> the theme's own font files by font name, relative to its folder
 ---@field fontPathsByLanguage table<string, table<ThemeFontName, {fontPath: string, fallbackPaths: string[]}>> see getFontPathWithFallbacks
 ---@field textColors table<ThemeTextColorName, number[]> the theme's own text colors by name, each red, green and blue from 0 to 1
@@ -63,8 +62,6 @@ Theme =
     self.fontMaps = {}
     self.sounds = {}
     self.musics = {}
-    self.font = {}
-    self.font.size = 12
     self.fontFiles = {}
     self.fontPathsByLanguage = {}
     self.textColors = {}
@@ -145,7 +142,6 @@ function Theme:configurableKeys()
   result["multibar_is_absolute"] = "boolean"
   result["multibar_LeftoverTime_Pos"] = "table"
   result["multibar_LeftoverTime_Decimals"] = "number"
-  result["font_size"] = "number"
   result["bg_title_speed_x"] = "number"
   result["bg_title_speed_y"] = "number"
   result["bg_main_speed_x"] = "number"
@@ -352,11 +348,13 @@ local function joinNamesAlphabetically(names)
   return table.concat(sortedNames, ", ")
 end
 
----@alias ThemeFontName ("heading" | "body" | "strong")
-
 -- The fonts a theme names in its config for text to be written in
----@type ThemeFontName[]
-Theme.FONT_NAMES = {"heading", "body", "strong"}
+---@enum ThemeFontName
+Theme.FONT_NAMES = {
+  HEADING = "heading",
+  BODY = "body",
+  STRONG = "strong",
+}
 
 -- Errors if the fonts of the theme's config aren't files the theme has by the name of a font themes have
 ---@param configFonts any the fonts of the theme's config
@@ -374,7 +372,7 @@ function Theme:validateFonts(configFonts)
     local file = configFonts[fontName]
     if not tableUtils.contains(Theme.FONT_NAMES, fontName) then
       error(configPath .. " names a font " .. tostring(fontName) .. ", which themes don't have. Their fonts are: "
-              .. table.concat(Theme.FONT_NAMES, ", "), 0)
+              .. joinNamesAlphabetically(Theme.FONT_NAMES), 0)
     elseif type(file) ~= "string" or not fileUtils.exists(self.path .. "/" .. file) then
       error(configPath .. " names the file " .. tostring(file) .. " for its " .. fontName .. " font, which the theme doesn't have", 0)
     end
@@ -404,7 +402,7 @@ function Theme:getFontPath(fontName)
   local defaultThemeFontFiles = getDefaultThemeConfig().fonts
   file = defaultThemeFontFiles and defaultThemeFontFiles[fontName]
   if not file then
-    error("Themes have no font " .. tostring(fontName) .. ", their fonts are: " .. table.concat(Theme.FONT_NAMES, ", "))
+    error("Themes have no font " .. tostring(fontName) .. ", their fonts are: " .. joinNamesAlphabetically(Theme.FONT_NAMES))
   end
   return Theme.defaultThemeDirectoryPath .. "/" .. file
 end
@@ -441,6 +439,15 @@ function Theme:getFontPathWithFallbacks(fontName, language)
     byFontName[fontName] = paths
   end
   return paths.fontPath, paths.fallbackPaths
+end
+
+-- Makes the theme's body font in the current language the global font, which text that doesn't choose a font is written in,
+-- at the language's size
+---@param dpiScale number? the canvas scale fonts are drawn at, the current one if not given
+function Theme:applyGlobalFont(dpiScale)
+  local language = Localization:get_language()
+  local fontPath, fallbackPaths = self:getFontPathWithFallbacks(Theme.FONT_NAMES.BODY, language)
+  GraphicsUtil.setGlobalFont(fontPath, fallbackPaths, Localization.languageCodeToFontData[language].fontSize, dpiScale)
 end
 
 -- Returns the font of the font name at the size for the current language, with the letters it lacks, such as a name in
@@ -575,13 +582,6 @@ function Theme:saveFolderFontInConfig(configData)
   logger.info("The theme " .. self.name .. " is written in the font file " .. file .. " in its folder, now named in its config's fonts")
 end
 
-function Theme:loadFont()
-  local file = self:findFolderFontFile()
-  if file then
-    self.font.path = self.path .. "/" .. file
-  end
-end
-
 -- Returns the theme's image of the path in its menu folder, or else the default theme's, such as "icons/endless"
 ---@param path string the image's path in the menu folder without its extension
 ---@return love.Texture
@@ -595,8 +595,6 @@ end
 
 function Theme:loadMenuGraphics()
   self.images.bg_main = UpdatingImage(self:load_theme_img("background/main"), self.bg_main_is_tiled, self.bg_main_speed_x, self.bg_main_speed_y, consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
-
-  self:loadFont()
 
   local titleImage = self:load_theme_img("background/title", false)
   if titleImage then
@@ -1094,10 +1092,6 @@ function Theme:applyJSONData(read_data)
   end
 
   -- Handle non standard mappings
-  if self.font_size then
-    self.font.size = self.font_size
-    self.font_size = nil
-  end
   self.fontFiles = read_data.fonts or {}
   self.fontPathsByLanguage = {}
   self.textColors = read_data.textColors or {}
@@ -1357,9 +1351,6 @@ function theme_init()
   end
 
   themes[config.theme]:load()
-  if themes[config.theme].font.path then
-    GraphicsUtil.setGlobalFont(themes[config.theme].font.path, themes[config.theme].font.size)
-  end
 end
 
 -- The menu sounds. Menus play them through UiElement and Scene, which keep a scene that is not on screen silent; play

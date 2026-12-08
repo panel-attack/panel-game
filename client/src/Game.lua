@@ -239,11 +239,12 @@ function Game:writeReleaseStreamDefinition()
   end
 end
 
--- Makes the theme the one the game is drawn in, and its text colors the current ones
+-- Makes the theme the one the game is drawn in, and its text colors and body font the current ones
 ---@param theme Theme
 function Game:setTheme(theme)
   self.theme = theme
   theme:applyTextColors()
+  theme:applyGlobalFont()
 end
 
 function Game:setupRoutine()
@@ -698,6 +699,9 @@ function Game:drawLoadingString(loadingString)
   GraphicsUtil.printf(loadingString, x, y, consts.CANVAS_WIDTH, "center", nil, nil, 10)
 end
 
+-- no fallback files, for the language's own font while the game starts and hasn't loaded its themes
+local NO_FALLBACK_PATHS = {}
+
 function Game:setLanguage(lang_code)
   for i, v in ipairs(Localization.codes) do
     if v == lang_code then
@@ -706,14 +710,12 @@ function Game:setLanguage(lang_code)
     end
   end
 
-  if themes[config.theme] and themes[config.theme].font and themes[config.theme].font.path then
-    GraphicsUtil.setGlobalFont(themes[config.theme].font.path, themes[config.theme].font.size, self:newCanvasSnappedScale())
-  elseif lang_code == "JP" then
-    GraphicsUtil.setGlobalFont("client/assets/fonts/jp.ttf", 14, self:newCanvasSnappedScale())
-  elseif lang_code == "TH" then
-    GraphicsUtil.setGlobalFont("client/assets/fonts/th.otf", 14, self:newCanvasSnappedScale())
+  if self.theme then
+    self.theme:applyGlobalFont(self:newCanvasSnappedScale())
   else
-    GraphicsUtil.setGlobalFont(nil, 12, self:newCanvasSnappedScale())
+    -- the game is starting and hasn't loaded its themes yet
+    local languageFont = Localization.languageCodeToFontData[lang_code]
+    GraphicsUtil.setGlobalFont(languageFont.fontPath, NO_FALLBACK_PATHS, languageFont.fontSize, self:newCanvasSnappedScale())
   end
 
   Localization:refresh_global_strings()

@@ -515,17 +515,12 @@ If `main` exists but `select_screen` does not, `main` will play in character sel
 
 ## Miscellaneous assets
 
-### Font
-
-A .ttf or .otf font file dropped in the theme folder, when config.json names no `fonts`, becomes each of the named fonts below: the first file by name, which the game saves to config.json as `fonts` the first time it loads the theme, leaving out `font_size`. Change each font there.  
-The file also replaces the font of all text that isn't written in a named font.
-
-#### Named fonts
+### Fonts
 
 A theme has three named fonts that text can be written in:
 
 - `heading`: titles
-- `body`: running text
+- `body`: running text, and all text that doesn't choose a font
 - `strong`: text that stands out, such as the label of a menu row
 
 Name the font files in config.json with `fonts`, each path written from the theme folder:
@@ -539,7 +534,7 @@ Name the font files in config.json with `fonts`, each path written from the them
 ```
 
 A font you leave out is the default theme's.  
-Keep the files in a subfolder such as `fonts`: a font file directly in the theme folder becomes the font above.  
+A theme whose config.json names no `fonts` and that has a .ttf or .otf file directly in its folder is written in the first such file by name in all three fonts. The game saves that file to config.json as each font the first time it loads the theme, leaving out `font_size`, which is ignored, so you can change each font there.  
 A language with its own script, such as Japanese or Thai, is written in that language's font instead, and letters a font lacks are taken from the other fonts.
 
 ### Text colors

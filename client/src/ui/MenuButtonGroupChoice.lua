@@ -30,7 +30,7 @@ function(self, options)
   self:setLayoutRule("sizing", {horizontal = Layout.fit(MIN_WIDTH), vertical = Layout.GROW})
   self:setLayoutRule("padding", {left = NAME_PADDING, right = NAME_PADDING, top = 0, bottom = 0})
   self:setLayoutRule("childAlignment", Layout.CENTER)
-  self.label = Label({text = options.text, translate = options.translate, fontName = "strong", fontSize = NAME_FONT_SIZE,
+  self.label = Label({text = options.text, translate = options.translate, fontName = Theme.FONT_NAMES.STRONG, fontSize = NAME_FONT_SIZE,
                       textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE})
   self:addChild(self.label)
 end, Button)

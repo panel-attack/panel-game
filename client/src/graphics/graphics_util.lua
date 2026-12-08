@@ -6,9 +6,14 @@ local ClipStack = require("client.src.graphics.ClipStack")
 
 -- Utility methods for drawing
 local GraphicsUtil = {
+  -- the global font's file, nil for LÖVE's own font, and the files of the letters it lacks, see setGlobalFont
   fontFile = nil,
+  ---@type string[]
+  fontFallbackPaths = {},
   fontSize = 12,
   fontDpiScale = 1,
+  -- LÖVE's own font by size, the global font before one is set
+  ---@type table<integer, love.Font>
   fontCache = {},
   -- the fonts made from a font file, by file and size
   ---@type table<string, love.Font>
@@ -291,11 +296,16 @@ local function privateMakeFont(fontPath, size, dpiScale)
   return f
 end
 
--- Creates a new font based on the current font and a delta
+-- Returns the global font at the size
+---@param fontSize integer
+---@return love.Font
 function GraphicsUtil.getGlobalFontWithSize(fontSize)
+  if GraphicsUtil.fontFile then
+    return GraphicsUtil.getFontWithFallbacks(GraphicsUtil.fontFile, GraphicsUtil.fontFallbackPaths, fontSize)
+  end
   local f = GraphicsUtil.fontCache[fontSize]
   if not f or f:getDPIScale() ~= GraphicsUtil.fontDpiScale then
-    f = privateMakeFont(GraphicsUtil.fontFile, fontSize, GraphicsUtil.fontDpiScale)
+    f = privateMakeFont(nil, fontSize, GraphicsUtil.fontDpiScale)
     GraphicsUtil.fontCache[fontSize] = f
   end
   return f
@@ -346,13 +356,18 @@ function GraphicsUtil.getFontWithFallbacks(fontPath, fallbackPaths, fontSize)
   return f
 end
 
-function GraphicsUtil.setGlobalFont(filepath, size, dpiScale)
+-- Sets the global font, which text that doesn't choose a font is written in: the font file at the size, with the letters it
+-- lacks drawn from the fallback files, see getFontWithFallbacks
+---@param fontPath string? nil for LÖVE's own font
+---@param fallbackPaths string[] the same table each time for the same font
+---@param size integer
+---@param dpiScale number? the canvas scale fonts are drawn at, the current one if not given
+function GraphicsUtil.setGlobalFont(fontPath, fallbackPaths, size, dpiScale)
   GraphicsUtil.setFontDpiScale(dpiScale)
-  GraphicsUtil.fontCache = {}
-  GraphicsUtil.fontFile = filepath
+  GraphicsUtil.fontFile = fontPath
+  GraphicsUtil.fontFallbackPaths = fallbackPaths
   GraphicsUtil.fontSize = size
-  local createdFont = GraphicsUtil.getGlobalFontWithSize(size)
-  love.graphics.setFont(createdFont)
+  love.graphics.setFont(GraphicsUtil.getGlobalFontWithSize(size))
 end
 
 function GraphicsUtil.setFontDpiScale(dpiScale)

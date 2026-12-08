@@ -250,6 +250,7 @@ function InputConfigMenu:loadUI()
 
   self.newControllerLabel = ui.Label({
     text = "input_config_new_controller",
+    fontName = Theme.FONT_NAMES.BODY,
     textColorName = Theme.TEXT_COLOR_NAMES.HIGHLIGHTED,
     fontSize = 14
   })

@@ -335,7 +335,6 @@ function OptionsMenu:loadGraphicsMenu()
       config.theme = value
       GAME:setTheme(themes[value])
       SoundController:stopMusic()
-      GraphicsUtil.setGlobalFont(themes[config.theme].font.path, themes[config.theme].font.size)
       self:updateMenuLanguage()
       self.backgroundImage = themes[config.theme].images.bg_main
       self:applyMusic()

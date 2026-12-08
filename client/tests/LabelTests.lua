@@ -19,21 +19,67 @@ local function testALabelWithAFontNameIsWrittenInThatFontOfTheTheme()
   local label = Label({
     text = "Hi",
     translate = false,
-    fontName = "strong",
+    fontName = Theme.FONT_NAMES.STRONG,
     fontSize = 18,
     textColorName = Theme.TEXT_COLOR_NAMES.NORMAL
   })
 
-  assert(label.drawable:getFont() == GAME.theme:getFont("strong", 18), "the label should be written in the theme's strong font")
-  assert(label.contentHeight == GAME.theme:getFont("strong", 18):getHeight(), "the label should be as high as a line of the font")
+  local strongFont = GAME.theme:getFont(Theme.FONT_NAMES.STRONG, 18)
+  assert(label.drawable:getFont() == strongFont, "the label should be written in the theme's strong font")
+  assert(label.contentHeight == strongFont:getHeight(), "the label should be as high as a line of the font")
   logger.trace("passed test testALabelWithAFontNameIsWrittenInThatFontOfTheTheme")
 end
 
-local function testALabelWithoutAFontNameIsWrittenInTheGlobalFont()
-  local label = Label.createBody({text = "Hi", translate = false, fontSize = 18})
+-- At a canvas scale above 1 LÖVE's text is as high as its lines in pixels, which can be a fraction of a point off its font's
+-- height, while a label is a whole line of its font high for each of its lines at any scale
+local function testALabelIsALineOfItsFontHighForEachLineAtTwiceTheScale()
+  local dpiScale = GraphicsUtil.fontDpiScale
+  GraphicsUtil.setFontDpiScale(2)
+  local ok, err = pcall(function()
+    local font = GAME.theme:getFont(Theme.FONT_NAMES.STRONG, 18)
+    local function strongLabel(text)
+      return Label({text = text, translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = 18,
+                    textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
+    end
+    assert(font:getDPIScale() == 2, "the font should be made at twice the scale")
+    local oneLine = strongLabel("Hi")
+    assert(oneLine.contentHeight == font:getHeight(), "a label is a line of its font high, got " .. oneLine.contentHeight
+           .. " for a line " .. font:getHeight() .. " high")
+    local twoLines = strongLabel("Hi\nHo")
+    assert(twoLines.contentHeight == 2 * font:getHeight(), "a label of two lines is two lines of its font high, got "
+           .. twoLines.contentHeight)
+    -- laid out at its wrap width until a layout gives it another
+    local wrapped = Label({text = "Hi " .. string.rep("w", 30), translate = false, fontName = Theme.FONT_NAMES.STRONG,
+                           fontSize = 18, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL, wrapWidth = 100})
+    local _, lines = font:getWrap("Hi " .. string.rep("w", 30), 100)
+    assert(#lines > 1 and wrapped.contentHeight == #lines * font:getHeight(), "a wrapped label is a line of its font high for each of its "
+           .. #lines .. " lines, got " .. wrapped.contentHeight)
+  end)
+  GraphicsUtil.setFontDpiScale(dpiScale)
+  if not ok then
+    error(err, 0)
+  end
+  logger.trace("passed test testALabelIsALineOfItsFontHighForEachLineAtTwiceTheScale")
+end
 
-  assert(label.drawable:getFont() == GraphicsUtil.getGlobalFontWithSize(18), "the label should be written in the global font")
-  logger.trace("passed test testALabelWithoutAFontNameIsWrittenInTheGlobalFont")
+local function testBodyAndDimmedLabelsAreWrittenInTheBodyFontOfTheTheme()
+  local body = Label.createBody({text = "Hi", translate = false, fontSize = 18})
+  local dimmed = Label.createDimmed({text = "Hi", translate = false, fontSize = 18})
+
+  local bodyFont = GAME.theme:getFont(Theme.FONT_NAMES.BODY, 18)
+  assert(body.drawable:getFont() == bodyFont, "a body label should be written in the theme's body font")
+  assert(dimmed.drawable:getFont() == bodyFont, "a dimmed label should be written in the theme's body font")
+  logger.trace("passed test testBodyAndDimmedLabelsAreWrittenInTheBodyFontOfTheTheme")
+end
+
+local function testALabelWithoutAFontNameErrors()
+  ---@type table a label's options without the fontName they need
+  local options = {text = "Hi", translate = false, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL}
+
+  local ok, err = pcall(Label, options)
+
+  assert(not ok and tostring(err):find("fontName", 1, true), "a label without a fontName should be refused, got: " .. tostring(err))
+  logger.trace("passed test testALabelWithoutAFontNameErrors")
 end
 
 -- A theme font is another font file in a language with its own script, so a label is written again when the language changes,
@@ -41,26 +87,15 @@ end
 local function testALabelWithAFontNameFollowsTheLanguagesFont()
   keepingTheLanguage(function()
     GAME:setLanguage("EN")
-    local translated = Label({
-      text = "LANG",
-      fontName = "body",
-      fontSize = 16,
-      textColorName = Theme.TEXT_COLOR_NAMES.NORMAL
-    })
-    local untranslated = Label({
-      text = "Hi",
-      translate = false,
-      fontName = "body",
-      fontSize = 16,
-      textColorName = Theme.TEXT_COLOR_NAMES.NORMAL
-    })
-    local englishFont = GAME.theme:getFont("body", 16)
+    local translated = Label.createBody({text = "LANG", fontSize = 16})
+    local untranslated = Label.createBody({text = "Hi", translate = false, fontSize = 16})
+    local englishFont = GAME.theme:getFont(Theme.FONT_NAMES.BODY, 16)
 
     GAME:setLanguage("JP")
     translated:refreshLocalization()
     untranslated:refreshLocalization()
 
-    local japaneseFont = GAME.theme:getFont("body", 16)
+    local japaneseFont = GAME.theme:getFont(Theme.FONT_NAMES.BODY, 16)
     assert(japaneseFont ~= englishFont, "Japanese should have another body font than English")
     assert(translated.drawable:getFont() == japaneseFont, "the translated label should be written in the Japanese body font")
     assert(untranslated.drawable:getFont() == japaneseFont, "the untranslated label should be written in the Japanese body font")
@@ -133,7 +168,7 @@ end
 
 local function testALabelWithoutATextColorNameErrors()
   ---@type table a label's options without the textColorName they need
-  local options = {text = "Hi", translate = false}
+  local options = {text = "Hi", translate = false, fontName = Theme.FONT_NAMES.BODY}
 
   local ok, err = pcall(Label, options)
 
@@ -182,8 +217,10 @@ local function testALabelIsDrawnInTheTextColorOfTheThemeThatBecomesCurrent()
 end
 
 testALabelWithAFontNameIsWrittenInThatFontOfTheTheme()
-testALabelWithoutAFontNameIsWrittenInTheGlobalFont()
+testALabelIsALineOfItsFontHighForEachLineAtTwiceTheScale()
+testBodyAndDimmedLabelsAreWrittenInTheBodyFontOfTheTheme()
 testALabelWithAFontNameFollowsTheLanguagesFont()
+testALabelWithoutAFontNameErrors()
 testALabelWithoutATextColorNameErrors()
 testABodyLabelIsInTheNormalTextColorAndADimmedOneInTheDimmedColor()
 testSettingALabelsTextColorNameWritesItInThatColor()

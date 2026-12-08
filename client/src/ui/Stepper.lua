@@ -89,7 +89,7 @@ local Stepper = class(
     self.leftArrow.activate = function()
       self:setState(self.selectedIndex - 1)
     end
-    self.choice = Label({text = "", translate = false, fontName = "strong", fontSize = CHOICE_FONT_SIZE,
+    self.choice = Label({text = "", translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = CHOICE_FONT_SIZE,
                          textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
     self.rightArrow = ImageContainer({image = GAME.theme:loadMenuImage("ArrowRight"),
                                       layoutRules = {sizing = Layout.fixedSize(ARROW_SIZE, ARROW_SIZE)}})

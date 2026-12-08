@@ -130,7 +130,7 @@ function Lobby:initLobbyMenu()
   self.roomTimer = ui.Label.createBody({
     text = "00:00",
     translate = false,
-    layoutRules = {floating = Layout.floatAt("leftTop", 0, GAME.theme.font.size * 4)},
+    layoutRules = {floating = Layout.floatAt("leftTop", 0, GraphicsUtil.fontSize * 4)}
   })
 
   self.roomPanel:addChild(self.roomInfo)

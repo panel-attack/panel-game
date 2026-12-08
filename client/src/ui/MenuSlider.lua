@@ -39,7 +39,7 @@ function(self, options)
   self:setLayoutRule("sizing", {horizontal = Layout.FIT, vertical = Layout.FIT})
   self:setLayoutRule("childGap", AMOUNT_GAP)
   self:setLayoutRule("childAlignment", Layout.CENTER_VERTICALLY)
-  self.amount = Label({text = tostring(self.value), translate = false, fontName = "strong", fontSize = AMOUNT_FONT_SIZE,
+  self.amount = Label({text = tostring(self.value), translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = AMOUNT_FONT_SIZE,
                        textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE})
   self.bar = MenuSliderBar({layoutRules = {sizing = Layout.fixedSize(BAR_WIDTH, BAR_HEIGHT)}})
   self.fill = MenuSliderFill({})

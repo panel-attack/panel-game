@@ -7,6 +7,17 @@ local Theme = require("client.src.mods.Theme")
 
 local NO_SIZING = {}
 
+-- Returns how many lines LÖVE writes the text on without wrapping it: one per line break, and one for what follows the last
+---@param text string
+---@return integer
+local function countLines(text)
+  local _, breaks = text:gsub("\n", "")
+  if text == "" or text:sub(-1) == "\n" then
+    return breaks
+  end
+  return breaks + 1
+end
+
 -- Returns the width of the text's widest word in the font, the narrowest the text wraps to
 ---@param font love.Font
 ---@param text string
@@ -19,13 +30,12 @@ local function widestWord(font, text)
   return widest
 end
 
--- A label's options but the theme's color it is written in, which Label.createBody and Label.createDimmed choose
+-- A label's options but the theme's font and color it is written in, which Label.createBody and Label.createDimmed choose
 ---@class LabelTextOptions : UiElementOptions
 ---@field text string The raw text or localization key
 ---@field translate boolean? Whether the game looks for a localization for text or not
 ---@field replacements string[]? Additional strings to perform string format on a localized key with parts marked for replacement
 ---@field fontSize integer? The size of the font
----@field fontName ThemeFontName? The theme's font the text is written in, the global font if not given
 ---@field wrapWidth number? wraps the text, the label being at most this wide with its padding: its sizing.horizontal.max
 ---@field textAlign ("left" | "center" | "right")? how wrapped lines are aligned within the label, left if not given
 ---@field padding number? Uniform padding on all sides in pixels
@@ -35,6 +45,7 @@ end
 ---@field paddingLeft number? Left padding in pixels
 
 ---@class LabelOptions : LabelTextOptions
+---@field fontName ThemeFontName the theme's font the text is written in, one of Theme.FONT_NAMES
 ---@field textColorName ThemeTextColorName the theme's color the text is written in, one of Theme.TEXT_COLOR_NAMES
 
 -- Text, sized by the layout to fit it unless its sizing is fixed. Text that wraps is laid out again at the width the
@@ -45,7 +56,7 @@ end
 ---@field replacementTable string[]? Additional strings to perform string format on a localized key with parts marked for replacement
 ---@field shownText string the text shown, translated when the label translates
 ---@field fontSize integer The size of the font
----@field fontName ThemeFontName? The theme's font the text is written in, the global font without one
+---@field fontName ThemeFontName The theme's font the text is written in
 ---@field wraps boolean true for text that wraps at the label's width
 ---@field textAlign ("left" | "center" | "right") how wrapped lines are aligned within the label
 ---@field fillColors table? List of red, green, blue, and alpha color for fill, no fill if nil
@@ -56,6 +67,7 @@ end
 ---@field smallestWidth number the narrowest the text wraps to, with the padding
 ---@field contentHeight number the height of the laid out text with the padding
 ---@field formattedWidth number? the label's width the text was last laid out at, nil for text that doesn't wrap
+---@field lineCount integer how many lines the text was last laid out on
 ---@field paddingTop number Top padding in pixels
 ---@field paddingRight number Right padding in pixels
 ---@field paddingBottom number Bottom padding in pixels
@@ -63,6 +75,9 @@ end
 ---@overload fun(options: LabelOptions): Label
 local Label = class(
   function(self, options)
+    if not options.fontName then
+      error("A label needs a fontName, one of Theme.FONT_NAMES, or to be made by Label.createBody or Label.createDimmed")
+    end
     if not options.textColorName then
       error("A label needs a textColorName, one of Theme.TEXT_COLOR_NAMES, or to be made by Label.createBody or Label.createDimmed")
     end
@@ -86,20 +101,22 @@ local Label = class(
 )
 Label.TYPE = "Label"
 
--- Returns a label of running text, written in the theme's normal text color
+-- Returns a label of running text, written in the theme's body font and normal text color
 ---@param options LabelTextOptions
 ---@return Label
 function Label.createBody(options)
   ---@cast options LabelOptions
+  options.fontName = Theme.FONT_NAMES.BODY
   options.textColorName = Theme.TEXT_COLOR_NAMES.NORMAL
   return Label(options)
 end
 
--- Returns a label of running text set back from the rest, written in the theme's dimmed text color
+-- Returns a label of running text set back from the rest, written in the theme's body font and dimmed text color
 ---@param options LabelTextOptions
 ---@return Label
 function Label.createDimmed(options)
   ---@cast options LabelOptions
+  options.fontName = Theme.FONT_NAMES.BODY
   options.textColorName = Theme.TEXT_COLOR_NAMES.DIMMED
   return Label(options)
 end
@@ -245,11 +262,23 @@ end
 ---@param width number?
 function Label:formatAt(width)
   if self.wraps and width then
-    self.drawable:setf(self.shownText, math.max(0, width - self.paddingLeft - self.paddingRight), self.textAlign)
+    local textWidth = math.max(0, width - self.paddingLeft - self.paddingRight)
+    local text = self.shownText
+    self.drawable:setf(text, textWidth, self.textAlign)
+    local _, lines = self.drawable:getFont():getWrap(text, textWidth)
+    self.lineCount = #lines
   else
     self.drawable:set(self.shownText)
+    self.lineCount = countLines(self.shownText)
   end
   self.formattedWidth = width
+end
+
+-- Returns the height of the laid out text with the padding: a line of its font for each of its lines. LÖVE's text is as high
+-- as its lines in pixels, which at a canvas scale above 1 can be a fraction of a point off its font's height.
+---@return number
+function Label:measureTextHeight()
+  return self.lineCount * self.drawable:getFont():getHeight() + self.paddingTop + self.paddingBottom
 end
 
 -- Measures the text with the padding, marking the layout dirty if the measure changed. Wrapping text with a width cap
@@ -270,7 +299,7 @@ function Label:measureText()
     width = self.drawable:getWidth() + paddingX
     smallest = width
   end
-  local height = self.drawable:getHeight() + self.paddingTop + self.paddingBottom
+  local height = self:measureTextHeight()
   if width ~= self.contentWidth or smallest ~= self.smallestWidth or height ~= self.contentHeight then
     self.contentWidth, self.smallestWidth, self.contentHeight = width, smallest, height
     self:markLayoutDirty()
@@ -291,7 +320,7 @@ function Label:measureContentHeight(width)
     if width ~= self.formattedWidth then
       self:formatAt(width)
     end
-    self.contentHeight = self.drawable:getHeight() + self.paddingTop + self.paddingBottom
+    self.contentHeight = self:measureTextHeight()
   end
   return self.contentHeight
 end
@@ -304,23 +333,16 @@ function Label:onResize()
   end
 end
 
--- Returns the font the text is written in: the theme's font of the label's font name, or the global font without one
+-- Returns the font the text is written in: the theme's font of the label's font name
 ---@return love.Font
 function Label:getFont()
-  if self.fontName then
-    return GAME.theme:getFont(self.fontName, self.fontSize)
-  end
-  return GraphicsUtil.getGlobalFontWithSize(self.fontSize)
+  return GAME.theme:getFont(self.fontName, self.fontSize)
 end
 
--- Writes the text again in the current language and its font. Text that isn't translated is only written again in a
--- theme font, which is another font file in a language with its own script.
+-- Writes the text again in the current language and its font, which is another font file in a language with its own script
 function Label:refreshLocalization()
-  if self.translate or self.fontName then
-    -- always need a new text cause the font might have changed
-    self.drawable = GraphicsUtil.newText(self:getFont(), self.shownText)
-    self:refreshFormatting()
-  end
+  self.drawable = GraphicsUtil.newText(self:getFont(), self.shownText)
+  self:refreshFormatting()
 end
 
 function Label:drawSelf()

@@ -163,6 +163,7 @@ function PuzzleGoalDisplay:addRow(goalKind, key, size)
     fontSize = 16,
     translate = true,
     wrapWidth = WRAP_WIDTH,
+    fontName = Theme.FONT_NAMES.BODY,
     textColorName = Theme.TEXT_COLOR_NAMES.OBJECTIVE
   })
   self.rowColumn:addChild(label)
@@ -192,6 +193,7 @@ function PuzzleGoalDisplay:createLabels()
     fontSize = 40,
     translate = true,
     layoutRules = {sizing = {vertical = Layout.fixed(HEADING_HEIGHT)}},
+    fontName = Theme.FONT_NAMES.BODY,
     textColorName = Theme.TEXT_COLOR_NAMES.ACCENT
   })
   self.headingLabel:setText(self:getHeadingKey(), {}, true)
