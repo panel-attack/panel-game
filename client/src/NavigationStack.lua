@@ -1,8 +1,8 @@
-local DirectTransition = require("client.src.scenes.Transitions.DirectTransition")
 local logger = require("common.lib.logger")
 local UIElement = require("client.src.ui.UIElement")
 local Layout = require("client.src.ui.Layout")
 local class = require("common.lib.class")
+local DirectTransition = require("client.src.scenes.Transitions.DirectTransition")
 local consts = require("common.engine.consts")
 local tableUtils = require("common.lib.tableUtils")
 
@@ -10,144 +10,156 @@ local tableUtils = require("common.lib.tableUtils")
 -- on screen is laid out and touched as part of that one tree; see attachDrawableRoots.
 ---@class NavigationStack : UiElement
 ---@field scenes Scene[]
----@field transition table?
+---@field transition Transition? the transition running; a change without a named one runs a DirectTransition, ended in the call
 ---@field callback function?
+---@field isTopSceneNewThisUpdate boolean whether the scene on top was shown since the last update began; a key event that
+--- changes scenes comes before the update, and the press it was already acted on
 local NavigationStack = class(
   function(self)
     self.scenes = {}
     self.transition = nil
     self.callback = nil
+    self.isTopSceneNewThisUpdate = false
     self:setLayoutRule("sizing", Layout.fixedSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT))
   end,
   UIElement
 )
 
-function NavigationStack:push(newScene, transition)
-  local activeScene = self.scenes[#self.scenes]
-  if not transition then
-    transition = DirectTransition()
-  end
-  transition.oldScene = activeScene
-  transition.newScene = newScene
-
+-- Shows the scene now on top through the transition: from when it ends, which for a change without a named transition is in
+-- this call, so the next press already reaches the scene
+---@param oldScene Scene? the scene shown until now
+---@param transition Transition? DirectTransition when none is given
+---@param callback function? called once the scene on top is shown
+function NavigationStack:startTransitionToTopScene(oldScene, transition, callback)
+  self:runCallbackOfCutTransition()
+  transition = transition or DirectTransition()
+  transition.oldScene = oldScene
+  transition.newScene = self.scenes[#self.scenes]
   self.transition = transition
-
-  if activeScene and activeScene.name == newScene.name then
-    -- a bit of a crutch for puzzlemode:
-    -- if the same scene is already on top of the stack
-    -- replace the current one instead of pushing on top
-    logger.debug("Replacing scene " .. newScene.name .. " on top of stack (caused by push)")
-    self.scenes[#self.scenes] = newScene
-  else
-    logger.debug("Pushing scene " .. newScene.name .. " on top of stack")
-    self.scenes[#self.scenes+1] = newScene
+  self.callback = callback
+  self:endTransitionIfDone()
+  if self.transition then
+    self:attachDrawableRoots()
   end
-  self:attachDrawableRoots()
 end
 
--- transitions to the previous scene optionally using a specified transition
--- an optional callback may be passed that is called when the transition completed
+-- Once the running transition is done, makes the scene on top the active one, taking the old scene's ui off the screen
+function NavigationStack:endTransitionIfDone()
+  local transition = self.transition
+  if transition and transition.progress >= 1 then
+    -- a popped scene is in neither the stack nor a transition once this one ends
+    if transition.oldScene then
+      transition.oldScene.uiRoot:setVisibility(false)
+    end
+    local callback = self.callback
+    self.callback = nil
+    self:finishShowingTopScene(callback)
+  end
+end
+
+-- Ends the running transition that a scene change cuts short, running its callback so what it was to do once it ended is done
+function NavigationStack:runCallbackOfCutTransition()
+  local callback = self.callback
+  self.transition = nil
+  self.callback = nil
+  if callback then
+    callback()
+  end
+end
+
+-- Makes the scene on top the active one: attaches its ui, plays its music, runs the callback and refreshes it
+---@param callback function?
+function NavigationStack:finishShowingTopScene(callback)
+  self.transition = nil
+  self.isTopSceneNewThisUpdate = true
+  self:attachDrawableRoots()
+  self.scenes[#self.scenes]:applyMusic()
+  if callback then
+    callback()
+  end
+  self.scenes[#self.scenes]:refresh()
+end
+
+-- Takes the scenes above the index off the stack, top first, and leaves each
+---@param index integer the index of the last scene that stays
+function NavigationStack:removeScenesAbove(index)
+  for i = #self.scenes, index + 1, -1 do
+    local scene = self.scenes[i]
+    self.scenes[i] = nil
+    scene:onLeave()
+  end
+end
+
+-- Puts the scene on top of the stack, with the transition if one is given
+---@param newScene Scene
+---@param transition Transition?
+function NavigationStack:push(newScene, transition)
+  local activeScene = self.scenes[#self.scenes]
+  logger.debug("Pushing scene " .. newScene.name .. " on top of stack")
+  self.scenes[#self.scenes + 1] = newScene
+  self:startTransitionToTopScene(activeScene, transition)
+end
+
+-- Goes back to the previous scene, with the transition if one is given; the callback runs once it is shown
+---@param transition Transition?
+---@param callback function?
 function NavigationStack:pop(transition, callback)
   if #self.scenes > 1 then
     local activeScene = self.scenes[#self.scenes]
-    local previousScene = self.scenes[#self.scenes - 1]
-
-    logger.debug("Popping scene " .. activeScene.name .. ", new active scene is " .. previousScene.name)
-
-    if not transition then
-      transition = DirectTransition()
-    end
-    transition.oldScene = activeScene
-    transition.newScene = previousScene
-
-    self.transition = transition
-    self.callback = callback
-    table.remove(self.scenes)
-    self:attachDrawableRoots()
+    logger.debug("Popping scene " .. activeScene.name .. ", new active scene is " .. self.scenes[#self.scenes - 1].name)
+    self:removeScenesAbove(#self.scenes - 1)
+    self:startTransitionToTopScene(activeScene, transition, callback)
   end
 end
 
--- transitions to the bottom most scene in the stack optionally using a specified transition
--- usually this will be MainMenuScene
--- an optional callback may be passed that is called when the transition completed
+-- Goes back to the bottom scene, usually the main menu, with the transition if one is given; the callback runs once it is
+-- shown
+---@param transition Transition?
+---@param callback function?
 function NavigationStack:popToTop(transition, callback)
   if #self.scenes > 1 or transition then
     local activeScene = self.scenes[#self.scenes]
-    local top = self.scenes[1]
-
-    logger.debug("Popping from scene " .. activeScene.name .. " to top scene " .. top.name)
-
-
-    if not transition then
-      transition = DirectTransition()
-    end
-    transition.oldScene = activeScene
-    transition.newScene = top
-
-    self.transition = transition
-    self.callback = callback
-
-    for i = #self.scenes, 2, -1 do
-      self.scenes[i] = nil
-    end
-    self:attachDrawableRoots()
+    logger.debug("Popping from scene " .. activeScene.name .. " to top scene " .. self.scenes[1].name)
+    self:removeScenesAbove(1)
+    self:startTransitionToTopScene(activeScene, transition, callback)
   end
 end
 
--- transitions to the first scene in the stack with the given name optionally using a specified transition
--- if none is found, this pops to top instead
--- an optional callback may be passed that is called when the transition completed
+-- Goes back to the lowest scene with the name, or to the bottom scene if none has it, with the transition if one is given;
+-- the callback runs once it is shown
+---@param name string
+---@param transition Transition?
+---@param callback function?
 function NavigationStack:popToName(name, transition, callback)
-  local targetScene
   local targetIndex
   for i = #self.scenes, 1, -1 do
     if self.scenes[i].name == name then
       targetIndex = i
-      targetScene = self.scenes[i]
     end
   end
 
-  if not targetScene then
+  if not targetIndex then
     self:popToTop(transition, callback)
   else
     local activeScene = self.scenes[#self.scenes]
-    logger.debug("Popping scene " .. activeScene.name .. ", down to " .. targetScene.name)
-
-
-    if not transition then
-      transition = DirectTransition()
-    end
-    transition.oldScene = activeScene
-    transition.newScene = targetScene
-
-    self.transition = transition
-    self.callback = callback
-
-    for i = #self.scenes, targetIndex + 1, -1 do
-      self.scenes[i] = nil
-    end
-    self:attachDrawableRoots()
+    logger.debug("Popping scene " .. activeScene.name .. ", down to " .. name)
+    self:removeScenesAbove(targetIndex)
+    self:startTransitionToTopScene(activeScene, transition, callback)
   end
 end
 
--- transitions to the newScene, optionally using a specified transition while removing the current scene from the stack
--- an optional callback may be passed that is called when the transition completed
+-- Puts the new scene in place of the one on top, with the transition if one is given; the callback runs once it is shown
+---@param newScene Scene
+---@param transition Transition?
+---@param callback function?
 function NavigationStack:replace(newScene, transition, callback)
   local activeScene = self.scenes[#self.scenes]
 
   if activeScene then
     logger.debug("Replacing scene " .. activeScene.name .. " with scene " .. newScene.name)
-
-    if not transition then
-      transition = DirectTransition()
-    end
-    transition.oldScene = activeScene
-    transition.newScene = newScene
-
-    self.transition = transition
-    self.callback = callback
-    self.scenes[#self.scenes] = newScene
-    self:attachDrawableRoots()
+    self:removeScenesAbove(#self.scenes - 1)
+    self.scenes[#self.scenes + 1] = newScene
+    self:startTransitionToTopScene(activeScene, transition, callback)
   else
     self:push(newScene, transition)
   end
@@ -237,25 +249,13 @@ function NavigationStack:attachDrawableRoots()
 end
 
 -- Runs the transition, or the logic of the scene on top. A scene's update never updates its ui: the stack's children are the
--- roots that are shown, which the stack's update updates once each after this.
+-- roots that are shown, which the stack's update updates once each after this. A scene shown before this update began gets
+-- its presses from the next one.
 function NavigationStack:updateSelf(dt)
   if self.transition then
     self.transition:update(dt)
-
-    if self.transition.progress >= 1 then
-      -- a popped scene is in neither the stack nor a transition once this one ends
-      if self.transition.oldScene then
-        self.transition.oldScene.uiRoot:setVisibility(false)
-      end
-      self.transition = nil
-      self:attachDrawableRoots()
-      self.scenes[#self.scenes]:applyMusic()
-      if self.callback then
-        self.callback()
-        self.callback = nil
-      end
-      self.scenes[#self.scenes]:refresh()
-    else
+    self:endTransitionIfDone()
+    if self.transition then
       self:showOnlyDrawnScene()
     end
   else
@@ -264,9 +264,15 @@ function NavigationStack:updateSelf(dt)
     end
     local scene = self.scenes[#self.scenes]
     scene:updateAnimations(dt)
-    scene:dispatchPresses(dt)
-    scene:update(dt)
+    if not self.isTopSceneNewThisUpdate then
+      scene:dispatchPresses(dt)
+    end
+    -- a press can take the scene off the stack or show another over it, and only the active scene runs its logic
+    if self:getActiveScene() == scene then
+      scene:update(dt)
+    end
   end
+  self.isTopSceneNewThisUpdate = false
 end
 
 -- Draws nothing here: the scene or transition draws its own ui root, in NavigationStack:drawSelf

@@ -1,4 +1,8 @@
 local Game = require("client.src.Game")
+local NavigationStack = require("client.src.NavigationStack")
+local Scene = require("client.src.scenes.Scene")
+local InputConfigMenuScene = require("client.src.scenes.InputConfigMenuScene")
+local class = require("common.lib.class")
 
 -- Returns a stand-in updater running versionString of a release stream that has installedVersionStrings on disk
 -- and lists availableVersionStrings on the server, recording every version it is asked to remove
@@ -67,3 +71,32 @@ local function testCleanupKeepsVersionsTheServerStillLists()
 end
 
 testCleanupKeepsVersionsTheServerStillLists()
+
+local HomeScene = class(function(self) end, Scene)
+HomeScene.name = "HomeScene"
+
+-- A second controller that isn't set up, plugged in while the controls screen is open, keeps the one controls screen
+local function testTwoNewControllersOpenOneControlsScreen()
+  local discordCommunityShown, languageCode = config.discordCommunityShown, config.language_code
+  config.discordCommunityShown, config.language_code = true, "EN"
+  local home = HomeScene({})
+  local game = {
+    input = {onJoystickAdded = function() return true end},
+    navigationStack = NavigationStack({}),
+    hasOngoingMatch = function() return false end,
+  }
+  game.navigationStack:push(home)
+
+  local ok, err = pcall(function()
+    Game.onJoystickAdded(game, {})
+    Game.onJoystickAdded(game, {})
+  end)
+  config.discordCommunityShown, config.language_code = discordCommunityShown, languageCode
+
+  assert(ok, err)
+  local scenes = game.navigationStack.scenes
+  assert(#scenes == 2, "one controls screen should open, but the stack holds " .. #scenes .. " scenes")
+  assert(getmetatable(scenes[2]) == InputConfigMenuScene, "the controls screen is on top")
+end
+
+testTwoNewControllersOpenOneControlsScreen()

@@ -372,9 +372,11 @@ end
 
 function Game:onJoystickAdded(joystick)
   local isNotConfigured = self.input:onJoystickAdded(joystick)
-  if isNotConfigured and not self.navigationStack:containsScene(BootScene) and (config.discordCommunityShown and config.language_code) and not self:hasOngoingMatch() then
+  local isControlsScreenOpen = self.navigationStack:isTopScene(InputConfigMenuScene)
+  if isNotConfigured and not isControlsScreenOpen and not self.navigationStack:containsScene(BootScene)
+      and (config.discordCommunityShown and config.language_code) and not self:hasOngoingMatch() then
     -- Not critically occupied, so push the InputConfigMenuScene on top
-    GAME.navigationStack:push(InputConfigMenuScene({}))
+    self.navigationStack:push(InputConfigMenuScene({}))
   end
 end
 

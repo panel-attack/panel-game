@@ -4,6 +4,7 @@ local PuzzleSet = require("client.src.PuzzleSet")
 local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
 local Puzzle = require("common.engine.Puzzle")
 local BattleRoom = require("client.src.BattleRoom")
+local BlackFadeTransition = require("client.src.scenes.Transitions.BlackFadeTransition")
 local GameModes = require("common.data.GameModes")
 local LevelPresets = require("common.data.LevelPresets")
 local NavigationStack = require("client.src.NavigationStack")
@@ -20,9 +21,11 @@ local function clearPuzzleWithSolution()
   })
 end
 
--- Runs the room until its match has started and returns the puzzle game the match is played in
+-- Runs the room until its match has started and the puzzle game the match is played in is shown, and returns that game and
+-- the transition the game was put on the stack with, nil for one shown at once
 ---@param battleRoom BattleRoom
----@return PuzzleGameScene
+---@return PuzzleGameScene game
+---@return Transition? transition
 local function runUntilMatchStarts(battleRoom)
   for _ = 1, 600 do
     if battleRoom.state == BattleRoom.states.MatchInProgress then
@@ -33,14 +36,23 @@ local function runUntilMatchStarts(battleRoom)
   assert(battleRoom.state == BattleRoom.states.MatchInProgress, "the match started")
   local scene = GAME.navigationStack.scenes[#GAME.navigationStack.scenes]
   assert(scene.name == "PuzzleGameScene", "the puzzle game is on top, not " .. tostring(scene.name))
-  return scene
+  local transition = GAME.navigationStack.transition
+  -- the first game fades in, and the player plays it once it is shown
+  for _ = 1, 60 do
+    if GAME.navigationStack:getActiveScene() == scene then
+      break
+    end
+    GAME.navigationStack:update(1 / 60)
+  end
+  assert(GAME.navigationStack:getActiveScene() == scene, "the puzzle game is shown")
+  return scene, transition
 end
 
 -- Runs the test on a puzzle game started from the puzzle menu on the puzzle, for a player at the given level with a
 -- controller configuration, on a navigation stack of its own; restores the player's level and the stack afterwards
 ---@param puzzle Puzzle
 ---@param level integer
----@param test fun(game: PuzzleGameScene, player: Player, battleRoom: BattleRoom)
+---@param test fun(game: PuzzleGameScene, player: Player, battleRoom: BattleRoom, transition: Transition?)
 local function withPuzzleGame(puzzle, level, test)
   local originalNavigationStack, originalBattleRoom = GAME.navigationStack, GAME.battleRoom
   local previousLevel, previousLevelData = GAME.localPlayer.settings.level, GAME.localPlayer.settings.levelData
@@ -63,7 +75,8 @@ local function withPuzzleGame(puzzle, level, test)
     GAME.navigationStack:push(menu)
     local puzzleSet = PuzzleSet("PuzzleGameTests", nil, {puzzle})
     menu:startGame(puzzleSet, PuzzleSetIterator.makePuzzleSetIterator(puzzleSet, {}, 1))
-    test(runUntilMatchStarts(battleRoom), player, battleRoom)
+    local game, transition = runUntilMatchStarts(battleRoom)
+    test(game, player, battleRoom, transition)
   end)
 
   battleRoom:shutdown()
@@ -130,7 +143,38 @@ local function testRestartingKeepsTheInputConfigurationThePlayerHolds()
   logger.trace("passed test testRestartingKeepsTheInputConfigurationThePlayerHolds")
 end
 
+-- Each retry replaces the game it retries, so backing out of the puzzle after retries takes one press
+local function testRetryingLeavesOneGameAboveThePuzzleMenu()
+  withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom)
+    for _ = 1, 3 do
+      game:resetPuzzle()
+      game = runUntilMatchStarts(battleRoom)
+    end
+
+    local scenes = GAME.navigationStack.scenes
+    assert(#scenes == 2, "the puzzle menu and one game should be on the stack, not " .. #scenes .. " scenes")
+    assert(scenes[1].name == "PuzzleMenuScene" and scenes[2] == game, "the game retried last is on the puzzle menu")
+  end)
+  logger.trace("passed test testRetryingLeavesOneGameAboveThePuzzleMenu")
+end
+
 logger.info("running PuzzleGameTests")
+-- The first game fades in through black, as a match started from a menu always has, and a retry takes its place at once
+local function testTheFirstGameFadesInAndARetryReplacesItAtOnce()
+  withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom, firstTransition)
+    assert(getmetatable(firstTransition) == BlackFadeTransition, "the first game fades in through black")
+
+    game:resetPuzzle()
+    local retried, retryTransition = runUntilMatchStarts(battleRoom)
+
+    assert(retried ~= game, "the retry is a game of its own")
+    assert(retryTransition == nil, "the retry is shown at once")
+  end)
+  logger.trace("passed test testTheFirstGameFadesInAndARetryReplacesItAtOnce")
+end
+
 testRestartingKeepsTheInputConfigurationThePlayerHolds()
 testPlayingTheSolutionLeavesThePlayersSettingsAlone()
 testResettingAfterThePlaybackPlaysThePuzzleAtThePlayersLevel()
+testRetryingLeavesOneGameAboveThePuzzleMenu()
+testTheFirstGameFadesInAndARetryReplacesItAtOnce()

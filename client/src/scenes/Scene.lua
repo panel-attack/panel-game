@@ -179,6 +179,10 @@ function Scene:pop()
   GAME.navigationStack:pop()
 end
 
+-- Called when the navigation stack takes the scene off, whichever way; the scene is never shown again
+function Scene:onLeave()
+end
+
 -- if a scene displays information within UI elements it will often not directly bind to the fields
 -- refresh should update all UI elements with potentially updatable information with their most recent values
 -- refresh is customarily called whenever a scene becomes the active scene

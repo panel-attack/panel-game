@@ -37,6 +37,7 @@ local PortraitGameScene = require("client.src.scenes.PortraitGameScene")
 ---@field panelSource table?
 ---@field roomNumber integer?
 ---@field sceneParameters table?
+---@field matchScene Scene? the scene the room's last match was shown in
 ---@field preferredStageId string? if set, this stage will be used for all matches in the session
 ---@overload fun(mode: GameMode, gameScene: table?, online: boolean?): BattleRoom
 BattleRoom = class(
@@ -372,15 +373,16 @@ function BattleRoom:startMatch(replay, options)
   self.match = match
   self.state = BattleRoom.states.MatchInProgress
 
-  local sceneParams = self:getSceneParameters(match, options.sceneParameters)
-  local transition = nil
-  if not sceneParams.useInstantTransition then
-    transition = BlackFadeTransition(GAME.timer, 0.4, Easings.getSineIn())
-  end
-
-  local scene = self:createScene(sceneParams)
+  local scene = self:createScene(self:getSceneParameters(match, options.sceneParameters))
   scene:load()
-  GAME.navigationStack:push(scene, transition)
+  -- a match started while the last one is still showing, as a puzzle's retry or next puzzle, takes its place at once; any
+  -- other fades in through black
+  if self.matchScene and GAME.navigationStack:getActiveScene() == self.matchScene then
+    GAME.navigationStack:replace(scene)
+  else
+    GAME.navigationStack:push(scene, BlackFadeTransition(GAME.timer, 0.4, Easings.getSineIn()))
+  end
+  self.matchScene = scene
 
   return match
 end

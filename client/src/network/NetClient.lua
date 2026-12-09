@@ -323,10 +323,11 @@ local function spectate2pVsOnlineMatch(self, spectateRequestGrantedMessage)
     self.state = states.INGAME
     local vsScene = GameBaseScene({match = GAME.battleRoom.match})
     vsScene:load()
+    GAME.battleRoom.matchScene = vsScene
     local catchUp = GameCatchUpScene(vsScene)
-    -- need to push character select, otherwise the pop on match end will return to lobby
-    -- directly add to the stack so it isn't getting displayed
-    GAME.navigationStack.scenes[#GAME.navigationStack.scenes+1] = getSceneFromRoom(self.room)
+    -- character select goes under the match, so the pop on match end returns to it and not to the lobby; both pushes are
+    -- done at once, so it isn't shown
+    GAME.navigationStack:push(getSceneFromRoom(self.room))
     GAME.navigationStack:push(catchUp)
   else
     self.state = states.ROOM

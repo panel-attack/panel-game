@@ -466,8 +466,7 @@ function PuzzleGameScene:skipPuzzle()
   self:restartAtCurrentPuzzle()
 end
 
--- Aborts the running match and starts a fresh one on the iterator's current puzzle without showing the game over text,
--- switching to it without a fade
+-- Aborts the running match and starts a fresh one on the iterator's current puzzle without showing the game over text
 -- Callers are responsible for recording a result and for moving the iterator beforehand if needed
 ---@param matchOptions MatchStartOptions? what the restarted match changes from the puzzle's usual one
 function PuzzleGameScene:restartAtCurrentPuzzle(matchOptions)
@@ -479,9 +478,6 @@ function PuzzleGameScene:restartAtCurrentPuzzle(matchOptions)
 
   PuzzleGameScene.setupNextPuzzle(GAME.battleRoom, self.puzzleSetIterator, self.puzzleSet, false)
 
-  matchOptions = matchOptions or {}
-  matchOptions.sceneParameters = matchOptions.sceneParameters or {}
-  matchOptions.sceneParameters.useInstantTransition = true
   GAME.battleRoom:startMatch(nil, matchOptions)
 end
 
