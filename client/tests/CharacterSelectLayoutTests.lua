@@ -102,8 +102,20 @@ local function testEndlessGivesThePanelsTheRoomUnderTheirTitle()
   logger.trace("passed test testEndlessGivesThePanelsTheRoomUnderTheirTitle")
 end
 
+-- an online player's rating comes from the server as a number
+local function testAPlayersInfoWritesTheirRating()
+  withScene(GameModes.IDs.TWO_PLAYER_VS, GameBase, CharacterSelect2p, function(scene)
+    local player = scene.players[1]
+    player.rating = 1532
+    local playerInfo = scene:createPlayerInfo(player)
+    assert(playerInfo.ratingLabel.text == "1532", "the rating label writes " .. tostring(playerInfo.ratingLabel.text))
+  end)
+  logger.trace("passed test testAPlayersInfoWritesTheirRating")
+end
+
 logger.info("running CharacterSelectLayoutTests")
 testEndlessCentersTheStyleToggleInItsBox()
 testTimeAttackCentersTheStyleToggleInItsBox()
 testTwoPlayersShareTheRoomUnderThePanelsAndLevelTitles()
 testEndlessGivesThePanelsTheRoomUnderTheirTitle()
+testAPlayersInfoWritesTheirRating()

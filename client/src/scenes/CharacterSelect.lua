@@ -860,7 +860,7 @@ function CharacterSelect:createPlayerInfo(player)
   end
 
   stackPanel.ratingLabel = ui.Label.createBody({
-    text = player.rating or "",
+    text = tostring(player.rating or ""),
     translate = false
   })
   stackPanel.ratingLabel.updateLabel = function(self, rating, ratingDiff)
