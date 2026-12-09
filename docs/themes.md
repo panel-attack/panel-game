@@ -544,11 +544,11 @@ A theme gives the colors text is written in, each named by the role of the text:
 - `normal`: ordinary text
 - `dimmed`: text that matters less than the text around it, such as the heading over a value or the name of a mod that is off
 - `highlighted`: a message that should catch the eye, such as the one for a new controller
-- `accent`: the heading of a puzzle's goals
+- `accent`: the heading of a puzzle's goals, and the line over a menu card's heading naming what kind of thing it shows
 - `objective`: a puzzle goal that isn't met yet
 - `complete`: a puzzle goal that is met
 - `selected`: the title of the menu row the selection is on, and its icon
-- `subtitle`: the line under a menu row's title, and text that goes with a heading and matters less than it, such as the menus above a menu screen's heading
+- `subtitle`: the line under a menu row's title, and text that goes with a heading and matters less than it, such as the menus above a menu screen's heading and a menu card's description
 - `keyBinding`: the key a key binding row binds, written on its light pill
 - `picked`: the name of a button group's picked choice, and the value of a highlighted badge, written on their fill
 

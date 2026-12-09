@@ -183,6 +183,7 @@ local allTests = {
   "client.tests.MenuTests",
   "client.tests.ButtonGroupTests",
   "client.tests.ButtonMenuItemTests",
+  "client.tests.MenuCardTests",
   "client.tests.MenuPageTests",
   "client.tests.MenuPartsTests",
   "client.tests.MenuSceneTests",

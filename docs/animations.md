@@ -66,6 +66,8 @@ The elements drawn from a UI style file, and the states each can be in:
 | `MenuItemBadge.json` | The badge at a menu row's right with a short text in it: a box as high as the row for a value, such as a best score, or a pill as high as its text for a note | `default` (a box), `dashed` (a pill noting what the row is for, such as Developer's "Debug only" or a challenge sent), `highlighted` (a pill for something the player is asked to answer, such as a player who wants to play) |
 | `MenuItemCheck.json` | The check at a menu row's right marking it the picked one of the rows beside it, such as the language in use | none |
 | `TopBarPath.json` | The pill behind the names of the menus above the current one and its heading, at the top of a menu screen | none |
+| `MenuCard.json` | The panel pinned between a menu screen's top bar and its rows showing what the open menu is about, such as Training's pattern | none |
+| `MenuCardTile.json` | The tile behind one number of a menu screen's card, its caption over its value | none |
 | `BackingPanel.json` | The dark panel under text that sits on the menu background: System info's lines and the input configuration's section headings | none |
 | `TabsMenuItem.json` | A row of tabs, such as mod management's mod types; draws only the selection around them | `default`, `selected`, `pressed` |
 | `MenuButtonGroup.json` | The well a menu row's group of choices sits on | none |

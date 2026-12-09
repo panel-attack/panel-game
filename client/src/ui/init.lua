@@ -80,6 +80,10 @@ local ui = {
   MenuButtonGroupChoice = import("./MenuButtonGroupChoice"),
   ---@source MenuButtonGroupDivider.lua
   MenuButtonGroupDivider = import("./MenuButtonGroupDivider"),
+  ---@source MenuCard.lua
+  MenuCard = import("./MenuCard"),
+  ---@source MenuCardTile.lua
+  MenuCardTile = import("./MenuCardTile"),
   ---@source MenuItem.lua
   MenuItem = import("./MenuItem"),
   ---@source MenuItemBadge.lua
