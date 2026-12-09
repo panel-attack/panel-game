@@ -4,13 +4,9 @@ local Theme = require("client.src.mods.Theme")
 local fileUtils = require("client.src.FileUtils")
 local consts = require("common.engine.consts")
 
--- An animation file, from the given folder, such as a stage's, or else from the current theme's scenes folder,
--- its tracks running on an animator.
--- Its image paths and file refs are relative to the given folder, or else to the theme folder.
--- It reloads itself when the density the canvas draws at changed since it loaded, as its still parts are baked at that density, and one from
--- the theme also when the theme changed, freeing the images it replaces.
--- Without the file it draws its fallback image in the file's place, if it was given one, or else nothing.
--- The file's one top-level drawable is a container the canvas's size at its origin, unscaled, so the scene is laid out in canvas units.
+-- An animation file from a folder, such as a stage's, or else from the current theme's scenes folder, its tracks
+-- running on an animator. It reloads itself when the canvas's density or its theme changes, and without the file
+-- draws its fallback image, if it was given one.
 ---@class SceneAnimation
 ---@field fileName string the animation file inside its folder
 ---@field folder string? the folder holding the file, nil for the current theme's scenes folder
@@ -44,7 +40,8 @@ local function assertCanvasContainer(drawables, filePath)
     and container.xScale == 1 and container.yScale == 1 and container.rotation == 0
   if not isCanvas then
     error(filePath .. " must have one top-level drawable: a container sized "
-      .. consts.CANVAS_WIDTH .. "x" .. consts.CANVAS_HEIGHT .. " at 0,0, anchored at its top left, with no scale or rotation, holding the scene")
+      .. consts.CANVAS_WIDTH .. "x" .. consts.CANVAS_HEIGHT
+      .. " at 0,0, anchored at its top left, with no scale or rotation, holding the scene")
   end
 end
 

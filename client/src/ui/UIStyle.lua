@@ -184,12 +184,12 @@ function UIStyle:replaceStateDrawables()
     children[#children] = nil
   end
   for _, drawable in ipairs(leftDrawables) do
-    if not tableUtils.contains(stateDrawables, drawable) then
+    if not tableUtils.indexOf(stateDrawables, drawable) then
       AnimationLoader.stopTracks(drawable, self.animator)
     end
   end
   for _, drawable in ipairs(stateDrawables) do
-    if not tableUtils.contains(leftDrawables, drawable) then
+    if not tableUtils.indexOf(leftDrawables, drawable) then
       AnimationLoader.startTracks(drawable, self.animator)
     end
     children[#children + 1] = drawable

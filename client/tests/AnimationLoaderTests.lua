@@ -792,6 +792,65 @@ local function testRectangleWithACornerRadiusRoundsItsCorners()
   assertPixel(pixels, 6, 6, {0, 0, 1}, "The middle")
 end
 
+-- Returns the lines drawing the shapes drew, each its points written as numbers rounded to hundredths with spaces between them
+local function linesDrawnBy(shapes)
+  local lines = {}
+  local line = love.graphics.line
+  love.graphics.line = function(points)
+    local numbers = {}
+    for i, number in ipairs(points) do
+      numbers[i] = string.format("%g", math.floor(number * 100 + 0.5) / 100)
+    end
+    lines[#lines + 1] = table.concat(numbers, " ")
+  end
+  local ok, err = pcall(AnimationLoader.drawDrawables, shapes)
+  love.graphics.line = line
+  assert(ok, err)
+  return lines
+end
+
+-- A dashed rectangle's dashes share its outline evenly from its top left, each a line through points along it that turns a corner
+local function testDashedRectangleDrawsItsOutlineInDashes()
+  local shapes = loadShapes({{type = "DashedRectangle", size = {width = 20, height = 10}, lineWidth = 1, dashLength = 4,
+                              gapLength = 2}})
+
+  local lines = linesDrawnBy(shapes)
+
+  assertEqual(#lines, 10, "The dashes of a 60 long outline in dashes of 4 and gaps of 2")
+  assertEqual(lines[1], "0 0 2 0 4 0", "The first dash, along the top from the corner")
+  assertEqual(lines[4], "18 0 20 0 20 2", "The dash turning the top right corner")
+end
+
+-- A rounded dashed rectangle's dashes bend around its corners, stretched so a whole number of them share its outline
+local function testRoundedDashedRectangleIsDashedAroundItsCorners()
+  local shapes = loadShapes({{type = "DashedRectangle", size = {width = 40, height = 20}, lineWidth = 1, cornerRadius = 5,
+                              dashLength = 4, gapLength = 2}})
+
+  local lines = linesDrawnBy(shapes)
+
+  local outlineLength = 2 * 30 + 2 * 10 + 2 * math.pi * 5
+  assertEqual(#lines, math.floor(outlineLength / 6 + 0.5), "The dashes sharing the outline")
+  assert(lines[1]:find("^5 0 "), "The first dash should start where the top edge leaves the corner, it is " .. lines[1])
+  for _, line in ipairs(lines) do
+    for number in line:gmatch("%S+") do
+      local value = tonumber(number)
+      assert(value and value >= 0 and value <= 40, "Every point should lie inside the size, a dash is " .. line)
+    end
+  end
+end
+
+-- A dashed rectangle draws its dashes in its color and alpha and leaves the gaps between them empty
+local function testDashedRectangleLeavesItsGapsEmpty()
+  local shapes = loadShapes({{type = "DashedRectangle", position = {x = 4, y = 4}, size = {width = 24, height = 12}, lineWidth = 2,
+                              dashLength = 6, gapLength = 6, color = {0, 1, 0}, alpha = 0.5}})
+
+  local pixels = drawnPixels(shapes, 32, 20)
+
+  assertPixel(pixels, 7, 4, {0, 0.5, 0}, "The middle of the first dash")
+  assertPixel(pixels, 13, 4, BLACK, "The middle of the gap after it")
+  assertPixel(pixels, 16, 10, BLACK, "The middle of the rectangle")
+end
+
 -- A circle fills the middle of its size and leaves the corners empty
 local function testCircleFillsItsSizeButNotTheCorners()
   local shapes = loadShapes({{type = "Circle", position = {x = 2, y = 2}, size = {width = 12, height = 12}, color = {1, 1, 0}}})
@@ -840,8 +899,22 @@ local function testUnknownTypeErrors()
   local size = {width = 4, height = 4}
 
   assertNodeFailsToLoad({id = "Odd", type = "Triangle", size = size},
-                        {"Odd", "Triangle", "\"Rectangle\", \"Circle\" or \"SlicedImage\""})
+                        {"Odd", "Triangle", "\"Rectangle\", \"Circle\", \"SlicedImage\" or \"DashedRectangle\""})
   assertNodeFailsToLoad({id = "Small", type = "rectangle", size = size}, {"Small", "rectangle", "\"Rectangle\""})
+end
+
+-- A dashed rectangle is an outline, so it needs the width of its dashes, and lengths above 0 for its dashes and gaps
+local function testDashedRectangleNeedsALineWidthAndItsLengths()
+  local size = {width = 4, height = 4}
+
+  assertNodeFailsToLoad({id = "Edge", type = "DashedRectangle", size = size, dashLength = 2, gapLength = 2},
+                        {"DashedRectangle Edge", "lineWidth"})
+  assertNodeFailsToLoad({id = "Edge", type = "DashedRectangle", size = size, lineWidth = 1, gapLength = 2},
+                        {"DashedRectangle Edge", "dashLength", "above 0"})
+  assertNodeFailsToLoad({id = "Edge", type = "DashedRectangle", size = size, lineWidth = 1, dashLength = 2, gapLength = 0},
+                        {"DashedRectangle Edge", "gapLength", "above 0"})
+  assertNodeFailsToLoad({id = "Edge", type = "Rectangle", size = size, lineWidth = 1, dashLength = 2},
+                        {"Rectangle Edge", "dashLength", "a DashedRectangle"})
 end
 
 -- Only the root of a UI style file has states, which its style builds, so states anywhere else would never be drawn
@@ -858,8 +931,10 @@ local function testFieldsOfAnotherTypeError()
   assertNodeFailsToLoad({id = "Box", type = "Rectangle", size = size, tint = {1, 0, 0}},
                         {"Rectangle Box", "tint", "an image or a SlicedImage"})
   assertNodeFailsToLoad({id = "Box", type = "Rectangle", size = size, filePath = "test_image"}, {"Rectangle Box", "filePath"})
-  assertNodeFailsToLoad({id = "Picture", texture = image, color = {1, 0, 0}}, {"image Picture", "color", "a Rectangle or a Circle"})
-  assertNodeFailsToLoad({id = "Dot", type = "Circle", size = size, lineWidth = 2}, {"Circle Dot", "lineWidth", "a Rectangle"})
+  assertNodeFailsToLoad({id = "Picture", texture = image, color = {1, 0, 0}},
+                        {"image Picture", "color", "a Rectangle, a Circle or a DashedRectangle"})
+  assertNodeFailsToLoad({id = "Dot", type = "Circle", size = size, lineWidth = 2},
+                        {"Circle Dot", "lineWidth", "a Rectangle or a DashedRectangle"})
   assertNodeFailsToLoad({id = "Dot", type = "Circle", size = size, cornerRadius = 2}, {"Circle Dot", "cornerRadius"})
   assertNodeFailsToLoad({id = "Group", size = size, lineWidth = 2}, {"container Group", "lineWidth"})
 end
@@ -1103,7 +1178,7 @@ local function testInsetIsOneDistanceOnADrawableFillingItsParent()
   assertNodeFailsToLoad(inASizedParent({id = "Frame", type = "Rectangle", inset = {2, 2, 2, 2}}),
                         {"Rectangle Frame", "inset", "one number"})
   assertNodeFailsToLoad(inASizedParent({id = "Frame", texture = image, inset = 2}),
-                        {"image Frame", "inset", "a Rectangle, a Circle or a SlicedImage"})
+                        {"image Frame", "inset", "a Rectangle, a Circle, a SlicedImage or a DashedRectangle"})
   assertNodeFailsToLoad(inASizedParent({id = "Frame", size = size, inset = 2}), {"container Frame", "inset"})
 end
 
@@ -1117,6 +1192,7 @@ local function runShapeDrawingTests()
   testRectangleWithALineWidthDrawsItsOutline()
   testRectangleWithACornerRadiusRoundsItsCorners()
   testCircleFillsItsSizeButNotTheCorners()
+  testDashedRectangleLeavesItsGapsEmpty()
   testShapeWithoutASizeFillsItsParent()
   testSlicedImageWithoutASizeFillsItsParentKeepingItsCorners()
   testSlicedImageWithASizeIsDrawnOverItInItsTintAndAlpha()
@@ -1176,6 +1252,9 @@ local function runAllTests()
   testFieldsOfAnotherTypeError()
   testShapeColorIsThreeNumbers()
   testShapeSizeNeedsAWidthAndAHeight()
+  testDashedRectangleNeedsALineWidthAndItsLengths()
+  testDashedRectangleDrawsItsOutlineInDashes()
+  testRoundedDashedRectangleIsDashedAroundItsCorners()
   testSlicedImageNeedsAnImageAndASlice()
   testSlicedImageWithoutASizeNeedsASizedParent()
   testParentAnchorNeedsTwoFractionsAndASizedParent()

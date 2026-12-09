@@ -186,6 +186,7 @@ Makes the drawable a shape or a sliced image instead of an image or a container.
 - `"Rectangle"`: a filled rectangle, or its outline with `lineWidth`
 - `"Circle"`: a filled ellipse touching the four sides of its `size`, a circle when width and height are equal
 - `"SlicedImage"`: the image of its `filePath` stretched over its `size` with its corners kept at their own size, see `slice`
+- `"DashedRectangle"`: the outline of a rectangle in dashes, see `dashLength`
 
 A shape or sliced image with no `size` fills its parent, so its parent must have a size. It keeps following the parent's size if that changes. A `size` on one needs both `width` and `height`.
 
@@ -202,10 +203,17 @@ A shape or sliced image with no `size` fills its parent, so its parent must have
 ```
 
 #### `lineWidth`
-Only on a `"Rectangle"`. When given, the rectangle is drawn as an outline of this width, centered on the edges of its size, instead of filled.
+Only on a `"Rectangle"` or a `"DashedRectangle"`. When given, a rectangle is drawn as an outline of this width, centered on the edges of its size, instead of filled. A dashed rectangle needs one: the width of its dashes, centered alike.
 
 #### `cornerRadius`
-Only on a `"Rectangle"`. Rounds its corners by this radius (default: square corners).
+Only on a `"Rectangle"` or a `"DashedRectangle"`. Rounds its corners by this radius (default: square corners).
+
+#### `dashLength` and `gapLength`
+Only on a `"DashedRectangle"`, which needs both, and a `lineWidth` for the width of its dashes. How long each dash is along the outline, and the gap after it. The dashes start where the top edge leaves the top left corner and run clockwise, bending around rounded corners, and both lengths are stretched a little so a whole number of dashes shares the outline evenly.
+
+```json
+{"type": "DashedRectangle", "lineWidth": 2, "cornerRadius": 13, "inset": 1, "dashLength": 5, "gapLength": 4}
+```
 
 #### `slice`
 Only on a `"SlicedImage"`, which needs one: `[left, top, right, bottom]`, how far the image's corners reach in from each of its sides. The distances are in the image's pixels at 1x, so half the pixels of an `@2x` file. Left and right together, or top and bottom, more than the image is wide or tall make its corners overlap.

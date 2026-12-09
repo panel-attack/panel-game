@@ -8,6 +8,7 @@ local ImageDrawable = require("client.src.graphics.drawables.ImageDrawable")
 local RectangleDrawable = require("client.src.graphics.drawables.RectangleDrawable")
 local CircleDrawable = require("client.src.graphics.drawables.CircleDrawable")
 local SlicedImageDrawable = require("client.src.graphics.drawables.SlicedImageDrawable")
+local DashedRectangleDrawable = require("client.src.graphics.drawables.DashedRectangleDrawable")
 local tableUtils = require("common.lib.tableUtils")
 
 -- A class that loads a hierarchy of images and animations from an animation file and returns the drawable objects, each built as
@@ -21,7 +22,7 @@ local AnimationLoader =
 )
 
 -- The classes of drawable a node picks with its type, which is the class's KIND
-local TYPED_CLASSES = {RectangleDrawable, CircleDrawable, SlicedImageDrawable}
+local TYPED_CLASSES = {RectangleDrawable, CircleDrawable, SlicedImageDrawable, DashedRectangleDrawable}
 -- Every class of drawable a node can be built as
 local DRAWABLE_CLASSES = {Drawable, ImageDrawable, unpack(TYPED_CLASSES)}
 
