@@ -1,5 +1,5 @@
 local RendererSetting = require("client.src.graphics.RendererSetting")
-local RendererFallbackSetup = require("client.src.scenes.RendererFallbackSetup")
+local RendererFallbackSetupScene = require("client.src.scenes.RendererFallbackSetupScene")
 local json = require("common.lib.dkjson")
 
 -- the messages LÖVE's Vulkan backend threw in player crash reports
@@ -76,7 +76,7 @@ local function unknownSavedRendererIsIgnored()
 end
 
 -- runs testFunction on a fallback prompt without touching the saved config or the navigation stack
----@param testFunction fun(scene: RendererFallbackSetup, getWriteCount: (fun(): integer), getPopCount: (fun(): integer))
+---@param testFunction fun(scene: RendererFallbackSetupScene, getWriteCount: (fun(): integer), getPopCount: (fun(): integer))
 local function withFallbackPrompt(testFunction)
   local originalRenderer = config.renderer
   local originalWriteConfFile = write_conf_file
@@ -88,7 +88,7 @@ local function withFallbackPrompt(testFunction)
   GAME.navigationStack.pop = function(_navigationStack, _transition, _callback) popCount = popCount + 1 end
   config.renderer = RendererSetting.AUTO
 
-  local success, err = pcall(testFunction, RendererFallbackSetup({rendererName = "OpenGL"}),
+  local success, err = pcall(testFunction, RendererFallbackSetupScene({rendererName = "OpenGL"}),
     function() return writeCount end, function() return popCount end)
 
   write_conf_file = originalWriteConfFile

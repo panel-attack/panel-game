@@ -180,7 +180,7 @@ local function testServerClosingTheRoomShutsItDown()
 
     assert(room.hasShutdown, "the server closing the room should shut it down")
     assert(leaveRequests(sent) == 0, "a room the server closed should not be left again, but sent " .. leaveRequests(sent))
-    assert(#poppedTo == 1 and poppedTo[1] == "Lobby", "the server closing the room should return to the lobby")
+    assert(#poppedTo == 1 and poppedTo[1] == "LobbyScene", "the server closing the room should return to the lobby")
     assert(GAME.battleRoom == nil, "the closed room should no longer be the game's battle room")
   end)
 end
@@ -223,7 +223,7 @@ local function testAPlayerLeavingMidMatchGoesStraightToTheLobby()
     receiveLeaveRoom("RemotePlayer left")
 
     assert(match.aborted, "the match should be aborted when the room closes during it")
-    assert(#poppedTo == 1 and poppedTo[1] == "Lobby", "the room closing should return to the lobby")
+    assert(#poppedTo == 1 and poppedTo[1] == "LobbyScene", "the room closing should return to the lobby")
     assert(transitions[1] == nil, "the reason is shown in a notification, so returning to the lobby should not wait on a message screen")
     assert(#GAME.notificationCenter.notifications == 1, "the reason should be shown in a notification")
   end)

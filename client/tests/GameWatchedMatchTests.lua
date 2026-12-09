@@ -1,4 +1,4 @@
-local GameBase = require("client.src.scenes.GameBase")
+local GameBaseScene = require("client.src.scenes.GameBaseScene")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local TestInput = require("client.tests.TestInput")
 local logger = require("common.lib.logger")
@@ -9,7 +9,7 @@ local logger = require("common.lib.logger")
 ---@return boolean aborted
 local function backFromAWatchedMatch(ended)
   local aborted = false
-  local game = GameBase({match = {
+  local game = GameBaseScene({match = {
     ended = ended,
     abort = function() aborted = true end,
     hasLocalPlayer = function() return false end,
@@ -26,7 +26,7 @@ end
 
 local function testBackLeavesAWatchedMatchForTheLobby()
   local poppedTo, aborted = backFromAWatchedMatch(false)
-  assert(poppedTo == "Lobby" and aborted, "Back aborts a watched match and returns to the lobby")
+  assert(poppedTo == "LobbyScene" and aborted, "Back aborts a watched match and returns to the lobby")
   logger.trace("passed test testBackLeavesAWatchedMatchForTheLobby")
 end
 

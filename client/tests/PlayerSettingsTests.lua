@@ -1,7 +1,7 @@
 local Player = require("client.src.Player")
 local GameModes = require("common.data.GameModes")
 local LevelPresets = require("common.data.LevelPresets")
-local CharacterSelect = require("client.src.scenes.CharacterSelect")
+local CharacterSelectScene = require("client.src.scenes.CharacterSelectScene")
 local BattleRoom = require("client.src.BattleRoom")
 
 local function testDifficultyCarouselShouldNotMutatePlayerOnCreation()
@@ -12,7 +12,7 @@ local function testDifficultyCarouselShouldNotMutatePlayerOnCreation()
   local battleRoom = BattleRoom(gameMode)
   battleRoom:addPlayer(player)
 
-  local characterSelect = CharacterSelect({battleRoom = battleRoom})
+  local characterSelect = CharacterSelectScene({battleRoom = battleRoom})
   
   local originalLevel = player.settings.level
   local originalDifficulty = player.settings.difficulty

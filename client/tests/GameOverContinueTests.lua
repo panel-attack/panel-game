@@ -1,4 +1,4 @@
-local GameBase = require("client.src.scenes.GameBase")
+local GameBaseScene = require("client.src.scenes.GameBaseScene")
 local inputManager = require("client.src.inputManager")
 local logger = require("common.lib.logger")
 
@@ -6,11 +6,11 @@ local logger = require("common.lib.logger")
 -- it went on to its next scene
 ---@param shownFor number seconds since the game over screen appeared
 ---@param holdToContinue boolean? true when two local players have to hold instead of press
----@return GameBase
+---@return GameBaseScene
 ---@return fun(): boolean continued
 local function gameOverShownFor(shownFor, holdToContinue)
   local continued = false
-  local game = GameBase({match = {ended = true, run = function() end}})
+  local game = GameBaseScene({match = {ended = true, run = function() end}})
   game.minDisplayTime = 1
   game.maxDisplayTime = -1
   game.holdToContinue = holdToContinue or false
@@ -20,7 +20,7 @@ local function gameOverShownFor(shownFor, holdToContinue)
 end
 
 -- Runs a frame of the game over screen while the key of the key table is pressed, or held for the seconds
----@param game GameBase
+---@param game GameBaseScene
 ---@param keys {isDown: table, isPressed: table} the keyboard's keys or the mouse's buttons
 ---@param key string|integer
 ---@param heldFor number? seconds the key has been held, nil when it only started this frame

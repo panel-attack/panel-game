@@ -2,7 +2,7 @@ local class = require("common.lib.class")
 local logger = require("common.lib.logger")
 local ServerProtocol = require("common.network.ServerProtocol")
 local NetworkProtocol = require("common.network.NetworkProtocol")
----@module "common.data.GameModes"
+local GameModes = require("common.data.GameModes")
 local tableUtils = require("common.lib.tableUtils")
 local ServerPlayer = require("server.Player")
 local Signal = require("common.lib.signal")
@@ -44,7 +44,7 @@ function(self, roomNumber, players, gameMode, leaderboard)
   self.win_counts = {}
   self.ratings = {}
   self.matchCount = 0
-  self.gameMode = gameMode
+  self.gameMode = GameModes.getJSONData(gameMode)
   self.recentGameAbort = false
 
   for i, player in ipairs(self.players) do

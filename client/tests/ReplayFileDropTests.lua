@@ -1,4 +1,5 @@
-local ReplayBrowser = require("client.src.scenes.ReplayBrowser")
+local ReplayBrowserScene = require("client.src.scenes.ReplayBrowserScene")
+local MainMenuScene = require("client.src.scenes.MainMenuScene")
 local NavigationStack = require("client.src.NavigationStack")
 local Scene = require("client.src.scenes.Scene")
 local NetClient = require("client.src.network.NetClient")
@@ -89,7 +90,7 @@ end
 
 local function resetNavigation()
   GAME.navigationStack = NavigationStack({})
-  local menu = testMenu("MainMenu")
+  local menu = MainMenuScene()
   GAME.navigationStack:push(menu)
   GAME.navigationStack:updateSelf(1 / 60)
   GAME.battleRoom = nil
@@ -115,7 +116,7 @@ local function confirmReplay(browser)
   browser:dispatchPresses(1 / 60)
   input.everyDevice.isDown.Swap1 = nil
   local scene = finishTransition()
-  assert(scene.name == "ReplayGame", "Confirm should start replay playback")
+  assert(scene.name == "ReplayGameScene", "Confirm should start replay playback")
   liveMatches[scene.match] = true
   return scene
 end
@@ -126,7 +127,7 @@ local function testDropShowsDetailsBeforePlaying()
   assert(handleReplayFileDrop(file))
   assert(calls.opens == 1 and calls.reads == 1 and calls.closes == 1)
   local browser = finishTransition()
-  assert(browser.name == "ReplayBrowser", "A drop should show details, not immediately play")
+  assert(browser.name == "ReplayBrowserScene", "A drop should show details, not immediately play")
   assert(#GAME.navigationStack.scenes == 2 and GAME.navigationStack.scenes[1] == menu)
   browser:layOut()
   browser:draw()
@@ -175,7 +176,7 @@ end
 
 local function testDropIntoBrowserAndBackNavigation()
   local menu = resetNavigation()
-  local browser = ReplayBrowser({})
+  local browser = ReplayBrowserScene({})
   GAME.navigationStack:push(browser)
   finishTransition()
   for i = 1, 3 do
@@ -197,7 +198,7 @@ end
 
 local function testOtherMenusRefuseDropsWithoutReadingTheFile()
   resetNavigation()
-  local nested = testMenu("SoundTest")
+  local nested = testMenu("SoundTestScene")
   GAME.navigationStack:push(nested)
   finishTransition()
   local file, calls = droppedFile(json.encode(makeReplayData()))
@@ -335,9 +336,6 @@ local function testUnavailableStatesDoNotReadTheFile()
       GAME.battleRoom = BattleRoom(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_ENDLESS))
     end,
     function()
-      GAME.navigationStack:getActiveScene().name = "BootScene"
-    end,
-    function()
       GAME.navigationStack:push(testMenu("TransitionTestScene"))
     end
   }
@@ -372,7 +370,7 @@ local function testLegacyReplayFiles()
     if filename:match("%.json$") then
       resetNavigation()
       local contents = assert(love.filesystem.read(path .. filename))
-      assert(ReplayBrowser.createFromReplayFile(FileUtils.openFile(path .. filename, "r")),
+      assert(ReplayBrowserScene.createFromReplayFile(FileUtils.openFile(path .. filename, "r")),
         "Could not read browser fixture " .. filename)
       assert(handleReplayFileDrop(droppedFile(contents, filename)), "Could not open fixture " .. filename)
       finishTransition():draw()
@@ -392,7 +390,7 @@ local function testBrowserUsesSharedLoading()
   local function selectReplayFile(contents)
     resetNavigation()
     assert(love.filesystem.write(path, contents))
-    local browser = ReplayBrowser({})
+    local browser = ReplayBrowserScene({})
     GAME.navigationStack:push(browser)
     finishTransition()
     input.everyDevice.isDown.Down = 1
@@ -438,7 +436,7 @@ local function testLoadingDoesNotCreateMatch()
   end
   local success, err = pcall(function()
     assert(ReplayV3.validate(data))
-    assert(ReplayBrowser.createFromReplayFile(droppedFile(json.encode(data))))
+    assert(ReplayBrowserScene.createFromReplayFile(droppedFile(json.encode(data))))
     assert(handleReplayFileDrop(droppedFile(json.encode(data))))
   end)
   Match.createFromReplay = originalCreate
@@ -507,7 +505,7 @@ if replayTestDirectory then
   assert(love.filesystem.remove(replayTestDirectory .. "/test.json"))
   assert(love.filesystem.remove(replayTestDirectory))
   GAME.lastReplayPath = originalLastReplayPath or "replays"
-  ReplayBrowser({})
+  ReplayBrowserScene({})
 end
 GAME.lastReplayPath = originalLastReplayPath
 assert(success, err)

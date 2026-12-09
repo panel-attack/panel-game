@@ -1,4 +1,4 @@
-local Lobby = require("client.src.scenes.Lobby")
+local LobbyScene = require("client.src.scenes.LobbyScene")
 local ConnectionWarning = require("client.src.ui.ConnectionWarning")
 
 ---@param publicIds PublicPlayerID[]
@@ -43,7 +43,7 @@ end
 
 local function testTheChallengeWarningFollowsTheMenuWhenThePlayerMovesUp()
   local savedLobbyData = GAME.netClient.lobbyDataV2
-  local lobby = Lobby({})
+  local lobby = LobbyScene({})
   updateLobby(lobby, lobbyDataWith({9001, 9002, 9003}))
   local button = playerButton(lobby, 9003)
   assert(button, "the lobby should list player 9003")
@@ -74,7 +74,7 @@ testTheChallengeWarningFollowsTheMenuWhenThePlayerMovesUp()
 
 local function testTheChallengeWarningsCardStartsAPaddingRightOfTheMenuAtItsTop()
   local savedLobbyData = GAME.netClient.lobbyDataV2
-  local lobby = Lobby({})
+  local lobby = LobbyScene({})
   updateLobby(lobby, lobbyDataWith({9001, 9002}))
   local button = playerButton(lobby, 9002)
   assert(button, "the lobby should list player 9002")
@@ -101,7 +101,7 @@ testTheChallengeWarningsCardStartsAPaddingRightOfTheMenuAtItsTop()
 ---@param test fun(lobby: LobbyScene)
 local function withLobby(publicIds, test)
   local savedLobbyData = GAME.netClient.lobbyDataV2
-  local lobby = Lobby({})
+  local lobby = LobbyScene({})
   local success, err = pcall(function()
     updateLobby(lobby, lobbyDataWith(publicIds))
     lobby.uiRoot:layOut()

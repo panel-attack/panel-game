@@ -1,5 +1,5 @@
-local PuzzleMenu = require("client.src.scenes.PuzzleMenu")
-local PuzzleGame = require("client.src.scenes.PuzzleGame")
+local PuzzleMenuScene = require("client.src.scenes.PuzzleMenuScene")
+local PuzzleGameScene = require("client.src.scenes.PuzzleGameScene")
 local PuzzleSet = require("client.src.PuzzleSet")
 local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
 local Puzzle = require("common.engine.Puzzle")
@@ -22,7 +22,7 @@ end
 
 -- Runs the room until its match has started and returns the puzzle game the match is played in
 ---@param battleRoom BattleRoom
----@return PuzzleGame
+---@return PuzzleGameScene
 local function runUntilMatchStarts(battleRoom)
   for _ = 1, 600 do
     if battleRoom.state == BattleRoom.states.MatchInProgress then
@@ -32,7 +32,7 @@ local function runUntilMatchStarts(battleRoom)
   end
   assert(battleRoom.state == BattleRoom.states.MatchInProgress, "the match started")
   local scene = GAME.navigationStack.scenes[#GAME.navigationStack.scenes]
-  assert(scene.name == "PuzzleGame", "the puzzle game is on top, not " .. tostring(scene.name))
+  assert(scene.name == "PuzzleGameScene", "the puzzle game is on top, not " .. tostring(scene.name))
   return scene
 end
 
@@ -40,7 +40,7 @@ end
 -- controller configuration, on a navigation stack of its own; restores the player's level and the stack afterwards
 ---@param puzzle Puzzle
 ---@param level integer
----@param test fun(game: PuzzleGame, player: Player, battleRoom: BattleRoom)
+---@param test fun(game: PuzzleGameScene, player: Player, battleRoom: BattleRoom)
 local function withPuzzleGame(puzzle, level, test)
   local originalNavigationStack, originalBattleRoom = GAME.navigationStack, GAME.battleRoom
   local previousLevel, previousLevelData = GAME.localPlayer.settings.level, GAME.localPlayer.settings.levelData
@@ -48,7 +48,7 @@ local function withPuzzleGame(puzzle, level, test)
   local previousInputMethod = GAME.localPlayer.settings.inputMethod
   local previousLastUsedInputConfiguration = GAME.localPlayer.lastUsedInputConfiguration
   GAME.navigationStack = NavigationStack({})
-  local battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_PUZZLE), PuzzleGame)
+  local battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_PUZZLE), PuzzleGameScene)
   assert(battleRoom)
   GAME.battleRoom = battleRoom
   local player = battleRoom.players[1]
@@ -59,7 +59,7 @@ local function withPuzzleGame(puzzle, level, test)
       player:restrictInputs(input.inputConfigurations[1])
     end
     config.puzzle_level = level
-    local menu = PuzzleMenu({battleRoom = battleRoom})
+    local menu = PuzzleMenuScene({battleRoom = battleRoom})
     GAME.navigationStack:push(menu)
     local puzzleSet = PuzzleSet("PuzzleGameTests", nil, {puzzle})
     menu:startGame(puzzleSet, PuzzleSetIterator.makePuzzleSetIterator(puzzleSet, {}, 1))

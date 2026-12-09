@@ -1,5 +1,5 @@
-local PuzzleMenu = require("client.src.scenes.PuzzleMenu")
-local PuzzleGame = require("client.src.scenes.PuzzleGame")
+local PuzzleMenuScene = require("client.src.scenes.PuzzleMenuScene")
+local PuzzleGameScene = require("client.src.scenes.PuzzleGameScene")
 local PuzzleSet = require("client.src.PuzzleSet")
 local Puzzle = require("common.engine.Puzzle")
 local BattleRoom = require("client.src.BattleRoom")
@@ -18,15 +18,15 @@ end
 
 -- runs the test with a puzzle menu opened on a set of puzzleCount puzzles, for a player with an input configuration
 ---@param puzzleCount integer
----@param test fun(menu: PuzzleMenu, player: Player)
+---@param test fun(menu: PuzzleMenuScene, player: Player)
 local function withMenuOnSet(puzzleCount, test)
-  local battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_PUZZLE), PuzzleGame, false)
+  local battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_PUZZLE), PuzzleGameScene, false)
   assert(battleRoom)
   local player = battleRoom.players[1]
   player:restrictInputs(input.inputConfigurations[1])
   local previousLevel = GAME.localPlayer.settings.level
   local previousLevelData = GAME.localPlayer.settings.levelData
-  local menu = PuzzleMenu({battleRoom = battleRoom})
+  local menu = PuzzleMenuScene({battleRoom = battleRoom})
   menu.rootPuzzleSet = rootSetWithPuzzles(puzzleCount)
   menu.currentPuzzleSetIndices = {1}
   menu:refresh()

@@ -1,18 +1,18 @@
 local BattleRoom = require("client.src.BattleRoom")
 local GameModes = require("common.data.GameModes")
-local EndlessMenu = require("client.src.scenes.EndlessMenu")
-local EndlessGame = require("client.src.scenes.EndlessGame")
-local TimeAttackMenu = require("client.src.scenes.TimeAttackMenu")
-local TimeAttackGame = require("client.src.scenes.TimeAttackGame")
-local CharacterSelect2p = require("client.src.scenes.CharacterSelect2p")
-local GameBase = require("client.src.scenes.GameBase")
+local EndlessMenuScene = require("client.src.scenes.EndlessMenuScene")
+local EndlessGameScene = require("client.src.scenes.EndlessGameScene")
+local TimeAttackMenuScene = require("client.src.scenes.TimeAttackMenuScene")
+local TimeAttackGameScene = require("client.src.scenes.TimeAttackGameScene")
+local CharacterSelect2pScene = require("client.src.scenes.CharacterSelect2pScene")
+local GameBaseScene = require("client.src.scenes.GameBaseScene")
 local logger = require("common.lib.logger")
 
 -- Runs the test with the character select scene set up on a local battle room of the game mode, laid out
 ---@param gameModeId string
 ---@param gameScene table
 ---@param sceneClass table
----@param test fun(scene: CharacterSelect)
+---@param test fun(scene: CharacterSelectScene)
 local function withScene(gameModeId, gameScene, sceneClass, test)
   local battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(gameModeId), gameScene)
   assert(battleRoom, "the battle room is set up")
@@ -47,7 +47,7 @@ local function playerElement(selection, player)
 end
 
 -- Asserts the player's style toggle is centered down the style box, under its title
----@param scene CharacterSelect
+---@param scene CharacterSelectScene
 local function assertStyleToggleIsCenteredInItsBox(scene)
   local selection = scene.ui.styleSelection
   local container = playerElement(selection, scene.players[1])
@@ -60,17 +60,17 @@ local function assertStyleToggleIsCenteredInItsBox(scene)
 end
 
 local function testEndlessCentersTheStyleToggleInItsBox()
-  withScene(GameModes.IDs.ONE_PLAYER_ENDLESS, EndlessGame, EndlessMenu, assertStyleToggleIsCenteredInItsBox)
+  withScene(GameModes.IDs.ONE_PLAYER_ENDLESS, EndlessGameScene, EndlessMenuScene, assertStyleToggleIsCenteredInItsBox)
   logger.trace("passed test testEndlessCentersTheStyleToggleInItsBox")
 end
 
 local function testTimeAttackCentersTheStyleToggleInItsBox()
-  withScene(GameModes.IDs.ONE_PLAYER_TIME_ATTACK, TimeAttackGame, TimeAttackMenu, assertStyleToggleIsCenteredInItsBox)
+  withScene(GameModes.IDs.ONE_PLAYER_TIME_ATTACK, TimeAttackGameScene, TimeAttackMenuScene, assertStyleToggleIsCenteredInItsBox)
   logger.trace("passed test testTimeAttackCentersTheStyleToggleInItsBox")
 end
 
 local function testTwoPlayersShareTheRoomUnderThePanelsAndLevelTitles()
-  withScene(GameModes.IDs.TWO_PLAYER_VS, GameBase, CharacterSelect2p, function(scene)
+  withScene(GameModes.IDs.TWO_PLAYER_VS, GameBaseScene, CharacterSelect2pScene, function(scene)
     local grid = scene.ui.grid
     for _, selection in ipairs({scene.ui.panelSelection, scene.ui.levelSelection}) do
       local _, titleHeight = selection.title:getEffectiveDimensions()
@@ -90,7 +90,7 @@ local function testTwoPlayersShareTheRoomUnderThePanelsAndLevelTitles()
 end
 
 local function testEndlessGivesThePanelsTheRoomUnderTheirTitle()
-  withScene(GameModes.IDs.ONE_PLAYER_ENDLESS, EndlessGame, EndlessMenu, function(scene)
+  withScene(GameModes.IDs.ONE_PLAYER_ENDLESS, EndlessGameScene, EndlessMenuScene, function(scene)
     local grid = scene.ui.grid
     local selection = scene.ui.panelSelection
     local _, titleHeight = selection.title:getEffectiveDimensions()
@@ -104,7 +104,7 @@ end
 
 -- an online player's rating comes from the server as a number
 local function testAPlayersInfoWritesTheirRating()
-  withScene(GameModes.IDs.TWO_PLAYER_VS, GameBase, CharacterSelect2p, function(scene)
+  withScene(GameModes.IDs.TWO_PLAYER_VS, GameBaseScene, CharacterSelect2pScene, function(scene)
     local player = scene.players[1]
     player.rating = 1532
     local playerInfo = scene:createPlayerInfo(player)

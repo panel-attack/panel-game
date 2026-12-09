@@ -7,10 +7,13 @@ local tableUtils = require("common.lib.tableUtils")
 local NetworkProtocol = require("common.network.NetworkProtocol")
 local logger = require("common.lib.logger")
 local Signal = require("common.lib.signal")
-local CharacterSelect2p = require("client.src.scenes.CharacterSelect2p")
+local CharacterSelect2pScene = require("client.src.scenes.CharacterSelect2pScene")
+local EndlessMenuScene = require("client.src.scenes.EndlessMenuScene")
+local TimeAttackMenuScene = require("client.src.scenes.TimeAttackMenuScene")
+local CharacterSelectVsSelfScene = require("client.src.scenes.CharacterSelectVsSelfScene")
 local SoundController = require("client.src.music.SoundController")
-local GameCatchUp = require("client.src.scenes.GameCatchUp")
-local GameBase = require("client.src.scenes.GameBase")
+local GameCatchUpScene = require("client.src.scenes.GameCatchUpScene")
+local GameBaseScene = require("client.src.scenes.GameBaseScene")
 local LoginRoutine = require("client.src.network.LoginRoutine")
 local MessageTransition = require("client.src.scenes.Transitions.MessageTransition")
 local LevelData = require("common.data.LevelData")
@@ -84,13 +87,13 @@ end
 local function getSceneFromRoom(room)
   -- this is so hacky oh my god
   if room.mode.name == "VS" or room.mode.name == "2p_timeattack" then
-    return CharacterSelect2p({battleRoom = room})
+    return CharacterSelect2pScene({battleRoom = room})
   elseif room.mode.name == "endless" then
-    return require("client.src.scenes.EndlessMenu")({battleRoom = room})
+    return EndlessMenuScene({battleRoom = room})
   elseif room.mode.name == "timeattack" then
-    return require("client.src.scenes.TimeAttackMenu")({battleRoom = room})
+    return TimeAttackMenuScene({battleRoom = room})
   elseif room.mode.name == "vsSelf" then
-    return require("client.src.scenes.CharacterSelectVsSelf")({battleRoom = room})
+    return CharacterSelectVsSelfScene({battleRoom = room})
   end
 end
 
@@ -149,7 +152,7 @@ local function processLeaveRoomMessage(self, message)
 
     room:shutdown()
 
-    GAME.navigationStack:popToName("Lobby")
+    GAME.navigationStack:popToName("LobbyScene")
 
     if message.reason and message.reason ~= "" then
       -- the server sends a reason for leaveRoom only if a player (not a spectator) in the room leaves/crashes/disconnects
@@ -318,9 +321,9 @@ local function spectate2pVsOnlineMatch(self, spectateRequestGrantedMessage)
   self.room = GAME.battleRoom
   if GAME.battleRoom.match then
     self.state = states.INGAME
-    local vsScene = GameBase({match = GAME.battleRoom.match})
+    local vsScene = GameBaseScene({match = GAME.battleRoom.match})
     vsScene:load()
-    local catchUp = GameCatchUp(vsScene)
+    local catchUp = GameCatchUpScene(vsScene)
     -- need to push character select, otherwise the pop on match end will return to lobby
     -- directly add to the stack so it isn't getting displayed
     GAME.navigationStack.scenes[#GAME.navigationStack.scenes+1] = getSceneFromRoom(self.room)

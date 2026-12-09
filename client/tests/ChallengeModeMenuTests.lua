@@ -1,4 +1,4 @@
-local ChallengeModeMenu = require("client.src.scenes.ChallengeModeMenu")
+local ChallengeModeMenuScene = require("client.src.scenes.ChallengeModeMenuScene")
 local ChallengeModeSave = require("client.src.ChallengeModeSave")
 local ChallengeRun = require("client.src.ChallengeRun")
 local tableUtils = require("common.lib.tableUtils")
@@ -18,7 +18,7 @@ local function withMenu(prepareSave, test)
   if prepareSave then
     prepareSave(save)
   end
-  local menu = ChallengeModeMenu({save = save})
+  local menu = ChallengeModeMenuScene({save = save})
   local started = {}
   menu.goToCharacterSelect = function(_, difficulty, run)
     started[#started + 1] = {difficulty = difficulty, run = run}

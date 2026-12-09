@@ -1,4 +1,4 @@
-local ReplayGame = require("client.src.scenes.ReplayGame")
+local ReplayGameScene = require("client.src.scenes.ReplayGameScene")
 local ClientMatch = require("client.src.ClientMatch")
 local ReplayV3 = require("common.data.ReplayV3")
 local FileUtils = require("client.src.FileUtils")
@@ -20,14 +20,14 @@ local function speedIndex(game, speed)
 end
 
 -- Runs the test with a replay game of the replay, played to its end
----@param test fun(game: ReplayGame, winner: MatchParticipant, winsBefore: integer)
+---@param test fun(game: ReplayGameScene, winner: MatchParticipant, winsBefore: integer)
 local function withEndedReplayGame(test)
   local replay = ReplayV3.createFromTable(FileUtils.readJsonFile(replayPath), true)
   local match = ClientMatch.createFromReplay(replay)
   match.supportsPause = true
   match:start()
   local ok, err = pcall(function()
-    local game = ReplayGame({match = match})
+    local game = ReplayGameScene({match = match})
     local winner = match.players[1]
     local winsBefore = winner.wins
     for _ = 1, replay.metadata.duration + 60 do
@@ -98,7 +98,7 @@ end
 
 -- Returns a replay scene at normal speed, paused or playing, whose match only records its pause and its abort
 ---@param paused boolean?
----@return ReplayGame
+---@return ReplayGameScene
 local function replayWithAStandInMatch(paused)
   return setmetatable({
     uiRoot = ui.UiElement({}),
@@ -115,20 +115,20 @@ local function replayWithAStandInMatch(paused)
         match.aborted = true
       end,
     },
-  }, ReplayGame)
+  }, ReplayGameScene)
 end
 
 -- Returns a replay at normal speed, paused or playing, after a player made the press
 ---@param press UIKeyPress
 ---@param paused boolean?
----@return ReplayGame
+---@return ReplayGameScene
 local function replayPressing(press, paused)
   local replay = replayWithAStandInMatch(paused)
   replay:handlePress(TestInput.sourcePressing(press), 0)
   return replay
 end
 
----@param replay ReplayGame
+---@param replay ReplayGameScene
 ---@return number # frames per update
 local function playbackSpeed(replay)
   return replay.playbackSpeeds[replay.playbackSpeedIndex]

@@ -22,18 +22,6 @@ local GameMode = class(function(self, properties)
   end
 end)
 
--- Returns a copy of the game mode data suitable for JSON serialization
--- Removes all methods/functions from the copied data
----@return table
-function GameMode:getGameModeJSONData()
-  local gameModeData = deepcpy(self)
-  for key, value in pairs(gameModeData) do
-    if type(value) == "function" then
-      gameModeData[key] = nil
-    end
-  end
-  return gameModeData
-end
 
 -- longterm we want to abandon the concept of "style" on the engine and room setup level
 -- the engine only cares about levelData, style is a menu-only concept
@@ -46,7 +34,7 @@ local StackInteractions = { NONE = 0, VERSUS = 1, SELF = 2, ATTACK_ENGINE = 3 }
 
 ---@type GameMode
 local OnePlayerVsSelf = GameMode({
-  gameScene = "VsSelfGame",
+  gameScene = "VsSelfGameScene",
   richPresenceLabel = "1p vs self", -- loc("mm_1_vs"),
   name = "vsSelf",
 
@@ -66,7 +54,7 @@ local OnePlayerVsSelf = GameMode({
 
 ---@type GameMode
 local OnePlayerTimeAttack = GameMode({
-  gameScene = "TimeAttackGame",
+  gameScene = "TimeAttackGameScene",
   richPresenceLabel = "Time Attack", -- loc("mm_1_time"),
   name = "timeattack",
 
@@ -86,7 +74,7 @@ local OnePlayerTimeAttack = GameMode({
 
 ---@type GameMode
 local OnePlayerEndless = GameMode({
-  gameScene = "EndlessGame",
+  gameScene = "EndlessGameScene",
   richPresenceLabel = "Endless", -- loc("mm_1_endless"),
   name = "endless",
 
@@ -106,7 +94,7 @@ local OnePlayerEndless = GameMode({
 
 ---@type GameMode
 local OnePlayerTraining = GameMode({
-  gameScene = "GameBase",
+  gameScene = "GameBaseScene",
   richPresenceLabel = "Training", -- loc("mm_1_training"),
   name = "training",
 
@@ -128,7 +116,7 @@ local OnePlayerTraining = GameMode({
 local OnePlayerPuzzle = GameMode({
   -- flags for battleRoom to evaluate and in some cases offer UI for
   richPresenceLabel = "Puzzle", -- loc("mm_1_puzzle"),
-  gameScene = "PuzzleGame",
+  gameScene = "PuzzleGameScene",
   name = "puzzle",
 
   -- already known match properties
@@ -150,7 +138,7 @@ local OnePlayerPuzzle = GameMode({
 
 ---@type GameMode
 local OnePlayerChallenge = GameMode({
-  gameScene = "Game1pChallenge",
+  gameScene = "Game1pChallengeScene",
   richPresenceLabel = "Challenge Mode", -- loc("mm_1_challenge_mode"),
   name = "challenge",
 
@@ -170,7 +158,7 @@ local OnePlayerChallenge = GameMode({
 
 ---@type GameMode
 local TwoPlayerVersus = GameMode({
-  gameScene = "GameBase",
+  gameScene = "GameBaseScene",
   richPresenceLabel = "2p versus", -- loc("mm_2_vs"),
   name = "VS",
 
@@ -189,7 +177,7 @@ local TwoPlayerVersus = GameMode({
 })
 ---@type GameMode
 local TwoPlayerTimeAttack = GameMode({
-  gameScene = "TimeAttackGame",
+  gameScene = "TimeAttackGameScene",
   richPresenceLabel = "2p Time Attack", -- loc("mm_2_time"),
   name = "2p_timeattack",
 
@@ -232,6 +220,21 @@ privateGameModes[GameModes.IDs.ONE_PLAYER_CHALLENGE] = OnePlayerChallenge
 privateGameModes[GameModes.IDs.TWO_PLAYER_VS] = TwoPlayerVersus
 privateGameModes[GameModes.IDs.TWO_PLAYER_TIME_ATTACK] = TwoPlayerTimeAttack
 
+-- Returns a copy of game mode data to send over the network, without its functions and without its game scene,
+-- which names a module of the sender's version that a client of another version names differently
+---@param gameModeData table a game mode or game mode data received over the network
+---@return table
+function GameModes.getJSONData(gameModeData)
+  local jsonData = deepcpy(gameModeData)
+  for key, value in pairs(jsonData) do
+    if type(value) == "function" then
+      jsonData[key] = nil
+    end
+  end
+  jsonData.gameScene = nil
+  return jsonData
+end
+
 ---@param mode GameModeID
 ---@return GameMode
 function GameModes.getPreset(mode)
@@ -239,7 +242,8 @@ function GameModes.getPreset(mode)
   return deepcpy(privateGameModes[mode])
 end
 
--- Creates a GameMode from server message data by loading the preset and applying overrides
+-- Creates a GameMode from server message data by loading the preset and applying overrides.
+-- The game scene stays the preset's, as it names a module of this client, which a server of another version names differently.
 ---@param gameModeData table The game mode data from the server message
 ---@return GameMode
 function GameModes.createFromServerData(gameModeData)
@@ -256,7 +260,9 @@ function GameModes.createFromServerData(gameModeData)
   local result = deepcpy(preset)
 
   for key, value in pairs(gameModeData) do
-    result[key] = value
+    if key ~= "gameScene" then
+      result[key] = value
+    end
   end
 
   return result

@@ -5,6 +5,9 @@ local FileUtils = require("client.src.FileUtils")
 local logger = require("common.lib.logger")
 local PanelLoader = require("client.src.mods.PanelLoader")
 
+-- reloaded from disk by the refresh shortcut while it is the active scene
+local DESIGN_HELPER_MODULE = "client.src.scenes.DesignHelperScene"
+
 local function runSystemCommands()
   if input.allKeys.isDown["d"] then
     if GAME.debugOverlay then
@@ -37,9 +40,10 @@ local function takeScreenshot()
 end
 
 local function refreshDesignHelper()
-  if GAME.navigationStack:getActiveScene().name == "DesignHelper" then
-    package.loaded["client.src.scenes.DesignHelper"] = nil
-    GAME.navigationStack:replace(require("client.src.scenes.DesignHelper")())
+  -- the active scene, so not while a transition runs
+  if GAME.navigationStack:getActiveScene() and GAME.navigationStack:isTopScene(package.loaded[DESIGN_HELPER_MODULE]) then
+    package.loaded[DESIGN_HELPER_MODULE] = nil
+    GAME.navigationStack:replace(require(DESIGN_HELPER_MODULE)())
   end
 end
 

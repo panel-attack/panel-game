@@ -55,6 +55,8 @@ local function testRoomSetup()
   assert(room.gameMode.name == GameModes.gameModeIdToName[GameModes.IDs.TWO_PLAYER_VS])
   message = alice.connection.outgoingMessageQueue:pop().messageText
   assert(message.type == "createRoom" and tableUtils.length(message.content.players) == 2)
+  -- a client loads the scene the room names, and a client of another version names its scenes differently
+  assert(message.content.gameMode.gameScene == nil, "the server sent the game scene " .. tostring(message.content.gameMode.gameScene))
   message = ben.connection.outgoingMessageQueue:pop().messageText
   assert(message.type == "createRoom" and tableUtils.length(message.content.players) == 2)
 
@@ -307,7 +309,7 @@ local function testSinglePlayer()
   assert(message.type == "spectatorUpdate")
   message = alice.connection.outgoingMessageQueue:pop().messageText
   assert(message.type == "spectateRequestGranted" and message.content.replay == nil)
-  assert(tableUtils.deep_content_equal(message.content.gameMode, GameModes.getPreset(GameModes.IDs.ONE_PLAYER_VS_SELF):getGameModeJSONData()))
+  assert(tableUtils.deep_content_equal(message.content.gameMode, GameModes.getJSONData(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_VS_SELF))))
   message = alice.connection.outgoingMessageQueue:pop().messageText
   assert(message.type == "spectatorUpdate")
 

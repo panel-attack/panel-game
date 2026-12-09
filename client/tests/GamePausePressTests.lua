@@ -1,4 +1,4 @@
-local GameBase = require("client.src.scenes.GameBase")
+local GameBaseScene = require("client.src.scenes.GameBaseScene")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local TestInput = require("client.tests.TestInput")
 local logger = require("common.lib.logger")
@@ -6,9 +6,9 @@ local logger = require("common.lib.logger")
 -- Returns a running game scene with its pause menu, after a local player made the press
 ---@param press UIKeyPress
 ---@param supportsPause boolean?
----@return GameBase
+---@return GameBaseScene
 local function runningGamePressing(press, supportsPause)
-  local game = GameBase({match = {
+  local game = GameBaseScene({match = {
     isPaused = false,
     ended = false,
     supportsPause = supportsPause ~= false,

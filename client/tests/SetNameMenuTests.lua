@@ -1,4 +1,4 @@
-local SetNameMenu = require("client.src.scenes.SetNameMenu")
+local SetNameMenuScene = require("client.src.scenes.SetNameMenuScene")
 local logger = require("common.lib.logger")
 
 -- runs testFunction without touching the saved config or the navigation stack
@@ -27,7 +27,7 @@ end
 
 local function testConfirmWithoutCallbackReturnsToPreviousScene()
   withStubbedState(function(getPopCount)
-    local menu = SetNameMenu()
+    local menu = SetNameMenuScene()
     menu.nameField.value = "tester"
     menu:confirmName()
     assert(config.name == "tester", "Confirming should save the name")
@@ -39,7 +39,7 @@ end
 local function testConfirmWithCallbackContinuesInsteadOfReturning()
   withStubbedState(function(getPopCount)
     local callbackCount = 0
-    local menu = SetNameMenu({onNameSet = function() callbackCount = callbackCount + 1 end})
+    local menu = SetNameMenuScene({onNameSet = function() callbackCount = callbackCount + 1 end})
     menu.nameField.value = "tester"
     menu:confirmName()
     assert(config.name == "tester", "Confirming should save the name")
@@ -52,7 +52,7 @@ end
 local function testBlankNameDoesNotContinue()
   withStubbedState(function(getPopCount)
     local callbackCount = 0
-    local menu = SetNameMenu({onNameSet = function() callbackCount = callbackCount + 1 end})
+    local menu = SetNameMenuScene({onNameSet = function() callbackCount = callbackCount + 1 end})
     menu.nameField.value = ""
     menu:confirmName()
     assert(callbackCount == 0, "A blank name should not continue")
@@ -66,7 +66,7 @@ local function testNameTheServerRefusesIsNotSaved()
   withStubbedState(function(getPopCount)
     local callbackCount = 0
     config.name = "before"
-    local menu = SetNameMenu({onNameSet = function() callbackCount = callbackCount + 1 end})
+    local menu = SetNameMenuScene({onNameSet = function() callbackCount = callbackCount + 1 end})
     menu.nameField.value = "anonymous"
     menu:confirmName()
     assert(config.name == "before", "A name the server refuses should not be saved")

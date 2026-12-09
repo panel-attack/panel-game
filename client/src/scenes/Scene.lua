@@ -12,7 +12,7 @@ local InputSource = require("client.src.input.InputSource")
 ---@alias sceneMusic ("none" | "main" | "title_screen" | "select_screen")
 
 -- Base class for a container representing a single screen of PanelAttack.
--- Each scene should have a field called <Scene>.name = <Scene> (for identification in errors and debugging)
+-- Each scene is named after its file, ending in Scene, in a field <Scene>.name = "<Scene>" (for identification in errors and debugging)
 -- Each scene must add its UiElements as children to its uiRoot property
 ---@class Scene
 ---@field uiRoot UiElement
@@ -21,6 +21,7 @@ local InputSource = require("client.src.input.InputSource")
 ---@field keepMusic boolean
 ---@field animator Animator runs everything the scene shows, the navigation stack updates it while the scene is the active one
 ---@field sceneAnimation SceneAnimation? the scene's animation file, played on the scene's animator
+---@field acceptsDroppedReplay boolean whether a replay file dropped on the window opens while the scene is the active one
 ---@overload fun(sceneParams: table): Scene
 local Scene = class(
 ---@param self Scene
@@ -52,6 +53,8 @@ local Scene = class(
     self.animator = Animator()
   end
 )
+
+Scene.acceptsDroppedReplay = false
 
 local sceneMusicLabels = { "title_screen", "main", "select_screen" }
 -- tries to apply the passed music with respect to the current theme's available musics

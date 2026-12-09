@@ -3,7 +3,7 @@ local GameModes = require("common.data.GameModes")
 local BattleRoom = require("client.src.BattleRoom")
 local NavigationStack = require("client.src.NavigationStack")
 local Scene = require("client.src.scenes.Scene")
-local CharacterSelect2p = require("client.src.scenes.CharacterSelect2p")
+local CharacterSelect2pScene = require("client.src.scenes.CharacterSelect2pScene")
 
 -- Runs test on a fresh navigation stack with the theme's menu sounds counted instead of played,
 -- putting both back afterwards even if it fails
@@ -42,7 +42,7 @@ local function testCharacterSelectPlaysSoundsOnlyWhileShown()
   room:addPlayer(Player("Player2", -2, false))
 
   whileCountingMenuSounds(function(menuSoundCount)
-    GAME.navigationStack:push(CharacterSelect2p({battleRoom = room}))
+    GAME.navigationStack:push(CharacterSelect2pScene({battleRoom = room}))
     GAME.navigationStack:updateSelf(1 / 60)
     -- the game scene goes on top of character select for the match and the time between matches
     ---@class CharacterSelectSoundTestScene : Scene

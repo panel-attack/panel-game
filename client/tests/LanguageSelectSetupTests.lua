@@ -1,9 +1,9 @@
-local LanguageSelectSetup = require("client.src.scenes.LanguageSelectSetup")
+local LanguageSelectSetupScene = require("client.src.scenes.LanguageSelectSetupScene")
 
 -- Runs the test with the language select scene, putting the player's language back afterwards
 local function withLanguageSelectSetup(test)
   local originalLanguageCode = Localization:get_language()
-  local ok, err = pcall(test, LanguageSelectSetup())
+  local ok, err = pcall(test, LanguageSelectSetupScene())
   GAME:setLanguage(originalLanguageCode)
   if not ok then
     error(err, 0)

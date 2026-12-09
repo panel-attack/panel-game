@@ -128,7 +128,7 @@ testModBundleSelection()
 --testSubModCrossCheck()  -- see comment on function
 testInadvertentBundleLoading()
 
--- sets a mod's status the way ModManagement does and returns a function that puts its settings back
+-- sets a mod's status the way ModManagementScene does and returns a function that puts its settings back
 ---@param loader ModTypeLoader CharacterLoader or StageLoader
 ---@param status ModStatus
 local function setStatus(loader, mod, status)
@@ -143,7 +143,7 @@ local function setStatus(loader, mod, status)
   end
 end
 
--- turns a mod off the way ModManagement does and returns a function that puts its settings back
+-- turns a mod off the way ModManagementScene does and returns a function that puts its settings back
 ---@param loader ModTypeLoader CharacterLoader or StageLoader
 local function turnOff(loader, mod)
   return setStatus(loader, mod, "off")
@@ -157,7 +157,7 @@ local function createVsSelfRoomWithLocalPlayer()
 end
 
 -- https://github.com/panel-attack/panel-game/issues/769
--- With random selected, disabling the character/stage that random resolved to in ModManagement
+-- With random selected, disabling the character/stage that random resolved to in ModManagementScene
 -- left GAME.localPlayer pointing at a mod that no longer exists, crashing the next BattleRoom:updateLoadingState
 local function testDisablingResolvedRandomSelectionsDoesNotCrash()
   local player = GAME.localPlayer
@@ -174,7 +174,7 @@ local function testDisablingResolvedRandomSelectionsDoesNotCrash()
   assert(resolvedStage and not resolvedStage:isBundle(), "random should resolve to a concrete stage")
   battleRoom:shutdown()
 
-  -- what ModManagement does when the user turns both mods off
+  -- what ModManagementScene does when the user turns both mods off
   local restoreCharacter = turnOff(CharacterLoader, resolvedCharacter)
   local restoreStage = turnOff(StageLoader, resolvedStage)
   player:refreshDisabledSelections()

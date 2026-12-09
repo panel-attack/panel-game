@@ -5,7 +5,7 @@ local logger = require("common.lib.logger")
 local consts = require("common.engine.consts")
 local ui = require("client.src.ui")
 local TouchInputDetector = require("client.src.TouchInputDetector")
-local GameBase = require("client.src.scenes.GameBase")
+local GameBaseScene = require("client.src.scenes.GameBaseScene")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local PuzzleEditorStackOverlay = require("client.src.ui.PuzzleEditorStackOverlay")
 local Layout = require("client.src.ui.Layout")
@@ -34,7 +34,7 @@ local function createPaletteImageButton(image, size, onClick)
   })
 end
 
----@class PuzzleEditorScene : GameBase
+---@class PuzzleEditorScene : GameBaseScene
 ---@field puzzleSet PuzzleSet
 ---@field puzzleIndex integer
 ---@field originalPuzzle Puzzle
@@ -71,7 +71,7 @@ local PuzzleEditorScene = class(
     self.isEditing = true
     self.hasUnsavedChanges = false
   end,
-  GameBase
+  GameBaseScene
 )
 
 PuzzleEditorScene.name = "PuzzleEditorScene"

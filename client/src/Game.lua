@@ -26,7 +26,7 @@ local Player = require("client.src.Player")
 local GameModes = require("common.data.GameModes")
 local NetClient = require("client.src.network.NetClient")
 local BootScene = require("client.src.scenes.BootScene")
-local InputConfigMenu = require("client.src.scenes.InputConfigMenu")
+local InputConfigMenuScene = require("client.src.scenes.InputConfigMenuScene")
 local SoundController = require("client.src.music.SoundController")
 require("client.src.BattleRoom")
 local prof = require("common.lib.zoneProfiler")
@@ -43,7 +43,7 @@ local Label = require("client.src.ui.Label")
 local UIElement = require("client.src.ui.UIElement")
 local Layout = require("client.src.ui.Layout")
 local NavigationStack = require("client.src.NavigationStack")
-local ReplayBrowser = require("client.src.scenes.ReplayBrowser")
+local ReplayBrowserScene = require("client.src.scenes.ReplayBrowserScene")
 local NotificationCenter = require("client.src.ui.NotificationCenter")
 
 -- Provides a scale that is on .5 boundary to make sure it renders well.
@@ -372,9 +372,9 @@ end
 
 function Game:onJoystickAdded(joystick)
   local isNotConfigured = self.input:onJoystickAdded(joystick)
-  if isNotConfigured and self.navigationStack.scenes[1].name ~= "BootScene" and (config.discordCommunityShown and config.language_code) and not self:hasOngoingMatch() then
-    -- Not critically occupied, so push the InputConfigMenu on top
-    GAME.navigationStack:push(InputConfigMenu({}))
+  if isNotConfigured and not self.navigationStack:containsScene(BootScene) and (config.discordCommunityShown and config.language_code) and not self:hasOngoingMatch() then
+    -- Not critically occupied, so push the InputConfigMenuScene on top
+    GAME.navigationStack:push(InputConfigMenuScene({}))
   end
 end
 
@@ -391,7 +391,7 @@ end
 ---@return boolean accepted
 function Game:onFileDropped(file)
   local activeScene = self.navigationStack and self.navigationStack:getActiveScene()
-  if not activeScene or (activeScene.name ~= "MainMenu" and activeScene.name ~= "ReplayBrowser")
+  if not activeScene or not activeScene.acceptsDroppedReplay
     or self.netClient.state ~= NetClient.STATES.OFFLINE or self.battleRoom then
     logger.warn("Could not open dropped replay: replays can only be dropped on the main menu or the replay browser while offline")
     if self.theme then
@@ -400,7 +400,7 @@ function Game:onFileDropped(file)
     return false
   end
 
-  local replay = ReplayBrowser.createFromReplayFile(file)
+  local replay = ReplayBrowserScene.createFromReplayFile(file)
   if not replay then
     self.theme:playCancelSfx()
     return false
@@ -408,11 +408,11 @@ function Game:onFileDropped(file)
 
   local filename = file:getFilename()
   local displayName = filename:match("[^/\\]+$") or filename
-  if activeScene.name == "ReplayBrowser" then
-    ---@cast activeScene ReplayBrowser
+  if getmetatable(activeScene) == ReplayBrowserScene then
+    ---@cast activeScene ReplayBrowserScene
     activeScene:showReplay(replay, displayName)
   else
-    self.navigationStack:push(ReplayBrowser({replay = replay, filename = displayName}))
+    self.navigationStack:push(ReplayBrowserScene({replay = replay, filename = displayName}))
   end
   return true
 end

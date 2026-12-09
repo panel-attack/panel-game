@@ -1,4 +1,4 @@
-local InputConfigMenu = require("client.src.scenes.InputConfigMenu")
+local InputConfigMenuScene = require("client.src.scenes.InputConfigMenuScene")
 local input = require("client.src.inputManager")
 local joystickManager = require("common.lib.joystickManager")
 local consts = require("common.engine.consts")
@@ -35,7 +35,7 @@ local function createGamepad()
 end
 
 -- The binding row of the key
----@param menu InputConfigMenu
+---@param menu InputConfigMenuScene
 ---@param keyName string one of consts.KEY_NAMES
 ---@return KeyBindingMenuItem
 local function rowOfKey(menu, keyName)
@@ -48,7 +48,7 @@ end
 
 -- A frame where nothing changes keeps the configuration choices rather than building them again
 local function testAnIdleFrameKeepsTheConfigurationChoices()
-  local menu = InputConfigMenu()
+  local menu = InputConfigMenuScene()
   local choices = {}
   for i, choice in ipairs(menu.configurationGroup.buttons) do
     choices[i] = choice
@@ -66,7 +66,7 @@ local function testAnIdleFrameKeepsTheConfigurationChoices()
 end
 
 -- Returns the input source of a new player whose presses the test sets, focused on the menu's rows
----@param menu InputConfigMenu
+---@param menu InputConfigMenuScene
 ---@return InputSource
 local function focusAPlayerOn(menu)
   local source = TestInput.playerSource()
@@ -76,7 +76,7 @@ end
 
 -- The configuration row and the buttons are on the screen, the key rows between them scrolling in the room they leave
 local function testTheKeyRowsScrollBetweenBarsHoldingTheConfigurationRowAndTheButtons()
-  local menu = InputConfigMenu()
+  local menu = InputConfigMenuScene()
   menu.uiRoot:layOut()
 
   local topBarX, topBarY = menu.topBar:getScreenPos()
@@ -102,7 +102,7 @@ end
 -- Down goes from the configuration row through every key row to the buttons, and up from the first key row back; only the
 -- part the presses go to is drawn selected
 local function testUpAndDownMoveBetweenTheConfigurationRowTheKeysAndTheButtons()
-  local menu = InputConfigMenu()
+  local menu = InputConfigMenuScene()
   local source = focusAPlayerOn(menu)
   assert(menu.configurationRow.isSelected, "The configuration row should start selected")
 
@@ -133,7 +133,7 @@ end
 
 -- Selecting a key row the screen's room cuts off scrolls it, with its section heading over it, wholly into view
 local function testSelectingAKeyRowScrollsItIntoView()
-  local menu = InputConfigMenu()
+  local menu = InputConfigMenuScene()
   local source = focusAPlayerOn(menu)
   menu.uiRoot:layOut()
   for _ = 1, #consts.KEY_NAMES do
@@ -150,7 +150,7 @@ end
 
 -- Left and right on the configuration row pick the configuration beside the picked one
 local function testRightOnTheConfigurationRowPicksTheNextConfiguration()
-  local menu = InputConfigMenu()
+  local menu = InputConfigMenuScene()
   local source = focusAPlayerOn(menu)
   local group = menu.configurationGroup
   if #group.buttons < 2 then
@@ -170,7 +170,7 @@ local function testBackWarnsWhileAConfigurationIsIncomplete()
   local configuration = input.inputConfigurations[1]
   local swap1 = configuration.Swap1
   local ok, err = pcall(function()
-    local menu = InputConfigMenu()
+    local menu = InputConfigMenuScene()
     assert(not menu.backButton.isWarning, "Back should not warn while every configuration is complete")
 
     configuration.Swap1 = nil
@@ -223,7 +223,7 @@ end
 -- A binding is named by its gamepad's button while the gamepad is connected, so disconnecting it renames the binding at once
 local function testDisconnectingAGamepadRenamesItsBindings()
   withSwap1OnAConnectedGamepad(function(gamepad, setConnected)
-    local menu = InputConfigMenu()
+    local menu = InputConfigMenuScene()
     assertEqual(rowOfKey(menu, "Swap1").bindingText, "A", "Swap1's binding while its gamepad is connected")
 
     setConnected(false)
@@ -275,7 +275,7 @@ local function testEveryConfigurationChoiceFitsBesideTheRowsTitle()
         bindOnlyUp(configuration, "f" .. i)
       end
     end
-    local menu = InputConfigMenu()
+    local menu = InputConfigMenuScene()
     menu.uiRoot:layOut()
     local row, group = menu.configurationRow, menu.configurationGroup
     assertEqual(#group.buttons, input.maxConfigurations, "The configuration choice count")
@@ -295,7 +295,7 @@ local function testAPickedConfigurationNoLongerOfferedLeavesTheFirstPicked()
   withBindingsPutBack(function()
     bindOnlyUp(input.inputConfigurations[2], nil)
     bindOnlyUp(input.inputConfigurations[3], "f3")
-    local menu = InputConfigMenu()
+    local menu = InputConfigMenuScene()
     menu.configIndex = 3
     menu:refreshUI()
     assertEqual(menu.configurationGroup.value, 3, "The configuration picked once the third is asked for")
@@ -313,7 +313,7 @@ end
 local function testAnotherConfigurationAmongTheSameChoicesIsPicked()
   withBindingsPutBack(function()
     bindOnlyUp(input.inputConfigurations[2], nil)
-    local menu = InputConfigMenu()
+    local menu = InputConfigMenuScene()
     local group = menu.configurationGroup
     local choices = group.buttons
 
@@ -336,7 +336,7 @@ local function testLeavingSavesBindingsNotYetSaved()
   end
   GAME.navigationStack = NavigationStack({})
   local ok, err = pcall(function()
-    local menu = InputConfigMenu()
+    local menu = InputConfigMenuScene()
     GAME.navigationStack:push(menu)
     input.hasUnsavedChanges = true
 

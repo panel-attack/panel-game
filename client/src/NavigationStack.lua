@@ -68,7 +68,7 @@ function NavigationStack:pop(transition, callback)
 end
 
 -- transitions to the bottom most scene in the stack optionally using a specified transition
--- usually this will be MainMenu
+-- usually this will be MainMenuScene
 -- an optional callback may be passed that is called when the transition completed
 function NavigationStack:popToTop(transition, callback)
   if #self.scenes > 1 or transition then
@@ -159,6 +159,25 @@ function NavigationStack:getActiveScene()
   else
     return self.scenes[#self.scenes]
   end
+end
+
+-- Returns whether the scene on top is of the class itself, not a subclass of it, during a transition too
+---@param sceneClass table a Scene class
+---@return boolean
+function NavigationStack:isTopScene(sceneClass)
+  return getmetatable(self.scenes[#self.scenes]) == sceneClass
+end
+
+-- Returns whether a scene on the stack is of the class itself, not a subclass of it
+---@param sceneClass table a Scene class
+---@return boolean
+function NavigationStack:containsScene(sceneClass)
+  for _, scene in ipairs(self.scenes) do
+    if getmetatable(scene) == sceneClass then
+      return true
+    end
+  end
+  return false
 end
 
 -- Returns the scene drawn right now: the one the running transition draws, or else the scene on top

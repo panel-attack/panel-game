@@ -1,4 +1,4 @@
-local OptionsMenu = require("client.src.scenes.OptionsMenu")
+local OptionsMenuScene = require("client.src.scenes.OptionsMenuScene")
 local MenuItem = require("client.src.ui.MenuItem")
 local TestUtils = require("common.tests.TestUtils")
 
@@ -10,7 +10,7 @@ local ROWS_WITHOUT_A_LINE = {op_language = true, ["Modify User ID"] = true, back
 -- Every row of the options' first page is a compact row with an icon, as the new settings list's rows are, and the rows that list
 -- had a line for show it under their title
 local function everyRowOfTheFirstPageIsCompactWithAnIconAndItsLine()
-  local optionsMenu = OptionsMenu()
+  local optionsMenu = OptionsMenuScene()
   local rows = optionsMenu.menus.baseMenu.menuItems
 
   for _, row in ipairs(rows) do

@@ -13,6 +13,8 @@ local Easings = require("client.src.Easings")
 local system = require("client.src.system")
 local GeneratorSource = require("common.engine.GeneratorSource")
 local DebugSettings = require("client.src.debug.DebugSettings")
+local PuzzleGameScene = require("client.src.scenes.PuzzleGameScene")
+local PortraitGameScene = require("client.src.scenes.PortraitGameScene")
 
 -- What one start of a match changes from the room's usual matches
 ---@class MatchStartOptions
@@ -400,12 +402,12 @@ end
 ---@param sceneParams table
 function BattleRoom:createScene(sceneParams)
   -- for touch android players load a different scene
-  if (system.isMobileOS() or DebugSettings.simulateMobileOS()) and self.gameScene.name ~= "PuzzleGame" and
+  if (system.isMobileOS() or DebugSettings.simulateMobileOS()) and self.gameScene ~= PuzzleGameScene and
   --but only if they are the only local player cause for 2p vs local using portrait mode would be bad
       tableUtils.count(self.players, function(p) return p.isLocal and p.human end) == 1 then
     for _, player in ipairs(self.players) do
       if player.isLocal and player.human and player.settings.inputMethod == "touch" then
-        return require("client.src.scenes.PortraitGame")(sceneParams)
+        return PortraitGameScene(sceneParams)
       end
     end
   end
@@ -627,7 +629,7 @@ end
 
 function BattleRoom:onDisconnect()
   self:shutdown()
-  GAME.navigationStack:popToName("Lobby")
+  GAME.navigationStack:popToName("LobbyScene")
 end
 
 function BattleRoom:hasLocalPlayer()

@@ -2,9 +2,9 @@ local Scene = require("client.src.scenes.Scene")
 local class = require("common.lib.class")
 local ui = require("client.src.ui")
 local GameModes = require("common.data.GameModes")
-local CharacterSelect2p = require("client.src.scenes.CharacterSelect2p")
-local TimeAttackGame = require("client.src.scenes.TimeAttackGame")
-local GameBase = require("client.src.scenes.GameBase")
+local CharacterSelect2pScene = require("client.src.scenes.CharacterSelect2pScene")
+local TimeAttackGameScene = require("client.src.scenes.TimeAttackGameScene")
+local GameBaseScene = require("client.src.scenes.GameBaseScene")
 local InputSource = require("client.src.input.InputSource")
 
 local LocalGameModeSelectionScene = class(
@@ -21,17 +21,17 @@ LocalGameModeSelectionScene.name = "LocalGameModeSelectionScene"
 function LocalGameModeSelectionScene:load(sceneParams)
   local menuItems = {
     ui.ButtonMenuItem({title = "rp_browser_info_time_trial", onClick = function ()
-      GAME.battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_TIME_ATTACK), TimeAttackGame)
+      GAME.battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_TIME_ATTACK), TimeAttackGameScene)
       if GAME.battleRoom then
         self:playValidationSfx()
-        GAME.navigationStack:push(CharacterSelect2p({battleRoom = GAME.battleRoom}))
+        GAME.navigationStack:push(CharacterSelect2pScene({battleRoom = GAME.battleRoom}))
       end
     end}),
     ui.ButtonMenuItem({title = "vs", onClick = function ()
-      GAME.battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), GameBase)
+      GAME.battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), GameBaseScene)
       if GAME.battleRoom then
         self:playValidationSfx()
-        GAME.navigationStack:push(CharacterSelect2p({battleRoom = GAME.battleRoom}))
+        GAME.navigationStack:push(CharacterSelect2pScene({battleRoom = GAME.battleRoom}))
       end
     end}),
     ui.ButtonMenuItem({title = "back", onClick = function()

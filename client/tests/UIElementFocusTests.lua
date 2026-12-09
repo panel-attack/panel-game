@@ -18,7 +18,7 @@ local MenuSwitch = require("client.src.ui.MenuSwitch")
 local Carousel = require("client.src.ui.Carousel")
 local ScrollText = require("client.src.ui.ScrollText")
 local Leaderboard = require("client.src.ui.Leaderboard")
-local CharacterSelect = require("client.src.scenes.CharacterSelect")
+local CharacterSelectScene = require("client.src.scenes.CharacterSelectScene")
 local InputSource = require("client.src.input.InputSource")
 local inputManager = require("client.src.inputManager")
 local UIKeyPress = require("client.src.input.UIKeyPress")
@@ -524,13 +524,13 @@ local function testASelectAfterAPageTurnActivatesTheNewPage()
   assert(buttons[2].clicks == 1 and not buttons[1].clicks, "a select should activate what the cursor is on after the turn")
 end
 
--- runs CharacterSelect's handling of the presses its ui left over, with the any-player source making the press
+-- runs CharacterSelectScene's handling of the presses its ui left over, with the any-player source making the press
 local function pressInCharacterSelect(scene, press)
   ---@type {isDown: table, isPressed: table}
   local everyDevice = inputManager.everyDevice
   local isDown = everyDevice.isDown[press.keyName]
   everyDevice.isDown[press.keyName] = true
-  local used = CharacterSelect.handlePress(scene, InputSource.anyPlayer, 0)
+  local used = CharacterSelectScene.handlePress(scene, InputSource.anyPlayer, 0)
   everyDevice.isDown[press.keyName] = isDown
   return used
 end
@@ -561,7 +561,7 @@ local function createSuperSelectButtonUnderACursor(source)
     self.holds[#self.holds + 1] = secondsHeld
     self.holdSources[#self.holdSources + 1] = inputSource
   end
-  CharacterSelect.applySuperSelectInteraction(button)
+  CharacterSelectScene.applySuperSelectInteraction(button)
   local grid = Grid({unitSize = 8, gridWidth = 2, gridHeight = 1})
   grid:createElementAt(1, 1, 1, 1, "character", button)
   grid:createElementAt(2, 1, 1, 1, "other", createClickCountingButton())

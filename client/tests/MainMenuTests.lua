@@ -1,4 +1,4 @@
-local MainMenu = require("client.src.scenes.MainMenu")
+local MainMenuScene = require("client.src.scenes.MainMenuScene")
 local Theme = require("client.src.mods.Theme")
 
 -- the rows of the main menu the new main menu had no line under the title for
@@ -19,14 +19,14 @@ end
 
 -- A theme without a main menu scene only draws its main menu image
 local function testHasNoSceneWithoutAMainMenuScene()
-  local mainMenu = MainMenu()
+  local mainMenu = MainMenuScene()
 
   assert(#mainMenu.sceneAnimation.drawables == 0, "There is no main menu scene to draw")
 end
 
 -- Switching in the options to a theme with a main menu scene shows it on returning to the main menu
 local function testShowsTheSceneAfterSwitchingToAThemeWithOne()
-  local mainMenu = MainMenu()
+  local mainMenu = MainMenuScene()
 
   themes.MainMenuTestTheme.path = Theme.defaultThemeDirectoryPath
   mainMenu:updateAnimations(0)
@@ -36,7 +36,7 @@ end
 
 -- A theme with a main menu scene loads it to draw in place of its main menu image
 local function testLoadsTheMainMenuScene()
-  local mainMenu = MainMenu()
+  local mainMenu = MainMenuScene()
 
   assert(mainMenu.sceneAnimation ~= nil, "The main menu scene should be loaded")
   assert(#mainMenu.sceneAnimation.drawables > 0, "The main menu scene should have something to draw")
@@ -61,16 +61,16 @@ end
 
 -- The main menu scene replaces the main menu image, so the image isn't drawn under it
 local function testDoesNotDrawTheImageUnderTheScene()
-  assert(not drawsTheMainMenuImage(MainMenu()), "The main menu image should not be drawn under the scene")
+  assert(not drawsTheMainMenuImage(MainMenuScene()), "The main menu image should not be drawn under the scene")
 end
 
 local function testDrawsTheImageWithoutAScene()
-  assert(drawsTheMainMenuImage(MainMenu()), "A theme without a main menu scene should draw its main menu image")
+  assert(drawsTheMainMenuImage(MainMenuScene()), "A theme without a main menu scene should draw its main menu image")
 end
 
 -- Switching in the options to a theme without a main menu scene shows its image on the first draw back in the main menu
 local function testDrawsTheNewImageRightAfterSwitchingToAThemeWithoutAScene()
-  local mainMenu = MainMenu()
+  local mainMenu = MainMenuScene()
 
   themes.MainMenuTestTheme.path = "client/tests/SceneAnimationTestData/FirstTheme"
 
@@ -80,7 +80,7 @@ end
 -- Every row of the main menu shows an icon, as the new main menu's rows do, and the rows the new main menu had a line for show it
 -- under their title; Options and Fullscreen had none
 local function testEveryRowShowsItsIconAndItsLine()
-  local mainMenu = MainMenu()
+  local mainMenu = MainMenuScene()
 
   for _, row in ipairs(mainMenu.menu.menuItems) do
     local title = row.title.text

@@ -1,9 +1,9 @@
 local NavigationStack = require("client.src.NavigationStack")
 local Scene = require("client.src.scenes.Scene")
 local Transition = require("client.src.scenes.Transitions.Transition")
-local ChallengeModeMenu = require("client.src.scenes.ChallengeModeMenu")
+local ChallengeModeMenuScene = require("client.src.scenes.ChallengeModeMenuScene")
 local LocalGameModeSelectionScene = require("client.src.scenes.LocalGameModeSelectionScene")
-local TrainingMenu = require("client.src.scenes.TrainingMenu")
+local TrainingMenuScene = require("client.src.scenes.TrainingMenuScene")
 local UiElement = require("client.src.ui.UIElement")
 local class = require("common.lib.class")
 
@@ -53,8 +53,8 @@ local function testTheSceneOnTopHasItsUiUpdatedOnceHoweverItUpdates()
     {name = "a plain scene", scene = Scene({})},
     {name = "a scene overriding update", scene = SceneOverridingUpdate()},
     {name = "a scene overriding updateSelf", scene = SceneOverridingUpdateSelf()},
-    {name = "the training menu", scene = TrainingMenu({})},
-    {name = "the challenge mode menu", scene = ChallengeModeMenu({})},
+    {name = "the training menu", scene = TrainingMenuScene({})},
+    {name = "the challenge mode menu", scene = ChallengeModeMenuScene({})},
     {name = "the local game mode selection", scene = LocalGameModeSelectionScene({})},
   }
   for _, case in ipairs(scenes) do
@@ -146,6 +146,19 @@ local function testDrawingASceneBeforeItsLayoutIsAnError()
   scene:draw()
 end
 
+-- isTopScene and containsScene tell a scene's class apart from a subclass of it, as the stack's callers check for one screen
+local function testTheStackFindsScenesByTheirExactClass()
+  local SubScene = class(function(self)
+  end, ChallengeModeMenuScene)
+  local navigationStack = NavigationStack({})
+  navigationStack.scenes = {namedScene("Bottom"), ChallengeModeMenuScene({}), SubScene({})}
+
+  assert(navigationStack:isTopScene(SubScene), "the top scene is a SubScene")
+  assert(not navigationStack:isTopScene(ChallengeModeMenuScene), "a subclass on top isn't its parent class")
+  assert(navigationStack:containsScene(ChallengeModeMenuScene), "a scene below the top is on the stack")
+  assert(not navigationStack:containsScene(TrainingMenuScene), "no TrainingMenuScene is on the stack")
+end
+
 testActiveSceneAnimatorRunsWhenTheSceneOverridesUpdate()
 testActiveSceneAnimationPlaysWhenTheSceneOverridesUpdate()
 testTheSceneOnTopHasItsUiUpdatedOnceHoweverItUpdates()
@@ -153,3 +166,4 @@ testTheSceneOnTopIsInTheStacksTreeAndLaidOutWithIt()
 testATransitionIsLaidOutWithBothItsScenes()
 testAFinishedTransitionLeavesOnlyTheSceneOnTopInTheTree()
 testDrawingASceneBeforeItsLayoutIsAnError()
+testTheStackFindsScenesByTheirExactClass()

@@ -1,4 +1,4 @@
-local TitleScreen = require("client.src.scenes.TitleScreen")
+local TitleScreenScene = require("client.src.scenes.TitleScreenScene")
 local Theme = require("client.src.mods.Theme")
 local InputSource = require("client.src.input.InputSource")
 local inputManager = require("client.src.inputManager")
@@ -21,7 +21,7 @@ end
 
 -- A theme without a title scene shows its title image
 local function testDrawsTheTitleImageWithoutATitleScene()
-  local titleScreen = TitleScreen()
+  local titleScreen = TitleScreenScene()
 
   assert(titleScreen.sceneAnimation == nil, "There is no title scene to animate")
   assert(titleScreen.backgroundImg == TITLE_IMAGE, "The title image should be the background")
@@ -29,7 +29,7 @@ end
 
 -- A theme with both draws its title image with the title scene on top, each is optional
 local function testDrawsTheTitleImageAndTheTitleScene()
-  local titleScreen = TitleScreen()
+  local titleScreen = TitleScreenScene()
 
   assert(titleScreen.sceneAnimation ~= nil, "The title scene should be loaded")
   assert(titleScreen.backgroundImg == TITLE_IMAGE, "The title image should still be the background")
@@ -38,7 +38,7 @@ end
 -- A theme with only a title scene has no background image to draw
 local function testDrawsNoBackgroundImageWithoutATitleImage()
   themes[config.theme].images.bg_title = nil
-  local titleScreen = TitleScreen()
+  local titleScreen = TitleScreenScene()
 
   assert(titleScreen.sceneAnimation ~= nil, "The title scene should be loaded")
   assert(titleScreen.backgroundImg == nil, "There is no title image to draw")
@@ -58,7 +58,7 @@ local function sceneReplacedWhile(action)
 end
 
 local function testAnyKeyLeavesForTheMainMenu()
-  local titleScreen = TitleScreen()
+  local titleScreen = TitleScreenScene()
   local replacedWith = sceneReplacedWhile(function()
     inputManager.mappedKeys.isDown.q = 1
     local ok, err = pcall(titleScreen.uiRoot.dispatchPresses, titleScreen.uiRoot, InputSource.anyPlayer, 0)
@@ -66,12 +66,12 @@ local function testAnyKeyLeavesForTheMainMenu()
     inputManager.ignoredKeys.q = nil
     assert(ok, err)
   end)
-  assert(replacedWith == "MainMenu", "any key goes on to the main menu")
+  assert(replacedWith == "MainMenuScene", "any key goes on to the main menu")
   logger.trace("passed test testAnyKeyLeavesForTheMainMenu")
 end
 
 local function testNoKeyStaysOnTheTitleScreen()
-  local titleScreen = TitleScreen()
+  local titleScreen = TitleScreenScene()
   local replacedWith = sceneReplacedWhile(function()
     titleScreen.uiRoot:dispatchPresses(InputSource.anyPlayer, 0)
   end)
@@ -80,11 +80,11 @@ local function testNoKeyStaysOnTheTitleScreen()
 end
 
 local function testAClickLeavesForTheMainMenu()
-  local titleScreen = TitleScreen()
+  local titleScreen = TitleScreenScene()
   local replacedWith = sceneReplacedWhile(function()
     titleScreen.uiRoot:activate(InputSource.anyPlayer)
   end)
-  assert(replacedWith == "MainMenu", "a click or tap anywhere goes on to the main menu")
+  assert(replacedWith == "MainMenuScene", "a click or tap anywhere goes on to the main menu")
   logger.trace("passed test testAClickLeavesForTheMainMenu")
 end
 

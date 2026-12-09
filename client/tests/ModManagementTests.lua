@@ -1,4 +1,4 @@
-local ModManagement = require("client.src.scenes.ModManagement")
+local ModManagementScene = require("client.src.scenes.ModManagementScene")
 local ModFolderTree = require("client.src.mods.ModFolderTree")
 local ModSettings = require("client.src.mods.ModSettings")
 local ModLoader = require("client.src.mods.ModLoader")
@@ -8,18 +8,18 @@ local NavigationStack = require("client.src.NavigationStack")
 local touchHandler = require("client.src.ui.touchHandler")
 
 local function testOneModUsesTheSingularText()
-  local key = ModManagement.getModCountLocalizationKey(1)
+  local key = ModManagementScene.getModCountLocalizationKey(1)
   assert(key == "mod_manage_mod_count_one", "expected the singular key, got " .. key)
 end
 
 local function testSeveralModsUseThePluralText()
-  local key = ModManagement.getModCountLocalizationKey(2)
+  local key = ModManagementScene.getModCountLocalizationKey(2)
   assert(key == "mod_manage_mod_count", "expected the plural key, got " .. key)
 end
 
 local function testTabNamesAreCapitalized()
   local expected = {"Characters", "Stages", "Panel Sets"}
-  for i, tab in ipairs(ModManagement.TABS) do
+  for i, tab in ipairs(ModManagementScene.TABS) do
     assert(loc(tab.title) == expected[i], "expected " .. expected[i] .. ", got " .. loc(tab.title))
   end
 end
@@ -33,8 +33,8 @@ local function testARowIsOfferedOnlyTheStatusesItsFolderAllows()
   local tree = ModFolderTree.fromMods(mods, "characters", ModSettings("modManagementTests"))
   tree.settings:setStatus("characters", "Pack", "hidden")
 
-  local inside = table.concat(ModManagement.getAllowedStatuses(tree, tree:getNodeByKey("Pack/Brock")), ",")
-  local folder = table.concat(ModManagement.getAllowedStatuses(tree, tree:getNodeByKey("Pack")), ",")
+  local inside = table.concat(ModManagementScene.getAllowedStatuses(tree, tree:getNodeByKey("Pack/Brock")), ",")
+  local folder = table.concat(ModManagementScene.getAllowedStatuses(tree, tree:getNodeByKey("Pack")), ",")
 
   assert(inside == "off,hidden", "a mod in a hidden folder is offered " .. inside)
   assert(folder == "off,hidden,shown", "a folder at the top level is offered " .. folder)
@@ -42,12 +42,12 @@ end
 
 -- Every row's status group offers what its folder allows, with its status picked
 local function testEveryRowsGroupOffersTheStatusesItsFolderAllows()
-  local scene = ModManagement()
+  local scene = ModManagementScene()
   local tree = scene.tab.loader.tree
   for i, row in ipairs(scene.rows) do
     local group = scene.rowItems[i].statusGroup
     local offered = table.concat(group.values, ",")
-    local allowed = table.concat(ModManagement.getAllowedStatuses(tree, row.node), ",")
+    local allowed = table.concat(ModManagementScene.getAllowedStatuses(tree, row.node), ",")
     assert(offered == allowed, "row " .. i .. " offers " .. offered .. ", its folder allows " .. allowed)
     assert(group.value == tree:getEffectiveStatus(row.node), "row " .. i .. " has " .. tostring(group.value) .. " picked")
   end
@@ -83,7 +83,7 @@ local function withRecordedModChanges(test)
 end
 
 -- Returns the index of the first row of a mod that can move down within its folder
----@param scene ModManagement
+---@param scene ModManagementScene
 ---@return integer
 local function firstMovableModRow(scene)
   for i, row in ipairs(scene.rows) do
@@ -96,7 +96,7 @@ end
 
 local function testLeftOnARowAsksForTheStatusBeforeIts()
   withRecordedModChanges(function(calls)
-    local scene = ModManagement()
+    local scene = ModManagementScene()
     local row = scene.rows[1]
     local group = scene.rowItems[1].statusGroup
     local before = group.values[group.selectedIndex - 1]
@@ -110,7 +110,7 @@ local function testLeftOnARowAsksForTheStatusBeforeIts()
 end
 
 local function testSwap1OpensAndClosesAFolder()
-  local scene = ModManagement()
+  local scene = ModManagementScene()
   local folder = scene.rows[1]
   local rowCount = #scene.rows
   assert(scene.rowItems[1].chevron, "the first row is no folder")
@@ -128,7 +128,7 @@ end
 
 local function testTauntUpPicksARowUpToMoveWithinItsFolderAndDropsIt()
   withRecordedModChanges(function(calls)
-    local scene = ModManagement()
+    local scene = ModManagementScene()
     local index = firstMovableModRow(scene)
     local node = scene.rows[index].node
     scene.rowsMenu:setSelectedIndex(index)
@@ -162,7 +162,7 @@ end
 -- Dragging a row by its grip past the middles of two rows of its folder moves it two places
 local function testDraggingARowByItsGripMovesItPastTheRowsItPassed()
   withRecordedModChanges(function(calls)
-    local scene = ModManagement()
+    local scene = ModManagementScene()
     scene.uiRoot:layOut()
     local index = firstMovableModRow(scene)
     local row = scene.rows[index]
@@ -180,7 +180,7 @@ local function testDraggingARowByItsGripMovesItPastTheRowsItPassed()
 end
 
 local function testUpFromTheFirstRowReachesTheTabsWhereRightSwitchesTab()
-  local scene = ModManagement()
+  local scene = ModManagementScene()
 
   pressKey(scene, "Up")
 
@@ -189,7 +189,7 @@ local function testUpFromTheFirstRowReachesTheTabsWhereRightSwitchesTab()
 
   pressKey(scene, "Right")
 
-  assert(scene.tab == ModManagement.TABS[2], "right on the tabs didn't open the second tab")
+  assert(scene.tab == ModManagementScene.TABS[2], "right on the tabs didn't open the second tab")
   assert(scene.isTabsFocused, "switching tab left the tabs")
 
   pressKey(scene, "Down")
@@ -198,10 +198,10 @@ local function testUpFromTheFirstRowReachesTheTabsWhereRightSwitchesTab()
 end
 
 -- Returns a scene whose leaving is recorded instead of popping the navigation stack
----@return ModManagement scene
+---@return ModManagementScene scene
 ---@return {count: integer} leaves
 local function sceneRecordingLeaves()
-  local scene = ModManagement()
+  local scene = ModManagementScene()
   local leaves = {count = 0}
   scene.leave = function()
     leaves.count = leaves.count + 1
@@ -232,7 +232,7 @@ end
 ---@param mods table[]
 ---@param test fun()
 local function withCharacterTree(mods, test)
-  local loader = ModManagement.TABS[1].loader
+  local loader = ModManagementScene.TABS[1].loader
   local loadedTree = loader.tree
   loader.tree = ModFolderTree.fromMods(mods, "characters", ModSettings("modManagementTreeTests"))
   local ok, err = pcall(test)
@@ -254,7 +254,7 @@ local function aCharacter(id, path, subIds)
 end
 
 -- Returns the index of the mod's own row and of the row listing it under a bundle in another folder
----@param scene ModManagement
+---@param scene ModManagementScene
 ---@param key string
 ---@return integer? ownIndex
 ---@return integer? linkedIndex
@@ -275,7 +275,7 @@ end
 -- A sub mod picked up to move is moved in its own folder; its row under the bundle stays put and takes no presses
 local function testOnlyTheOwnRowOfAModListedUnderABundleIsPickedUp()
   withCharacterTree({aCharacter("duo", "characters/Bundles/Duo", {"solo"}), aCharacter("solo", "characters/Others/Solo")}, function()
-    local scene = ModManagement()
+    local scene = ModManagementScene()
     local ownIndex, linkedIndex = rowsOf(scene, "Others/Solo")
     assert(ownIndex and linkedIndex, "Solo isn't listed both in its folder and under Duo")
 
@@ -290,7 +290,7 @@ end
 -- A sub mod at the top of the save folder is listed under its bundle without a note naming no folder
 local function testATopLevelSubModUnderABundleNamesNoEmptyFolder()
   withCharacterTree({aCharacter("duo", "characters/Bundles/Duo", {"solo"}), aCharacter("solo", "characters/Solo")}, function()
-    local scene = ModManagement()
+    local scene = ModManagementScene()
     local _, linkedIndex = rowsOf(scene, "Solo")
     assert(linkedIndex, "Solo isn't listed under Duo")
     local note = scene.rowItems[linkedIndex].note
@@ -301,7 +301,7 @@ end
 
 local function testTheWheelMovesNoSelectionWhileARowIsPickedUp()
   withRecordedModChanges(function()
-    local scene = ModManagement()
+    local scene = ModManagementScene()
     local index = firstMovableModRow(scene)
     scene.rowsMenu:setSelectedIndex(index)
     pressKey(scene, "TauntUp")
@@ -314,7 +314,7 @@ local function testTheWheelMovesNoSelectionWhileARowIsPickedUp()
 end
 
 local function testTheWheelOverTheRowsGivesThemThePressesFromTheTabs()
-  local scene = ModManagement()
+  local scene = ModManagementScene()
   pressKey(scene, "Up")
 
   scene.rowsMenu:onScroll(0, -1)
@@ -324,12 +324,12 @@ local function testTheWheelOverTheRowsGivesThemThePressesFromTheTabs()
 end
 
 -- Runs the test with a new mod management scene on screen, on a fresh navigation stack
----@param test fun(scene: ModManagement)
+---@param test fun(scene: ModManagementScene)
 local function withSceneOnScreen(test)
   local originalNavigationStack = GAME.navigationStack
   GAME.navigationStack = NavigationStack({})
   local ok, err = pcall(function()
-    local scene = ModManagement()
+    local scene = ModManagementScene()
     GAME.navigationStack:push(scene)
     GAME.navigationStack:updateSelf(1 / 60)
     test(scene)
@@ -341,7 +341,7 @@ local function withSceneOnScreen(test)
 end
 
 -- Runs the test with a new mod management scene on screen and the menu sounds counted instead of played
----@param test fun(scene: ModManagement, soundCount: fun(): integer)
+---@param test fun(scene: ModManagementScene, soundCount: fun(): integer)
 local function whileCountingMenuSounds(test)
   local theme = GAME.theme
   local originals = {theme.playValidationSfx, theme.playMoveSfx, theme.playCancelSfx}
@@ -383,7 +383,7 @@ local function testADragAlongALongListScrollsItAndChangesNoRow()
   end
   withCharacterTree(mods, function()
     withRecordedModChanges(function(calls)
-      local scene = ModManagement()
+      local scene = ModManagementScene()
       GAME.uiRoot:addChild(scene.uiRoot)
       scene.uiRoot:setVisibility(true)
       local ok, err = pcall(function()
@@ -414,7 +414,7 @@ end
 
 -- The details beside the list show the selected mod, and nothing while Back or Open Save Directory is selected
 local function testTheDetailsShowNothingWhileARowAfterTheModsIsSelected()
-  local scene = ModManagement()
+  local scene = ModManagementScene()
   local items = scene.rowsMenu.menuItems
   local firstMod = firstMovableModRow(scene)
 

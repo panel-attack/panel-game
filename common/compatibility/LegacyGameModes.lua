@@ -38,7 +38,7 @@ local GameOverConditions = { NEGATIVE_HEALTH = 1, TIME_OUT = 2, NO_MOVES_LEFT = 
 
 local OnePlayerVsSelf = {
   style = Styles.MODERN,
-  gameScene = "VsSelfGame",
+  gameScene = "VsSelfGameScene",
   richPresenceLabel = "1p vs self", -- loc("mm_1_vs"),
 
   -- already known match properties
@@ -52,7 +52,7 @@ local OnePlayerVsSelf = {
 
 local OnePlayerTimeAttack = {
   style = Styles.CHOOSE,
-  gameScene = "TimeAttackGame",
+  gameScene = "TimeAttackGameScene",
   richPresenceLabel = "Time Attack", -- loc("mm_1_time"),
 
   -- already known match properties
@@ -67,7 +67,7 @@ local OnePlayerTimeAttack = {
 
 local OnePlayerEndless = {
   style = Styles.CHOOSE,
-  gameScene = "EndlessGame",
+  gameScene = "EndlessGameScene",
   richPresenceLabel = "Endless", -- loc("mm_1_endless"),
   name = "endless",
   -- already known match properties
@@ -81,7 +81,7 @@ local OnePlayerEndless = {
 
 local OnePlayerTraining = {
   style = Styles.MODERN,
-  gameScene = "GameBase",
+  gameScene = "GameBaseScene",
   richPresenceLabel = "Training", -- loc("mm_1_training"),
 
   -- already known match properties
@@ -97,7 +97,7 @@ local OnePlayerPuzzle = {
   -- flags for battleRoom to evaluate and in some cases offer UI for
   style = Styles.MODERN,
   richPresenceLabel = "Puzzle", -- loc("mm_1_puzzle"),
-  gameScene = "PuzzleGame",
+  gameScene = "PuzzleGameScene",
 
   -- already known match properties
   playerCount = 1,
@@ -112,7 +112,7 @@ local OnePlayerPuzzle = {
 
 local OnePlayerChallenge = {
   style = Styles.MODERN,
-  gameScene = "Game1pChallenge",
+  gameScene = "Game1pChallengeScene",
   richPresenceLabel = "Challenge Mode", -- loc("mm_1_challenge_mode"),
 
   -- already known match properties
@@ -126,7 +126,7 @@ local OnePlayerChallenge = {
 
 local TwoPlayerVersus = {
   style = Styles.MODERN,
-  gameScene = "GameBase",
+  gameScene = "GameBaseScene",
   richPresenceLabel = "2p versus", -- loc("mm_2_vs"),
 
   -- already known match properties

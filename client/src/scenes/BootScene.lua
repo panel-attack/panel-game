@@ -44,9 +44,9 @@ function BootScene:updateSelf(dt)
 
       -- we need the late require for all scenes here because localization is only initialized by the coroutine and all scenes depend on it being loaded
       if themes[config.theme]:hasTitleScreen() then
-        GAME.navigationStack:replace(require("client.src.scenes.TitleScreen")())
+        GAME.navigationStack:replace(require("client.src.scenes.TitleScreenScene")())
       else
-        GAME.navigationStack:replace(require("client.src.scenes.MainMenu")())
+        GAME.navigationStack:replace(require("client.src.scenes.MainMenuScene")())
       end
 
       if next(ModLoader.invalidMods) then
@@ -59,23 +59,23 @@ function BootScene:updateSelf(dt)
       local input = require("client.src.inputManager")
 
       if input.hasUnsavedChanges or input:hasUnconfiguredJoysticks() or not config.discordCommunityShown then
-        local InputConfigMenu = require("client.src.scenes.InputConfigMenu")
-        GAME.navigationStack:push(InputConfigMenu({}))
+        local InputConfigMenuScene = require("client.src.scenes.InputConfigMenuScene")
+        GAME.navigationStack:push(InputConfigMenuScene({}))
       end
 
       if not config.discordCommunityShown then
-        local DiscordCommunitySetup = require("client.src.scenes.DiscordCommunitySetup")
-        GAME.navigationStack:push(DiscordCommunitySetup({}))
+        local DiscordCommunitySetupScene = require("client.src.scenes.DiscordCommunitySetupScene")
+        GAME.navigationStack:push(DiscordCommunitySetupScene({}))
       end
 
       if not config.language_code then
-        local LanguageSelectSetup = require("client.src.scenes.LanguageSelectSetup")
-        GAME.navigationStack:push(LanguageSelectSetup({}))
+        local LanguageSelectSetupScene = require("client.src.scenes.LanguageSelectSetupScene")
+        GAME.navigationStack:push(LanguageSelectSetupScene({}))
       end
 
       if RendererSetting.isFallbackLaunch(love.restart) then
-        local RendererFallbackSetup = require("client.src.scenes.RendererFallbackSetup")
-        GAME.navigationStack:push(RendererFallbackSetup({rendererName = love.graphics.getRendererInfo()}))
+        local RendererFallbackSetupScene = require("client.src.scenes.RendererFallbackSetupScene")
+        GAME.navigationStack:push(RendererFallbackSetupScene({rendererName = love.graphics.getRendererInfo()}))
       end
     else
       local success, status = coroutine.resume(self.setupRoutine, GAME)

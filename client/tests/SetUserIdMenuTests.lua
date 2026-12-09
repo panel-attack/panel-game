@@ -1,5 +1,5 @@
-local SetUserIdMenu = require("client.src.scenes.SetUserIdMenu")
-local OptionsMenu = require("client.src.scenes.OptionsMenu")
+local SetUserIdMenuScene = require("client.src.scenes.SetUserIdMenuScene")
+local OptionsMenuScene = require("client.src.scenes.OptionsMenuScene")
 local NavigationStack = require("client.src.NavigationStack")
 local inputFieldManager = require("client.src.ui.inputFieldManager")
 local save = require("client.src.save")
@@ -8,17 +8,17 @@ local logger = require("common.lib.logger")
 local serverIp = "setUserIdMenuTests"
 
 -- Runs the test with the user id menu opened from the options menu's user id screen, on a navigation stack of its own
----@param test fun(menu: SetUserIdMenu, options: OptionsMenu)
+---@param test fun(menu: SetUserIdMenuScene, options: OptionsMenuScene)
 local function withUserIdMenu(test)
   local navigationStack = GAME.navigationStack
   local selectedInputField = inputFieldManager.selectedInputField
   GAME.navigationStack = NavigationStack({})
   local ok, err = pcall(function()
-    local options = OptionsMenu({})
+    local options = OptionsMenuScene({})
     GAME.navigationStack:push(options)
     GAME.navigationStack:updateSelf(1 / 60)
     options:switchToScreen("modifyUserIdMenu")
-    local menu = SetUserIdMenu({serverIp = serverIp})
+    local menu = SetUserIdMenuScene({serverIp = serverIp})
     GAME.navigationStack:push(menu)
     GAME.navigationStack:updateSelf(1 / 60)
     test(menu, options)

@@ -1,4 +1,4 @@
-local SoundTest = require("client.src.scenes.SoundTest")
+local SoundTestScene = require("client.src.scenes.SoundTestScene")
 local NavigationStack = require("client.src.NavigationStack")
 local logger = require("common.lib.logger")
 
@@ -12,7 +12,7 @@ local function withSoundTest(test)
   theme.playValidationSfx = function() validationSoundCount = validationSoundCount + 1 end
   GAME.navigationStack = NavigationStack({})
   local ok, err = pcall(function()
-    local soundTest = SoundTest()
+    local soundTest = SoundTestScene()
     GAME.navigationStack:push(soundTest)
     GAME.navigationStack:updateSelf(1 / 60)
     test(soundTest, function() return validationSoundCount end)
