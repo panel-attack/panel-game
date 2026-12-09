@@ -94,13 +94,38 @@ local function firstMovableModRow(scene)
   error("the Characters tab has no mod that can move down")
 end
 
+-- Returns the index of the first folder's row, wherever the save folder's own mods put it
+---@param scene ModManagementScene
+---@return integer
+local function firstFolderRow(scene)
+  for i, rowItem in ipairs(scene.rowItems) do
+    if rowItem.chevron then
+      return i
+    end
+  end
+  error("the Characters tab has no folder")
+end
+
+-- Returns the index of the first row that has a status before the one picked
+---@param scene ModManagementScene
+---@return integer
+local function firstRowWithALowerStatus(scene)
+  for i, rowItem in ipairs(scene.rowItems) do
+    if rowItem.statusGroup and rowItem.statusGroup.selectedIndex > 1 then
+      return i
+    end
+  end
+  error("every row of the Characters tab has its lowest status picked")
+end
+
 local function testLeftOnARowAsksForTheStatusBeforeIts()
   withRecordedModChanges(function(calls)
     local scene = ModManagementScene()
-    local row = scene.rows[1]
-    local group = scene.rowItems[1].statusGroup
+    local index = firstRowWithALowerStatus(scene)
+    scene.rowsMenu:setSelectedIndex(index)
+    local row = scene.rows[index]
+    local group = scene.rowItems[index].statusGroup
     local before = group.values[group.selectedIndex - 1]
-    assert(before, "the first row has its lowest status picked, so left has nothing to ask for")
 
     pressKey(scene, "Left")
 
@@ -111,15 +136,16 @@ end
 
 local function testSwap1OpensAndClosesAFolder()
   local scene = ModManagementScene()
-  local folder = scene.rows[1]
+  local index = firstFolderRow(scene)
+  scene.rowsMenu:setSelectedIndex(index)
+  local folder = scene.rows[index]
   local rowCount = #scene.rows
-  assert(scene.rowItems[1].chevron, "the first row is no folder")
 
   pressKey(scene, "Swap1")
 
   assert(scene.collapsedKeys[scene.tab][folder.node.key], "Swap 1 didn't close the folder")
   assert(#scene.rows < rowCount, "the closed folder still shows its rows")
-  assert(scene.rowsMenu.selectedIndex == 1, "the selection left the folder's row")
+  assert(scene.rowsMenu.selectedIndex == index, "the selection left the folder's row")
 
   pressKey(scene, "Swap1")
 
