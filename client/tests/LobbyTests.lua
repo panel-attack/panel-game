@@ -85,3 +85,21 @@ local function testTheChallengeWarningsCardStartsAPaddingRightOfTheMenuAtItsTop(
 end
 
 testTheChallengeWarningsCardStartsAPaddingRightOfTheMenuAtItsTop()
+
+-- The client clears its lobby data when the connection drops, and the lobby stays up to log in again; until the
+-- server's next lobby state arrives, a click on a player the lobby still showed went to a player the data no longer had
+local function testTheLobbyDropsItsPlayersWhenTheClientClearsItsLobbyData()
+  local savedLobbyData = GAME.netClient.lobbyDataV2
+  local lobby = Lobby({})
+  updateLobby(lobby, lobbyDataWith({9001, 9002}))
+  assert(playerButton(lobby, 9002), "the lobby should list player 9002")
+
+  GAME.netClient:disconnect(true)
+
+  local remainingButton = playerButton(lobby, 9002)
+  GAME.netClient:disconnectSubscriber(lobby)
+  GAME.netClient.lobbyDataV2 = savedLobbyData
+  assert(remainingButton == nil, "the lobby should stop listing players the client no longer has data for")
+end
+
+testTheLobbyDropsItsPlayersWhenTheClientClearsItsLobbyData()

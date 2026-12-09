@@ -22,6 +22,7 @@ local states = { OFFLINE = 1, LOGIN = 2, ONLINE = 3, ROOM = 4, INGAME = 5, LEAVI
 -- Most functions of NetClient are private as they only should get triggered via incoming server messages
 --  that get automatically processed via NetClient:update
 
+-- Empties the lobby data and tells the lobby, so it stops showing players and rooms until the server sends them again
 local function resetLobbyData(self)
   ---@class PersonalizedLobbyDataV2
   ---@field players table<PublicPlayerID, LobbyPlayerV2>
@@ -34,6 +35,7 @@ local function resetLobbyData(self)
     incomingChallenges = {},
     rooms = {}
   }
+  self:emitSignal("lobbyStateV2Update", self.lobbyDataV2)
 end
 
 ---@param self NetClient
@@ -480,8 +482,6 @@ local NetClient = class(function(self)
   self.serverTimeDelta = 0
   self.hasSentErrorReport = false
 
-  resetLobbyData(self)
-
   local messageListeners = createListeners(self)
 
   -- all listeners running while online but not in a room/match
@@ -539,6 +539,8 @@ local NetClient = class(function(self)
   -- only fires for unintended disconnects
   self:createSignal("clientDisconnected")
   self:createSignal("loginFinished")
+
+  resetLobbyData(self)
 end)
 
 NetClient.STATES = states
