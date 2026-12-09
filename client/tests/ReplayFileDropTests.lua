@@ -15,6 +15,7 @@ local input = require("client.src.inputManager")
 local ClientMatch = require("client.src.ClientMatch")
 local ReplayV3 = require("common.data.ReplayV3")
 local FileUtils = require("client.src.FileUtils")
+local ReleaseBuild = require("client.tests.ReleaseBuild")
 
 local originalNavigation = GAME.navigationStack
 local originalRoom = GAME.battleRoom
@@ -351,16 +352,6 @@ local function testUnavailableStatesDoNotReadTheFile()
   end
 end
 
--- Runs the test as a player's build, which refuses the replays of other versions a debug build plays
----@param test fun()
-local function runAsReleaseBuild(test)
-  local isDebugEnabled = DEBUG_ENABLED
-  DEBUG_ENABLED = false
-  local success, err = pcall(test)
-  DEBUG_ENABLED = isDebugEnabled
-  assert(success, err)
-end
-
 local function testIncompatibleVersionUsesExistingWarning()
   resetNavigation()
   local data = makeReplayData()
@@ -490,7 +481,7 @@ local function runTests()
   testAcceptsDataPlaybackRunsWith()
   testValidControllerAndTouchInputStreams()
   testUnavailableStatesDoNotReadTheFile()
-  runAsReleaseBuild(testIncompatibleVersionUsesExistingWarning)
+  ReleaseBuild.run(testIncompatibleVersionUsesExistingWarning)
   testLegacyReplayFiles()
   testBrowserUsesSharedLoading()
   testLoadingDoesNotCreateMatch()

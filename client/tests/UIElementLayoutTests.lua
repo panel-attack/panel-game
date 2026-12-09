@@ -2,9 +2,12 @@ local UIElement = require("client.src.ui.UIElement")
 local LayoutSolver = require("client.src.ui.LayoutSolver")
 local Layout = require("client.src.ui.Layout")
 local logger = require("common.lib.logger")
+local TestUtils = require("common.tests.TestUtils")
+local ReleaseBuild = require("client.tests.ReleaseBuild")
 
 local fixedSize = Layout.fixedSize
 local GROW = Layout.GROW
+local assertEqual = TestUtils.assertEqual
 
 -- Counts the solves while fn runs
 local function countSolves(fn)
@@ -12,7 +15,7 @@ local function countSolves(fn)
   local count = 0
   LayoutSolver.solve = function(root)
     count = count + 1
-    solve(root)
+    return solve(root)
   end
   fn()
   LayoutSolver.solve = solve
@@ -166,6 +169,21 @@ local function testADetachedElementIsLaidOutOnlyWhenAskedTo()
   logger.trace("passed test testADetachedElementIsLaidOutOnlyWhenAskedTo")
 end
 
+-- An element is in one tree at a time, so adding one that has a parent, the same one or another, is an error that says to
+-- detach it first
+local function testAddingAChildThatHasAParentErrors()
+  local oldParent = element({})
+  local newParent = element({})
+  local child = element({})
+  oldParent:addChild(child)
+  for _, parent in ipairs({oldParent, newParent}) do
+    local ok, err = pcall(parent.addChild, parent, child)
+    assert(not ok and tostring(err):find("detach it", 1, true), "adding a child that has a parent errors, got " .. tostring(err))
+  end
+  assert(child.parent == oldParent and #oldParent.children == 1 and #newParent.children == 0, "the child stays where it was")
+  logger.trace("passed test testAddingAChildThatHasAParentErrors")
+end
+
 -- Returns a 100 by 20 column that clips vertically, holding three 30 by 10 children, laid out
 ---@return UiElement column
 ---@return UiElement[] children
@@ -232,11 +250,32 @@ local function testAChildIsScrolledIntoViewByAsLittleAsItTakes()
   local column, children = scrollingColumn()
   column:scrollChildIntoView(children[3])
   assert(column.scrollY == -10, "scrolled to " .. column.scrollY .. " for the last child")
-  column:scrollChildIntoView(children[2])
-  assert(column.scrollY == -10, "scrolled to " .. column.scrollY .. " for a child already in view")
   column:scrollChildIntoView(children[1])
   assert(column.scrollY == 0, "scrolled to " .. column.scrollY .. " for the first child")
   logger.trace("passed test testAChildIsScrolledIntoViewByAsLittleAsItTakes")
+end
+
+-- A child scrolled into view stays clear of the scroll cue on a side with more content past it, and goes right to the edge at
+-- either end of the content, where no cue is drawn
+local function testAChildIsScrolledIntoViewClearOfTheScrollCues()
+  local column = element({layoutDirection = "topToBottom", sizing = fixedSize(100, 200), clip = {vertical = true}})
+  local children = {}
+  for i = 1, 10 do
+    children[i] = element({sizing = fixedSize(100, 44)})
+    column:addChild(children[i])
+  end
+  column:layOut()
+  column:scrollChildIntoView(children[6])
+  assertEqual(column.scrollY, 200 - 36 - 6 * 44, "The scroll showing the sixth child above the bottom cue")
+  column:scrollChildIntoView(children[5])
+  assertEqual(column.scrollY, 200 - 36 - 6 * 44, "The scroll for a child already in view clear of the cues")
+  column:scrollChildIntoView(children[2])
+  assertEqual(column.scrollY, 36 - 44, "The scroll showing the second child below the top cue")
+  column:scrollChildIntoView(children[10])
+  assertEqual(column.scrollY, 200 - 10 * 44, "The scroll showing the last child at the bottom")
+  column:scrollChildIntoView(children[1])
+  assertEqual(column.scrollY, 0, "The scroll showing the first child at the top")
+  logger.trace("passed test testAChildIsScrolledIntoViewClearOfTheScrollCues")
 end
 
 local function testAChildAddedSinceTheLayoutIsScrolledIntoViewByTheNextOne()
@@ -327,11 +366,13 @@ testAnUnchangedTreeIsNotSolvedAgain()
 testManyChangesAreSolvedOnce()
 testInBoundsUsesTheLayoutRect()
 testADetachedElementIsLaidOutOnlyWhenAskedTo()
+testAddingAChildThatHasAParentErrors()
 testScrollingMovesTheFlowWithoutALayout()
 testScrollStopsAtTheEndsOfTheContent()
 testScrollStaysOnThePixelGrid()
-testAnElementThatDoesNotClipDoesNotScroll()
+ReleaseBuild.run(testAnElementThatDoesNotClipDoesNotScroll)
 testAChildIsScrolledIntoViewByAsLittleAsItTakes()
+testAChildIsScrolledIntoViewClearOfTheScrollCues()
 testAChildAddedSinceTheLayoutIsScrolledIntoViewByTheNextOne()
 testTheLayoutKeepsTheScrollWithinContentThatShrank()
 testOnlyClaysRulesCanBeSet()

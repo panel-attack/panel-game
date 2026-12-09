@@ -6,6 +6,7 @@ local Scene = require("client.src.scenes.Scene")
 local UIElement = require("client.src.ui.UIElement")
 local InputSource = require("client.src.input.InputSource")
 local touchHandler = require("client.src.ui.touchHandler")
+local TestScreen = require("client.tests.TestScreen")
 
 local FRAME = 1 / 60
 
@@ -48,6 +49,7 @@ end
 
 local function testANotificationSlidesInFromTheRight()
   local center = NotificationCenter({})
+  TestScreen.put(center)
   center:show("Screenshot saved", false)
   local notification = center.notifications[1]
 
@@ -65,6 +67,7 @@ testANotificationSlidesInFromTheRight()
 
 local function testANotificationStaysForItsHold()
   local center = NotificationCenter({})
+  TestScreen.put(center)
   center:show("Screenshot saved", false)
   local notification = center.notifications[1]
 
@@ -79,6 +82,7 @@ testANotificationStaysForItsHold()
 
 local function testANotificationLeavesOnItsOwn()
   local center = NotificationCenter({})
+  TestScreen.put(center)
   center:show("Screenshot saved", false)
   local notification = center.notifications[1]
 
@@ -93,6 +97,7 @@ testANotificationLeavesOnItsOwn()
 
 local function testALeavingNotificationSlidesOutTheRightSide()
   local center = NotificationCenter({})
+  TestScreen.put(center)
   center:show("Screenshot saved", false)
   local notification = center.notifications[1]
 
@@ -112,6 +117,7 @@ testALeavingNotificationSlidesOutTheRightSide()
 
 local function testANotificationSitsAtTheTopRight()
   local center = NotificationCenter({})
+  TestScreen.put(center)
   center:show("Screenshot saved", false)
   local notification = center.notifications[1]
 
@@ -127,6 +133,7 @@ testANotificationSitsAtTheTopRight()
 
 local function testNotificationsStackDownward()
   local center = NotificationCenter({})
+  TestScreen.put(center)
   center:show("first", false)
   center:show("second", false)
   local first, second = center.notifications[1], center.notifications[2]
@@ -151,6 +158,7 @@ testShortNotificationsAreTheStandardWidth()
 
 local function testNotificationsShownTogetherSlideInOneAfterAnother()
   local center = NotificationCenter({})
+  TestScreen.put(center)
   center:show("first", false)
   center:show("second", false)
   local first, second = center.notifications[1], center.notifications[2]
@@ -171,6 +179,7 @@ testNotificationsShownTogetherSlideInOneAfterAnother()
 
 local function testNotificationsKeepTheirPlaceWhenOneAboveLeaves()
   local center = NotificationCenter({})
+  TestScreen.put(center)
   center:show("first", false)
   runFor(center, 1)
   center:show("second", false)
@@ -190,6 +199,7 @@ testNotificationsKeepTheirPlaceWhenOneAboveLeaves()
 
 local function testANewNotificationTakesTheTopmostFreePlace()
   local center = NotificationCenter({})
+  TestScreen.put(center)
   center:show("first", false)
   local topY = topOf(center.notifications[1])
   runFor(center, 1)
@@ -206,6 +216,7 @@ testANewNotificationTakesTheTopmostFreePlace()
 
 local function testNotificationsPastTheLimitWait()
   local center = NotificationCenter({})
+  TestScreen.put(center)
   for i = 1, NotificationCenter.MAX_SHOWN + 2 do
     center:show("notification " .. i, false)
   end
@@ -220,6 +231,7 @@ testNotificationsPastTheLimitWait()
 
 local function testAWaitingNotificationComesInWhenOneLeaves()
   local center = NotificationCenter({})
+  TestScreen.put(center)
   for i = 1, NotificationCenter.MAX_SHOWN + 1 do
     center:show("notification " .. i, false)
   end
@@ -245,6 +257,7 @@ testAWaitingNotificationComesInWhenOneLeaves()
 
 local function testAWaitingNotificationGetsItsWholeHold()
   local center = NotificationCenter({})
+  TestScreen.put(center)
   for i = 1, NotificationCenter.MAX_SHOWN + 1 do
     center:show("notification " .. i, false)
   end
@@ -260,6 +273,7 @@ testAWaitingNotificationGetsItsWholeHold()
 
 local function testACustomNotificationIsShownLikeAnyOther()
   local center = NotificationCenter({})
+  TestScreen.put(center)
   local notification = Notification({text = "custom", translate = false, holdSeconds = 1})
   center:add(notification)
 
@@ -274,6 +288,7 @@ testACustomNotificationIsShownLikeAnyOther()
 
 local function testTheCenterCanSkipOneDraw()
   local center = NotificationCenter({})
+  TestScreen.put(center)
   center:show("Screenshot saved", false)
   local notification = center.notifications[1]
   local draws = 0

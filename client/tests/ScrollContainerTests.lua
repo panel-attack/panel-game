@@ -135,7 +135,7 @@ end
 
 local function testADragOnASliderInAContainerMovesTheSliderAndScrollsNothing()
   local container, holder = createContainerOnScreen()
-  local slider = Slider({min = 1, max = 99, value = 1})
+  local slider = Slider({min = 1, max = 85, value = 1})
   container.children[1]:addChild(slider)
   GAME.uiRoot:layOut()
   touchHandler:touch(520, 520)

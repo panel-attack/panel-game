@@ -2,7 +2,6 @@ local PATH = (...):gsub('%.[^%.]+$', '')
 local UIElement = require(PATH .. ".UIElement")
 local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
-local consts = require("common.engine.consts")
 
 ---@class MultibarElementOptions : UiElementOptions
 ---@field stack ClientStack The client stack to get multibar data from
@@ -114,9 +113,8 @@ function MultibarElement:drawString(text, relativePos, fontSize)
     fontSize = GraphicsUtil.fontSize
   end
   local fontDelta = fontSize - GraphicsUtil.fontSize
-  -- wraps at the canvas's right edge
   local screenX = self:getScreenPos()
-  local limit = consts.CANVAS_WIDTH - (screenX + x)
+  local limit = self:getRoot().layoutRect.width - (screenX + x)
   local alignment = "left"
   
   GraphicsUtil.printf(text, x, y, limit, alignment, nil, nil, fontDelta)

@@ -7,6 +7,8 @@ local TimeAttackGameScene = require("client.src.scenes.TimeAttackGameScene")
 local CharacterSelect2pScene = require("client.src.scenes.CharacterSelect2pScene")
 local GameBaseScene = require("client.src.scenes.GameBaseScene")
 local logger = require("common.lib.logger")
+local TestScreen = require("client.tests.TestScreen")
+local Localization = require("client.src.localization")
 
 -- Runs the test with the character select scene set up on a local battle room of the game mode, laid out
 ---@param gameModeId string
@@ -113,9 +115,43 @@ local function testAPlayersInfoWritesTheirRating()
   logger.trace("passed test testAPlayersInfoWritesTheirRating")
 end
 
+-- A player's info and the room's ranked status shrink texts too long for their room, such as a long league name or a
+-- translation longer than the English, rather than sticking out of the grid's cell
+local function testLongInfoTextsShrinkToTheirRoom()
+  withScene(GameModes.IDs.TWO_PLAYER_VS, GameBaseScene, CharacterSelect2pScene, function(scene)
+    local player = scene.players[1]
+    player.league = "Grandmaster of the Endless Garbage Rain"
+    local screen = TestScreen.put(scene:createPlayerInfo(player), 120, 200)
+    scene.battleRoom.rankedComments = "The other player's rating is too far from yours for a ranked match today"
+    screen:layOut()
+    TestScreen.put(scene:createRankedStatusPanel(), 300, 200):layOut()
+  end)
+  logger.trace("passed test testLongInfoTextsShrinkToTheirRoom")
+end
+
+-- Two players' rows fit under the change input button's title in each language the game is translated to
+local function testTheChangeInputButtonFitsTwoPlayersInEveryLanguage()
+  local languageCode = Localization:getCurrentLanguageCode()
+  local failures = {}
+  for _, code in ipairs(Localization:get_list_codes()) do
+    GAME:setLanguage(code)
+    local ok, err = pcall(withScene, GameModes.IDs.TWO_PLAYER_VS, GameBaseScene, CharacterSelect2pScene, function(scene)
+      assert(#scene.ui.changeInputButton.localHumanPlayers == 2, "both players are on this device")
+    end)
+    if not ok then
+      failures[#failures + 1] = code .. ": " .. tostring(err)
+    end
+  end
+  GAME:setLanguage(languageCode)
+  assert(#failures == 0, table.concat(failures, "\n"))
+  logger.trace("passed test testTheChangeInputButtonFitsTwoPlayersInEveryLanguage")
+end
+
 logger.info("running CharacterSelectLayoutTests")
 testEndlessCentersTheStyleToggleInItsBox()
 testTimeAttackCentersTheStyleToggleInItsBox()
 testTwoPlayersShareTheRoomUnderThePanelsAndLevelTitles()
 testEndlessGivesThePanelsTheRoomUnderTheirTitle()
 testAPlayersInfoWritesTheirRating()
+testLongInfoTextsShrinkToTheirRoom()
+testTheChangeInputButtonFitsTwoPlayersInEveryLanguage()

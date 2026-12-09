@@ -27,12 +27,12 @@ function LanguageSelectSetupScene:load(sceneParams)
     text = "Select your language",
     translate = false
   })
-  contentStack:addElement(titleLabel)
+  contentStack:addChild(titleLabel)
 
   local spacer = ui.UiElement({
     layoutRules = {sizing = Layout.fixedSize(1, 30)}
   })
-  contentStack:addElement(spacer)
+  contentStack:addChild(spacer)
 
   -- made before the menu, whose first row is selected as the menu is built and shows its disclaimer here
   self.disclaimerLabel = ui.Label.createBody({
@@ -41,14 +41,14 @@ function LanguageSelectSetupScene:load(sceneParams)
   })
 
   self.menu = self:createLanguageMenu()
-  contentStack:addElement(self.menu)
+  contentStack:addChild(self.menu)
   self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
 
-  contentStack:addElement(ui.UiElement({
+  contentStack:addChild(ui.UiElement({
     layoutRules = {sizing = Layout.fixedSize(1, 60)}
   }))
 
-  contentStack:addElement(self.disclaimerLabel)
+  contentStack:addChild(self.disclaimerLabel)
 end
 
 -- Switches the game to the language and shows its translation disclaimer, which English doesn't have

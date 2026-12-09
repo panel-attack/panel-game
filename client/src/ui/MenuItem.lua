@@ -97,18 +97,18 @@ function MenuItem:addIconAndTexts(options)
     self:addChild(self.icon)
   end
   local texts = UiElement({layoutRules = {
-    sizing = {horizontal = Layout.grow(0)},
+    sizing = {horizontal = Layout.GROW},
     padding = {left = 0, right = 0, top = TEXTS_PADDING_VERTICAL, bottom = TEXTS_PADDING_VERTICAL},
     layoutDirection = "topToBottom",
     childGap = TITLE_GAP,
     childAlignment = {x = options.centersTexts and "center" or "left"}
   }})
   self.title = Label({text = options.title, replacements = options.replacements, translate = translate, fontName = Theme.FONT_NAMES.STRONG,
-                      fontSize = textSizes.title, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
+                      fontSize = textSizes.title, shrinksToFit = true, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
   texts:addChild(self.title)
   if options.subtitle then
     self.subtitle = Label({text = options.subtitle, translate = translateSubtitle, fontName = Theme.FONT_NAMES.STRONG,
-                           fontSize = textSizes.subtitle, textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE})
+                           fontSize = textSizes.subtitle, shrinksToFit = true, textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE})
     texts:addChild(self.subtitle)
   end
   self:addChild(texts)

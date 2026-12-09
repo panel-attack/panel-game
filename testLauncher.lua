@@ -39,6 +39,26 @@ require("client.src.globals")
 local system = require("client.src.system")
 local Game = require("client.src.Game")
 local fileUtils = require("client.src.FileUtils")
+local DebugSettings = require("client.src.debug.DebugSettings")
+
+local profileDebugConfig = config.debug
+local writeConfFile = write_conf_file
+
+-- Sets the debug settings to the config's and lays the canvas out by them, in a game already running, as when
+-- panelAttackControl runs the tests, or the one love.load makes
+---@param debugConfig DebugConfig
+local function applyDebugConfig(debugConfig)
+  config.debug = debugConfig
+  DebugSettings.init()
+  if GAME then
+    GAME:resizeCanvasForDebugSetting()
+  end
+end
+
+-- the tests run on the default debug settings whatever the profile saved, as one like canvasMatchesWindow changes every
+-- layout, and never write the profile's conf.json; _G, as panelAttackControl runs this file with globals of its own
+_G.write_conf_file = function() end
+applyDebugConfig(DebugSettings.getDefaultConfigValues())
 
 function love.load()
   -- this is necessary setup of globals while non-client tests still depend on client components
@@ -268,6 +288,8 @@ function love.draw()
 end
 
 function love.quit()
+  applyDebugConfig(profileDebugConfig)
+  _G.write_conf_file = writeConfFile
   logger.info("Tests completed in " .. love.timer.getTime() - t .. "s seconds")
   love.filesystem.write("test.log", tostring(logger.messageBuffer))
   

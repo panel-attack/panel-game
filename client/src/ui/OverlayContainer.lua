@@ -2,9 +2,8 @@ local class = require("common.lib.class")
 local UiElement = require("client.src.ui.UIElement")
 local Layout = require("client.src.ui.Layout")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
-local consts = require("common.engine.consts")
 
--- Full-screen semi-transparent overlay that holds a centered UI element
+-- Semi-transparent overlay covering its parent, the screen it is put on, that holds a centered UI element
 -- Closes on click outside content area
 ---@class OverlayContainer : UiElement
 ---@field content UiElement? The centered content element
@@ -17,7 +16,7 @@ local OverlayContainer = class(
     self.onClose = options.onClose
     self.active = false
 
-    self:setLayoutRule("sizing", Layout.fixedSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT))
+    self:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = Layout.GROW})
     self:setLayoutRule("childAlignment", Layout.CENTER)
     self:setVisibility(false)
 

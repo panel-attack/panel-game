@@ -10,6 +10,7 @@ local LevelPresets = require("common.data.LevelPresets")
 local NavigationStack = require("client.src.NavigationStack")
 local input = require("client.src.inputManager")
 local logger = require("common.lib.logger")
+local TestScreen = require("client.tests.TestScreen")
 
 -- a clear puzzle that has a recorded solution, so it plays the solution back at the solution level
 local function clearPuzzleWithSolution()
@@ -60,6 +61,7 @@ local function withPuzzleGame(puzzle, level, test)
   local previousInputMethod = GAME.localPlayer.settings.inputMethod
   local previousLastUsedInputConfiguration = GAME.localPlayer.lastUsedInputConfiguration
   GAME.navigationStack = NavigationStack({})
+  TestScreen.put(GAME.navigationStack)
   local battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_PUZZLE), PuzzleGameScene)
   assert(battleRoom)
   GAME.battleRoom = battleRoom
@@ -169,7 +171,9 @@ end
 
 -- The pause screen covers the match, so the puzzle's goal and help boxes hide while it is paused, as its multibar does
 local function testPausingHidesTheGoalAndHelpBoxes()
-  withPuzzleGame(clearPuzzleWithSolution(), 3, function(game)
+  local puzzle = clearPuzzleWithSolution()
+  puzzle.helpDescription = "Clear every panel"
+  withPuzzleGame(puzzle, 3, function(game)
     game.match:togglePause()
     assert(not isShownInScene(game.puzzleGoalDisplay, game.uiRoot), "the goal box hides while paused")
     assert(not isShownInScene(game.puzzleHelpDisplay, game.uiRoot), "the help box hides while paused")
@@ -179,6 +183,16 @@ local function testPausingHidesTheGoalAndHelpBoxes()
     assert(isShownInScene(game.puzzleHelpDisplay, game.uiRoot), "the help box shows again on resuming")
   end)
   logger.trace("passed test testPausingHidesTheGoalAndHelpBoxes")
+end
+
+-- A puzzle without help hides its help box, which takes no room beside the stack
+local function testAPuzzleWithoutHelpHidesItsHelpBox()
+  withPuzzleGame(clearPuzzleWithSolution(), 3, function(game)
+    game:update(1 / 60)
+    GAME.navigationStack:getRoot():layOut()
+    assert(not game.puzzleHelpDisplay.isVisible, "the help box is hidden")
+  end)
+  logger.trace("passed test testAPuzzleWithoutHelpHidesItsHelpBox")
 end
 
 -- Each retry replaces the game it retries, so backing out of the puzzle after retries takes one press
@@ -216,5 +230,6 @@ testPlayingTheSolutionLeavesThePlayersSettingsAlone()
 testResettingAfterThePlaybackPlaysThePuzzleAtThePlayersLevel()
 testThePauseMenuDrawsOverThePuzzleGoals()
 testPausingHidesTheGoalAndHelpBoxes()
+testAPuzzleWithoutHelpHidesItsHelpBox()
 testRetryingLeavesOneGameAboveThePuzzleMenu()
 testTheFirstGameFadesInAndARetryReplacesItAtOnce()

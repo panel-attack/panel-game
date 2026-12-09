@@ -24,16 +24,7 @@ StackPanel)
 ---@param selector UiElement? the part of uiElement the wrapper focuses for the player, uiElement itself by default
 function MultiPlayerSelectionWrapper:addElement(uiElement, player, selector)
   self.selectors[player] = selector or uiElement
-  StackPanel.addElement(self, uiElement)
-end
-
----@param uiElement UiElement
----@param index integer
----@param player Player
----@param selector UiElement?
-function MultiPlayerSelectionWrapper:insertElementAtIndex(uiElement, index, player, selector)
-  self:addElement(uiElement, player, selector)
-  self:moveChild(uiElement, index)
+  self:addChild(uiElement)
 end
 
 ---@param inputSource InputSource
@@ -86,11 +77,12 @@ function MultiPlayerSelectionWrapper:drawSelf()
 end
 
 function MultiPlayerSelectionWrapper:setTitle(string)
-  if self.alignment == "top" then
+  if self.layoutRules.layoutDirection == "topToBottom" then
     self.title = Label.createBody({text = string})
     local titleRow = UiElement({layoutRules = TITLE_ROW_RULES})
     titleRow:addChild(self.title)
-    StackPanel.insertElementAtIndex(self, titleRow, 1)
+    self:addChild(titleRow)
+    self:moveChild(titleRow, 1)
   else
     self.title = Label.createBody({text = string, layoutRules = {floating = Layout.floatAt("centerTop")}})
     self:addChild(self.title)

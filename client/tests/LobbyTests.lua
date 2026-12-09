@@ -1,4 +1,5 @@
 local LobbyScene = require("client.src.scenes.LobbyScene")
+local ReleaseBuild = require("client.tests.ReleaseBuild")
 local ConnectionWarning = require("client.src.ui.ConnectionWarning")
 
 ---@param publicIds PublicPlayerID[]
@@ -193,4 +194,4 @@ end
 testTheSubMenuClosesWhenItsPlayerJoinsARoomWhileAnotherEntryIsSelected()
 testTheLineStaysOnTheSubMenusPlayerWhileAnotherEntryIsSelected()
 testTheSelectedPlayerStaysSelectedWhenOneAboveLeaves()
-testTheSubMenuIsBesideItsPlayerInAScrolledList()
+ReleaseBuild.run(testTheSubMenuIsBesideItsPlayerInAScrolledList)

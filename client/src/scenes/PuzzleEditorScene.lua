@@ -121,11 +121,11 @@ function PuzzleEditorScene:createUI()
 
   local controls = self:createEditorControls()
   for _, control in ipairs(controls) do
-    self.editorPanel:addElement(control)
+    self.editorPanel:addChild(control)
   end
 
-  self.rootPanel:addElement(self.gameViewPanel)
-  self.rootPanel:addElement(self.editorPanel)
+  self.rootPanel:addChild(self.gameViewPanel)
+  self.rootPanel:addChild(self.editorPanel)
 
   self.uiRoot:addChild(self.puzzleGrid)
   self.uiRoot:addChild(self.rootPanel)

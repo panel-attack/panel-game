@@ -25,9 +25,9 @@ function StageCarousel:createPassenger(id, image, text)
   passenger.id = id
   passenger.uiElement = StackPanel({alignment = "top", layoutRules = PASSENGER_RULES})
   passenger.image = ImageContainer({image = image, drawBorders = true, layoutRules = {sizing = Layout.fixedSize(80, 45)}})
-  passenger.uiElement:addElement(passenger.image)
-  passenger.label = Label.createBody({text = text, translate = id == consts.RANDOM_STAGE_SPECIAL_VALUE})
-  passenger.uiElement:addElement(passenger.label)
+  passenger.uiElement:addChild(passenger.image)
+  passenger.label = Label.createBody({text = text, translate = id == consts.RANDOM_STAGE_SPECIAL_VALUE, shrinksToFit = true})
+  passenger.uiElement:addChild(passenger.label)
   return passenger
 end
 

@@ -2,7 +2,6 @@ local class = require("common.lib.class")
 local UiElement = require("client.src.ui.UIElement")
 local Notification = require("client.src.ui.Notification")
 local Animator = require("client.src.graphics.Animator")
-local consts = require("common.engine.consts")
 local Layout = require("client.src.ui.Layout")
 
 -- Shows notifications in MAX_SHOWN places stacked downward from the top right of the canvas, above every scene.
@@ -25,7 +24,7 @@ local NotificationCenter = class(
   function(self, options)
     local rules = options.layoutRules or {}
     if not rules.sizing then
-      self:setLayoutRule("sizing", Layout.fixedSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT))
+      self:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = Layout.GROW})
     end
     -- it lies over the scenes, never beside them
     if not rules.floating then

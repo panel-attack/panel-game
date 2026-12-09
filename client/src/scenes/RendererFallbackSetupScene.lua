@@ -21,17 +21,17 @@ local RendererFallbackSetupScene = class(function(self, sceneParams)
     }
   })
 
-  contentStack:addElement(ui.Label.createBody({
+  contentStack:addChild(ui.Label.createBody({
     fontSize = 28,
     text = "renderer_fallback_title"
   }))
-  contentStack:addElement(ui.UiElement({layoutRules = {sizing = Layout.fixedSize(1, 10)}}))
-  contentStack:addElement(ui.Label.createBody({
+  contentStack:addChild(ui.UiElement({layoutRules = {sizing = Layout.fixedSize(1, 10)}}))
+  contentStack:addChild(ui.Label.createBody({
     fontSize = 14,
     text = "renderer_fallback_message",
     replacements = {sceneParams.rendererName}
   }))
-  contentStack:addElement(ui.UiElement({layoutRules = {sizing = Layout.fixedSize(1, 20)}}))
+  contentStack:addChild(ui.UiElement({layoutRules = {sizing = Layout.fixedSize(1, 20)}}))
 
   local keepButton = ui.ButtonMenuItem({title = "renderer_fallback_keep", onClick = function()
     self:playValidationSfx()
@@ -42,7 +42,7 @@ local RendererFallbackSetupScene = class(function(self, sceneParams)
     self:tryDefaultRendererAgain()
   end})
   self.menu = ui.Menu({menuItems = {keepButton, tryAgainButton}})
-  contentStack:addElement(self.menu)
+  contentStack:addChild(self.menu)
   self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
 
   self.uiRoot:addChild(contentStack)

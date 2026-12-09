@@ -158,18 +158,18 @@ end
 function InputDeviceOverlay:buildPlayerSlots()
   self.playerSlots = {}
   while #self.slotsContainer.children > 0 do
-    self.slotsContainer:remove(self.slotsContainer.children[1])
+    self.slotsContainer.children[1]:detach()
   end
 
   local players = self:getLocalPlayers()
   for i, player in ipairs(players) do
     local slot = PlayerInputDeviceSlot({playerNumber = i, parentOverlay = self})
     self.playerSlots[i] = slot
-    self.slotsContainer:addElement(slot)
+    self.slotsContainer:addChild(slot)
 
     if i < #players then
       local spacer = UiElement({layoutRules = {sizing = Layout.fixedSize(20, PLAYER_SLOT_SIZE)}})
-      self.slotsContainer:addElement(spacer)
+      self.slotsContainer:addChild(spacer)
     end
 
     local assignedInputConfig = player.inputConfiguration

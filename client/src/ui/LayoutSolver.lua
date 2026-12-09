@@ -1,20 +1,6 @@
--- The layout solver reads each element's LayoutRules and writes its LayoutRect.
--- The rules are Clay's element declaration: sizing, padding, childGap, childAlignment and layoutDirection place an
--- element's children, clip scrolls them, and floating takes an element out of its parent's flow and pins it.
--- It follows Clay's passes: fit widths, grow and shrink widths, wrap text, fit then grow and shrink heights,
--- then positions, each element's floating children last, then the rounded edges. Scrolling is no part of the
--- layout: an element that clips moves the children in its flow when it draws them (see UIElement:setScroll).
--- Every edge is worked out exactly from the root's origin, then rounded to even points there, so each element is
--- within a point of its exact place however deep it is, and siblings that meet meet on the same point. Floating
--- offsets are part of that exact place, so they are rounded with it. Content is measured up to even points first,
--- so rounding the edges of an element sized to its content never leaves it narrower than its text.
---
--- A node is any table with `children` and `layoutRules`. It may also have
---   measureContentWidth() returning its content's natural and smallest width, for sizing it to fit
---   measureContentHeight(width) returning its content's height at that width, for wrapping text
---   onLayoutSized(width, height) told its final size once the layout is done
--- The solver writes `layoutRect` ({x, y, width, height}, x and y measured from the parent) and keeps its own
--- working data in `layoutState`. Both tables are created once and reused.
+-- Lays out a tree of nodes as Clay does: reads each node's layoutRules and writes its layoutRect, x and y from its
+-- parent. A node is any table with children and layoutRules; it may add measureContentWidth, measureContentHeight
+-- and onLayoutSized.
 
 ---@alias LayoutSizingType "fit"|"grow"|"fixed"
 
@@ -72,6 +58,13 @@
 ---@field clip LayoutClip?
 ---@field floating LayoutFloating?
 
+-- A flow whose children couldn't shrink enough to fit it, so they stick out of it at their smallest sizes
+---@class LayoutOverflow
+---@field node table the flow
+---@field axis LayoutAxis the axis they stick out along
+---@field excess number how far past its padding they reach
+---@field floatingChild table? the floating child that sticks out of the node, nil when the node's flow does
+
 ---@class LayoutRect
 ---@field x number
 ---@field y number
@@ -124,6 +117,9 @@ LayoutSolver.Y_AXIS = Y_AXIS
 local FLOAT_TOLERANCE = 0.0001
 LayoutSolver.FLOAT_TOLERANCE = FLOAT_TOLERANCE
 
+---@type LayoutOverflow[]
+local overflows = {}
+
 -- Rounds a position to a whole even number of points. The canvas scale is a multiple of 0.5, so 2 points are a whole
 -- number of pixels at every scale, and the same layout lands on the pixel grid at every resolution.
 ---@param position number
@@ -140,6 +136,7 @@ LayoutSolver.toEvenPoints = toEvenPoints
 local function toEvenPointsUp(length)
   return 2 * math.ceil(length / 2 - FLOAT_TOLERANCE)
 end
+LayoutSolver.toEvenPointsUp = toEvenPointsUp
 
 -- The rules' sizing along the axis, fit when they set none
 ---@param rules LayoutRules
@@ -269,7 +266,6 @@ local function fitSize(node, axis)
     end
     local paddingTotal = paddingStart + paddingEnd
     size = clamp(math.max(childrenSize, contentSize) + paddingTotal, sizingAxis)
-    -- a smallest size lets it shrink past its content, as text cut short does
     smallestSize = math.min(size, sizingAxis.min or clamp(smallestContent + paddingTotal, sizingAxis))
   end
 
@@ -324,7 +320,8 @@ end
 ---@param children UiElement[]
 ---@param axis LayoutAxis
 ---@param excess number the space the children take past what there is
-local function shrinkAlong(children, axis, excess)
+---@return number # the space they still take past what there is
+local function shrinkTo(children, axis, excess)
   while excess > FLOAT_TOLERANCE do
     local largest, secondLargest, count = -math.huge, -math.huge, 0
     for _, child in ipairs(children) do
@@ -342,17 +339,31 @@ local function shrinkAlong(children, axis, excess)
       end
     end
     if count == 0 then
-      return
+      return excess
     end
     local step = math.min(largest - secondLargest, excess / count)
     for _, child in ipairs(children) do
       local rect = child.layoutRect
-      if isInFlow(child) and rect[axis.size] == largest then
-        local shrunk = math.max(largest - step, child.layoutState[axis.smallest])
+      local limit = isInFlow(child) and child.layoutState[axis.smallest]
+      if limit and rect[axis.size] == largest and largest > limit then
+        local shrunk = math.max(largest - step, limit)
         excess = excess - (largest - shrunk)
         rect[axis.size] = shrunk
       end
     end
+  end
+  return excess
+end
+
+-- Shrinks the children to fit, the largest first down to their smallest sizes, reporting the node as overflowing when they
+-- still don't fit
+---@param node UiElement
+---@param axis LayoutAxis
+---@param excess number the space the children take past what there is
+local function shrinkAlong(node, axis, excess)
+  excess = shrinkTo(node.children, axis, excess)
+  if excess > FLOAT_TOLERANCE then
+    overflows[#overflows + 1] = {node = node, axis = axis, excess = excess}
   end
 end
 
@@ -409,20 +420,29 @@ local function growAndShrink(node, axis)
     if inner > used then
       growAlong(children, axis, inner - used)
     elseif inner < used and not clips(rules, axis) then
-      shrinkAlong(children, axis, used - inner)
+      shrinkAlong(node, axis, used - inner)
     end
   end
 
   if not isAlongFlow(rules, axis) then
+    local excess = 0
     for _, child in ipairs(children) do
       local rect = child.layoutRect
       if isInFlow(child) then
+        local state = child.layoutState
         if grows(child, axis) then
-          rect[axis.size] = math.max(child.layoutState[axis.smallest], clamp(inner, getSizingAlong(child.layoutState.rules, axis)))
+          local size = clamp(inner, getSizingAlong(state.rules, axis))
+          rect[axis.size] = math.max(state[axis.smallest], size)
         elseif rect[axis.size] > inner and not clips(rules, axis) then
-          rect[axis.size] = math.max(child.layoutState[axis.smallest], inner)
+          rect[axis.size] = math.max(state[axis.smallest], inner)
+        end
+        if not clips(rules, axis) and rect[axis.size] > inner then
+          excess = math.max(excess, rect[axis.size] - inner)
         end
       end
+    end
+    if excess > FLOAT_TOLERANCE then
+      overflows[#overflows + 1] = {node = node, axis = axis, excess = excess}
     end
   end
 
@@ -513,6 +533,21 @@ local function placeFlowChildren(node)
   end
 end
 
+-- Reports the node as overflowing along the axis when its shown floating child sticks out of it there, unless it clips
+---@param node UiElement
+---@param child UiElement
+---@param axis LayoutAxis
+---@param position number the child's place along the axis from the node's edge
+local function reportFloatingOverflow(node, child, axis, position)
+  if child.isVisible == false or clips(node.layoutState.rules, axis) then
+    return
+  end
+  local excess = math.max(0, -position) + math.max(0, position + child.layoutRect[axis.size] - node.layoutRect[axis.size])
+  if excess > FLOAT_TOLERANCE then
+    overflows[#overflows + 1] = {node = node, axis = axis, excess = excess, floatingChild = child}
+  end
+end
+
 -- Pass 6: pins a floating child to its target, the node or the element it names
 ---@param node UiElement
 ---@param child UiElement
@@ -531,6 +566,8 @@ local function placeFloating(node, child)
   local y = targetState.exactY - nodeState.exactY + targetRect.height * toPoint[2] - rect.height * point[2] + (offset.y or 0)
   setPosition(node, child, X_AXIS, x)
   setPosition(node, child, Y_AXIS, y)
+  reportFloatingOverflow(node, child, X_AXIS, x)
+  reportFloatingOverflow(node, child, Y_AXIS, y)
 end
 
 -- Places the node's children, then their children, from the root inward. Each floating child is pinned once every
@@ -569,7 +606,9 @@ end
 
 -- Lays out the tree under root, writing every node's layoutRect; the root is placed at the origin
 ---@param root UiElement
+---@return LayoutOverflow[] # the flows children stick out of
 function LayoutSolver.solve(root)
+  overflows = {}
   prepare(root)
   fitSize(root, X_AXIS)
   growAndShrink(root, X_AXIS)
@@ -582,6 +621,7 @@ function LayoutSolver.solve(root)
   placeChildren(root)
   snapEdges(root, 0, 0)
   reportSizes(root)
+  return overflows
 end
 
 return LayoutSolver

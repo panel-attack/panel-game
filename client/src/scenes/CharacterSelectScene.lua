@@ -375,8 +375,9 @@ function CharacterSelectScene:getCharacterButtons()
     characterButton.label = ui.Label.createBody({
       text = character.display_name,
       translate = character.id == consts.RANDOM_CHARACTER_SPECIAL_VALUE,
-      layoutRules = {floating = Layout.floatAt("centerTop")},
-      wrap = true
+      layoutRules = {floating = Layout.floatAt("centerTop"), sizing = {horizontal = Layout.GROW}},
+      shrinksToFit = true,
+      textAlign = "center"
     })
     characterButton:addChild(characterButton.label)
 
@@ -629,7 +630,6 @@ function CharacterSelectScene:createCursor(grid, player)
 
   player:connectSignal("wantsReadyChanged", cursor, cursor.trap)
 
-  grid:addChild(cursor)
   self.uiRoot:focusChild(cursor, player.inputSource)
   -- a page turn puts another character under the cursor
   self.ui.characterGrid:connectSignal("pageTurned", cursor, cursor.focusCellContent)
@@ -765,10 +765,10 @@ function CharacterSelectScene:createRankedSelection(player, width)
   local container = ui.StackPanel({alignment = "left", layoutRules = SELECTION_ROW_RULES})
   container.playerNumberIcon = playerNumberIcon
   container.rankedSelector = rankedSelector
-  container:addElement(playerNumberIcon)
-  container:addElement(ui.UiElement({layoutRules = SPACER_RULES}))
-  container:addElement(rankedSelector)
-  container:addElement(ui.UiElement({layoutRules = SPACER_RULES}))
+  container:addChild(playerNumberIcon)
+  container:addChild(ui.UiElement({layoutRules = SPACER_RULES}))
+  container:addChild(rankedSelector)
+  container:addChild(ui.UiElement({layoutRules = SPACER_RULES}))
 
   return container
 end
@@ -803,10 +803,10 @@ function CharacterSelectScene:createStyleSelection(player, width)
   local container = ui.StackPanel({alignment = "left", layoutRules = SELECTION_ROW_RULES})
   container.playerNumberIcon = playerNumberIcon
   container.styleSelector = styleSelector
-  container:addElement(playerNumberIcon)
-  container:addElement(ui.UiElement({layoutRules = SPACER_RULES}))
-  container:addElement(styleSelector)
-  container:addElement(ui.UiElement({layoutRules = SPACER_RULES}))
+  container:addChild(playerNumberIcon)
+  container:addChild(ui.UiElement({layoutRules = SPACER_RULES}))
+  container:addChild(styleSelector)
+  container:addChild(ui.UiElement({layoutRules = SPACER_RULES}))
 
   return container, styleSelector
 end
@@ -826,7 +826,7 @@ function CharacterSelectScene:createRecordsBox(lastText)
   lastLines:addChild(ui.UiElement({layoutRules = RECORD_LINE_SPACE_RULES}))
   lastLines:addChild(lastLinesValue)
   stackPanel.lastLines = lastLines
-  stackPanel:addElement(lastLines)
+  stackPanel:addChild(lastLines)
 
   local record = ui.UiElement({layoutRules = RECORD_LINE_RULES})
   local recordLabel = ui.PixelFontLabel({ text = "record", xScale = 0.5, yScale = 1})
@@ -837,7 +837,7 @@ function CharacterSelectScene:createRecordsBox(lastText)
   record:addChild(ui.UiElement({layoutRules = RECORD_LINE_SPACE_RULES}))
   record:addChild(recordValue)
   stackPanel.record = record
-  stackPanel:addElement(record)
+  stackPanel:addChild(record)
 
   stackPanel.setLastResult = function(stackPanel, value)
     stackPanel.lastLines.value:setText(value)
@@ -855,7 +855,8 @@ function CharacterSelectScene:createPlayerInfo(player)
 
   stackPanel.leagueLabel = ui.Label.createBody({
     text = loc("ss_rating") .. " " .. ((player.league) or "none"),
-    translate = false
+    translate = false,
+    shrinksToFit = true
   })
   stackPanel.leagueLabel.updateLabel = function(self, league)
     self:setText(loc("ss_rating") .. " " .. (league or "none"))
@@ -863,7 +864,8 @@ function CharacterSelectScene:createPlayerInfo(player)
 
   stackPanel.ratingLabel = ui.Label.createBody({
     text = tostring(player.rating or ""),
-    translate = false
+    translate = false,
+    shrinksToFit = true
   })
   stackPanel.ratingLabel.updateLabel = function(self, rating, ratingDiff)
     if ratingDiff > 0 then
@@ -877,19 +879,22 @@ function CharacterSelectScene:createPlayerInfo(player)
 
   stackPanel.winsLabel = ui.Label.createBody({
     text = loc("ss_wins") .. " " .. player:getWinCountForDisplay(),
-    translate = false
+    translate = false,
+    shrinksToFit = true
   })
   stackPanel.winsLabel.updateLabel = function(self, winCount)
     self:setText(loc("ss_wins") .. " " .. winCount, nil, false)
   end
 
   stackPanel.winrateLabel = ui.Label.createBody({
-    text = "ss_winrate"
+    text = "ss_winrate",
+    shrinksToFit = true
   })
 
   stackPanel.winrateValueLabel = ui.Label.createBody({
     text = "  " .. loc("ss_current_rating") .. " " .. tostring(player.winrate) .. "%",
-    translate = false
+    translate = false,
+    shrinksToFit = true
   })
   stackPanel.winrateValueLabel.updateLabel = function(self, winrate)
     self:setText("  " .. loc("ss_current_rating") .. tostring(winrate) .. "%", nil, false)
@@ -900,11 +905,11 @@ function CharacterSelectScene:createPlayerInfo(player)
   player:connectSignal("winsChanged", stackPanel.winsLabel, stackPanel.winsLabel.updateLabel)
   player:connectSignal("winrateChanged", stackPanel.winrateValueLabel, stackPanel.winrateValueLabel.updateLabel)
 
-  stackPanel:addElement(stackPanel.leagueLabel)
-  stackPanel:addElement(stackPanel.ratingLabel)
-  stackPanel:addElement(stackPanel.winsLabel)
-  stackPanel:addElement(stackPanel.winrateLabel)
-  stackPanel:addElement(stackPanel.winrateValueLabel)
+  stackPanel:addChild(stackPanel.leagueLabel)
+  stackPanel:addChild(stackPanel.ratingLabel)
+  stackPanel:addChild(stackPanel.winsLabel)
+  stackPanel:addChild(stackPanel.winrateLabel)
+  stackPanel:addChild(stackPanel.winrateValueLabel)
 
   return stackPanel
 end
@@ -919,7 +924,8 @@ function CharacterSelectScene:createRankedStatusPanel()
     }
   })
   rankedStatus.rankedLabel = ui.Label.createBody({
-    text = ""
+    text = "",
+    shrinksToFit = true
   })
   if self.battleRoom.ranked then
     rankedStatus.rankedLabel:setText("ss_ranked")
@@ -928,10 +934,11 @@ function CharacterSelectScene:createRankedStatusPanel()
   end
   rankedStatus.commentLabel = ui.Label.createBody({
     text = self.battleRoom.rankedComments or "",
-    translate = false
+    translate = false,
+    shrinksToFit = true
   })
-  rankedStatus:addElement(rankedStatus.rankedLabel)
-  rankedStatus:addElement(rankedStatus.commentLabel)
+  rankedStatus:addChild(rankedStatus.rankedLabel)
+  rankedStatus:addChild(rankedStatus.commentLabel)
 
   rankedStatus.updateFromRankedStatusChanged = function(selfElement, ranked, comments)
     if ranked then

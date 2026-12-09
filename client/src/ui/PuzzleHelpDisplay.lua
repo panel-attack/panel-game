@@ -171,20 +171,14 @@ function PuzzleHelpDisplay:updateVisibility()
   self.visible = (self.state ~= PuzzleHelpState.HIDDEN) or (self.puzzle.helpDescription ~= nil and self.puzzle.helpDescription ~= "")
 end
 
--- Takes no space while hidden, and fits its labels while shown
+-- Hides the box and takes it out of the flow while it has nothing to show, and fits its labels while shown
 function PuzzleHelpDisplay:updateDimensions()
-  if self.visible then
-    self:setLayoutRule("sizing", nil)
-  else
-    self:setFixedSize(0, 0)
+  if self.isVisible ~= self.visible then
+    self:setHiddenAndFloating(not self.visible)
   end
 end
 
 function PuzzleHelpDisplay:drawSelf()
-  if not self.visible then
-    return
-  end
-  
   GraphicsUtil.setColor(COLORS.background)
   love.graphics.rectangle("fill", 0, 0, self.layoutRect.width, self.layoutRect.height)
 

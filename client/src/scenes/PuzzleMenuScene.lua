@@ -177,12 +177,12 @@ function PuzzleMenuScene:load(sceneParams)
     }
   )
 
-  self.previewStackPanel:addElement(self.puzzlePreviewStack)
+  self.previewStackPanel:addChild(self.puzzlePreviewStack)
 
   local verticalSpacer = ui.UiElement({layoutRules = {sizing = Layout.fixedSize(1, 10)}})
-  self.previewStackPanel:addElement(verticalSpacer)
+  self.previewStackPanel:addChild(verticalSpacer)
 
-  self.previewStackPanel:addElement(self.puzzleDescriptionLabel)
+  self.previewStackPanel:addChild(self.puzzleDescriptionLabel)
 
   self.containerStackPanel = ui.StackPanel(
     {
@@ -195,13 +195,13 @@ function PuzzleMenuScene:load(sceneParams)
     }
   )
 
-  self.containerStackPanel:addElement(self.menu)
+  self.containerStackPanel:addChild(self.menu)
   self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
 
   local horizontalSpacer = ui.UiElement({layoutRules = {sizing = Layout.fixedSize(20, 1)}})
-  self.containerStackPanel:addElement(horizontalSpacer)
+  self.containerStackPanel:addChild(horizontalSpacer)
 
-  self.containerStackPanel:addElement(self.previewStackPanel)
+  self.containerStackPanel:addChild(self.previewStackPanel)
 
   self.uiRoot:addChild(self.containerStackPanel)
   self.uiRoot:addChild(self.puzzleHierarchyDisplay)
@@ -228,12 +228,15 @@ end
 function PuzzleMenuScene:refreshMenu()
 
   if self.menu then
-    self.containerStackPanel:remove(self.menu)
+    self.menu:detach()
     self.menu = nil
+    self.levelSlider:detach()
+    self.randomColorsButtons:detach()
   end
 
   self:loadMenu()
-  self.containerStackPanel:insertElementAtIndex(self.menu, 1)
+  self.containerStackPanel:addChild(self.menu)
+  self.containerStackPanel:moveChild(self.menu, 1)
   self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
 end
 

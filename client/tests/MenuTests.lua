@@ -225,13 +225,12 @@ local function aTouchOnACutOffItemScrollsItIntoView()
   local menuItems = {}
   for i = 1, 5 do
     menuItems[i] = ui.ButtonMenuItem({title = "item " .. i, translate = false, onClick = function() end})
-    menuItems[i]:setLayoutRule("sizing", Layout.fixedSize(200, 24))
+    menuItems[i]:setLayoutRule("sizing", Layout.fixedSize(200, 48))
   end
-  local menu = ui.Menu({menuItems = menuItems, layoutRules = {sizing = {vertical = Layout.fixed(50)}, floating = Layout.floatAt("leftTop", 0, 0)}})
+  local menu = ui.Menu({menuItems = menuItems, layoutRules = {sizing = {vertical = Layout.fixed(100)}, floating = Layout.floatAt("leftTop", 0, 0)}})
   GAME.uiRoot:addChild(menu)
   local ok, err = pcall(function()
     GAME.uiRoot:layOut()
-    -- items 24 high 8 apart in a menu 50 high: the second one is cut off by the bottom
     local cutItem = menu.menuItems[2]
     assert(not isWhollyInView(menu, cutItem), "the second item should start cut off")
     local x, y = cutItem:getScreenPos()
@@ -256,7 +255,7 @@ local function anElementAboveAnItemScrollsIntoViewWithIt()
   menu:setSelectedIndex(4)
 
   local headingTop = heading.layoutRect.y + menu.scrollY
-  assertEqual(headingTop, 0, "The heading's top in the menu")
+  assert(headingTop > 0, "the heading should be in view below the top edge, clear of the scroll cue, not at " .. headingTop)
   assertEqual(menu.selectedIndex, 4, "The selected item")
   assert(pressIn(menu, UIKeyPress.UP) and menu.selectedIndex == 3, "up from the item under the heading should select the one above it")
 end
@@ -265,9 +264,9 @@ local function aMenuUpdatesAnItemItScrollsIntoViewBeforeItIsDrawn()
   local menuItems = {}
   for i = 1, 5 do
     menuItems[i] = ui.ButtonMenuItem({title = "item " .. i, translate = false, onClick = function() end})
-    menuItems[i]:setLayoutRule("sizing", Layout.fixedSize(200, 24))
+    menuItems[i]:setLayoutRule("sizing", Layout.fixedSize(200, 48))
   end
-  local menu = ui.Menu({menuItems = menuItems, layoutRules = {sizing = {vertical = Layout.fixed(50)}}})
+  local menu = ui.Menu({menuItems = menuItems, layoutRules = {sizing = {vertical = Layout.fixed(100)}}})
   menu:layOut()
   menu:update(0)
 

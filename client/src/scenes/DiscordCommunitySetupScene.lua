@@ -27,9 +27,9 @@ local DiscordCommunitySetupScene = class(function(self, sceneParams)
     fontSize = titleFontSize,
     text = "discord_welcome_title"
   })
-  contentStack:addElement(titleLabel)
+  contentStack:addChild(titleLabel)
   
-  contentStack:addElement(ui.UiElement({
+  contentStack:addChild(ui.UiElement({
     layoutRules = {sizing = Layout.fixedSize(1, 10)}
   }))
   
@@ -37,9 +37,9 @@ local DiscordCommunitySetupScene = class(function(self, sceneParams)
     image = love.graphics.newImage("client/assets/themes/Panel Attack Modern/discord_logo.png"),
     layoutRules = {sizing = Layout.fixedSize(160, 160)}
   })
-  contentStack:addElement(discordLogo)
+  contentStack:addChild(discordLogo)
   
-  contentStack:addElement(ui.UiElement({
+  contentStack:addChild(ui.UiElement({
     layoutRules = {sizing = Layout.fixedSize(1, 10)}
   }))
   
@@ -47,9 +47,9 @@ local DiscordCommunitySetupScene = class(function(self, sceneParams)
     fontSize = bodyFontSize,
     text = "discord_message_line1"
   })
-  contentStack:addElement(messageLine1)
+  contentStack:addChild(messageLine1)
 
-  contentStack:addElement(ui.UiElement({
+  contentStack:addChild(ui.UiElement({
     layoutRules = {sizing = Layout.fixedSize(1, 10)}
   }))
 
@@ -57,9 +57,9 @@ local DiscordCommunitySetupScene = class(function(self, sceneParams)
     fontSize = bodyFontSize,
     text = "discord_message_line2"
   })
-  contentStack:addElement(messageLine2)
+  contentStack:addChild(messageLine2)
   
-  contentStack:addElement(ui.UiElement({
+  contentStack:addChild(ui.UiElement({
     layoutRules = {sizing = Layout.fixedSize(1, 10)}
   }))
 
@@ -67,7 +67,7 @@ local DiscordCommunitySetupScene = class(function(self, sceneParams)
     fontSize = bodyFontSize,
     text = "discord_message_line3"
   })
-  contentStack:addElement(messageLine3)
+  contentStack:addChild(messageLine3)
 
   local discordLinkButton = ui.ButtonMenuItem({title = "discord_join_link", onClick = function()
     self:playValidationSfx()
@@ -81,12 +81,12 @@ local DiscordCommunitySetupScene = class(function(self, sceneParams)
     GAME.navigationStack:pop()
   end})
   
-  contentStack:addElement(ui.UiElement({
+  contentStack:addChild(ui.UiElement({
     layoutRules = {sizing = Layout.fixedSize(1, 20)}
   }))
   
   local menu = ui.Menu({menuItems = {discordLinkButton, continueButton}})
-  contentStack:addElement(menu)
+  contentStack:addChild(menu)
   self.menu = menu
   self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
 

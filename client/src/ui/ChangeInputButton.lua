@@ -88,7 +88,7 @@ end
 
 function ChangeInputButton:updateSummary()
   while #self.iconContainer.children > 0 do
-    self.iconContainer:remove(self.iconContainer.children[1])
+    self.iconContainer.children[1]:detach()
   end
 
   if not self.localHumanPlayers then
@@ -101,17 +101,17 @@ function ChangeInputButton:updateSummary()
     return
   end
 
-  self.iconContainer:addElement(self.titleLabel)
+  self.iconContainer:addChild(self.titleLabel)
 
   local spacer = UiElement({layoutRules = {sizing = Layout.fixedSize(1, 4)}})
-  self.iconContainer:addElement(spacer)
+  self.iconContainer:addChild(spacer)
       
   for i, player in ipairs(self.localHumanPlayers) do
     self:addPlayerRow(player, i)
 
     if i < #self.localHumanPlayers then
       spacer = UiElement({layoutRules = {sizing = Layout.fixedSize(1, 4)}})
-      self.iconContainer:addElement(spacer)
+      self.iconContainer:addChild(spacer)
     end
   end
 
@@ -129,7 +129,7 @@ function ChangeInputButton:addPlayerRow(player, playerIndex)
   })
 
   self:addPlayerIcons(playerRow, player, playerIndex)
-  self.iconContainer:addElement(playerRow)
+  self.iconContainer:addChild(playerRow)
 end
 
 ---@param playerRow StackPanel
@@ -147,11 +147,11 @@ function ChangeInputButton:addPlayerIcons(playerRow, player, playerIndex)
       end
     end
   end
-  playerRow:addElement(playerIcon)
+  playerRow:addChild(playerIcon)
 
   if player.inputConfiguration then
     local smallSpacer = UiElement({layoutRules = {sizing = Layout.fixedSize(4, iconSize)}})
-    playerRow:addElement(smallSpacer)
+    playerRow:addChild(smallSpacer)
 
     local deviceIcon = UiElement({layoutRules = {sizing = Layout.fixedSize(iconSize, iconSize)}})
     deviceIcon.drawSelf = function(elementSelf)
@@ -165,7 +165,7 @@ function ChangeInputButton:addPlayerIcons(playerRow, player, playerIndex)
         player.inputConfiguration.deviceNumber
       )
     end
-    playerRow:addElement(deviceIcon)
+    playerRow:addChild(deviceIcon)
   end
 end
 

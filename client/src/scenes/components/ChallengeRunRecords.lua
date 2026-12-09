@@ -62,9 +62,9 @@ end, ui.StackPanel)
 ---@param bestTime integer? frames
 function ChallengeRunRecords:show(run, bestContinues, bestTime)
   while #self.children > 0 do
-    self:remove(self.children[1])
+    self.children[1]:detach()
   end
-  self:addElement(spacer(PADDING))
+  self:addChild(spacer(PADDING))
   if run then
     self.stageValue:setText(run.stageIndex)
     self.continuesValue:setText(run:getContinues())
@@ -85,21 +85,21 @@ function ChallengeRunRecords:show(run, bestContinues, bestTime)
     self.bestTimeValue:setText(frames_to_time_string(bestTime, true))
     self:addSection(self.bestTimeValue)
   end
-  self:addElement(spacer(PADDING))
+  self:addChild(spacer(PADDING))
 end
 
 -- Adds the value under its heading, apart from the section above it
 ---@param value UiElement
 function ChallengeRunRecords:addSection(value)
   if #self.children > 1 then
-    self:addElement(spacer(SECTION_GAP))
+    self:addChild(spacer(SECTION_GAP))
   end
   local valueHeading = self.headings[value]
   if valueHeading then
-    self:addElement(valueHeading)
-    self:addElement(spacer(HEADING_GAP))
+    self:addChild(valueHeading)
+    self:addChild(spacer(HEADING_GAP))
   end
-  self:addElement(value)
+  self:addChild(value)
 end
 
 function ChallengeRunRecords:drawSelf()

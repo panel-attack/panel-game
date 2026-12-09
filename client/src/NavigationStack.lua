@@ -242,7 +242,9 @@ function NavigationStack:attachDrawableRoots()
     end
   end
   for _, root in ipairs(roots) do
-    self:addChild(root)
+    if root.parent ~= self then
+      self:addChild(root)
+    end
   end
   self.isEnabled = transition == nil
   self:showOnlyDrawnScene()

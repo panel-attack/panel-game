@@ -55,7 +55,7 @@ local function testThePauseMenuSitsBelowThePauseSubtitle()
   game:createPauseMenu()
   game.pauseMenu:setVisibility(true)
   local screen = UIElement({layoutRules = {sizing = Layout.fixedSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)}})
-  screen:addChild(game.pauseMenu)
+  screen:addChild(game.pauseMenu:detach())
   screen:layOut()
 
   local subtitleBottom = ClientMatch.PAUSE_SUBTITLE_Y + GraphicsUtil.getGlobalFont():getHeight()

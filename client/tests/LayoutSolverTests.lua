@@ -160,9 +160,11 @@ end
 
 local function testTextStopsShrinkingAtItsLongestWord()
   local text = textNode({}, 5, 30, 10)
-  local root = node({sizing = {horizontal = fixed(10)}}, {text})
+  local other = textNode({}, 3, 10, 10)
+  local root = node({sizing = {horizontal = fixed(40)}}, {text, other})
   LayoutSolver.solve(root)
   assert(text.layoutRect.width == 30, "width " .. text.layoutRect.width)
+  assert(other.layoutRect.width == 10, "the other text's width " .. other.layoutRect.width)
   logger.trace("passed test testTextStopsShrinkingAtItsLongestWord")
 end
 
@@ -346,12 +348,12 @@ end
 
 local function testFloatingElementPinsToItsParentAndTakesNoRoom()
   local inFlow = box(30, 10)
-  local badge = box(8, 8, {floating = {attachTo = "parent", attachPoints = {element = "centerCenter", parent = "rightTop"},
-                                       offset = {x = 2, y = 2}}})
+  local badge = box(8, 8, {floating = {attachTo = "parent", attachPoints = {element = "rightTop", parent = "rightTop"},
+                                       offset = {x = 0, y = 2}}})
   local root = node({sizing = Layout.fixedSize(100, 40)}, {inFlow, badge})
   LayoutSolver.solve(root)
   assertRect(inFlow, 0, 0, 30, 10, "in flow")
-  assertRect(badge, 98, -2, 8, 8, "badge")
+  assertRect(badge, 92, 2, 8, 8, "badge")
   logger.trace("passed test testFloatingElementPinsToItsParentAndTakesNoRoom")
 end
 
@@ -455,6 +457,87 @@ local function testAGrowingClippedElementTakesTheSpaceItIsGivenNotItsContentsSiz
   logger.trace("passed test testAGrowingClippedElementTakesTheSpaceItIsGivenNotItsContentsSize")
 end
 
+-- Returns a node whose content is natural wide and can shrink to smallest
+local function shrinkingNode(natural, smallest)
+  local content = node({})
+  function content:measureContentWidth()
+    return natural, smallest
+  end
+  return content
+end
+
+-- Children that can't shrink enough to fit along a flow are reported as the flow's overflow, and keep their smallest sizes
+local function testChildrenTooWideForAFlowAreReportedAtTheirSmallestSizes()
+  local first, second = box(80, 20), box(80, 20)
+  local row = node({sizing = Layout.fixedSize(100, 20)}, {first, second})
+  local overflows = LayoutSolver.solve(row)
+  assert(#overflows == 1, "one overflow, not " .. #overflows)
+  assert(overflows[1].node == row, "the row overflows")
+  assert(overflows[1].axis == LayoutSolver.X_AXIS, "across its width")
+  assert(overflows[1].excess == 60, "by 60, not " .. overflows[1].excess)
+  assert(first.layoutRect.width == 80 and second.layoutRect.width == 80,
+         "each keeps its 80, not " .. first.layoutRect.width .. " and " .. second.layoutRect.width)
+  logger.trace("passed test testChildrenTooWideForAFlowAreReportedAtTheirSmallestSizes")
+end
+
+-- A child too wide for a column is reported as the column's overflow, and keeps its width
+local function testAChildTooWideAcrossAFlowIsReportedAtItsSmallestSize()
+  local child = box(80, 20)
+  local column = node({sizing = Layout.fixedSize(50, 100), layoutDirection = "topToBottom"}, {child})
+  local overflows = LayoutSolver.solve(column)
+  assert(#overflows == 1 and overflows[1].node == column, "the column overflows")
+  assert(overflows[1].excess == 30, "by 30, not " .. overflows[1].excess)
+  assert(child.layoutRect.width == 80, "the child keeps its 80, not " .. child.layoutRect.width)
+  logger.trace("passed test testAChildTooWideAcrossAFlowIsReportedAtItsSmallestSize")
+end
+
+-- A floating child takes no room in its parent's flow, but sticking out of its parent is still an overflow
+local function testAFloatingChildStickingOutOfItsParentIsReported()
+  local label = box(80, 10, {floating = Layout.floatAt("centerTop")})
+  local cell = node({sizing = Layout.fixedSize(50, 50)}, {label})
+  local overflows = LayoutSolver.solve(cell)
+  assert(#overflows == 1 and overflows[1].node == cell, "the cell overflows, not " .. #overflows .. " flows")
+  assert(overflows[1].axis == LayoutSolver.X_AXIS, "across its width")
+  assert(overflows[1].excess == 30, "by 30, not " .. overflows[1].excess)
+  logger.trace("passed test testAFloatingChildStickingOutOfItsParentIsReported")
+end
+
+local function testAFloatingChildInAClippingParentIsNotReported()
+  local label = box(80, 10, {floating = Layout.floatAt("leftTop")})
+  local cell = node({sizing = Layout.fixedSize(50, 50), clip = {horizontal = true}}, {label})
+  assert(#LayoutSolver.solve(cell) == 0, "nothing overflows")
+  logger.trace("passed test testAFloatingChildInAClippingParentIsNotReported")
+end
+
+local function testAFittingLayoutReportsNoOverflow()
+  local row = node({sizing = Layout.fixedSize(200, 20)}, {box(80, 20), box(80, 20)})
+  assert(#LayoutSolver.solve(row) == 0, "nothing overflows")
+  logger.trace("passed test testAFittingLayoutReportsNoOverflow")
+end
+
+-- A child stops at its smallest size while a sibling can still shrink to its own
+local function testAChildStopsAtItsSmallestWhileASiblingCanStillShrink()
+  local first, second = shrinkingNode(120, 100), shrinkingNode(120, 50)
+  local row = node({sizing = Layout.fixedSize(150, 20)}, {first, second})
+  assert(#LayoutSolver.solve(row) == 0, "nothing overflows")
+  assert(first.layoutRect.width == 100, "the first keeps its smallest size, 100, not " .. first.layoutRect.width)
+  assert(second.layoutRect.width == 50, "the second shrinks to 50, not " .. second.layoutRect.width)
+  logger.trace("passed test testAChildStopsAtItsSmallestWhileASiblingCanStillShrink")
+end
+
+-- A child whose smallest is wider than its parent's parent keeps its parent at that smallest, and the overflow is reported
+-- once, where the parent sticks out of the root
+local function testAChildTooWideForItsGrandparentIsReportedOnceAtTheRoot()
+  local child = shrinkingNode(300, 200)
+  local parent = node({sizing = {horizontal = Layout.GROW}}, {child})
+  local root = node({sizing = Layout.fixedSize(100, 20)}, {parent})
+  local overflows = LayoutSolver.solve(root)
+  assert(#overflows == 1 and overflows[1].node == root, "only the root overflows, not " .. #overflows .. " flows")
+  assert(parent.layoutRect.width == 200, "the parent keeps its child's smallest, 200, not " .. parent.layoutRect.width)
+  assert(child.layoutRect.width == 200, "the child keeps its smallest, 200, not " .. child.layoutRect.width)
+  logger.trace("passed test testAChildTooWideForItsGrandparentIsReportedOnceAtTheRoot")
+end
+
 testRowFitsTheSumOfItsChildrenPlusGapsAndPadding()
 testColumnFitsItsWidestChild()
 testFitTakesTheNaturalWidthOfContent()
@@ -493,3 +576,10 @@ testSolvingAgainReusesTheRects()
 testAnOddFloatingOffsetIsRoundedOntoThePixelGrid()
 testClippedContentKeepsItsSizeAlongTheClip()
 testAGrowingClippedElementTakesTheSpaceItIsGivenNotItsContentsSize()
+testChildrenTooWideForAFlowAreReportedAtTheirSmallestSizes()
+testAChildTooWideAcrossAFlowIsReportedAtItsSmallestSize()
+testAFloatingChildStickingOutOfItsParentIsReported()
+testAFloatingChildInAClippingParentIsNotReported()
+testAFittingLayoutReportsNoOverflow()
+testAChildStopsAtItsSmallestWhileASiblingCanStillShrink()
+testAChildTooWideForItsGrandparentIsReportedOnceAtTheRoot()

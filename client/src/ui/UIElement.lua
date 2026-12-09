@@ -18,6 +18,7 @@ local LAYOUT_RULE_KEYS = {
 --- hidden, such as the root of a scene the navigation stack does not draw, so ask isOnScreen whether the element is shown
 ---@field isEnabled boolean if the element currently takes touches and presses
 ---@field parent UiElement the element's parent it is getting position relative to via its properties
+---@field debugName string? the name layout warnings give the element in place of its type, a scene's name on its root
 ---@field children UiElement[] the element's children that get positioned relative to it
 ---@field id integer unique identifier of the element
 ---@field onTouch function? called when a touch lands on the element, for an element a touch drags or holds
@@ -131,6 +132,30 @@ local UIElement = class(
 
 UIElement.TYPE = "UIElement"
 
+---@param element UiElement
+---@return string # the element's type and its ancestors', from the root, a scene's root by the scene's name, and the first text
+--- in it, to find it by
+local function describeElement(element)
+  local types = {}
+  local ancestor = element
+  while ancestor do
+    table.insert(types, 1, ancestor.debugName or ancestor.TYPE or "?")
+    ancestor = ancestor.parent
+  end
+  local description = table.concat(types, " > ")
+  local pending = {element}
+  while #pending > 0 do
+    local next = table.remove(pending, 1)
+    if next.shownText and next.shownText ~= "" then
+      return description .. " with \"" .. next.shownText .. "\""
+    end
+    for _, child in ipairs(next.children) do
+      pending[#pending + 1] = child
+    end
+  end
+  return description
+end
+
 -- Notes that the element's tree needs laying out again, from the element up to its root
 function UIElement:markLayoutDirty()
   assert(not self:getRoot().isBeingLaidOut, "the layout changed while it was being laid out")
@@ -141,16 +166,19 @@ function UIElement:markLayoutDirty()
   end
 end
 
--- Adds the child after the element's other children, in its flow unless its rules say it floats
+-- Adds the child after the element's other children, in its flow unless its rules say it floats. An element is in one tree at
+-- a time, so one that has a parent is detached first.
 ---@param uiElement UiElement
 function UIElement:addChild(uiElement)
-  if uiElement.parent ~= self then
-    self.children[#self.children + 1] = uiElement
-    uiElement.parent = self
-    uiElement.resizePending = true
-    uiElement.layoutDirty = false
-    uiElement:markLayoutDirty()
+  if uiElement.parent then
+    error(describeElement(uiElement) .. " already has a parent, " .. describeElement(uiElement.parent)
+          .. "; detach it before adding it again", 2)
   end
+  self.children[#self.children + 1] = uiElement
+  uiElement.parent = self
+  uiElement.resizePending = true
+  uiElement.layoutDirty = false
+  uiElement:markLayoutDirty()
 end
 
 -- Moves a child to the index in the children, which is its place in the flow
@@ -248,14 +276,35 @@ local function markLaidOut(element)
   end
 end
 
--- Lays out the tree under this root if anything in it changed since its last layout
+local warnedOverflowingNodes = setmetatable({}, {__mode = "k"})
+
+-- Stops a debug build at a flow whose children stick out of it, and warns once about each such flow in a player's build
+---@param overflows LayoutOverflow[]
+local function reportOverflows(overflows)
+  for _, overflow in ipairs(overflows) do
+    local what = overflow.floatingChild and ("its floating child " .. describeElement(overflow.floatingChild) .. " is")
+                 or "its children are"
+    local message = "Layout overflow: " .. describeElement(overflow.node) .. ": " .. what .. " " .. math.ceil(overflow.excess)
+                    .. " too " .. (overflow.axis == LayoutSolver.X_AXIS and "wide" or "tall") .. " to fit"
+    if DEBUG_ENABLED then
+      error(message)
+    elseif not warnedOverflowingNodes[overflow.node] then
+      warnedOverflowingNodes[overflow.node] = true
+      logger.warn(message)
+    end
+  end
+end
+
+-- Lays out the tree under this root if anything in it changed since its last layout, reporting the flows its children
+-- don't fit
 function UIElement:layOut()
   assert(not self.parent, "only the root of a tree is laid out")
   assert(not self.isBeingLaidOut, "a layout of the tree started while it was being laid out")
   if self.layoutDirty then
     self.isBeingLaidOut = true
-    LayoutSolver.solve(self)
+    local overflows = LayoutSolver.solve(self)
     self.isBeingLaidOut = false
+    reportOverflows(overflows)
     markLaidOut(self)
   end
 end
@@ -321,24 +370,27 @@ function UIElement:scrollBy(dx, dy)
   self:setScroll(self.scrollX + dx, self.scrollY + dy)
 end
 
--- Returns the scroll that shows the stretch from start to start + size in a view of viewSize, changed by as little as it takes
+-- Returns the scroll that shows the stretch from start to start + size in a view of viewSize, changed by as little as it takes,
+-- clear of the scroll cue's depth on each side where room allows; at either end of the content the scroll stops at the end,
+-- where no cue is drawn
 ---@param scroll number
 ---@param start number
 ---@param size number
 ---@param viewSize number
 ---@return number
 local function scrollToShow(scroll, start, size, viewSize)
-  if start + size + scroll > viewSize then
-    scroll = viewSize - start - size
+  local cueRoom = math.max(0, math.min(SCROLL_CUE_DEPTH, (viewSize - size) / 2))
+  if start + size + scroll > viewSize - cueRoom then
+    scroll = viewSize - cueRoom - start - size
   end
-  if start + scroll < 0 then
-    scroll = -start
+  if start + scroll < cueRoom then
+    scroll = cueRoom - start
   end
   return scroll
 end
 
 -- Scrolls just far enough that the area, measured like the layout rects of the children in the flow, is inside the
--- element; the next layout does it when the layout is out of date
+-- element and clear of its scroll cues; the next layout does it when the layout is out of date
 ---@param x number
 ---@param y number
 ---@param width number
@@ -680,6 +732,14 @@ function UIElement:setVisibility(isVisible)
   self:onVisibilityChanged()
 end
 
+-- Hides the element and makes it float, so it takes no room in its parent's flow, or shows it in the flow again. Only for an
+-- element that doesn't float otherwise, as showing it clears its floating rule.
+---@param isHidden boolean
+function UIElement:setHiddenAndFloating(isHidden)
+  self:setVisibility(not isHidden)
+  self:setLayoutRule("floating", isHidden and Layout.OUT_OF_FLOW or nil)
+end
+
 function UIElement:onVisibilityChanged()
 end
 
@@ -759,6 +819,20 @@ local function offerPresses(element, inputSource, dt)
   return false
 end
 
+---Returns the element at the end of the input source's focus chain from this element, the one its presses go to first;
+---a disabled element ends the chain above it
+---@param inputSource InputSource
+---@return UiElement
+function UIElement:getFocusedElement(inputSource)
+  local deepest = self
+  local child = deepest.focusedChild[inputSource]
+  while child and child.isEnabled do
+    deepest = child
+    child = deepest.focusedChild[inputSource]
+  end
+  return deepest
+end
+
 ---Gives what the input source pressed this frame to the element with its focus, at the end of the focus chain that
 ---starts at this element, and from there back up the chain until one uses it. A disabled element ends the chain above it.
 ---Scenes call this on their root once a frame for each of their input sources, and nothing else starts presses.
@@ -768,14 +842,7 @@ function UIElement:dispatchPresses(inputSource, dt)
   if not self.isEnabled then
     return
   end
-  local deepest = self
-  local child = deepest.focusedChild[inputSource]
-  while child and child.isEnabled do
-    deepest = child
-    child = deepest.focusedChild[inputSource]
-  end
-
-  local element = deepest
+  local element = self:getFocusedElement(inputSource)
   while element do
     -- the element's focuser is read first, as using the press may resign its focus
     local focuser = element ~= self and element.focusedFrom[inputSource] or nil

@@ -24,10 +24,10 @@ function PanelCarousel:createPassenger(id)
   end
 
   for i = 1, self.colorCount do
-    stackPanel:addElement(panelImages[i])
+    stackPanel:addChild(panelImages[i])
   end
   -- always add shock
-  stackPanel:addElement(panelImages[8])
+  stackPanel:addChild(panelImages[8])
 
   return {id = id, uiElement = stackPanel, panelImages = panelImages}
 end
@@ -37,11 +37,12 @@ function PanelCarousel:setColorCount(count)
     for _, passenger in ipairs(self.passengers) do
       if self.colorCount > count then
         for j = self.colorCount, count + 1, -1 do
-          passenger.uiElement:remove(passenger.panelImages[j])
+          passenger.panelImages[j]:detach()
         end
       elseif self.colorCount < count then
         for j = self.colorCount + 1, count do
-          passenger.uiElement:insertElementAtIndex(passenger.panelImages[j], j)
+          passenger.uiElement:addChild(passenger.panelImages[j])
+          passenger.uiElement:moveChild(passenger.panelImages[j], j)
         end
       end
     end

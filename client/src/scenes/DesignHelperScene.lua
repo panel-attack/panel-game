@@ -25,8 +25,8 @@ function DesignHelperScene:load()
   self.rankedSelection:addChild(trueLabel)
   self.rankedSelection:addChild(falseLabel)
   self.grid:createElementAt(3, 2, 2, 1, "ranked", self.rankedSelection)
-  self.rankedSelection:addElement(self:loadRankedSelection())
-  self.rankedSelection:addElement(self:loadRankedSelection())
+  self.rankedSelection:addChild(self:loadRankedSelection())
+  self.rankedSelection:addChild(self:loadRankedSelection())
 end
 
 function DesignHelperScene:loadGrid()

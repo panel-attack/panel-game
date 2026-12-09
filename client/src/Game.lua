@@ -59,6 +59,7 @@ end
 ---@field netClient NetClient
 ---@field battleRoom BattleRoom?
 ---@field globalCanvas love.graphics.Texture
+---@field isCanvasSizedToWindow boolean whether the canvas was last sized to the window, for the debug setting rather than 1280x720
 ---@field muteSound boolean
 ---@field rich_presence table
 ---@field input InputManager
@@ -98,6 +99,7 @@ local Game = class(
     self.canvasXScale = 1
     self.canvasYScale = 1
     self.backgroundColor = { 0.0, 0.0, 0.0 }
+    self.isCanvasSizedToWindow = false
 
     -- depends on canvasXScale
     self.globalCanvas = love.graphics.newCanvas(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT, {dpiscale=newCanvasSnappedScale(self)})
@@ -120,7 +122,7 @@ local Game = class(
     self.debugOverlay = nil
     self.debugButton = nil
 
-    self.uiRoot = UIElement({layoutRules = {sizing = Layout.fixedSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)}})
+    self.uiRoot = UIElement({layoutRules = {sizing = Layout.fixedSize(self.globalCanvas:getDimensions())}})
     self.notificationCenter = NotificationCenter({})
   end
 )
@@ -432,6 +434,7 @@ function Game:update(dt)
   self.netClient:update()
 
   handleShortcuts()
+  self:resizeCanvasForDebugSetting()
 
   prof.push("uiRoot update")
   self.uiRoot:update(dt)
@@ -594,6 +597,45 @@ function Game:toggleFullscreen()
   logger.debug("updating canvas scale from fullscreen toggle, toggling to " .. tostring(fullscreen))
   local newWidth, newHeight = love.graphics.getDimensions()
   self:updateCanvasPositionAndScale(newWidth, newHeight)
+end
+
+-- Returns the canvas's size, in the units scenes are laid out in
+---@return number width
+---@return number height
+function Game:getCanvasSize()
+  return self.globalCanvas:getDimensions()
+end
+
+-- Makes the canvas the given size, along with the game's ui root, which every element is sized from, and fits it to the
+-- window again as a resize of the window does, reloading the images and fonts if that changes the scale
+---@param width integer
+---@param height integer
+function Game:setCanvasSize(width, height)
+  local previousCanvas = self.globalCanvas
+  self.globalCanvas = love.graphics.newCanvas(width, height, {dpiscale = self:newCanvasSnappedScale()})
+  previousCanvas:release()
+  self.uiRoot:setLayoutRule("sizing", Layout.fixedSize(width, height))
+  self:handleResize(love.graphics.getDimensions())
+end
+
+local windowFlags = {}
+
+-- Sizes the canvas to the window while the debug setting asks for it, following the window's resizes, and back to
+-- 1280x720 when the setting is turned off
+function Game:resizeCanvasForDebugSetting()
+  local isSizedToWindow = DebugSettings.doesCanvasMatchWindow()
+  if isSizedToWindow then
+    -- the window's size in the system's units, points on macOS and phones, as the design boards measure screens
+    local windowWidth, windowHeight = love.window.getMode(windowFlags)
+    windowWidth, windowHeight = windowWidth - windowWidth % 2, windowHeight - windowHeight % 2
+    local canvasWidth, canvasHeight = self:getCanvasSize()
+    if canvasWidth ~= windowWidth or canvasHeight ~= windowHeight then
+      self:setCanvasSize(windowWidth, windowHeight)
+    end
+  elseif self.isCanvasSizedToWindow then
+    self:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  end
+  self.isCanvasSizedToWindow = isSizedToWindow
 end
 
 -- Returns the largest scale that shows the whole canvas in the window.

@@ -7,6 +7,7 @@ local InputSource = require("client.src.input.InputSource")
 local inputManager = require("client.src.inputManager")
 local Player = require("client.src.Player")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
+local ReleaseBuild = require("client.tests.ReleaseBuild")
 local logger = require("common.lib.logger")
 
 -- Returns a size by size element, floating at x, y in its parent when given a place
@@ -77,6 +78,7 @@ local function testATouchGoesToTheTopmostElementUnderIt()
   logger.trace("passed test testATouchGoesToTheTopmostElementUnderIt")
 end
 
+-- A debug build stops at the overflow, so this runs as a release build
 local function testAChildOutsideAParentThatDoesNotClipIsHit()
   withHolder(function(holder)
     local calls = {}
@@ -407,7 +409,7 @@ end
 local function testATapOnAButtonRowsTitleRunsTheRow()
   withHolder(function(holder)
     local runs = 0
-    local row = ui.ButtonMenuItem({title = "tap", translate = false, onClick = function()
+    local row = ui.ButtonMenuItem({title = "tap", translate = false, leastWidth = 100, onClick = function()
       runs = runs + 1
     end})
     holder:addChild(row)
@@ -514,7 +516,7 @@ testAnElementItsReleaseHidNoLongerActivates()
 testATouchAParentDragsDoesNotActivateTheElementItLandedOn()
 testAnElementOfTheSceneOnScreenIsHitThroughTheGamesTree()
 testAClippingElementWithNothingToScrollTakesNoTouch()
-testAChildOutsideAParentThatDoesNotClipIsHit()
+ReleaseBuild.run(testAChildOutsideAParentThatDoesNotClipIsHit)
 testAChildInTheFlowOutsideAParentThatClipsIsNotHit()
 testAFloatingChildOfAParentThatClipsIsHitOutsideItAndOverTheChildrenInItsFlow()
 testATouchTheElementDoesNotHandleGoesToItsParent()
