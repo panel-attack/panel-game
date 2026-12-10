@@ -18,6 +18,8 @@ Additionally we ask that you avoid use of LuaJIT's ffi module. LuaJIT is disable
 
 Finally, some more guidelines apply for code that runs in the gameplay loop:
 
+- Keep it deterministic  
+The engine runs frame by frame for rollback netcode, so gameplay code must give the same result on every machine and when replayed
 - Be mindful of performance  
 In particular avoid the use of shortlived tables to not overwhelm the garbage collector
 - Gameplay graphics have to be able to derive their state from the game state at any time and cannot rely on being updated  
@@ -41,9 +43,26 @@ Before adding a helper, constant, field, callback or mechanism, find the one the
 - A class gets what it needs from whoever owns it (constructor arguments, its scene, its parent element), not from a global. Don't add reads of `GAME` or other globals, or module-level state that tracks instances so a global function can act on them all; the owner of each instance calls it instead, as the owner of a UI tree lays it out.
 - UI elements change state, lay out and draw at set times, given in the class docs of `client/src/ui/UIElement.lua`.
 
+### Classes, requires and logging
+
+- Anything with instances is a `class(init, parent)`: the constructor is the first argument and the parent class, if any, the second. Don't hand-make a metatable with a `.new` function; a named alternative constructor such as `InputBudget.standard()` calls the class. Plain module tables are for stateless helpers.
+- Every `require` goes at the top of the file, assigned to a local; never inside a function, mid-file or inline.
+- Log with `logger` from `common.lib.logger`, never `print`.
+- Code that breaks these rules exists; fix it in code you are changing rather than copying it.
+
 ### Naming
 
 - A name tells the reader what a value holds or what a function does without reading its body; a function's name is the action and what it acts on.
+- A function's name starts with a verb or a question word, never a noun or an adjective (`title`, `sizing`, `pressed`), so a call alone tells whether it answers or acts. The first word promises:
+  - `get`, `find`, `count`, `list`: returns a value and changes nothing a caller can see; filling a cache doesn't count
+  - `is`, `has`, `can`, `should`, `does`: returns a boolean
+  - `set`: stores the value given; `show`, `hide`: changes what is visible now; `start`: begins something that ends later, such as a transition
+  - `on`: runs when the named event happens; `to`: returns the value converted; `create`, `new`: returns a new object
+  - any other verb: does what the verb says to what the rest of the name says
+- The verb names everything a caller sees happen, not one step of it: a function that saves a config isn't `nameFolderFontInConfig`, and one that starts a transition isn't `showTopScene`.
+- A function's comment says what each argument does and how the arguments affect each other, such as which one is ignored when another is given and when a callback runs.
+- Function names are camelCase with no `_`, except Lua's metamethods such as `__index`.
+- `sh tools/hooks/setup.sh` makes git check the names of the functions each commit adds, and refuse the commit when one breaks these rules; pull requests get a warning for each.
 - A boolean, and a function returning one, reads as a yes/no question: `isPressed`, `isOnScreen`, `shouldDispatchInputs`.
 - Name things by what they mean, not by how they were computed or where they came from. Put units and coordinate spaces in the name when they matter: `secondsHeld`.
 - Use the words the project, or the API it follows, already uses, such as Clay's terms in layout and "touch" for touch and mouse input; never invent a synonym.

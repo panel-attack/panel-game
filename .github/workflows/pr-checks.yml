@@ -1,6 +1,6 @@
 name: PR Checks
 
-# Both jobs are required checks on beta, so they run on every pull request and pass straight away when it changes nothing
+# The diagnostics and test jobs are required checks on beta, so they run on every pull request and pass straight away when it changes nothing
 # they check. A path filter on the trigger would leave them never reporting, and the pull request blocked.
 on:
   pull_request:
@@ -27,6 +27,7 @@ env:
     ^VsCodeStyleConfig\.lua-format$
     ^\.luarc\.json$
     ^build\.sh$
+    ^tools/
     ^\.github/workflows/(canary-release|create-love-archive)\.yml$
 
 jobs:
@@ -174,6 +175,30 @@ jobs:
 
           PYTHON
           exit 1
+
+  # Warns on each function a pull request adds whose name breaks the naming rules in AGENTS.md, the check the pre-commit
+  # hook from tools/hooks/setup.sh makes; it never fails the pull request, as contributors without the hook only get told
+  function-names:
+    name: Function Names
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install LuaJIT
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y luajit
+
+      - name: Test the check
+        run: luajit tools/lint/FunctionNameLintTests.lua
+
+      - name: Warn about new function names
+        run: |
+          git diff -U0 -M --diff-filter=AMR "origin/$GITHUB_BASE_REF...HEAD" -- '*.lua' \
+            | luajit tools/lint/lintFunctionNames.lua --github
 
   love2d-tests:
     name: Test Suite
