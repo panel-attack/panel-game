@@ -1,3 +1,6 @@
+local JitSetup = require("common.lib.JitSetup")
+-- before anything of the game's is compiled
+JitSetup.apply(jit)
 -- We need to setup the config save data so we can setup the window properties right from the start when love asks for them
 -- load before developer tools so they can wrap the config for test settings
 require("client.src.config")
