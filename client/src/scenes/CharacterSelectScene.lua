@@ -538,7 +538,7 @@ function CharacterSelectScene.applySuperSelectInteraction(characterButton)
     return true
   end
 
-  characterButton.lostFocus = function(self, inputSource)
+  characterButton.onFocusLost = function(self, inputSource)
     holdTimes[inputSource] = nil
     self.updateSuperSelectShader(self.superSelectImage, 0)
   end

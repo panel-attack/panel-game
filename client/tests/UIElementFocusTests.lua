@@ -243,7 +243,7 @@ end
 local function createLoggingElement(name, log)
   local element = UIElement({})
   element.onFocus = function() log[#log + 1] = name .. " onFocus" end
-  element.lostFocus = function() log[#log + 1] = name .. " lostFocus" end
+  element.onFocusLost = function() log[#log + 1] = name .. " onFocusLost" end
   return element
 end
 
@@ -257,7 +257,7 @@ local function testFocusCallbacksFollowWhatIsPushedAndPopped()
   root:focusChild(second, source)
   second:resignFocus(source)
 
-  local expected = "first onFocus, inner onFocus, inner lostFocus, first lostFocus, second onFocus, second lostFocus"
+  local expected = "first onFocus, inner onFocus, inner onFocusLost, first onFocusLost, second onFocus, second onFocusLost"
   assert(table.concat(log, ", ") == expected, "unexpected callbacks: " .. table.concat(log, ", "))
 end
 

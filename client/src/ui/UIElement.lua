@@ -70,34 +70,9 @@ local SCROLL_CUE_DEPTH = 36
 -- how far past its sides an element that clips along only one axis draws its children along the other, past any screen
 local UNCLIPPED_REACH = 10000
 
--- The base class of every UI element. An element's place and size come only from the layout solver (see LayoutSolver):
--- code reads them from layoutRect, the last layout's result, and never computes or writes them itself.
--- An element sits in its parent's flow unless its rules make it float; only what overlaps others or sits outside the
--- flow should float.
--- A layout solves only a tree that changed since the last one. Change rules or children in response to an event (input,
--- a data change, a new screen), never every frame, and never during a layout or a draw. The owner of a tree lays it out
--- in its update or in response to an event, never while drawing.
--- An element whose rules clip scrolls the children in its flow: setScroll and scrollChildIntoView move where they are
--- drawn and touched inside its rect and never lay anything out. It draws the theme's ScrollCue style on each side its content
--- continues past.
--- Drawing reads state and never changes it or lays anything out; an animation moves what is drawn rather than the layout,
--- and starts once a layout has given it any size it depends on.
--- A class whose elements a theme can restyle names a UI style file in uiStyle, which draws over the element's layout rect
--- (see UIStyle); a class that names none draws itself in drawSelf. The element's update loads the file and keeps it the
--- current theme's, so an element is updated before it is first drawn.
---
--- Input. An element acts on input in three ways and no others: handlePress for presses it reads itself, such as the
--- directions, activate for what a select, a click or a tap on it does, and back for what a back does. What an element
--- controls, such as a setting or the screen shown, changes only there, never because the element was selected, focused,
--- updated or drawn.
--- Focus is where presses go. Every input source (see InputSource) has a focus of its own: an element gives it to another
--- with focusChild, and the other gives it back with resignFocus. Something always has the focus, the scene's root when
--- nothing else does. Once a frame the scene offers each source's presses to the element with its focus and on up through
--- the elements that focused it until one uses them (dispatchPresses); an element never reads a press anywhere else.
--- An element with a selection, such as a menu or a grid cursor, focuses what it has selected: in onFocus when it gets the
--- focus, and again whenever the selection changes while it has it. lostFocus tells an element the focus left it.
--- A touch released inside the element it landed on calls the same activate (see touchHandler). onTouch, onDrag,
--- onRelease and onHold are only for a touch that drags or holds.
+-- The base class of every UI element: the layout solver places and sizes it in layoutRect, and it acts on the presses
+-- its focus brings it in handlePress, activate and back. The rules every element follows are in docs/Understanding
+-- the Codebase.md, under UI elements.
 ---@class UiElement
 ---@overload fun(options: UiElementOptions): UiElement
 local UIElement = class(
@@ -795,7 +770,7 @@ end
 
 ---Called when the element loses the input source's focus
 ---@param inputSource InputSource
-function UIElement:lostFocus(inputSource)
+function UIElement:onFocusLost(inputSource)
 end
 
 -- Offers the element what the input source pressed this frame: handlePress first, then a select to activate and a back
@@ -866,7 +841,7 @@ local function popFocusBelow(element, inputSource)
     element, child = child, child.focusedChild[inputSource]
   end
   for i = #popped, 1, -1 do
-    popped[i]:lostFocus(inputSource)
+    popped[i]:onFocusLost(inputSource)
   end
 end
 
