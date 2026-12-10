@@ -44,6 +44,14 @@ Before adding a helper, constant, field, callback or mechanism, find the one the
 ### Naming
 
 - A name tells the reader what a value holds or what a function does without reading its body; a function's name is the action and what it acts on.
+- A function's name starts with a verb or a question word, never a noun or an adjective (`title`, `sizing`, `pressed`), so a call alone tells whether it answers or acts. The first word promises:
+  - `get`, `find`, `count`, `list`: returns a value and changes nothing a caller can see; filling a cache doesn't count
+  - `is`, `has`, `can`, `should`, `does`: returns a boolean
+  - `set`: stores the value given; `show`, `hide`: changes what is visible now; `start`: begins something that ends later, such as a transition
+  - `on`: runs when the named event happens; `to`: returns the value converted; `create`, `new`: returns a new object
+  - any other verb: does what the verb says to what the rest of the name says
+- Function names are camelCase with no `_`, except Lua's metamethods such as `__index`.
+- `sh tools/hooks/setup.sh` makes git check the names of the functions each commit adds, and refuse the commit when one breaks these rules; pull requests get a warning for each.
 - A boolean, and a function returning one, reads as a yes/no question: `isPressed`, `isOnScreen`, `shouldDispatchInputs`.
 - Name things by what they mean, not by how they were computed or where they came from. Put units and coordinate spaces in the name when they matter: `secondsHeld`.
 - Use the words the project, or the API it follows, already uses, such as Clay's terms in layout and "touch" for touch and mouse input; never invent a synonym.
