@@ -15,6 +15,11 @@ function CharacterSelectChallenge:customLoad(sceneParams)
   self:loadUserInterface()
 end
 
+---@return Player
+function CharacterSelectChallenge:getDefaultPointerPlayer()
+  return self.battleRoom.players[1]
+end
+
 function CharacterSelectChallenge:loadUserInterface()
   self.ui.grid = ui.Grid({unitSize = 100, gridWidth = 9, gridHeight = 6, unitMargin = 8, hAlign = "center", vAlign = "center"})
   self.uiRoot:addChild(self.ui.grid)
