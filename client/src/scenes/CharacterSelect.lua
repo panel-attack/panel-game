@@ -207,6 +207,12 @@ function CharacterSelect:createPlayerIcon(player)
   return playerIcon
 end
 
+-- Mouse and touch events may not belong to an assigned input device.
+---@return Player
+function CharacterSelect:getDefaultPointerPlayer()
+  return GAME.localPlayer
+end
+
 ---@return TextButton readyButton
 function CharacterSelect:createReadyButton()
   local readyButton = ui.TextButton({
@@ -218,15 +224,15 @@ function CharacterSelect:createReadyButton()
   })
 
   -- assign player generic callback
-  readyButton.onClick = function(self, inputSource, holdTime)
+  readyButton.onClick = function(button, inputSource, holdTime)
     local player
     if inputSource and inputSource.player then
       player = inputSource.player
     else
-      player = GAME.localPlayer
+      player = self:getDefaultPointerPlayer()
     end
     player:setWantsReady(not player.settings.wantsReady)
-    self:playValidationSfx()
+    button:playValidationSfx()
   end
   readyButton.onSelect = readyButton.onClick
 
@@ -423,10 +429,12 @@ function CharacterSelect:getCharacterButtons()
       local player
       if inputSource and inputSource.player then
         player = inputSource.player
-      elseif tableUtils.trueForAny(self.players, function(p) return p == GAME.localPlayer end) then
-         player = GAME.localPlayer
       else
-        return
+        local defaultPlayer = self:getDefaultPointerPlayer()
+        if not tableUtils.trueForAny(self.players, function(p) return p == defaultPlayer end) then
+          return
+        end
+        player = defaultPlayer
       end
 
       if character then
