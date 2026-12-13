@@ -40,7 +40,6 @@ function DiffLines.read(diff)
   return lines
 end
 
--- Lua files written outside this project, which keep their own style
 local WRITTEN_ELSEWHERE_PATHS = {
   "^client/lib/", "^server/lib/", "^updater/", "^%.vscode/", "^common/lib/dkjson%.lua$", "^common/lib/socket",
   "^common/lib/csprng%.lua$", "^common/lib/jprof/", "^common/lib/import%.lua$", "^common/lib/class%.lua$",
@@ -48,14 +47,14 @@ local WRITTEN_ELSEWHERE_PATHS = {
 }
 
 ---@param path string a file, from the repository's root
----@return boolean # whether the file was written outside this project, so the checks leave it alone
-function DiffLines.isWrittenElsewhere(path)
+---@return boolean # whether this project wrote the file, rather than copying it in from elsewhere
+function DiffLines.isWrittenHere(path)
   for _, pattern in ipairs(WRITTEN_ELSEWHERE_PATHS) do
     if path:find(pattern) then
-      return true
+      return false
     end
   end
-  return false
+  return true
 end
 
 return DiffLines

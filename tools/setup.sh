@@ -10,20 +10,31 @@ printInstallCommand() {
   if command -v brew > /dev/null 2>&1; then
     echo "  brew install $*"
   elif command -v apt-get > /dev/null 2>&1; then
-    echo "  sudo apt-get install $*"
+    echo "  sudo apt-get install $(echo "$*" | sed 's/node/nodejs/')"
   elif command -v dnf > /dev/null 2>&1; then
-    echo "  sudo dnf install $*"
+    echo "  sudo dnf install $(echo "$*" | sed 's/node/nodejs/')"
   elif command -v pacman > /dev/null 2>&1; then
-    echo "  sudo pacman -S $*"
+    echo "  sudo pacman -S $(echo "$*" | sed 's/node/nodejs/')"
   else
-    echo "  $* from your package manager"
+    echo "  $* from your package manager, or node from https://nodejs.org"
   fi
 }
 
 . tools/hooks/findLua.sh
+missing=
 if [ -z "$interpreter" ]; then
-  echo "The checks run on Lua. Install it, then run this again:"
-  printInstallCommand luajit
+  missing=luajit
+fi
+if ! command -v node > /dev/null 2>&1; then
+  missing="$missing node"
+fi
+if [ -n "$missing" ]; then
+  echo "The checks run on Lua and node. Install them, then run this again:"
+  printInstallCommand $missing
+  exit 1
+fi
+if ! printf '' | node tools/lint/findComments.mjs > /dev/null; then
+  echo "node $(node --version) can't run tools/lint/findComments.mjs. Install a current node from https://nodejs.org, then run this again"
   exit 1
 fi
 
@@ -55,6 +66,10 @@ setStep() {
 # from before checkChanges.sh runs the function name check it has instead, and one from before a check goes on without it
 setStep pre-commit 'checkFunctionNames[.]sh' 'hooks="$(git rev-parse --show-toplevel)/tools/hooks"; if [ -f "$hooks/checkChanges.sh" ]; then sh "$hooks/checkChanges.sh" || exit 1; elif [ -f "$hooks/checkFunctionNames.sh" ]; then sh "$hooks/checkFunctionNames.sh" || exit 1; fi' \
   "checks the lint rules"
+setStep pre-commit 'checkComments[.]sh' 'comments="$(git rev-parse --show-toplevel)/tools/hooks/checkComments.sh"; [ ! -f "$comments" ] || sh "$comments" || exit 1' \
+  "checks that each new comment was judged"
+setStep post-rewrite 'checkComments[.]sh' 'comments="$(git rev-parse --show-toplevel)/tools/hooks/checkComments.sh"; rewritten="$(git rev-parse --git-path rewrittenCommits)"; cat > "$rewritten"; [ "$1" != rebase ] || [ ! -f "$comments" ] || sh "$comments" rewritten < "$rewritten"; exec < "$rewritten"' \
+  "checks that each comment a rebase's commits add was judged"
 setStep commit-msg 'checkCommitMessage[.]sh' 'script="$(git rev-parse --show-toplevel)/tools/hooks/checkCommitMessage.sh"; [ ! -f "$script" ] || sh "$script" "$1" || exit 1' \
   "checks that the message keeps the sections of .gitmessage"
 setStep prepare-commit-msg '[.]gitmessage' 'template="$(git rev-parse --show-toplevel)/.gitmessage"; [ -n "$2" ] || [ ! -f "$template" ] || { cat "$template" "$1" > "$1.new" && mv "$1.new" "$1"; }' \

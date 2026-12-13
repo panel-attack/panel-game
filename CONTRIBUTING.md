@@ -4,7 +4,7 @@ The best place to coordinate contributions is through the issue tracker and the 
 
 If you have an idea, please reach out in the #pa-development channel of the discord or on github to make sure others agree and coordinate.  
 
-Whether you write changes or review them, run `sh tools/setup.sh` once in your clone: commit messages then start from `.gitmessage`, and git refuses a commit that breaks the rules `tools/lint` checks or drops a section of the message.
+Whether you write changes or review them, run `sh tools/setup.sh` once in your clone: commit messages then start from `.gitmessage`, and git refuses a commit that breaks the rules `tools/lint` checks, drops a section of the message, or adds a comment nobody judged.
 
 Please follow the following code guidelines when contributing:
 
@@ -75,6 +75,27 @@ Before adding a helper, constant, field, callback or mechanism, find the one the
 - Document each fact once, in the file that owns it, usually its class docs; other docs point there. `docs/Understanding the Codebase.md` only points to where each part is documented.
 - Document the contract and the intent: what a class is for, what a function does and what its callers must know. Leave out defaults a reader would assume, implementation details that may change, and how the code happens to be used today.
 - The docs for modders in `docs/` describe only what is released and supported; leave out features and formats that aren't ready for mods to rely on.
+
+### Comments
+
+A comment says what no name, test or commit message can, and stays true after the commit that adds it. Four kinds are worth writing:
+
+- A file header: what the file is for, and how to run it when no runner finds it.
+- A class doc: a short overview of what the class is for, in three lines or fewer.
+- A function doc: what the function does and what its callers must know, such as side effects, the order calls must come in and what it returns at the edges, in three lines or fewer. A test's doc says the behavior the test holds.
+- Why code that looks wrong is right because of something outside the game: LÖVE, a library, a platform or the server's protocol.
+
+Anything else goes:
+
+- What a value holds, or why the game's own code looks odd, goes in a name: rename the field, local or function, or split the code until it reads.
+- Why the change was made, or what the code did before, goes in the commit message. A behavior a test checks needs no comment.
+- A workaround for a bug: fix the bug, or file an issue.
+- Code left off for a developer to switch on: delete it, or make it a debug setting.
+- The next line or an annotation again in prose, labels such as `Note:`, line numbers and other details the next refactor breaks, commented-out code, and anything wrong or incomplete.
+
+`-- after the mode's own elements, so the pause menu draws over them` above `self:createPauseMenu()` says why the line moved, which matters only until it is committed, and a test checks the order; it goes.
+
+After `sh tools/setup.sh`, git lists each comment a commit adds, other than short class and function docs. Delete each one, or keep it with the command git prints and the reason it is necessary.
 
 ## Pull requests
 

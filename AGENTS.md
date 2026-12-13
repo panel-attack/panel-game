@@ -5,7 +5,7 @@ Guidance for coding agents working in this repository. The rules every contribut
 ## Setup
 
 - Clone [panel-attack-control](https://github.com/panel-attack/panel-attack-control) beside this repository and put its `panelAttackControl` on the PATH, as its [README](https://github.com/panel-attack/panel-attack-control#installing) says. Run the game only through it, never with `love` yourself: it keeps each branch's saves out of the player's profile.
-- Run `sh tools/setup.sh` once per clone, so commit messages start from `.gitmessage` and git refuses a commit that breaks the rules `tools/lint` checks or drops a section of the message.
+- Run `sh tools/setup.sh` once per clone, so commit messages start from `.gitmessage` and git refuses a commit that breaks the rules `tools/lint` checks, drops a section of the message, or adds a comment nobody judged. Judge each comment it lists yourself, by [Comments](CONTRIBUTING.md#comments).
 
 ## Checking a change
 

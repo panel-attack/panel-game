@@ -11,23 +11,32 @@ local MESSAGE = "chains more than one and or or in an assignment; use an if or n
 ---@field line integer the line in the file after the change
 ---@field message string what is wrong and what to do
 
--- The code of the line without its strings and its comment
----@param text string
+-- Returns the line's code with its strings, long strings included, blanked and its comment cut off
+---@param text string a line of Lua
 ---@return string
-local function stripStringsAndComment(text)
+local function readCode(text)
   local code = {}
-  local quote = nil
   local i = 1
   while i <= #text do
     local character = text:sub(i, i)
-    if quote then
-      if character == "\\" then
-        i = i + 1
-      elseif character == quote then
-        quote = nil
+    if character == "\"" or character == "'" then
+      local stringStart = i
+      i = i + 1
+      while i <= #text and text:sub(i, i) ~= character do
+        if text:sub(i, i) == "\\" then
+          i = i + 2
+        else
+          i = i + 1
+        end
       end
-    elseif character == "\"" or character == "'" then
-      quote = character
+      code[#code + 1] = string.rep(" ", math.min(i, #text) - stringStart + 1)
+    elseif text:find("^%[=*%[", i) then
+      local _, closeEnd = text:find("]" .. text:match("^%[(=*)%[", i) .. "]", i, true)
+      if not closeEnd then
+        break
+      end
+      code[#code + 1] = string.rep(" ", closeEnd - i + 1)
+      i = closeEnd
     elseif text:sub(i, i + 1) == "--" then
       break
     else
@@ -38,7 +47,7 @@ local function stripStringsAndComment(text)
   return table.concat(code)
 end
 
----@param code string a line's code without strings and comments
+---@param code string a line's code with its strings blanked and its comment cut off
 ---@return boolean # whether the line assigns: it has an = that is not part of ==, ~=, <= or >=
 local function isAssignment(code)
   return code:find("[^=~<>]=[^=]") ~= nil
@@ -64,8 +73,8 @@ function LogicChainLint.findProblems(diff)
   local problems = {}
   for _, diffLine in ipairs(DiffLines.read(diff)) do
     local path = diffLine.path
-    if diffLine.isAdded and path and path:find("%.lua$") and not DiffLines.isWrittenElsewhere(path) then
-      local code = stripStringsAndComment(diffLine.text)
+    if diffLine.isAdded and path and path:find("%.lua$") and DiffLines.isWrittenHere(path) then
+      local code = readCode(diffLine.text)
       if isAssignment(code) and countAndOr(code) > 1 then
         problems[#problems + 1] = {path = path, line = diffLine.line, message = MESSAGE}
       end

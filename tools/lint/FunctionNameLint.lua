@@ -90,7 +90,7 @@ end
 ---@param path string
 ---@return boolean
 local function isSkipped(path)
-  if not path:find("%.lua$") or DiffLines.isWrittenElsewhere(path) then
+  if not path:find("%.lua$") or not DiffLines.isWrittenHere(path) then
     return true
   end
   for _, pattern in ipairs(TEST_PATHS) do

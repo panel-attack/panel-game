@@ -87,7 +87,13 @@ local function testLibrariesAreLeftAlone()
   assert(#problems == 0, describeLines(problems))
 end
 
+local function testDashesInALongStringDoNotEndTheCode()
+  local problems = LogicChainLint.findProblems(makeDiff("client/src/Help.lua", {"local x = [[--]] and a or b"}))
+  assert(describeLines(problems) == "client/src/Help.lua:1", describeLines(problems))
+end
+
 local tests = {
+  testDashesInALongStringDoNotEndTheCode,
   testAnAssignmentWithAndThenOrIsFound,
   testOneAndOrOneOrPasses,
   testLinesThatAreNotAssignmentsPass,
