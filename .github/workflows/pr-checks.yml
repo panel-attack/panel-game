@@ -177,7 +177,7 @@ jobs:
           exit 1
 
   # Warns on each line a pull request adds that breaks a rule tools/lint checks, such as function names, the checks the
-  # pre-commit hook from tools/hooks/setup.sh runs; it never fails the pull request, as contributors without the hook only
+  # pre-commit hook from tools/setup.sh runs; it never fails the pull request, as contributors without the hook only
   # get told
   lint:
     name: Lint

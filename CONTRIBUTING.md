@@ -4,6 +4,8 @@ The best place to coordinate contributions is through the issue tracker and the 
 
 If you have an idea, please reach out in the #pa-development channel of the discord or on github to make sure others agree and coordinate.  
 
+Whether you write changes or review them, run `sh tools/setup.sh` once in your clone: commit messages then start from `.gitmessage`, and git refuses a commit that breaks the rules `tools/lint` checks or drops a section of the message.
+
 Please follow the following code guidelines when contributing:
 
 - Keep the code maintainable and clean
@@ -62,7 +64,7 @@ Before adding a helper, constant, field, callback or mechanism, find the one the
 - The verb names everything a caller sees happen, not one step of it: a function that saves a config isn't `nameFolderFontInConfig`, and one that starts a transition isn't `showTopScene`.
 - A function's comment says what each argument does and how the arguments affect each other, such as which one is ignored when another is given and when a callback runs.
 - Function names are camelCase with no `_`, except Lua's metamethods such as `__index`.
-- `sh tools/hooks/setup.sh` makes git check the names of the functions each commit adds, and refuse the commit when one breaks these rules; pull requests get a warning for each.
+- `sh tools/setup.sh` makes git check the names of the functions each commit adds, and refuse the commit when one breaks these rules; pull requests get a warning for each.
 - A boolean, and a function returning one, reads as a yes/no question: `isPressed`, `isOnScreen`, `shouldDispatchInputs`.
 - Name things by what they mean, not by how they were computed or where they came from. Put units and coordinate spaces in the name when they matter: `secondsHeld`.
 - Use the words the project, or the API it follows, already uses, such as Clay's terms in layout and "touch" for touch and mouse input; never invent a synonym.
@@ -156,7 +158,7 @@ end
 - You should set your editor to use 2 spaces of identation. (not tabs)
 - Avoid lines longer than 140 characters
 - All control flow like `if` and functions should be on multiple lines, not condensed into a single line. Putting it all on a single line can make it harder to follow the flow.
-- An assignment uses at most one `and` or `or`. `x = a and b or c` and `x = not a or b or c` make the reader work out which operator binds first and what each value falls back to; write an `if`, or name the parts with locals. The checks `sh tools/hooks/setup.sh` installs refuse a commit that adds one.
+- An assignment uses at most one `and` or `or`. `x = a and b or c` and `x = not a or b or c` make the reader work out which operator binds first and what each value falls back to; write an `if`, or name the parts with locals. The checks `sh tools/setup.sh` installs refuse a commit that adds one.
 
 For those using VSCode we recommend using this [styling extension](https://marketplace.visualstudio.com/items?itemName=Koihik.vscode-lua-format) with the configuration file in the repository named VsCodeStyleConfig.lua-format
 
