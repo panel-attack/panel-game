@@ -176,10 +176,11 @@ jobs:
           PYTHON
           exit 1
 
-  # Warns on each function a pull request adds whose name breaks the naming rules in AGENTS.md, the check the pre-commit
-  # hook from tools/hooks/setup.sh makes; it never fails the pull request, as contributors without the hook only get told
-  function-names:
-    name: Function Names
+  # Warns on each line a pull request adds that breaks a rule tools/lint checks, such as function names, the checks the
+  # pre-commit hook from tools/hooks/setup.sh runs; it never fails the pull request, as contributors without the hook only
+  # get told
+  lint:
+    name: Lint
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
@@ -192,13 +193,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y luajit
 
-      - name: Test the check
-        run: luajit tools/lint/FunctionNameLintTests.lua
+      - name: Test the checks
+        run: luajit tools/lint/FunctionNameLintTests.lua && luajit tools/lint/LogicChainLintTests.lua
 
-      - name: Warn about new function names
+      - name: Warn about new code that breaks the lint rules
         run: |
           git diff -U0 -M --diff-filter=AMR "origin/$GITHUB_BASE_REF...HEAD" -- '*.lua' \
-            | luajit tools/lint/lintFunctionNames.lua --github
+            | luajit tools/lint/lintChanges.lua --github
 
   love2d-tests:
     name: Test Suite
