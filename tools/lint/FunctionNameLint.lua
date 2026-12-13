@@ -1,6 +1,8 @@
 -- Finds the functions a diff adds whose names break the naming rules in AGENTS.md: a name starts with a verb or a question
 -- word, so a reader tells from a call alone whether it acts or answers, and has no _ in it. Only new names are checked;
 -- a function the diff edits or moves keeps its name.
+local DiffLines = require("DiffLines")
+
 local FunctionNameLint = {}
 
 -- Words a name may start with that say it answers rather than acts; AGENTS.md says what each promises
@@ -68,12 +70,8 @@ local LOVE_CALLBACKS = {
   "threaderror", "errorhandler", "errhand", "run",
 }
 
--- Files whose functions are not the game's own or are tests, which name their helpers as they read best
-local SKIPPED_PATHS = {
-  "^client/tests/", "^common/tests/", "^server/tests/", "^client/lib/", "^server/lib/", "^updater/", "^%.vscode/",
-  "^common/lib/dkjson%.lua$", "^common/lib/socket", "^common/lib/csprng%.lua$", "^common/lib/jprof/",
-  "^common/lib/import%.lua$", "^common/lib/class%.lua$", "^server/simplecsv%.lua$", "^server/stridx%.lua$",
-}
+-- Tests, which name their helpers as they read best
+local TEST_PATHS = {"^client/tests/", "^common/tests/", "^server/tests/"}
 
 local isStartingWord = {}
 for _, list in ipairs({QUESTION_WORDS, KIND_WORDS, VERBS}) do
@@ -86,19 +84,16 @@ for _, name in ipairs(LOVE_CALLBACKS) do
   isLoveCallback[name] = true
 end
 
----@class FunctionNameProblem
----@field path string the file, from the repository's root
----@field line integer the line of the function in the file after the change
+---@class FunctionNameProblem : LintProblem
 ---@field name string the function's own name, without the table it is on
----@field message string what is wrong and what to do
 
 ---@param path string
 ---@return boolean
 local function isSkipped(path)
-  if not path:find("%.lua$") then
+  if not path:find("%.lua$") or DiffLines.isWrittenElsewhere(path) then
     return true
   end
-  for _, pattern in ipairs(SKIPPED_PATHS) do
+  for _, pattern in ipairs(TEST_PATHS) do
     if path:find(pattern) then
       return true
     end
@@ -148,30 +143,12 @@ end
 local function readDefinitions(diff)
   local added = {}
   local isRemovedName = {}
-  local path
-  local line = 0
-  for text in (diff .. "\n"):gmatch("([^\n]*)\n") do
-    local newPath = text:match("^%+%+%+ b/(.+)$")
-    local newStart = text:match("^@@ %-%d+,?%d* %+(%d+)")
-    if newPath or text:find("^%+%+%+ /dev/null") then
-      path = newPath
-    elseif text:find("^%-%-%- ") or text:find("^diff ") then
-      path = nil
-    elseif newStart then
-      line = tonumber(newStart)
-    elseif text:find("^%+") then
-      local name = findDefinedName(text:sub(2))
-      if name and path then
-        added[#added + 1] = {path = path, line = line, name = name}
-      end
-      line = line + 1
-    elseif text:find("^%-") then
-      local name = findDefinedName(text:sub(2))
-      if name then
-        isRemovedName[name] = true
-      end
-    elseif text:find("^ ") then
-      line = line + 1
+  for _, diffLine in ipairs(DiffLines.read(diff)) do
+    local name = findDefinedName(diffLine.text)
+    if name and not diffLine.isAdded then
+      isRemovedName[name] = true
+    elseif name and diffLine.path then
+      added[#added + 1] = {path = diffLine.path, line = diffLine.line, name = name}
     end
   end
   return added, isRemovedName
@@ -188,7 +165,8 @@ function FunctionNameLint.findProblems(diff)
     if not isRemovedName[definition.name] and not isSkipped(definition.path) then
       local message = findProblemWith(definition.name)
       if message then
-        problems[#problems + 1] = {path = definition.path, line = definition.line, name = definition.name, message = message}
+        problems[#problems + 1] = {path = definition.path, line = definition.line, name = definition.name,
+          message = definition.name .. " " .. message}
       end
     end
   end

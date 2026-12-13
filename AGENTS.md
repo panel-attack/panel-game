@@ -5,7 +5,7 @@ Guidance for coding agents working in this repository. The rules every contribut
 ## Setup
 
 - Clone [panel-attack-control](https://github.com/panel-attack/panel-attack-control) beside this repository and put its `panelAttackControl` on the PATH, as its [README](https://github.com/panel-attack/panel-attack-control#installing) says. Run the game only through it, never with `love` yourself: it keeps each branch's saves out of the player's profile.
-- Run `sh tools/hooks/setup.sh` once per clone, so git refuses a commit that breaks the naming rules.
+- Run `sh tools/hooks/setup.sh` once per clone, so git refuses a commit that breaks the rules `tools/lint` checks.
 
 ## Checking a change
 
@@ -15,4 +15,4 @@ Guidance for coding agents working in this repository. The rules every contribut
 
 ## When a reviewer corrects you
 
-Fix the mistake, and if it shows a rule [CONTRIBUTING.md](CONTRIBUTING.md) doesn't have, add the rule there. Prefer a rule a check can enforce, as `tools/lint` enforces the first word and `_` rules of function names.
+Fix the mistake, and if it shows a rule [CONTRIBUTING.md](CONTRIBUTING.md) doesn't have, add the rule there. Prefer a rule a check can enforce, as `tools/lint` enforces the first word and `_` rules of function names and the one `and` or `or` an assignment may use.
