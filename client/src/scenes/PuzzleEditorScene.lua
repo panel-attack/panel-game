@@ -2,7 +2,6 @@ local Panel = require("common.engine.Panel")
 local Puzzle = require("common.engine.Puzzle")
 local class = require("common.lib.class")
 local logger = require("common.lib.logger")
-local consts = require("common.engine.consts")
 local ui = require("client.src.ui")
 local TouchInputDetector = require("client.src.TouchInputDetector")
 local GameBaseScene = require("client.src.scenes.GameBaseScene")
@@ -20,6 +19,7 @@ end
 
 -- room between a palette button's edge and its image, where the picked tool's fill shows
 local PALETTE_IMAGE_PADDING = 4
+local COLORLESS_PANEL_COLOR = 9
 
 -- Returns a palette button that shows the image inside its padding and runs the action when pressed
 ---@param image love.Texture
@@ -102,14 +102,14 @@ function PuzzleEditorScene:createUI()
   self.rootPanel = ui.StackPanel({
     alignment = "left",
     layoutRules = {
-      sizing = {vertical = Layout.fixed(consts.CANVAS_HEIGHT)},
+      sizing = {horizontal = Layout.GROW, vertical = Layout.GROW},
       padding = {top = 20},
       floating = Layout.floatAt("centerCenter")
     }
   })
 
   self.gameViewPanel = ui.UiElement({
-    layoutRules = {sizing = Layout.fixedSize(consts.CANVAS_WIDTH - 320, consts.CANVAS_HEIGHT)}
+    layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}}
   })
 
   self.puzzleGrid = self:createPuzzleGrid()
@@ -156,7 +156,7 @@ function PuzzleEditorScene:createPaletteButtons()
   local colors = Panel.extendedRegularColorsArray()
   table.insert(colors, 1, 0)  -- empty
   table.insert(colors, 8)     -- shock
-  table.insert(colors, 9)     -- colorless
+  table.insert(colors, COLORLESS_PANEL_COLOR)
 
   local palettePanel = ui.UiElement({
     layoutRules = {sizing = Layout.fixedSize(280, 300)}
@@ -291,7 +291,21 @@ function PuzzleEditorScene:createPanelButton(color)
   return self:createPanelButtonSmall(color, 60)
 end
 
+-- Picks the panel color the palette places, leaving the cursor and garbage modes
+---@param color integer
+function PuzzleEditorScene:selectPanelType(color)
+  self.selectedPanelType = color
+  self.cursorMode = false
+  self.garbageMode = false
+  self.shockGarbageMode = false
+  self:updatePaletteSelection()
+  self:playValidationSfx()
+end
+
 function PuzzleEditorScene:createPanelButtonSmall(color, size)
+  local onClick = function()
+    self:selectPanelType(color)
+  end
   if color == 0 then
     -- Empty panel - use a text button
     return ui.TextButton({
@@ -301,43 +315,15 @@ function PuzzleEditorScene:createPanelButtonSmall(color, size)
         translate = false
       }),
       layoutRules = {sizing = Layout.fixedSize(size, size)},
-      onClick = function()
-        self.selectedPanelType = color
-        self.cursorMode = false
-        self.garbageMode = false
-        self.shockGarbageMode = false
-        self:updatePaletteSelection()
-        self:playValidationSfx()
-      end
+      onClick = onClick
     })
-  elseif color == 9 then
-    -- Colorless panel - use the actual panel image
-    local stack = self.match.stacks[1]
-    local panelsData = panels[stack.panels_dir]
-
-    return createPaletteImageButton(panelsData.greyPanel, size, function()
-      self.selectedPanelType = color
-      self.cursorMode = false
-      self.garbageMode = false
-      self.shockGarbageMode = false
-      self:updatePaletteSelection()
-      self:playValidationSfx()
-    end)
-  else
-    -- Regular colored panels (1-8) - use the actual panel image
-    local stack = self.match.stacks[1]
-    local panelsData = panels[stack.panels_dir]
-    local panelImage = panelsData.displayIcons[color]
-
-    return createPaletteImageButton(panelImage, size, function()
-      self.selectedPanelType = color
-      self.cursorMode = false
-      self.garbageMode = false
-      self.shockGarbageMode = false
-      self:updatePaletteSelection()
-      self:playValidationSfx()
-    end)
   end
+  local panelsData = panels[self.match.stacks[1].panels_dir]
+  local panelImage = panelsData.displayIcons[color]
+  if color == COLORLESS_PANEL_COLOR then
+    panelImage = panelsData.greyPanel
+  end
+  return createPaletteImageButton(panelImage, size, onClick)
 end
 
 function PuzzleEditorScene:createCursorButton(size)
@@ -420,7 +406,7 @@ function PuzzleEditorScene:getColorName(color)
     [6] = "Inv Tri",
     [7] = "Squares",
     [8] = "Shock",
-    [9] = "Colorless"
+    [COLORLESS_PANEL_COLOR] = "Colorless"
   }
   return names[color] or "Unknown"
 end
@@ -556,7 +542,7 @@ function PuzzleEditorScene:placeGarbageBlock()
         panel:clear(true, false)
         panel.isGarbage = true
         panel.metal = self.shockGarbageMode
-        panel.color = 9 -- colorless
+        panel.color = COLORLESS_PANEL_COLOR
         panel.garbageId = garbageId
         panel.x_offset = col - minCol
         panel.y_offset = row - minRow
