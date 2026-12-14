@@ -8,6 +8,7 @@
 --     love ./testLauncher.lua debug PuzzleSetIteratorTests
 --     love ./testLauncher.lua PuzzleSetIteratorTests
 --     love ./testLauncher.lua debug
+DEBUG_ENABLED = true
 if arg[2] == "debug" then
   require("client.src.developer")
 end

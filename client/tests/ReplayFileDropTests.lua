@@ -351,6 +351,16 @@ local function testUnavailableStatesDoNotReadTheFile()
   end
 end
 
+-- Runs the test as a player's build, which refuses the replays of other versions a debug build plays
+---@param test fun()
+local function runAsReleaseBuild(test)
+  local isDebugEnabled = DEBUG_ENABLED
+  DEBUG_ENABLED = false
+  local success, err = pcall(test)
+  DEBUG_ENABLED = isDebugEnabled
+  assert(success, err)
+end
+
 local function testIncompatibleVersionUsesExistingWarning()
   resetNavigation()
   local data = makeReplayData()
@@ -480,7 +490,7 @@ local function runTests()
   testAcceptsDataPlaybackRunsWith()
   testValidControllerAndTouchInputStreams()
   testUnavailableStatesDoNotReadTheFile()
-  testIncompatibleVersionUsesExistingWarning()
+  runAsReleaseBuild(testIncompatibleVersionUsesExistingWarning)
   testLegacyReplayFiles()
   testBrowserUsesSharedLoading()
   testLoadingDoesNotCreateMatch()
