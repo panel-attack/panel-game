@@ -1,103 +1,101 @@
 local Scene = require("client.src.scenes.Scene")
 local ui = require("client.src.ui")
-local Layout = require("client.src.ui.Layout")
 local class = require("common.lib.class")
-local consts = require("common.engine.consts")
-local save = require("client.src.save")
-local logger = require("common.lib.logger")
 local InputSource = require("client.src.input.InputSource")
 
-local LanguageSelectSetupScene = class(function(self, sceneParams)
+local TITLE = "Select your language"
+
+-- The first run's choice of language: a row for each language named in its own language, at the bottom of the screen. The
+-- highlighted language is tried at once, so the screen shows in it, with a card about its translation when it has one.
+---@class LanguageSelectSetupScene : Scene
+---@field card MenuCard the card about the tried language's translation
+---@field disclaimer Label the card's text
+---@field page MenuPage the rows, under the card while the tried language has one
+---@overload fun(sceneParams: table?): LanguageSelectSetupScene
+local LanguageSelectSetupScene = class(
+---@param self LanguageSelectSetupScene
+function(self, sceneParams)
   self.music = {"main"}
-  self:load(sceneParams)
+  self:setMenuBackground()
+  self:load()
 end, Scene)
-
-function LanguageSelectSetupScene:load(sceneParams)
-  local contentStack = ui.StackPanel({
-    alignment = "top",
-    layoutRules = {
-      sizing = {horizontal = Layout.fixed(consts.CANVAS_WIDTH)},
-      childAlignment = {x = "center"},
-      floating = Layout.floatAt("centerCenter")
-    }
-  })
-  self.uiRoot:addChild(contentStack)
-
-  local titleLabel = ui.Label.createBody({
-    text = "Select your language",
-    translate = false
-  })
-  contentStack:addChild(titleLabel)
-
-  local spacer = ui.UiElement({
-    layoutRules = {sizing = Layout.fixedSize(1, 30)}
-  })
-  contentStack:addChild(spacer)
-
-  -- made before the menu, whose first row is selected as the menu is built and shows its disclaimer here
-  self.disclaimerLabel = ui.Label.createBody({
-    text = "",
-    translate = false
-  })
-
-  self.menu = self:createLanguageMenu()
-  contentStack:addChild(self.menu)
-  self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
-
-  contentStack:addChild(ui.UiElement({
-    layoutRules = {sizing = Layout.fixedSize(1, 60)}
-  }))
-
-  contentStack:addChild(self.disclaimerLabel)
-end
-
--- Switches the game to the language and shows its translation disclaimer, which English doesn't have
----@param languageCode LanguageCode
-function LanguageSelectSetupScene:setLanguage(languageCode)
-  GAME:setLanguage(languageCode)
-  self.disclaimerLabel.fontSize = Localization.languageCodeToFontData[languageCode].fontSize
-  if languageCode == "EN" then
-    self.disclaimerLabel:setText("", nil, false)
-  else
-    self.disclaimerLabel:setText("translation_disclaimer", nil, true)
-    self.disclaimerLabel:refreshLocalization()
-  end
-end
 
 LanguageSelectSetupScene.name = "LanguageSelectSetupScene"
 
-function LanguageSelectSetupScene:createLanguageMenu()
-  local languageMenuItems = {}
-  for _, language in ipairs(Localization:getLanguages()) do
-    -- each language's name is written in its own language, which the theme's fonts have the letters for
-    local menuItem = ui.ButtonMenuItem({title = language.name, translate = false, onClick = function()
-      self:playValidationSfx()
-      config.language_code = language.code
-      GAME:setLanguage(language.code)
-      write_conf_file()
-      GAME.navigationStack:pop()
-      for _, scene in ipairs(GAME.navigationStack.scenes) do
-        scene:refreshLocalization()
-      end
-    end})
-    -- the highlighted language is tried out at once, so the screen and the disclaimer show in it
-    menuItem.onSelectedFunction = function()
-      self:setLanguage(language.code)
-    end
-    table.insert(languageMenuItems, menuItem)
+function LanguageSelectSetupScene:load()
+  self.card = ui.MenuCard.createForText()
+  self.disclaimer = ui.MenuCard.createParagraph({text = "translation_disclaimer"})
+  self.card:addChild(self.disclaimer)
+
+  local rows = {}
+  for i, language in ipairs(Localization:getLanguages()) do
+    rows[i] = {title = language.name, createItem = function(options)
+      return self:createLanguageItem(options, language.code)
+    end, onSelect = function()
+      self:tryLanguage(language.code)
+    end}
   end
-
-  local menu = ui.Menu({menuItems = languageMenuItems, supportsBackButton = false})
-  return menu
+  self.page = ui.MenuPage({title = TITLE, rows = rows, rowsAlignment = "bottom", translate = false})
+  self:showPage()
+  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
+  self:showDisclaimerCard()
 end
 
-function LanguageSelectSetupScene:update(dt)
-  GAME.theme.images.bg_main:play(self.animator)
+-- The screen names itself in English, with no way back, as the first run needs a language
+---@return string
+function LanguageSelectSetupScene:getTitle()
+  return TITLE
 end
 
-function LanguageSelectSetupScene:draw()
-  GAME.theme.images.bg_main:draw()
-  self.uiRoot:draw()
+---@return boolean
+function LanguageSelectSetupScene:isOfferingBack()
+  return false
+end
+
+-- Shows the card about the tried language's translation over the rows, or none for a language without one
+function LanguageSelectSetupScene:showDisclaimerCard()
+  local disclaimer = Localization.data[Localization:get_language()]["translation_disclaimer"]
+  self.page.options.card = nil
+  if disclaimer and disclaimer ~= "" then
+    self.page.options.card = self.card
+  end
+  self.page:showCard(self.page.options.card)
+end
+
+-- Returns the language's row, choosing it keeping the language
+---@param options MenuItemOptions
+---@param languageCode LanguageCode
+---@return ButtonMenuItem
+function LanguageSelectSetupScene:createLanguageItem(options, languageCode)
+  ---@cast options ButtonMenuItemOptions
+  options.onClick = function()
+    self:playValidationSfx()
+    self:choose(languageCode)
+  end
+  return ui.ButtonMenuItem(options)
+end
+
+-- Switches the game to the language and shows the screen in it, with the card about its translation when it has one; English,
+-- the language the game is written in, has none
+---@param languageCode LanguageCode
+function LanguageSelectSetupScene:tryLanguage(languageCode)
+  GAME:setLanguage(languageCode)
+  if self.page then
+    self:showDisclaimerCard()
+    self:refreshLocalization()
+  end
+end
+
+-- Keeps the language and leaves, showing every scene left in it
+---@param languageCode LanguageCode
+function LanguageSelectSetupScene:choose(languageCode)
+  config.language_code = languageCode
+  GAME:setLanguage(languageCode)
+  write_conf_file()
+  GAME.navigationStack:pop()
+  for _, scene in ipairs(GAME.navigationStack.scenes) do
+    scene:refreshLocalization()
+  end
 end
 
 return LanguageSelectSetupScene

@@ -72,6 +72,20 @@ end
 
 testCleanupKeepsVersionsTheServerStillLists()
 
+-- A saved language the game doesn't know, such as one a newer build wrote, starts the game in the language it was in, in that
+-- language's font, before the themes load
+local function testAnUnknownLanguageBeforeTheThemesLoadKeepsTheLanguage()
+  local theme, languageCode = GAME.theme, Localization:get_language()
+  GAME.theme = nil
+  local ok, err = pcall(GAME.setLanguage, GAME, "ZH")
+  local languageAfter = Localization:get_language()
+  GAME.theme = theme
+  GAME:setLanguage(languageCode)
+  assert(ok, err)
+  assert(languageAfter == languageCode, "the language became " .. tostring(languageAfter))
+end
+testAnUnknownLanguageBeforeTheThemesLoadKeepsTheLanguage()
+
 local HomeScene = class(function(self) end, Scene)
 HomeScene.name = "HomeScene"
 

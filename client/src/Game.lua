@@ -862,7 +862,7 @@ function Game:setLanguage(lang_code)
     self.theme:applyGlobalFont(self:newCanvasSnappedScale())
   else
     -- the game is starting and hasn't loaded its themes yet
-    local languageFont = Localization.languageCodeToFontData[lang_code]
+    local languageFont = Localization.languageCodeToFontData[Localization:get_language()]
     GraphicsUtil.setGlobalFont(languageFont.fontPath, NO_FALLBACK_PATHS, languageFont.fontSize, self:newCanvasSnappedScale())
   end
 

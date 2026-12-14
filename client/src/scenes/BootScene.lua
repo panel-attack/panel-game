@@ -6,6 +6,14 @@ local logger = require("common.lib.logger")
 local fileUtils = require("client.src.FileUtils")
 local ModLoader = require("client.src.mods.ModLoader")
 local RendererSetting = require("client.src.graphics.RendererSetting")
+local input = require("client.src.inputManager")
+local TitleScreenScene = require("client.src.scenes.TitleScreenScene")
+local MainMenuScene = require("client.src.scenes.MainMenuScene")
+local ModValidationScene = require("client.src.scenes.ModValidationScene")
+local InputConfigMenuScene = require("client.src.scenes.InputConfigMenuScene")
+local DiscordCommunitySetupScene = require("client.src.scenes.DiscordCommunitySetupScene")
+local LanguageSelectSetupScene = require("client.src.scenes.LanguageSelectSetupScene")
+local RendererFallbackSetupScene = require("client.src.scenes.RendererFallbackSetupScene")
 
 local BootScene = class(function(scene, sceneParams)
   scene.migrationRoutine = coroutine.create(scene.migrate)
@@ -42,39 +50,32 @@ function BootScene:updateSelf(dt)
     if coroutine.status(self.setupRoutine) == "dead" then
       love.graphics.setFont(GraphicsUtil.getGlobalFont())
 
-      -- we need the late require for all scenes here because localization is only initialized by the coroutine and all scenes depend on it being loaded
       if themes[config.theme]:hasTitleScreen() then
-        GAME.navigationStack:replace(require("client.src.scenes.TitleScreenScene")())
+        GAME.navigationStack:replace(TitleScreenScene())
       else
-        GAME.navigationStack:replace(require("client.src.scenes.MainMenuScene")())
+        GAME.navigationStack:replace(MainMenuScene())
       end
 
       if next(ModLoader.invalidMods) then
-        GAME.navigationStack:push(require("client.src.scenes.ModValidationScene")())
+        GAME.navigationStack:push(ModValidationScene())
       end
 
       -- scenes that are displayed before anything else on either first startup or if a new input device was found
       -- they are just pushed on top and will pop off as the player works through them until the regular game start is left
 
-      local input = require("client.src.inputManager")
-
       if input.hasUnsavedChanges or input:hasUnconfiguredJoysticks() or not config.discordCommunityShown then
-        local InputConfigMenuScene = require("client.src.scenes.InputConfigMenuScene")
         GAME.navigationStack:push(InputConfigMenuScene({}))
       end
 
       if not config.discordCommunityShown then
-        local DiscordCommunitySetupScene = require("client.src.scenes.DiscordCommunitySetupScene")
         GAME.navigationStack:push(DiscordCommunitySetupScene({}))
       end
 
       if not config.language_code then
-        local LanguageSelectSetupScene = require("client.src.scenes.LanguageSelectSetupScene")
         GAME.navigationStack:push(LanguageSelectSetupScene({}))
       end
 
       if RendererSetting.isFallbackLaunch(love.restart) then
-        local RendererFallbackSetupScene = require("client.src.scenes.RendererFallbackSetupScene")
         GAME.navigationStack:push(RendererFallbackSetupScene({rendererName = love.graphics.getRendererInfo()}))
       end
     else
