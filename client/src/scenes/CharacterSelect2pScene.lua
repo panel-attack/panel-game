@@ -47,8 +47,7 @@ function CharacterSelect2pScene:loadUserInterface()
   self.ui.rankedSelection = ui.MultiPlayerSelectionWrapper({alignment = "left", layoutRules = Layout.ROW_SELECTION_RULES})
   self.ui.rankedSelection:setTitle("ss_ranked")
 
-  local levelHeight
-  local panelHeight = self:getHeightUnderTitle(self.ui.panelSelection, #self.battleRoom.players)
+  local levelTickWidth
   local stageWidth
   local rankedWidth
 
@@ -60,7 +59,7 @@ function CharacterSelect2pScene:loadUserInterface()
     stageCell:setLayoutRule("childAlignment", Layout.CENTER_HORIZONTALLY)
     self.ui.grid:createElementAt(7, 2, 2, 1, "levelSelection", self.ui.levelSelection, nil, true)
 
-    levelHeight = 12
+    levelTickWidth = 12
     stageWidth = self.ui.grid.unitSize - self.ui.grid.unitMargin * 2
     rankedWidth = stageWidth
   else
@@ -69,7 +68,7 @@ function CharacterSelect2pScene:loadUserInterface()
     stageCell:setLayoutRule("childAlignment", Layout.CENTER_HORIZONTALLY)
     self.ui.grid:createElementAt(6, 2, 3, 1, "levelSelection", self.ui.levelSelection, nil, true)
 
-    levelHeight = 20
+    levelTickWidth = 20
     stageWidth = self.ui.grid.unitSize * 1.5 - self.ui.grid.unitMargin * 2
     rankedWidth = stageWidth
   end
@@ -84,7 +83,7 @@ function CharacterSelect2pScene:loadUserInterface()
   self.ui.characterIcons = {}
 
   for i, player in ipairs(self.players) do
-    local panelCarousel = self:createPanelCarousel(player, panelHeight)
+    local panelCarousel = self:createPanelCarousel(player)
     self.ui.panelSelection:addElement(panelCarousel, player)
 
     local rankedSelector = self:createRankedSelection(player, rankedWidth)
@@ -93,7 +92,7 @@ function CharacterSelect2pScene:loadUserInterface()
     local stageCarousel = self:createStageCarousel(player, stageWidth)
     self.ui.stageSelection:addElement(stageCarousel, player)
 
-    local levelSlider = self:createLevelSlider(player, levelHeight, panelHeight)
+    local levelSlider = self:createLevelSlider(player, levelTickWidth)
     self.ui.levelSelection:addElement(levelSlider, player, levelSlider.levelSlider)
 
     local cursor = self:createCursor(self.ui.grid, player)

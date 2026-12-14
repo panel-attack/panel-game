@@ -36,7 +36,7 @@ function CharacterSelectVsSelfScene:loadUserInterface()
 
   self.ui.panelSelection = ui.MultiPlayerSelectionWrapper({alignment = "top", layoutRules = Layout.COLUMN_SELECTION_RULES})
   self.ui.panelSelection:setTitle("panels")
-  local panelCarousel = self:createPanelCarousel(player, self:getHeightUnderTitle(self.ui.panelSelection))
+  local panelCarousel = self:createPanelCarousel(player)
   self.ui.panelSelection:addElement(panelCarousel, player)
   self.ui.grid:createElementAt(1, 2, 2, 1, "panelSelection", self.ui.panelSelection)
 
@@ -49,7 +49,7 @@ function CharacterSelectVsSelfScene:loadUserInterface()
 
   self.ui.levelSelection = ui.MultiPlayerSelectionWrapper({alignment = "top", layoutRules = Layout.COLUMN_SELECTION_RULES})
   self.ui.levelSelection:setTitle("level")
-  local levelSlider = self:createLevelSlider(player, 20, self:getHeightUnderTitle(self.ui.levelSelection))
+  local levelSlider = self:createLevelSlider(player, 20)
   local oldOnValueChange = levelSlider.onValueChange
   levelSlider.onValueChange = function(ls)
     oldOnValueChange(ls)

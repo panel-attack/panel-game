@@ -41,7 +41,7 @@ function EndlessMenuScene:loadUserInterface()
 
   self.ui.panelSelection = ui.MultiPlayerSelectionWrapper({alignment = "top", layoutRules = Layout.COLUMN_SELECTION_RULES})
   self.ui.panelSelection:setTitle("panels")
-  local panelCarousel = self:createPanelCarousel(player, self:getHeightUnderTitle(self.ui.panelSelection))
+  local panelCarousel = self:createPanelCarousel(player)
   self.ui.panelSelection:addElement(panelCarousel, player)
   self.ui.grid:createElementAt(1, 2, 2, 1, "panelSelection", self.ui.panelSelection, nil, true)
 
@@ -65,19 +65,18 @@ function EndlessMenuScene:loadUserInterface()
 
   self.ui.speedSelection = ui.MultiPlayerSelectionWrapper({alignment = "top", layoutRules = Layout.COLUMN_SELECTION_RULES})
   self.ui.speedSelection:setTitle("speed")
-  local speedSlider = self:createSpeedSlider(player, self:getHeightUnderTitle(self.ui.speedSelection))
+  local speedSlider = self:createSpeedSlider(player)
   self.ui.speedSelection:addElement(speedSlider, player, speedSlider.speedSlider)
 
   self.ui.difficultySelection = ui.MultiPlayerSelectionWrapper({alignment = "top", layoutRules = Layout.COLUMN_SELECTION_RULES})
   self.ui.difficultySelection:setTitle("difficulty")
 
-  local difficultyHeight = self:getHeightUnderTitle(self.ui.difficultySelection)
-  local difficultyCarousel = self:createDifficultyCarousel(player, difficultyHeight, LevelPresets.getClassicEndless)
+  local difficultyCarousel = self:createDifficultyCarousel(player, LevelPresets.getClassicEndless)
   self.ui.difficultySelection:addElement(difficultyCarousel, player)
 
   self.ui.levelSelection = ui.MultiPlayerSelectionWrapper({alignment = "top", layoutRules = Layout.COLUMN_SELECTION_RULES})
   self.ui.levelSelection:setTitle("level")
-  local levelSlider = self:createLevelSlider(player, 20, self:getHeightUnderTitle(self.ui.levelSelection))
+  local levelSlider = self:createLevelSlider(player, 20)
   self.ui.levelSelection:addElement(levelSlider, player, levelSlider.levelSlider)
 
   styleSelector.onValueChange = function(boolSelector, value)

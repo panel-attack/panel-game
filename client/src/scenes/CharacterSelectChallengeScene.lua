@@ -34,14 +34,12 @@ function CharacterSelectChallengeScene:loadUserInterface()
   self.ui.leaveButton = self:createLeaveButton()
   self.ui.changeInputButton = self:createChangeInputButton()
 
-  local panelHeight
   local stageWidth
 
   self.ui.grid:createElementAt(1, 2, 3, 1, "panelSelection", self.ui.panelSelection)
   local stageCell = self.ui.grid:createElementAt(4, 2, 3, 1, "stageSelection", self.ui.stageSelection)
   stageCell:setLayoutRule("childAlignment", Layout.CENTER_HORIZONTALLY)
 
-  panelHeight = self:getHeightUnderTitle(self.ui.panelSelection)
   stageWidth = self.ui.grid.unitSize * 1.5 - self.ui.grid.unitMargin * 2
 
   self.ui.grid:createElementAt(9, 2, 1, 1, "readyButton", self.ui.readyButton)
@@ -56,7 +54,7 @@ function CharacterSelectChallengeScene:loadUserInterface()
     local player = self.battleRoom.players[i]
 
     if player.human then
-      local panelCarousel = self:createPanelCarousel(player, panelHeight)
+      local panelCarousel = self:createPanelCarousel(player)
       self.ui.panelSelection:addElement(panelCarousel, player)
 
       local cursor = self:createCursor(self.ui.grid, player)

@@ -25,12 +25,8 @@ local CENTERED_IMAGE_RULES = {
   floating = Layout.floatAt("centerCenter")
 }
 
--- Returns the rules of the row a slider is centered in, as wide as its parent
----@param height number
----@return LayoutRules
-local function sliderWrapperRules(height)
-  return {sizing = {horizontal = Layout.GROW, vertical = Layout.fixed(height)}, childAlignment = Layout.CENTER}
-end
+---@type LayoutRules
+local SLIDER_WRAPPER_RULES = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}, childAlignment = Layout.CENTER}
 
 -- a row of a player's number icon and selector, centered on each other
 local SELECTION_ROW_RULES = {childAlignment = Layout.CENTER_VERTICALLY}
@@ -545,16 +541,6 @@ function CharacterSelectScene.applySuperSelectInteraction(characterButton)
   end
 end
 
--- Returns the height a player's element gets in the selection's grid cell under its title, the players sharing the cell
----@param selection {title: Label} a MultiPlayerSelectionWrapper with its title set, in a cell of the scene's grid
----@param playerCount integer? how many players' elements share the cell, 1 if not given
----@return number
-function CharacterSelectScene:getHeightUnderTitle(selection, playerCount)
-  local grid = self.ui.grid
-  local _, titleHeight = selection.title:getEffectiveDimensions()
-  return (grid.unitSize - grid.unitMargin * 2) / (playerCount or 1) - titleHeight
-end
-
 function CharacterSelectScene:createCharacterGrid(characterButtons, grid, width, height)
   local characterGrid = ui.PagedUniGrid({
     unitSize = grid.unitSize,
@@ -638,10 +624,10 @@ function CharacterSelectScene:createCursor(grid, player)
   return cursor
 end
 
-function CharacterSelectScene:createPanelCarousel(player, height)
+function CharacterSelectScene:createPanelCarousel(player)
   local panelCarousel = ui.PanelCarousel({
     isEnabled = player.isLocal,
-    layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.fixed(height)}}
+    layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}}
   })
   panelCarousel:setColorCount(player.settings.levelData.colors)
   panelCarousel:loadPanels()
@@ -679,9 +665,8 @@ end
 
 ---@param player Player
 ---@param imageWidth number
----@param height number
 ---@return UiElement levelSliderContainer
-function CharacterSelectScene:createLevelSlider(player, imageWidth, height)
+function CharacterSelectScene:createLevelSlider(player, imageWidth)
   local levelSlider = ui.LevelSlider({
     isEnabled = player.isLocal,
     tickLength = imageWidth,
@@ -723,7 +708,7 @@ function CharacterSelectScene:createLevelSlider(player, imageWidth, height)
   end
 
   -- wrap in an extra element so we can offset properly as levelslider is fixed height + width
-  local uiElement = ui.UiElement({layoutRules = sliderWrapperRules(height)})
+  local uiElement = ui.UiElement({layoutRules = SLIDER_WRAPPER_RULES})
   uiElement.levelSlider = levelSlider
   uiElement:addChild(levelSlider)
 
@@ -956,10 +941,9 @@ function CharacterSelectScene:createRankedStatusPanel()
 end
 
 ---@param player Player
----@param height number
 ---@param min integer?
 ---@return UiElement speedSliderContainer
-function CharacterSelectScene:createSpeedSlider(player, height, min)
+function CharacterSelectScene:createSpeedSlider(player, min)
   local speedSlider = ui.Slider({
     min = min or 1,
     max = 99,
@@ -985,14 +969,14 @@ function CharacterSelectScene:createSpeedSlider(player, height, min)
   player:connectSignal("startingSpeedChanged", speedSlider, speedSlider.setValue)
 
   -- wrap in an extra element so we can offset properly as speedSlider is fixed height + width
-  local uiElement = ui.UiElement({layoutRules = sliderWrapperRules(height)})
+  local uiElement = ui.UiElement({layoutRules = SLIDER_WRAPPER_RULES})
   uiElement.speedSlider = speedSlider
   uiElement:addChild(speedSlider)
 
   return uiElement
 end
 
-function CharacterSelectScene:createDifficultyCarousel(player, height, getPresetFunc)
+function CharacterSelectScene:createDifficultyCarousel(player, getPresetFunc)
   local passengers = {
     { id = 1, uiElement = ui.Label.createBody({text = "easy", layoutRules = {floating = Layout.floatAt("centerCenter")}})},
     { id = 2, uiElement = ui.Label.createBody({text = "normal", layoutRules = {floating = Layout.floatAt("centerCenter")}})},
@@ -1001,7 +985,7 @@ function CharacterSelectScene:createDifficultyCarousel(player, height, getPreset
   }
   local difficultyCarousel = ui.Carousel({
     isEnabled = player.isLocal,
-    layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.fixed(height)}},
+    layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}},
     passengers = passengers,
     selectedId = player.settings.difficulty
   })

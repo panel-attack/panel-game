@@ -107,16 +107,16 @@ end
 
 local function testTwoPlayersShareTheRoomUnderThePanelsAndLevelTitles()
   withScene(GameModes.IDs.TWO_PLAYER_VS, GameBaseScene, CharacterSelect2pScene, function(scene)
-    local grid = scene.ui.grid
     for _, selection in ipairs({scene.ui.panelSelection, scene.ui.levelSelection}) do
-      local _, titleHeight = selection.title:getEffectiveDimensions()
-      local expected = (grid.unitSize - grid.unitMargin * 2) / #scene.players - titleHeight
       local _, titleBottom = verticalSpan(selection.title)
+      local _, cellBottom = verticalSpan(selection.parent)
+      local expected = (cellBottom - titleBottom) / #scene.players
       local rowTop = titleBottom
       for _, player in ipairs(scene.players) do
         local element = playerElement(selection, player)
         local top, bottom = verticalSpan(element)
-        assert(element.layoutRect.height == expected, "a player's row is " .. element.layoutRect.height .. " tall, not " .. expected)
+        assert(math.abs(element.layoutRect.height - expected) <= 1, "a player's row is " .. element.layoutRect.height .. " tall, not "
+               .. expected .. " or a point off it")
         assert(top == rowTop, "the rows stack straight under the title")
         rowTop = bottom
       end
@@ -125,17 +125,20 @@ local function testTwoPlayersShareTheRoomUnderThePanelsAndLevelTitles()
   logger.trace("passed test testTwoPlayersShareTheRoomUnderThePanelsAndLevelTitles")
 end
 
-local function testEndlessGivesThePanelsTheRoomUnderTheirTitle()
+-- the title measures differently once laid out than when the scene was built, as it does with a window's pixel density
+local function testEndlessPanelsFillTheCellUnderATitleThatChangedHeight()
   withScene(GameModes.IDs.ONE_PLAYER_ENDLESS, EndlessGameScene, EndlessMenuScene, function(scene)
-    local grid = scene.ui.grid
     local selection = scene.ui.panelSelection
-    local _, titleHeight = selection.title:getEffectiveDimensions()
-    local expected = grid.unitSize - grid.unitMargin * 2 - titleHeight
-    assert(scene:getHeightUnderTitle(selection) == expected, "the cell leaves " .. expected .. " under the title")
-    local height = playerElement(selection, scene.players[1]).layoutRect.height
-    assert(height == expected, "the panels are " .. height .. " tall, not " .. expected)
+    selection.title:setPadding(nil, 2)
+    scene:layOut()
+    local cellTop, cellBottom = verticalSpan(selection.parent)
+    local _, titleBottom = verticalSpan(selection.title)
+    local top, bottom = verticalSpan(playerElement(selection, scene.players[1]))
+    assert(top == titleBottom, "the panels start under the title, at " .. top .. " not " .. titleBottom)
+    assert(bottom == cellBottom, "the panels end at the cell's bottom, " .. cellBottom .. ", not " .. bottom)
+    assert(cellTop < top, "the title is inside the cell")
   end)
-  logger.trace("passed test testEndlessGivesThePanelsTheRoomUnderTheirTitle")
+  logger.trace("passed test testEndlessPanelsFillTheCellUnderATitleThatChangedHeight")
 end
 
 -- an online player's rating comes from the server as a number
@@ -229,7 +232,7 @@ testEndlessCentersTheStyleToggleInItsBox()
 testTimeAttackCentersTheStyleToggleInItsBox()
 testSwitchingTheStyleAndBackKeepsTheSelections()
 testTwoPlayersShareTheRoomUnderThePanelsAndLevelTitles()
-testEndlessGivesThePanelsTheRoomUnderTheirTitle()
+testEndlessPanelsFillTheCellUnderATitleThatChangedHeight()
 testAPlayersInfoWritesTheirRating()
 testLongInfoTextsShrinkToTheirRoom()
 testTheChangeInputButtonFitsTwoPlayersInEveryLanguage()
