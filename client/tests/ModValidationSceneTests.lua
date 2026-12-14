@@ -22,6 +22,18 @@ local function testModsAreListedInPathOrder()
   assert(text:find("themes/A", 1, true) < text:find("themes/B", 1, true), "The mods should be in path order, got: " .. text)
 end
 
+-- A file of the player's that can't be used, such as a broken attack file, is listed by its path like a mod
+local function testAnInvalidFileIsListedByItsPath()
+  local invalidMods = ModLoader.invalidMods
+  ModLoader.invalidMods = {}
+  ModLoader.setInvalidFiles("training", {["training/cutOff.json"] = "it isn't valid JSON"})
+  local text = ModValidationScene.describeInvalidMods(ModLoader.invalidMods)
+  ModLoader.invalidMods = invalidMods
+
+  assert(text:find("Failed to validate file cutOff.json at path training/cutOff.json:\n- it isn't valid JSON\n", 1, true),
+         "The file should be listed by its name and path, got: " .. text)
+end
+
 -- The scene shows the mods that were found invalid
 local function testTheSceneListsTheInvalidMods()
   local invalidMods = ModLoader.invalidMods
@@ -62,5 +74,6 @@ end
 
 testEachProblemOfAModIsOnItsOwnLine()
 testModsAreListedInPathOrder()
+testAnInvalidFileIsListedByItsPath()
 testTheSceneListsTheInvalidMods()
 testTheWarningIsLeftWithAContinueButton()

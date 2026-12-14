@@ -283,6 +283,18 @@ function ModLoader.removeInvalid(unfiltered)
   return invalid
 end
 
+-- Replaces the files of the kind listed in ModLoader.invalidMods, each named by its path, for files of the player's that
+-- aren't mods but can't be used either, such as a broken attack file
+---@param fileKind string what the files are, such as "training"
+---@param invalidFiles table<string, string> why each file can't be used, by its path
+function ModLoader.setInvalidFiles(fileKind, invalidFiles)
+  local invalid = {}
+  for path, reason in pairs(invalidFiles) do
+    invalid[{TYPE = fileKind, id = path:match("[^/]*$"), path = path, isFile = true}] = reason
+  end
+  ModLoader.setInvalidMods({TYPE = fileKind}, invalid)
+end
+
 -- Replaces the mods of the type listed in ModLoader.invalidMods, which the player is shown at boot
 ---@param modType any the class table of the mod type
 ---@param invalid table<Mod|Panels|Theme, string> the reason each mod could not be used

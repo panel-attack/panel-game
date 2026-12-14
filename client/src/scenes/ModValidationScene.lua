@@ -11,7 +11,7 @@ local SCREEN_PADDING = 24
 local WARNING_BUTTON_GAP = 24
 local CONTINUE_BUTTON_WIDTH = 160
 
--- Lists the mods that failed to validate with every problem of each, over a Continue button that leaves it
+-- Lists the mods and files that failed to validate with every problem of each, over a Continue button that leaves it
 ---@class ModValidationScene : Scene
 ---@field warningLabel Label the mods and their problems
 ---@field scrollContainer ScrollContainer scrolls the warning when it is longer than the screen
@@ -25,7 +25,7 @@ function(self, sceneParams)
     scrollOrientation = "vertical",
     layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}}
   })
-  local text = self.describeInvalidMods(ModLoader.invalidMods) .. "\nThe mentioned mods have been disabled"
+  local text = self.describeInvalidMods(ModLoader.invalidMods) .. "\nWhat is mentioned above has been left out"
   self.warningLabel = ui.Label({text = text, translate = false, wrapWidth = math.huge, breaksAfter = "/",
                                 fontName = Theme.FONT_NAMES.STRONG, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
   self.scrollContainer:addChild(self.warningLabel)
@@ -49,7 +49,7 @@ ModValidationScene.name = "ModValidationScene"
 
 -- Returns the text listing each invalid mod, in the order of their paths, with each line of why it is invalid as a problem of its own
 -- under it and a blank line between mods
----@param invalidMods table<Mod|Panels|Theme, string> why each mod can't be used, a line for each problem
+---@param invalidMods table<Mod|Panels|Theme|table, string> why each mod or file can't be used, a line for each problem
 ---@return string
 function ModValidationScene.describeInvalidMods(invalidMods)
   local mods = {}
@@ -64,7 +64,11 @@ function ModValidationScene.describeInvalidMods(invalidMods)
     if i > 1 then
       text = text .. "\n"
     end
-    text = text .. "Failed to validate mod " .. mod.id .. " at path " .. mod.path .. ":\n"
+    local kind = "mod"
+    if mod.isFile then
+      kind = "file"
+    end
+    text = text .. "Failed to validate " .. kind .. " " .. mod.id .. " at path " .. mod.path .. ":\n"
     for problem in invalidMods[mod]:gmatch("[^\n]+") do
       text = text .. "- " .. problem .. "\n"
     end

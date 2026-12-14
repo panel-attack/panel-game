@@ -5,6 +5,7 @@ require("client.src.server_queue")
 local CharacterLoader = require("client.src.mods.CharacterLoader")
 local StageLoader = require("client.src.mods.StageLoader")
 local PanelLoader = require("client.src.mods.PanelLoader")
+local ModLoader = require("client.src.mods.ModLoader")
 require("client.src.mods.Theme")
 
 -- The main game object for tracking everything in Panel Attack.
@@ -332,7 +333,8 @@ function Game:createDirectoriesIfNeeded()
   end
 
   fileUtils.recursiveCopy("client/assets/default_data/training", "training")
-  save.readAttackFiles("training")
+  local _, invalidAttackFiles = save.readAttackFiles("training")
+  ModLoader.setInvalidFiles("training", invalidAttackFiles)
 
   if love.system.getOS() ~= "OS X" then
     fileUtils.recursiveRemoveFiles(".", ".DS_Store")
