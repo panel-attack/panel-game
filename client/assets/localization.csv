@@ -431,7 +431,7 @@ menu_online_sub,Main menu: under 2P vs online,Battle players around the world,Af
 menu_multiplayer_sub,Main menu: under 2P vs local game,Play together on this device,Jouez ensemble sur cet appareil,Joguem juntos neste aparelho,このデバイスでいっしょにあそぶ,Jugad juntos en este dispositivo,Spielt gemeinsam auf diesem Gerät,Giocate insieme su questo dispositivo,เล่นด้วยกันบนเครื่องนี้
 menu_replays_sub,Main menu: under Replay Browser,Watch saved games,Regardez des parties enregistrées,Assista a partidas salvas,ほぞんしたゲームをみる,Mira partidas guardadas,Sieh dir gespeicherte Spiele an,Guarda le partite salvate,ดูเกมที่บันทึกไว้
 menu_controls_sub,Main menu: under Configure input,Keys and Controllers,Touches et manettes,Teclas e controles,キーとコントローラー,Teclas y mandos,Tasten und Controller,Tasti e controller,ปุ่มและคอนโทรลเลอร์
-menu_name_sub,Main menu: under Set name,Shown to other players,Visible par les autres joueurs,Mostrado aos outros jogadores,ほかのプレイヤーに表示されます,Lo ven los demás jugadores,Für andere Spieler sichtbar,Visibile agli altri giocatori,แสดงให้ผู้เล่นคนอื่นเห็น
+menu_name_sub,Settings > Profile: under Name,Shown to other players,Visible par les autres joueurs,Mostrado aos outros jogadores,ほかのプレイヤーに表示されます,Lo ven los demás jugadores,Für andere Spieler sichtbar,Visibile agli altri giocatori,แสดงให้ผู้เล่นคนอื่นเห็น
 menu_quit_sub,Main menu: under Quit,Close Panel Attack,Fermer Panel Attack,Fechar o Panel Attack,パネルアタックをとじる,Cerrar Panel Attack,Beende Panel Attack,Chiudi Panel Attack,ปิด Panel Attack
 menu_general_sub,Options: under General,"FPS, in-game info, replays","IPS, infos en jeu, replays","FPS, informações no jogo, replays",FPS、ゲームないじょうほう、リプレイ,"FPS, información en juego, repeticiones","FPS, Spielinfos, Replays","FPS, info in gioco, replay",FPS ข้อมูลในเกม รีเพลย์
 menu_graphics_sub,Options: under Graphics,"Theme, scale, effects","Thème, échelle, effets","Tema, escala, efeitos",テーマ、スケール、エフェクト,"Tema, escala, efectos","Theme, Skalierung, Effekte","Tema, scala, effetti",ธีม ขนาด เอฟเฟกต์
@@ -450,6 +450,42 @@ menu_vs_yourself,Single Player: vs yourself mode,Vs Yourself,Contre soi-même,Co
 menu_training,Single Player: training against attack files,Training,Entraînement,Treinamento,トレーニング,Entrenamiento,Training,Allenamento,ฝึกซ้อม
 menu_versus,Multiplayer: versus,Versus,Versus,Versus,たいせん,Versus,Versus,Versus,ประลอง
 menu_controls,Settings: keys and controllers,Controls,Commandes,Controles,そうさ,Controles,Steuerung,Comandi,การควบคุม
+menu_name,Settings > Profile: the player's name,Name,Pseudo,Nome,なまえ,Nombre,Name,Nome,ชื่อ
+menu_edit_online_id,Settings > Profile: opens the player's id on a server,Edit Online ID,Modifier l'identifiant en ligne,Editar ID online,オンラインIDをへんしゅう,Editar ID en línea,Online-ID bearbeiten,Modifica ID online,แก้ไขรหัสออนไลน์
+online_id_prompt,Settings > Profile > Edit Online ID: the heading over the field the ID is typed or pasted into,Enter your online ID (or paste it from the clipboard),Saisissez votre identifiant en ligne (ou collez-le depuis le presse-papiers),Digite seu ID online (ou cole da área de transferência),オンラインIDをいれる（クリップボードからはりつけてもOK）,Introduce tu ID en línea (o pégalo desde el portapapeles),Gib deine Online-ID ein (oder füge sie aus der Zwischenablage ein),Inserisci il tuo ID online (o incollalo dagli appunti),ใส่รหัสออนไลน์ของคุณ (หรือวางจากคลิปบอร์ด)
+online_id_warning,Settings > Profile > Edit Online ID: the warning under the heading; keep the blank lines between its paragraphs,"This is your account and password in one. Do not share it with anyone.
+
+Only change it to sync your ID between devices.
+
+Changing it to anything but an existing ID means you can no longer connect to this server.","C'est votre compte et votre mot de passe à la fois. Ne le partagez avec personne.
+
+Ne le modifiez que pour synchroniser votre identifiant entre vos appareils.
+
+Si vous le remplacez par autre chose qu'un identifiant existant, vous ne pourrez plus vous connecter à ce serveur.","Este ID é a sua conta e a sua senha em um só. Não compartilhe com ninguém.
+
+Só o altere para sincronizar seu ID entre dispositivos.
+
+Se você trocá-lo por algo que não seja um ID existente, não poderá mais se conectar a este servidor.","これはアカウントとパスワードをあわせたものです。だれにもおしえないでください。
+
+かえるのは、デバイスのあいだでIDをそろえるときだけにしてください。
+
+いまあるIDいがいにかえると、このサーバーにつなげなくなります。","Este ID es tu cuenta y tu contraseña a la vez. No lo compartas con nadie.
+
+Cámbialo solo para sincronizar tu ID entre dispositivos.
+
+Si lo cambias por algo que no sea un ID existente, ya no podrás conectarte a este servidor.","Diese ID ist dein Konto und Passwort in einem. Teile sie mit niemandem.
+
+Ändere sie nur, um deine ID zwischen Geräten abzugleichen.
+
+Wenn du sie in etwas anderes als eine bestehende ID änderst, kannst du dich nicht mehr mit diesem Server verbinden.","Questo ID è il tuo account e la tua password in uno. Non condividerlo con nessuno.
+
+Cambialo solo per sincronizzare il tuo ID tra i dispositivi.
+
+Se lo cambi con qualcosa che non sia un ID esistente, non potrai più connetterti a questo server.","รหัสนี้คือบัญชีและรหัสผ่านของคุณในหนึ่งเดียว อย่าแชร์ให้ใคร
+
+เปลี่ยนเฉพาะเมื่อต้องการซิงค์รหัสระหว่างอุปกรณ์เท่านั้น
+
+ถ้าเปลี่ยนเป็นอย่างอื่นที่ไม่ใช่รหัสที่มีอยู่ คุณจะเชื่อมต่อกับเซิร์ฟเวอร์นี้ไม่ได้อีก"
 challenge_run_in_progress,Challenge card: beside the difficulty's name while it has an unfinished run,Run in progress,Partie en cours,Partida em andamento,プレイちゅう,Partida en curso,Durchgang läuft,Partita in corso,กำลังเล่นอยู่
 challenge_cleared,Challenge card: beside the difficulty's name once a run beat it,Cleared,Terminé,Concluído,クリア,Superado,Geschafft,Completato,ผ่านแล้ว
 challenge_stage_of,Challenge card: the stage the unfinished run is on; %1 is the stage and %2 how many stages the difficulty has,%1 of %2,%1 sur %2,%1 de %2,%2ちゅう %1,%1 de %2,%1 von %2,%1 di %2,%1 จาก %2

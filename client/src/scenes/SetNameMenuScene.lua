@@ -1,77 +1,92 @@
 local Scene = require("client.src.scenes.Scene")
 local ui = require("client.src.ui")
-local Layout = require("client.src.ui.Layout")
-local utf8 = require("common.lib.utf8Additions")
 local class = require("common.lib.class")
 local playerName = require("common.lib.playerName")
+local InputSource = require("client.src.input.InputSource")
 
-local NAME_FIELD_WIDTH = 200
+local NO_INPUT_SOURCES = {}
 
--- Scene for setting the username
--- sceneParams.onNameSet is called instead of returning to the previous scene once a name was confirmed
+---@class SetNameMenuParams
+---@field onNameSet function? called instead of returning to the previous scene once a name was confirmed
+
+-- Scene for setting the username: a card asking for it and saying why a typed name is refused, over a row with the field and
+-- the name's length, then Set name
+---@class SetNameMenuScene : Scene
+---@field onNameSet function? called instead of returning to the previous scene once a name was confirmed
+---@field nameField InputField
+---@field card MenuCard the prompt and the status
+---@field status Label the card's text under the prompt: why the typed name is refused, or what the name is for while it is valid
+---@field page MenuPage
+---@field validatedName string? the name the status and the set name row were last shown for
+---@field validatedRow MenuItem? the set name row last set back or not, a menu showing its rows again makes a new one
+---@overload fun(sceneParams: SetNameMenuParams?): SetNameMenuScene
 local SetNameMenuScene = class(
-  function (self, sceneParams)
-    self.music = "inherit"
-    self.onNameSet = sceneParams and sceneParams.onNameSet
-    self:load(sceneParams)
-  end,
-  Scene
-)
+---@param self SetNameMenuScene
+---@param sceneParams SetNameMenuParams?
+function(self, sceneParams)
+  self.music = "inherit"
+  self.onNameSet = sceneParams and sceneParams.onNameSet
+  self:load()
+end, Scene)
 
 SetNameMenuScene.name = "SetNameMenuScene"
 
 function SetNameMenuScene:load()
-  local x, y = unpack(themes[config.theme].main_menu_screen_pos)
-  self.promptLabel = ui.Label.createBody({
-    text = "op_enter_name",
-    layoutRules = {floating = Layout.floatAt("centerTop", 0, y)}
-  })
-  self.uiRoot:addChild(self.promptLabel)
-
-  self.validationLabel = ui.Label.createBody({
-    text = "",
-    layoutRules = {floating = Layout.floatAt("centerTop", 0, y + 20)},
-    translate = false
-  })
-  self.uiRoot:addChild(self.validationLabel)
+  self:setMenuBackground()
 
   self.nameField = ui.InputField({
-    placeholder = "username",
     value = config.name,
-    layoutRules = {sizing = {horizontal = Layout.fixed(NAME_FIELD_WIDTH), vertical = Layout.fit(Layout.TOUCH_TARGET_SIZE)},
-                   floating = Layout.floatAt("centerTop", 0, y + 50)},
     charLimit = NAME_LENGTH_LIMIT,
-    onConfirm = function() self:confirmName() end,
+    onConfirm = function()
+      self:confirmName()
+    end,
     onCancel = function()
       self:playCancelSfx()
-      self.nameField:stopEditing()
-      GAME.navigationStack:pop()
+      self:leave()
     end,
   })
-  self.uiRoot:addChild(self.nameField)
 
-  self.nameLengthLabel = ui.Label.createBody({
-    layoutRules = {floating = Layout.floatAt("centerTop", NAME_FIELD_WIDTH / 2 + 30, y + 50 + 5.5)},
-    translate = false,
-    text = "(" .. self.nameField.value:len() .. "/" .. NAME_LENGTH_LIMIT .. ")"
-  })
-  self.uiRoot:addChild(self.nameLengthLabel)
+  self.card = ui.MenuCard.createForText()
+  self.card:addChild(ui.MenuCard.createTextHeading({text = "op_enter_name"}))
+  self.status = ui.MenuCard.createParagraph({text = "menu_name_sub"})
+  self.card:addChild(self.status)
 
-  self.confirmationButton = ui.TextButton({
-    label = ui.Label.createBody({text = "mm_set_name"}),
-    layoutRules = {floating = Layout.floatAt("centerTop", 0, y + 100)},
-    onClick = function(selfElement, inputSource, holdTime)
-      self:confirmName()
-    end
-  })
-  self.uiRoot:addChild(self.confirmationButton)
-
-  self.backgroundImg = themes[config.theme].images.bg_main
+  self.page = ui.MenuPage({title = "menu_name", card = self.card, rows = {
+    {title = "menu_name", createItem = function(options)
+      ---@cast options FieldMenuItemOptions
+      options.field = self.nameField
+      options.showsLength = true
+      return ui.FieldMenuItem(options)
+    end},
+    {title = "mm_set_name", createItem = function(options)
+      ---@cast options ButtonMenuItemOptions
+      options.onClick = function()
+        self:confirmName()
+      end
+      return ui.ButtonMenuItem(options)
+    end},
+  }, onBack = function()
+    self:leave()
+  end})
+  self:showPage()
+  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
 
   self.nameField:startEditing()
-  self.nameField.offset = utf8.len(self.nameField.value)
+  self:showValidation()
 end
 
+---@return string
+function SetNameMenuScene:getTitle()
+  return loc("menu_name")
+end
+
+-- Stops typing into the field and returns to the previous scene
+function SetNameMenuScene:leave()
+  self.nameField:stopEditing()
+  GAME.navigationStack:pop()
+end
+
+-- Saves a valid name with the validation sound and leaves; a refused name does nothing
 function SetNameMenuScene:confirmName()
   if playerName.validate(self.nameField.value) then
     self:playValidationSfx()
@@ -87,28 +102,37 @@ function SetNameMenuScene:confirmName()
   end
 end
 
-function SetNameMenuScene:update(dt)
-  self.backgroundImg:play(self.animator)
-
-  if self.nameField.isEditing then
-    self.nameLengthLabel:setText("(" .. self.nameField.value:len() .. "/" .. NAME_LENGTH_LIMIT .. ")")
-    local isValid, invalidReason = playerName.validate(self.nameField.value)
-    if isValid then
-      self.validationLabel:setText("", nil, false)
-    elseif self.nameField.value == "" then
-      self.validationLabel:setText("username_blank_warning", nil, true)
-    else
-      -- the other rules only have the server's English explanation
-      self.validationLabel:setText(invalidReason, nil, false)
-    end
-    self.confirmationButton:setEnabled(isValid)
+-- Shows in the card why the typed name is refused, or what the name is for while it is valid, and sets back the set name row
+-- while it is refused
+function SetNameMenuScene:showValidation()
+  self.validatedName = self.nameField.value
+  self.validatedRow = self.page.menu.menuItems[2]
+  local isValid, invalidReason = playerName.validate(self.nameField.value)
+  if isValid then
+    self.status:setText("menu_name_sub", nil, true)
+  elseif self.nameField.value == "" then
+    self.status:setText("username_blank_warning", nil, true)
+  else
+    self.status:setText(invalidReason, nil, false)
   end
+  self.page.menu.menuItems[2]:setSetBack(not isValid)
 end
 
-function SetNameMenuScene:draw()
-  self.backgroundImg:draw()
+---Nothing presses the menu while the field is typed into, as typing takes the keys the menu moves with
+---@return InputSource[]
+function SetNameMenuScene:getInputSources()
+  if self.nameField.isEditing then
+    return NO_INPUT_SOURCES
+  end
+  return Scene.getInputSources(self)
+end
 
-  self.uiRoot:draw()
+---@param dt number
+function SetNameMenuScene:updateSelf(dt)
+  if self.nameField.isEditing and (self.nameField.value ~= self.validatedName or
+                                   self.page.menu.menuItems[2] ~= self.validatedRow) then
+    self:showValidation()
+  end
 end
 
 return SetNameMenuScene

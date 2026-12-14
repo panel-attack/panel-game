@@ -1,62 +1,94 @@
 local Scene = require("client.src.scenes.Scene")
 local ui = require("client.src.ui")
-local Layout = require("client.src.ui.Layout")
-local utf8 = require("common.lib.utf8Additions")
 local class = require("common.lib.class")
-local GraphicsUtil = require("client.src.graphics.graphics_util")
 local save = require("client.src.save")
+local consts = require("common.engine.consts")
+local fileUtils = require("client.src.FileUtils")
+local InputSource = require("client.src.input.InputSource")
 
--- Scene for setting the user id the client logs in to a server with
+local NO_INPUT_SOURCES = {}
+
+-- Scene for setting the user id the client logs in to a server with: a card asking for it and warning what it is, over a row
+-- naming the server with the field the id is typed into, then Go!
 ---@class SetUserIdMenuScene : Scene
 ---@field serverIp string the server whose user id is set
 ---@field idInputField InputField
-local SetUserIdMenuScene = class(function(self, sceneParams)
+---@field card MenuCard the prompt and the warning
+---@field prompt Label the card's heading asking for the id
+---@field warning Label the card's warning about what the id is
+---@field page MenuPage
+---@overload fun(sceneParams: {serverIp: string}): SetUserIdMenuScene
+local SetUserIdMenuScene = class(
+---@param self SetUserIdMenuScene
+---@param sceneParams {serverIp: string}
+function(self, sceneParams)
   self.music = "inherit"
   self:load(sceneParams)
 end, Scene)
 
 SetUserIdMenuScene.name = "SetUserIdMenuScene"
 
+-- Returns the servers whose user id the player can set: the main server, so an existing id can be entered before the first login on
+-- a new device, then every other server the player has an id saved for
+---@return string[]
+function SetUserIdMenuScene.getServers()
+  local servers = {consts.SERVER_LOCATION}
+  for _, directory in ipairs(fileUtils.getFilteredDirectoryItems("servers")) do
+    if directory ~= consts.SERVER_LOCATION and fileUtils.exists("servers/" .. directory .. "/user_id.txt") then
+      servers[#servers + 1] = directory
+    end
+  end
+  return servers
+end
+
+---@param sceneParams {serverIp: string}
 function SetUserIdMenuScene:load(sceneParams)
-  local menuX, menuY = unpack(themes[config.theme].main_menu_screen_pos)
-  self.backgroundImg = themes[config.theme].images.bg_main
   self.serverIp = sceneParams.serverIp
+  self:setMenuBackground()
 
   self.idInputField = ui.InputField({
-    layoutRules = {sizing = {horizontal = Layout.fixed(200), vertical = Layout.fit(Layout.TOUCH_TARGET_SIZE)},
-                   floating = Layout.floatAt("leftTop", menuX, menuY + 30)},
     value = save.read_user_id_file(self.serverIp),
     filter = ui.InputField.Filter.NUMERIC,
-    onConfirm = function() self:confirmId() end,
-    onCancel = function() self:leave() end,
+    onConfirm = function()
+      self:confirmId()
+    end,
+    onCancel = function()
+      self:leave()
+    end,
   })
 
-  self.confirmationButton = ui.TextButton({
-    label = ui.Label.createBody({text = "go_"}),
-    layoutRules = {floating = Layout.floatAt("leftTop", menuX, menuY + 60)},
-    onClick = function() self:confirmId() end
-  })
+  self.card = ui.MenuCard.createForText()
+  self.prompt = ui.MenuCard.createTextHeading({text = "online_id_prompt"})
+  self.card:addChild(self.prompt)
+  self.warning = ui.MenuCard.createWarning({text = "online_id_warning"})
+  self.card:addChild(self.warning)
 
-  self.warningLabel = ui.Label.createBody({
-    text = "THIS IS THE EQUIVALENT TO YOUR ACCOUNT AND PASSWORD IN ONE\n" ..
-           "DO NOT SHARE WITH ANYONE\n" ..
-           "ONLY CHANGE TO SYNC YOUR ID BETWEEN DIFFERENT DEVICES\n" ..
-           "ALTERING THIS TO SOMETHING ELSE THAN AN EXISTING ID WILL MAKE IT IMPOSSIBLE TO CONNECT TO 2P VS ONLINE FOR THIS SERVER\n",
-    translate = false,
-    wrap = true,
-    textAlign = "center",
-    layoutRules = {
-      floating = Layout.floatAt("centerBottom", 0, -50),
-      sizing = {horizontal = Layout.GROW},
-    },
-    fontSize = 20,
-  })
+  self.page = ui.MenuPage({title = "menu_edit_online_id", card = self.card, rows = {
+    {title = self.serverIp, translate = false, createItem = function(options)
+      ---@cast options FieldMenuItemOptions
+      options.field = self.idInputField
+      return ui.FieldMenuItem(options)
+    end},
+    {title = "go_", createItem = function(options)
+      ---@cast options ButtonMenuItemOptions
+      -- confirming plays the sound of how it went
+      options.onClick = function()
+        self:confirmId()
+      end
+      return ui.ButtonMenuItem(options)
+    end},
+  }, onBack = function()
+    self:leave()
+  end})
+  self:showPage()
+  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
 
   self.idInputField:startEditing()
-  self.idInputField.offset = utf8.len(self.idInputField.value)
-  self.uiRoot:addChild(self.idInputField)
-  self.uiRoot:addChild(self.confirmationButton)
-  self.uiRoot:addChild(self.warningLabel)
+end
+
+---@return string
+function SetUserIdMenuScene:getTitle()
+  return loc("menu_edit_online_id")
 end
 
 function SetUserIdMenuScene:confirmId()
@@ -84,10 +116,13 @@ function SetUserIdMenuScene:leave()
   GAME.navigationStack:pop()
 end
 
-function SetUserIdMenuScene:drawSelf()
-  self.backgroundImg:draw()
-  local menuX, menuY = unpack(themes[config.theme].main_menu_screen_pos)
-  GraphicsUtil.printf("Enter User ID (or paste from clipboard)", menuX, menuY)
+---Nothing presses the menu while the field is typed into, as typing takes the keys the menu moves with
+---@return InputSource[]
+function SetUserIdMenuScene:getInputSources()
+  if self.idInputField.isEditing then
+    return NO_INPUT_SOURCES
+  end
+  return Scene.getInputSources(self)
 end
 
 return SetUserIdMenuScene
