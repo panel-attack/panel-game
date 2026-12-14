@@ -309,7 +309,7 @@ Each part is documented where it lives:
 
 ### UIElement composite
 
-There are some generic UIElements with very basic functionality such as Button, Label, Slider, Stepper.  
+There are some generic UIElements with very basic functionality such as Button, Label, Slider, PopupPicker.  
 There are some UIElements for layouting such as Grid, StackPanel or ScrollContainer.  
 There are some rather specific UIElements for certain purposes such as LevelSlider, StageCarousel or MultiPlayerSelectionWrapper.  
 You may find some of these to be rather unfit for the general purposes their names imply and some are in need of a rewrite.

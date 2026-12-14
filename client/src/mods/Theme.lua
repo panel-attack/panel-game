@@ -43,9 +43,6 @@ local flags = {
 ---@field fontFiles table<ThemeFontName, string> the theme's own font files by font name, relative to its folder
 ---@field fontPathsByLanguage table<string, table<ThemeFontName, {fontPath: string, fallbackPaths: string[]}>> see getFontPathWithFallbacks
 ---@field textColors table<ThemeTextColorName, number[]> the theme's own text colors by name, each red, green and blue from 0 to 1
----@field main_menu_screen_pos number[]
----@field main_menu_y_max number
----@field main_menu_max_height number
 ---@field defaultStage Stage
 ---@field colors table<string, number[]> color palette where each value is an RGBA array of four numbers (0-1 range)
 ---@field menuImages table<string, love.Texture> the menu images loadMenuImage loaded by path, each loaded once until the theme
@@ -68,10 +65,6 @@ Theme =
     self.fontFiles = {}
     self.fontPathsByLanguage = {}
     self.textColors = {}
-
-    self.main_menu_screen_pos = {0, 0} -- the top center position of most menus
-    self.main_menu_y_max = 0
-    self.main_menu_max_height = 0
 
     self.uiStyleFiles = {}
 
@@ -1127,23 +1120,6 @@ function Theme:hasTitleScreen()
   return self.images.bg_title ~= nil or self:hasScene(Theme.TITLE_SCENE_FILE)
 end
 
-function Theme:final_init()
-  local menuYPadding = 10
-  self.centerMenusVertically = true
-  if self:hasTitleScreen() then
-    menuYPadding = 100
-    self.main_menu_screen_pos = {532, menuYPadding}
-    self.main_menu_y_max = consts.CANVAS_HEIGHT - menuYPadding
-  else
-    self.main_menu_screen_pos = {532, 249}
-    self.main_menu_y_max = consts.CANVAS_HEIGHT - menuYPadding
-    self.centerMenusVertically = false
-  end
-  self.main_menu_max_height = (self.main_menu_y_max - self.main_menu_screen_pos[2])
-  self.main_menu_y_center = self.main_menu_screen_pos[2] + (self.main_menu_max_height / 2)
-
-end
-
 function Theme:offsetsAreFixed()
   return self.version >= Theme.THEME_VERSIONS.fixedOffsets
 end
@@ -1196,7 +1172,6 @@ function Theme:load()
   self:json_init()
   self:graphics_init(true)
   self:sound_init(true)
-  self:final_init()
   self:defaultModInit()
   self.fullyLoaded = true
   logger.debug("loaded theme " .. self.name)
@@ -1207,7 +1182,6 @@ function Theme:preload()
   self:json_init()
   self:graphics_init(false)
   self:sound_init(false)
-  self:final_init()
   self.fullyLoaded = false
   logger.debug("preloaded theme " .. self.name)
 end
@@ -1651,7 +1625,6 @@ function Theme:reload()
   self:deinitializeGraphics()
   self:json_init()
   self:graphics_init(true)
-  self:final_init()
 
   local activeScene = GAME.navigationStack:getActiveScene()
   if activeScene and activeScene.match then

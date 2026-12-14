@@ -803,7 +803,6 @@ function Game:refreshCanvasAndImagesForNewScale()
   -- We need to reload all assets and fonts to get the new scaling info and filters
 
   themes[config.theme]:graphics_init(true)
-  themes[config.theme]:final_init()
   stages_reload_graphics()
   -- frees the theme and stage images just replaced before the panel sheets are drawn
   collectgarbage("collect")

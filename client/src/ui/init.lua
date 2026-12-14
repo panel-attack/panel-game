@@ -136,10 +136,6 @@ local ui = {
   StackPanel = import("./StackPanel"),
   ---@source StageCarousel.lua
   StageCarousel = import("./StageCarousel"),
-  ---@source Stepper.lua
-  Stepper = import("./Stepper"),
-  ---@source StepperMenuItem.lua
-  StepperMenuItem = import("./StepperMenuItem"),
   ---@source SwitchMenuItem.lua
   SwitchMenuItem = import("./SwitchMenuItem"),
   ---@source TabsMenuItem.lua

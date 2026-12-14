@@ -3,7 +3,6 @@ local table = table
 local PATH = (...):gsub('%.[^%.]+$', '')
 local UIElement = require(PATH .. ".UIElement")
 local Layout = require(PATH .. ".Layout")
-local LayoutSolver = require(PATH .. ".LayoutSolver")
 local class = require("common.lib.class")
 local tableUtils = require("common.lib.tableUtils")
 local UIKeyPress = require("client.src.input.UIKeyPress")
@@ -18,8 +17,6 @@ local VERTICAL_CLIP = {vertical = true}
 ---@class Menu : UiElement
 ---@field scrollToSelected boolean true from a selection made while the layout was out of date until the next layout
 --- scrolls the selected item into view
----@field centersItems boolean whether the items are centered vertically while they fit, for a menu createCenteredMenu made
----@field centerOffset number how far the items shown are drawn down to center them vertically
 ---@field wrapsAround boolean whether up on the first item selects the last and down on the last the first; when false
 --- those presses go on up the focus chain, to what is above or below the menu
 local Menu = class(
@@ -42,8 +39,6 @@ local Menu = class(
     self:setLayoutRule("sizing", {horizontal = widthSizing or Layout.FIT, vertical = heightSizing or Layout.FIT})
     self:setLayoutRule("clip", VERTICAL_CLIP)
 
-    self.centersItems = false
-    self.centerOffset = 0
     self.scrollToSelected = false
     self:setMenuItems(options.menuItems)
   end,
@@ -53,43 +48,6 @@ local Menu = class(
 Menu.NAVIGATION_BUTTON_WIDTH = NAVIGATION_BUTTON_WIDTH
 Menu.BUTTON_HORIZONTAL_PADDING = 0
 Menu.BUTTON_VERTICAL_PADDING = BUTTON_VERTICAL_PADDING
-
--- Returns the height rule of a menu that has the screen to itself: the whole height of what it floats on, its items centered
--- while they fit and scrolling to its top and bottom edges when they don't. A theme that doesn't center menus keeps its menu
--- height instead.
----@return LayoutSizing
-function Menu.screenHeightSizing()
-  local theme = themes[config.theme]
-  if theme.centerMenusVertically then
-    return Layout.GROW
-  end
-  return Layout.fixed(theme.main_menu_max_height)
-end
-
--- Creates a menu centered in its parent unless options.layoutRules float it elsewhere, its items centered vertically while
--- they fit when the theme asks for it
----@param items MenuItem[]
----@param height number? the menu's height: the screen's (see screenHeightSizing) if nil, fitting the items if 0
----@param options table? the Menu's options
----@return Menu
-function Menu.createCenteredMenu(items, height, options)
-  options = options or {}
-  local layoutRules = options.layoutRules and shallowcpy(options.layoutRules) or {}
-  local heightSizing = nil
-  if height == nil then
-    heightSizing = Menu.screenHeightSizing()
-  elseif height ~= 0 then
-    heightSizing = Layout.fixed(height)
-  end
-  layoutRules.sizing = {vertical = heightSizing}
-  layoutRules.floating = layoutRules.floating or Layout.floatAt("centerCenter")
-  options.layoutRules = layoutRules
-  options.menuItems = items
-
-  local menu = Menu(options)
-  menu.centersItems = themes[config.theme].centerMenusVertically and heightSizing ~= nil
-  return menu
-end
 
 -- Makes the items the menu's, in their order, with the selection on the one at the index
 ---@param menuItems MenuItem[]
@@ -151,30 +109,15 @@ function Menu:scrollSelectedIntoView()
   self:scrollAreaIntoView(rect.x, top, rect.width, rect.y + rect.height - top)
 end
 
--- Centers the items once the layout placed them, when they all fit and the menu centers them, then scrolls to an item
--- selected since the last layout
+-- Scrolls to an item selected since the last layout, once the layout placed it
 ---@param width number
 ---@param height number
 function Menu:onLayoutSized(width, height)
   UIElement.onLayoutSized(self, width, height)
-  local _, maxY = self:getMaxScroll()
-  local lastItem = self.menuItems[#self.menuItems]
-  local contentHeight = lastItem and lastItem.layoutRect.y + lastItem.layoutRect.height or 0
-  self.centerOffset = 0
-  if self.centersItems and maxY == 0 then
-    self.centerOffset = LayoutSolver.toEvenPoints((height - contentHeight) / 2)
-  end
   if self.scrollToSelected then
     self.scrollToSelected = false
     self:scrollSelectedIntoView()
   end
-end
-
--- The items are drawn and touched where the menu is scrolled to, moved down when they are centered
----@return number x
----@return number y
-function Menu:getFlowOffset()
-  return 0, self.centerOffset + self.scrollY
 end
 
 function Menu:addMenuItem(index, menuItem)

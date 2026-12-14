@@ -233,7 +233,6 @@ local allTests = {
   "client.tests.UIElementFocusTests",
   "client.tests.ClipTests",
   "client.tests.LayoutSolverTests",
-  "client.tests.StepperTests",
   "client.tests.MenuSwitchTests",
   "client.tests.ModMenuItemTests",
   "client.tests.MenuSliderTests",
