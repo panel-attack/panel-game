@@ -2,28 +2,26 @@ local Scene = require("client.src.scenes.Scene")
 local ui = require("client.src.ui")
 local tableUtils = require("common.lib.tableUtils")
 local class = require("common.lib.class")
-local GraphicsUtil = require("client.src.graphics.graphics_util")
+local consts = require("common.engine.consts")
 local InputSource = require("client.src.input.InputSource")
 
--- Scene for the sound test
-local SoundTestScene = class(
-  function (self, sceneParams)
-    self:load(sceneParams)
-  end,
-  Scene
-)
+local MUSIC_FILES = {normal_music = true, normal_music_start = true, danger_music = true, danger_music_start = true}
+local SOUND_FORMATS = {mp3 = true, ogg = true, wav = true, it = true, flac = true}
+local MUSIC_TYPE_CHOICES = {
+  {value = "normal_music", text = "Normal", translate = false},
+  {value = "danger_music", text = "Danger", translate = false},
+}
+local BACKGROUND_MUSIC_CHOICES = {
+  {value = "", text = "op_off"},
+  {value = "character", text = "character"},
+  {value = "stage", text = "stage"},
+}
 
-SoundTestScene.name = "SoundTestScene"
-
--- Returns a button for a choice in a button group whose onChange plays the move sound; the button plays no validation
--- sound of its own over the music the choice starts
----@param text string
----@param translate boolean?
----@return MenuButtonGroupChoice
-local function createChoiceButton(text, translate)
-  return ui.MenuButtonGroupChoice({text = text, translate = translate, onClick = function() end})
-end
-
+-- Plays the music of the type from the character's or stage's stage track, loading it first when needed, or stops the music when
+-- it has none
+---@param source "character"|"stage"
+---@param id string
+---@param musicType "normal_music"|"danger_music"
 local function playMusic(source, id, musicType)
   local musicSource
   if source == "character" then
@@ -46,170 +44,176 @@ local function playMusic(source, id, musicType)
   end
 end
 
-local function createSfxMenuInfo(characterId)
-  local characterFiles = love.filesystem.getDirectoryItems(characters[characterId].path)
-  local musicFiles = {normal_music = true, normal_music_start = true, danger_music = true, danger_music_start = true}
-  local supportedSoundFormats = {mp3 = true, ogg = true, wav = true, it = true, flac = true}
-  local soundFiles = tableUtils.filter(characterFiles, function(fileName) return not musicFiles[string.match(fileName, "(.*)[.]")] and supportedSoundFormats[string.match(fileName, "[.](.*)")] end)
-  local sfxNames = {}
-  local sfxValues = {}
-  for _, sfx in ipairs(soundFiles) do
-    sfxNames[#sfxNames + 1] = {
-        text = string.match(sfx, "(.*)[.]"),
-        translate = false}
-    sfxValues[#sfxValues + 1] = sfx
+-- Returns the choices of the mods in use in the player's order, each named by its display name, leaving out the random mod,
+-- which has no music of its own
+---@param ids string[] every mod's id in the player's order
+---@param modsInUse table<string, {id: string, display_name: string}>
+---@param randomId string
+---@return SettingChoice[]
+local function getModChoices(ids, modsInUse, randomId)
+  local choices = {}
+  for _, id in ipairs(ids) do
+    local mod = modsInUse[id]
+    if mod and id ~= randomId then
+      choices[#choices + 1] = {value = id, text = mod.display_name, translate = false}
+    end
   end
-  return sfxNames, sfxValues
+  return choices
+end
+
+-- Hears a character's or stage's music and a character's sounds: rows picking the character, the stage, the music's type, whose
+-- music plays in the background and the character's sound, then a row playing that sound, under a top bar naming it under the
+-- menus it was opened from. The menu's music stops while it is open, and back stops every sound and leaves.
+---@class SoundTestScene : Scene
+---@field characterId string the character whose music and sounds are heard
+---@field stageId string the stage whose music is heard
+---@field musicType "normal_music"|"danger_music"
+---@field backgroundMusic ""|"character"|"stage" whose music plays, nobody's when ""
+---@field sfxChoices SettingChoice[] the character's sounds, which the sound row offers, refilled in place for another character
+---@field sfx string? the file of the character's sound the sound row is on, nil for a character without sounds
+---@field sfxRow MenuRow the row picking one of the character's sounds, whose picker is refilled for another character
+---@field page MenuPage
+---@overload fun(sceneParams: table?): SoundTestScene
+local SoundTestScene = class(
+  ---@param self SoundTestScene
+  function(self, sceneParams)
+    self:load()
+  end,
+  Scene
+)
+
+SoundTestScene.name = "SoundTestScene"
+
+-- Returns the files of the character's sounds, leaving out its music
+---@param characterId string
+---@return string[]
+function SoundTestScene.getCharacterSfxFiles(characterId)
+  local characterFiles = love.filesystem.getDirectoryItems(characters[characterId].path)
+  return tableUtils.filter(characterFiles, function(fileName)
+    return not MUSIC_FILES[string.match(fileName, "(.*)[.]")] and SOUND_FORMATS[string.match(fileName, "[.](.*)")]
+  end)
+end
+
+-- Fills the choices with the character's sounds in place, each named by its file without the extension
+---@param choices SettingChoice[]
+---@param characterId string
+local function fillSfxChoices(choices, characterId)
+  for i = #choices, 1, -1 do
+    choices[i] = nil
+  end
+  for i, file in ipairs(SoundTestScene.getCharacterSfxFiles(characterId)) do
+    choices[i] = {value = file, text = string.match(file, "(.*)[.]"), translate = false}
+  end
 end
 
 function SoundTestScene:load()
-  local characterNames = {}
-  local characterIds = {}
-  for _, character in pairs(characters) do
-    characterNames[#characterNames + 1] = {
-        text = character.display_name,
-        translate = false}
-    characterIds[#characterIds + 1] = character.id
-  end
-  
-  local playButtonGroup
-  local musicTypeButtonGroup
-  local sfxStepper
-  local characterStepper = ui.Stepper(
-    {
-      names = characterNames,
-      values = characterIds,
-      selectedIndex = 1,
-      onChange = function(value)
-        self:playMoveSfx()
+  local characterChoices = getModChoices(characterIds, characters, consts.RANDOM_CHARACTER_SPECIAL_VALUE)
+  local stageChoices = getModChoices(stageIds, stages, consts.RANDOM_STAGE_SPECIAL_VALUE)
+  self.characterId = characterChoices[1].value
+  self.stageId = stageChoices[1].value
+  self.musicType = "normal_music"
+  self.backgroundMusic = ""
+  self.sfxChoices = {}
+  fillSfxChoices(self.sfxChoices, self.characterId)
+  self.sfx = self.sfxChoices[1] and self.sfxChoices[1].value
 
-        local names, values = createSfxMenuInfo(value)
-        sfxStepper:setChoices(names, values, 1)
+  local backgroundRow = ui.SettingRows.createButtonGroupRow("Background", BACKGROUND_MUSIC_CHOICES, function()
+    return self.backgroundMusic
+  end, function(value)
+    self.backgroundMusic = value
+    self:playBackgroundMusic()
+  end)
+  backgroundRow.translate = false
+  self.sfxRow = ui.SettingRows.createPickerRow("op_music_sfx", self.sfxChoices, function()
+    return self.sfx
+  end, function(value)
+    self.sfx = value
+  end)
 
-        if playButtonGroup.value == "character" then
-          playMusic("character", value, musicTypeButtonGroup.value)
-        end
+  self.page = ui.MenuPage({title = "mm_music_test", textSizes = ui.MenuItem.TEXT_SIZES, rows = {
+    ui.SettingRows.createPickerRow("character", characterChoices, function()
+      return self.characterId
+    end, function(value)
+      self:pickCharacter(value)
+    end),
+    ui.SettingRows.createPickerRow("stage", stageChoices, function()
+      return self.stageId
+    end, function(value)
+      self.stageId = value
+      if self.backgroundMusic == "stage" then
+        self:playBackgroundMusic()
       end
-    }
-  )
-  
-  
-  local stageNames = {}
-  local stageIds = {}
-  for _, stage in pairs(stages) do
-    stageNames[#stageNames + 1] = {
-        text = stage.display_name,
-        translate = false}
-    stageIds[#stageIds + 1] = stage.id
-  end
-  local stageStepper = ui.Stepper(
-    {
-      names = stageNames,
-      values = stageIds,
-      selectedIndex = 1,
-      onChange = function(value) 
-        self:playMoveSfx()
-        if playButtonGroup.value == "stage" then
-          playMusic("stage", value, musicTypeButtonGroup.value)
-        end
+    end),
+    ui.SettingRows.createButtonGroupRow("op_music_type", MUSIC_TYPE_CHOICES, function()
+      return self.musicType
+    end, function(value)
+      self.musicType = value
+      if self.backgroundMusic ~= "" then
+        self:playBackgroundMusic()
       end
-    }
-  )
-  
-  musicTypeButtonGroup = ui.MenuButtonGroup(
-    {
-      buttons = {
-        createChoiceButton("Normal", false),
-        createChoiceButton("Danger", false)
-      },
-      values = {"normal_music", "danger_music"},
-      selectedIndex = 1,
-      onChange = function(group, value)
-        self:playMoveSfx()
-        if playButtonGroup.value == "character" then
-          playMusic(playButtonGroup.value, characterStepper.value, value)
-        elseif playButtonGroup.value == "stage" then
-          playMusic(playButtonGroup.value, stageStepper.value, value)
-        end
+    end),
+    backgroundRow,
+    self.sfxRow,
+    {title = "op_music_play", createItem = function(options)
+      ---@cast options ButtonMenuItemOptions
+      options.onClick = function()
+        self:playSfx()
       end
-    }
-  )
-  
-  playButtonGroup = ui.MenuButtonGroup(
-    {
-      buttons = {
-        createChoiceButton("op_off"),
-        createChoiceButton("character"),
-        createChoiceButton("stage")
-      },
-      values = {"", "character", "stage"},
-      selectedIndex = 1,
-      onChange = function(group, value)
-        self:playMoveSfx()
-        if value == "character" then
-          playMusic(value, characterStepper.value, musicTypeButtonGroup.value)
-        elseif value == "stage" then
-          playMusic(value, stageStepper.value, musicTypeButtonGroup.value)
-        else
-          SoundController:stopMusic()
-        end
-      end
-    }
-  )
-  
-  local names, values = createSfxMenuInfo(characterStepper.value)
-  
-  sfxStepper = ui.Stepper(
-    {
-      names = names,
-      values = values,
-      selectedIndex = 1,
-      onChange = function(value)
-        self:playMoveSfx()
-      end
-    }
-  )
-  
-  local playCharacterSFXFn = function()
-    if #sfxStepper.names > 0 then
-      love.audio.play(love.audio.newSource(characters[characterStepper.value].path.."/"..sfxStepper.value, "static"))
-    end
-  end
+      return ui.ButtonMenuItem(options)
+    end},
+  }, onBack = function()
+    self:leave()
+  end})
+  self:showPage()
+  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
 
-  local menuLabelWidth = 120
-  local soundTestMenuOptions = {
-    ui.StepperMenuItem({title = "character", stepper = characterStepper}),
-    ui.StepperMenuItem({title = "stage", stepper = stageStepper}),
-    ui.ButtonGroupMenuItem({title = "op_music_type", buttonGroup = musicTypeButtonGroup}),
-    ui.ButtonGroupMenuItem({title = "Background", translate = false, buttonGroup = playButtonGroup}),
-    ui.StepperMenuItem({title = "op_music_sfx", stepper = sfxStepper}),
-    ui.ButtonMenuItem({title = "op_music_play", onClick = playCharacterSFXFn}),
-    ui.ButtonMenuItem({title = "back", onClick = function()
-      SoundController:stopMusic()
-      love.audio.stop()
-      GAME.navigationStack:pop()
-    end})
-  }
-  
-  self.soundTestMenu = ui.Menu.createCenteredMenu(soundTestMenuOptions)
-
-  self.uiRoot:addChild(self.soundTestMenu)
-  self.uiRoot:focusChild(self.soundTestMenu, InputSource.anyPlayer)
-  
-  self.backgroundImg = themes[config.theme].images.bg_main
+  self:setMenuBackground()
 
   SoundController:stopMusic()
-
-  GraphicsUtil.print(loc("op_music_load"), unpack(themes[config.theme].main_menu_screen_pos))
 end
 
-function SoundTestScene:update(dt)
-  self.backgroundImg:play(self.animator)
+-- Hears the character: lists its sounds in the sound row, on the first, and plays its music when the background is the character's
+---@param characterId string
+function SoundTestScene:pickCharacter(characterId)
+  self.characterId = characterId
+  fillSfxChoices(self.sfxChoices, characterId)
+  self.sfx = self.sfxChoices[1] and self.sfxChoices[1].value
+  local names, values = ui.SettingRows.splitChoices(self.sfxChoices)
+  local sfxItem = self.page:findItem(self.sfxRow) --[[@as PopupPickerMenuItem]]
+  sfxItem.picker:setChoices(names, values, 1)
+  if self.backgroundMusic == "character" then
+    self:playBackgroundMusic()
+  end
 end
 
-function SoundTestScene:draw()
-  self.backgroundImg:draw()
-  self.uiRoot:draw()
+-- Plays the picked type of music of the character or stage the background is set to, or stops the music when it is off
+function SoundTestScene:playBackgroundMusic()
+  if self.backgroundMusic == "character" then
+    playMusic("character", self.characterId, self.musicType)
+  elseif self.backgroundMusic == "stage" then
+    playMusic("stage", self.stageId, self.musicType)
+  else
+    SoundController:stopMusic()
+  end
+end
+
+-- Plays the sound the sound row is on, when the character has any
+function SoundTestScene:playSfx()
+  if self.sfx then
+    love.audio.play(love.audio.newSource(characters[self.characterId].path .. "/" .. self.sfx, "static"))
+  end
+end
+
+---@return string
+function SoundTestScene:getTitle()
+  return loc("mm_music_test")
+end
+
+-- Stops the music and every sound and leaves
+function SoundTestScene:leave()
+  SoundController:stopMusic()
+  love.audio.stop()
+  GAME.navigationStack:pop()
 end
 
 return SoundTestScene
