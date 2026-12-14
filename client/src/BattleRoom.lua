@@ -15,6 +15,7 @@ local GeneratorSource = require("common.engine.GeneratorSource")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local PuzzleGameScene = require("client.src.scenes.PuzzleGameScene")
 local PortraitGameScene = require("client.src.scenes.PortraitGameScene")
+local LobbyScene = require("client.src.scenes.LobbyScene")
 
 -- What one start of a match changes from the room's usual matches
 ---@class MatchStartOptions
@@ -620,7 +621,7 @@ end
 
 function BattleRoom:onDisconnect()
   self:shutdown()
-  GAME.navigationStack:popToName("LobbyScene")
+  GAME.navigationStack:popToLowest(LobbyScene)
 end
 
 function BattleRoom:hasLocalPlayer()

@@ -22,6 +22,7 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 local InputSource = require("client.src.input.InputSource")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local ClientMatch = require("client.src.ClientMatch")
+local LobbyScene = require("client.src.scenes.LobbyScene")
 
 local PAUSE_MENU_GAP = 12
 
@@ -329,7 +330,7 @@ function GameBaseScene:leaveWatchedMatch()
   if room then
     room:shutdown()
   end
-  GAME.navigationStack:popToName("LobbyScene")
+  GAME.navigationStack:popToLowest(LobbyScene)
 end
 
 function GameBaseScene:setupGameOver()

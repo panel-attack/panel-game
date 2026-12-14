@@ -125,16 +125,17 @@ function NavigationStack:popToTop(transition, callback)
   end
 end
 
--- Goes back to the lowest scene with the name, or to the bottom scene if none has it, with the transition if one is given;
--- the callback runs once it is shown
----@param name string
+-- Goes back to the lowest scene of the class itself, not a subclass of it, or to the bottom scene if none is of it, with the
+-- transition if one is given; the callback runs once it is shown
+---@param sceneClass table a Scene class
 ---@param transition Transition?
 ---@param callback function?
-function NavigationStack:popToName(name, transition, callback)
+function NavigationStack:popToLowest(sceneClass, transition, callback)
   local targetIndex
-  for i = #self.scenes, 1, -1 do
-    if self.scenes[i].name == name then
+  for i, scene in ipairs(self.scenes) do
+    if getmetatable(scene) == sceneClass then
       targetIndex = i
+      break
     end
   end
 
@@ -142,7 +143,7 @@ function NavigationStack:popToName(name, transition, callback)
     self:popToTop(transition, callback)
   else
     local activeScene = self.scenes[#self.scenes]
-    logger.debug("Popping scene " .. activeScene.name .. ", down to " .. name)
+    logger.debug("Popping scene " .. activeScene.name .. ", down to " .. self.scenes[targetIndex].name)
     self:removeScenesAbove(targetIndex)
     self:startTransitionToTopScene(activeScene, transition, callback)
   end

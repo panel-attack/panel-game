@@ -175,8 +175,8 @@ local function testEveryRemovalLeavesTheRemovedScenesOnce()
     popToTop = function(stack)
       stack:popToTop()
     end,
-    popToName = function(stack)
-      stack:popToName("Bottom")
+    popToLowest = function(stack)
+      stack:popToLowest(CountingScene)
     end,
     replace = function(stack)
       stack:replace(namedScene("Replacement"))
@@ -201,6 +201,26 @@ local function testEveryRemovalLeavesTheRemovedScenesOnce()
 end
 
 -- A change named without a transition is done before the call returns, so the next press already reaches the new scene
+-- popToLowest goes back to the lowest scene of the class itself, or to the bottom scene when none is of it
+local function testPopToLowestGoesBackToTheLowestSceneOfTheClass()
+  local SubScene = class(function(self)
+  end, CountingScene)
+  local bottom, lowest, upper, top = namedScene("Bottom"), CountingScene("Lowest"), CountingScene("Upper"), SubScene("Top")
+  local navigationStack = NavigationStack({})
+  for _, scene in ipairs({bottom, lowest, upper, top}) do
+    navigationStack:push(scene)
+  end
+
+  navigationStack:popToLowest(CountingScene)
+
+  assert(navigationStack:getActiveScene() == lowest, "the lowest CountingScene should be active, not a subclass or one above")
+  assert(upper.leaveCount == 1 and top.leaveCount == 1, "each scene above it should be left once")
+
+  navigationStack:popToLowest(SubScene)
+
+  assert(navigationStack:getActiveScene() == bottom, "with no SubScene on the stack the bottom scene should be active")
+end
+
 local function testASceneChangeWithoutATransitionIsDoneAtOnce()
   local below, top = CountingScene("Below"), CountingScene("Top")
   local navigationStack = NavigationStack({})
@@ -339,6 +359,7 @@ testAFinishedTransitionLeavesOnlyTheSceneOnTopInTheTree()
 testPushingASceneWithTheTopsNameKeepsBoth()
 testEveryRemovalLeavesTheRemovedScenesOnce()
 testASceneChangeWithoutATransitionIsDoneAtOnce()
+testPopToLowestGoesBackToTheLowestSceneOfTheClass()
 testASceneShownBeforeTheUpdateGetsPressesFromTheNextOne()
 testASceneShownDuringTheUpdateGetsTheNextUpdatesPresses()
 testASceneAPressTookOffTheStackIsNotUpdated()

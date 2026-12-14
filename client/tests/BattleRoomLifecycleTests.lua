@@ -12,6 +12,7 @@ local ServerProtocol = require("common.network.ServerProtocol")
 local Response = require("client.src.network.Response")
 local input = require("client.src.inputManager")
 local ClientMatch = require("client.src.ClientMatch")
+local LobbyScene = require("client.src.scenes.LobbyScene")
 require("client.src.BattleRoom")
 local TestUtils = require("common.tests.TestUtils")
 
@@ -82,7 +83,7 @@ end
 -- Runs test as if the net client were connected to a fake socket, recording the requests it sends instead of sending them
 -- and the scenes it pops to instead of popping, with the transition each pop would have played.
 -- It also shows notifications on a fresh notification center. Everything it replaces is put back afterwards, even if the test fails.
----@param test fun(sent: table[], poppedTo: string[], transitions: table[])
+---@param test fun(sent: table[], poppedTo: table[], transitions: table[])
 local function whileOnline(test)
   local tables = touchedTables()
   local copies = snapshot(tables)
@@ -97,8 +98,8 @@ local function whileOnline(test)
       return Response(request.responseTypes)
     end
   end
-  GAME.navigationStack.popToName = function(_, name, transition, callback)
-    poppedTo[#poppedTo + 1] = name
+  GAME.navigationStack.popToLowest = function(_, sceneClass, transition, callback)
+    poppedTo[#poppedTo + 1] = sceneClass
     transitions[#poppedTo] = transition
   end
 
@@ -167,7 +168,7 @@ local function testServerConfirmingTheLeaveDoesNotShutTheRoomDownAgain()
     receiveLeaveRoom()
 
     assert(leaveRequests(sent) == 1, "the server's confirmation should not be answered with another leave, but sent " .. leaveRequests(sent))
-    assert(#poppedTo == 0, "the client already left the room's scene, but the confirmation popped to " .. tostring(poppedTo[1]))
+    assert(#poppedTo == 0, "the client already left the room's scene, but the confirmation popped to " .. tostring(poppedTo[1] and poppedTo[1].name))
     assert(GAME.netClient.room == nil, "the confirmation should clear the net client's room")
     assert(GAME.netClient.state == NetClient.STATES.ONLINE, "the confirmation should put the net client back in the lobby")
   end)
@@ -183,7 +184,7 @@ local function testServerClosingTheRoomShutsItDown()
 
     assert(room.hasShutdown, "the server closing the room should shut it down")
     assert(leaveRequests(sent) == 0, "a room the server closed should not be left again, but sent " .. leaveRequests(sent))
-    assert(#poppedTo == 1 and poppedTo[1] == "LobbyScene", "the server closing the room should return to the lobby")
+    assert(#poppedTo == 1 and poppedTo[1] == LobbyScene, "the server closing the room should return to the lobby")
     assert(GAME.battleRoom == nil, "the closed room should no longer be the game's battle room")
   end)
 end
@@ -226,7 +227,7 @@ local function testAPlayerLeavingMidMatchGoesStraightToTheLobby()
     receiveLeaveRoom("RemotePlayer left")
 
     assert(match.aborted, "the match should be aborted when the room closes during it")
-    assert(#poppedTo == 1 and poppedTo[1] == "LobbyScene", "the room closing should return to the lobby")
+    assert(#poppedTo == 1 and poppedTo[1] == LobbyScene, "the room closing should return to the lobby")
     assert(transitions[1] == nil, "the reason is shown in a notification, so returning to the lobby should not wait on a message screen")
     assert(#GAME.notificationCenter.notifications == 1, "the reason should be shown in a notification")
   end)

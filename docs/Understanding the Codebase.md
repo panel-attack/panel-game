@@ -7,7 +7,7 @@ Files in the common folder should have no references to files in the server/clie
 The server has a separate documentation so this document mainly deals with the client architecture.
 
 A `Scene` is the overarching concept of a thing that manages what you see on a screen, what you hear on a screen and how you can interact with that screen.  
-`Scene`s are managed by a `NavigationStack` via push, pop, popToTop, popToName and replace operations with only the top-most `Scene` being active.
+`Scene`s are managed by a `NavigationStack` via push, pop, popToTop, popToLowest and replace operations with only the top-most `Scene` being active.
 
 To play games, a `BattleRoom` is created in which a number of `Player`s can modify their settings and eventually all ready up.
 Based on the settings of the `BattleRoom` itself, a `ClientMatch` is created which in turn creates `PlayerStack`s based on the settings of the `Player`s, forming a mostly hierarchic architecture: `ClientMatch` can be created from a `BattleRoom` and each client stack keeps a reference to its `MatchParticipant`.  

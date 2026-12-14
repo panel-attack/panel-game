@@ -18,6 +18,7 @@ local LoginRoutine = require("client.src.network.LoginRoutine")
 local MessageTransition = require("client.src.scenes.Transitions.MessageTransition")
 local LevelData = require("common.data.LevelData")
 local GameModes = require("common.data.GameModes")
+local LobbyScene = require("client.src.scenes.LobbyScene")
 
 ---@enum NetClientStates
 local states = { OFFLINE = 1, LOGIN = 2, ONLINE = 3, ROOM = 4, INGAME = 5, LEAVING_ROOM = 6 }
@@ -151,7 +152,7 @@ local function processLeaveRoomMessage(self, message)
 
     room:shutdown()
 
-    GAME.navigationStack:popToName("LobbyScene")
+    GAME.navigationStack:popToLowest(LobbyScene)
 
     if message.reason and message.reason ~= "" then
       -- the server sends a reason for leaveRoom only if a player (not a spectator) in the room leaves/crashes/disconnects
@@ -691,6 +692,12 @@ function NetClient:sendErrorReport(errorData, server, port)
   self.tcpClient:sendRequest(ClientMessages.sendErrorReport(errorData))
   self.tcpClient:resetNetwork()
   self:setState(states.OFFLINE)
+end
+
+-- Returns whether the client is logging in to the server, connected but not yet given a lobby
+---@return boolean
+function NetClient:isLoggingIn()
+  return self.state == states.LOGIN
 end
 
 function NetClient:isConnected()

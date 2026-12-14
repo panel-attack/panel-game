@@ -4,7 +4,6 @@ local Layout = require("client.src.ui.Layout")
 local class = require("common.lib.class")
 local logger = require("common.lib.logger")
 local util = require("common.lib.util")
-local NetClient = require("client.src.network.NetClient")
 local MessageTransition = require("client.src.scenes.Transitions.MessageTransition")
 local GameModes = require("common.data.GameModes")
 local tableUtils = require("common.lib.tableUtils")
@@ -35,6 +34,7 @@ function(self, sceneParams)
 
   self.leaderboard = ui.Leaderboard({isVisible = false, layoutRules = {floating = Layout.floatAt("centerCenter", 200)}})
   self.lobbyMessage = ui.Label.createBody({text = "lb_select_player"})
+  self.loginStateLabel = ui.Label.createBody({text = loc("lb_login"), translate = false})
   self.backgroundImg = themes[config.theme].images.bg_main
   self.lobbyMenu = nil
   self.lobbyMenuXoffsetMap = {
@@ -606,13 +606,12 @@ end
 ------------------------------
 -- scene core functionality --
 ------------------------------
-local loginStateLabel = ui.Label.createBody({text = loc("lb_login"), translate = false})
 local NO_INPUT_SOURCES = {}
 
 -- Nothing navigates the lobby until the login is through
 ---@return InputSource[]
 function LobbyScene:getInputSources()
-  if GAME.netClient.state == NetClient.STATES.LOGIN then
+  if GAME.netClient:isLoggingIn() then
     return NO_INPUT_SOURCES
   end
   return Scene.getInputSources(self)
@@ -627,8 +626,8 @@ function LobbyScene:updateSelf(dt)
     self:pinPlayerSubMenu()
   end
 
-  if GAME.netClient.state == NetClient.STATES.LOGIN then
-    loginStateLabel:setText(GAME.netClient.loginState or "")
+  if GAME.netClient:isLoggingIn() then
+    self.loginStateLabel:setText(GAME.netClient.loginState or "")
   else
     if GAME.timer > GAME.netClient.loginTime + 5 then
       if tableUtils.length(GAME.netClient.lobbyDataV2.players) == 1 then
@@ -698,11 +697,11 @@ end
 function LobbyScene:draw()
   self.backgroundImg:draw()
   self:drawCommunityMessage()
-  if GAME.netClient.state == NetClient.STATES.LOGIN then
+  if GAME.netClient:isLoggingIn() then
     -- the label is a tree of its own, laid out at the origin
     love.graphics.push("transform")
     love.graphics.translate(500, 350)
-    loginStateLabel:draw()
+    self.loginStateLabel:draw()
     love.graphics.pop()
   else
     self.uiRoot:draw()
