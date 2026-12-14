@@ -70,7 +70,7 @@ function Grid:drawSelf()
   end
 end
 
---- removes all gridElements overlapping with the specified box
+--- removes all gridElements overlapping with the specified box, taking their content out of them so it can be placed again
 --- the box is top left anchored
 ---@param x integer 
 ---@param y integer 
@@ -84,6 +84,9 @@ function Grid:removeElementsIn(x, y, width, height)
       local gridElement = self.grid[r][c]
       if gridElement then
         gridElement:detach()
+        if gridElement.content then
+          gridElement.content:detach()
+        end
         for col = gridElement.gridOriginX, gridElement.gridOriginX + gridElement.gridWidth - 1 do
           for row = gridElement.gridOriginY, gridElement.gridOriginY + gridElement.gridHeight - 1 do
             self.grid[row][col] = nil

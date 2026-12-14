@@ -66,6 +66,27 @@ local function testEndlessCentersTheStyleToggleInItsBox()
   logger.trace("passed test testEndlessCentersTheStyleToggleInItsBox")
 end
 
+-- Switching the style and back puts the cells it took away back on the grid, in Endless and in Time Attack
+local function testSwitchingTheStyleAndBackKeepsTheSelections()
+  for _, mode in ipairs({{GameModes.IDs.ONE_PLAYER_ENDLESS, EndlessGameScene, EndlessMenuScene},
+                         {GameModes.IDs.ONE_PLAYER_TIME_ATTACK, TimeAttackGameScene, TimeAttackMenuScene}}) do
+    withScene(mode[1], mode[2], mode[3], function(scene)
+      local player = scene.players[1]
+      local style = player.settings.style
+      local otherStyle = GameModes.Styles.MODERN
+      if style == GameModes.Styles.MODERN then
+        otherStyle = GameModes.Styles.CLASSIC
+      end
+      player:setStyle(otherStyle)
+      player:setStyle(style)
+      player:setStyle(otherStyle)
+      scene:layOut()
+      assert(scene.ui.levelSelection.parent or scene.ui.speedSelection.parent, "a selection is on the grid")
+    end)
+  end
+  logger.trace("passed test testSwitchingTheStyleAndBackKeepsTheSelections")
+end
+
 local function testTimeAttackCentersTheStyleToggleInItsBox()
   withScene(GameModes.IDs.ONE_PLAYER_TIME_ATTACK, TimeAttackGameScene, TimeAttackMenuScene, assertStyleToggleIsCenteredInItsBox)
   logger.trace("passed test testTimeAttackCentersTheStyleToggleInItsBox")
@@ -150,6 +171,7 @@ end
 logger.info("running CharacterSelectLayoutTests")
 testEndlessCentersTheStyleToggleInItsBox()
 testTimeAttackCentersTheStyleToggleInItsBox()
+testSwitchingTheStyleAndBackKeepsTheSelections()
 testTwoPlayersShareTheRoomUnderThePanelsAndLevelTitles()
 testEndlessGivesThePanelsTheRoomUnderTheirTitle()
 testAPlayersInfoWritesTheirRating()
