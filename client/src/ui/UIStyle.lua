@@ -14,6 +14,7 @@ local NO_DRAWABLES = {}
 ---@field states table<string, table[]> the drawables the file's root has for each state, as the file writes them with every ref resolved
 ---@field rootFolders string[] the folders its image paths and refs are written from, each tried in order
 ---@field images SharedImages the images the file draws, loaded when it was read
+---@field size {width: number, height: number}? the size its root gives, for a file of UIStyle.SIZED_FILE_NAMES
 
 -- Defines how an element looks by loading a style animation file from the theme and drawing it over the element's layout rect based
 -- on the current state.
@@ -28,6 +29,8 @@ local NO_DRAWABLES = {}
 ---@field drawables Drawable[]? the drawables built from the file, nil until the style is first updated
 ---@field root Drawable? the one top-level drawable, which has the size of the element's layout rect
 ---@field themePath string? the path of the theme that was current when the file was loaded
+---@field width number the width of the element's layout rect, as its last update or resize gave it
+---@field height number the height of the element's layout rect
 ---@overload fun(name: string, states: string[]?): UIStyle
 local UIStyle = class(
 ---@param self UIStyle
@@ -38,10 +41,21 @@ function(self, name, states)
   self.states = states or {}
   self.stateDrawables = NO_DRAWABLES
   self.animator = Animator()
+  self.width, self.height = 0, 0
 end)
 
 -- the folder inside a theme holding its UI style files
 UIStyle.FOLDER = "UIStyles"
+
+UIStyle.SIZED_FILE_NAMES = {"TitleLogo"}
+
+-- Returns whether the file at the path is one of UIStyle.SIZED_FILE_NAMES, whose root gives its own size: it is laid out at that
+-- size and drawn scaled down evenly to fit its element's layout rect, centered in it, but never scaled up
+---@param filePath string
+---@return boolean
+local function isSizedFile(filePath)
+  return tableUtils.contains(UIStyle.SIZED_FILE_NAMES, filePath:match("([^/]+)%.json$"))
+end
 
 -- The fields a file can't give its root, each with why
 local REFUSED_ROOT_FIELDS = {
@@ -53,7 +67,8 @@ local REFUSED_ROOT_FIELDS = {
 }
 
 -- Returns the file's root: its first top-level drawable that is drawn, templates aside, without the fields the layout gives it. Adds
--- a problem unless there is exactly one and it is a container the layout can size and place, and returns nil if there is none.
+-- a problem unless there is exactly one and it is a container the layout can size and place, or the root of a sized file without a
+-- size, and returns nil if there is none.
 ---@param data table the file's animation data
 ---@param filePath string the file's path, which each problem names
 ---@param problems string[]
@@ -75,8 +90,13 @@ local function rootOf(data, filePath, problems)
       "the element's layout rect, it has none"
     return nil
   end
+  local isSized = isSizedFile(filePath)
+  if isSized and not (root.size and root.size.width and root.size.height) then
+    problems[#problems + 1] = "The UI style file " .. filePath .. " is drawn at its own size scaled to fit its element, so its " ..
+      "top-level drawable needs a size with a width and a height"
+  end
   for _, refused in ipairs(REFUSED_ROOT_FIELDS) do
-    if root[refused.field] ~= nil then
+    if root[refused.field] ~= nil and not (isSized and refused.field == "size") then
       problems[#problems + 1] = "The UI style file " .. filePath .. " gives its top-level drawable a " .. refused.field .. ", but " ..
         refused.reason
       root[refused.field] = nil
@@ -85,8 +105,8 @@ local function rootOf(data, filePath, problems)
   return root
 end
 
--- Returns the drawables of the file with its root the given size, its tracks running on the animator. They aren't baked or packed
--- into an atlas, so nothing in them depends on the canvas's scale.
+-- Returns the drawables of the file with its root the given size, or the file's own for a sized file, its tracks running on the
+-- animator. They aren't baked or packed into an atlas, so nothing in them depends on the canvas's scale.
 ---@param file UIStyleFile
 ---@param width number
 ---@param height number
@@ -96,7 +116,7 @@ end
 local function buildDrawables(file, width, height, animator, problems)
   -- the tracks change the data as they run, so each build takes its own copy
   local data = deepcpy(file.data)
-  data.drawables[1].size = {width = width, height = height}
+  data.drawables[1].size = file.size or {width = width, height = height}
   return AnimationLoader.loadFromData(file.rootFolders, data, animator, file.images, problems)
 end
 
@@ -121,7 +141,11 @@ local function readFileWith(rootFolders, filePath, images, problems)
   -- a state's drawables are only children of the root while the element is in the state, so they are kept apart from its children
   local states = root.states or {}
   root.states = nil
-  return {path = filePath, data = data, states = states, rootFolders = rootFolders, images = images}
+  local size
+  if isSizedFile(filePath) then
+    size = root.size
+  end
+  return {path = filePath, data = data, states = states, rootFolders = rootFolders, images = images, size = size}
 end
 
 -- Returns the drawables of each state the file has, built as children of the root but not added to it, their tracks not started.
@@ -288,6 +312,7 @@ end
 ---@param state string? the state the element is in, for an element that has states
 function UIStyle:update(dt, width, height, state)
   self.animator:update(dt)
+  self.width, self.height = width, height
   if state then
     self:setState(state)
   end
@@ -296,19 +321,40 @@ function UIStyle:update(dt, width, height, state)
   end
 end
 
--- Gives the root the new size of the element's layout rect, once the file is loaded
+-- Gives the root the new size of the element's layout rect once the file is loaded, unless the file is sized and keeps its own
 ---@param width number
 ---@param height number
 function UIStyle:resize(width, height)
-  if self.root then
+  self.width, self.height = width, height
+  if self.root and not self.file.size then
     self.root.width, self.root.height = width, height
   end
 end
 
+-- Returns where in the element's layout rect a sized file is drawn and its scale: as large as fits the rect up to its own size,
+-- centered in it
+---@return number x
+---@return number y
+---@return number scale
+function UIStyle:getSizedFilePlacement()
+  local size = self.file.size
+  local scale = math.min(1, self.width / size.width, self.height / size.height)
+  return (self.width - size.width * scale) / 2, (self.height - size.height * scale) / 2, scale
+end
+
 -- Draws the file over the element's layout rect, whose top left is the origin, with the drawables of the state the element is in,
--- as the last update and layout left it
+-- as the last update and layout left it. A sized file is drawn scaled to fit the rect, see getSizedFilePlacement.
 function UIStyle:draw()
-  AnimationLoader.drawDrawables(self.drawables)
+  if self.file and self.file.size then
+    local x, y, scale = self:getSizedFilePlacement()
+    love.graphics.push()
+    love.graphics.translate(x, y)
+    love.graphics.scale(scale)
+    AnimationLoader.drawDrawables(self.drawables)
+    love.graphics.pop()
+  else
+    AnimationLoader.drawDrawables(self.drawables)
+  end
 end
 
 return UIStyle

@@ -315,6 +315,55 @@ local function testDrawablesPlacedFromTheRectFollowItsSize()
   assertPixel(pixels, 14, 6, BLACK, "Right of the pin on the narrowed rect's right middle")
 end
 
+-- Runs the test with the given names among the files whose root gives its own size, putting the list back afterwards
+---@param names string[]
+---@param test function
+local function withSizedFileNames(names, test)
+  local sizedFileNames = UIStyle.SIZED_FILE_NAMES
+  UIStyle.SIZED_FILE_NAMES = {}
+  tableUtils.appendToList(UIStyle.SIZED_FILE_NAMES, sizedFileNames)
+  tableUtils.appendToList(UIStyle.SIZED_FILE_NAMES, names)
+  local ok, err = pcall(test)
+  UIStyle.SIZED_FILE_NAMES = sizedFileNames
+  if not ok then
+    error(err, 0)
+  end
+end
+
+-- A file named as sized is laid out at its root's size and drawn scaled down evenly to fit the rect, centered in it, and never
+-- scaled up past its size
+local function testSizedFileIsDrawnScaledDownToFitTheRect()
+  withSizedFileNames({"SizedElement"}, function()
+    local style = UIStyle("SizedElement")
+
+    local pixels = pixelsOfStyleDrawnOver(style, 12, 12)
+    assertEqual(style.root.width .. "x" .. style.root.height, "20x10", "The root keeps the file's size")
+    assertPixel(pixels, 4, 7, {1, 0, 0}, "The first pixel of the file scaled to 12x6, centered down the rect")
+    assertPixel(pixels, 4, 6, BLACK, "Above the scaled file")
+    assertPixel(pixels, 15, 12, {1, 0, 0}, "The last pixel of the scaled file")
+    assertPixel(pixels, 15, 13, BLACK, "Below the scaled file")
+
+    style:update(0, 22, 12)
+    style:resize(22, 12)
+    pixels = pixelsDrawnBy(24, 16, function()
+      love.graphics.translate(1, 2)
+      style:draw()
+    end)
+    assertPixel(pixels, 2, 3, {1, 0, 0}, "The first pixel of the file at its own size, centered in the larger rect")
+    assertPixel(pixels, 1, 3, BLACK, "Left of the file at its own size")
+    assertPixel(pixels, 21, 12, {1, 0, 0}, "The last pixel of the file at its own size")
+    assertPixel(pixels, 22, 12, BLACK, "Right of the file at its own size")
+  end)
+end
+
+-- Only a file named as sized gives its root a size, and such a file must
+local function testOnlyAFileNamedAsSizedGivesItsRootASize()
+  withSizedFileNames({"UnsizedSizedElement"}, function()
+    assertRefused("SizedRoot", "the element's layout sizes it")
+    assertRefused("UnsizedSizedElement", "needs a size")
+  end)
+end
+
 local STATES = {"default", "selected", "pressed"}
 
 -- Returns the style with states after its first update, which loads it for an element whose layout rect is 20 by 10, for an element
@@ -852,6 +901,7 @@ local function runTestsThatDrawNothing()
   withTestThemes(testValidatingAThemeLoadsNoImage)
   withTestThemes(testRootHasTheSizeOfTheElementsLayoutRect)
   testRootTheLayoutCantSizeAndPlaceIsRefused()
+  testOnlyAFileNamedAsSizedGivesItsRootASize()
   withTestThemes(testTemplateBesideTheRootIsPlacedByRef)
   withTestThemes(testReloadsFromTheNewThemeAfterTheThemeChanged)
   withTestThemes(testTracksRunWhenTheStyleIsUpdated)
@@ -890,6 +940,7 @@ local function runAllTests()
     withRealDefaultTheme("UIStylePlainTheme", testEveryDefaultThemeFileDrawsInEachOfItsStates)
     withRealDefaultTheme(consts.DEFAULT_THEME_ID, testEveryElementCanBeInEachStateOfItsDefaultThemeFile)
     withTestThemes(testDrawablesPlacedFromTheRectFollowItsSize)
+    withTestThemes(testSizedFileIsDrawnScaledDownToFitTheRect)
     withTestThemes(testElementDrawsItsFileOverItsLayoutRect)
     withTestThemes(testUpdatingAnElementRunsItsFilesTracks)
     withTestThemes(testElementIsDrawnInTheStateItsLastUpdateFoundItIn)

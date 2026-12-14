@@ -4,7 +4,7 @@
 
 A theme keeps its animation files in its `scenes` folder, named after the screen that draws them, e.g. `scenes/TitleScreen.json`. Image paths and file refs in them are relative to the theme folder, so a scene can draw the theme's other images, e.g. `background/main`, as well as its own, e.g. `scenes/Gear0`.
 
-The title screen draws its title image if the theme has one, then `scenes/TitleScreen.json` on top if the theme has it. Either can be left out, so a title scene that draws the whole screen can bring its own background and the theme can leave out the title image.
+The title screen draws its title image if the theme has one, then `scenes/TitleScreen.json` on top if the theme has it, each covering the screen. Either can be left out, so a title scene that draws the whole screen can bring its own background and the theme can leave out the title image. With a title scene, the title screen also draws the logo of `UIStyles/TitleLogo.json` over "press start".
 
 The main menu draws `scenes/MainMenu.json` in place of the main menu background image (`background/main`) if the theme has it, and the image otherwise, as a stage draws its `background.json` in place of its background image. The other menus still draw the image, so keep it.
 
@@ -17,6 +17,8 @@ A theme keeps the look of its UI elements in its `UIStyles` folder, one animatio
 Image paths and file refs in a file are relative to the folder of the theme the file is in. An image or file a theme's own file names that the theme doesn't have comes from the default theme at the same path, so a theme can change a file and keep the default theme's images.
 
 A UI style file draws over one element's rectangle on screen, which the game lays out. Its file has exactly one top-level drawable, a container that is that rectangle: the game gives it its size and place, so it can't have a `size`, `position`, `parentAnchor`, `filePath` or `type`. Templates (`templateOnly`) may sit beside it. Everything inside the container is placed from the rectangle's top left, and a shape or sliced image with no `size` fills the rectangle (see `type`).
+
+A few files are sized instead, marked so in the table below: their container gives its own `size`, which it must, and the file is laid out at that size, then drawn scaled down evenly to fit the element's rectangle, centered in it, and never scaled up past its size. Such a file is drawn the way a picture is, for art whose parts have to keep their size against each other, such as a logo. No other file can give its container a size.
 
 The file doesn't know how big the rectangle is, and the same file is drawn over rectangles of different sizes. A drawable that belongs at the rectangle's right or bottom, or part of the way along it, is placed with `parentAnchor`, and one that fills the rectangle is kept inside its sides, or outside them like a frame, with `inset`.
 
@@ -90,6 +92,7 @@ The elements drawn from a UI style file, and the states each can be in:
 | `ScreenBar.json` | A bar across the screen holding what stays put while a list scrolls behind it, such as the input configuration's buttons over its key rows | none |
 | `ScrollCue.json` | The cue drawn along a side of a list that has more past that side | `top`, `bottom`, `left`, `right` (the side more continues past) |
 | `ImageButton.json` | A button showing a picture, such as a configuration of the input configuration's group | as `Button.json`'s |
+| `TitleLogo.json` | The logo on the title screen over "press start", as large as fits the space above it. Sized: the default theme's is 584x416 | none |
 | `Button.json` | A button | `default`, `pressed` (a touch or click is holding it down), `picked` (it is the chosen one of the buttons it is shown with, such as the On of an Off and On pair), `pickedPressed` (it is picked and a touch or click is holding it down) |
 
 A row's file draws only the row; the stepper, group of choices, slider, switch or key on a setting row draw themselves. A row is `pressed` only while a touch holds the row itself. The stepper, group, slider and switch rows give their touches to those controls, so of the rows only a button row and a key binding row are ever pressed. The default theme's setting row files import the button row's art with `{"ref": "UIStyles/ButtonMenuItem.json#Root"}`, so every row of its menus looks the same. A ref is read from the theme of the file it is in, so a theme with only its own `ButtonMenuItem.json` still has the default theme's setting rows. A theme that gives all its rows a new look writes each of the six files, and its setting row files can import its own `ButtonMenuItem.json` with the same ref.
@@ -178,7 +181,7 @@ This scene defines a spinning gear once, then in its canvas container draws the 
 }
 ```
 
-For a full scene, see the [Panel Attack Modern title screen](../client/assets/themes/Panel%20Attack%20Modern/scenes/TitleScreen.json).
+For a full animation, see the [Panel Attack Modern title logo](../client/assets/themes/Panel%20Attack%20Modern/UIStyles/TitleLogo.json).
 
 ## Root Level Properties
 

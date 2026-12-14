@@ -1,0 +1,10 @@
+{
+  "drawables": [
+    {
+      "id": "Root",
+      "children": [
+        {"id": "Fill", "type": "Rectangle", "size": {"width": 4, "height": 4}}
+      ]
+    }
+  ]
+}
