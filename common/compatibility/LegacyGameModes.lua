@@ -39,7 +39,7 @@ local GameOverConditions = { NEGATIVE_HEALTH = 1, TIME_OUT = 2, NO_MOVES_LEFT = 
 local OnePlayerVsSelf = {
   style = Styles.MODERN,
   gameScene = "VsSelfGameScene",
-  richPresenceLabel = "1p vs self", -- loc("mm_1_vs"),
+  richPresenceLabel = "1p vs self",
 
   -- already known match properties
   playerCount = 1,
@@ -53,7 +53,7 @@ local OnePlayerVsSelf = {
 local OnePlayerTimeAttack = {
   style = Styles.CHOOSE,
   gameScene = "TimeAttackGameScene",
-  richPresenceLabel = "Time Attack", -- loc("mm_1_time"),
+  richPresenceLabel = "Time Attack",
 
   -- already known match properties
   playerCount = 1,
@@ -68,7 +68,7 @@ local OnePlayerTimeAttack = {
 local OnePlayerEndless = {
   style = Styles.CHOOSE,
   gameScene = "EndlessGameScene",
-  richPresenceLabel = "Endless", -- loc("mm_1_endless"),
+  richPresenceLabel = "Endless",
   name = "endless",
   -- already known match properties
   playerCount = 1,
@@ -82,7 +82,7 @@ local OnePlayerEndless = {
 local OnePlayerTraining = {
   style = Styles.MODERN,
   gameScene = "GameBaseScene",
-  richPresenceLabel = "Training", -- loc("mm_1_training"),
+  richPresenceLabel = "Training",
 
   -- already known match properties
   playerCount = 1,
@@ -96,7 +96,7 @@ local OnePlayerTraining = {
 local OnePlayerPuzzle = {
   -- flags for battleRoom to evaluate and in some cases offer UI for
   style = Styles.MODERN,
-  richPresenceLabel = "Puzzle", -- loc("mm_1_puzzle"),
+  richPresenceLabel = "Puzzle",
   gameScene = "PuzzleGameScene",
 
   -- already known match properties
@@ -113,7 +113,7 @@ local OnePlayerPuzzle = {
 local OnePlayerChallenge = {
   style = Styles.MODERN,
   gameScene = "Game1pChallengeScene",
-  richPresenceLabel = "Challenge Mode", -- loc("mm_1_challenge_mode"),
+  richPresenceLabel = "Challenge Mode",
 
   -- already known match properties
   playerCount = 1,
@@ -127,7 +127,7 @@ local OnePlayerChallenge = {
 local TwoPlayerVersus = {
   style = Styles.MODERN,
   gameScene = "GameBaseScene",
-  richPresenceLabel = "2p versus", -- loc("mm_2_vs"),
+  richPresenceLabel = "2p versus",
 
   -- already known match properties
   playerCount = 2,

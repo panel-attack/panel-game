@@ -35,7 +35,7 @@ local StackInteractions = { NONE = 0, VERSUS = 1, SELF = 2, ATTACK_ENGINE = 3 }
 ---@type GameMode
 local OnePlayerVsSelf = GameMode({
   gameScene = "VsSelfGameScene",
-  richPresenceLabel = "1p vs self", -- loc("mm_1_vs"),
+  richPresenceLabel = "1p vs self",
   name = "vsSelf",
 
   -- already known match properties
@@ -55,7 +55,7 @@ local OnePlayerVsSelf = GameMode({
 ---@type GameMode
 local OnePlayerTimeAttack = GameMode({
   gameScene = "TimeAttackGameScene",
-  richPresenceLabel = "Time Attack", -- loc("mm_1_time"),
+  richPresenceLabel = "Time Attack",
   name = "timeattack",
 
   -- already known match properties
@@ -75,7 +75,7 @@ local OnePlayerTimeAttack = GameMode({
 ---@type GameMode
 local OnePlayerEndless = GameMode({
   gameScene = "EndlessGameScene",
-  richPresenceLabel = "Endless", -- loc("mm_1_endless"),
+  richPresenceLabel = "Endless",
   name = "endless",
 
   -- already known match properties
@@ -95,7 +95,7 @@ local OnePlayerEndless = GameMode({
 ---@type GameMode
 local OnePlayerTraining = GameMode({
   gameScene = "GameBaseScene",
-  richPresenceLabel = "Training", -- loc("mm_1_training"),
+  richPresenceLabel = "Training",
   name = "training",
 
   -- already known match properties
@@ -115,7 +115,7 @@ local OnePlayerTraining = GameMode({
 ---@type GameMode
 local OnePlayerPuzzle = GameMode({
   -- flags for battleRoom to evaluate and in some cases offer UI for
-  richPresenceLabel = "Puzzle", -- loc("mm_1_puzzle"),
+  richPresenceLabel = "Puzzle",
   gameScene = "PuzzleGameScene",
   name = "puzzle",
 
@@ -139,7 +139,7 @@ local OnePlayerPuzzle = GameMode({
 ---@type GameMode
 local OnePlayerChallenge = GameMode({
   gameScene = "Game1pChallengeScene",
-  richPresenceLabel = "Challenge Mode", -- loc("mm_1_challenge_mode"),
+  richPresenceLabel = "Challenge Mode",
   name = "challenge",
 
   -- already known match properties
@@ -159,7 +159,7 @@ local OnePlayerChallenge = GameMode({
 ---@type GameMode
 local TwoPlayerVersus = GameMode({
   gameScene = "GameBaseScene",
-  richPresenceLabel = "2p versus", -- loc("mm_2_vs"),
+  richPresenceLabel = "2p versus",
   name = "VS",
 
   -- already known match properties
@@ -178,7 +178,7 @@ local TwoPlayerVersus = GameMode({
 ---@type GameMode
 local TwoPlayerTimeAttack = GameMode({
   gameScene = "TimeAttackGameScene",
-  richPresenceLabel = "2p Time Attack", -- loc("mm_2_time"),
+  richPresenceLabel = "2p Time Attack",
   name = "2p_timeattack",
 
   playerCount = 2,

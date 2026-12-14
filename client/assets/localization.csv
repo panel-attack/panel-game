@@ -4,7 +4,6 @@ back,Return to previous thing,Back,Retour,Voltar,戻る,Volver,Zurück,Indietro,
 difficulty,,Difficulty,Difficulté,Dificuldade,難易度,Dificultad,Schwierigkeit,Difficoltà,ระดับความยาก
 easy,,Easy,Facile,Fácil,EASY,Fácil,Leicht,Facile,ง่าย
 hard,,Hard,Difficile,Difícil,HARD,Difícil,Schwer,Difficile,ยาก
-input,as in “type of input method” ie “touch” or “controller”,Input,Méthode d'entrée,Entrada,入力,Entrada,Eingabe,Ingresso,Input
 level,,Level,Niveau,Nível,LV,Nivel,Level,Livello,ระดับ
 randomColors,Option to randomize panel colors,Random Colors,Couleurs aléatoires,Cores aleatórias,ランダムな色,Colores al azar,Zufällige Farben,Colori casuali,สุ่มสี
 normal,,Normal,Normal,Normal,NORMAL,Normal,Normal,Normale,ปานกลาง
@@ -21,22 +20,17 @@ left,,Left,Gauche,Esquerda,左,Izquierda,Links,Sinistra,ซ้าย
 right,,Right,Droite,Direita,右,Derecha,Rechts,Destra,ขวา
 start,,Start,Start,Começar,START,Comenzar,Start,Avvio,เริ่ม
 raise,button used to raise the stack with touch inputs,Raise,Monter,Levantar,高める,Elevar,Anheben,Aumentare,เลื่อน board ขึ้น
-player,,Player,Joueur,Jogador,プレイヤー,Jugador,Spieler,Giocatore,ผู้เล่น
 player_n,,Player %1,Joueur %1,Jogador %1,プレイヤー%1,Jugador %1,Spieler %1,Giocatore %1,ผูู้เล่น %1
 page,,Page,Page,Página,ページ,Página,Seite,Pagina,หน้า
 panels,,Panels,Blocs,Painéis,パネル,Paneles,Panels,Tessere,Panels
 character,,Character,Personnage,Personagem,??????,Personaje,Charakter,Carattere,ตัวละคร
 stage,,Stage,Terrain,Cenário,ステージ,Escenario,Arena,Scenario,ด่าน
-mode,,Mode,Mode,Modo,モード,Modo,Modus,Modalità,โหมด
 ready,,Ready,Prêt,Pronto,READY,Listo,Bereit,Pronto,พร้อม
 random,,Random,Aléatoire,Aleatório,ランダム,Aleatorio,Zufall,Casuale,สุ่ม
 leave,,Leave,Quitter,Sair,終わる,Salir,Verlassen,Esci,ออก
 pause,,Pause,Pause,Pausa,ポーズ,Pausa,Pause,Pausa,หยุด
 go_,,Go!,Commencer,Vai!,GO!,¡Adelante!,Los!,Via!,ไป !
 endless_modern,new difficulty style in endless / time attack,Modern,Moderne,Moderno,モダン,Moderno,Modern,Moderno,ทันสมัย
-anonymous,,Anonymous,Anonyme,Anônimo,匿名,Anónimo,Anonym,Anonimo,ไม่ระบุตัวตน
-stages,,stages,terrains,Cenários,ステージ,Escenarios,Arenen,Scenario,ด่าน
-characters,,characters,personnages,Personagens,キャラクター,Personajes,Charaktere,Personaggi,ตัวละคร
 join_community,,Join the community at %1,Rejoignez la communauté sur %1,Participe da comunidade em %1,コミュニティに参加しよう %1,Únete a nuestra comunidad en %1,Tritt unserer Community bei unter %1,Unisciti alla community su %1,เข้าร่วมกลุ่มได้ที่ %1
 lb_alone,,You are all alone in the lobby :(,Vous êtes seul dans le salon :(,Você está sozinho(a) no lobby :(,ぼっち　(´・ω・`),No hay nadie en la sala :(,Du bist ganz alleine in der Lobby :<,Sei tutto solo nella lobby :(,ในล็อบบี้ตอนนี้มีคุณคนเดียว :(
 lb_back,,Back to main menu,Revenir au menu principal,Voltar ao menu principal,メインメニューに戻る,Volver al menú principal,Zurück zum Hauptmenü,Torna al menù principale,กลับสู่เมนูหลัก
@@ -102,7 +96,6 @@ mm_1_challenge_mode,Challenge Mode,Challenge Mode,Mode défi,Modo desafio,チャ
 mm_1_vs,,1P vs yourself,1J contre soi-même,1J vs você mesmo,1P じぶんとのたたかい,1J vs ti mismo,1P gegen dich selbst,1P vs te stesso,1P สู้กับตัวเอง
 mm_2_vs_local,,2P vs local game,2J en local,2J vs jogo local,2P ローカルVS,2J local,2P lokal,2P vs in locale,2P แข่งกันสองคน บนคอมเครื่องเดียวกัน
 mm_2_vs_online,,2P vs online %1,2J en ligne %1,2J vs online %1,2P オンラインVS %1,2J en línea %1,2P online %1,2P vs online %1,2P แข่งกับคนอื่นออนไลน์ %1
-mm_2_vs,,2P vs,2J VS,2J vs,2P VS,2J vs,2SP vs,2P vs,2P แข่งกับคนอื่น
 mm_configure,,Configure input,Configurer les touches,Configurar teclas,入力コンフィグ,Configurar entrada,Tastenkonfiguration,Configura i tasti,ตั้งค่าปุ่ม
 mm_fullscreen,,Fullscreen %1,Plein écran %1,Tela cheia %1,フルスクリーン %1,Pantalla completa %1,Vollbild %1,Schermo inteto 1%,เต็มจอ %1
 mm_music_test,,Music test,Test des musiques,Teste de música,サウンドテスト,Prueba de música,Musik-Test,Testa la musica,ทดสอบเพลง
@@ -230,7 +223,6 @@ challenge_difficulty_5,level 8 - an average level 8 challenge,Turbulent,Turbulen
 challenge_difficulty_6,level 10 - an average level 10 challenge,Whirlwind,Tourbillon,Turbilhão,旋風,Torbellino,Wirbelwind,Turbine,Whirlwind
 challenge_difficulty_7,level 10 - a hard level 10 challenge,Tempest,Tempête,Tempestade,嵐,Tempestad,Sturm,Tempesta,Tempest
 challenge_difficulty_8,level 10 - a really hard level 10 challenge,Hurricane,Ouragan,Furacão,ハリケーン,Huracán,Hurrikan,Uragano,Hurricane
-challenge_difficulty_9,level 11? - unused right now,Tornado,Tornade,Tornado,竜巻,Tornado,Tornado,Tornado,Tornado
 challenge_continue,Challenge Mode menu button that continues the unfinished run,Continue,Continuer,Continuar,つづきから,Continuar,Fortsetzen,Continua,เล่นต่อ
 challenge_new_game,Challenge Mode menu button that starts over from the first stage,New Game,Nouvelle partie,Novo jogo,はじめから,Nueva partida,Neues Spiel,Nuova partita,เกมใหม่
 challenge_discard_run_warning,Shown before starting a new Challenge Mode game while the difficulty has an unfinished run,A new game throws away your unfinished run,Une nouvelle partie efface votre partie en cours,Um novo jogo descarta sua partida em andamento,新しいゲームを始めると、途中のプレイは消えます,Una nueva partida descarta tu partida sin terminar,Ein neues Spiel verwirft deinen laufenden Durchgang,Una nuova partita cancella la partita in corso,การเริ่มเกมใหม่จะลบการเล่นที่ยังไม่จบ
@@ -375,7 +367,6 @@ mod_manage_title,Title of the mod management screen and its options menu entry,M
 mod_manage_characters,Tab for characters in mod management,Characters,Personnages,Personagens,キャラクター,Personajes,Charaktere,Personaggi,ตัวละคร
 mod_manage_stages,Tab for stages in mod management,Stages,Terrains,Cenários,ステージ,Escenarios,Arenen,Scenario,ด่าน
 mod_manage_panels,Tab for panel sets in mod management,Panel Sets,Jeux de blocs,Conjuntos de painéis,パネルセット,Juegos de paneles,Panel-Sets,Set di tessere,ชุดพาเนล
-mm_2_time,,2P time attack,2J contre la montre,2J contra o tempo,2P スコアアタック,2J Contrarreloj,2P Time Attack,2P a tempo,2P time attack
 op_about_puzzles,,About custom puzzles,À propos des puzzles personnalisés,Sobre quebra-cabeças personalizados,カスタムパズルについて,Acerca de los puzles personalizados,How to: Eigene Puzzles erstellen,A proposito dei puzzle personalizzabili,เกี่ยวกับ custom puzzles
 discord_welcome_title,Title for Discord community welcome screen,Welcome to Panel Attack!,Bienvenue dans Panel Attack!,Bem-vindo ao Panel Attack!,パネルアタックへようこそ！,¡Bienvenido a Panel Attack!,Willkommen bei Panel Attack!,Benvenuti in Panel Attack!,ยินดีต้อนรับสู่ Panel Attack!
 discord_message_line1,First line of Discord welcome message,"Join our Discord to meet players, share ideas, and talk all things Panel Attack.","Rejoignez notre Discord pour rencontrer des joueurs, partager vos idées et discuter de tout ce qui concerne Panel Attack.","Junte-se ao nosso Discord para conhecer jogadores, compartilhar ideias e falar tudo sobre Panel Attack.",Discordに参加してプレイヤーと出会い、アイデアを共有し、パネルアタックのすべてについて語り合いましょう。,"Únete a nuestro Discord para conocer jugadores, compartir ideas y hablar de todo lo relacionado con Panel Attack.","Tritt unserem Discord bei, lerne Spieler kennen, teile Ideen und sprich über alles rund um Panel Attack.","Unisciti al nostro Discord per conoscere giocatori, condividere idee e parlare di tutto ciò che riguarda Panel Attack.",เข้าร่วม Discord ของเราเพื่อพบปะผู้เล่น แชร์ไอเดีย และพูดคุยทุกเรื่องเกี่ยวกับ Panel Attack
