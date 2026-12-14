@@ -1,9 +1,5 @@
 {
   "drawables": [
-    {"ref": "UIStyles/ButtonMenuItem.json#Root", "overrides": {"states": {
-      "setBack": [
-        {"ref": "UIStyles/ButtonMenuItem.json#Plate", "overrides": {"alpha": 0.4}}
-      ]
-    }}}
+    {"ref": "UIStyles/ButtonMenuItem.json#Root"}
   ]
 }

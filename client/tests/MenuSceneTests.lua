@@ -6,6 +6,7 @@ local UIKeyPress = require("client.src.input.UIKeyPress")
 local InputSource = require("client.src.input.InputSource")
 local Scene = require("client.src.scenes.Scene")
 local MenuScene = require("client.src.scenes.MenuScene")
+local ModManagementScene = require("client.src.scenes.ModManagementScene")
 local InputConfigMenuScene = require("client.src.scenes.InputConfigMenuScene")
 local TestInput = require("client.tests.TestInput")
 local SceneRecorder = require("client.tests.SceneRecorder")
@@ -924,10 +925,10 @@ local function testASceneOfferingNothingHidesTheHintBar()
   logger.trace("passed test testASceneOfferingNothingHidesTheHintBar")
 end
 
--- The screens of their own content, such as the controls, offer back on the stack's hint bar like every menu
+-- The screens of their own content, mod management and the controls, offer back on the stack's hint bar like every menu
 local function testScenesOfTheirOwnContentOfferBack()
   withHome(function(stack)
-    for _, scene in ipairs({InputConfigMenuScene()}) do
+    for _, scene in ipairs({ModManagementScene(), InputConfigMenuScene()}) do
       stack:push(scene)
       settle()
       assertEqual(hintActions(stack), "back", "The hints over " .. scene.name)

@@ -24,6 +24,7 @@ local BUILTIN = "@builtin"
 ---@field nodesByKey table<string, ModFolderNode>
 ---@field nodesByMod table<table, ModFolderNode>
 ---@field nodesById table<string, ModFolderNode>
+---@field bundledIds table<string, true> the ids of the mods a bundle plays
 ---@overload fun(saveDir: string, settings: ModSettings): ModFolderTree
 local ModFolderTree = class(
 ---@param self ModFolderTree
@@ -34,6 +35,7 @@ function(self, saveDir, settings)
   self.nodesByKey = {[""] = self.root}
   self.nodesByMod = {}
   self.nodesById = {}
+  self.bundledIds = {}
 end)
 
 ModFolderTree.BUILTIN = BUILTIN
@@ -95,6 +97,15 @@ function ModFolderTree:addMod(mod)
   end
   self.nodesByMod[mod] = node
   self.nodesById[mod.id] = node
+  for _, subId in ipairs(mod.subIds or {}) do
+    self.bundledIds[subId] = true
+  end
+end
+
+---@param node ModFolderNode
+---@return boolean # whether the node's mod is one a bundle plays
+function ModFolderTree:isInBundle(node)
+  return node.mod ~= nil and self.bundledIds[node.mod.id] == true
 end
 
 -- Returns the node for the key, nil if there is none
@@ -177,25 +188,11 @@ function ModFolderTree:getModNodesInOrder()
   return nodes
 end
 
--- Returns how many of the tree's mods are on, shown or hidden, and how many there are
----@return integer modsOn
----@return integer modCount
-function ModFolderTree:countModsOn()
-  local nodes = self:getModNodesInOrder()
-  local modsOn = 0
-  for _, node in ipairs(nodes) do
-    if self:getEffectiveStatus(node) ~= "off" then
-      modsOn = modsOn + 1
-    end
-  end
-  return modsOn, #nodes
-end
-
 -- Returns whether the node is inside the folder at any depth
 ---@param node ModFolderNode
 ---@param folder ModFolderNode
 ---@return boolean
-local function isInside(node, folder)
+function ModFolderTree.isInside(node, folder)
   local parent = node.parent
   while parent do
     if parent == folder then
@@ -214,7 +211,7 @@ function ModFolderTree:getSubModNodesOutsideFolder(node)
   if node.mod and node.mod.subIds then
     for _, subId in ipairs(node.mod.subIds) do
       local subNode = self.nodesById[subId]
-      if subNode and not isInside(subNode, node) then
+      if subNode and not ModFolderTree.isInside(subNode, node) then
         linked[#linked + 1] = subNode
       end
     end
@@ -376,6 +373,7 @@ end
 ---@param node ModFolderNode
 ---@param status ModStatus
 ---@return boolean changed
+---@return string? refusal the localization key of why the change was refused
 function ModFolderTree:setStatusAndSave(node, status)
   local previousEntry = self.settings:copyEntry(self.saveDir, node.key)
   local _, enabledBefore = self:listModsByStatus()
@@ -383,9 +381,15 @@ function ModFolderTree:setStatusAndSave(node, status)
   self.settings:setStatus(self.saveDir, node.key, status)
   local _, enabledAfter, visibleAfter = self:listModsByStatus()
 
-  if #visibleAfter == 0 or turnsOffABundleThroughItsSubMods(self, enabledBefore, enabledAfter) then
+  local refusal
+  if #visibleAfter == 0 then
+    refusal = "notification_mods_last_shown"
+  elseif turnsOffABundleThroughItsSubMods(self, enabledBefore, enabledAfter) then
+    refusal = "notification_mods_bundle_needs_one"
+  end
+  if refusal then
     self.settings:restoreEntry(self.saveDir, node.key, previousEntry)
-    return false
+    return false, refusal
   end
 
   self:saveAndMirrorBlacklist()

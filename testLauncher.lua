@@ -234,6 +234,7 @@ local allTests = {
   "client.tests.LayoutSolverTests",
   "client.tests.StepperTests",
   "client.tests.MenuSwitchTests",
+  "client.tests.ModMenuItemTests",
   "client.tests.MenuSliderTests",
   "client.tests.MenuButtonGroupTests",
   "client.tests.PopupPickerTests",

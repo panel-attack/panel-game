@@ -602,26 +602,20 @@ local function testProfileListsTheServersWithAnOnlineIdOnComingBack()
   logger.trace("passed test testProfileListsTheServersWithAnOnlineIdOnComingBack")
 end
 
--- Mods lists each kind of mod with how many of its mods are on, opening mod management on its tab, then a row showing the save
--- folder
-local function testModsListsEachKindOpeningItsTab()
+-- Mods opens mod management on its first tab, under Settings
+local function testModsOpensModManagement()
   withDebugRows(false, function()
     withMainMenu(function(stack)
       openRow(stack, "menu_settings")
-      assertEqual(titlesOf(pageRowsOf(stack, "menu_mods")), "mod_manage_characters,mod_manage_stages,mod_manage_panels" ..
-                  (system.supportsSaveDirectoryOpen() and ",menu_open_save_folder" or ""), "Mods' rows")
-      press(stack, UIKeyPress.BACK)
-      local stages = selectPageRow(stack, "menu_mods", "mod_manage_stages")
-      local tab = ModManagementScene.TABS[2]
-      assertEqual(stages.badges[1].label.text, loc("menu_mods_on", tab.loader.tree:countModsOn()), "The stages' badge")
-      assertEqual(stages.subtitle.text, "menu_mods_order_sub", "The line under a kind of mod")
-      press(stack, UIKeyPress.SELECT)
+      openRow(stack, "menu_mods")
       local modManagement = stack:getActiveScene() --[[@as ModManagementScene]]
-      assertEqual(modManagement.name, "ModManagementScene", "The scene a kind of mod opens")
-      assert(modManagement.tab == tab, "mod management opens on the kind's tab")
+      assertEqual(modManagement.name, "ModManagementScene", "The scene Mods opens")
+      assert(modManagement.tab == ModManagementScene.TABS[1], "mod management opens on its first tab")
+      assertEqual(modManagement.page.topBar.crumb.text, loc("menu_settings") .. "  ›", "Mod management's crumb")
+      assertEqual(modManagement.page.topBar.heading.text, loc("menu_mods"), "Mod management's heading, Mods")
     end)
   end)
-  logger.trace("passed test testModsListsEachKindOpeningItsTab")
+  logger.trace("passed test testModsOpensModManagement")
 end
 
 -- About lists the guides, each opening its webpage, then System info, opening its screen
@@ -985,7 +979,7 @@ testASettingRowChangesTheConfig()
 testLanguageIsPickedOnItsPage()
 testProfileEditsTheNameAndEachOnlineId()
 testProfileListsTheServersWithAnOnlineIdOnComingBack()
-testModsListsEachKindOpeningItsTab()
+testModsOpensModManagement()
 testAboutListsTheGuidesAndSystemInfo()
 testFixedScaleShowsItsSliderOnlyWhenPicked()
 testLeavingGraphicsStopsShowingTheScale()

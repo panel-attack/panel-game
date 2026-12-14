@@ -343,6 +343,8 @@ op_about_installing_mods,Information about installing mods,Installing Mods,Insta
 mod_manage_off,Status of a mod that is not loaded,Off,Désactivé,Desligado,オフ,Apagado,Aus,Disattivato,ปิด
 mod_manage_hidden,Status of a mod that is loaded but not offered for selection,Hidden,Caché,Oculto,非表示,Oculto,Versteckt,Nascosto,ซ่อน
 mod_manage_shown,Status of a mod that is offered for selection,Shown,Affiché,Visível,表示,Visible,Sichtbar,Visibile,แสดง
+mod_manage_in_bundle,Status of a mod in a bundle that is played only as part of the bundle,In Bundle,Dans le lot,No pacote,バンドル内,En el lote,Im Paket,Nel pacchetto,ในชุด
+mod_manage_also_shown,Status of a mod in a bundle that is played as part of the bundle and is also offered for selection on its own,Also Shown,Aussi affiché,Também visível,単体でも表示,También visible,Auch sichtbar,Anche visibile,แสดงแยกด้วย
 mod_manage_builtin,Name of the folder holding the mods that come with the game,Built-in,Intégré,Embutido,内蔵,Integrado,Mitgeliefert,Integrato,ในตัว
 mod_manage_mod_count,Number of mods inside a folder in mod management,%1 mods,%1 mods,%1 mods,%1個のMOD,%1 mods,%1 Mods,%1 mod,%1 ม็อด
 mod_manage_mod_count_one,Text for a folder holding a single mod in mod management,%1 mod,%1 mod,%1 mod,%1個のMOD,%1 mod,%1 Mod,%1 mod,%1 ม็อด
@@ -400,6 +402,8 @@ puzzle_help_hint_button,Button a touch player taps for a puzzle hint,Hint,Indice
 puzzle_help_solution_button,Button a touch player taps to watch a puzzle's solution,Solution,Solution,Solução,解答,Solución,Lösung,Soluzione,เฉลย
 notification_screenshot_saved,Notification shown when a screenshot was saved,Screenshot saved,Capture d'écran enregistrée,Captura de tela salva,スクリーンショットを保存しました,Captura de pantalla guardada,Screenshot gespeichert,Screenshot salvato,บันทึกภาพหน้าจอแล้ว
 notification_stack_copied,Notification shown when the stack info of a match was copied to the clipboard,Stack info copied,Infos de la pile copiées,Informações da pilha copiadas,スタック情報をコピーしました,Información de la pila copiada,Stapel-Info kopiert,Info dello stack copiate,คัดลอกข้อมูลสแต็กแล้ว
+notification_mods_last_shown,Notification shown when a player tries to hide or turn off the last mod of a kind that is shown,At least one mod has to stay shown,Au moins un mod doit rester affiché,Pelo menos um mod precisa continuar visível,少なくとも1つのMODを表示したままにしてください,Al menos un mod debe seguir visible,Mindestens ein Mod muss sichtbar bleiben,Almeno una mod deve restare visibile,ต้องแสดงม็อดไว้อย่างน้อยหนึ่งรายการ
+notification_mods_bundle_needs_one,Notification shown when a player tries to turn off the last mod that a bundle plays,A bundle needs at least one of its mods on,Un lot doit garder au moins un de ses mods actif,Um pacote precisa de pelo menos um de seus mods ativo,バンドルには少なくとも1つのMODをオンにしておく必要があります,Un lote necesita al menos uno de sus mods activo,Ein Paket braucht mindestens einen aktiven Mod,Un pacchetto ha bisogno di almeno una delle sue mod attiva,ชุดต้องเปิดม็อดของชุดไว้อย่างน้อยหนึ่งรายการ
 puzzle_goal_combo_heading,Heading for puzzles that ask for a combo,COMBO,COMBO,COMBO,コンボ,COMBO,KOMBO,COMBO,คอมโบ
 puzzle_goal_combo_chain_heading,Heading for puzzles that ask for a combo and a chain,COMBO + CHAIN,COMBO + CHAÎNE,COMBO + CORRENTE,コンボ + チェイン,COMBO + CADENA,KOMBO + KETTE,COMBO + CATENA,คอมโบ + เชน
 puzzle_goal_chain_target_objective,Objective for a chain of an exact size; %1 is the chain size,Make an x%1 chain,Faites une chaîne x%1,Faça uma corrente x%1,x%1チェインを作る,Haz una cadena x%1,Baue eine x%1-Kette,Fai una catena x%1,ทำเชน x%1
@@ -488,10 +492,6 @@ Se lo cambi con qualcosa che non sia un ID esistente, non potrai più connettert
 ถ้าเปลี่ยนเป็นอย่างอื่นที่ไม่ใช่รหัสที่มีอยู่ คุณจะเชื่อมต่อกับเซิร์ฟเวอร์นี้ไม่ได้อีก"
 menu_ingame_info,Settings > General: shows information during a game,In-game info,Infos en jeu,Informações no jogo,ゲームないじょうほう,Información en juego,Spielinfos,Info in gioco,ข้อมูลในเกม
 menu_analytics,Settings > General: records game statistics,Analytics,Statistiques,Estatísticas,ぶんせき,Estadísticas,Statistik,Statistiche,สถิติ
-menu_mods_order_sub,Settings > Mods: under a kind of mod,"Disable, hide, or change order","Désactiver, masquer ou réordonner","Desativar, ocultar ou reordenar",オフ、かくす、ならびかえ,"Desactivar, ocultar o reordenar","Ausschalten, verstecken oder umsortieren","Disattiva, nascondi o riordina",ปิด ซ่อน หรือเปลี่ยนลำดับ
-menu_mods_on,Settings > Mods: %1 of the %2 mods of a kind are on,%1 of %2 on,%1 sur %2 actifs,%1 de %2 ativos,%2 ちゅう %1 オン,%1 de %2 activos,%1 von %2 an,%1 di %2 attivi,เปิด %1 จาก %2
-menu_open_save_folder,Settings > Mods: opens the save folder,Open save folder,Ouvrir le dossier de sauvegarde,Abrir pasta de salvamento,セーブフォルダをひらく,Abrir carpeta de guardado,Speicherordner öffnen,Apri cartella di salvataggio,เปิดโฟลเดอร์เซฟ
-menu_open_save_folder_sub,Settings > Mods: under Open save folder,Install new mods here,Installez-y de nouveaux mods,Instale novos mods aqui,あたらしいMODをここにいれる,Instala nuevos mods aquí,Neue Mods hier installieren,Installa qui nuove mod,ติดตั้งม็อดใหม่ที่นี่
 menu_guide_themes,Settings > About: the guide to custom themes,Themes,Thèmes,Temas,テーマ,Temas,Themes,Temi,ธีม
 menu_guide_panels,Settings > About: the guide to custom panels,Panels,Blocs,Painéis,パネル,Paneles,Panels,Pannelli,พาเนล
 menu_guide_puzzles,Settings > About: the guide to custom puzzles,Puzzles,Puzzles,Quebra-cabeças,パズル,Puzles,Puzzles,Puzzle,ปริศนา

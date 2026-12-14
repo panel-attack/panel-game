@@ -240,12 +240,13 @@ end
 ---@param node ModFolderNode
 ---@param status ModStatus
 ---@return boolean changed
+---@return string? refusal the localization key of why the change was refused
 function ModLoader.setModStatusAndRefresh(loader, node, status)
-  local changed = loader.tree:setStatusAndSave(node, status)
+  local changed, refusal = loader.tree:setStatusAndSave(node, status)
   if changed then
     loader.refresh()
   end
-  return changed
+  return changed, refusal
 end
 
 -- Moves one of the loader's folders or mods within its folder and rebuilds its globals, see ModFolderTree:moveWithinFolderAndSave

@@ -3,12 +3,10 @@ local analytics = require("client.src.analytics")
 local SoundTestScene = require("client.src.scenes.SoundTestScene")
 local SoundController = require("client.src.music.SoundController")
 local RendererSetting = require("client.src.graphics.RendererSetting")
-local ModManagementScene = require("client.src.scenes.ModManagementScene")
 local SetNameMenuScene = require("client.src.scenes.SetNameMenuScene")
 local SetUserIdMenuScene = require("client.src.scenes.SetUserIdMenuScene")
 local SystemInfoScene = require("client.src.scenes.SystemInfoScene")
 local MenuScene = require("client.src.scenes.MenuScene")
-local system = require("client.src.system")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local DebugMenu = require("client.src.debug.DebugMenu")
 local JsonSafePrecision = require("common.data.JsonSafePrecision")
@@ -32,7 +30,7 @@ local GUIDES = {
 
 -- The pages the main menu's Settings opens, each a menu scene of the scene that opens Settings, their rows in the smaller text of a
 -- page of settings. General, Graphics, Audio and Developer change settings in place, and changing one applies it; config writes
--- them when the game quits. Language picks the language, and Profile, Mods and About open what their rows name.
+-- them when the game quits. Language picks the language, and Profile and About open what their rows name.
 local SettingsPages = {}
 
 -- Writes every open scene's texts again, in the language and font now in use
@@ -352,27 +350,6 @@ end
 ---@return MenuScene
 function SettingsPages.createProfileScene(owner)
   return MenuScene(owner, {title = "menu_profile", textSizes = PAGE_TEXT_SIZES, rows = createProfileRows})
-end
-
--- Returns Mods: each kind of mod with how many of its mods are on, opening mod management on its tab, then a row showing the save
--- folder new mods go in, where the system can show it
----@param owner Scene the scene that opens Settings
----@return MenuScene
-function SettingsPages.createModsScene(owner)
-  local rows = {}
-  for i, tab in ipairs(ModManagementScene.TABS) do
-    rows[i] = {title = tab.title, subtitle = "menu_mods_order_sub", badge = function()
-      return loc("menu_mods_on", tab.loader.tree:countModsOn())
-    end, opens = function()
-      return ModManagementScene({tab = tab})
-    end}
-  end
-  if system.supportsSaveDirectoryOpen() then
-    rows[#rows + 1] = {title = "menu_open_save_folder", subtitle = "menu_open_save_folder_sub", open = function()
-      system.openSaveDirectory()
-    end}
-  end
-  return MenuScene(owner, {title = "menu_mods", textSizes = PAGE_TEXT_SIZES, rows = rows})
 end
 
 -- Opens the guide's webpage

@@ -46,8 +46,6 @@ local LAYOUT_RULE_KEYS = {
 ---@field childToScrollIntoView UiElement? the child the next layout scrolls into view, asked for while the layout was out of date
 ---@field areaToScrollIntoView LayoutRect? the area the next layout scrolls into view, asked for while the layout was out of date
 ---@field isPressed boolean whether a touch is holding the element down
----@field spansParentHeightForTouch boolean? whether a touch anywhere across the parent's height counts as on the element, and on
---- its children, where it is beside them; set on a menu row's control, whose touch target is the whole row's height
 ---@field uiStyle string? set on a class whose elements draw with a UI style file: the file's name without its extension, see UIStyle
 ---@field loadedUIStyle UIStyle? the element's own UI style, from its first update
 ---@field scrollCueStyles table<string, UIStyle>? per side of an element that clips, the ScrollCue style drawn there while its
@@ -735,32 +733,13 @@ function UIElement:setEnabled(isEnabled)
   end
 end
 
--- Returns the top on screen and the height of the stretch a touch counts as on the element in: the parent's of the closest of the
--- element and its parents that spans its parent's height for touch, or else the element's own
----@return number top
----@return number height
-function UIElement:getTouchSpanY()
-  local element = self
-  while element.parent do
-    if element.spansParentHeightForTouch then
-      local _, parentY = element.parent:getScreenPos()
-      return parentY, element.parent.layoutRect.height
-    end
-    element = element.parent
-  end
-  local _, screenY = self:getScreenPos()
-  return screenY, self.layoutRect.height
-end
-
--- Returns whether a touch at the point is on the element: inside its rect, and across its parent's height when it, or one of
--- its parents, spans that for touch
+-- Returns whether a touch at the point is on the element: inside its rect
 ---@param x number
 ---@param y number
 ---@return boolean
 function UIElement:inBounds(x, y)
-  local screenX = self:getScreenPos()
-  local top, height = self:getTouchSpanY()
-  return x > screenX and x < screenX + self.layoutRect.width and y > top and y < top + height
+  local screenX, screenY = self:getScreenPos()
+  return x > screenX and x < screenX + self.layoutRect.width and y > screenY and y < screenY + self.layoutRect.height
 end
 
 ---Uses what the input source pressed this frame, if this element has a use for it, on top of activate and back.
