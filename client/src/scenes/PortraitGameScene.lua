@@ -32,8 +32,6 @@ local function getTimer(match)
 end
 
 function PortraitGameScene:customLoad()
-  self.uiRoot:setFixedSize(consts.CANVAS_HEIGHT, consts.CANVAS_WIDTH)
-
   local communityMessage = ui.Label.createBody({
     text = "join_community",
     replacements = {"\ndiscord." .. consts.SERVER_LOCATION},
@@ -181,7 +179,7 @@ function PortraitGameScene:draw()
 end
 
 function PortraitGameScene:flipToPortrait()
-  GAME.globalCanvas = love.graphics.newCanvas(consts.CANVAS_HEIGHT, consts.CANVAS_WIDTH, {dpiscale=GAME:newCanvasSnappedScale()})
+  GAME:setCanvasSize(consts.CANVAS_HEIGHT, consts.CANVAS_WIDTH)
 
   local width, height, _ = love.window.getMode()
   if system.isMobileOS() or DebugSettings.simulateMobileOS() then
@@ -231,7 +229,7 @@ function PortraitGameScene:flipToPortrait()
 end
 
 function PortraitGameScene:returnToLandscape()
-  GAME.globalCanvas = love.graphics.newCanvas(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT, {dpiscale=GAME:newCanvasSnappedScale()})
+  GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   local width, height, _ = love.window.getMode()
   if system.isMobileOS() or DebugSettings.simulateMobileOS() then
     love.window.updateMode(height, width, {})

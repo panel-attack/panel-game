@@ -10,7 +10,7 @@ local Layout = require("client.src.ui.Layout")
 local Game1pChallengeScene = class(function(self, sceneParams)
   self.stageIndex = GAME.battleRoom.run.stageIndex
   self.timeSplitElement = ChallengeModeTimeSplitsUIElement(
-    {layoutRules = {floating = Layout.floatAt("leftTop", consts.CANVAS_WIDTH / 2, 280)}},
+    {layoutRules = {floating = {attachTo = "parent", attachPoints = {element = "leftTop", parent = "centerTop"}, offset = {x = 0, y = 280}}}},
     GAME.battleRoom,
     self.stageIndex
   )

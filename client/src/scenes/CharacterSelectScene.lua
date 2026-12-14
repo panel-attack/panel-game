@@ -1058,7 +1058,7 @@ function CharacterSelectScene:updateSelf(dt)
 end
 
 function CharacterSelectScene:drawSelf()
-  self.backgroundImg:draw()
+  GraphicsUtil.drawBackgroundCovering(self.backgroundImg)
   self:customDraw()
 end
 

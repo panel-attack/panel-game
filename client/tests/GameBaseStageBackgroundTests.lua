@@ -1,6 +1,8 @@
 local GameBaseScene = require("client.src.scenes.GameBaseScene")
 local Animator = require("client.src.graphics.Animator")
 local Stage = require("client.src.mods.Stage")
+local GraphicsUtil = require("client.src.graphics.graphics_util")
+local consts = require("common.engine.consts")
 
 local TEST_DATA = "client/tests/StageBackgroundTestData/"
 
@@ -57,7 +59,58 @@ local function testUpdatingTheAnimationsAdvancesTheStageBackground()
   assert(math.abs(alpha - 0.5) < 0.001, "The stage animation's track should be half way, got " .. alpha)
 end
 
+-- The theme's background overlay sits over the stage background, drawn at the 1280x720 size backgrounds are made for
+local function testDrawsTheThemesBackgroundOverlayAtTheDesignSize()
+  local overlay = themes[config.theme].images.bg_overlay
+  assert(overlay, "The default theme should have a background overlay")
+  local game = gameOnStage("StaticStage")
+  game.stageBackground.draw = function() end
+  local drawnWidth, drawnHeight
+  local draw = GraphicsUtil.draw
+  GraphicsUtil.draw = function(image, x, y, rotation, xScale, yScale)
+    if image == overlay.image then
+      drawnWidth, drawnHeight = image:getWidth() * xScale, image:getHeight() * yScale
+    end
+  end
+  local ok, err = pcall(game.drawBackground, game)
+  GraphicsUtil.draw = draw
+  assert(ok, err)
+
+  assert(drawnWidth == consts.CANVAS_WIDTH and drawnHeight == consts.CANVAS_HEIGHT,
+         "The overlay should be drawn 1280x720, got " .. tostring(drawnWidth) .. "x" .. tostring(drawnHeight))
+end
+
+-- On a canvas twice 1280x720, the theme's foreground overlay is drawn at twice its size, covering the canvas the way the
+-- backgrounds do
+local function testTheForegroundOverlayCoversACanvasOfAnotherSize()
+  local images = themes[config.theme].images
+  local themeOverlay = images.fg_overlay
+  local overlayScale = 1
+  local scale = love.graphics.scale
+  local drawn = false
+  love.graphics.scale = function(sx, sy)
+    overlayScale = overlayScale * sx
+  end
+  images.fg_overlay = {draw = function()
+    drawn = true
+  end}
+  local getCanvasSize = GAME.getCanvasSize
+  GAME.getCanvasSize = function()
+    return 2 * consts.CANVAS_WIDTH, 2 * consts.CANVAS_HEIGHT
+  end
+  local ok, err = pcall(GameBaseScene.drawForegroundOverlay, gameOnStage("StaticStage"))
+  GAME.getCanvasSize = getCanvasSize
+  love.graphics.scale = scale
+  images.fg_overlay = themeOverlay
+  assert(ok, err)
+
+  assert(drawn, "The overlay should be drawn")
+  assert(overlayScale == 2, "The overlay should be drawn at scale 2, got " .. overlayScale)
+end
+
 testStaticStageDrawsItsImage()
 testAnimatedStageDrawsItsAnimationInsteadOfItsImage()
 testDrawsTheStageBackground()
 testUpdatingTheAnimationsAdvancesTheStageBackground()
+testDrawsTheThemesBackgroundOverlayAtTheDesignSize()
+testTheForegroundOverlayCoversACanvasOfAnotherSize()

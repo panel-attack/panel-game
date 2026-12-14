@@ -5,9 +5,7 @@ local ui = require("client.src.ui")
 local logger = require("common.lib.logger")
 local ClientMatch = require("client.src.ClientMatch")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
-local UIElement = require("client.src.ui.UIElement")
-local Layout = require("client.src.ui.Layout")
-local consts = require("common.engine.consts")
+local TestScreen = require("client.tests.TestScreen")
 
 -- Returns a running game scene with its pause menu, after a local player made the press
 ---@param press UIKeyPress
@@ -54,8 +52,7 @@ local function testThePauseMenuSitsBelowThePauseSubtitle()
   end
   game:createPauseMenu()
   game.pauseMenu:setVisibility(true)
-  local screen = UIElement({layoutRules = {sizing = Layout.fixedSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)}})
-  screen:addChild(game.pauseMenu:detach())
+  local screen = TestScreen.put(game.pauseMenu:detach())
   screen:layOut()
 
   local subtitleBottom = ClientMatch.PAUSE_SUBTITLE_Y + GraphicsUtil.getGlobalFont():getHeight()

@@ -518,21 +518,21 @@ end
 
 -- Draws the stage's animation, or its background image when it has none
 function GameBaseScene:drawStageBackground()
-  self.stageBackground:draw()
+  GraphicsUtil.drawBackgroundCovering(self.stageBackground)
 end
 
 function GameBaseScene:drawBackground()
   self:drawStageBackground()
   local backgroundOverlay = themes[config.theme].images.bg_overlay
   if backgroundOverlay then
-    backgroundOverlay:draw()
+    GraphicsUtil.drawBackgroundCovering(backgroundOverlay)
   end
 end
 
 function GameBaseScene:drawForegroundOverlay()
   local foregroundOverlay = themes[config.theme].images.fg_overlay
   if foregroundOverlay then
-    foregroundOverlay:draw()
+    GraphicsUtil.drawBackgroundCovering(foregroundOverlay)
   end
 end
 

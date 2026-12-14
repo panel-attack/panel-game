@@ -155,6 +155,7 @@ local allTests = {
   "client.tests.SetUserIdMenuTests",
   "client.tests.SoundTestSceneTests",
   "client.tests.SceneMusicTests",
+  "client.tests.CanvasSizeTests",
   "client.tests.ModLoaderTests",
   "client.tests.ModControllerTests",
   "client.tests.ModSettingsTests",
