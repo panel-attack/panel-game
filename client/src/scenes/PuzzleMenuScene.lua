@@ -5,44 +5,32 @@ local BattleRoom = require("client.src.BattleRoom")
 local ui = require("client.src.ui")
 local PuzzleLibrary = require("client.src.PuzzleLibrary")
 local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
-local PuzzleHierarchyDisplay = require("client.src.graphics.PuzzleHierarchyDisplay")
 local PuzzleGameScene = require("client.src.scenes.PuzzleGameScene")
 local PuzzleEditorScene = require("client.src.scenes.PuzzleEditorScene")
 local InputDeviceOverlay = require("client.src.scenes.components.InputDeviceOverlay")
+local PuzzleCard = require("client.src.scenes.components.PuzzleCard")
 local class = require("common.lib.class")
-local tableUtils = require("common.lib.tableUtils")
-local LevelPresets      = require("common.data.LevelPresets")
+local util = require("common.lib.util")
+local LevelPresets = require("common.data.LevelPresets")
 local Stack = require("common.engine.Stack")
 local InputSource = require("client.src.input.InputSource")
-local Layout = require("client.src.ui.Layout")
+local MenuScene = require("client.src.scenes.MenuScene")
 
--- the distance of a puzzle row's icon from the row's right, and of the icon left of it when a row has two
-local ICON_OFFSET = -10
-local SECOND_ICON_OFFSET = -34
-
--- Scene for the puzzle selection menu
+-- Picks puzzles to play: a menu for each puzzle set listing its sets and puzzles, with rows that play or train on the
+-- whole set and one opening its Options, under a card showing the selected puzzle's board.
 ---@class PuzzleMenuScene : Scene
----@field menu Menu
+---@field page MenuPage the root set's menu
 ---@field puzzleLibrary PuzzleLibrary
----@field levelSlider LevelSlider
----@field randomColorsButtons MenuButtonGroup
 ---@field battleRoom BattleRoom
----@field rootPuzzleSet table
----@field currentPuzzleSetIndices table<integer, integer> integer index into sub puzzle sets
----@field selectedIndexStack table<integer, integer> stores selected menu index for each navigation level
----@field puzzlePreviewStack StackElement
----@field puzzleDescriptionLabel Label
----@field inputDeviceOverlay InputDeviceOverlay
+---@field rootPuzzleSet PuzzleSet
+---@field inputDeviceOverlay InputDeviceOverlay asks a player without a device for one, over whichever of its menus is shown
 local PuzzleMenuScene = class(
   function (self, sceneParams)
+    self:setMenuBackground()
     self.music = {"select_screen", "main"}
     self.puzzleLibrary = PuzzleLibrary(GAME.scores)
-    self.puzzlePreviewStack = nil
-    self.puzzleDescriptionLabel = nil
     self.battleRoom = sceneParams.battleRoom
-    self.rootPuzzleSet = nil
-    self.currentPuzzleSetIndices = {}
-    self.selectedIndexStack = {}
+    self.rootPuzzleSet = self.puzzleLibrary:getDefaultPuzzleSet()
 
     self:load(sceneParams)
   end,
@@ -52,13 +40,6 @@ local PuzzleMenuScene = class(
 PuzzleMenuScene.name = "PuzzleMenuScene"
 
 function PuzzleMenuScene:setupPuzzleSetForStartGame(puzzleSet, puzzleSetIterator)
-
-  if (self.levelSlider and config.puzzle_level ~= self.levelSlider.value) or 
-     (self.randomColorsButtons and config.puzzle_randomColors ~= self.randomColorsButtons.value) then
-    logger.debug("saving settings...")
-    write_conf_file()
-  end
-
   self.battleRoom.sceneParameters = {
     puzzleSet = puzzleSet,
     puzzleSetIterator = puzzleSetIterator
@@ -81,6 +62,7 @@ function PuzzleMenuScene:startGame(puzzleSet, puzzleSetIterator)
     return
   end
   assert(player.inputConfiguration, "Player must have an input configuration assigned before starting puzzle game")
+  write_conf_file()
 
   GAME.localPlayer:setLevel(config.puzzle_level)
   GAME.localPlayer:setLevelData(LevelPresets.getModern(config.puzzle_level))
@@ -98,113 +80,32 @@ function PuzzleMenuScene:startGame(puzzleSet, puzzleSetIterator)
 
   self:setupPuzzleSetForStartGame(puzzleSet, puzzleSetIterator)
   player:setWantsReady(true)
-  self:playValidationSfx()
 end
 
+-- Leaves the menu, from whichever of its menus is shown, and the puzzle session; the back that does so plays its own sound
 function PuzzleMenuScene:exit()
-  self:playValidationSfx()
   self.battleRoom:shutdown()
-  GAME.navigationStack:pop()
+  GAME.navigationStack:popFrom(self)
 end
 
-
+-- Shows the root set's rows again, made from the puzzles' statistics as they are, as after a game
 function PuzzleMenuScene:refresh()
-  local currentSelectedIndex = nil
-  if self.menu then
-    currentSelectedIndex = self.menu.selectedIndex
-  end
-  
-  self:updateCurrentPuzzleSet()
-  if self.rootPuzzleSet then
-    self.puzzleLibrary:addStatisticsToPuzzleSet(self.rootPuzzleSet)
-  end
-  self:refreshMenu()
-  
-  if self.menu and currentSelectedIndex and currentSelectedIndex <= #self.menu.menuItems then
-    self.menu:setSelectedIndex(currentSelectedIndex)
-  end
+  self.page:refresh()
+end
+
+---@return string
+function PuzzleMenuScene:getTitle()
+  return self.rootPuzzleSet.localizedSetName
 end
 
 function PuzzleMenuScene:load(sceneParams)
-  self:updateCurrentPuzzleSet()
-
-  local tickLength = 16
-  self.levelSlider = ui.LevelSlider({
-      tickLength = tickLength,
-      value = config.puzzle_level or 5,
-      onValueChange = function(s)
-        self:playMoveSfx()
-        config.puzzle_level = s.value
-      end
-    })
-
-  self.randomColorsButtons = ui.MenuButtonGroup(
-    {
-      buttons = {ui.MenuButtonGroupChoice({text = "op_off"}), ui.MenuButtonGroupChoice({text = "op_on"})},
-      values = {false, true},
-      selectedIndex = config.puzzle_randomColors and 2 or 1,
-      onChange = function(group, value)
-        self:playMoveSfx()
-        config.puzzle_randomColors = value
-      end
-    }
-  )
-
-  self.puzzlePreviewStack = ui.StackElement({scale=2})
-
-  self.puzzleDescriptionLabel = ui.Label.createBody({text = "", fontSize = 20, translate = false,
-      paddingTop = 8, paddingBottom = 8, paddingLeft = 16, paddingRight = 16, layoutRules = {sizing = Layout.fixedSize(400, 100)}})
-  self.puzzleDescriptionLabel:setFillColors(.2, .2, .2, .8)
-  self.puzzleDescriptionLabel:setStrokeColors(1, 1, 1, 1)
-  self.puzzleDescriptionLabel:setWrap(400, "left")
-
-  self.editPuzzleButton = nil
-
-  self.puzzleHierarchyDisplay = PuzzleHierarchyDisplay({
-    puzzleSet = self.rootPuzzleSet,
-    puzzleSetIndices = self.currentPuzzleSetIndices,
-    layoutRules = {floating = Layout.floatAt("centerTop", 0, 56)}
-  })
-
-  self:loadMenu()
-
-  self.previewStackPanel = ui.StackPanel(
-    {
-      alignment = "top",
-      -- ideally the width is determined by children
-      layoutRules = {sizing = {horizontal = Layout.fixed(400)}, childAlignment = {x = "center"}},
-    }
-  )
-
-  self.previewStackPanel:addChild(self.puzzlePreviewStack)
-
-  local verticalSpacer = ui.UiElement({layoutRules = {sizing = Layout.fixedSize(1, 10)}})
-  self.previewStackPanel:addChild(verticalSpacer)
-
-  self.previewStackPanel:addChild(self.puzzleDescriptionLabel)
-
-  self.containerStackPanel = ui.StackPanel(
-    {
-      alignment = "left",
-      layoutRules = {
-        sizing = {vertical = ui.Menu.screenHeightSizing()},
-        childAlignment = {y = "center"},
-        floating = Layout.floatAt("centerCenter")
-      },
-    }
-  )
-
-  self.containerStackPanel:addChild(self.menu)
-  self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
-
-  local horizontalSpacer = ui.UiElement({layoutRules = {sizing = Layout.fixedSize(20, 1)}})
-  self.containerStackPanel:addChild(horizontalSpacer)
-
-  self.containerStackPanel:addChild(self.previewStackPanel)
-
-  self.uiRoot:addChild(self.containerStackPanel)
-  self.uiRoot:addChild(self.puzzleHierarchyDisplay)
-
+  local options = self:createSetOptions({})
+  options.onBack = function()
+    self:exit()
+  end
+  self.page = ui.MenuPage(options)
+  self:showPage()
+  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
   self:createInputDeviceOverlay()
 end
 
@@ -224,171 +125,236 @@ end
 function PuzzleMenuScene:onInputDeviceOverlayClosed()
 end
 
-function PuzzleMenuScene:refreshMenu()
-
-  if self.menu then
-    self.menu:detach()
-    self.menu = nil
-    self.levelSlider:detach()
-    self.randomColorsButtons:detach()
+-- Asks a player without a device for one over the scene, which shows one of its menus, moving the question there first
+---@param scene Scene
+function PuzzleMenuScene:askForMissingDevicesOver(scene)
+  if self.inputDeviceOverlay.parent ~= scene.uiRoot then
+    self.inputDeviceOverlay:detach()
+    scene.uiRoot:addChild(self.inputDeviceOverlay)
   end
-
-  self:loadMenu()
-  self.containerStackPanel:addChild(self.menu)
-  self.containerStackPanel:moveChild(self.menu, 1)
-  self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
+  self.inputDeviceOverlay:openInputDeviceOverlayIfNeeded()
 end
 
-function PuzzleMenuScene:loadMenu()
+---@param ownedScene Scene
+---@param dt number
+function PuzzleMenuScene:updateOwnedScene(ownedScene, dt)
+  self:askForMissingDevicesOver(ownedScene)
+end
 
-  local menuOptions = {}
+-- Returns the menu of the set at the indices, its card showing what its selected row plays, its rows made from the puzzles'
+-- statistics each time they are shown
+---@param puzzleSetIndices integer[]
+---@return MenuSceneOptions
+function PuzzleMenuScene:createSetOptions(puzzleSetIndices)
+  local puzzleSet = self.rootPuzzleSet:getPuzzleSetFromIndices(puzzleSetIndices)
+  local card = PuzzleCard({})
+  return {title = puzzleSet.localizedSetName, translate = false, card = card, rows = function()
+    self.puzzleLibrary:addStatisticsToPuzzleSet(self.rootPuzzleSet)
+    return self:createRows(puzzleSetIndices, card)
+  end}
+end
 
-  local levelSliderMenuItem = ui.SliderMenuItem({title = "level", slider = self.levelSlider})
+-- Returns the rows of the set at the indices: below the top a row playing the whole set first, then its sets and its puzzles,
+-- and below the top a row training on it when it has puzzles to train on and the row opening the options last
+---@param puzzleSetIndices integer[]
+---@param card PuzzleCard the card of the set's menu, which the rows show what they play on
+---@return MenuRow[]
+function PuzzleMenuScene:createRows(puzzleSetIndices, card)
+  local rows = {}
+  local atRoot = #puzzleSetIndices == 0
+  if not atRoot then
+    rows[#rows + 1] = self:createPlayRow(puzzleSetIndices, nil, card)
+  end
 
-  if self:currentlyAtRootLevel() == false then
-    menuOptions[#menuOptions+1] = levelSliderMenuItem
-    menuOptions[#menuOptions+1] = ui.ButtonGroupMenuItem({title = "randomColors", buttonGroup = self.randomColorsButtons})
-    for index, value in ipairs(menuOptions) do
-      value.onSelectedFunction = self:clearPreviewFunction()
+  local puzzleSet = self.rootPuzzleSet:getPuzzleSetFromIndices(puzzleSetIndices)
+  for index in ipairs(puzzleSet.puzzleSets) do
+    local childIndices = deepcpy(puzzleSetIndices)
+    childIndices[#childIndices + 1] = index
+    rows[#rows + 1] = self:createSetRow(childIndices, card)
+  end
+
+  for index in ipairs(puzzleSet.puzzles) do
+    rows[#rows + 1] = self:createPlayRow(puzzleSetIndices, index, card)
+  end
+
+  if not atRoot then
+    rows[#rows + 1] = self:createTrainingRow(puzzleSetIndices, card)
+    rows[#rows + 1] = self:createOptionsRow(puzzleSetIndices, card)
+  end
+  return rows
+end
+
+-- Shows the first puzzle the iterator plays on the card, under the title and description
+---@param card PuzzleCard
+---@param puzzleSetIterator PuzzleSetIterator a new iterator that has not given a puzzle yet
+---@param title string already translated
+---@param description string? already translated
+---@param onEdit fun()? opens the puzzle in the editor, for a single puzzle
+function PuzzleMenuScene:showOnCard(card, puzzleSetIterator, title, description, onEdit)
+  local stack = nil
+  local firstIndices = puzzleSetIterator:nextPuzzle()
+  if firstIndices then
+    local puzzle = PuzzleSetIterator.getPuzzleFromIndices(self.rootPuzzleSet, firstIndices)
+    if puzzle then
+      stack = self:getDisplayStack(puzzle)
     end
   end
+  card:show(stack, title, description, onEdit)
+end
 
-  if self:currentlyAtRootLevel() == false then
-    menuOptions[#menuOptions + 1] = self:menuItemToPlayPuzzleSet(self.rootPuzzleSet, self.currentPuzzleSetIndices, nil)
-  end
+-- Shows the set at the indices on the card: its first puzzle's board, its name and its description
+---@param card PuzzleCard
+---@param puzzleSetIndices integer[]
+function PuzzleMenuScene:showSetOnCard(card, puzzleSetIndices)
+  local puzzleSet = self.rootPuzzleSet:getPuzzleSetFromIndices(puzzleSetIndices)
+  self:showOnCard(card, PuzzleSetIterator.makePuzzleSetIterator(self.rootPuzzleSet, puzzleSetIndices), puzzleSet.localizedSetName,
+                  puzzleSet.localizedDescription)
+end
 
-  local currentPuzzleSet = self.rootPuzzleSet:getPuzzleSetFromIndices(self.currentPuzzleSetIndices)
+-- Returns the row opening the menu of the level and random colors settings, which shows the set it is in on the card, as
+-- does the menu's own card
+---@param puzzleSetIndices integer[] the path to the set the row is in
+---@param card PuzzleCard the card of the set's menu
+---@return MenuRow
+function PuzzleMenuScene:createOptionsRow(puzzleSetIndices, card)
+  local title = loc("mm_options")
+  return {title = title, keepsIconRoom = true,
+    onSelect = function()
+      self:showSetOnCard(card, puzzleSetIndices)
+    end,
+    opens = function()
+      local optionsCard = PuzzleCard({})
+      return MenuScene(self, {title = title, translate = false, card = optionsCard, rows = {
+        self:createLevelRow(puzzleSetIndices, optionsCard),
+        self:createRandomColorsRow(puzzleSetIndices, optionsCard),
+      }})
+    end}
+end
 
-  for index, currentPuzzleSet in ipairs(currentPuzzleSet.puzzleSets) do
-    local nextIndices = deepcpy(self.currentPuzzleSetIndices)
-    nextIndices[#nextIndices+1] = index
-    menuOptions[#menuOptions + 1] = self:menuItemToViewPuzzleSet(self.rootPuzzleSet, nextIndices, index)
-  end
-
-  for index, currentPuzzle in ipairs(currentPuzzleSet.puzzles) do
-    menuOptions[#menuOptions + 1] = self:menuItemToPlayPuzzleSet(self.rootPuzzleSet, self.currentPuzzleSetIndices, index)
-  end
-
-  if self:currentlyAtRootLevel() == false then
-    local menuItem = self:menuItemToTrainWithIterator(self.currentPuzzleSetIndices)
-    if menuItem then
-      menuOptions[#menuOptions + 1] = menuItem
-    end
-  end
-
-  local backMenuItem = self:createPuzzleMenuRow("back", true, function()
-    self:playCancelSfx()
-    if self:currentlyAtRootLevel() then
-      self:exit()
-    else
-      table.remove(self.currentPuzzleSetIndices)
-      local previousSelectedIndex = table.remove(self.selectedIndexStack) or 1
-      self:updateCurrentPuzzleSet()
-      self:refreshMenu()
-      if self.menu and previousSelectedIndex <= #self.menu.menuItems then
-        self.menu:setSelectedIndex(previousSelectedIndex)
-      end
-    end
+-- Returns the row picking the level the puzzles are played at, which shows the set it is in on the card
+---@param puzzleSetIndices integer[] the path to the set the row is in
+---@param card PuzzleCard the card of the options' menu
+---@return MenuRow
+function PuzzleMenuScene:createLevelRow(puzzleSetIndices, card)
+  local most = #GAME.theme.images.IMG_levels
+  local row = ui.SettingRows.createSliderRow("level", {min = 1, max = most, tickAmount = 1}, function()
+    return util.bound(1, config.puzzle_level, most)
+  end, function(level)
+    config.puzzle_level = level
   end)
-  backMenuItem.onSelectedFunction = self:clearPreviewFunction()
-  menuOptions[#menuOptions + 1] = backMenuItem
-
-  self.menu = ui.Menu({
-    menuItems = menuOptions,
-    layoutRules = {sizing = {vertical = ui.Menu.screenHeightSizing()}}
-  })
-end
-
-function PuzzleMenuScene:currentlyAtRootLevel()
-  return #self.currentPuzzleSetIndices == 0
-end
-
-function PuzzleMenuScene:setPuzzleDescription(puzzleDescription)
-  if puzzleDescription and puzzleDescription ~= "" then
-    self.puzzleDescriptionLabel:setText(puzzleDescription, nil, false)
-    self.puzzleDescriptionLabel:setVisibility(true)
-  else
-    self.puzzleDescriptionLabel:setText("", nil, false)
-    self.puzzleDescriptionLabel:setVisibility(false)
+  row.translate = true
+  row.onSelect = function()
+    self:showSetOnCard(card, puzzleSetIndices)
   end
+  return row
 end
 
-function PuzzleMenuScene:removeEditButton()
-  if self.editPuzzleButton then
-    self.editPuzzleButton:detach()
-    self.editPuzzleButton = nil
+-- Returns the row turning random panel colors on and off, which shows the set it is in on the card
+---@param puzzleSetIndices integer[] the path to the set the row is in
+---@param card PuzzleCard the card of the options' menu
+---@return MenuRow
+function PuzzleMenuScene:createRandomColorsRow(puzzleSetIndices, card)
+  local row = ui.SettingRows.createConfigSwitchRow("randomColors", "puzzle_randomColors")
+  row.translate = true
+  row.onSelect = function()
+    self:showSetOnCard(card, puzzleSetIndices)
   end
+  return row
 end
 
-function PuzzleMenuScene:clearPreviewFunction()
-  return function ()
-    self.puzzlePreviewStack:setStack(nil)
-    self:setPuzzleDescription(nil)
-    self:removeEditButton()
+-- Returns the row playing the set at the indices from its puzzle at the index, or the whole set without an index, with the
+-- complete check left of its title when the puzzle was beaten and the hint mark right of it when it has a hint
+---@param puzzleSetIndices integer[]
+---@param index integer?
+---@param card PuzzleCard the card of the menu the row is in
+---@return MenuRow
+function PuzzleMenuScene:createPlayRow(puzzleSetIndices, index, card)
+  local puzzleSet = self.rootPuzzleSet:getPuzzleSetFromIndices(puzzleSetIndices)
+  local puzzle = index and puzzleSet.puzzles[index]
+  assert(PuzzleSetIterator.makePuzzleSetIterator(self.rootPuzzleSet, puzzleSetIndices, index):totalPuzzleCount() > 0)
+
+  local marks = {}
+  if puzzle and puzzle.solution then
+    marks[#marks + 1] = GAME.theme.images.hint
   end
-end
 
-function PuzzleMenuScene:updatePuzzlePreviewStackForPuzzle(puzzle)
-  local stack = self:getDisplayStack(puzzle)
-  self.puzzlePreviewStack:setStack(stack)
-end
-
----Creates a preview function for a puzzle set that updates the preview stack and description
----@param puzzleSet PuzzleSet The root puzzle set to navigate from
----@param puzzleSetIndices table Array of indices to navigate to the target puzzle set
----@param index number|nil The specific puzzle index within the target set (nil to start from first puzzle)
----@param isIndividualPuzzle boolean Whether this is for an individual puzzle (true) or puzzle set (false)
----@return function The preview function to be called when the menu item is selected
-function PuzzleMenuScene:previewFunctionForPuzzleSet(puzzleSet, puzzleSetIndices, index, isIndividualPuzzle)
-  local currentPuzzleSet = self.rootPuzzleSet:getPuzzleSetFromIndices(puzzleSetIndices)
-  assert(currentPuzzleSet)
-  return function ()
-    local puzzleSetIterator = PuzzleSetIterator.makePuzzleSetIterator(puzzleSet, puzzleSetIndices, index)
-    local firstIndices = puzzleSetIterator:nextPuzzle()
-    if firstIndices then
-      local puzzle = PuzzleSetIterator.getPuzzleFromIndices(self.rootPuzzleSet, firstIndices)
-      if puzzle then
-        self:updatePuzzlePreviewStackForPuzzle(puzzle)
+  local title = loc("start")
+  if index then
+    title = loc("rp_browser_info_puzzle") .. " " .. index
+  end
+  local iconImage = nil
+  if puzzle and puzzle.puzzleEverBeaten then
+    iconImage = GAME.theme.images.complete
+  end
+  return {title = title, marks = marks, keepsIconRoom = true,
+    iconImage = iconImage,
+    onSelect = function()
+      if not puzzle then
+        self:showSetOnCard(card, puzzleSetIndices)
+        return
       end
-    end
-    if isIndividualPuzzle and index and currentPuzzleSet.puzzles and currentPuzzleSet.puzzles[index] then
-      local puzzle = currentPuzzleSet.puzzles[index]
-      self:setPuzzleDescription(puzzle.helpDescription)
-    else
-      self:setPuzzleDescription(currentPuzzleSet.localizedDescription)
-    end
-    
-    if isIndividualPuzzle and index and currentPuzzleSet.puzzles and currentPuzzleSet.puzzles[index] then
-      self:createEditPuzzleButton(currentPuzzleSet, index)
-    else
-      self:removeEditButton()
-    end
+      self:showOnCard(card, PuzzleSetIterator.makePuzzleSetIterator(self.rootPuzzleSet, puzzleSetIndices, index), title,
+                      puzzle.helpDescription, function()
+        self:openPuzzleEditor(puzzleSet, index, puzzleSetIndices)
+      end)
+    end,
+    open = function()
+      self:startGame(self.rootPuzzleSet, PuzzleSetIterator.makePuzzleSetIterator(self.rootPuzzleSet, puzzleSetIndices, index))
+    end}
+end
+
+-- Returns the row opening the set at the indices, with the complete or partial check left of its title when it was fully or partly
+-- beaten
+---@param puzzleSetIndices integer[]
+---@param card PuzzleCard the card of the menu the row is in
+---@return MenuRow
+function PuzzleMenuScene:createSetRow(puzzleSetIndices, card)
+  local puzzleSet = self.rootPuzzleSet:getPuzzleSetFromIndices(puzzleSetIndices)
+  local check
+  if puzzleSet:isCompleted() then
+    check = GAME.theme.images.complete
+  elseif puzzleSet:isPartiallyCompleted() then
+    check = GAME.theme.images.partial
   end
+
+  return {title = puzzleSet.localizedSetName, iconImage = check, keepsIconRoom = true,
+    onSelect = function()
+      self:showSetOnCard(card, puzzleSetIndices)
+    end,
+    opens = function()
+      return MenuScene(self, self:createSetOptions(puzzleSetIndices))
+    end}
 end
 
-function PuzzleMenuScene:createEditPuzzleButton(puzzleSet, index)
-  self:removeEditButton()
-  
-  local editImage = themes[config.theme].images.edit
-  assert(editImage, "Edit icon must be loaded in theme")
-  
-  -- Position it in the right corner of the preview stack
-  self.editPuzzleButton = ui.ImageButton({
-    image = editImage,
-    layoutRules = {
-      sizing = Layout.fixedSize(40, 40),
-      floating = Layout.floatAt("centerCenter", 256, -236)
-    },
-    onClick = function()
-      self:openPuzzleEditor(puzzleSet, index)
-      self:playValidationSfx()
-    end
-  })
-  
-  self.uiRoot:addChild(self.editPuzzleButton)
+-- Returns the row training on the set's puzzles, the ones the player finds difficult most, its badge showing how many it picks
+-- from, or nil when it has none to train on
+---@param puzzleSetIndices integer[]
+---@param card PuzzleCard the card of the menu the row is in
+---@return MenuRow?
+function PuzzleMenuScene:createTrainingRow(puzzleSetIndices, card)
+  local function makeIterator()
+    return PuzzleSetIterator.makeTrainingOrderIterator(self.rootPuzzleSet, puzzleSetIndices, self.puzzleLibrary)
+  end
+  local puzzleCount = makeIterator():totalPuzzleCount()
+  if puzzleCount == 0 then
+    return nil
+  end
+
+  local title = loc("puzzle_training")
+  return {title = title, badge = tostring(puzzleCount), keepsIconRoom = true,
+    onSelect = function()
+      self:showOnCard(card, makeIterator(), title, loc("puzzle_training_description", puzzleCount))
+    end,
+    open = function()
+      self:startGame(self.rootPuzzleSet, makeIterator())
+    end}
 end
 
-function PuzzleMenuScene:openPuzzleEditor(puzzleSet, index)
+-- Opens the puzzle in the puzzle editor, which saves it to the file of the first set on the path that has one
+---@param puzzleSet PuzzleSet the set holding the puzzle
+---@param index integer the puzzle's index in the set
+---@param puzzleSetIndices integer[] the path to the set from the root set
+function PuzzleMenuScene:openPuzzleEditor(puzzleSet, index, puzzleSetIndices)
   local puzzle = puzzleSet.puzzles[index]
   local gameMode = puzzle:toGameMode()
   local tempBattleRoom = BattleRoom.createLocalFromGameMode(gameMode)
@@ -397,37 +363,37 @@ function PuzzleMenuScene:openPuzzleEditor(puzzleSet, index)
     return
   end
   tempBattleRoom.panelSource = puzzle:toPanelSource(false)
-  
+
   if not tempBattleRoom.players[1].inputConfiguration then
     local player = tempBattleRoom.players[1]
     assert(player)
     player:setInputMethod("controller")
     player:restrictInputs(GAME.input.inputConfigurations[1])
   end
-  
+
   local match = tempBattleRoom:createMatch()
-  
+
   -- Start the match to position stacks properly
   match:start()
-  
+
   local sourceRootPuzzleSet = self.rootPuzzleSet
   local adjustedPath = {}
-  
-  for i, pathIndex in ipairs(self.currentPuzzleSetIndices) do
+
+  for i, pathIndex in ipairs(puzzleSetIndices) do
     if sourceRootPuzzleSet.puzzleSets[pathIndex] and sourceRootPuzzleSet.puzzleSets[pathIndex].fileSource then
       sourceRootPuzzleSet = sourceRootPuzzleSet.puzzleSets[pathIndex]
-      for j = i + 1, #self.currentPuzzleSetIndices do
-        adjustedPath[#adjustedPath + 1] = self.currentPuzzleSetIndices[j]
+      for j = i + 1, #puzzleSetIndices do
+        adjustedPath[#adjustedPath + 1] = puzzleSetIndices[j]
       end
       break
     else
       sourceRootPuzzleSet = sourceRootPuzzleSet.puzzleSets[pathIndex]
     end
   end
-  
+
   local editor = PuzzleEditorScene({
-    match = match, 
-    puzzleSet = puzzleSet, 
+    match = match,
+    puzzleSet = puzzleSet,
     puzzleIndex = index,
     rootPuzzleSet = sourceRootPuzzleSet,
     puzzleSetPath = adjustedPath
@@ -436,159 +402,8 @@ function PuzzleMenuScene:openPuzzleEditor(puzzleSet, index)
   GAME.navigationStack:push(editor)
 end
 
--- Returns a button row for the rows beside the puzzle's preview, with the title that runs onClick
----@param title string
----@param translate boolean whether to translate the title
----@param onClick fun()
----@return ButtonMenuItem
-function PuzzleMenuScene:createPuzzleMenuRow(title, translate, onClick)
-  return ui.ButtonMenuItem({title = title, translate = translate, onClick = onClick})
-end
-
-function PuzzleMenuScene:menuItemToPlayPuzzleSet(puzzleSet, puzzleSetIndices, index)
-  assert(puzzleSet)
-  assert(puzzleSetIndices)
-  local textString = loc("start")
-  if index then
-    textString = loc("rp_browser_info_puzzle") .. " " .. index
-  end
-  
-  local puzzle = nil
-  if index then
-    local nextIndices = deepcpy(puzzleSetIndices)
-    nextIndices[#nextIndices+1] = index
-    puzzle = PuzzleSetIterator.getPuzzleFromIndices(puzzleSet, nextIndices)
-    assert(puzzle)
-  end
-  
-  assert(PuzzleSetIterator.makePuzzleSetIterator(puzzleSet, puzzleSetIndices, index):totalPuzzleCount() > 0)
-
-  local result = self:createPuzzleMenuRow(textString, false, function()
-    self:startGame(puzzleSet, PuzzleSetIterator.makePuzzleSetIterator(puzzleSet, puzzleSetIndices, index))
-  end)
-
-  if puzzle and puzzle.puzzleEverBeaten then
-    local completeImage = themes[config.theme].images.complete
-    assert(completeImage, "Complete icon must be loaded in theme")
-
-    local xOffset = puzzle and puzzle.solution and SECOND_ICON_OFFSET or ICON_OFFSET
-
-    local completeImageContainer = ui.ImageContainer({
-      image = completeImage,
-      layoutRules = {sizing = Layout.fixedSize(16, 16), floating = Layout.floatAt("rightCenter", xOffset)}
-    })
-
-    result:addChild(completeImageContainer)
-  end
-
-  if puzzle and puzzle.solution then
-    local hintImage = themes[config.theme].images.hint
-    assert(hintImage, "Hint icon must be loaded in theme")
-
-    local hintImageContainer = ui.ImageContainer({
-      image = hintImage,
-      layoutRules = {sizing = Layout.fixedSize(16, 16), floating = Layout.floatAt("rightCenter", ICON_OFFSET)}
-    })
-
-    result:addChild(hintImageContainer)
-  end
-
-  result.onSelectedFunction = self:previewFunctionForPuzzleSet(puzzleSet, puzzleSetIndices, index, index ~= nil)
-
-  return result
-end
-
-function PuzzleMenuScene:menuItemToViewPuzzleSet(puzzleSet, puzzleSetIndices, index)
-  local currentPuzzleSet = self.rootPuzzleSet:getPuzzleSetFromIndices(puzzleSetIndices)
-  
-  local result = self:createPuzzleMenuRow(currentPuzzleSet.localizedSetName, false, function()
-    self:playValidationSfx()
-    if self.menu and self.menu.selectedIndex <= #self.menu.menuItems then
-      self.selectedIndexStack[#self.selectedIndexStack+1] = self.menu.selectedIndex
-    end
-    self.currentPuzzleSetIndices[#self.currentPuzzleSetIndices+1] = index
-    self:updateCurrentPuzzleSet()
-    self:refreshMenu()
-  end)
-
-  if currentPuzzleSet:isCompleted() then
-    local completeImage = themes[config.theme].images.complete
-    assert(completeImage, "Complete icon must be loaded in theme")
-
-    local completeImageContainer = ui.ImageContainer({
-      image = completeImage,
-      layoutRules = {sizing = Layout.fixedSize(16, 16), floating = Layout.floatAt("rightCenter", ICON_OFFSET)}
-    })
-
-    result:addChild(completeImageContainer)
-  elseif currentPuzzleSet:isPartiallyCompleted() then
-    local partialImage = themes[config.theme].images.partial
-    assert(partialImage, "Partial icon must be loaded in theme")
-
-    local partialImageContainer = ui.ImageContainer({
-      image = partialImage,
-      layoutRules = {sizing = Layout.fixedSize(16, 16), floating = Layout.floatAt("rightCenter", ICON_OFFSET)}
-    })
-
-    result:addChild(partialImageContainer)
-  end
-
-  result.onSelectedFunction = self:previewFunctionForPuzzleSet(puzzleSet, puzzleSetIndices, nil, false)
-
-  return result
-end
-
-function PuzzleMenuScene:menuItemToTrainWithIterator(puzzleSetIndices)
-  local puzzleCount = PuzzleSetIterator.makeTrainingOrderIterator(self.rootPuzzleSet, puzzleSetIndices, self.puzzleLibrary):totalPuzzleCount()
-  
-  if puzzleCount == 0 then
-    return nil
-  end
-
-  local trainingSetName = loc("puzzle_training") .. " " .. puzzleCount
-  
-  local result = self:createPuzzleMenuRow(trainingSetName, false, function()
-    self:startGame(self.rootPuzzleSet, PuzzleSetIterator.makeTrainingOrderIterator(self.rootPuzzleSet, puzzleSetIndices, self.puzzleLibrary))
-  end)
-
-  -- Preview the first training puzzle
-  result.onSelectedFunction = function()
-    local previewIterator = PuzzleSetIterator.makeTrainingOrderIterator(self.rootPuzzleSet, puzzleSetIndices, self.puzzleLibrary)
-    local firstIndices = previewIterator:nextPuzzle()
-    if firstIndices then
-      local puzzle = PuzzleSetIterator.getPuzzleFromIndices(self.rootPuzzleSet, firstIndices)
-      if puzzle then
-        self:updatePuzzlePreviewStackForPuzzle(puzzle)
-      end
-    end
-    
-    local trainingDescription = "Practice puzzles - the game learns which ones you find difficult and focuses on those. (" .. puzzleCount .. " available)"
-    self:setPuzzleDescription(trainingDescription)
-
-    self:removeEditButton()
-  end
-
-  return result
-end
-
-function PuzzleMenuScene:updateCurrentPuzzleSet()
-  if self.rootPuzzleSet == nil then
-    self.rootPuzzleSet = self.puzzleLibrary:getDefaultPuzzleSet()
-  end
-
-  if self.puzzleHierarchyDisplay then
-    self.puzzleHierarchyDisplay:updateDisplay(self.rootPuzzleSet, self.currentPuzzleSetIndices)
-  end
-end
-
-
 function PuzzleMenuScene:updateSelf(dt)
-  self.inputDeviceOverlay:openInputDeviceOverlayIfNeeded()
-end
-
-function PuzzleMenuScene:draw()
-  themes[config.theme].images.bg_main:draw()
-  self.uiRoot:draw()
+  self:askForMissingDevicesOver(self)
 end
 
 ---@param puzzle Puzzle
