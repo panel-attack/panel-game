@@ -40,6 +40,8 @@ local LobbyScene = require("client.src.scenes.LobbyScene")
 ---@field sceneParameters table?
 ---@field matchScene Scene? the scene the room's last match was shown in
 ---@field preferredStageId string? if set, this stage will be used for all matches in the session
+---@field openedFromScene Scene? the scene the mode was opened from, which the player goes back to where the mode is left at once:
+--- the scene on top of the navigation stack when the room was made, unless the mode says another
 ---@overload fun(mode: GameMode, gameScene: table?, online: boolean?): BattleRoom
 BattleRoom = class(
 function(self, mode, gameScene, online)
@@ -56,6 +58,8 @@ function(self, mode, gameScene, online)
   self.roomNumber = nil
   self.gameScene = gameScene or require("client.src.scenes." .. mode.gameScene)
   self.sceneParameters = nil
+  local scenes = GAME.navigationStack.scenes
+  self.openedFromScene = scenes[#scenes]
   self.online = online == true
   if self.online then
     GAME.netClient:connectSignal("clientDisconnected", self, self.onDisconnect)
@@ -429,7 +433,7 @@ function BattleRoom:restoreInputConfigurations()
 
   if #GAME.input:getAssignableDevices() < #localPlayers then
     local transition = MessageTransition(GAME.timer, 5, "more_players_than_configs")
-    GAME.navigationStack:popToTop(transition, function() self:shutdown() end)
+    GAME.navigationStack:popTo(self.openedFromScene, transition, function() self:shutdown() end)
     return false
   end
 

@@ -68,6 +68,7 @@ The elements drawn from a UI style file, and the states each can be in:
 | `TopBarPath.json` | The pill behind the names of the menus above the current one and its heading, at the top of a menu screen | none |
 | `MenuCard.json` | The panel pinned between a menu screen's top bar and its rows showing what the open menu is about, such as Training's pattern | none |
 | `MenuCardTile.json` | The tile behind one number of a menu screen's card, its caption over its value | none |
+| `ChallengeStagePip.json` | One stage of a Challenge run on an opened difficulty's card | `won`, `current` (the stage the run is on), `ahead` |
 | `BackingPanel.json` | The dark panel under text that sits on the menu background: System info's lines and the input configuration's section headings | none |
 | `TabsMenuItem.json` | A row of tabs, such as mod management's mod types; draws only the selection around them | `default`, `selected`, `pressed` |
 | `MenuButtonGroup.json` | The well a menu row's group of choices sits on | none |

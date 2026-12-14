@@ -9,10 +9,11 @@ local UIKeyPress = require("client.src.input.UIKeyPress")
 
 local HEIGHT = 48
 
----@alias HintAction ("back" | "open" | "tab")
+---@alias HintAction ("back" | "open" | "tab" | "next")
 
-local ACTION_NAMES = {back = "back", open = "menu_open", tab = "menu_tab"}
-local ACTION_PRESSES = {back = {UIKeyPress.BACK}, open = {UIKeyPress.SELECT}, tab = {UIKeyPress.PREVIOUS_PAGE, UIKeyPress.NEXT_PAGE}}
+local ACTION_NAMES = {back = "back", open = "menu_open", tab = "menu_tab", next = "next_button"}
+local ACTION_PRESSES = {back = {UIKeyPress.BACK}, open = {UIKeyPress.SELECT}, tab = {UIKeyPress.PREVIOUS_PAGE, UIKeyPress.NEXT_PAGE},
+                        next = {UIKeyPress.SELECT}}
 local KEY_CAPS = {escape = "Esc", ["return"] = "Enter"}
 
 local BAR_SIZING = {horizontal = Layout.GROW, vertical = Layout.fixed(HEIGHT)}

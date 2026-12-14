@@ -233,8 +233,7 @@ challenge_best_continues,Heading over the fewest continues any completed run of 
 challenge_best_time,Heading over the fastest time any completed run of the selected Challenge Mode difficulty took,Best Time,Meilleur temps,Melhor tempo,ベストタイム,Mejor tiempo,Bestzeit,Miglior tempo,เวลาดีที่สุด
 challenge_stage,Heading over the stage the unfinished Challenge Mode run is on,Stage,Étape,Fase,ステージ,Etapa,Stufe,Livello,ด่าน
 challenge_continues,Heading over how many continues the unfinished Challenge Mode run used,Continues,Continues,Continues,コンティニュー,Continues,Continues,Continue,คอนทินิว
-challenge_time,Heading over the time the unfinished Challenge Mode run spent on its stages,Time,Temps,Tempo,タイム,Tiempo,Zeit,Tempo,เวลา
-challenge_no_run,Shown in the Challenge Mode records when the selected difficulty has no unfinished run,No run in progress,Aucune partie en cours,Nenhuma partida em andamento,プレイ中のデータなし,Ninguna partida en curso,Kein laufender Durchgang,Nessuna partita in corso,ไม่มีการเล่นที่ค้างอยู่
+challenge_total_time,Heading over the time the unfinished Challenge Mode run spent on all its stages so far,Total Time,Temps total,Tempo total,合計タイム,Tiempo total,Gesamtzeit,Tempo totale,เวลารวม
 challenge_not_beaten,Shown instead of the best continues when the selected Challenge Mode difficulty was never beaten,Not beaten yet,Pas encore battu,Ainda não vencido,未クリア,Aún sin superar,Noch nicht geschafft,Non ancora superato,ยังไม่ผ่าน
 challenge_congratulations,Recap heading after the last stage of a Challenge Mode difficulty is won,Congratulations!,Félicitations !,Parabéns!,おめでとう！,¡Felicidades!,Glückwunsch!,Congratulazioni!,ยินดีด้วย!
 challenge_beaten,Shown under the recap heading after the last Challenge Mode stage is won; %1 is the difficulty's name,You beat %1!,Vous avez battu %1 !,Você venceu %1!,%1をクリア！,¡Superaste %1!,Du hast %1 geschafft!,Hai battuto %1!,คุณผ่าน %1 แล้ว!
@@ -454,3 +453,10 @@ menu_time_attack,Two minute score mode,Time Attack,Contre la montre,Contra o tem
 menu_vs_yourself,Single Player: vs yourself mode,Vs Yourself,Contre soi-même,Contra você mesmo,じぶんとのたたかい,Contra ti mismo,Gegen dich selbst,Contro te stesso,สู้กับตัวเอง
 menu_training,Single Player: training against attack files,Training,Entraînement,Treinamento,トレーニング,Entrenamiento,Training,Allenamento,ฝึกซ้อม
 menu_versus,Multiplayer: versus,Versus,Versus,Versus,たいせん,Versus,Versus,Versus,ประลอง
+challenge_run_in_progress,Challenge card: beside the difficulty's name while it has an unfinished run,Run in progress,Partie en cours,Partida em andamento,プレイちゅう,Partida en curso,Durchgang läuft,Partita in corso,กำลังเล่นอยู่
+challenge_cleared,Challenge card: beside the difficulty's name once a run beat it,Cleared,Terminé,Concluído,クリア,Superado,Geschafft,Completato,ผ่านแล้ว
+challenge_stage_of,Challenge card: the stage the unfinished run is on; %1 is the stage and %2 how many stages the difficulty has,%1 of %2,%1 sur %2,%1 de %2,%2ちゅう %1,%1 de %2,%1 von %2,%1 di %2,%1 จาก %2
+challenge_difficulty_short_1,"Challenge: the row of difficulty 1, its level without its name",Easy,Facile,Fácil,かんたん,Fácil,Leicht,Facile,ง่าย
+challenge_difficulty_short_2,"Challenge: the row of difficulty 2, its level without its name",Normal,Normal,Normal,ふつう,Normal,Normal,Normale,ปานกลาง
+challenge_difficulty_short_3,"Challenge: the row of difficulty 3, its level without its name",Hard,Difficile,Difícil,むずかしい,Difícil,Schwer,Difficile,ยาก
+challenge_difficulty_short_4,"Challenge: the row of difficulty 4, its level without its name",Very Hard,Très difficile,Muito difícil,とてもむずかしい,Muy difícil,Sehr schwer,Molto difficile,ยากมาก

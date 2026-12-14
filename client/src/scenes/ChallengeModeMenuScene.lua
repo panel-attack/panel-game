@@ -2,42 +2,34 @@ local Scene = require("client.src.scenes.Scene")
 local class = require("common.lib.class")
 local ChallengeMode = require("client.src.ChallengeMode")
 local ui = require("client.src.ui")
-local Layout = require("client.src.ui.Layout")
 local CharacterSelectChallengeScene = require("client.src.scenes.CharacterSelectChallengeScene")
-local ChallengeRunRecords = require("client.src.scenes.components.ChallengeRunRecords")
+local ChallengeDifficultyCard = require("client.src.scenes.components.ChallengeDifficultyCard")
+local MenuScene = require("client.src.scenes.MenuScene")
 local InputSource = require("client.src.input.InputSource")
 
--- lets the records and the discard warning pin to the menu
-local MENU_ID = "challengeMenu"
--- how far left of the middle of the screen the menu sits, so that it and the records right of it are about centered together
-local MENU_OFFSET = -130
--- the room between the menu and the records right of it
-local RECORDS_GAP = 40
--- the room between the discard warning and the answers to it under it
-local WARNING_GAP = 16
--- pins the records' left to the menu's right
----@type LayoutFloating
-local RECORDS_FLOATING = {
-  attachTo = "element", parentId = MENU_ID, attachPoints = {element = "leftCenter", parent = "rightCenter"},
-  offset = {x = RECORDS_GAP, y = 0}
-}
--- pins the discard warning's bottom above the top of the menu, which is as high as the answers to it while it is shown
----@type LayoutFloating
-local WARNING_FLOATING = {
-  attachTo = "element", parentId = MENU_ID, attachPoints = {element = "centerBottom", parent = "centerTop"},
-  offset = {x = 0, y = -WARNING_GAP}
-}
+local WARNING_BACK_INDEX = 2
+local LEVEL_NAMED_DIFFICULTY_COUNT = 4
 
--- Picks the difficulty of a challenge and whether to continue its unfinished run or start a new one
+-- Returns the localization key of the difficulty's name on its row and in the path: its level alone for one named with its
+-- level, as the full name is too long for a row beside its stage and continues
+---@param difficulty integer
+---@return string
+local function getRowTitle(difficulty)
+  if difficulty <= LEVEL_NAMED_DIFFICULTY_COUNT then
+    return "challenge_difficulty_short_" .. difficulty
+  end
+  return "challenge_difficulty_" .. difficulty
+end
+
+-- Picks a difficulty of Challenge Mode, each row marking whether it was beaten or has a run going and showing its unfinished
+-- run's stage and continues, or else its best beaten run's continues. Opening one shows its records on a card over Continue and
+-- New Game, on a menu scene it owns.
 ---@class ChallengeModeMenuScene : Scene
 ---@field save ChallengeModeSave
----@field runRecords ChallengeRunRecords
----@field discardWarning Label shown above the menu while it asks whether to throw away the unfinished run
----@field menu Menu
----@field menuSizing LayoutSizingAxes the menu's sizing while it doesn't ask about the unfinished run
+---@field page MenuPage the difficulties
 local ChallengeModeMenuScene = class(
-  function (self, sceneParams)
-    self.backgroundImg = themes[config.theme].images.bg_main
+  function(self, sceneParams)
+    self:setMenuBackground()
     self.music = "inherit"
     self.save = sceneParams and sceneParams.save or GAME.challengeModeSave
     self:load(sceneParams)
@@ -47,111 +39,114 @@ local ChallengeModeMenuScene = class(
 
 ChallengeModeMenuScene.name = "ChallengeModeMenuScene"
 
-local function exitMenu(backButton)
-  backButton:playCancelSfx()
-  GAME.navigationStack:pop()
-end
-
--- Starts the challenge of the difficulty, continuing run or starting a new one if run is nil
+-- Starts the challenge of the difficulty, continuing run or starting a new one if run is nil, going on to its character select
+-- in place of Challenge's menus, so back from it returns to where Challenge was opened, as does the end of the run
 ---@param difficulty integer
 ---@param run ChallengeRun?
 function ChallengeModeMenuScene:goToCharacterSelect(difficulty, run)
-  self:playValidationSfx()
+  local stack = GAME.navigationStack
   GAME.battleRoom = ChallengeMode.create(difficulty, self.save, run)
-  GAME.navigationStack:replace(CharacterSelectChallengeScene({battleRoom = GAME.battleRoom}))
+  GAME.battleRoom.openedFromScene = stack.scenes[stack:findScene(self) - 1]
+  stack:replaceFrom(self, CharacterSelectChallengeScene({battleRoom = GAME.battleRoom}))
+end
+
+---@return string
+function ChallengeModeMenuScene:getTitle()
+  return loc("menu_challenge")
+end
+
+-- Shows the difficulties again on coming back to them
+function ChallengeModeMenuScene:refresh()
+  self.page:refresh()
+end
+
+-- Returns the badges of the difficulty's row: its unfinished run's stage and continues, else its best beaten run's continues, none
+-- for a difficulty never played to the end
+---@param difficulty integer
+---@return MenuItemBadgeOptions[]
+function ChallengeModeMenuScene:createStatBadges(difficulty)
+  local run = self.save:getRun(difficulty)
+  if run then
+    return {
+      {value = run.stageIndex .. "/" .. #run.stages, caption = loc("challenge_stage")},
+      {value = tostring(run:getContinues()), caption = loc("challenge_continues")},
+    }
+  end
+  if not self.save:getCompletedRuns(difficulty)[1] then
+    return {}
+  end
+  return {{value = tostring(self.save:getBestContinues(difficulty)), caption = loc("challenge_continues")}}
+end
+
+-- Returns New Game for a difficulty with an unfinished run: a warning that it throws the run away, over Start New Game and Back,
+-- Back selected first
+---@param difficulty integer
+---@return MenuScene
+function ChallengeModeMenuScene:createDiscardWarningScene(difficulty)
+  local card = ui.MenuCard({})
+  card:addChild(ui.MenuCard.createDescription({text = "challenge_discard_run_warning"}))
+  return MenuScene(self, {title = "challenge_new_game", card = card, rows = {
+    {title = "challenge_discard_run_confirm", open = function()
+      self.save:discardRun(difficulty)
+      self:goToCharacterSelect(difficulty)
+    end},
+    {title = "back", backs = true},
+  }, onEnter = function(page)
+    page.menu:setSelectedIndex(WARNING_BACK_INDEX)
+  end})
+end
+
+-- Returns what a difficulty's row opens: its records on a card over continuing its unfinished run, if it has one, and a new
+-- game, which asks first when it would throw a run away
+---@param difficulty integer
+---@return MenuScene
+function ChallengeModeMenuScene:createDifficultyScene(difficulty)
+  local run = self.save:getRun(difficulty)
+  local card = ChallengeDifficultyCard({difficulty = difficulty, run = run, bestContinues = self.save:getBestContinues(difficulty),
+                                        bestTime = self.save:getBestTime(difficulty)})
+  local rows = {}
+  if run then
+    rows[1] = {title = "challenge_continue", open = function()
+      self:goToCharacterSelect(difficulty, run)
+    end}
+    rows[2] = {title = "challenge_new_game", opens = function()
+      return self:createDiscardWarningScene(difficulty)
+    end}
+  else
+    rows[1] = {title = "challenge_new_game", open = function()
+      self:goToCharacterSelect(difficulty)
+    end}
+  end
+  return MenuScene(self, {title = getRowTitle(difficulty), card = card, rows = rows})
+end
+
+-- Returns the mark of the difficulty's row: complete once it was ever beaten, partial while a run of it is unfinished, none before
+-- a run of it starts
+---@param difficulty integer
+---@return love.Texture?
+function ChallengeModeMenuScene:getRowMark(difficulty)
+  if self.save:getBestContinues(difficulty) ~= nil then
+    return GAME.theme.images.complete
+  elseif self.save:getRun(difficulty) then
+    return GAME.theme.images.partial
+  end
+  return nil
 end
 
 function ChallengeModeMenuScene:load(sceneParams)
-  local difficultyNames = {}
-  local challengeModes = {}
-  for i = 1, ChallengeMode.numDifficulties do
-    table.insert(difficultyNames, {text = "challenge_difficulty_" .. i})
-    table.insert(challengeModes, i)
+  local rows = {}
+  for difficulty = 1, ChallengeMode.numDifficulties do
+    rows[difficulty] = {title = getRowTitle(difficulty), iconImage = self:getRowMark(difficulty), keepsIconRoom = true,
+                        badges = self:createStatBadges(difficulty), opens = function()
+                          return self:createDifficultyScene(difficulty)
+                        end}
   end
-
-  self.difficultyStepper = ui.Stepper({
-      names = difficultyNames,
-      values = challengeModes,
-      selectedIndex = self.save:getLastDifficulty() or 1,
-      onChange = function(value)
-        self:playMoveSfx()
-        self:showDifficulty(value)
-      end
-    }
-  )
-  self.difficultyMenuItem = ui.StepperMenuItem({title = "difficulty", stepper = self.difficultyStepper})
-
-  self.menu = ui.Menu.createCenteredMenu({self.difficultyMenuItem}, nil, {
-    layoutRules = {id = MENU_ID, floating = Layout.floatAt("centerCenter", MENU_OFFSET)}
-  })
-  self.menuSizing = self.menu.layoutRules.sizing
-  self.uiRoot:addChild(self.menu)
-
-  self.runRecords = ChallengeRunRecords({alignment = "top", layoutRules = {floating = RECORDS_FLOATING}})
-  self.uiRoot:addChild(self.runRecords)
-
-  self.discardWarning = ui.Label.createBody({
-    text = "challenge_discard_run_warning", layoutRules = {floating = WARNING_FLOATING}
-  })
-  self.discardWarning:setVisibility(false)
-  self.uiRoot:addChild(self.discardWarning)
-  self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
-  self:showDifficulty(self.difficultyStepper.value)
-end
-
--- Shows the records of the difficulty and offers to continue its unfinished run if it has one
----@param difficulty integer
-function ChallengeModeMenuScene:showDifficulty(difficulty)
-  local run = self.save:getRun(difficulty)
-  self.discardWarning:setVisibility(false)
-  self.menu:setLayoutRule("sizing", self.menuSizing)
-  self.runRecords:show(run, self.save:getBestContinues(difficulty), self.save:getBestTime(difficulty))
-
-  ---@type MenuItem[]
-  local menuItems = {self.difficultyMenuItem}
-  if run then
-    menuItems[#menuItems + 1] = ui.ButtonMenuItem({title = "challenge_continue", onClick = function()
-      self:goToCharacterSelect(difficulty, run)
-    end})
-    menuItems[#menuItems + 1] = ui.ButtonMenuItem({title = "challenge_new_game", onClick = function()
-      self:warnBeforeDiscarding(difficulty)
-    end})
-  else
-    menuItems[#menuItems + 1] = ui.ButtonMenuItem({title = "challenge_new_game", onClick = function()
-      self:goToCharacterSelect(difficulty)
-    end})
-  end
-  menuItems[#menuItems + 1] = ui.ButtonMenuItem({title = "back", onClick = exitMenu})
-  self.menu:setMenuItems(menuItems)
-end
-
--- Asks the player to confirm that starting a new game throws away the difficulty's unfinished run
----@param difficulty integer
-function ChallengeModeMenuScene:warnBeforeDiscarding(difficulty)
-  self:playValidationSfx()
-  self.discardWarning:setVisibility(true)
-  -- as high as the answers, around the same middle, so the warning pins right above them
-  self.menu:setLayoutRule("sizing", {vertical = Layout.FIT})
-  self.menu:setMenuItems({
-    ui.ButtonMenuItem({title = "challenge_discard_run_confirm", onClick = function()
-      self.save:discardRun(difficulty)
-      self:goToCharacterSelect(difficulty)
-    end}),
-    ui.ButtonMenuItem({title = "back", onClick = function()
-      self:playCancelSfx()
-      self:showDifficulty(difficulty)
-    end}),
-  })
-  self.menu:setSelectedIndex(2)
-end
-
-function ChallengeModeMenuScene:updateSelf(dt)
-  self.backgroundImg:play(self.animator)
-end
-
-function ChallengeModeMenuScene:draw()
-  self.backgroundImg:draw()
-  self.uiRoot:draw()
+  self.page = ui.MenuPage({title = "menu_challenge", rows = rows, onBack = function()
+    GAME.navigationStack:pop()
+  end})
+  self.page.menu:setSelectedIndex(self.save:getLastDifficulty() or 1)
+  self:showPage()
+  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
 end
 
 return ChallengeModeMenuScene
