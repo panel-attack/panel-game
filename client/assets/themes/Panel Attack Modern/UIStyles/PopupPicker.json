@@ -1,0 +1,26 @@
+{
+  "drawables": [
+    {"id": "PickerWell", "templateOnly": true, "ref": "UIStyles/MenuButtonGroup.json#Well"},
+    {"id": "PickerRim", "templateOnly": true, "ref": "UIStyles/MenuButtonGroup.json#Rim"},
+    {"id": "PressedFill", "templateOnly": true, "type": "Rectangle", "inset": 2, "cornerRadius": 6, "color": [1, 1, 1],
+     "alpha": 0.15},
+    {
+      "states": {
+        "default": [
+          {"ref": "PickerWell"},
+          {"ref": "PickerRim"}
+        ],
+        "pressed": [
+          {"ref": "PickerWell"},
+          {"ref": "PressedFill"},
+          {"ref": "PickerRim"}
+        ],
+        "open": [
+          {"ref": "PickerWell"},
+          {"ref": "PressedFill"},
+          {"ref": "PickerRim"}
+        ]
+      }
+    }
+  ]
+}

@@ -6,45 +6,49 @@ local Layout = require(PATH .. ".Layout")
 local Theme = require("client.src.mods.Theme")
 local class = require("common.lib.class")
 
--- the room left and right of a choice's name
-local NAME_PADDING = 12
--- the narrowest a choice with a name is, however short the names in its group
-local MIN_WIDTH = 56
+local SIZING = {horizontal = Layout.GROW, vertical = Layout.GROW}
+local NAME_PADDING = {left = 12, right = 12, top = 6, bottom = 6}
+local LEAST_NAME_WIDTH = 56
 local NAME_FONT_SIZE = 16
--- the width and height of a choice's icon
+local IMAGE_OVER_NAME_SIZE = 24
+local IMAGE_OVER_NAME_GAP = 2
 local ICON_SIZE = 28
--- the room left and right of a choice's icon, narrower than a name's so a row fits a group of many icons
-local ICON_PADDING = 4
+local ICON_PADDING = {left = 4, right = 4, top = 0, bottom = 0}
 
 ---@class MenuButtonGroupChoiceOptions : ButtonOptions
 ---@field text string? localization key of the choice's name, or the name itself when translate is false; nil for a choice drawn
---- as an icon
+--- as an image alone
 ---@field translate boolean? whether to translate the text, true when nil
----@field image love.Texture? the icon the choice is drawn as in place of a name, a white picture the choice tints
+---@field image love.Texture? a white picture the choice tints, drawn over the name, or alone for a choice without one
 
--- Draws one choice of a menu button group as a button from its theme's UI style file, with its name or icon colored for whether
--- it is picked or its row is selected.
+-- Draws one choice of a menu button group, or of a popup picker's list, as a button from its theme's UI style file: its name, an
+-- image over its name, or an image alone, colored for whether it is picked. A name too wide for its choice is written in a smaller
+-- font.
 ---@class MenuButtonGroupChoice : Button
----@field label Label? the choice's name, nil for a choice drawn as an icon
----@field icon ImageContainer? the choice's icon, nil for a choice with a name
----@field isRowSelected boolean whether the menu's selection is on the choice's row
+---@field label Label? the choice's name, nil for a choice drawn as an image alone
+---@field icon ImageContainer? the choice's image, nil for a choice of a name alone
 ---@overload fun(options: MenuButtonGroupChoiceOptions): MenuButtonGroupChoice
 local MenuButtonGroupChoice = class(
 ---@param self MenuButtonGroupChoice
 ---@param options MenuButtonGroupChoiceOptions
 function(self, options)
-  assert((options.text ~= nil) ~= (options.image ~= nil), "A choice needs either a text or an image")
-  self.isRowSelected = false
-  local padding = options.image and ICON_PADDING or NAME_PADDING
-  self:setLayoutRule("sizing", {horizontal = options.image and Layout.FIT or Layout.fit(MIN_WIDTH), vertical = Layout.GROW})
-  self:setLayoutRule("padding", {left = padding, right = padding, top = 0, bottom = 0})
+  assert(options.text ~= nil or options.image ~= nil, "A choice needs a text, an image or both")
+  self:setLayoutRule("sizing", SIZING)
+  self:setLayoutRule("padding", options.text and NAME_PADDING or ICON_PADDING)
+  self:setLayoutRule("layoutDirection", "topToBottom")
+  self:setLayoutRule("childGap", IMAGE_OVER_NAME_GAP)
   self:setLayoutRule("childAlignment", Layout.CENTER)
   if options.image then
-    self.icon = ImageContainer({image = options.image, layoutRules = {sizing = Layout.fixedSize(ICON_SIZE, ICON_SIZE)}})
+    local size = ICON_SIZE
+    if options.text then
+      size = IMAGE_OVER_NAME_SIZE
+    end
+    self.icon = ImageContainer({image = options.image, layoutRules = {sizing = Layout.fixedSize(size, size)}})
     self:addChild(self.icon)
-  else
+  end
+  if options.text then
     self.label = Label({text = options.text, translate = options.translate, fontName = Theme.FONT_NAMES.STRONG,
-                        fontSize = NAME_FONT_SIZE, textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE, shrinksToFit = true})
+                        fontSize = NAME_FONT_SIZE, shrinksToFit = true, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
     self:addChild(self.label)
   end
   self:colorName()
@@ -53,18 +57,19 @@ end, Button)
 MenuButtonGroupChoice.TYPE = "MenuButtonGroupChoice"
 MenuButtonGroupChoice.uiStyle = "MenuButtonGroupChoice"
 
--- Returns the natural and smallest widths of the choice's name or icon
+-- Returns the natural and smallest widths of the choice's name, or of its image for a choice without one
 ---@return number natural
 ---@return number smallest
 function MenuButtonGroupChoice:measureNameWidth()
-  if self.icon then
+  if not self.label then
     return ICON_SIZE, ICON_SIZE
   end
-  return self.label:measureContentWidth()
+  local natural, smallest = self.label:measureContentWidth()
+  return math.max(natural, LEAST_NAME_WIDTH - NAME_PADDING.left - NAME_PADDING.right), smallest
 end
 
--- Returns the widest natural and smallest widths of the names and icons of the choice's group, which the layout fits the choice
--- to so every choice is as wide as the widest
+-- Returns the widest natural and smallest widths of the names and images of the choice's group, which the layout fits the
+-- choice to so every choice is as wide as the widest, and shrinks as far as the widest name shrinks
 ---@return number natural
 ---@return number smallest
 function MenuButtonGroupChoice:measureContentWidth()
@@ -77,19 +82,17 @@ function MenuButtonGroupChoice:measureContentWidth()
   return natural, smallest
 end
 
--- Writes the name, or tints the icon, in the picked text color while the choice is picked, in the normal color while the
--- selection is on its row, and in the subtitle color otherwise
+-- Writes the name, and tints the image, in the picked text color while the choice is picked and in the normal color otherwise
 function MenuButtonGroupChoice:colorName()
-  local colorName = Theme.TEXT_COLOR_NAMES.SUBTITLE
+  local color = Theme.TEXT_COLOR_NAMES.NORMAL
   if self.isPicked then
-    colorName = Theme.TEXT_COLOR_NAMES.PICKED
-  elseif self.isRowSelected then
-    colorName = Theme.TEXT_COLOR_NAMES.NORMAL
+    color = Theme.TEXT_COLOR_NAMES.PICKED
   end
   if self.icon then
-    self.icon.color = Theme.getTextColor(colorName)
-  else
-    self.label:setTextColorName(colorName)
+    self.icon.color = Theme.getTextColor(color)
+  end
+  if self.label then
+    self.label:setTextColorName(color)
   end
 end
 
@@ -97,13 +100,6 @@ end
 ---@param isPicked boolean
 function MenuButtonGroupChoice:setPicked(isPicked)
   Button.setPicked(self, isPicked)
-  self:colorName()
-end
-
--- Colors the name for whether the menu's selection is on the choice's row
----@param isRowSelected boolean
-function MenuButtonGroupChoice:colorForRowSelection(isRowSelected)
-  self.isRowSelected = isRowSelected
   self:colorName()
 end
 

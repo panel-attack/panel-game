@@ -1,4 +1,5 @@
 local ChallengeModeMenuScene = require("client.src.scenes.ChallengeModeMenuScene")
+local TestScreen = require("client.tests.TestScreen")
 local ChallengeModeSave = require("client.src.ChallengeModeSave")
 local ChallengeRun = require("client.src.ChallengeRun")
 local tableUtils = require("common.lib.tableUtils")
@@ -19,6 +20,7 @@ local function withMenu(prepareSave, test)
     prepareSave(save)
   end
   local menu = ChallengeModeMenuScene({save = save})
+  TestScreen.put(menu.uiRoot)
   local started = {}
   menu.goToCharacterSelect = function(_, difficulty, run)
     started[#started + 1] = {difficulty = difficulty, run = run}
@@ -203,7 +205,7 @@ end
 -- The menu's rows end left of the records beside them
 local function theRowsEndLeftOfTheRecords()
   withMenu(function(save) save:saveRun(runOnStageTwo(1)) end, function(menu)
-    menu.uiRoot:layOut()
+    menu:layOut()
     local firstItem = menu.menu.menuItems[1]
     local rowsRight = firstItem:getScreenPos() + firstItem.layoutRect.width
     local recordsLeft = menu.runRecords:getScreenPos()
@@ -216,7 +218,7 @@ end
 local function theDiscardWarningIsAboveItsAnswers()
   withMenu(function(save) save:saveRun(runOnStageTwo(1)) end, function(menu)
     press(menu, "challenge_new_game")
-    menu.uiRoot:layOut()
+    menu:layOut()
     local _, warningY = menu.discardWarning:getScreenPos()
     local warningBottom = warningY + menu.discardWarning.layoutRect.height
     local _, answersTop = menu.menu.menuItems[1]:getScreenPos()

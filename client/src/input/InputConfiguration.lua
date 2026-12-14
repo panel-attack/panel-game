@@ -77,6 +77,18 @@ function InputConfiguration:isEmpty()
   return true
 end
 
+-- Returns whether one of the configuration's key names is bound to the key or controller button
+---@param binding string
+---@return boolean
+function InputConfiguration:hasBinding(binding)
+  for _, keyName in ipairs(consts.KEY_NAMES) do
+    if self[keyName] == binding then
+      return true
+    end
+  end
+  return false
+end
+
 -- Check if this configuration has all required key bindings
 ---@return boolean isFullyConfigured True if all required keys are bound
 function InputConfiguration:isFullyConfigured()
@@ -304,6 +316,26 @@ function InputConfiguration:getControllerImageVariant()
   return InputConfiguration.getControllerImageVariantFromName(controllerName)
 end
 
+local GAMEPAD_BUTTON_NAMES = {
+  dpup = "Up",
+  dpdown = "Down",
+  dpleft = "Left",
+  dpright = "Right",
+  a = "A",
+  b = "B",
+  x = "X",
+  y = "Y",
+  leftshoulder = "LB",
+  rightshoulder = "RB",
+  leftstick = "LS",
+  rightstick = "RS",
+  start = "Start",
+  back = "Back",
+  guide = "Guide",
+  triggerleft = "LT",
+  triggerright = "RT"
+}
+
 -- Maps gamepad button IDs to display names (static helper)
 ---@param joystick PanelAttackJoystick? Joystick object
 ---@param buttonId string Button identifier (e.g., "0", "dpup11", "+y3")
@@ -313,27 +345,7 @@ function InputConfiguration.getButtonNameFromMapping(joystick, buttonId)
     return buttonId
   end
 
-  local gamepadButtonNames = {
-    dpup = "Up",
-    dpdown = "Down",
-    dpleft = "Left",
-    dpright = "Right",
-    a = "A",
-    b = "B",
-    x = "X",
-    y = "Y",
-    leftshoulder = "LB",
-    rightshoulder = "RB",
-    leftstick = "LS",
-    rightstick = "RS",
-    start = "Start",
-    back = "Back",
-    guide = "Guide",
-    triggerleft = "LT",
-    triggerright = "RT"
-  }
-
-  for gamepadButton, displayName in pairs(gamepadButtonNames) do
+  for gamepadButton, displayName in pairs(GAMEPAD_BUTTON_NAMES) do
     local inputtype, inputindex, hatdir = joystick:getGamepadMapping(gamepadButton)
     if inputtype == "button" then
       if tostring(inputindex) == tostring(buttonId) then

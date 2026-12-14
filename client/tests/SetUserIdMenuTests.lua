@@ -1,4 +1,5 @@
 local SetUserIdMenuScene = require("client.src.scenes.SetUserIdMenuScene")
+local TestScreen = require("client.tests.TestScreen")
 local OptionsMenuScene = require("client.src.scenes.OptionsMenuScene")
 local NavigationStack = require("client.src.NavigationStack")
 local inputFieldManager = require("client.src.ui.inputFieldManager")
@@ -63,7 +64,7 @@ end
 -- The warning under the field wraps inside the screen, however long its lines
 local function testTheWarningFitsTheScreen()
   local menu = SetUserIdMenuScene({serverIp = serverIp})
-  menu.uiRoot:layOut()
+  TestScreen.layOutScene(menu)
 
   local x = menu.warningLabel:getScreenPos()
   local right = x + menu.warningLabel.layoutRect.width

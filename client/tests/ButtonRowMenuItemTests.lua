@@ -44,17 +44,54 @@ local function focusedMenuWithARowSelected()
   return root, menu, row, runs, source
 end
 
--- The buttons of a row sit side by side, as wide as each other
+-- Returns a row of buttons of the titles, which do nothing
+---@param titles string[]
+---@return ButtonRowMenuItem
+local function rowOf(titles)
+  local buttons = {}
+  for i, title in ipairs(titles) do
+    buttons[i] = ButtonMenuItem.createForButtonRow({title = title, translate = false, onClick = function() end})
+  end
+  return ButtonRowMenuItem({buttons = buttons})
+end
+
+-- Asserts that the buttons are as wide as each other, give or take the 2 points rounding to even points leaves between them
+---@param buttons ButtonMenuItem[]
+local function assertEquallyWide(buttons)
+  for i = 2, #buttons do
+    local width, firstWidth = buttons[i].layoutRect.width, buttons[1].layoutRect.width
+    assert(math.abs(width - firstWidth) <= 2, "button " .. i .. " should be as wide as the first, not " .. width .. " and " .. firstWidth)
+  end
+end
+
+-- The buttons of a row sit side by side, as wide as each other however long their titles
 local function theButtonsOfARowAreAsWideAsEachOther()
   local row = oneTwoThreeRow()
   row:setLayoutRule("sizing", {horizontal = Layout.fixed(400)})
   row:layOut()
   local one, two, three = row.buttons[1], row.buttons[2], row.buttons[3]
 
-  assertEqual(two.layoutRect.width, one.layoutRect.width, "The width of Two beside One")
-  assertEqual(three.layoutRect.width, one.layoutRect.width, "The width of Three beside One")
+  assertEquallyWide(row.buttons)
   assert(two.layoutRect.x > one.layoutRect.x and three.layoutRect.x > two.layoutRect.x, "The buttons should be in order left to right")
   assertEqual(one.layoutRect.height, Layout.TOUCH_TARGET_SIZE, "A button's height")
+end
+
+-- A row too narrow for its titles keeps its buttons as wide as each other and writes a title too long for its button smaller,
+-- leaving the titles that fit at their size
+local function aTooNarrowRowShrinksOnlyTheTitlesThatDoNotFit()
+  local row = rowOf({"Set all keys", "Clear all", "Reset to default", "Back"})
+  row:setLayoutRule("sizing", {horizontal = Layout.fixed(366)})
+  row:layOut()
+  local reset, back = row.buttons[3], row.buttons[4]
+
+  assertEquallyWide(row.buttons)
+  local last = row.buttons[#row.buttons]
+  assert(last.layoutRect.x + last.layoutRect.width <= 366, "The last button should end inside the row")
+  for _, button in ipairs(row.buttons) do
+    assert(button.title.drawable:getWidth() <= button.title.layoutRect.width, "the title " .. button.title.text .. " should fit")
+  end
+  assert(reset.title.shownFontSize < 20, "Reset to default should be written smaller than its size")
+  assertEqual(back.title.shownFontSize, 20, "The font size of Back, which fits its button")
 end
 
 -- While the menu's selection is on the row, only its selected button, the first, is drawn selected
@@ -127,7 +164,27 @@ local function aTapRunsTheButtonTapped()
   end
 end
 
+-- A question's answers are 24 apart and at least 60 high, their titles at 22, with the last answer, the default, selected
+local function aQuestionsAnswersAreRoomierWithTheLastSelected()
+  local answers = ButtonRowMenuItem.createForQuestion({
+    {title = "Cancel", translate = false, onClick = function() end},
+    {title = "Keep", translate = false, onClick = function() end},
+  })
+  answers:setLayoutRule("sizing", {horizontal = Layout.fixed(436), vertical = Layout.FIT})
+  answers:layOut()
+  local cancel, keep = answers.buttons[1], answers.buttons[2]
+
+  assertEqual(keep:getPositionRelativeToElement(answers), cancel.layoutRect.width + 24, "The second answer's left, 24 past the first")
+  assertEqual(cancel.layoutRect.height, 60, "An answer's height")
+  assertEqual(cancel.title.fontSize, 22, "An answer's title size")
+  assertEqual(cancel.layoutRules.padding.left, 20, "The room at an answer's left, clear of its gears")
+  assertEqual(cancel.layoutRules.padding.right, 20, "The room at an answer's right, clear of its gears")
+  assertEqual(answers.selectedButtonIndex, 2, "The answer selected")
+end
+
 theButtonsOfARowAreAsWideAsEachOther()
+aQuestionsAnswersAreRoomierWithTheLastSelected()
+aTooNarrowRowShrinksOnlyTheTitlesThatDoNotFit()
 onlyTheSelectedButtonIsSelected()
 rightLeftAndSelectRunTheButtonMovedTo()
 theSelectionStopsAtTheRowsEnds()

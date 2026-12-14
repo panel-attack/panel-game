@@ -26,13 +26,16 @@ require("client.src.input.JoystickProvider")
 ---@field isPressed table<string, number>
 ---@field isUp table<string, integer>
 ---@field everyDevice {isDown: table<string, integer>, isPressed: table<string, number>, isUp: table<string, integer>}
----@field boundKeys table<string, boolean> the keys and buttons a configuration binds, see isBoundInAnyConfiguration
+---@field configurationIndexByBinding table<string, integer> the slot of the first configuration that binds each key or controller
+--- button, and each controller as "guid:slot" for any of its buttons, as of the last updateKeyMaps
+---@field lastDeviceType InputDeviceType? the kind of device the player used last, nil before any was used
+---@field lastConfigurationIndex integer? the slot of the configuration whose key or button was pressed last, nil before one was
 local inputManager = {
   isDown = {},
   isPressed = {},
   isUp = {},
   everyDevice = {isDown = {}, isPressed = {}, isUp = {}},
-  boundKeys = {},
+  configurationIndexByBinding = {},
   allKeys = {isDown = {}, isPressed = {}, isUp = {}},
   mouse = {isDown = {}, isPressed = {}, isUp = {}, x = 0, y = 0},
   ---@type InputConfiguration[]
@@ -55,6 +58,8 @@ local currentDt
 
 function inputManager:keyPressed(key, scancode, isrepeat)
   self.allKeys.isDown[key] = KEY_CHANGE.DETECTED
+  self.lastDeviceType = "keyboard"
+  self.lastConfigurationIndex = self:findConfigurationIndexOf(key) or self.lastConfigurationIndex
 end
 
 function inputManager:keyReleased(key, scancode)
@@ -83,11 +88,17 @@ function inputManager:onJoystickRemoved(joystick)
   self:emitSignal("joystickAddedOrRemoved", joystick)
 end
 
+-- Presses the controller's key, making the controller and the configuration it is bound in the ones used last
+---@param key string
+function inputManager:pressControllerKey(key)
+  self.allKeys.isDown[key] = KEY_CHANGE.DETECTED
+  self.lastDeviceType = "controller"
+  self.lastConfigurationIndex = self:findConfigurationIndexOf(key)
+end
+
 function inputManager:joystickPressed(joystick, button)
   joystickManager:registerJoystickIfMissing(joystick)
-
-  local key = joystickManager:getJoystickButtonName(joystick, button)
-  self.allKeys.isDown[key] = KEY_CHANGE.DETECTED
+  self:pressControllerKey(joystickManager:getJoystickButtonName(joystick, button))
 end
 
 function inputManager:joystickReleased(joystick, button)
@@ -123,7 +134,7 @@ function inputManager:joystickaxis(joystick, axisIndex, value)
 
   if correctedValue > 0.5 then
     if not self.allKeys.isDown[positiveKeybind] and not self.allKeys.isPressed[positiveKeybind] then
-      self.allKeys.isDown[positiveKeybind] = KEY_CHANGE.DETECTED
+      self:pressControllerKey(positiveKeybind)
     end
   else
     if self.allKeys.isDown[positiveKeybind] or self.allKeys.isPressed[positiveKeybind] then
@@ -133,7 +144,7 @@ function inputManager:joystickaxis(joystick, axisIndex, value)
 
   if correctedValue < -0.5 then
     if not self.allKeys.isDown[negativeKeybind] and not self.allKeys.isPressed[negativeKeybind] then
-      self.allKeys.isDown[negativeKeybind] = KEY_CHANGE.DETECTED
+      self:pressControllerKey(negativeKeybind)
     end
   else
     if self.allKeys.isDown[negativeKeybind] or self.allKeys.isPressed[negativeKeybind] then
@@ -171,7 +182,7 @@ function inputManager:dPadToButtons()
       for key, isPressed in pairs(dpadState) do
         if isPressed then
           if not self.allKeys.isDown[key] and not self.allKeys.isPressed[key] then
-            self.allKeys.isDown[key] = KEY_CHANGE.DETECTED
+            self:pressControllerKey(key)
           end
         else
           if self.allKeys.isDown[key] or self.allKeys.isPressed[key] then
@@ -259,11 +270,26 @@ function inputManager:updateSystemKeys()
                                     math.min(self.isPressed["Alt"], self.isPressed["Ctrl"], self.isPressed["Shift"])
 end
 
--- Copies the raw key states into each configuration by key name, and into everyDevice for all of them together
+local BINDING_CONTROLLER_PATTERN = "^([^:]+:[^:]+):"
+
+-- Records the configuration's slot as the binding's, unless a configuration in an earlier slot binds it too
+---@param configurationIndexByBinding table<string, integer>
+---@param binding string
+---@param index integer
+local function recordConfigurationIndex(configurationIndexByBinding, binding, index)
+  local recorded = configurationIndexByBinding[binding]
+  if not recorded or index < recorded then
+    configurationIndexByBinding[binding] = index
+  end
+end
+
+-- Copies the raw key states into each configuration by key name, and into everyDevice for all of them together, and records
+-- which configuration binds each key and controller
 function inputManager:updateKeyMaps()
   local everyDevice = self.everyDevice
-  for key in pairs(self.boundKeys) do
-    self.boundKeys[key] = nil
+  local configurationIndexByBinding = self.configurationIndexByBinding
+  for binding in pairs(configurationIndexByBinding) do
+    configurationIndexByBinding[binding] = nil
   end
 
   for _, keyName in ipairs(consts.KEY_NAMES) do
@@ -277,7 +303,11 @@ function inputManager:updateKeyMaps()
       configuration.isUp[keyName] = self.mappedKeys.isUp[key]
       configuration.isPressed[keyName] = self.mappedKeys.isPressed[key]
       if key then
-        self.boundKeys[key] = true
+        recordConfigurationIndex(configurationIndexByBinding, key, i)
+        local controller = key:match(BINDING_CONTROLLER_PATTERN)
+        if controller then
+          recordConfigurationIndex(configurationIndexByBinding, controller, i)
+        end
         self:addToEveryDevice(key, keyName)
       end
     end
@@ -287,7 +317,15 @@ end
 ---@param key string a key or controller button
 ---@return boolean # true if an input configuration binds the key to one of its key names
 function inputManager:isBoundInAnyConfiguration(key)
-  return self.boundKeys[key] == true
+  return self.configurationIndexByBinding[key] ~= nil
+end
+
+-- Returns the slot of the first configuration that binds the key, or for a controller's button the first that binds a button of
+-- that controller, as all of a controller's buttons are its configuration's; as the bindings were at the last updateKeyMaps
+---@param binding string a key, or a controller's button as "guid:slot:button"
+---@return integer? # nil when no configuration binds it
+function inputManager:findConfigurationIndexOf(binding)
+  return self.configurationIndexByBinding[binding:match(BINDING_CONTROLLER_PATTERN) or binding]
 end
 
 -- Ignores every key that is currently held for inputConfigurations and everyDevice until it is released
@@ -339,6 +377,7 @@ function inputManager:mousePressed(x, y, button)
   end
   self.mouse.x = x
   self.mouse.y = y
+  self.lastDeviceType = "touch"
 end
 
 function inputManager:mouseReleased(x, y, button)
@@ -352,6 +391,7 @@ end
 function inputManager:mouseMoved(x, y)
   self.mouse.x = x
   self.mouse.y = y
+  self.lastDeviceType = "touch"
 end
 
 local function quantize(x, period)
@@ -686,12 +726,8 @@ end
 local function isBoundByAPlayer(binding, localHumanPlayers)
   for _, player in ipairs(localHumanPlayers) do
     local inputConfig = player.inputConfiguration
-    if inputConfig then
-      for _, keyName in ipairs(consts.KEY_NAMES) do
-        if inputConfig[keyName] == binding then
-          return true
-        end
-      end
+    if inputConfig and inputConfig:hasBinding(binding) then
+      return true
     end
   end
   return false

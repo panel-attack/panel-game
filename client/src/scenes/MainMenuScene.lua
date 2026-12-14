@@ -32,7 +32,7 @@ local InputSource = require("client.src.input.InputSource")
 -- Scene for the main menu, drawing the theme's main menu scene, or its main menu image when it has none
 local MainMenuScene = class(function(self, sceneParams)
   self.sceneAnimation = SceneAnimation(Theme.MAIN_MENU_SCENE_FILE, nil, self.animator, themes[config.theme].images.bg_main)
-  self.music = "main"
+  self.music = {"main"}
   self.menu = self:createMainMenu()
   self.uiRoot:addChild(self.menu)
   self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)

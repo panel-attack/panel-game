@@ -8,7 +8,7 @@ local logger = require("common.lib.logger")
 local InputSource = require("client.src.input.InputSource")
 
 local LanguageSelectSetupScene = class(function(self, sceneParams)
-  self.music = "main"
+  self.music = {"main"}
   self:load(sceneParams)
 end, Scene)
 

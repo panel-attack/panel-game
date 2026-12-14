@@ -48,8 +48,7 @@ local CharacterSelectScene = class(
 ---@param self CharacterSelectScene
 function(self, sceneParams)
   self.backgroundImg = themes[config.theme].images.bg_select_screen
-  self.music = "select_screen"
-  self.fallbackMusic = "main"
+  self.music = {"select_screen", "main"}
   self.battleRoom = sceneParams.battleRoom
   self.players = shallowcpy(self.battleRoom.players)
   self:load()

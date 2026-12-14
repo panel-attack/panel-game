@@ -1,4 +1,5 @@
 local InputConfigMenuScene = require("client.src.scenes.InputConfigMenuScene")
+local TestScreen = require("client.tests.TestScreen")
 local input = require("client.src.inputManager")
 local joystickManager = require("common.lib.joystickManager")
 local consts = require("common.engine.consts")
@@ -77,7 +78,7 @@ end
 -- The configuration row and the buttons are on the screen, the key rows between them scrolling in the room they leave
 local function testTheKeyRowsScrollBetweenBarsHoldingTheConfigurationRowAndTheButtons()
   local menu = InputConfigMenuScene()
-  menu.uiRoot:layOut()
+  TestScreen.layOutScene(menu)
 
   local topBarX, topBarY = menu.topBar:getScreenPos()
   local _, bottomBarY = menu.bottomBar:getScreenPos()
@@ -135,11 +136,11 @@ end
 local function testSelectingAKeyRowScrollsItIntoView()
   local menu = InputConfigMenuScene()
   local source = focusAPlayerOn(menu)
-  menu.uiRoot:layOut()
+  TestScreen.layOutScene(menu)
   for _ = 1, #consts.KEY_NAMES do
     TestInput.dispatch(menu.uiRoot, source, UIKeyPress.DOWN)
   end
-  menu.uiRoot:layOut()
+  menu:layOut()
 
   local keys = menu.keysMenu
   local start = rowOfKey(menu, "Start").layoutRect
@@ -276,7 +277,7 @@ local function testEveryConfigurationChoiceFitsBesideTheRowsTitle()
       end
     end
     local menu = InputConfigMenuScene()
-    menu.uiRoot:layOut()
+    TestScreen.layOutScene(menu)
     local row, group = menu.configurationRow, menu.configurationGroup
     assertEqual(#group.buttons, input.maxConfigurations, "The configuration choice count")
 

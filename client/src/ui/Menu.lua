@@ -22,6 +22,7 @@ local VERTICAL_CLIP = {vertical = true}
 ---@class Menu : UiElement
 ---@field scrollToSelected boolean true from a selection made while the layout was out of date until the next layout
 --- scrolls the selected item into view
+---@field centersItems boolean whether the items are centered vertically while they fit, for a menu createCenteredMenu made
 ---@field centerOffset number how far the items shown are drawn down to center them vertically
 ---@field wrapsAround boolean whether up on the first item selects the last and down on the last the first; when false
 --- those presses go on up the focus chain, to what is above or below the menu
@@ -44,6 +45,7 @@ local Menu = class(
     self:setLayoutRule("childGap", self.layoutRules.childGap or BUTTON_VERTICAL_PADDING)
     self:setLayoutRule("sizing", {horizontal = widthSizing or Layout.FIT, vertical = heightSizing or Layout.FIT})
 
+    self.centersItems = false
     self.centerOffset = 0
     self.scrollToSelected = false
     self:setMenuItems(options.menuItems)
@@ -67,7 +69,8 @@ function Menu.screenHeightSizing()
   return Layout.fixed(theme.main_menu_max_height)
 end
 
--- Creates a menu centered in its parent unless options.layoutRules float it elsewhere
+-- Creates a menu centered in its parent unless options.layoutRules float it elsewhere, its items centered vertically while
+-- they fit when the theme asks for it
 ---@param items MenuItem[]
 ---@param height number? the menu's height: the screen's (see screenHeightSizing) if nil, fitting the items if 0
 ---@param options table? the Menu's options
@@ -87,30 +90,32 @@ function Menu.createCenteredMenu(items, height, options)
   options.menuItems = items
 
   local menu = Menu(options)
+  menu.centersItems = themes[config.theme].centerMenusVertically and heightSizing ~= nil
   return menu
 end
 
--- Sets the menu items for this menu
--- menuItems: a list of UIElement tuples of the form:
---   {{Label/Button, ButtonGroup/Stepper/Slider}, ...}
--- the actual self.menuItems list is formated slightly differently, consisting of a list of Labels or Buttons
--- each of which may have a ButtonGroup, Stepper, or Slider child element which controls the action for that item
 -- Sets the layout rule; a height that isn't fit, or fits up to a most height, scrolls the items in it rather than growing with
--- them, centered when the theme asks for it
+-- them
 ---@param key string
 ---@param value any
 function Menu:setLayoutRule(key, value)
   UIElement.setLayoutRule(self, key, value)
   if key == "sizing" then
     -- a fit with a most height scrolls the items past it
-    self.sizeToFit = value.vertical == nil or value.vertical.type == "fit" and value.vertical.max == nil
+    local vertical = value.vertical
+    local sizesToFit = vertical == nil
+    if vertical and vertical.type == "fit" then
+      sizesToFit = vertical.max == nil
+    end
     -- keeps the items at their size when they don't all fit
-    UIElement.setLayoutRule(self, "clip", not self.sizeToFit and VERTICAL_CLIP or nil)
-    self.centerVertically = themes[config.theme].centerMenusVertically and not self.sizeToFit
+    UIElement.setLayoutRule(self, "clip", not sizesToFit and VERTICAL_CLIP or nil)
   end
 end
 
-function Menu:setMenuItems(menuItems)
+-- Makes the items the menu's, in their order, with the selection on the one at the index
+---@param menuItems MenuItem[]
+---@param selectedIndex integer? the index of the item selected, the first when nil
+function Menu:setMenuItems(menuItems, selectedIndex)
   if self.menuItems then
     -- an item the new ones keep would otherwise stay drawn selected
     if self.menuItems[self.selectedIndex] then
@@ -124,17 +129,10 @@ function Menu:setMenuItems(menuItems)
   self.menuItems = {}
 
   for i, menuItem in ipairs(menuItems) do
-    self:addItemChild(menuItem)
+    self:addChild(menuItem)
     self.menuItems[#self.menuItems + 1] = menuItem
   end
-  self:setSelectedIndex(1)
-end
-
--- Adds the item to the menu's flow, stretched to the menu's width
----@param menuItem MenuItem
-function Menu:addItemChild(menuItem)
-  menuItem:fillMenuWidth()
-  self:addChild(menuItem)
+  self:setSelectedIndex(selectedIndex or 1)
 end
 
 -- Puts the element, such as a section heading, in the menu's flow right above the item; the selection skips it, and selecting
@@ -174,7 +172,7 @@ function Menu:scrollSelectedIntoView()
   self:scrollAreaIntoView(rect.x, top, rect.width, rect.y + rect.height - top)
 end
 
--- Centers the items once the layout placed them, when they all fit and the theme asks for it, then scrolls to an item
+-- Centers the items once the layout placed them, when they all fit and the menu centers them, then scrolls to an item
 -- selected since the last layout
 ---@param width number
 ---@param height number
@@ -183,7 +181,10 @@ function Menu:onLayoutSized(width, height)
   local _, maxY = self:getMaxScroll()
   local lastItem = self.menuItems[#self.menuItems]
   local contentHeight = lastItem and lastItem.layoutRect.y + lastItem.layoutRect.height or 0
-  self.centerOffset = self.centerVertically and maxY == 0 and LayoutSolver.toEvenPoints((height - contentHeight) / 2) or 0
+  self.centerOffset = 0
+  if self.centersItems and maxY == 0 then
+    self.centerOffset = LayoutSolver.toEvenPoints((height - contentHeight) / 2)
+  end
   if self.scrollToSelected then
     self.scrollToSelected = false
     self:scrollSelectedIntoView()
@@ -203,7 +204,7 @@ function Menu:addMenuItem(index, menuItem)
     needsIncreasedIndex = true
   end
   table.insert(self.menuItems, index, menuItem)
-  self:addItemChild(menuItem)
+  self:addChild(menuItem)
   local nextItem = self.menuItems[index + 1]
   if nextItem then
     self:moveChild(menuItem, tableUtils.indexOf(self.children, nextItem))

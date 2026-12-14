@@ -69,6 +69,14 @@ function UpdatingImage:play(animator)
   end
 end
 
+-- Stops the scroll on the animator running it, where it is
+function UpdatingImage:stop()
+  if self.animator then
+    self.animator:stop(self.drawables[1])
+    self.animator = nil
+  end
+end
+
 function UpdatingImage:draw()
   AnimationLoader.drawDrawables(self.drawables)
 end

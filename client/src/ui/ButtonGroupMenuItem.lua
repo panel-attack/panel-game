@@ -15,7 +15,7 @@ local ButtonGroupMenuItem = class(function(self, options)
   assert(options.buttonGroup ~= nil, "A button group row needs a button group")
   self.buttonGroup = options.buttonGroup
   self:addIconAndTexts(options)
-  self:addControl(options.buttonGroup, MenuItem.CONTROL_INSET_RIGHT)
+  self:addControl(options.buttonGroup)
 end, MenuItem)
 
 ButtonGroupMenuItem.TYPE = "ButtonGroupMenuItem"

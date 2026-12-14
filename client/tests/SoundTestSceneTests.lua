@@ -1,4 +1,5 @@
 local SoundTestScene = require("client.src.scenes.SoundTestScene")
+local TestScreen = require("client.tests.TestScreen")
 local NavigationStack = require("client.src.NavigationStack")
 local logger = require("common.lib.logger")
 
@@ -11,6 +12,7 @@ local function withSoundTest(test)
   local validationSoundCount = 0
   theme.playValidationSfx = function() validationSoundCount = validationSoundCount + 1 end
   GAME.navigationStack = NavigationStack({})
+  TestScreen.put(GAME.navigationStack)
   local ok, err = pcall(function()
     local soundTest = SoundTestScene()
     GAME.navigationStack:push(soundTest)
@@ -54,7 +56,7 @@ local function testChangingTheCharacterShowsItsSoundsInTheSameMenuItem()
     local sfxValues = sfxStepper.values
 
     characterStepper:setState(2)
-    GAME.navigationStack:layOut()
+    GAME.navigationStack:getRoot():layOut()
 
     assert(menu.menuItems[5] == sfxMenuItem, "the sound effect menu item stays")
     assert(sfxMenuItem.control == sfxStepper and sfxStepper.parent == sfxMenuItem, "the item keeps the stepper")

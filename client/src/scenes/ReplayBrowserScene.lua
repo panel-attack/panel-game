@@ -12,7 +12,7 @@ local UIKeyPress = require("client.src.input.UIKeyPress")
 ---@class ReplayBrowserScene : Scene
 local ReplayBrowserScene = class(
   function (self, sceneParams)
-    self.keepMusic = true
+    self.music = "inherit"
     self:load(sceneParams)
   end,
   Scene

@@ -38,7 +38,7 @@ local WARNING_FLOATING = {
 local ChallengeModeMenuScene = class(
   function (self, sceneParams)
     self.backgroundImg = themes[config.theme].images.bg_main
-    self.keepMusic = true
+    self.music = "inherit"
     self.save = sceneParams and sceneParams.save or GAME.challengeModeSave
     self:load(sceneParams)
   end,

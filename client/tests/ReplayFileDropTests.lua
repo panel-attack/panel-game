@@ -1,4 +1,5 @@
 local ReplayBrowserScene = require("client.src.scenes.ReplayBrowserScene")
+local TestScreen = require("client.tests.TestScreen")
 local MainMenuScene = require("client.src.scenes.MainMenuScene")
 local NavigationStack = require("client.src.NavigationStack")
 local Scene = require("client.src.scenes.Scene")
@@ -91,6 +92,7 @@ end
 
 local function resetNavigation()
   GAME.navigationStack = NavigationStack({})
+  TestScreen.put(GAME.navigationStack)
   local menu = MainMenuScene()
   GAME.navigationStack:push(menu)
   GAME.navigationStack:updateSelf(1 / 60)
@@ -104,7 +106,7 @@ end
 
 local function finishTransition()
   GAME.navigationStack:updateSelf(1 / 60)
-  GAME.navigationStack:layOut()
+  GAME.navigationStack:getRoot():layOut()
   return GAME.navigationStack:getActiveScene()
 end
 

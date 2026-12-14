@@ -1,4 +1,5 @@
 local LobbyScene = require("client.src.scenes.LobbyScene")
+local TestScreen = require("client.tests.TestScreen")
 local ReleaseBuild = require("client.tests.ReleaseBuild")
 local ConnectionWarning = require("client.src.ui.ConnectionWarning")
 
@@ -45,16 +46,17 @@ end
 local function testTheChallengeWarningFollowsTheMenuWhenThePlayerMovesUp()
   local savedLobbyData = GAME.netClient.lobbyDataV2
   local lobby = LobbyScene({})
+  TestScreen.put(lobby.uiRoot)
   updateLobby(lobby, lobbyDataWith({9001, 9002, 9003}))
   local button = playerButton(lobby, 9003)
   assert(button, "the lobby should list player 9003")
   lobby.lobbyMenu:select(button)
   lobby:openPlayerSubMenu(9003, button)
-  lobby.uiRoot:layOut()
+  lobby:layOut()
   local _, menuYBefore = lobby.playerSubMenu:getScreenPos()
 
   updateLobby(lobby, lobbyDataWith({9002, 9003}))
-  lobby.uiRoot:layOut()
+  lobby:layOut()
 
   local warning = challengeWarning(lobby)
   assert(warning, "the challenge menu should still have its connection warning")
@@ -76,12 +78,13 @@ testTheChallengeWarningFollowsTheMenuWhenThePlayerMovesUp()
 local function testTheChallengeWarningsCardStartsAPaddingRightOfTheMenuAtItsTop()
   local savedLobbyData = GAME.netClient.lobbyDataV2
   local lobby = LobbyScene({})
+  TestScreen.put(lobby.uiRoot)
   updateLobby(lobby, lobbyDataWith({9001, 9002}))
   local button = playerButton(lobby, 9002)
   assert(button, "the lobby should list player 9002")
   lobby.lobbyMenu:select(button)
   lobby:openPlayerSubMenu(9002, button)
-  lobby.uiRoot:layOut()
+  lobby:layOut()
 
   local warning = challengeWarning(lobby)
   assert(warning, "the challenge menu should have a connection warning")
@@ -103,9 +106,10 @@ testTheChallengeWarningsCardStartsAPaddingRightOfTheMenuAtItsTop()
 local function withLobby(publicIds, test)
   local savedLobbyData = GAME.netClient.lobbyDataV2
   local lobby = LobbyScene({})
+  TestScreen.put(lobby.uiRoot)
   local success, err = pcall(function()
     updateLobby(lobby, lobbyDataWith(publicIds))
-    lobby.uiRoot:layOut()
+    lobby:layOut()
     test(lobby)
   end)
   GAME.netClient:disconnectSubscriber(lobby)
@@ -122,7 +126,7 @@ local function openSubMenuOf(lobby, publicId)
   assert(button, "the lobby should list player " .. publicId)
   lobby.lobbyMenu:select(button)
   lobby:openPlayerSubMenu(publicId, button)
-  lobby.uiRoot:layOut()
+  lobby:layOut()
 end
 
 local function testTheSubMenuClosesWhenItsPlayerJoinsARoomWhileAnotherEntryIsSelected()
@@ -134,7 +138,7 @@ local function testTheSubMenuClosesWhenItsPlayerJoinsARoomWhileAnotherEntryIsSel
     local lobbyData = lobbyDataWith({9001, 9002, 9003})
     lobbyData.players[9002].roomNumber = 1
     updateLobby(lobby, lobbyData)
-    lobby.uiRoot:layOut()
+    lobby:layOut()
 
     assert(not lobby.playerSubMenu, "the challenge menu should close with its player off the list")
   end)
@@ -170,7 +174,7 @@ local function assertSubMenuIsLevelWith(lobby, publicId)
   GAME.netClient.loginTime = GAME.timer
   lobby:updateSelf(1 / 60)
   GAME.netClient.loginTime = savedLoginTime
-  lobby.uiRoot:layOut()
+  lobby:layOut()
   local _, buttonY = playerButton(lobby, publicId):getScreenPos()
   local _, menuY = lobby.playerSubMenu:getScreenPos()
   assert(menuY == buttonY, "the challenge menu should be level with the button at " .. buttonY .. " but is at " .. menuY)

@@ -1,4 +1,5 @@
 local ModManagementScene = require("client.src.scenes.ModManagementScene")
+local TestScreen = require("client.tests.TestScreen")
 local ModFolderTree = require("client.src.mods.ModFolderTree")
 local ModSettings = require("client.src.mods.ModSettings")
 local ModLoader = require("client.src.mods.ModLoader")
@@ -32,7 +33,7 @@ local function testTheTabNamesFitInEveryLanguage()
   for _, code in ipairs(Localization:get_list_codes()) do
     GAME:setLanguage(code)
     local ok, err = pcall(function()
-      ModManagementScene().uiRoot:layOut()
+      TestScreen.layOutScene(ModManagementScene())
     end)
     if not ok then
       failures[#failures + 1] = code .. ": " .. tostring(err)
@@ -207,7 +208,7 @@ end
 local function testDraggingARowByItsGripMovesItPastTheRowsItPassed()
   withRecordedModChanges(function(calls)
     local scene = ModManagementScene()
-    scene.uiRoot:layOut()
+    TestScreen.layOutScene(scene)
     local index = firstMovableModRow(scene)
     local row = scene.rows[index]
     assert(row.siblingCount - row.position >= 2, "the row has fewer than two rows below it in its folder")

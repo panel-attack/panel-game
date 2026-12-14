@@ -7,7 +7,6 @@ local Theme = require("client.src.mods.Theme")
 local TestUtils = require("common.tests.TestUtils")
 
 local assertEqual = TestUtils.assertEqual
-local positionIn = TestUtils.positionIn
 
 -- Returns a laid out key row binding up to the up arrow, counting the times it is run
 ---@return KeyBindingMenuItem
@@ -25,16 +24,16 @@ end
 -- is bound to centered in the strong font 15 in the theme's key binding color
 local function aKeyRowHasItsNameLeftAndItsBindingInAPillRight()
   local row = layOutUpRow()
-  local pillX, pillY = positionIn(row.pill, row)
-  local bindingX = positionIn(row.bindingLabel, row)
+  local pillX, pillY = row.pill:getPositionRelativeToElement(row)
+  local bindingX = row.bindingLabel:getPositionRelativeToElement(row)
 
   assertEqual(row.layoutRect.height, Layout.TOUCH_TARGET_SIZE, "The row's height")
   assertEqual(row.title.fontName, "strong", "The title's font")
   assertEqual(row.title.fontSize, MenuItem.TEXT_SIZES.title, "The title's font size")
-  assertEqual(positionIn(row.title, row), 22, "The title's distance from the row's left")
+  assertEqual(row.title:getPositionRelativeToElement(row), 20, "The title's distance from the row's left")
   assertEqual(row.pill.layoutRect.width, 110, "The pill's width")
   assertEqual(row.pill.layoutRect.height, 24, "The pill's height")
-  assertEqual(pillX + row.pill.layoutRect.width, row.layoutRect.width - 18, "The pill's right edge in the row")
+  assertEqual(pillX + row.pill.layoutRect.width, row.layoutRect.width - 20, "The pill's right edge in the row")
   assertEqual(pillY, 10, "The pill's distance from the row's top")
   local roomRight = pillX + row.pill.layoutRect.width - (bindingX + row.bindingLabel.layoutRect.width)
   assert(math.abs((bindingX - pillX) - roomRight) <= 2, "The binding should be centered in its pill")
@@ -98,7 +97,7 @@ end
 local function aKeyRowWithASubtitleShowsItUnderTheName()
   local row = KeyBindingMenuItem({keyName = "Swap1", subtitle = "swap1_sub", bindingText = "z", onActivate = function() end})
   row:layOut()
-  local _, subtitleY = positionIn(row.subtitle, row)
+  local _, subtitleY = row.subtitle:getPositionRelativeToElement(row)
 
   assertEqual(row.title.text, "swap1", "The title's localization key")
   assertEqual(row.subtitle.text, "swap1_sub", "The subtitle's localization key")
@@ -113,7 +112,7 @@ local function thePillsOfAColumnOfKeyRowsLineUp()
   start:layOut()
 
   assertEqual(start.pill.layoutRect.width, up.pill.layoutRect.width, "The width of the pill of return beside the one of up")
-  assertEqual(positionIn(start.pill, start), positionIn(up.pill, up), "The distance of the pill of return from its row's left")
+  assertEqual(start.pill:getPositionRelativeToElement(start), up.pill:getPositionRelativeToElement(up), "The distance of the pill of return from its row's left")
 end
 
 aKeyRowHasItsNameLeftAndItsBindingInAPillRight()

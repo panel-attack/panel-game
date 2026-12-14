@@ -11,7 +11,7 @@ local NAME_FIELD_WIDTH = 200
 -- sceneParams.onNameSet is called instead of returning to the previous scene once a name was confirmed
 local SetNameMenuScene = class(
   function (self, sceneParams)
-    self.keepMusic = true
+    self.music = "inherit"
     self.onNameSet = sceneParams and sceneParams.onNameSet
     self:load(sceneParams)
   end,
@@ -38,7 +38,8 @@ function SetNameMenuScene:load()
   self.nameField = ui.InputField({
     placeholder = "username",
     value = config.name,
-    layoutRules = {sizing = Layout.fixedSize(NAME_FIELD_WIDTH, 25), floating = Layout.floatAt("centerTop", 0, y + 50)},
+    layoutRules = {sizing = {horizontal = Layout.fixed(NAME_FIELD_WIDTH), vertical = Layout.fit(Layout.TOUCH_TARGET_SIZE)},
+                   floating = Layout.floatAt("centerTop", 0, y + 50)},
     charLimit = NAME_LENGTH_LIMIT,
     onConfirm = function() self:confirmName() end,
     onCancel = function()

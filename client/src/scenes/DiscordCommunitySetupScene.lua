@@ -9,7 +9,7 @@ local logger = require("common.lib.logger")
 local InputSource = require("client.src.input.InputSource")
 
 local DiscordCommunitySetupScene = class(function(self, sceneParams)
-  self.music = "main"
+  self.music = {"main"}
 
   local titleFontSize = 28
   local bodyFontSize = 14

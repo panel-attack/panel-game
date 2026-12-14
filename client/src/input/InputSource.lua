@@ -27,7 +27,9 @@ InputSource.TYPE = "InputSource"
 ---@return InputConfiguration
 function InputSource:getDevice()
   assert(self.player, "the any-player source reads every device")
-  assert(self.player.inputConfiguration, "InputSource of player " .. tostring(self.player.name) .. " has no claimed device")
+  if not self.player.inputConfiguration then
+    error("InputSource of player " .. tostring(self.player.name) .. " has no claimed device")
+  end
   return self.player.inputConfiguration
 end
 
@@ -41,7 +43,9 @@ end
 ---@return boolean startedThisFrame
 ---@return number? secondsHeld by its longest held key, nil while none of its keys is held
 function InputSource:readPress(press)
-  assert(type(press) == "table" and press.keyName, "not a UIKeyPress: " .. tostring(press))
+  if type(press) ~= "table" or not press.keyName then
+    error("not a UIKeyPress: " .. tostring(press))
+  end
   local keyName = press.keyName
   if self.player then
     local device = self:getDevice()

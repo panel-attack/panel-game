@@ -104,6 +104,18 @@ function SceneAnimation:play(animator)
   end
 end
 
+-- Draws the image in place of a missing file from now on, stopping the scroll of the image it replaces, which would otherwise
+-- run on the animator unseen
+---@param fallbackImage UpdatingImage?
+function SceneAnimation:setFallbackImage(fallbackImage)
+  if self.fallbackImage ~= fallbackImage then
+    if self.fallbackImage then
+      self.fallbackImage:stop()
+    end
+    self.fallbackImage = fallbackImage
+  end
+end
+
 -- Draws the scene
 function SceneAnimation:draw()
   local fallbackImage = self:getFallbackImage()

@@ -163,7 +163,7 @@ end
 ---@field backButton ButtonMenuItem leaves the screen, warning while a configuration is incomplete
 local InputConfigMenuScene = class(
   function (self, sceneParams)
-    self.music = "main"
+    self.music = {"main"}
     self.settingKey = false
     self.focusedPart = PARTS.CONFIGURATION
     self.backgroundImg = nil
@@ -572,7 +572,6 @@ function InputConfigMenuScene:loadUI()
   })
   topColumn:addChild(self.newControllerLabel)
   local configurationRow = self:createConfigurationRow()
-  configurationRow:fillMenuWidth()
   topColumn:addChild(configurationRow)
   self.topBar = createBar(topColumn, SCREEN_MARGIN, BAR_PADDING)
   self.screen:addChild(self.topBar)
@@ -652,7 +651,7 @@ function InputConfigMenuScene:refreshConfigurationChoices()
     local buttons, values = createConfigurationChoiceButtons(choices)
     group:setButtons(buttons, values, pickedIndex)
   elseif group.selectedIndex ~= pickedIndex then
-    group:buttonClicked(group.buttons[pickedIndex])
+    group:setSelectedIndex(pickedIndex)
   end
 
   local configuration = inputManager.inputConfigurations[self.configIndex]

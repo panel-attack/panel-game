@@ -24,6 +24,12 @@ local GraphicsUtil = {
   -- the fonts with fallbacks: by font file, then by fallback list, then by size
   ---@type table<string, table<string[], table<integer, love.Font>>>
   fallbackFontCache = {},
+  -- what each font getFontWithFallbacks made reads its characters' shapes from, for getGlyphInk
+  ---@type table<love.Font, {fontPaths: (string|false)[], size: integer, inkByCharacter: table<string, number[]>}>
+  fontGlyphSources = setmetatable({}, {__mode = "k"}),
+  -- the rasterizers getGlyphInk measures characters with, by font file, size and canvas scale
+  ---@type table<string, love.Rasterizer>
+  rasterizerCache = {},
   ---@type love.Quad[]
   quadPool = {},
   -- the clips limiting what is drawn; push a shape before drawing inside it and pop it after
@@ -260,6 +266,26 @@ function GraphicsUtil.drawQuad(image, quad, x, y, rotation, xScale, yScale, xOff
   love.graphics.draw(image, quad, x, y, rotation, xScale, yScale, xOffset, yOffset)
 end
 
+-- Returns the least scale a background made for the 1280x720 canvas is drawn at to cover the canvas, whatever its shape
+---@return number
+function GraphicsUtil.getCoveringScale()
+  local canvasWidth, canvasHeight = GAME:getCanvasSize()
+  return math.max(canvasWidth / consts.CANVAS_WIDTH, canvasHeight / consts.CANVAS_HEIGHT)
+end
+
+-- Draws a background made for the 1280x720 canvas covering the canvas, whatever its shape: scaled as one piece by the least
+-- scale that covers it, never stretched, centered so what doesn't fit is cropped evenly from both sides
+---@param background {draw: fun(self)}
+function GraphicsUtil.drawBackgroundCovering(background)
+  local canvasWidth, canvasHeight = GAME:getCanvasSize()
+  local scale = GraphicsUtil.getCoveringScale()
+  love.graphics.push()
+  love.graphics.translate((canvasWidth - consts.CANVAS_WIDTH * scale) / 2, (canvasHeight - consts.CANVAS_HEIGHT * scale) / 2)
+  love.graphics.scale(scale)
+  background:draw()
+  love.graphics.pop()
+end
+
 -- Draws a rectangle at the given coordinates
 function GraphicsUtil.drawRectangle(mode, x, y, w, h, r, g, b, a, rx, ry)
   a = a or 1
@@ -279,21 +305,44 @@ function GraphicsUtil.drawStraightLine(x1, y1, x2, y2, r, g, b, a)
   GraphicsUtil.setColor(1, 1, 1, 1)
 end
 
-local function privateMakeFont(fontPath, size, dpiScale)
-  local f
-  local hinting = "normal"
-  if fontPath then
-    local fileData = GraphicsUtil.fontFileData[fontPath]
-    if not fileData then
-      fileData = love.filesystem.newFileData(fontPath)
-      GraphicsUtil.fontFileData[fontPath] = fileData
-    end
-    f = love.graphics.newFont(fileData, size, hinting, dpiScale)
-  else
-    f = love.graphics.newFont(size, hinting, dpiScale)
-  end
+local FONT_HINTING = "normal"
 
-  return f
+-- Returns the font file's contents, read once for all its sizes
+---@param fontPath string
+---@return love.FileData
+local function getFontFileData(fontPath)
+  local fileData = GraphicsUtil.fontFileData[fontPath]
+  if not fileData then
+    fileData = love.filesystem.newFileData(fontPath)
+    GraphicsUtil.fontFileData[fontPath] = fileData
+  end
+  return fileData
+end
+
+local function privateMakeFont(fontPath, size, dpiScale)
+  if fontPath then
+    return love.graphics.newFont(getFontFileData(fontPath), size, FONT_HINTING, dpiScale)
+  end
+  return love.graphics.newFont(size, FONT_HINTING, dpiScale)
+end
+
+-- Returns the rasterizer of the font file at the size and canvas scale, the shapes privateMakeFont's font draws
+---@param fontPath string|false false for LÖVE's own font
+---@param size integer
+---@param dpiScale number
+---@return love.Rasterizer
+local function getRasterizer(fontPath, size, dpiScale)
+  local key = tostring(fontPath) .. ":" .. size .. ":" .. dpiScale
+  local rasterizer = GraphicsUtil.rasterizerCache[key]
+  if not rasterizer then
+    if fontPath then
+      rasterizer = love.font.newRasterizer(getFontFileData(fontPath), size, FONT_HINTING, dpiScale)
+    else
+      rasterizer = love.font.newRasterizer(size, FONT_HINTING, dpiScale)
+    end
+    GraphicsUtil.rasterizerCache[key] = rasterizer
+  end
+  return rasterizer
 end
 
 -- Returns the global font at the size
@@ -352,8 +401,43 @@ function GraphicsUtil.getFontWithFallbacks(fontPath, fallbackPaths, fontSize)
     fallbacks[#fallbacks + 1] = privateMakeFont(nil, fontSize, GraphicsUtil.fontDpiScale)
     f:setFallbacks(unpack(fallbacks))
     bySize[fontSize] = f
+    ---@type (string|false)[]
+    local fontPaths = {fontPath}
+    for i, fallbackPath in ipairs(fallbackPaths) do
+      fontPaths[i + 1] = fallbackPath
+    end
+    fontPaths[#fontPaths + 1] = false
+    GraphicsUtil.fontGlyphSources[f] = {fontPaths = fontPaths, size = fontSize, inkByCharacter = {}}
   end
   return f
+end
+
+-- Returns where a character's ink starts and ends right of where the font starts drawing it, in the font's units, read from the
+-- first of the font's files that has the character; a character without ink, such as a space, spans its width
+---@param font love.Font made by getFontWithFallbacks
+---@param character string one character
+---@return number left
+---@return number right
+function GraphicsUtil.getGlyphInk(font, character)
+  local source = GraphicsUtil.fontGlyphSources[font]
+  local ink = source.inkByCharacter[character]
+  if not ink then
+    ink = {0, font:getWidth(character)}
+    local dpiScale = font:getDPIScale()
+    for _, fontPath in ipairs(source.fontPaths) do
+      local rasterizer = getRasterizer(fontPath, source.size, dpiScale)
+      if rasterizer:hasGlyphs(character) then
+        local glyph = rasterizer:getGlyphData(character)
+        if glyph:getWidth() > 0 then
+          local bearingX = glyph:getBearing()
+          ink = {bearingX / dpiScale, (bearingX + glyph:getWidth()) / dpiScale}
+        end
+        break
+      end
+    end
+    source.inkByCharacter[character] = ink
+  end
+  return ink[1], ink[2]
 end
 
 -- Sets the global font, which text that doesn't choose a font is written in: the font file at the size, with the letters it

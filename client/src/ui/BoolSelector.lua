@@ -1,51 +1,30 @@
 local PATH = (...):gsub('%.[^%.]+$', '')
 
-local UiElement = require(PATH .. ".UIElement")
+local ToggleControl = require(PATH .. ".ToggleControl")
 local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local DebugSettings = require("client.src.debug.DebugSettings")
 
----@class BoolSelectorOptions : UiElementOptions
----@field startValue boolean?
-
 --- A BoolSelector is a UIElement that shows if a setting is on or off and lets you toggle it.
----@class BoolSelector : UiElement
----@operator call(BoolSelectorOptions): BoolSelector
----@field value boolean
+---@class BoolSelector : ToggleControl
+---@operator call(ToggleControlOptions): BoolSelector
 ---@field vertical boolean
 ---@field circleRadius number
 ---@field extraDistance number
 ---@field lengthPadding number
 ---@field widthPadding number
 local BoolSelector = class(function(self, options)
-  self.value = options.startValue or false
   self.vertical = false
   self.circleRadius = 10
   self.extraDistance = 16
   self.lengthPadding = 2
   self.widthPadding = 2
-  self.onValueChange = options.onValueChange or function() end
 
   self:setFixedSize(self:calculateWidth(), self:calculateHeight())
 end,
-UiElement)
+ToggleControl)
 
 BoolSelector.TYPE = "BoolSelector"
-
----A click, a tap or a select toggles the value
----@param inputSource InputSource
-function BoolSelector:activate(inputSource)
-  self:playValidationSfx()
-  self:setValue(not self.value)
-end
-
-function BoolSelector:setValue(value)
-  local old = self.value
-  self.value = value
-  if old ~= value and self.onValueChange then
-    self:onValueChange(self.value)
-  end
-end
 
 ---@return number
 function BoolSelector:calculateWidth()
@@ -64,9 +43,6 @@ function BoolSelector:calculateHeight()
   end
   return height
 end
-
--- other code may implement a callback here
--- function BoolSelector.onValueChange() end
 
 function BoolSelector:drawSelf()
   if DebugSettings.showUIElementBorders() then

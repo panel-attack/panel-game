@@ -23,7 +23,7 @@ local InputSource = require("client.src.input.InputSource")
 ---@field menus table<string, Menu> the screens by name
 ---@field activeMenuName string the name of the screen shown
 local OptionsMenuScene = class(function(self, sceneParams)
-  self.music = "main"
+  self.music = {"main"}
   self.activeMenuName = "baseMenu"
   self:load(sceneParams)
 end, Scene)
@@ -337,7 +337,7 @@ function OptionsMenuScene:loadGraphicsMenu()
       SoundController:stopMusic()
       self:updateMenuLanguage()
       self.backgroundImage = themes[config.theme].images.bg_main
-      self:applyMusic()
+      GAME.navigationStack:applyMusic()
     end
   })
 
@@ -479,7 +479,7 @@ function OptionsMenuScene:loadSoundMenu()
         SoundController:applyConfigVolumes()
       end)}),
       ui.ButtonGroupMenuItem({title = "op_menu_music",
-                              buttonGroup = createToggleButtonGroup("enableMenuMusic", function() self:applyMusic() end)}),
+                              buttonGroup = createToggleButtonGroup("enableMenuMusic", function() GAME.navigationStack:applyMusic() end)}),
       ui.StepperMenuItem({title = "op_use_music_from", stepper = musicFrequencyStepper}),
       ui.ButtonGroupMenuItem({title = "op_music_delay", buttonGroup = createToggleButtonGroup("danger_music_changeback_delay")}),
     ui.ButtonMenuItem({title = "mm_music_test", onClick = function()

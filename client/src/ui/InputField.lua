@@ -3,10 +3,12 @@ local util = require("common.lib.util")
 
 local PATH = (...):gsub('%.[^%.]+$', '')
 local UIElement = require(PATH .. ".UIElement")
+local Label = require(PATH .. ".Label")
 local Layout = require(PATH .. ".Layout")
 local inputFieldManager = require(PATH .. ".inputFieldManager")
 local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
+local Theme = require("client.src.mods.Theme")
 
 -- Restricts which characters can be typed into an InputField
 ---@enum InputFieldFilter
@@ -22,60 +24,74 @@ local FILTER_PATTERNS = {
   [InputFieldFilter.ALPHANUMERIC] = "[^_%w]",
 }
 
--- Returns a fixed sizing at least the size, as large as a fixed sizing given; a growing or fitting sizing is kept
----@param sizing LayoutSizing?
----@param size number
----@return LayoutSizing
-local function fixedAtLeast(sizing, size)
-  if sizing == nil then
-    return Layout.fixed(size)
-  elseif sizing.type == "fixed" then
-    return Layout.fixed(math.max(size, sizing.min))
-  end
-  return sizing
-end
+local FONT_SIZE = 18
+local PADDING = {left = 12, right = 12, top = 8, bottom = 8}
+local SIZING = {horizontal = Layout.GROW, vertical = Layout.fit(Layout.TOUCH_TARGET_SIZE)}
+local CURSOR_WIDTH = 1
+local CURSOR_ROOM_OUTSIDE_TEXT = 1
+local CURSOR_BLINK_SECONDS = 0.5
+local DRAW_STATES = {"default", "editing"}
 
----@class InputField : UiElement
+---@class InputFieldOptions : UiElementOptions
+---@field value string? the text the field starts with, none when nil
+---@field charLimit integer? the most characters it takes, NAME_LENGTH_LIMIT when nil
+---@field filter InputFieldFilter? which characters it takes, letters, digits and underscores when nil
 ---@field onConfirm function? called when return is pressed while the field is edited
 ---@field onCancel function? called when escape is pressed while the field is edited
+
+-- A box text is typed into while it is edited, its value in the theme's strong font and a blinking cursor where typing goes,
+-- drawn from its theme's UI style file. Only the edited field takes typed text (see inputFieldManager).
+---@class InputField : UiElement
+---@field value string the text typed
+---@field charLimit integer the most characters it takes
+---@field filter InputFieldFilter which characters it takes
+---@field onConfirm function? called when return is pressed while the field is edited
+---@field onCancel function? called when escape is pressed while the field is edited
+---@field valueLabel Label the value
+---@field isEditing boolean whether typed text goes into the field
+---@field offset integer the characters before the cursor
+---@field cursorCenterX number? the cursor's middle right of the value's left, measured for cursorValue, cursorOffset and cursorFont
+---@field cursorValue string? the value cursorCenterX was measured in
+---@field cursorOffset integer? the offset cursorCenterX was measured at
+---@field cursorFont love.Font? the font cursorCenterX was measured in
+---@overload fun(options: InputFieldOptions): InputField
 local InputField = class(
-  function(self, options)
-    local currentFont = love.graphics.getFont()
-    self.placeholderText = GraphicsUtil.newText(currentFont, options.placeholder) or GraphicsUtil.newText(currentFont, "Input Field")
-    self.value = options.value or ""
-    self.charLimit = options.charLimit or NAME_LENGTH_LIMIT
-    self.filter = options.filter or InputFieldFilter.ALPHANUMERIC
-    self.onConfirm = options.onConfirm
-    self.onCancel = options.onCancel
+---@param self InputField
+---@param options InputFieldOptions
+function(self, options)
+  self.value = options.value or ""
+  self.charLimit = options.charLimit or NAME_LENGTH_LIMIT
+  self.filter = options.filter or InputFieldFilter.ALPHANUMERIC
+  self.onConfirm = options.onConfirm
+  self.onCancel = options.onCancel
+  if not self.layoutRules.sizing then
+    self:setLayoutRule("sizing", SIZING)
+  end
+  self:setLayoutRule("padding", PADDING)
+  self:setLayoutRule("childAlignment", Layout.CENTER_VERTICALLY)
+  self.valueLabel = Label({text = self.value, translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = FONT_SIZE,
+                           shrinksToFit = true, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
+  self:addChild(self.valueLabel)
 
-    self.backgroundColor = options.backgroundColor or {.3, .3, .3, .7}
-    self.outlineColor = options.outlineColor or {.5, .5, .5, .7}
+  self.isEditing = false
+  self.offset = 0
 
-    self.text = GraphicsUtil.newText(currentFont, self.value)
-    local textWidth, textHeight = self.text:getDimensions()
-    local sizing = self.layoutRules.sizing or {}
-    self:setLayoutRule("sizing", {horizontal = fixedAtLeast(sizing.horizontal, textWidth + 6),
-                                  vertical = fixedAtLeast(sizing.vertical, textHeight + 6)})
+  if self.isVisible then
+    inputFieldManager.inputFields[self.id] = self
+  end
+end,
+UIElement)
 
-    self.isEditing = false
-    self.offset = 0
-    self.textCursorPos = nil
+InputField.TYPE = "InputField"
+InputField.CURSOR_WIDTH = CURSOR_WIDTH
 
-    inputFieldManager.inputFields[self.id] = self.isVisible and self or nil
-    self.TYPE = "InputField"
-  end,
-  UIElement
-)
+InputField.uiStyle = "InputField"
 
 ---A click, a tap or a select starts editing the field
 ---@param inputSource InputSource
 function InputField:activate(inputSource)
   self:startEditing()
 end
-
-local textOffset = 4
-local currentFont = love.graphics.getFont()
-local textCursor = GraphicsUtil.newText(currentFont, "|")
 
 function InputField:onVisibilityChanged()
   if self.isVisible then
@@ -85,19 +101,53 @@ function InputField:onVisibilityChanged()
   end
 end
 
--- centered on the cursor glyph itself so an empty field without placeholder text doesn't push the cursor down
+-- Returns how far right of the value's left the cursor's middle is: in the middle of the gap between the ink of the characters
+-- either side of it, as kerning places them, or just clear of the ink of the first or last character
+---@param font love.Font the font the value is written in
+---@param value string
+---@param offset integer the characters before the cursor
+---@return number
+local function measureCursorCenterX(font, value, offset)
+  local length = utf8.len(value)
+  if length == 0 then
+    return CURSOR_WIDTH / 2
+  end
+  local widthBefore = font:getWidth(value:sub(1, utf8.offset(value, offset + 1) - 1))
+  local before = offset > 0 and value:sub(utf8.offset(value, offset), utf8.offset(value, offset + 1) - 1)
+  local after = offset < length and value:sub(utf8.offset(value, offset + 1), utf8.offset(value, offset + 2) - 1)
+  local inkRightBefore, inkLeftAfter
+  if before then
+    local _, right = GraphicsUtil.getGlyphInk(font, before)
+    inkRightBefore = widthBefore - font:getWidth(before) + right
+  end
+  if after then
+    local left = GraphicsUtil.getGlyphInk(font, after)
+    inkLeftAfter = widthBefore + left
+    if before then
+      inkLeftAfter = inkLeftAfter + font:getKerning(before, after)
+    end
+  end
+  if not after then
+    return inkRightBefore + CURSOR_ROOM_OUTSIDE_TEXT + CURSOR_WIDTH / 2
+  elseif not before then
+    return inkLeftAfter - CURSOR_ROOM_OUTSIDE_TEXT - CURSOR_WIDTH / 2
+  end
+  return (inkRightBefore + inkLeftAfter) / 2
+end
+
+-- Returns where the cursor's top left is: centered between the characters either side of it in the font the value is written
+-- in, and centered in the field's height by the font's height rather than the value's, so an empty field doesn't move it
 ---@return number x from the field's left
 ---@return number y from the field's top
 function InputField:getCursorPos()
-  local y = (self.layoutRect.height - textCursor:getHeight()) / 2
-  if self.offset == 0 then
-    return textOffset, y
+  local label = self.valueLabel
+  local font = label.drawable:getFont()
+  if self.cursorValue ~= self.value or self.cursorOffset ~= self.offset or self.cursorFont ~= font then
+    self.cursorValue, self.cursorOffset, self.cursorFont = self.value, self.offset, font
+    self.cursorCenterX = measureCursorCenterX(font, self.value, self.offset)
   end
-
-  local byteoffset = utf8.offset(self.value, self.offset)
-  local text = string.sub(self.value, 1, byteoffset)
-  local font = love.graphics.getFont()
-  return textOffset + GraphicsUtil.newText(font, text):getWidth(), y
+  return label.layoutRect.x + label:getTextX() + self.cursorCenterX - CURSOR_WIDTH / 2,
+         (self.layoutRect.height - font:getHeight()) / 2
 end
 
 ---Stops typed text going into this field
@@ -145,7 +195,7 @@ function InputField:onBackspace()
   else
     self.value = string.sub(self.value, 1, byteoffset) .. string.sub(self.value, byteoffset2 + 1, strByteLength)
   end
-  self.text:set(self.value)
+  self.valueLabel:setText(self.value)
   self.offset = self.offset - 1
 end
 
@@ -168,35 +218,31 @@ function InputField:textInput(t)
     else
       self.value = string.sub(self.value, 1, byteoffset) .. t .. string.sub(self.value, byteoffset + 1, strByteLength)
     end
-    self.text:set(self.value)
+    self.valueLabel:setText(self.value)
     self.offset = self.offset + utf8.len(t)
   end
 end
 
-local valueColor = {1, 1, 1, 1}
-local placeholderColor = {.5, .5, .5, 1}
+---@return string[]
+function InputField:getAllDrawStates()
+  return DRAW_STATES
+end
+
+-- Returns the editing state while typed text goes into the field
+---@return string
+function InputField:getCurrentDrawState()
+  return self.isEditing and "editing" or "default"
+end
+
+-- Draws the field's UI style and, while it is edited, the cursor in the value's color on the blink phase it shows in
 function InputField:drawSelf()
-  GraphicsUtil.setColor(self.outlineColor)
-  GraphicsUtil.drawRectangle("line", 0, 0, self.layoutRect.width, self.layoutRect.height)
-  GraphicsUtil.setColor(self.backgroundColor)
-  GraphicsUtil.drawRectangle("fill", 0, 0, self.layoutRect.width, self.layoutRect.height)
-
-  local text = self.value ~= "" and self.text or self.placeholderText
-  local textColor = self.value ~= "" and valueColor or placeholderColor
-  local textHeight = text:getHeight()
-
-  GraphicsUtil.setColor(textColor)
-  GraphicsUtil.draw(text, textOffset, (self.layoutRect.height - textHeight) / 2, 0, 1, 1)
-
-  if self.isEditing then
-    local cursorFlashPeriod = .5
-    if (math.floor(love.timer.getTime() / cursorFlashPeriod)) % 2 == 0 then
-      GraphicsUtil.setColor(1, 1, 1, 1)
-      local cursorX, cursorY = self:getCursorPos()
-      GraphicsUtil.draw(textCursor, cursorX, cursorY, 0, 1, 1)
-    end
+  self:drawUIStyle()
+  if self.isEditing and math.floor(love.timer.getTime() / CURSOR_BLINK_SECONDS) % 2 == 0 then
+    local x, y = self:getCursorPos()
+    local color = self.valueLabel.textColor
+    GraphicsUtil.drawRectangle("fill", x, y, CURSOR_WIDTH, self.valueLabel.drawable:getFont():getHeight(), color[1], color[2],
+                               color[3], 1)
   end
-  GraphicsUtil.setColor(1, 1, 1, 1)
 end
 
 InputField.Filter = InputFieldFilter

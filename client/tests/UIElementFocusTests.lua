@@ -17,7 +17,6 @@ local BoolSelector = require("client.src.ui.BoolSelector")
 local MenuSwitch = require("client.src.ui.MenuSwitch")
 local Carousel = require("client.src.ui.Carousel")
 local ScrollText = require("client.src.ui.ScrollText")
-local Leaderboard = require("client.src.ui.Leaderboard")
 local CharacterSelectScene = require("client.src.scenes.CharacterSelectScene")
 local InputSource = require("client.src.input.InputSource")
 local inputManager = require("client.src.inputManager")
@@ -43,7 +42,7 @@ local function createRecordingElement(usesPresses)
 end
 
 local function testEditingAnInputFieldKeepsHasFocusAMethod()
-  local field = InputField({placeholder = "name"})
+  local field = InputField({})
 
   field:startEditing()
   assert(field.isEditing, "startEditing should mark the field as editing")
@@ -282,20 +281,6 @@ local function testAScrollTextKeepsItsDirectionsAndIgnoresASelect()
   assert(root.received[source] == nil, "a direction the text scrolled with should go no further")
   TestInput.dispatch(root, source, UIKeyPress.SELECT)
   assert(text:hasFocus(source), "a select should do nothing to the text")
-end
-
-local function testALeaderboardRunsItsBackOnASelect()
-  local source = TestInput.playerSource()
-  local root = UIElement({})
-  local leaderboard = Leaderboard({})
-  local backs = 0
-  leaderboard.back = function() backs = backs + 1 end
-  root:focusChild(leaderboard, source)
-
-  TestInput.dispatch(root, source, UIKeyPress.SELECT)
-  TestInput.dispatch(root, source, UIKeyPress.BACK)
-
-  assert(backs == 2, "a select and a back should both run the back action, ran " .. backs .. " times")
 end
 
 local function createMenu(itemCount)
@@ -626,7 +611,6 @@ local tests = {
   testTheRootCannotResignItsFocus = testTheRootCannotResignItsFocus,
   testFocusingAChildDropsWhatWasFocusedBelow = testFocusingAChildDropsWhatWasFocusedBelow,
   testAScrollTextKeepsItsDirectionsAndIgnoresASelect = testAScrollTextKeepsItsDirectionsAndIgnoresASelect,
-  testALeaderboardRunsItsBackOnASelect = testALeaderboardRunsItsBackOnASelect,
   testAMenuFocusesItsSelectedItem = testAMenuFocusesItsSelectedItem,
   testBackInAMenuGoesToItsLastItemAndThenActivatesIt = testBackInAMenuGoesToItsLastItemAndThenActivatesIt,
   testAControlInAMenuItemGetsItsItemsPresses = testAControlInAMenuItemGetsItsItemsPresses,

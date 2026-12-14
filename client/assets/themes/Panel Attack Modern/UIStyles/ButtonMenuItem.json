@@ -26,12 +26,12 @@
         {
           "filePath": "scenes/Gear0",
           "anchor": "center",
-          "size": {"width": 30, "height": 30},
+          "size": {"width": 18, "height": 18},
           "animationTracks": [
             {"repeat": "loop", "steps": [{"durationSeconds": 8, "easeType": "linear", "animateProperties": {"rotation": 6.28318}}]}
           ]
         },
-        {"filePath": "scenes/Disc", "anchor": "center", "size": {"width": 30, "height": 30}, "tint": [0.302, 0.2, 0.09]}
+        {"filePath": "scenes/Disc", "anchor": "center", "size": {"width": 18, "height": 18}, "tint": [0.302, 0.2, 0.09]}
       ]
     },
     {"id": "WarningFill", "templateOnly": true, "type": "Rectangle", "inset": 3, "cornerRadius": 11, "color": [0.918, 0.251, 0.275],
@@ -134,8 +134,8 @@
           {"id": "Sparkle10", "ref": "PlacedSparkle10"},
           {"id": "Sparkle11", "ref": "PlacedSparkle11"},
           {"id": "Sparkle12", "ref": "PlacedSparkle12"},
-          {"id": "LeftGear", "ref": "Gear", "overrides": {"parentAnchor": [0, 0.5]}},
-          {"id": "RightGear", "ref": "Gear", "overrides": {"parentAnchor": [1, 0.5]}}
+          {"id": "LeftGear", "ref": "Gear", "overrides": {"parentAnchor": [0, 0.5], "position": {"x": 10, "y": 0}}},
+          {"id": "RightGear", "ref": "Gear", "overrides": {"parentAnchor": [1, 0.5], "position": {"x": -10, "y": 0}}}
         ],
         "pressed": [
           {"id": "Frame", "type": "SlicedImage", "filePath": "menu/SelectionFrame", "slice": [38, 38, 38, 38], "inset": -18},
@@ -152,12 +152,15 @@
           {"id": "Sparkle10", "ref": "PlacedSparkle10"},
           {"id": "Sparkle11", "ref": "PlacedSparkle11"},
           {"id": "Sparkle12", "ref": "PlacedSparkle12"},
-          {"id": "LeftGear", "ref": "Gear", "overrides": {"parentAnchor": [0, 0.5]}},
-          {"id": "RightGear", "ref": "Gear", "overrides": {"parentAnchor": [1, 0.5]}}
+          {"id": "LeftGear", "ref": "Gear", "overrides": {"parentAnchor": [0, 0.5], "position": {"x": 10, "y": 0}}},
+          {"id": "RightGear", "ref": "Gear", "overrides": {"parentAnchor": [1, 0.5], "position": {"x": -10, "y": 0}}}
         ],
         "warning": [
           {"id": "Plate", "type": "SlicedImage", "filePath": "menu/Row", "slice": [16, 16, 16, 16]},
           {"id": "Warning", "ref": "WarningFill"}
+        ],
+        "setBack": [
+          {"ref": "Plate", "overrides": {"alpha": 0.4}}
         ],
         "warningSelected": [
           {"id": "Frame", "type": "SlicedImage", "filePath": "menu/SelectionFrame", "slice": [38, 38, 38, 38], "inset": -18},
@@ -174,8 +177,8 @@
           {"id": "Sparkle10", "ref": "PlacedSparkle10"},
           {"id": "Sparkle11", "ref": "PlacedSparkle11"},
           {"id": "Sparkle12", "ref": "PlacedSparkle12"},
-          {"id": "LeftGear", "ref": "Gear", "overrides": {"parentAnchor": [0, 0.5]}},
-          {"id": "RightGear", "ref": "Gear", "overrides": {"parentAnchor": [1, 0.5]}}
+          {"id": "LeftGear", "ref": "Gear", "overrides": {"parentAnchor": [0, 0.5], "position": {"x": 10, "y": 0}}},
+          {"id": "RightGear", "ref": "Gear", "overrides": {"parentAnchor": [1, 0.5], "position": {"x": -10, "y": 0}}}
         ],
         "warningPressed": [
           {"id": "Frame", "type": "SlicedImage", "filePath": "menu/SelectionFrame", "slice": [38, 38, 38, 38], "inset": -18},
@@ -193,8 +196,8 @@
           {"id": "Sparkle10", "ref": "PlacedSparkle10"},
           {"id": "Sparkle11", "ref": "PlacedSparkle11"},
           {"id": "Sparkle12", "ref": "PlacedSparkle12"},
-          {"id": "LeftGear", "ref": "Gear", "overrides": {"parentAnchor": [0, 0.5]}},
-          {"id": "RightGear", "ref": "Gear", "overrides": {"parentAnchor": [1, 0.5]}}
+          {"id": "LeftGear", "ref": "Gear", "overrides": {"parentAnchor": [0, 0.5], "position": {"x": 10, "y": 0}}},
+          {"id": "RightGear", "ref": "Gear", "overrides": {"parentAnchor": [1, 0.5], "position": {"x": -10, "y": 0}}}
         ]
       }
     }

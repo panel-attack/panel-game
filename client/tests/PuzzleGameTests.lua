@@ -9,6 +9,9 @@ local GameModes = require("common.data.GameModes")
 local LevelPresets = require("common.data.LevelPresets")
 local NavigationStack = require("client.src.NavigationStack")
 local input = require("client.src.inputManager")
+local SoundController = require("client.src.music.SoundController")
+local TrackRecorder = require("client.tests.TrackRecorder")
+local TestUtils = require("common.tests.TestUtils")
 local logger = require("common.lib.logger")
 local TestScreen = require("client.tests.TestScreen")
 
@@ -210,7 +213,6 @@ local function testRetryingLeavesOneGameAboveThePuzzleMenu()
   logger.trace("passed test testRetryingLeavesOneGameAboveThePuzzleMenu")
 end
 
-logger.info("running PuzzleGameTests")
 -- The first game fades in through black, as a match started from a menu always has, and a retry takes its place at once
 local function testTheFirstGameFadesInAndARetryReplacesItAtOnce()
   withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom, firstTransition)
@@ -225,6 +227,25 @@ local function testTheFirstGameFadesInAndARetryReplacesItAtOnce()
   logger.trace("passed test testTheFirstGameFadesInAndARetryReplacesItAtOnce")
 end
 
+-- A retry plays on in the stage track the retried game was playing, rather than going back to the menu's track and starting
+-- the stage track over
+local function testRetryingPlaysOnInTheStageTrack()
+  TrackRecorder.run({"main", "select_screen"}, function(tracks)
+    withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom)
+      local stageTrack = TrackRecorder.createTrack(tracks, "stage")
+      game.stageTrack = stageTrack --[[@as StageTrack]]
+      SoundController:playMusic(stageTrack)
+      game:resetPuzzle()
+      game = runUntilMatchStarts(battleRoom)
+      assert(game.stageTrack == stageTrack, "the retry plays the stage track the retried game played")
+      TestUtils.assertEqual(table.concat(tracks.events, ", "), "start select_screen, stop select_screen, start stage",
+                            "What the tracks did")
+    end)
+  end)
+  logger.trace("passed test testRetryingPlaysOnInTheStageTrack")
+end
+
+logger.info("running PuzzleGameTests")
 testRestartingKeepsTheInputConfigurationThePlayerHolds()
 testPlayingTheSolutionLeavesThePlayersSettingsAlone()
 testResettingAfterThePlaybackPlaysThePuzzleAtThePlayersLevel()
@@ -233,3 +254,4 @@ testPausingHidesTheGoalAndHelpBoxes()
 testAPuzzleWithoutHelpHidesItsHelpBox()
 testRetryingLeavesOneGameAboveThePuzzleMenu()
 testTheFirstGameFadesInAndARetryReplacesItAtOnce()
+testRetryingPlaysOnInTheStageTrack()

@@ -1,21 +1,30 @@
 local PATH = (...):gsub('%.[^%.]+$', '')
 local MenuItem = require(PATH .. ".MenuItem")
+local ButtonMenuItem = require(PATH .. ".ButtonMenuItem")
 local Layout = require(PATH .. ".Layout")
 local class = require("common.lib.class")
 local tableUtils = require("common.lib.tableUtils")
+local util = require("common.lib.util")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 
 -- the room between two buttons side by side
 local BUTTON_GAP = 8
+local ANSWER_GAP = 24
+local ANSWER_LEAST_HEIGHT = 60
+local ANSWER_PADDING = {left = 20, right = 20, top = 8, bottom = 8}
+---@type MenuItemTextSizes
+local ANSWER_TEXT_SIZES = {title = 22, subtitle = 16, icon = 28}
 
 ---@class ButtonRowMenuItemOptions : UiElementOptions
 ---@field buttons ButtonMenuItem[] the buttons, side by side in their order, best made with ButtonMenuItem.createForButtonRow
 
 -- Lays out a row of a menu as a few buttons side by side, as wide as each other, with a selection of its own among them that
 -- left and right move. The selected button is drawn selected while the menu's selection is on the row, and takes its presses.
+-- A title too long for its button is written smaller.
 ---@class ButtonRowMenuItem : MenuItem
 ---@field buttons ButtonMenuItem[] the buttons, side by side in their order
 ---@field selectedButtonIndex integer the index of the button the row's selection is on
+---@field cancel fun()? what a back on a question's cancel answer does, see createForQuestion
 ---@overload fun(options: ButtonRowMenuItemOptions): ButtonRowMenuItem
 local ButtonRowMenuItem = class(
 ---@param self ButtonRowMenuItem
@@ -26,13 +35,65 @@ function(self, options)
   self.selectedButtonIndex = 1
   self:setLayoutRule("childGap", BUTTON_GAP)
   for _, button in ipairs(self.buttons) do
-    -- every button starts from no width, so the room the row has is shared out evenly among them
-    button:setLayoutRule("sizing", {horizontal = Layout.grow(0), vertical = button.layoutRules.sizing.vertical})
+    button:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = button.layoutRules.sizing.vertical})
+    -- every button measures as the widest title, so the layout starts them alike and grows or shrinks them alike
+    button.measureContentWidth = function()
+      return self:measureWidestTitle()
+    end
     self:addChild(button)
   end
 end, MenuItem)
 
 ButtonRowMenuItem.TYPE = "ButtonRowMenuItem"
+
+-- Returns the answers to a question under the card asking it: buttons 24 apart and at least 60 high with their titles at 22,
+-- the cancel answer first, on the left, and the default answer last, on the right, selected. Given what cancelling does, a
+-- back moves to the cancel answer and a back there cancels, each with the cancel sound.
+---@param answers ButtonMenuItemOptions[] the options of each answer's button, in order
+---@param cancel fun()? what a back on the cancel answer does, which is what that answer does but for its sound; nil leaves backs
+--- to the elements the row is in
+---@return ButtonRowMenuItem
+function ButtonRowMenuItem.createForQuestion(answers, cancel)
+  local buttons = {}
+  for i, options in ipairs(answers) do
+    options.textSizes = ANSWER_TEXT_SIZES
+    local button = ButtonMenuItem.createForButtonRow(options)
+    button:setLayoutRule("sizing", {horizontal = button.layoutRules.sizing.horizontal, vertical = Layout.fit(ANSWER_LEAST_HEIGHT)})
+    button:setLayoutRule("padding", ANSWER_PADDING)
+    buttons[i] = button
+  end
+  local row = ButtonRowMenuItem({buttons = buttons})
+  row:setLayoutRule("childGap", ANSWER_GAP)
+  row:selectButton(#buttons)
+  if cancel then
+    row.cancel = cancel
+    row.back = ButtonRowMenuItem.goBackToCancelAnswer
+  end
+  return row
+end
+
+-- Moves a question's answers to the cancel answer, the first, and cancels when the selection is already there
+function ButtonRowMenuItem:goBackToCancelAnswer()
+  self:playCancelSfx()
+  if self.selectedButtonIndex ~= 1 then
+    self:selectButton(1)
+  else
+    self.cancel()
+  end
+end
+
+-- Returns the natural and smallest widths of the widest title among the row's buttons, the narrowest it shrinks to
+---@return number natural
+---@return number smallest
+function ButtonRowMenuItem:measureWidestTitle()
+  local natural, smallest = 0, 0
+  for _, button in ipairs(self.buttons) do
+    local titleNatural, titleSmallest = button.title:measureContentWidth()
+    natural = math.max(natural, titleNatural)
+    smallest = math.max(smallest, titleSmallest)
+  end
+  return natural, smallest
+end
 
 ---@return ButtonMenuItem # the button the row's selection is on, which takes the row's presses
 function ButtonRowMenuItem:getControl()
@@ -81,7 +142,7 @@ function ButtonRowMenuItem:handlePress(inputSource, dt)
   else
     return false
   end
-  local index = math.max(1, math.min(#self.buttons, self.selectedButtonIndex + step))
+  local index = util.bound(1, self.selectedButtonIndex + step, #self.buttons)
   if index ~= self.selectedButtonIndex then
     self:selectButton(index)
     self:playMoveSfx()

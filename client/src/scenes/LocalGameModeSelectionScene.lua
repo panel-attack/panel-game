@@ -10,7 +10,7 @@ local InputSource = require("client.src.input.InputSource")
 local LocalGameModeSelectionScene = class(
   function (self, sceneParams)
     self.backgroundImg = themes[config.theme].images.bg_main
-    self.keepMusic = true
+    self.music = "inherit"
     self:load(sceneParams)
   end,
   Scene

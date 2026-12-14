@@ -2,6 +2,8 @@ local PATH = (...):gsub('%.[^%.]+$', '')
 local UiElement = require(PATH .. ".UIElement")
 local Label = require(PATH .. ".Label")
 local ImageContainer = require(PATH .. ".ImageContainer")
+local MenuItemBadge = require(PATH .. ".MenuItemBadge")
+local MenuItemCheck = require(PATH .. ".MenuItemCheck")
 local Layout = require(PATH .. ".Layout")
 local class = require("common.lib.class")
 local Theme = require("client.src.mods.Theme")
@@ -18,11 +20,17 @@ local Theme = require("client.src.mods.Theme")
 ---@field translate boolean? whether the title and subtitle are localization keys, true when nil
 ---@field subtitle string? localization key of the line under the title
 ---@field icon string? name of the picture in the theme's menu/icons folder drawn left of the title
+---@field iconImage love.Texture? a picture drawn left of the title in its own colors, in place of an icon tinted with the title,
+--- such as Challenge's mark of a beaten difficulty
+---@field keepsIconRoom boolean? whether a row without an icon leaves the icon's room empty, lining its title up with rows that
+--- have one, such as a Challenge difficulty not started among marked ones
 ---@field textSizes MenuItemTextSizes? how big the title, subtitle and icon are, MenuItem.TEXT_SIZES when nil
 ---@field centersTexts boolean? whether the texts are centered in the row with little room at its sides, as for one of a few
 --- buttons side by side, rather than at its left; such a row is as wide as its texts unless widened
 ---@field translateSubtitle boolean? whether the subtitle is a localization key, as translate says when nil
 ---@field leastWidth number? how wide the row is at least: MenuItem.WIDTH when nil, or none for a row that centers its texts
+---@field isSetBack boolean? whether the row is faded because it can't take part in what is happening, such as a mod folder
+--- outside the one a mod is being moved within
 
 -- Lays out a row of a menu and tracks whether the menu's selection is on it, with a subclass and UI style file for each kind of row.
 ---@class MenuItem : UiElement
@@ -31,19 +39,28 @@ local Theme = require("client.src.mods.Theme")
 ---@field onSelectedFunction function? callback function to execute when the item is selected
 ---@field isSelected boolean whether the menu's selection is on this item
 ---@field icon ImageContainer? the picture left of the title, nil for a row without one
+---@field isIconTinted boolean whether the icon is tinted with the title's color, false for one drawn in its own colors
 ---@field title Label? the row's title, nil for a row not made with addIconAndTexts
 ---@field subtitle Label? the line under the title, nil for a row without one
+---@field badges MenuItemBadge[] the boxes at the row's right each showing a value, left to right, none for a row without one
+---@field check MenuItemCheck? the check at the row's right, nil for a row that isn't checked
+---@field marks ImageContainer[] the small pictures at the row's right in their own colors, such as a puzzle's solved mark, left to
+--- right, none for a row without one
 ---@field isWarning boolean whether the row warns that running it can't do what it does yet, which its warning draw states show
+---@field isSetBack boolean whether the row is faded because it can't take part in what is happening, see setSetBack
 ---@overload fun(options: MenuItemOptions): MenuItem
 local MenuItem = class(
   function(self, options)
   self.isSelected = false
   self.isWarning = false
+  self.badges = {}
+  self.marks = {}
+  self.isSetBack = options.isSetBack or false
 end,
 UiElement)
 
 MenuItem.TYPE = "MenuItem"
-local DRAW_STATES = {"default", "selected", "pressed", "warning", "warningSelected", "warningPressed"}
+local DRAW_STATES = {"default", "selected", "pressed", "warning", "warningSelected", "warningPressed", "setBack"}
 
 -- how wide a row made with addIconAndTexts is at least, the width of the new menu's list
 MenuItem.WIDTH = 470
@@ -54,20 +71,15 @@ MenuItem.TEXT_SIZES = {title = 20, subtitle = 14, icon = 26}
 ---@type MenuItemTextSizes
 MenuItem.MAIN_MENU_TEXT_SIZES = {title = 24, subtitle = 16, icon = 32}
 
--- the room left of the icon and right of the row's last part
-local ICON_AND_TEXTS_PADDING_LEFT = 22
-local ICON_AND_TEXTS_PADDING_RIGHT = 18
+local ICON_AND_TEXTS_PADDING = 20
 -- the room left and right of the texts of a row that centers them
 local CENTERED_TEXTS_PADDING = 8
--- the room above and below a row's texts
-local TEXTS_PADDING_VERTICAL = 8
--- the room a switch or a group of choices leaves right of itself on top of the row's right padding, which puts its right edge
--- as far in from the row's right as the icon's left edge is from the row's left
-MenuItem.CONTROL_INSET_RIGHT = ICON_AND_TEXTS_PADDING_LEFT - ICON_AND_TEXTS_PADDING_RIGHT
+local PADDING_VERTICAL = 8
 -- the room between the icon, the texts and the parts after them
-local ICON_AND_TEXTS_GAP = 20
+local ICON_AND_TEXTS_GAP = 18
 -- the room between the title and the subtitle
 local TITLE_GAP = 2
+local MARK_SIZE = 16
 
 -- Lays the row out as an optional icon, the title and an optional subtitle under it, as high as they are and their padding but
 -- never lower than a touch target, and at least as wide as its least width
@@ -80,82 +92,128 @@ function MenuItem:addIconAndTexts(options)
   if options.translateSubtitle ~= nil then
     translateSubtitle = options.translateSubtitle
   end
-  local paddingLeft = options.centersTexts and CENTERED_TEXTS_PADDING or ICON_AND_TEXTS_PADDING_LEFT
-  local paddingRight = options.centersTexts and CENTERED_TEXTS_PADDING or ICON_AND_TEXTS_PADDING_RIGHT
-  self:setLayoutRule("padding", {left = paddingLeft, right = paddingRight, top = 0, bottom = 0})
+  local paddingSide = ICON_AND_TEXTS_PADDING
+  if options.centersTexts then
+    paddingSide = CENTERED_TEXTS_PADDING
+  end
+  self:setLayoutRule("padding", {left = paddingSide, right = paddingSide, top = PADDING_VERTICAL, bottom = PADDING_VERTICAL})
   self:setLayoutRule("childGap", ICON_AND_TEXTS_GAP)
   self:setLayoutRule("childAlignment", Layout.CENTER_VERTICALLY)
   local leastWidth = options.leastWidth or (options.centersTexts and 0 or MenuItem.WIDTH)
-  self:setLayoutRule("sizing", {horizontal = Layout.fit(leastWidth), vertical = Layout.fit(Layout.TOUCH_TARGET_SIZE)})
+  self:setLayoutRule("sizing", {horizontal = Layout.grow(leastWidth), vertical = Layout.fit(Layout.TOUCH_TARGET_SIZE)})
 
-  if options.icon then
+  self.isIconTinted = options.iconImage == nil
+  if options.icon or options.iconImage then
+    local iconColor = nil
+    if self.isIconTinted then
+      iconColor = Theme.getTextColor(Theme.TEXT_COLOR_NAMES.NORMAL)
+    end
     self.icon = ImageContainer({
-      image = GAME.theme:loadMenuImage("icons/" .. options.icon),
-      color = Theme.getTextColor(Theme.TEXT_COLOR_NAMES.NORMAL),
+      image = options.iconImage or GAME.theme:loadMenuImage("icons/" .. options.icon),
+      color = iconColor,
       layoutRules = {sizing = Layout.fixedSize(textSizes.icon, textSizes.icon)}
     })
     self:addChild(self.icon)
+  elseif options.keepsIconRoom then
+    self:addChild(UiElement({layoutRules = {sizing = Layout.fixedSize(textSizes.icon, textSizes.icon)}}))
   end
   local texts = UiElement({layoutRules = {
     sizing = {horizontal = Layout.GROW},
-    padding = {left = 0, right = 0, top = TEXTS_PADDING_VERTICAL, bottom = TEXTS_PADDING_VERTICAL},
     layoutDirection = "topToBottom",
     childGap = TITLE_GAP,
     childAlignment = {x = options.centersTexts and "center" or "left"}
   }})
   self.title = Label({text = options.title, replacements = options.replacements, translate = translate, fontName = Theme.FONT_NAMES.STRONG,
-                      fontSize = textSizes.title, shrinksToFit = true, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
+                      fontSize = textSizes.title, shrinksToFit = true,
+                      textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
   texts:addChild(self.title)
   if options.subtitle then
     self.subtitle = Label({text = options.subtitle, translate = translateSubtitle, fontName = Theme.FONT_NAMES.STRONG,
-                           fontSize = textSizes.subtitle, shrinksToFit = true, textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE})
+                           fontSize = textSizes.subtitle, shrinksToFit = true,
+                           textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE})
     texts:addChild(self.subtitle)
   end
   self:addChild(texts)
+  self:applySelectionColors()
 end
 
--- Adds the control that sets what the row is for after the row's texts, at its right, and gives it the row's presses and the
--- touches across the row's whole height
+-- Adds a badge showing a value at the row's right, after its texts and the badges added before it, inside the row's padding clear
+-- of the gears a selected row draws. A box is as high as the row less its padding; a pill is centered on the row's height like
+-- its other parts.
+---@param options MenuItemBadgeOptions
+function MenuItem:addBadge(options)
+  local badge = MenuItemBadge(options)
+  self.badges[#self.badges + 1] = badge
+  self:addChild(badge)
+  self:applySelectionColors()
+end
+
+-- Adds a small picture at the row's right, after its texts, badges and the marks added before it, drawn in its own colors, such
+-- as a puzzle's solved mark
+---@param image love.Texture
+function MenuItem:addMark(image)
+  local mark = ImageContainer({image = image, layoutRules = {sizing = Layout.fixedSize(MARK_SIZE, MARK_SIZE)}})
+  self.marks[#self.marks + 1] = mark
+  self:addChild(mark)
+end
+
+-- Adds a check at the row's right, after its texts, marking it the picked one of the rows beside it
+function MenuItem:addCheck()
+  self.check = MenuItemCheck({})
+  self:addChild(self.check)
+end
+
+-- Adds the control that sets what the row is for after the row's texts, at its right, and gives it the row's presses
 ---@param control UiElement
----@param insetRight number? room the control leaves right of itself on top of the row's right padding, none when nil
-function MenuItem:addControl(control, insetRight)
+function MenuItem:addControl(control)
   self.control = control
-  control.spansParentHeightForTouch = true
-  if insetRight then
-    local padding = self.layoutRules.padding
-    self:setLayoutRule("padding", {left = padding.left, right = padding.right + insetRight, top = padding.top, bottom = padding.bottom})
-  end
   self:addChild(control)
 end
 
--- Writes the title, and tints the icon, in the theme's selected color while the selection is on the row and in its normal text
--- color otherwise, and has a control that colors itself for the row's selection do so
-function MenuItem:colorForSelection()
-  if not self.title then
-    return
-  end
-  local colorName = self.isSelected and Theme.TEXT_COLOR_NAMES.SELECTED or Theme.TEXT_COLOR_NAMES.NORMAL
-  self.title:setTextColorName(colorName)
-  if self.icon then
-    self.icon.color = Theme.getTextColor(colorName)
-  end
-  if self.control and self.control.colorForRowSelection then
-    self.control:colorForRowSelection(self.isSelected)
+-- Runs the activate of the control the row's presses go to, which is what a select on the row does; a row whose tap on it
+-- outside its control does the same makes this its activate
+---@param inputSource InputSource
+---@param secondsHeld number?
+function MenuItem:activateControl(inputSource, secondsHeld)
+  local control = self:getControl()
+  if control and control.activate then
+    control:activate(inputSource, secondsHeld)
   end
 end
 
----Widens the menu item to the menu's width, at least as wide as it was
-function MenuItem:fillMenuWidth()
-  local sizing = self.layoutRules.sizing or {}
-  local width = sizing.horizontal
-  self:setLayoutRule("sizing", {horizontal = Layout.grow(width and width.min), vertical = sizing.vertical})
+---@return ThemeTextColorName # the color of the title and icon: the dimmed color while the row is set back, else the selected
+--- color while the selection is on it, else the normal color
+function MenuItem:getTextColorName()
+  if self.isSetBack then
+    return Theme.TEXT_COLOR_NAMES.DIMMED
+  end
+  return self.isSelected and Theme.TEXT_COLOR_NAMES.SELECTED or Theme.TEXT_COLOR_NAMES.NORMAL
+end
+
+-- Writes the title, and tints an icon that isn't drawn in its own colors, in the row's text color (see getTextColorName), dims
+-- the badges' texts with them, and has a control that colors itself for the row's selection do so
+function MenuItem:applySelectionColors()
+  if not self.title then
+    return
+  end
+  local colorName = self:getTextColorName()
+  self.title:setTextColorName(colorName)
+  if self.icon and self.isIconTinted then
+    self.icon.color = Theme.getTextColor(colorName)
+  end
+  for _, badge in ipairs(self.badges) do
+    badge:setDimmed(colorName == Theme.TEXT_COLOR_NAMES.DIMMED)
+  end
+  if self.control and self.control.applyRowSelectionColors then
+    self.control:applyRowSelectionColors(self.isSelected)
+  end
 end
 
 ---Sets whether the menu's selection is on this item, which its selected draw state and the color of its title and icon show
 ---@param selected boolean whether the item should be selected
 function MenuItem:setSelected(selected)
   self.isSelected = selected
-  self:colorForSelection()
+  self:applySelectionColors()
   if selected and self.onSelectedFunction then
     self.onSelectedFunction()
   end
@@ -167,17 +225,28 @@ function MenuItem:setWarning(isWarning)
   self.isWarning = isWarning
 end
 
--- Returns the default, selected and pressed states, and the warning state of each
+-- Sets whether the row is faded because it can't take part in what is happening, which its set back draw state and its title
+-- and icon in the dimmed text color show
+---@param isSetBack boolean
+function MenuItem:setSetBack(isSetBack)
+  self.isSetBack = isSetBack
+  self:applySelectionColors()
+end
+
+-- Returns the default, selected and pressed states, the warning state of each, and the set back state
 ---@return string[]
 function MenuItem:getAllDrawStates()
   return DRAW_STATES
 end
 
--- Returns the pressed state while a touch holds the row down, else the selected state while the menu's selection is on it, else
--- the default state, each the warning one while the row warns. Only a row that takes touches itself, rather than giving them to a
--- control, is ever pressed.
+-- Returns the set back state while the row is faded, else the pressed state while a touch holds the row down, else the selected
+-- state while the menu's selection is on it, else the default state, those three the warning ones while the row warns. Only a
+-- row with an activate of its own takes touches, so only such a row is ever pressed.
 ---@return string
 function MenuItem:getCurrentDrawState()
+  if self.isSetBack then
+    return "setBack"
+  end
   if self.isWarning then
     if self.isPressed then
       return "warningPressed"

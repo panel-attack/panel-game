@@ -6,7 +6,6 @@ local touchHandler = require("client.src.ui.touchHandler")
 local TestUtils = require("common.tests.TestUtils")
 
 local assertEqual = TestUtils.assertEqual
-local positionIn = TestUtils.positionIn
 
 -- Returns a laid out switch row titled Show FPS, off
 ---@return SwitchMenuItem
@@ -20,14 +19,14 @@ end
 local function aSwitchRowHasItsTitleLeftAndItsSwitchRight()
   local row = layOutShowFpsRow()
   local switch = row.switch
-  local switchX, switchY = positionIn(switch, row)
+  local switchX, switchY = switch:getPositionRelativeToElement(row)
 
   assertEqual(row.layoutRect.height, 44, "The row's height")
   assertEqual(row.title.fontName, "strong", "The title's font")
-  assertEqual(positionIn(row.title, row), 22, "The title's distance from the row's left")
+  assertEqual(row.title:getPositionRelativeToElement(row), 20, "The title's distance from the row's left")
   assertEqual(switch.layoutRect.width, 52, "The switch's width")
   assertEqual(switch.layoutRect.height, 28, "The switch's height")
-  assertEqual(switchX + 52, row.layoutRect.width - 22, "The switch's right edge in the row")
+  assertEqual(switchX + 52, row.layoutRect.width - 20, "The switch's right edge in the row")
   assertEqual(switchY, 8, "The switch's distance from the row's top")
 end
 
@@ -55,21 +54,14 @@ local function aSwitchIsPressedWhileATouchHoldsIt()
   assertEqual(switch:getCurrentDrawState(), "on", "The state of a switch that is on, let go")
 end
 
--- A tap above the switch but inside its row, where a finger lands on a row a touch target high, flips the switch
-local function aTapAboveTheSwitchInItsRowFlipsIt()
+-- Runs the test with a laid out switch row on top of everything, taking it away and letting go of the touch afterwards
+---@param test fun(row: SwitchMenuItem)
+local function withShowFpsRowPlaced(test)
   local row = layOutShowFpsRow()
   row:setLayoutRule("floating", Layout.floatAt("leftTop", 0, 0))
   GAME.uiRoot:addChild(row)
-  local ok, err = pcall(function()
-    GAME.uiRoot:layOut()
-    local switchX, switchY = row.switch:getScreenPos()
-    local _, rowY = row:getScreenPos()
-    local x, y = switchX + 4, rowY + 2
-    assert(y < switchY, "the tap should land above the switch's own rect")
-    touchHandler:touch(x, y)
-    touchHandler:release(x, y)
-    assert(row.switch.value, "the tap above the switch in its row should flip it on")
-  end)
+  GAME.uiRoot:layOut()
+  local ok, err = pcall(test, row)
   touchHandler:release(-1, -1)
   row:detach()
   if not ok then
@@ -77,7 +69,36 @@ local function aTapAboveTheSwitchInItsRowFlipsIt()
   end
 end
 
+-- Turns the row's switch off, taps the point and returns whether the switch is on
+---@param row SwitchMenuItem
+---@param x number
+---@param y number
+---@return boolean
+local function tapTurnsSwitchOn(row, x, y)
+  row.switch:setValue(false)
+  touchHandler:touch(x, y)
+  touchHandler:release(x, y)
+  return row.switch.value
+end
+
+-- A tap anywhere on a switch row flips its switch, as a select on the row does: on the switch, above or below it, where a finger
+-- lands on a row a touch target high, and on the title
+local function aTapAnywhereOnASwitchRowFlipsIt()
+  withShowFpsRowPlaced(function(row)
+    local switchX, switchY = row.switch:getScreenPos()
+    local _, rowY = row:getScreenPos()
+    local rowBottom = rowY + row.layoutRect.height
+    assert(rowY + 2 < switchY and rowBottom - 2 > switchY + row.switch.layoutRect.height, "the switch should be lower than its row")
+    local titleX, titleY = row.title:getScreenPos()
+
+    assert(tapTurnsSwitchOn(row, switchX + 4, switchY + 4), "the tap on the switch should flip it on")
+    assert(tapTurnsSwitchOn(row, switchX + 4, rowY + 2), "the tap above the switch in its row should flip it on")
+    assert(tapTurnsSwitchOn(row, switchX + 4, rowBottom - 2), "the tap below the switch in its row should flip it on")
+    assert(tapTurnsSwitchOn(row, titleX + 2, titleY + 2), "the tap on the row's title should flip it on")
+  end)
+end
+
 aSwitchRowHasItsTitleLeftAndItsSwitchRight()
-aTapAboveTheSwitchInItsRowFlipsIt()
+aTapAnywhereOnASwitchRowFlipsIt()
 aSwitchIsInItsOnStateWhileOn()
 aSwitchIsPressedWhileATouchHoldsIt()

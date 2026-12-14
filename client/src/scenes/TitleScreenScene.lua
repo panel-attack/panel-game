@@ -17,7 +17,7 @@ local TitleScreenScene = class(
     if theme:hasScene(Theme.TITLE_SCENE_FILE) then
       self.sceneAnimation = SceneAnimation(Theme.TITLE_SCENE_FILE, nil, self.animator)
     end
-    self.music = "title_screen"
+    self.music = {"title_screen"}
     self.opacity = START_OPACITY
     self.direction = 1
     self:startAnimation()

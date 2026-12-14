@@ -1,9 +1,7 @@
 local PATH = (...):gsub('%.[^%.]+$', '')
-local UIElement = require(PATH .. ".UIElement")
+local SliderControl = require(PATH .. ".SliderControl")
 local class = require("common.lib.class")
-local util = require("common.lib.util")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
-local UIKeyPress = require("client.src.input.UIKeyPress")
 
 local handleRadius = 7.5
 local xPadding = 8
@@ -12,26 +10,14 @@ local valueBackgroundPaddingX = 2
 local valueBackgroundPaddingY = -1 -- textHeight isn't a tight bounds
 local sliderBarThickness = 6
 
----@class SliderOptions : UiElementOptions
----@field min number? minimum value
----@field max number? maximum value
+---@class SliderOptions : SliderControlOptions
 ---@field tickLength integer? how many pixels represent a value change of tickAmount
----@field tickAmount number? the minimum delta the value can change by
----@field value number? initial value
----@field onValueChange fun(slider:Slider)? callback for whenever the value is changed
----@field onlyChangeOnRelease boolean? flag to control when onValueChange is called; set it to true for sliders that have a callback that takes a long time
 ---@field width nil width is calculated internally based on min, max, tickLength and tickAmount
 ---@field height nil height is calculated internally based on min, max, tickLength and tickAmount
 
 -- A horizontal Slider element
----@class Slider: UiElement
----@field min number minimum value
----@field max number maximum value
+---@class Slider: SliderControl
 ---@field tickLength integer how many pixels represent a value change of tickAmount
----@field tickAmount number the minimum delta the value can change by
----@field value number current value
----@field onValueChange fun(slider:Slider) callback for whenever the value is changed
----@field onlyChangeOnRelease boolean flag to control when onValueChange is called; set it to true for sliders that have a callback that takes a long time
 ---@field minText love.TextBatch
 ---@field maxText love.TextBatch
 ---@field valueText love.TextBatch
@@ -40,15 +26,8 @@ local Slider = class(
 ---@param self Slider
 ---@param options SliderOptions
   function(self, options)
-    self.min = options.min or 1
-    self.max = options.max or 99
     -- pixels per value change
     self.tickLength = options.tickLength or 1
-    self.tickAmount = options.tickAmount or 1
-    self.onValueChange = options.onValueChange or function() end
-    local value = options.value or math.floor((self.max - self.min) / 2)
-    self.value = self:getBoundedValue(value) -- don't use set value as not everything is setup yet
-    self.onlyChangeOnRelease = options.onlyChangeOnRelease or false
 
     local currentFont = love.graphics.getFont()
     self.minText = GraphicsUtil.newText(currentFont, tostring(self.min))
@@ -60,44 +39,9 @@ local Slider = class(
     self:setFixedSize(self.tickLength * self:tickCount() + xPadding + math.max(xPadding, textWidth / 2),
                       yPadding * 2 + handleRadius * 2 + valueTextHeight + textHeight)
   end,
-  UIElement
+  SliderControl
 )
 Slider.TYPE = "Slider"
-
-function Slider:onTouch(x, y)
-  self:setValueFromPos(x, false)
-end
-
-function Slider:onDrag(x, y)
-  self:setValueFromPos(x, false)
-end
-
-function Slider:onRelease(x, y)
-  self:setValueFromPos(x, true)
-end
-
--- Left and right move the value by a tick
----@param inputSource InputSource
----@param dt number
----@return boolean
-function Slider:handlePress(inputSource, dt)
-  if inputSource:isPressedOrRepeating(UIKeyPress.LEFT) then
-    self:setValue(self.value - self.tickAmount, true)
-  elseif inputSource:isPressedOrRepeating(UIKeyPress.RIGHT) then
-    self:setValue(self.value + self.tickAmount, true)
-  else
-    return false
-  end
-  return true
-end
-
----@param value number
----@return number boundedValue
-function Slider:getBoundedValue(value)
-  local v = math.round((value - self.min) / self.tickAmount) * self.tickAmount + self.min
-  v = util.bound(self.min, v, self.max)
-  return v
-end
 
 ---@param x number
 ---@return number value
@@ -113,22 +57,9 @@ function Slider:getCurrentXForValue()
   return x
 end
 
----@param x number
----@param committed boolean? if the callback should get executed
-function Slider:setValueFromPos(x, committed)
-  self:setValue(self:getValueForPos(x), committed)
-end
-
----@param newValue number
----@param committed boolean? if the callback should get executed
-function Slider:setValue(newValue, committed)
-  if self.value ~= newValue then
-    self.value = util.bound(self.min, newValue, self.max)
-    self.valueText:set(tostring(self.value))
-    if committed or self.onlyChangeOnRelease == false then
-      self:onValueChange()
-    end
-  end
+-- Writes the value over the handle
+function Slider:showValue()
+  self.valueText:set(tostring(self.value))
 end
 
 -- Ticks are 0 indexed

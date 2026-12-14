@@ -445,3 +445,12 @@ menu_developer_sub,Options: under Debug,Debug tools,Outils de débogage,Ferramen
 menu_about_sub,Options: under About,Guides and system info,Guides et infos système,Guias e informações do sistema,ガイドとシステムじょうほう,Guías e información del sistema,Anleitungen und Systeminfos,Guide e info di sistema,คู่มือและข้อมูลระบบ
 menu_mods_sub,Options: under Mod Management,Characters and stages,Personnages et décors,Personagens e cenários,キャラクターとステージ,Personajes y escenarios,Figuren und Bühnen,Personaggi e scenari,ตัวละครและฉาก
 mod_manage_downloaded,Origin of a mod the player installed rather than one that comes with the game,Downloaded,Téléchargé,Baixado,ダウンロード済み,Descargado,Heruntergeladen,Scaricato,ดาวน์โหลดแล้ว
+menu_open,Hint bar: the button that opens the selected menu row,Open,Ouvrir,Abrir,ひらく,Abrir,Öffnen,Apri,เปิด
+menu_tab,Hint bar: the buttons that pick the tab before and after the shown one,Tab,Onglet,Aba,タブ,Pestaña,Tab,Scheda,แท็บ
+menu_challenge,Single Player: challenge mode,Challenge,Défi,Desafio,チャレンジ,Desafío,Herausforderung,Sfida,ท้าทาย
+menu_missions,Single Player: puzzles and other boards with a goal,Missions,Missions,Missões,ミッション,Misiones,Missionen,Missioni,ภารกิจ
+menu_endless,Single Player: endless mode,Endless,Infini,Infinito,エンドレス,Infinito,Endlos,Infinito,ไม่มีที่สิ้นสุด
+menu_time_attack,Two minute score mode,Time Attack,Contre la montre,Contra o tempo,スコアアタック,Contrarreloj,Time Attack,A tempo,จับเวลา
+menu_vs_yourself,Single Player: vs yourself mode,Vs Yourself,Contre soi-même,Contra você mesmo,じぶんとのたたかい,Contra ti mismo,Gegen dich selbst,Contro te stesso,สู้กับตัวเอง
+menu_training,Single Player: training against attack files,Training,Entraînement,Treinamento,トレーニング,Entrenamiento,Training,Allenamento,ฝึกซ้อม
+menu_versus,Multiplayer: versus,Versus,Versus,Versus,たいせん,Versus,Versus,Versus,ประลอง

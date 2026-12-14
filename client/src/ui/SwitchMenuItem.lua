@@ -15,10 +15,13 @@ local SwitchMenuItem = class(function(self, options)
   assert(options.switch ~= nil, "A switch row needs a switch")
   self.switch = options.switch
   self:addIconAndTexts(options)
-  self:addControl(options.switch, MenuItem.CONTROL_INSET_RIGHT)
+  self:addControl(options.switch)
 end, MenuItem)
 
 SwitchMenuItem.TYPE = "SwitchMenuItem"
 SwitchMenuItem.uiStyle = "SwitchMenuItem"
+
+-- A tap anywhere on the row flips its switch, as a select on the row does
+SwitchMenuItem.activate = MenuItem.activateControl
 
 return SwitchMenuItem

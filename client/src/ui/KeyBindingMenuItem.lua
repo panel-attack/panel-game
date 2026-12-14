@@ -17,11 +17,10 @@ local WAITING_TEXT = "__"
 
 -- Draws the pill a key binding row writes its bound key on, from its theme's UI style file.
 ---@class KeyBindingKey : UiElement
----@field isWaiting boolean whether the row waits for its key
+---@field parent KeyBindingMenuItem the row it is the pill of
 local KeyBindingKey = class(
 ---@param self KeyBindingKey
 function(self, options)
-  self.isWaiting = false
 end, UiElement)
 KeyBindingKey.TYPE = "KeyBindingKey"
 KeyBindingKey.uiStyle = "KeyBindingKey"
@@ -32,10 +31,10 @@ function KeyBindingKey:getAllDrawStates()
   return KEY_DRAW_STATES
 end
 
--- Returns the waiting state while the row waits for its key
+-- Returns the waiting state while its row waits for its key
 ---@return string
 function KeyBindingKey:getCurrentDrawState()
-  return self.isWaiting and "waiting" or "default"
+  return self.parent.isWaitingForKey and "waiting" or "default"
 end
 
 ---@class KeyBindingMenuItemOptions : MenuItemOptions
@@ -81,7 +80,6 @@ KeyBindingMenuItem.uiStyle = "KeyBindingMenuItem"
 -- Writes the binding on the pill, or __ while the row waits for its key
 function KeyBindingMenuItem:showBinding()
   self.bindingLabel:setText(self.isWaitingForKey and WAITING_TEXT or self.bindingText, nil, false)
-  self.pill.isWaiting = self.isWaitingForKey
 end
 
 --- Sets the name of the key it is bound to, shown once it no longer waits for its key

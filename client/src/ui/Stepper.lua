@@ -99,7 +99,7 @@ local Stepper = class(
     self:addChild(self.leftArrow)
     self:addChild(self.choice)
     self:addChild(self.rightArrow)
-    self:colorForRowSelection(false)
+    self:applyRowSelectionColors(false)
 
     self.color = {.5, .5, 1, .7}
     self.borderColor = {.7, .7, 1, .7}
@@ -132,7 +132,7 @@ end
 -- Writes the choice's name in the theme's selected color and tints the arrows with it while the selection is on the stepper's
 -- row, and otherwise writes the name in the normal text color and tints the arrows in the subtitle color
 ---@param isRowSelected boolean
-function Stepper:colorForRowSelection(isRowSelected)
+function Stepper:applyRowSelectionColors(isRowSelected)
   local choiceColorName = isRowSelected and Theme.TEXT_COLOR_NAMES.SELECTED or Theme.TEXT_COLOR_NAMES.NORMAL
   local arrowColorName = isRowSelected and Theme.TEXT_COLOR_NAMES.SELECTED or Theme.TEXT_COLOR_NAMES.SUBTITLE
   self.choice:setTextColorName(choiceColorName)

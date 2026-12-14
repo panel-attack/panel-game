@@ -31,6 +31,7 @@ require("client.src.globals")
 ---@field enableMenuMusic boolean
 ---@field debug DebugConfig?
 ---@field show_fps boolean
+---@field show_replay_results boolean whether the replay browser shows each replay's length and the players' wins going into it
 ---@field show_ingame_infos boolean
 ---@field danger_music_changeback_delay boolean
 ---@field enable_analytics boolean
@@ -97,6 +98,7 @@ config = {
 
     -- Show FPS in the top-left corner of the screen
     show_fps                      = false,
+    show_replay_results           = true,
     -- Show ingame infos while playing the game
     show_ingame_infos             = true,
     -- Change danger music back later flag
@@ -225,6 +227,9 @@ config = {
           end
           if type(read_data.show_fps) == "boolean" then
             configTable.show_fps = read_data.show_fps
+          end
+          if type(read_data.show_replay_results) == "boolean" then
+            configTable.show_replay_results = read_data.show_replay_results
           end
           if type(read_data.show_ingame_infos) == "boolean" then
             configTable.show_ingame_infos = read_data.show_ingame_infos

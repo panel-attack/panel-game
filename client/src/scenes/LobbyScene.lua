@@ -30,7 +30,7 @@ end
 ---@field playerSubMenuButton Button? the player's button the open challenge menu is beside
 local LobbyScene = class(
 function(self, sceneParams)
-  self.music = "main"
+  self.music = {"main"}
 
   self.leaderboard = ui.Leaderboard({isVisible = false, layoutRules = {floating = Layout.floatAt("centerCenter", 200)}})
   self.lobbyMessage = ui.Label.createBody({text = "lb_select_player"})

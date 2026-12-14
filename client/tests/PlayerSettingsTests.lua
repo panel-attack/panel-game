@@ -20,7 +20,7 @@ local function testDifficultyCarouselShouldNotMutatePlayerOnCreation()
   local originalGarbageHover = player.settings.levelData.frameConstants.GARBAGE_HOVER
   local originalColorCount = player.settings.levelData.colors
 
-  local _ = characterSelect:createDifficultyCarousel(player, 100)
+  local _ = characterSelect:createDifficultyCarousel(player)
 
   assert(player.settings.level == originalLevel, "createDifficultyCarousel should not change level, but changed from " .. originalLevel .. " to " .. player.settings.level)
   assert(player.settings.difficulty == originalDifficulty, "createDifficultyCarousel should not change difficulty, but changed from " .. tostring(originalDifficulty) .. " to " .. tostring(player.settings.difficulty))

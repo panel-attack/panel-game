@@ -3,7 +3,11 @@ local Layout = require("client.src.ui.Layout")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local inputFieldManager = require("client.src.ui.inputFieldManager")
 local input = require("client.src.inputManager")
+local Theme = require("client.src.mods.Theme")
+local TestUtils = require("common.tests.TestUtils")
 local logger = require("common.lib.logger")
+
+local assertEqual = TestUtils.assertEqual
 
 local function typeEach(field, characters)
   for _, character in ipairs(characters) do
@@ -33,48 +37,159 @@ local function testNoFilter()
   logger.trace("passed test testNoFilter")
 end
 
--- an empty field without a placeholder has zero text height, which used to push the cursor down
-local function testCursorHeightDoesNotDependOnText()
-  local field = InputField({charLimit = 20, layoutRules = {sizing = Layout.fixedSize(200, 26)}})
-  field:layOut()
+-- The value is a label in the theme's strong font, which shrinks rather than running past the field
+local function testTheValueIsWrittenInTheStrongFontAndShrinksToFit()
+  local field = InputField({value = "12"})
+  assertEqual(field.valueLabel.text, "12", "The value shown")
+  assertEqual(field.valueLabel.fontName, Theme.FONT_NAMES.STRONG, "The value's font")
+  assertEqual(field.valueLabel.fontSize, 18, "The value's size")
+  assert(field.valueLabel.shrinksToFit, "the value shrinks to fit the field")
   field:startEditing()
-  local _, emptyY = field:getCursorPos()
-  assert(type(emptyY) == "number", "Cursor position should include a y coordinate")
-  field:textInput("1")
-  local _, typedY = field:getCursorPos()
-  assert(emptyY == typedY, "Cursor should stay at the same height when typing but moved from " .. emptyY .. " to " .. typedY)
-  logger.trace("passed test testCursorHeightDoesNotDependOnText")
+  field:textInput("3")
+  assertEqual(field.valueLabel.text, "123", "The value shown after typing")
+  field:onBackspace()
+  assertEqual(field.valueLabel.text, "12", "The value shown after a backspace")
+  field:stopEditing()
+  logger.trace("passed test testTheValueIsWrittenInTheStrongFontAndShrinksToFit")
 end
 
--- the cursor is drawn where getCursorPos says, on the blink phase where it is visible, even in an empty field
-local function testCursorIsDrawnAtCursorPos()
-  local field = InputField({charLimit = 20, layoutRules = {sizing = Layout.fixedSize(200, 26)}})
+-- The cursor of an empty field stands at the value's left, and the cursor is centered in the field's height by the font's height
+local function testTheCursorOfAnEmptyFieldStandsAtTheValuesLeft()
+  local field = InputField({value = "", layoutRules = {sizing = Layout.fixedSize(200, 44)}})
   field:layOut()
   field:startEditing()
+  local font = field.valueLabel.drawable:getFont()
+  local x, y = field:getCursorPos()
+  assertEqual(x, 12, "The cursor's x in an empty field, after the field's padding")
+  assertEqual(y, (44 - font:getHeight()) / 2, "The cursor's y, the font's line centered in the field")
+  field:stopEditing()
+  logger.trace("passed test testTheCursorOfAnEmptyFieldStandsAtTheValuesLeft")
+end
+
+local INK_CANVAS_MARGIN = 10
+
+-- Returns the pixel columns that text's ink covers when drawn on a canvas INK_CANVAS_MARGIN in from its left, and where that
+-- ink starts and ends in the font's units right of where the text starts
+---@param font love.Font
+---@param text string
+---@return table<integer, true> columns
+---@return number? left where the ink starts, nil without ink
+---@return number? right where the ink ends
+local function measureDrawnInk(font, text)
+  local dpiScale = font:getDPIScale()
+  local canvas = love.graphics.newCanvas(math.ceil(font:getWidth(text)) + 2 * INK_CANVAS_MARGIN, math.ceil(font:getHeight()),
+                                         {dpiscale = dpiScale})
+  love.graphics.push("all")
+  love.graphics.setCanvas(canvas)
+  love.graphics.clear(0, 0, 0, 0)
+  love.graphics.setColor(1, 1, 1, 1)
+  love.graphics.setFont(font)
+  love.graphics.print(text, INK_CANVAS_MARGIN, 0)
+  love.graphics.pop()
+  local image = canvas:newImageData()
+  local columns = {}
+  local first, last
+  for column = 0, image:getWidth() - 1 do
+    for row = 0, image:getHeight() - 1 do
+      local _, _, _, alpha = image:getPixel(column, row)
+      if alpha > 0.2 then
+        columns[column] = true
+        first = first or column
+        last = column
+        break
+      end
+    end
+  end
+  canvas:release()
+  local function toUnits(column)
+    return column / dpiScale - INK_CANVAS_MARGIN
+  end
+  return columns, first and toUnits(first), last and toUnits(last + 1)
+end
+
+-- At every place in a value, in the fonts of the languages with fonts of their own other than Japanese, the cursor is
+-- centered in the gap between the ink of the characters either side of it as they are drawn, and clear of the ink before
+-- the first character and after the last
+local function testTheCursorIsCenteredBetweenTheCharactersAroundIt()
+  if not love.graphics.isActive() then
+    return
+  end
+  local language = Localization:get_language()
+  local dpiScale = GraphicsUtil.fontDpiScale
+  local ok, err = pcall(function()
+    for _, languageCode in ipairs({"EN", "TH"}) do
+      GAME:setLanguage(languageCode)
+      GraphicsUtil.fontDpiScale = 2
+      for _, value in ipairs({"Panel_Attack9", "AVAWAY_LTyf", "il1_jt0"}) do
+        local field = InputField({value = value, layoutRules = {sizing = Layout.fixedSize(400, 44)}})
+        field:layOut()
+        local font = field.valueLabel.drawable:getFont()
+        local textX = field.valueLabel.layoutRect.x + field.valueLabel:getTextX()
+        for offset = 0, #value do
+          field.offset = offset
+          local cursorLeft = field:getCursorPos() - textX
+          local cursorRight = cursorLeft + InputField.CURSOR_WIDTH
+          local place = languageCode .. " " .. value:sub(1, offset) .. "|" .. value:sub(offset + 1)
+          local columnsBefore, _, inkRightBefore = measureDrawnInk(font, value:sub(1, offset))
+          if offset < #value then
+            local columnsThrough = measureDrawnInk(font, value:sub(1, offset + 1))
+            local inkLeftAfter
+            for column = 0, math.huge do
+              if columnsThrough[column] and not columnsBefore[column] then
+                inkLeftAfter = column / font:getDPIScale() - INK_CANVAS_MARGIN
+                break
+              end
+            end
+            if inkRightBefore then
+              local offCenter = (cursorLeft + cursorRight) / 2 - (inkRightBefore + inkLeftAfter) / 2
+              assert(math.abs(offCenter) <= 1, place .. ": the cursor is " .. offCenter .. " off the gap's middle")
+            else
+              local room = inkLeftAfter - cursorRight
+              assert(room > 0 and room <= 2.5, place .. ": " .. room .. " between the cursor and the first character")
+            end
+          else
+            local room = cursorLeft - inkRightBefore
+            assert(room > 0 and room <= 2.5, place .. ": " .. room .. " between the last character and the cursor")
+          end
+        end
+      end
+    end
+  end)
+  GAME:setLanguage(language)
+  GraphicsUtil.fontDpiScale = dpiScale
+  assert(ok, err)
+  logger.trace("passed test testTheCursorIsCenteredBetweenTheCharactersAroundIt")
+end
+
+-- The field is drawn in its editing state while typed text goes into it, with the cursor where getCursorPos says on the blink
+-- phase it shows in
+local function testAnEditedFieldIsDrawnEditingWithItsCursor()
+  local field = InputField({value = "12", layoutRules = {sizing = Layout.fixedSize(200, 44)}})
+  field:layOut()
+  assertEqual(field:getCurrentDrawState(), "default", "The state of a field not typed into")
+  field:startEditing()
+  assertEqual(field:getCurrentDrawState(), "editing", "The state of a field typed into")
+  field:update(0)
   local expectedX, expectedY = field:getCursorPos()
 
-  local originalDraw = GraphicsUtil.draw
-  local originalGetTime = love.timer.getTime
-  local drawnAt = {}
-  -- same parameters as GraphicsUtil.draw so the language server does not infer a different signature for every caller
+  local drawRectangle, getTime = GraphicsUtil.drawRectangle, love.timer.getTime
+  local rectangles = {}
   ---@diagnostic disable-next-line: duplicate-set-field
-  GraphicsUtil.draw = function(_img, x, y, _rot, _xScale, _yScale, _offsetX, _offsetY)
-    drawnAt[#drawnAt + 1] = {x = x, y = y}
+  GraphicsUtil.drawRectangle = function(mode, x, y, width, height)
+    rectangles[#rectangles + 1] = {mode = mode, x = x, y = y}
   end
   ---@diagnostic disable-next-line: duplicate-set-field
-  love.timer.getTime = function() return 0 end
-  local success, err = pcall(field.drawSelf, field)
-  GraphicsUtil.draw = originalDraw
-  love.timer.getTime = originalGetTime
-  if not success then
-    error(err, 0)
+  love.timer.getTime = function()
+    return 0
   end
-
-  -- the value or placeholder text is drawn first, the cursor last
-  local cursor = drawnAt[#drawnAt]
-  assert(#drawnAt == 2, "Expected the placeholder and the cursor to be drawn but got " .. #drawnAt .. " draws")
-  assert(cursor.x == expectedX and cursor.y == expectedY, "Cursor should be drawn at " .. expectedX .. "," .. expectedY .. " but was drawn at " .. tostring(cursor.x) .. "," .. tostring(cursor.y))
-  logger.trace("passed test testCursorIsDrawnAtCursorPos")
+  local ok, err = pcall(field.drawSelf, field)
+  GraphicsUtil.drawRectangle, love.timer.getTime = drawRectangle, getTime
+  field:stopEditing()
+  assert(ok, err)
+  local cursor = rectangles[#rectangles]
+  assert(cursor and cursor.mode == "fill" and cursor.x == expectedX and cursor.y == expectedY,
+         "the cursor is drawn last at " .. expectedX .. ", " .. expectedY)
+  logger.trace("passed test testAnEditedFieldIsDrawnEditingWithItsCursor")
 end
 
 -- Edits a field whose confirm and cancel are counted, holds the key for one update of the fields and stops editing
@@ -116,7 +231,9 @@ end
 testDefaultFilterIsAlphanumeric()
 testNumericFilter()
 testNoFilter()
-testCursorHeightDoesNotDependOnText()
-testCursorIsDrawnAtCursorPos()
+testTheValueIsWrittenInTheStrongFontAndShrinksToFit()
+testTheCursorOfAnEmptyFieldStandsAtTheValuesLeft()
+testTheCursorIsCenteredBetweenTheCharactersAroundIt()
+testAnEditedFieldIsDrawnEditingWithItsCursor()
 testReturnConfirmsTheEditedField()
 testEscapeCancelsTheEditedField()

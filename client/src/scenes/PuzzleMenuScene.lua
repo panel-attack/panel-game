@@ -35,8 +35,7 @@ local SECOND_ICON_OFFSET = -34
 ---@field inputDeviceOverlay InputDeviceOverlay
 local PuzzleMenuScene = class(
   function (self, sceneParams)
-    self.music = "select_screen"
-    self.fallbackMusic = "main"
+    self.music = {"select_screen", "main"}
     self.puzzleLibrary = PuzzleLibrary(GAME.scores)
     self.puzzlePreviewStack = nil
     self.puzzleDescriptionLabel = nil

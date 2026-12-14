@@ -26,6 +26,8 @@ on the class itself as luaLS only then correctly infers the return from the cons
 local ui = {
   ---@source ArrowButton.lua
   ArrowButton = import("./ArrowButton"),
+  ---@source BackingPanel.lua
+  BackingPanel = import("./BackingPanel"),
   ---@source BoolSelector.lua
   BoolSelector = import("./BoolSelector"),
   ---@source Button.lua
@@ -44,10 +46,14 @@ local ui = {
   ChangeInputButton = import("./ChangeInputButton"),
   ---@source ConnectionWarning.lua
   ConnectionWarning = import("./ConnectionWarning"),
+  ---@source FieldMenuItem.lua
+  FieldMenuItem = import("./FieldMenuItem"),
   ---@source Grid.lua
   Grid = import("./Grid"),
   ---@source GridCursor.lua
   GridCursor = import("./GridCursor"),
+  ---@source HintBar.lua
+  HintBar = import("./HintBar"),
   ---@source IconTextButton.lua
   IconTextButton = import("./IconTextButton"),
   ---@source ImageButton.lua
@@ -76,6 +82,14 @@ local ui = {
   MenuButtonGroupDivider = import("./MenuButtonGroupDivider"),
   ---@source MenuItem.lua
   MenuItem = import("./MenuItem"),
+  ---@source MenuItemBadge.lua
+  MenuItemBadge = import("./MenuItemBadge"),
+  ---@source MenuItemCheck.lua
+  MenuItemCheck = import("./MenuItemCheck"),
+  ---@source MenuPage.lua
+  MenuPage = import("./MenuPage"),
+  ---@source MenuSectionHeading.lua
+  MenuSectionHeading = import("./MenuSectionHeading"),
   ---@source MenuSlider.lua
   MenuSlider = import("./MenuSlider"),
   ---@source MenuSwitch.lua
@@ -90,6 +104,12 @@ local ui = {
   PanelCarousel = import("./PanelCarousel"),
   ---@source PixelFontLabel.lua
   PixelFontLabel = import("./PixelFontLabel"),
+  ---@source PopupPicker.lua
+  PopupPicker = import("./PopupPicker"),
+  ---@source PopupPickerMenuItem.lua
+  PopupPickerMenuItem = import("./PopupPickerMenuItem"),
+  ---@source RoundIconButton.lua
+  RoundIconButton = import("./RoundIconButton"),
   ---@source ScreenBar.lua
   ScreenBar = import("./ScreenBar"),
   ---@source ScrollContainer.lua
@@ -98,6 +118,8 @@ local ui = {
   ScrollMenu = import("./ScrollMenu"),
   ---@source ScrollText.lua
   ScrollText = import("./ScrollText"),
+  ---@source SettingRows.lua
+  SettingRows = import("./SettingRows"),
   ---@source Slider.lua
   Slider = import("./Slider"),
   ---@source SliderMenuItem.lua
@@ -118,6 +140,8 @@ local ui = {
   TabsMenuItem = import("./TabsMenuItem"),
   ---@source TextButton.lua
   TextButton = import("./TextButton"),
+  ---@source TopBar.lua
+  TopBar = import("./TopBar"),
   ---@source UiElement.lua
   UiElement = import("./UIElement"),
   ---@source ValueLabel.lua

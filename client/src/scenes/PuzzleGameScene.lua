@@ -14,6 +14,7 @@ local MultibarElement = require("client.src.ui.MultibarElement")
 local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
 local UIKeyPress = require("client.src.input.UIKeyPress")
+local SoundController = require("client.src.music.SoundController")
 
 -- below the goal and help displays, which grow downwards from 358 and 490
 local HINT_BUTTON_Y = 640
@@ -44,7 +45,7 @@ local HINT_BUTTON_HEIGHT = 48
 ---@field playerStack PlayerStack? Player stack associated with the current puzzle run
 local PuzzleGameScene = class(
   function (self, sceneParams)
-    self.keepMusic = true
+    self.music = "inherit"
     self.fadeOutMusicOnGameOver = false
     self.saveReplay = false
     
@@ -77,6 +78,16 @@ local PuzzleGameScene = class(
 )
 
 PuzzleGameScene.name = "PuzzleGameScene"
+
+-- Returns the stage track the puzzle before it left playing, so a retry or the next puzzle plays on in it, or else the game's own
+---@return StageTrack? stageTrack
+function PuzzleGameScene:getStageTrack()
+  local activeTrack = SoundController.activeTrack
+  if activeTrack and activeTrack.changeMusic and activeTrack:isPlaying() then
+    return activeTrack --[[@as StageTrack]]
+  end
+  return GameBaseScene.getStageTrack(self)
+end
 
 function PuzzleGameScene:getCurrentPuzzle()
   assert(self.puzzleSetIterator)

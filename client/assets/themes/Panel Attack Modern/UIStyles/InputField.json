@@ -1,0 +1,20 @@
+{
+  "drawables": [
+    {"id": "Well", "templateOnly": true, "type": "Rectangle", "cornerRadius": 10, "color": [0.071, 0.055, 0.173], "alpha": 0.9},
+    {"id": "Rim", "templateOnly": true, "type": "Rectangle", "lineWidth": 1.5, "inset": 0.75, "cornerRadius": 9.25,
+     "color": [0.639, 0.694, 0.839]},
+    {
+      "id": "Root",
+      "states": {
+        "default": [
+          {"ref": "Well"},
+          {"ref": "Rim"}
+        ],
+        "editing": [
+          {"ref": "Well"},
+          {"ref": "Rim", "overrides": {"lineWidth": 2, "inset": 1, "cornerRadius": 9, "color": [0.9647, 0.7804, 0.3686]}}
+        ]
+      }
+    }
+  ]
+}

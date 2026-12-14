@@ -54,6 +54,11 @@ function system.supportsSaveDirectoryOpen()
   return system.supportsFileBrowserOpen()
 end
 
+-- Shows the save directory in the system's file browser, which only a system supportsSaveDirectoryOpen allows can do
+function system.openSaveDirectory()
+  love.system.openURL("file://" .. love.filesystem.getSaveDirectory())
+end
+
 ---@return string
 function system.getPathSeparator()
   return package.config:sub(1, 1)

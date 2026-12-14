@@ -46,8 +46,8 @@ local function aStepperRowHasItsTitleLeftAndItsStepperRight()
 
   assertEqual(row.layoutRect.height, 44, "The row's height")
   assertEqual(row.title.fontName, "strong", "The title's font")
-  assertEqual(positionIn(row.title, row), 22, "The title's distance from the row's left")
-  assertEqual(stepperX + row.stepper.layoutRect.width, row.layoutRect.width - 18, "The stepper's right edge in the row")
+  assertEqual(positionIn(row.title, row), 20, "The title's distance from the row's left")
+  assertEqual(stepperX + row.stepper.layoutRect.width, row.layoutRect.width - 20, "The stepper's right edge in the row")
 end
 
 -- The picked choice's name is written between the arrows, 4 from each, in the strong font at 20

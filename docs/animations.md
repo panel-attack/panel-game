@@ -63,6 +63,10 @@ The elements drawn from a UI style file, and the states each can be in:
 | `ModMenuItem.json` | A row of mod management, one folder or mod | `default`, `selected` (the selection is on the row, or the row is picked up to be moved), `pressed`, `setBack` (the row is outside the folder of the row being moved) |
 | `ModMenuItemGrip.json` | The grip at the left of a mod management row that the row is dragged by | `default`, `moving` (its row is picked up) |
 | `ModMenuItemChevron.json` | The arrow of a mod management folder row | `default` (the folder is closed), `expanded` (it is open) |
+| `MenuItemBadge.json` | The badge at a menu row's right with a short text in it: a box as high as the row for a value, such as a best score, or a pill as high as its text for a note | `default` (a box), `dashed` (a pill noting what the row is for, such as Developer's "Debug only" or a challenge sent), `highlighted` (a pill for something the player is asked to answer, such as a player who wants to play) |
+| `MenuItemCheck.json` | The check at a menu row's right marking it the picked one of the rows beside it, such as the language in use | none |
+| `TopBarPath.json` | The pill behind the names of the menus above the current one and its heading, at the top of a menu screen | none |
+| `BackingPanel.json` | The dark panel under text that sits on the menu background: System info's lines and the input configuration's section headings | none |
 | `TabsMenuItem.json` | A row of tabs, such as mod management's mod types; draws only the selection around them | `default`, `selected`, `pressed` |
 | `MenuButtonGroup.json` | The well a menu row's group of choices sits on | none |
 | `MenuButtonGroupChoice.json` | One choice of a menu row's group | `default`, `pressed`, `picked` (it is the group's chosen one), `pickedPressed`, as a button's |
@@ -71,6 +75,17 @@ The elements drawn from a UI style file, and the states each can be in:
 | `MenuSliderBar.json` | The track of a menu row's slider | none |
 | `MenuSliderFill.json` | The part of a menu slider's track filled up to its value, with the knob at its end | none |
 | `KeyBindingKey.json` | The pill of a key row that shows its key | `default`, `waiting` (the row waits for its new key) |
+| `FieldMenuItem.json` | A row of a menu holding a field the player types into, such as the online ID | as `ButtonMenuItem.json`'s |
+| `InputField.json` | The field of such a row, which the player types into | `default`, `editing` (the player is typing into it) |
+| `PopupPickerMenuItem.json` | A row of a menu that sets one of a list of values with a picker opening the list, such as the theme | as `ButtonMenuItem.json`'s |
+| `PopupPicker.json` | The closed picker of such a row, showing its value | `default`, `pressed` (a touch or click is holding it down), `open` (its list is open) |
+| `PopupPickerIndicator.json` | The mark on a closed picker that it opens a list | none |
+| `PopupPickerList.json` | The panel behind an open picker's list of choices | none |
+| `HintBar.json` | The bar along the screen's bottom, over every scene, naming the buttons that do what the scene shown offers | `default`, `hidden` (the player last used a device it names no buttons for, such as touch) |
+| `HintGlyph.json` | One key or controller button on the hint bar, its name on it | `keycap` (a key), `controllerButton` (a controller's button) |
+| `RoundIconButton.json` | A round button showing a menu icon, such as the top bar's back arrow for mouse and touch | as `Button.json`'s |
+| `ScreenBar.json` | A bar across the screen holding what stays put while a list scrolls behind it, such as the input configuration's buttons over its key rows | none |
+| `ScrollCue.json` | The cue drawn along a side of a list that has more past that side | `top`, `bottom`, `left`, `right` (the side more continues past) |
 | `ImageButton.json` | A button showing a picture, such as a configuration of the input configuration's group | as `Button.json`'s |
 | `Button.json` | A button | `default`, `pressed` (a touch or click is holding it down), `picked` (it is the chosen one of the buttons it is shown with, such as the On of an Off and On pair), `pickedPressed` (it is picked and a touch or click is holding it down) |
 

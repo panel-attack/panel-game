@@ -11,7 +11,7 @@ local save = require("client.src.save")
 ---@field serverIp string the server whose user id is set
 ---@field idInputField InputField
 local SetUserIdMenuScene = class(function(self, sceneParams)
-  self.keepMusic = true
+  self.music = "inherit"
   self:load(sceneParams)
 end, Scene)
 
@@ -23,7 +23,8 @@ function SetUserIdMenuScene:load(sceneParams)
   self.serverIp = sceneParams.serverIp
 
   self.idInputField = ui.InputField({
-    layoutRules = {sizing = Layout.fixedSize(200, 25), floating = Layout.floatAt("leftTop", menuX, menuY + 30)},
+    layoutRules = {sizing = {horizontal = Layout.fixed(200), vertical = Layout.fit(Layout.TOUCH_TARGET_SIZE)},
+                   floating = Layout.floatAt("leftTop", menuX, menuY + 30)},
     value = save.read_user_id_file(self.serverIp),
     filter = ui.InputField.Filter.NUMERIC,
     onConfirm = function() self:confirmId() end,

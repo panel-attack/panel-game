@@ -76,7 +76,7 @@ local TABS = {
 ---@field detailsName Label the selected row's name
 ---@field detailsOrigin Label whether the selected row came with the game or was downloaded
 local ModManagementScene = class(function(self, options)
-  self.keepMusic = true
+  self.music = "inherit"
   self.collapsedKeys = {}
   for _, tab in ipairs(TABS) do
     self.collapsedKeys[tab] = {}

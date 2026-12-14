@@ -7,7 +7,6 @@ local UIKeyPress = require("client.src.input.UIKeyPress")
 local inputManager = require("client.src.inputManager")
 local consts = require("common.engine.consts")
 
-local positionIn = TestUtils.positionIn
 local assertEqual = TestUtils.assertEqual
 
 -- Returns a button row of the list's width and one whose title widens it past that
@@ -35,8 +34,8 @@ local function aStretchedButtonRowKeepsItsTitleAtItsLeft()
   menu:layOut()
 
   local narrowItem = menu.menuItems[1]
-  local titleX = positionIn(narrowItem.title, narrowItem)
-  assert(titleX == 22, "the title is " .. titleX .. " from the row's left")
+  local titleX = narrowItem.title:getPositionRelativeToElement(narrowItem)
+  assert(titleX == 20, "the title is " .. titleX .. " from the row's left")
 end
 
 -- Returns whether the item is wholly inside the menu where the menu is scrolled to
@@ -297,45 +296,34 @@ local function aMenuGivenAGapSpacesItsItemsByIt()
   assert(second.y - (first.y + first.height) == 6, "the items are " .. second.y - (first.y + first.height) .. " apart")
 end
 
--- Returns a menu made to have the screen to itself, of the count of button rows, laid out on a screen of the canvas's size
----@param count integer
----@return Menu
-local function centeredMenuOnTheScreen(count)
+-- Returns the screen top of the first row and the screen bottom of the last of a menu of three rows as high as the canvas,
+-- with the vertical alignment given
+---@param alignment LayoutChildAlignment
+---@return number top
+---@return number bottom
+local function rowsOfAMenuAligned(alignment)
   local screen = ui.UiElement({layoutRules = {sizing = Layout.fixedSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)}})
   local items = {}
-  for i = 1, count do
+  for i = 1, 3 do
     items[i] = ui.ButtonMenuItem({title = "row " .. i, translate = false, onClick = function() end})
   end
-  local menu = ui.Menu.createCenteredMenu(items)
+  local menu = ui.Menu({menuItems = items, layoutRules = {sizing = {vertical = Layout.GROW}, childAlignment = alignment}})
   screen:addChild(menu)
   screen:layOut()
-  return menu
+  local _, top = menu.menuItems[1]:getScreenPos()
+  local _, lastY = menu.menuItems[3]:getScreenPos()
+  return top, lastY + menu.menuItems[3].layoutRect.height
 end
 
-local function aCenteredMenuOfMoreRowsThanFitScrollsFromTheScreensTopToItsBottom()
-  local menu = centeredMenuOnTheScreen(20)
-  local _, maxY = menu:getMaxScroll()
-  local _, offsetY = menu:getFlowOffset()
-
-  assertEqual(menu.layoutRect.y, 0, "The menu's top")
-  assertEqual(menu.layoutRect.height, consts.CANVAS_HEIGHT, "The menu's height")
-  assert(maxY > 0, "The menu should scroll its rows")
-  assertEqual(menu.menuItems[1].layoutRect.y + offsetY, 0, "The first row's top in the menu")
+local function aMenuPlacesItsRowsByItsVerticalAlignment()
+  local top = rowsOfAMenuAligned({y = "top"})
+  assertEqual(top, 0, "The first row's top in a menu aligned to its top")
+  local centeredTop, centeredBottom = rowsOfAMenuAligned(Layout.CENTER_VERTICALLY)
+  assert(math.abs(centeredTop - (consts.CANVAS_HEIGHT - centeredBottom)) <= 2,
+         "the rows of a menu aligned to its center are centered once, spanning " .. centeredTop .. " to " .. centeredBottom)
 end
 
-local function aCenteredMenuOfRowsThatFitCentersThemOnTheScreen()
-  local menu = centeredMenuOnTheScreen(3)
-  local _, offsetY = menu:getFlowOffset()
-  local top = menu.layoutRect.y + menu.menuItems[1].layoutRect.y + offsetY
-  local last = menu.menuItems[3].layoutRect
-  local bottom = menu.layoutRect.y + last.y + last.height + offsetY
-
-  assert(top > 0, "The rows should start below the screen's top")
-  assert(math.abs(top - (consts.CANVAS_HEIGHT - bottom)) <= 2, "The rows span " .. top .. " to " .. bottom)
-end
-
-aCenteredMenuOfMoreRowsThanFitScrollsFromTheScreensTopToItsBottom()
-aCenteredMenuOfRowsThatFitCentersThemOnTheScreen()
+aMenuPlacesItsRowsByItsVerticalAlignment()
 aMenuThatDoesNotWrapAroundPassesOnUpFromItsFirstItemAndDownFromItsLast()
 aMenuWrapsAroundFromItsFirstItemToItsLast()
 aTouchOnAnItemSelectsIt()

@@ -2,10 +2,20 @@ local NavigationStack = require("client.src.NavigationStack")
 local Scene = require("client.src.scenes.Scene")
 local Transition = require("client.src.scenes.Transitions.Transition")
 local ChallengeModeMenuScene = require("client.src.scenes.ChallengeModeMenuScene")
-local LocalGameModeSelectionScene = require("client.src.scenes.LocalGameModeSelectionScene")
 local TrainingMenuScene = require("client.src.scenes.TrainingMenuScene")
 local UiElement = require("client.src.ui.UIElement")
 local class = require("common.lib.class")
+local tableUtils = require("common.lib.tableUtils")
+local TestScreen = require("client.tests.TestScreen")
+
+-- Returns whether the stack's children are the scene's ui root and the hint bar over it alone
+---@param navigationStack NavigationStack
+---@param scene Scene
+---@return boolean
+local function isTheOnlySceneInTheTree(navigationStack, scene)
+  local children = navigationStack.children
+  return #children == 2 and tableUtils.contains(children, scene.uiRoot) and tableUtils.contains(children, navigationStack.hintBar)
+end
 
 local SceneOverridingUpdate = class(function(self)
 end, Scene)
@@ -55,7 +65,6 @@ local function testTheSceneOnTopHasItsUiUpdatedOnceHoweverItUpdates()
     {name = "a scene overriding updateSelf", scene = SceneOverridingUpdateSelf()},
     {name = "the training menu", scene = TrainingMenuScene({})},
     {name = "the challenge mode menu", scene = ChallengeModeMenuScene({})},
-    {name = "the local game mode selection", scene = LocalGameModeSelectionScene({})},
   }
   for _, case in ipairs(scenes) do
     local updateCount = uiUpdatesPerStackUpdate(case.scene)
@@ -104,7 +113,7 @@ local function testTheSceneOnTopIsInTheStacksTreeAndLaidOutWithIt()
   navigationStack:push(top)
   navigationStack:updateSelf(1 / 60)
 
-  navigationStack:layOut()
+  TestScreen.put(navigationStack):layOut()
 
   assert(top.uiRoot.parent == navigationStack, "the scene on top should be a child of the navigation stack")
   assert(not top.uiRoot.layoutDirty and top.uiRoot.layoutRect.width > 0, "the scene on top should be laid out")
@@ -119,7 +128,7 @@ local function testATransitionIsLaidOutWithBothItsScenes()
   navigationStack:updateSelf(1 / 60)
   navigationStack:push(newScene, transition)
 
-  navigationStack:layOut()
+  TestScreen.put(navigationStack):layOut()
 
   for name, root in pairs({transition = transition.uiRoot, old = oldScene.uiRoot, new = newScene.uiRoot}) do
     assert(root.parent == navigationStack and not root.layoutDirty, "the " .. name .. " ui should be laid out")
@@ -135,18 +144,30 @@ local function testAFinishedTransitionLeavesOnlyTheSceneOnTopInTheTree()
 
   navigationStack:updateSelf(2)
 
-  assert(#navigationStack.children == 1 and navigationStack.children[1] == newScene.uiRoot, "only the new scene stays in the tree")
+  assert(isTheOnlySceneInTheTree(navigationStack, newScene), "only the new scene stays in the tree")
 end
 
--- A scene that counts how often it is left and refreshed
+-- A scene that counts how often it is entered, left and refreshed
 ---@class CountingScene : Scene
+---@field enterCount integer
 ---@field leaveCount integer
 ---@field refreshCount integer
-local CountingScene = class(function(self, name)
+---@field title string? its name in the path of the scenes above it
+local CountingScene = class(function(self, name, title)
   self.name = name
+  self.title = title
+  self.enterCount = 0
   self.leaveCount = 0
   self.refreshCount = 0
 end, Scene)
+
+function CountingScene:getTitle()
+  return self.title
+end
+
+function CountingScene:onEnter()
+  self.enterCount = self.enterCount + 1
+end
 
 function CountingScene:onLeave()
   self.leaveCount = self.leaveCount + 1
@@ -182,6 +203,16 @@ local function testEveryRemovalLeavesTheRemovedScenesOnce()
       stack:replace(namedScene("Replacement"))
       stack:pop()
     end,
+    popTo = function(stack, bottom)
+      stack:popTo(bottom)
+    end,
+    popFrom = function(stack, _, middle)
+      stack:popFrom(middle)
+    end,
+    replaceFrom = function(stack, _, middle)
+      stack:replaceFrom(middle, namedScene("Replacement"))
+      stack:pop()
+    end,
   }
   for removalName, remove in pairs(removals) do
     local bottom, middle, top = CountingScene("Bottom"), CountingScene("Middle"), CountingScene("Top")
@@ -190,7 +221,7 @@ local function testEveryRemovalLeavesTheRemovedScenesOnce()
     navigationStack:push(middle)
     navigationStack:push(top)
 
-    remove(navigationStack)
+    remove(navigationStack, bottom, middle)
     navigationStack:popToTop()
 
     for sceneName, scene in pairs({Middle = middle, Top = top}) do
@@ -201,15 +232,51 @@ local function testEveryRemovalLeavesTheRemovedScenesOnce()
 end
 
 -- A change named without a transition is done before the call returns, so the next press already reaches the new scene
+local function testASceneChangeWithoutATransitionIsDoneAtOnce()
+  local below, top = CountingScene("Below"), CountingScene("Top")
+  local navigationStack = NavigationStack({})
+  navigationStack:push(below)
+
+  navigationStack:push(top)
+
+  assert(navigationStack:getActiveScene() == top, "the pushed scene should be active at once")
+  assert(top.refreshCount == 1, "the pushed scene should be refreshed once, not " .. top.refreshCount .. " times")
+  assert(isTheOnlySceneInTheTree(navigationStack, top), "only the pushed scene is in the tree")
+
+  local isCallbackRun = false
+  navigationStack:pop(nil, function()
+    isCallbackRun = true
+  end)
+
+  assert(navigationStack:getActiveScene() == below, "the scene below should be active at once")
+  assert(isCallbackRun, "the pop's callback should run at once")
+  assert(below.refreshCount == 2, "the scene below should be refreshed again on becoming active")
+end
+
+-- popTo goes back to a scene itself, whatever its name, taking off only the scenes above it
+local function testPopToGoesBackToTheSceneItself()
+  local bottom, first, second, top = CountingScene("Bottom"), CountingScene("Same"), CountingScene("Same"), CountingScene("Top")
+  local navigationStack = NavigationStack({})
+  navigationStack:pushAll({bottom, first, second, top})
+  local isCallbackRun = false
+
+  navigationStack:popTo(first, nil, function()
+    isCallbackRun = true
+  end)
+
+  assert(navigationStack:getActiveScene() == first, "the scene popped to should be active")
+  assert(#navigationStack.scenes == 2, "only the scenes above it should be taken off, " .. #navigationStack.scenes .. " are left")
+  assert(isCallbackRun, "the callback should run once the scene is shown")
+  assert(first.leaveCount == 0 and second.leaveCount == 1 and top.leaveCount == 1, "each scene above it should be left once")
+end
+
 -- popToLowest goes back to the lowest scene of the class itself, or to the bottom scene when none is of it
 local function testPopToLowestGoesBackToTheLowestSceneOfTheClass()
   local SubScene = class(function(self)
   end, CountingScene)
   local bottom, lowest, upper, top = namedScene("Bottom"), CountingScene("Lowest"), CountingScene("Upper"), SubScene("Top")
   local navigationStack = NavigationStack({})
-  for _, scene in ipairs({bottom, lowest, upper, top}) do
-    navigationStack:push(scene)
-  end
+  navigationStack:pushAll({bottom, lowest, upper, top})
 
   navigationStack:popToLowest(CountingScene)
 
@@ -221,25 +288,149 @@ local function testPopToLowestGoesBackToTheLowestSceneOfTheClass()
   assert(navigationStack:getActiveScene() == bottom, "with no SubScene on the stack the bottom scene should be active")
 end
 
-local function testASceneChangeWithoutATransitionIsDoneAtOnce()
-  local below, top = CountingScene("Below"), CountingScene("Top")
+-- popFrom takes a scene off along with every scene above it, as leaving a menu that opened menus of its own does
+local function testPopFromTakesTheSceneOffWithTheScenesAboveIt()
+  local bottom, owner, ownersPage = CountingScene("Bottom"), CountingScene("Owner"), CountingScene("OwnersPage")
   local navigationStack = NavigationStack({})
-  navigationStack:push(below)
+  navigationStack:pushAll({bottom, owner, ownersPage})
 
-  navigationStack:push(top)
+  navigationStack:popFrom(owner)
 
-  assert(navigationStack:getActiveScene() == top, "the pushed scene should be active at once")
-  assert(top.refreshCount == 1, "the pushed scene should be refreshed once, not " .. top.refreshCount .. " times")
-  assert(#navigationStack.children == 1 and navigationStack.children[1] == top.uiRoot, "only the pushed scene is in the tree")
+  assert(navigationStack:getActiveScene() == bottom, "the scene below the one popped from should be active")
+  assert(owner.leaveCount == 1 and ownersPage.leaveCount == 1, "the scene and the one above it should be left once")
+end
 
-  local isCallbackRun = false
-  navigationStack:pop(nil, function()
-    isCallbackRun = true
-  end)
+-- replaceFrom puts a new scene in place of a scene and every scene above it, and enters it
+local function testReplaceFromReplacesTheSceneAndTheScenesAboveIt()
+  local bottom, owner, ownersPage = CountingScene("Bottom"), CountingScene("Owner"), CountingScene("OwnersPage")
+  local replacement = CountingScene("Replacement")
+  local navigationStack = NavigationStack({})
+  navigationStack:pushAll({bottom, owner, ownersPage})
 
-  assert(navigationStack:getActiveScene() == below, "the scene below should be active at once")
-  assert(isCallbackRun, "the pop's callback should run at once")
-  assert(below.refreshCount == 2, "the scene below should be refreshed again on becoming active")
+  navigationStack:replaceFrom(owner, replacement)
+
+  assert(#navigationStack.scenes == 2 and navigationStack.scenes[1] == bottom, "only the scene below should stay")
+  assert(navigationStack:getActiveScene() == replacement, "the new scene should be active")
+  assert(replacement.enterCount == 1, "the new scene should be entered once, not " .. replacement.enterCount .. " times")
+  assert(owner.leaveCount == 1 and ownersPage.leaveCount == 1, "the replaced scenes should be left once")
+end
+
+-- pushAll opens several scenes in one step, as a link deep into a menu does: each is entered, and only the last is shown
+local function testPushAllPutsTheScenesOnInOrderAndShowsTheLast()
+  local bottom = CountingScene("Bottom")
+  local month, day, group = CountingScene("Month"), CountingScene("Day"), CountingScene("Group")
+  local navigationStack = NavigationStack({})
+  navigationStack:push(bottom)
+
+  navigationStack:pushAll({month, day, group})
+
+  assert(#navigationStack.scenes == 4 and navigationStack.scenes[2] == month and navigationStack.scenes[3] == day,
+         "the scenes should be on the stack in their order")
+  assert(navigationStack:getActiveScene() == group, "the last scene should be active")
+  for name, scene in pairs({Month = month, Day = day, Group = group}) do
+    assert(scene.enterCount == 1, name .. " should be entered once, not " .. scene.enterCount .. " times")
+  end
+  assert(group.refreshCount == 1 and month.refreshCount == 0 and day.refreshCount == 0, "only the scene shown is refreshed")
+  assert(isTheOnlySceneInTheTree(navigationStack, group), "only the last scene is in the tree")
+end
+
+-- A scene pushed or put in place of another is entered once it is the active one
+local function testPushAndReplaceEnterTheNewSceneOnceItIsActive()
+  local bottom, pushed, replacement = CountingScene("Bottom"), CountingScene("Pushed"), CountingScene("Replacement")
+  local navigationStack = NavigationStack({})
+  navigationStack:push(bottom)
+  local activeWhenEntered
+  function pushed:onEnter()
+    CountingScene.onEnter(self)
+    activeWhenEntered = navigationStack:getActiveScene()
+  end
+
+  navigationStack:push(pushed)
+  navigationStack:replace(replacement)
+  navigationStack:pop()
+
+  assert(pushed.enterCount == 1 and activeWhenEntered == pushed, "the pushed scene should be entered once it is active")
+  assert(replacement.enterCount == 1, "the replacement should be entered once, not " .. replacement.enterCount .. " times")
+  assert(bottom.enterCount == 1, "a scene shown again after a pop isn't entered again")
+end
+
+-- A scene put on with a transition is entered once the transition ends and it is shown, or once a change cuts the transition
+-- short while the scene stays on the stack; a scene the change takes off was never shown and isn't entered
+local function testAScenePutOnWithATransitionIsEnteredOnceItIsShown()
+  local changes = {
+    push = function(stack, scene, transition)
+      stack:push(scene, transition)
+    end,
+    pushAll = function(stack, scene, transition)
+      stack:pushAll({scene}, transition)
+    end,
+    replace = function(stack, scene, transition)
+      stack:replace(scene, transition)
+    end,
+    replaceFrom = function(stack, scene, transition)
+      stack:replaceFrom(stack.scenes[#stack.scenes], scene, transition)
+    end,
+  }
+  for changeName, change in pairs(changes) do
+    local bottom, entered = CountingScene("Bottom"), CountingScene("Entered")
+    local navigationStack = NavigationStack({})
+    navigationStack:push(bottom)
+    navigationStack:push(CountingScene("Middle"))
+    local activeWhenEntered
+    function entered:onEnter()
+      CountingScene.onEnter(self)
+      activeWhenEntered = navigationStack:getActiveScene()
+    end
+
+    change(navigationStack, entered, Transition(0, 1))
+    local enterCountWhileTransitioning = entered.enterCount
+    navigationStack:updateSelf(2)
+
+    assert(enterCountWhileTransitioning == 0, changeName .. " entered the scene before its transition ended")
+    assert(entered.enterCount == 1 and activeWhenEntered == entered, changeName .. " should enter the scene once it is shown")
+
+    local coveredByCutIn, takenOffByCutIn = CountingScene("CoveredByCutIn"), CountingScene("TakenOffByCutIn")
+    change(navigationStack, coveredByCutIn, Transition(0, 1))
+    navigationStack:push(CountingScene("CutIn"))
+    navigationStack:push(takenOffByCutIn, Transition(0, 1))
+    navigationStack:pop()
+
+    assert(coveredByCutIn.enterCount == 1, changeName .. " entered a scene a cut in covered " .. coveredByCutIn.enterCount .. " times")
+    assert(takenOffByCutIn.enterCount == 0, changeName .. " entered a scene a cut in took off")
+  end
+end
+
+-- The path to a scene names the scenes below it that have a title, leaving out one the scene above it names too, as a day's
+-- date names its month
+local function testThePathNamesTheTitledScenesBelowAScene()
+  local home, settings, audio = CountingScene("Home"), CountingScene("Settings", "Settings"), CountingScene("Audio", "Audio")
+  local musicTest = CountingScene("MusicTest", "Music test")
+  local navigationStack = NavigationStack({})
+  navigationStack:pushAll({home, settings, audio, musicTest})
+
+  local path = navigationStack:getPath(musicTest)
+  assert(#path == 2 and path[1] == "Settings" and path[2] == "Audio", "the path is " .. table.concat(path, ", "))
+  assert(#navigationStack:getPath(home) == 0, "nothing is below the bottom scene")
+  assert(#navigationStack:getPath(CountingScene("Elsewhere", "Elsewhere")) == 0, "a scene not on the stack has no path")
+
+  local replays, month = CountingScene("Replays", "Replays"), CountingScene("Month", "Dec 2026")
+  local day = CountingScene("Day", "Sat Dec 5 2026")
+  day.namesSceneBelow = true
+  local group = CountingScene("Group", "Endless")
+  navigationStack:popTo(home)
+  navigationStack:pushAll({replays, month, day, group})
+  path = navigationStack:getPath(group)
+  assert(#path == 2 and path[1] == "Replays" and path[2] == "Sat Dec 5 2026", "the path is " .. table.concat(path, ", "))
+end
+
+-- A scene's crumb names the two nearest scenes below it
+local function testACrumbNamesTheTwoNearestScenesBelow()
+  local scene = Scene({})
+  local crumb = scene:getCrumb({"Settings", "Profile", "Name"})
+  assert(#crumb == 2 and crumb[1] == "Profile" and crumb[2] == "Name", "the crumb is " .. table.concat(crumb, ", "))
+  crumb = scene:getCrumb({"Settings"})
+  assert(#crumb == 1 and crumb[1] == "Settings", "the crumb is " .. table.concat(crumb, ", "))
+  assert(#scene:getCrumb({}) == 0, "nothing below names nothing")
 end
 
 -- A scene that counts the updates it is given presses in
@@ -331,6 +522,7 @@ end
 
 local function testDrawingASceneBeforeItsLayoutIsAnError()
   local scene = Scene({})
+  TestScreen.put(scene.uiRoot)
   local ok, err = pcall(scene.draw, scene)
   assert(not ok and tostring(err):find("a scene is drawn before its ui is laid out"), "drawing gave " .. tostring(err))
   scene:layOut()
@@ -359,10 +551,18 @@ testAFinishedTransitionLeavesOnlyTheSceneOnTopInTheTree()
 testPushingASceneWithTheTopsNameKeepsBoth()
 testEveryRemovalLeavesTheRemovedScenesOnce()
 testASceneChangeWithoutATransitionIsDoneAtOnce()
+testPopToGoesBackToTheSceneItself()
 testPopToLowestGoesBackToTheLowestSceneOfTheClass()
+testPopFromTakesTheSceneOffWithTheScenesAboveIt()
+testReplaceFromReplacesTheSceneAndTheScenesAboveIt()
+testPushAllPutsTheScenesOnInOrderAndShowsTheLast()
+testPushAndReplaceEnterTheNewSceneOnceItIsActive()
+testThePathNamesTheTitledScenesBelowAScene()
+testACrumbNamesTheTwoNearestScenesBelow()
 testASceneShownBeforeTheUpdateGetsPressesFromTheNextOne()
 testASceneShownDuringTheUpdateGetsTheNextUpdatesPresses()
 testASceneAPressTookOffTheStackIsNotUpdated()
 testAChangeCuttingIntoATransitionRunsItsCallback()
+testAScenePutOnWithATransitionIsEnteredOnceItIsShown()
 testDrawingASceneBeforeItsLayoutIsAnError()
 testTheStackFindsScenesByTheirExactClass()

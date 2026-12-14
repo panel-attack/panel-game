@@ -11,7 +11,7 @@ local InputSource = require("client.src.input.InputSource")
 local TrainingMenuScene = class(
   function (self, sceneParams)
     self.backgroundImg = themes[config.theme].images.bg_main
-    self.keepMusic = true
+    self.music = "inherit"
     self.menu = nil
     self:load(sceneParams)
   end,

@@ -119,11 +119,16 @@ function TestUtils.kilobytesAllocatedBy(rounds, fn)
   collectgarbage("collect")
   collectgarbage("stop")
   local before = collectgarbage("count")
-  for _ = 1, rounds do
-    fn()
-  end
+  local ok, err = pcall(function()
+    for _ = 1, rounds do
+      fn()
+    end
+  end)
   local kilobytes = collectgarbage("count") - before
   collectgarbage("restart")
+  if not ok then
+    error(err, 0)
+  end
   return kilobytes
 end
 

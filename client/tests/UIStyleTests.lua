@@ -832,7 +832,7 @@ local function testButtonGroupDrawsOnlyItsPickedButtonAsPicked()
   assertButtonMiddle(pixels, first, {0, 0, 1}, "The theme's picked fill on the picked button")
   assertButtonMiddle(pixels, second, {0, 1, 0}, "The theme's fill on the button that isn't picked")
 
-  group:buttonClicked(second)
+  group:setSelectedIndex(2)
 
   pixels = elementPixels(group)
   assertButtonMiddle(pixels, first, {0, 1, 0}, "The theme's fill on the button no longer picked")

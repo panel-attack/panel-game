@@ -10,7 +10,7 @@ local RendererSetting = require("client.src.graphics.RendererSetting")
 -- Asks whether to keep starting on OpenGL; otherwise the next launch lets LÖVE pick again.
 ---@class RendererFallbackSetupScene : Scene
 local RendererFallbackSetupScene = class(function(self, sceneParams)
-  self.music = "main"
+  self.music = {"main"}
 
   local contentStack = ui.StackPanel({
     alignment = "top",

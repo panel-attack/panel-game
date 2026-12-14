@@ -176,7 +176,7 @@ function(self, options)
   end
   self:addNameAndNote(options)
   self:addStatus(options)
-  self:colorForSelection()
+  self:applySelectionColors()
 end, MenuItem)
 
 ModMenuItem.TYPE = "ModMenuItem"
@@ -215,7 +215,7 @@ end
 
 -- Writes the name in the theme's selected color while the selection is on the row, in its dimmed color while the row is set
 -- back and in its normal color otherwise, tints a set back row's icon dimmed, and colors the status choices for the selection
-function ModMenuItem:colorForSelection()
+function ModMenuItem:applySelectionColors()
   local colorName = Theme.TEXT_COLOR_NAMES.NORMAL
   if self.isSelected then
     colorName = Theme.TEXT_COLOR_NAMES.SELECTED
@@ -225,9 +225,6 @@ function ModMenuItem:colorForSelection()
   self.title:setTextColorName(colorName)
   if self.modIcon then
     self.modIcon.color = self.isDimmed and Theme.getTextColor(Theme.TEXT_COLOR_NAMES.DIMMED) or nil
-  end
-  if self.statusGroup then
-    self.statusGroup:colorForRowSelection(self.isSelected)
   end
 end
 

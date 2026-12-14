@@ -52,7 +52,6 @@ local GameBaseScene = class(
 ---@param self GameBaseScene
   function (self, sceneParams)
     self.saveReplay = true
-    self.keepMusic = false
     self.pauseState = {
       musicWasPlaying = false
     }
@@ -154,17 +153,19 @@ function GameBaseScene:pickMusicSource()
   end
 end
 
+-- Returns the stage track the game plays from its countdown's end: that of the character or stage its music comes from
 ---@return StageTrack? stageTrack
 function GameBaseScene:getStageTrack()
-  -- the active track could be a regular Music instead of a StageTrack; checking for changeMusic assures it to be a StageTrack (or having the interface of one)
-  if self.keepMusic and SoundController.activeTrack and SoundController.activeTrack.changeMusic and SoundController.activeTrack:isPlaying() then
-    return SoundController.activeTrack
-  else
-    local musicSource = self:pickMusicSource()
-    if musicSource then
-      return musicSource.stageTrack
-    end
+  local musicSource = self:pickMusicSource()
+  if musicSource then
+    return musicSource.stageTrack
   end
+end
+
+-- Returns whether the game's stage track plays, which goes on whatever the game's music names
+---@return boolean
+function GameBaseScene:isPlayingOwnTrack()
+  return self.stageTrack ~= nil and self.stageTrack:isPlaying()
 end
 
 -- unlike regular asset load, this function connects the used assets to the match so they cannot be unloaded

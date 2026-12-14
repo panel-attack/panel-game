@@ -444,6 +444,16 @@ function UIElement:getScreenPos()
   return x, y
 end
 
+-- Returns the element's left and top on screen measured from the other element's
+---@param other UiElement
+---@return number x
+---@return number y
+function UIElement:getPositionRelativeToElement(other)
+  local x, y = self:getScreenPos()
+  local otherX, otherY = other:getScreenPos()
+  return x - otherX, y - otherY
+end
+
 -- Returns whether the element is shown right now: it and every parent up to its root are visible. The navigation stack
 -- hides the root of every scene it does not draw, so an element of a scene under another one is not on screen.
 -- Worked out on every call from isVisible, so it never goes stale.
