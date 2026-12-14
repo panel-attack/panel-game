@@ -33,14 +33,6 @@ end, MenuItem)
 ButtonMenuItem.TYPE = "ButtonMenuItem"
 ButtonMenuItem.uiStyle = "ButtonMenuItem"
 
--- Returns a row of the main menu, its title, subtitle and icon of the main menu's larger sizes
----@param options ButtonMenuItemOptions
----@return ButtonMenuItem
-function ButtonMenuItem.createMainMenuRow(options)
-  options.textSizes = MenuItem.MAIN_MENU_TEXT_SIZES
-  return ButtonMenuItem(options)
-end
-
 -- Returns a button for a row of a few side by side (see ButtonRowMenuItem), its title centered in it
 ---@param options ButtonMenuItemOptions
 ---@return ButtonMenuItem

@@ -1,231 +1,219 @@
 local Scene = require("client.src.scenes.Scene")
-local consts = require("common.engine.consts")
 local ui = require("client.src.ui")
-local GraphicsUtil = require("client.src.graphics.graphics_util")
 local class = require("common.lib.class")
-local SceneAnimation = require("client.src.graphics.SceneAnimation")
-local Theme = require("client.src.mods.Theme")
 local GameModes = require("common.data.GameModes")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local EndlessMenuScene = require("client.src.scenes.EndlessMenuScene")
 local PuzzleMenuScene = require("client.src.scenes.PuzzleMenuScene")
 local TimeAttackMenuScene = require("client.src.scenes.TimeAttackMenuScene")
 local CharacterSelectVsSelfScene = require("client.src.scenes.CharacterSelectVsSelfScene")
+local CharacterSelect2pScene = require("client.src.scenes.CharacterSelect2pScene")
 local TrainingMenuScene = require("client.src.scenes.TrainingMenuScene")
 local ChallengeModeMenuScene = require("client.src.scenes.ChallengeModeMenuScene")
 local LobbyScene = require("client.src.scenes.LobbyScene")
-local LocalGameModeSelectionScene = require("client.src.scenes.LocalGameModeSelectionScene")
 local ReplayBrowserScene = require("client.src.scenes.ReplayBrowserScene")
 local InputConfigMenuScene = require("client.src.scenes.InputConfigMenuScene")
 local SetNameMenuScene = require("client.src.scenes.SetNameMenuScene")
-local OptionsMenuScene = require("client.src.scenes.OptionsMenuScene")
 local DesignHelperScene = require("client.src.scenes.DesignHelperScene")
-local system = require("client.src.system")
+local MenuScene = require("client.src.scenes.MenuScene")
+local SettingsPages = require("client.src.scenes.SettingsPages")
+local VersionLabels = require("client.src.scenes.components.VersionLabels")
 local playerName = require("common.lib.playerName")
+local InputSource = require("client.src.input.InputSource")
 
 local TimeAttackGameScene = require("client.src.scenes.TimeAttackGameScene")
 local EndlessGameScene = require("client.src.scenes.EndlessGameScene")
 local VsSelfGameScene = require("client.src.scenes.VsSelfGameScene")
 local PuzzleGameScene = require("client.src.scenes.PuzzleGameScene")
-local InputSource = require("client.src.input.InputSource")
+local GameBaseScene = require("client.src.scenes.GameBaseScene")
 
--- Scene for the main menu, drawing the theme's main menu scene, or its main menu image when it has none
+-- Scene for the main menu: Home, whose rows open the menus below it, each a menu scene it owns, over the menu background, with
+-- the version in the bottom right corner of each
+---@class MainMenuScene : Scene
+---@field settingsState SettingsState what Settings' pages keep while they aren't shown, such as the release stream picked
+---@field page MenuPage Home
 local MainMenuScene = class(function(self, sceneParams)
-  self.sceneAnimation = SceneAnimation(Theme.MAIN_MENU_SCENE_FILE, nil, self.animator, themes[config.theme].images.bg_main)
+  self:setMenuBackground()
   self.music = {"main"}
-  self.menu = self:createMainMenu()
-  self.uiRoot:addChild(self.menu)
-  self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
+  self.settingsState = {}
+  self.page = ui.MenuPage({rows = function()
+    return self:createHomeRows()
+  end, onBack = function()
+    self:goBackFromHome()
+  end})
+  self:showPage()
+  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
+  self:addOverlaysTo(self)
 end, Scene)
 
 MainMenuScene.name = "MainMenuScene"
 MainMenuScene.acceptsDroppedReplay = true
 
-function MainMenuScene:switchToScene(scene, transition)
-  self:playValidationSfx()
-  GAME.navigationStack:push(scene, transition)
-end
-
--- Makes a local battle room of the one player mode's preset, played in the game scene, and switches to the scene that sets it up
+-- Makes a local battle room of the mode's preset, played in the game scene, and returns the scene that sets it up
 ---@param gameModeId string the preset's id in GameModes.IDs
 ---@param gameScene table the scene class the battle room plays its games in
 ---@param setupScene table the scene class that sets the battle room up
-function MainMenuScene:startLocalMode(gameModeId, gameScene, setupScene)
+---@return Scene? # nil when the battle room couldn't be made
+local function startLocalMode(gameModeId, gameScene, setupScene)
   GAME.battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(gameModeId), gameScene)
   if GAME.battleRoom then
-    self:switchToScene(setupScene({battleRoom = GAME.battleRoom}))
+    return setupScene({battleRoom = GAME.battleRoom})
   end
 end
 
--- the server refuses names that break its rules so ask for a new one first instead of letting the login fail
-function MainMenuScene:switchToLobby(lobbyParams)
+-- Returns the lobby, or first the scene asking for a valid name, as the server refuses names that break its rules and the login
+-- would fail
+---@param lobbyParams {serverIp: string, serverPort: integer?}
+---@return Scene
+function MainMenuScene:createLobbyScene(lobbyParams)
   if not playerName.validate(config.name) then
-    self:switchToScene(SetNameMenuScene({
+    return SetNameMenuScene({
       onNameSet = function()
         GAME.navigationStack:replace(LobbyScene(lobbyParams))
       end
-    }))
+    })
+  end
+  return LobbyScene(lobbyParams)
+end
+
+-- Back at Home selects Quit, and back on Quit quits, as the main menu always did
+function MainMenuScene:goBackFromHome()
+  local rows = self.page.shownRows
+  local menu = self.page.menu
+  if menu.selectedIndex ~= #rows then
+    menu:setSelectedIndex(#rows)
   else
-    self:switchToScene(LobbyScene(lobbyParams))
+    rows[#rows].open(self.page)
   end
 end
 
--- The options may have switched the theme while the main menu waited under them, so it draws the new theme's scene or image
+-- Home has no way back
+---@return boolean
+function MainMenuScene:isOfferingBack()
+  return false
+end
+
+-- Follows debug rows turned on or off since Home was shown
 function MainMenuScene:refresh()
-  self.sceneAnimation.fallbackImage = themes[config.theme].images.bg_main
-  self.sceneAnimation:play(self.animator)
-  if self.menu then
-    self.menu:detach()
-    self.menu = nil
-  end
-
-  self.menu = self:createMainMenu()
-  self.uiRoot:addChild(self.menu)
-  self.uiRoot:focusChild(self.menu, InputSource.anyPlayer)
+  self.page:refresh()
 end
 
-function MainMenuScene:createMainMenu()
+-- Shows the version in the bottom right corner of each of its menus, its hints kept left of it
+---@param ownedScene Scene
+function MainMenuScene:addOverlaysTo(ownedScene)
+  ownedScene.uiRoot:addChild(VersionLabels({scene = ownedScene}))
+end
 
-  local menuItems = {
-    ui.ButtonMenuItem.createMainMenuRow({title = "mm_1_endless", icon = "endless", subtitle = "menu_endless_sub", onClick = function()
-      self:startLocalMode(GameModes.IDs.ONE_PLAYER_ENDLESS, EndlessGameScene, EndlessMenuScene)
-    end}),
-    ui.ButtonMenuItem.createMainMenuRow({title = "mm_1_puzzle", icon = "missions", subtitle = "menu_missions_sub", onClick = function()
-      self:startLocalMode(GameModes.IDs.ONE_PLAYER_PUZZLE, PuzzleGameScene, PuzzleMenuScene)
-    end}),
-    ui.ButtonMenuItem.createMainMenuRow({title = "mm_1_time", icon = "timeAttack", subtitle = "menu_time_attack_sub", onClick = function()
-      self:startLocalMode(GameModes.IDs.ONE_PLAYER_TIME_ATTACK, TimeAttackGameScene, TimeAttackMenuScene)
-    end}),
-    ui.ButtonMenuItem.createMainMenuRow({title = "mm_1_vs", icon = "vsYourself", subtitle = "menu_vs_yourself_sub", onClick = function()
-      self:startLocalMode(GameModes.IDs.ONE_PLAYER_VS_SELF, VsSelfGameScene, CharacterSelectVsSelfScene)
-    end}),
-    ui.ButtonMenuItem.createMainMenuRow({title = "mm_1_training", icon = "training", subtitle = "menu_training_sub", onClick = function()
-      self:switchToScene(TrainingMenuScene())
-    end}),
-    ui.ButtonMenuItem.createMainMenuRow({title = "mm_1_challenge_mode", icon = "challenge", subtitle = "menu_challenge_sub", onClick = function()
-      self:switchToScene(ChallengeModeMenuScene())
-    end}),
-    ui.ButtonMenuItem.createMainMenuRow({title = "mm_2_vs_online", replacements = {""}, icon = "online", subtitle = "menu_online_sub",
-      onClick = function()
-        self:switchToLobby({serverIp = "panelattack.com"})
-      end}),
-    ui.ButtonMenuItem.createMainMenuRow({title = "mm_2_vs_local", icon = "multiplayer", subtitle = "menu_multiplayer_sub", onClick = function()
-      self:switchToScene(LocalGameModeSelectionScene())
-    end}),
-    ui.ButtonMenuItem.createMainMenuRow({title = "mm_replay_browser", icon = "replays", subtitle = "menu_replays_sub", onClick = function()
-      self:switchToScene(ReplayBrowserScene())
-    end}),
-    ui.ButtonMenuItem.createMainMenuRow({title = "mm_configure", icon = "controls", subtitle = "menu_controls_sub", onClick = function()
-      self:switchToScene(InputConfigMenuScene())
-    end}),
-    ui.ButtonMenuItem.createMainMenuRow({title = "mm_set_name", icon = "profile", subtitle = "menu_name_sub", onClick = function()
-      self:switchToScene(SetNameMenuScene())
-    end}),
-    ui.ButtonMenuItem.createMainMenuRow({title = "mm_options", icon = "settings", onClick = function()
-      self:switchToScene(OptionsMenuScene())
-    end}),
-    ui.ButtonMenuItem.createMainMenuRow({title = "mm_fullscreen", replacements = {"\n(Alt+Enter)"}, icon = "graphics", onClick = function()
-      self:playValidationSfx()
-      GAME:toggleFullscreen()
-    end}),
-    ui.ButtonMenuItem.createMainMenuRow({title = "mm_quit", icon = "quit", subtitle = "menu_quit_sub", onClick = function()
-      love.event.quit()
-    end})
+---@return MenuScene
+function MainMenuScene:createSinglePlayerScene()
+  return MenuScene(self, {title = "menu_single_player", rows = {
+    {icon = "challenge", title = "menu_challenge", subtitle = "menu_challenge_sub", opens = function()
+      return ChallengeModeMenuScene()
+    end},
+    {icon = "missions", title = "menu_missions", subtitle = "menu_missions_sub", opens = function()
+      return startLocalMode(GameModes.IDs.ONE_PLAYER_PUZZLE, PuzzleGameScene, PuzzleMenuScene)
+    end},
+    {icon = "endless", title = "menu_endless", subtitle = "menu_endless_sub", opens = function()
+      return startLocalMode(GameModes.IDs.ONE_PLAYER_ENDLESS, EndlessGameScene, EndlessMenuScene)
+    end},
+    {icon = "timeAttack", title = "menu_time_attack", subtitle = "menu_time_attack_sub", opens = function()
+      return startLocalMode(GameModes.IDs.ONE_PLAYER_TIME_ATTACK, TimeAttackGameScene, TimeAttackMenuScene)
+    end},
+    {icon = "vsYourself", title = "menu_vs_yourself", subtitle = "menu_vs_yourself_sub", opens = function()
+      return startLocalMode(GameModes.IDs.ONE_PLAYER_VS_SELF, VsSelfGameScene, CharacterSelectVsSelfScene)
+    end},
+    {icon = "training", title = "menu_training", subtitle = "menu_training_sub", opens = function()
+      return TrainingMenuScene()
+    end},
+  }})
+end
+
+---@return MenuScene
+function MainMenuScene:createMultiplayerScene()
+  return MenuScene(self, {title = "menu_multiplayer", rows = {
+    {icon = "versus", title = "menu_versus", subtitle = "menu_versus_sub", opens = function()
+      return startLocalMode(GameModes.IDs.TWO_PLAYER_VS, GameBaseScene, CharacterSelect2pScene)
+    end},
+    {icon = "timeAttack", title = "menu_time_attack", subtitle = "menu_time_attack_2p_sub", opens = function()
+      return startLocalMode(GameModes.IDs.TWO_PLAYER_TIME_ATTACK, TimeAttackGameScene, CharacterSelect2pScene)
+    end},
+  }})
+end
+
+-- Returns Settings: rows opening the pages General, Graphics, Audio, Language, Profile, Mods, About and Developer, and a row
+-- opening the screen for Controls
+---@return MenuScene
+function MainMenuScene:createSettingsScene()
+  return MenuScene(self, {title = "menu_settings", rows = {
+    {icon = "general", title = "op_general", subtitle = "menu_general_sub", opens = function()
+      return SettingsPages.createGeneralScene(self, self.settingsState)
+    end},
+    {icon = "graphics", title = "op_graphics", subtitle = "menu_graphics_sub", opens = function()
+      return SettingsPages.createGraphicsScene(self)
+    end},
+    {icon = "audio", title = "op_audio", subtitle = "menu_audio_sub", opens = function()
+      return SettingsPages.createAudioScene(self)
+    end},
+    {icon = "language", title = "op_language", badge = SettingsPages.getCurrentLanguageName, opens = function()
+      return SettingsPages.createLanguageScene(self)
+    end},
+    {icon = "controls", title = "menu_controls", subtitle = "menu_controls_sub", opens = function()
+      return InputConfigMenuScene()
+    end},
+    {icon = "profile", title = "menu_profile", subtitle = "menu_profile_sub", opens = function()
+      return SettingsPages.createProfileScene(self)
+    end},
+    {icon = "mods", title = "menu_mods", subtitle = "menu_mods_sub", opens = function()
+      return SettingsPages.createModsScene(self)
+    end},
+    {icon = "about", title = "op_about", subtitle = "menu_about_sub", opens = function()
+      return SettingsPages.createAboutScene(self)
+    end},
+    {icon = "developer", title = "menu_developer", subtitle = "menu_developer_sub", badge = function()
+      return loc("menu_debug_only")
+    end, isBadgeDashed = true, opens = function()
+      return SettingsPages.createDeveloperScene(self)
+    end},
+  }})
+end
+
+-- Returns Home's rows, with the debug servers after Online and the design helper before Quit when the debug settings show them
+---@return MenuRow[]
+function MainMenuScene:createHomeRows()
+  local rows = {
+    {icon = "singlePlayer", title = "menu_single_player", subtitle = "menu_single_player_sub", opens = function()
+      return self:createSinglePlayerScene()
+    end},
+    {icon = "multiplayer", title = "menu_multiplayer", subtitle = "menu_multiplayer_sub", opens = function()
+      return self:createMultiplayerScene()
+    end},
+    {icon = "online", title = "menu_online", subtitle = "menu_online_sub", opens = function()
+      return self:createLobbyScene({serverIp = "panelattack.com"})
+    end},
   }
-
-  local menu = ui.Menu.createCenteredMenu(menuItems)
-
-  local debugMenuItems = {
-    ui.ButtonMenuItem.createMainMenuRow({title = "Beta Server", translate = false, icon = "online", onClick = function()
-      self:switchToLobby({serverIp = "betaserver.panelattack.com", serverPort = 59569})
-    end}),
-    ui.ButtonMenuItem.createMainMenuRow({title = "Localhost Server", translate = false, icon = "online", onClick = function()
-      self:switchToLobby({serverIp = "Localhost"})
-    end})
-  }
-
   if DebugSettings.showDebugServers() then
-    for i, menuItem in ipairs(debugMenuItems) do
-      menu:addMenuItem(i + 7, menuItem)
-    end
+    rows[#rows + 1] = {icon = "online", title = "Beta Server", translate = false, opens = function()
+      return self:createLobbyScene({serverIp = "betaserver.panelattack.com", serverPort = 59569})
+    end}
+    rows[#rows + 1] = {icon = "online", title = "Localhost Server", translate = false, opens = function()
+      return self:createLobbyScene({serverIp = "Localhost"})
+    end}
   end
+  rows[#rows + 1] = {icon = "replays", title = "menu_replays", subtitle = "menu_replays_sub", opens = function()
+    return ReplayBrowserScene()
+  end}
+  rows[#rows + 1] = {icon = "settings", title = "menu_settings", subtitle = "menu_settings_sub", opens = function()
+    return self:createSettingsScene()
+  end}
   if DebugSettings.showDesignHelper() then
-    menu:addMenuItem(#menu.menuItems, ui.ButtonMenuItem.createMainMenuRow({title = "Design Helper", translate = false, icon = "developer",
-      onClick = function()
-        self:switchToScene(DesignHelperScene())
-      end}))
+    rows[#rows + 1] = {icon = "developer", title = "Design Helper", translate = false, opens = function()
+      return DesignHelperScene()
+    end}
   end
-  return menu
-end
-
-local nextUpdate = 900
-local checked = false
-local interval = 900
-local updateAvailable = false
-function MainMenuScene:checkForUpdates()
-  if GAME.updater then
-    if not updateAvailable and GAME.timer > nextUpdate then
-      checked = false
-      nextUpdate = nextUpdate + interval
-      if GAME.updater.activeReleaseStream.name == GAME.updater.activeVersion.releaseStream.name then
-        GAME.updater:getAvailableVersions(GAME.updater.activeReleaseStream)
-      end
-    end
-    GAME.updater:update()
-    if not checked and GAME.updater.state == GAME_UPDATER_STATES.idle then
-      checked = true
-      updateAvailable = GAME.updater:updateAvailable(GAME.updater.activeReleaseStream)
-    end
-  end
-end
-
-function MainMenuScene:updateSelf(dt)
-  self:checkForUpdates()
-end
-
-function MainMenuScene:drawSelf()
-  self.sceneAnimation:draw()
-  local fontHeight = GraphicsUtil.getGlobalFont():getHeight()
-  local infoYPosition = 705 - fontHeight / 2
-
-  local loveString = system.loveVersionString()
-  if loveString == "11.3.0" then
-    GraphicsUtil.printf(loc("love_version_warning"), -5, infoYPosition, consts.CANVAS_WIDTH, "right")
-    infoYPosition = infoYPosition - fontHeight
-  end
-
-  if GAME.updater then
-    local version
-    if updateAvailable then
-      version = "New " .. GAME.updater.activeReleaseStream.name .. " version available! Restart the game to download!"
-    else
-      if DEBUG_ENABLED then
-        version = "PA Version: debug"
-      else
-        version = "PA Version: " .. GAME:releaseVersionName()
-      end
-    end
-    GraphicsUtil.printf(version, -5, infoYPosition, consts.CANVAS_WIDTH, "right")
-    infoYPosition = infoYPosition - fontHeight
-
-
-    local showUpdaterUpdateWarning = false
-    if system.meetsLoveVersionRequirement(12, 0) and GAME.updater.version.major < 2 or (GAME.updater.version.major == 2 and GAME.updater.version.minor < 0) then
-      showUpdaterUpdateWarning = true
-    elseif GAME.updater.version.major == 1 and GAME.updater.version.minor < 2 then
-      local _, _, vendor, _ = love.graphics.getRendererInfo( )
-      local systemIsAffected = (love.system.getOS() == "Windows" and (vendor == "ATI Technologies Inc." or vendor == "AMD"))
-      -- only contains a startup fix for the related systems so everyone else shouldn't have to update
-      if systemIsAffected then
-        showUpdaterUpdateWarning = true
-      end
-    end
-
-    if showUpdaterUpdateWarning then
-      GraphicsUtil.printf(loc("auto_updater_version_warning") .. " https://panelattack.com", -5, infoYPosition, consts.CANVAS_WIDTH, "right")
-      infoYPosition = infoYPosition - fontHeight
-    end
-  end
+  rows[#rows + 1] = {icon = "quit", title = "mm_quit", subtitle = "menu_quit_sub", open = function()
+    love.event.quit()
+  end}
+  return rows
 end
 
 return MainMenuScene

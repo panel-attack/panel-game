@@ -1,4 +1,5 @@
 local SoundTestScene = require("client.src.scenes.SoundTestScene")
+local MainMenuScene = require("client.src.scenes.MainMenuScene")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local SceneRecorder = require("client.tests.SceneRecorder")
@@ -67,6 +68,25 @@ local function testTheRowsPickWhatToHearAndPlayIt()
     assertEqual(background.buttonGroup.value, "", "The background music it starts on, none")
   end)
   logger.trace("passed test testTheRowsPickWhatToHearAndPlayIt")
+end
+
+-- The music test opened from the main menu's Settings > Audio names them in its top bar, and its back arrow returns to Audio
+local function testTheTopBarNamesItInSettingsAudio()
+  SceneRecorder.runOnStack(MainMenuScene(), function(recording)
+    local stack = recording.stack --[[@as NavigationStack]]
+    SceneRecorder.openRowTitled(stack, "menu_settings")
+    SceneRecorder.openRowTitled(stack, "op_audio")
+    local audio = stack:getActiveScene()
+    SceneRecorder.openRowTitled(stack, "mm_music_test")
+    local soundTest = stack:getActiveScene() --[[@as SoundTestScene]]
+    assertEqual(soundTest.name, "SoundTestScene", "The scene Music test opens")
+    local topBar = soundTest.page.topBar
+    assertEqual(topBar.crumb.text, loc("menu_settings") .. "  ›  " .. loc("op_audio") .. "  ›", "The crumb")
+    assertEqual(topBar.heading.text, loc("mm_music_test"), "The heading")
+    topBar.backButton:onClick()
+    assert(stack:getActiveScene() == audio, "the back arrow returns to Audio")
+  end)
+  logger.trace("passed test testTheTopBarNamesItInSettingsAudio")
 end
 
 -- Opening the music test stops the menu's music, so only what is tested is heard, and draws nothing, as it happens during an
@@ -230,6 +250,7 @@ end
 
 logger.info("running SoundTestSceneTests")
 testTheRowsPickWhatToHearAndPlayIt()
+testTheTopBarNamesItInSettingsAudio()
 testOpeningStopsTheMusicAndDrawsNothing()
 testBackStopsEverySoundAndLeaves()
 testPickingACharacterListsItsSoundsInTheSameRow()

@@ -47,6 +47,8 @@ local NavigationStack = require("client.src.NavigationStack")
 local ReplayBrowserScene = require("client.src.scenes.ReplayBrowserScene")
 local NotificationCenter = require("client.src.ui.NotificationCenter")
 
+local UPDATE_CHECK_INTERVAL_SECONDS = 900
+
 -- Provides a scale that is on .5 boundary to make sure it renders well.
 -- Useful for creating new canvas with a solid DPI
 local function newCanvasSnappedScale(self)
@@ -66,6 +68,10 @@ end
 ---@field input InputManager
 ---@field backgroundColor number[]
 ---@field updater table?
+---@field isUpdateAvailable boolean whether the updater found a new version of the running release stream, for the main menu's
+--- version line
+---@field nextUpdateCheckTime number the timer's time after which the updater is next asked for new versions
+---@field isUpdateCheckAnswered boolean whether the updater's answer to the last ask is in isUpdateAvailable
 ---@field automaticScales number[]
 ---@field config UserConfig
 ---@field puzzleSets table<string, PuzzleSet>
@@ -87,7 +93,6 @@ local Game = class(
     self.focused = true -- if the window is focused
     self.netClient = NetClient()
     self.server_queue = ServerQueue()
-    self.main_menu_screen_pos = {consts.CANVAS_WIDTH / 2 - 108 + 50, consts.CANVAS_HEIGHT / 2 - 111}
     self.config = config
     self.localization = Localization
     self.replay = {}
@@ -111,6 +116,10 @@ local Game = class(
     self.needsAssetReload = false
 
     self.crashTrace = nil -- set to the trace of your thread before throwing an error if you use a coroutine
+
+    self.isUpdateAvailable = false
+    self.nextUpdateCheckTime = UPDATE_CHECK_INTERVAL_SECONDS
+    self.isUpdateCheckAnswered = false
 
     self.pointer_hidden = false
     self.last_x = 0
@@ -370,15 +379,20 @@ function Game:updateMouseVisibility(dt)
   end
 end
 
-function Game:handleResize(newWidth, newHeight)
-  local positionChanged, scaleChanged = self:updateCanvasPositionAndScale(newWidth, newHeight)
+-- Fits the canvas to the window's new size, reloading the images and fonts for a new scale, after the match if one is on, and
+-- showing the new scale for a while
+---@param newWidth integer
+---@param newHeight integer
+---@param scaleShownSeconds number? how long a new scale is shown, 5 seconds when nil
+function Game:handleResize(newWidth, newHeight, scaleShownSeconds)
+  local _, scaleChanged = self:updateCanvasPositionAndScale(newWidth, newHeight)
   if scaleChanged then
     if self.battleRoom and self.battleRoom.match then
       self.needsAssetReload = true
     else
       self:refreshCanvasAndImagesForNewScale()
     end
-    self.showGameScaleUntil = self.timer + 5
+    self.showGameScaleUntil = self.timer + (scaleShownSeconds or 5)
   end
 end
 
@@ -431,6 +445,27 @@ function Game:onFileDropped(file)
   return true
 end
 
+-- Asks the updater for new versions of the running release stream every quarter of an hour until one is found, and keeps its
+-- answer in isUpdateAvailable, whichever scene is shown
+function Game:checkForUpdates()
+  local updater = self.updater
+  if not updater then
+    return
+  end
+  if not self.isUpdateAvailable and self.timer > self.nextUpdateCheckTime then
+    self.isUpdateCheckAnswered = false
+    self.nextUpdateCheckTime = self.nextUpdateCheckTime + UPDATE_CHECK_INTERVAL_SECONDS
+    if updater.activeReleaseStream.name == updater.activeVersion.releaseStream.name then
+      updater:getAvailableVersions(updater.activeReleaseStream)
+    end
+  end
+  updater:update()
+  if not self.isUpdateCheckAnswered and updater.state == GAME_UPDATER_STATES.idle then
+    self.isUpdateCheckAnswered = true
+    self.isUpdateAvailable = updater:updateAvailable(updater.activeReleaseStream)
+  end
+end
+
 -- Called every few fractions of a second to update the game
 -- dt is the amount of time in seconds that has passed.
 function Game:update(dt)
@@ -442,6 +477,7 @@ function Game:update(dt)
   end
   prof.pop("battleRoom update")
   self.netClient:update()
+  self:checkForUpdates()
 
   handleShortcuts()
   self:resizeCanvasForDebugSetting()
@@ -512,6 +548,23 @@ function Game:releaseVersionName()
     versionName = os.date("%Y-%m-%d_%H-%M-%S", activeVersion.version)
   end
   return activeVersion.releaseStream.name .. " " .. versionName
+end
+
+-- Returns whether the auto updater is too old for this game or this system: older than 2.0 under LÖVE 12, or older than 1.2 on
+-- Windows with an AMD graphics card, the only systems 1.2's startup fix is for
+---@return boolean
+function Game:isUpdaterOutdated()
+  if not self.updater then
+    return false
+  end
+  local version = self.updater.version
+  if system.meetsLoveVersionRequirement(12, 0) and version.major < 2 then
+    return true
+  elseif version.major == 1 and version.minor < 2 then
+    local _, _, vendor, _ = love.graphics.getRendererInfo()
+    return love.system.getOS() == "Windows" and (vendor == "ATI Technologies Inc." or vendor == "AMD")
+  end
+  return false
 end
 
 function Game.errorData(errorString, traceBack)
@@ -747,6 +800,36 @@ function Game:refreshCanvasAndImagesForNewScale()
   self:setLanguage(Localization:getCurrentLanguageCode())
 end
 
+-- Applies the game scale settings to the canvas, showing the new scale for a while when it changed
+function Game:applyScaleSettings()
+  logger.debug("Updating canvas scale from the settings")
+  local pixelWidth, pixelHeight = love.graphics.getDimensions()
+  self:handleResize(pixelWidth, pixelHeight, 10)
+end
+
+-- Makes the theme the configured one the game is drawn in, stopping the old theme's music. Only its menu graphics are
+-- loaded, so stepping through themes stays quick; loadCurrentThemeFully loads the rest.
+---@param themeId string
+function Game:switchTheme(themeId)
+  themes[themeId]:preload()
+  config.theme = themeId
+  self:setTheme(themes[themeId])
+  SoundController:stopMusic()
+end
+
+-- Fully loads the configured theme if it isn't yet, and lets go of the other themes' full loads
+function Game:loadCurrentThemeFully()
+  if themes[config.theme].fullyLoaded then
+    return
+  end
+  themes[config.theme]:load()
+  for _, theme in pairs(themes) do
+    if theme.id ~= config.theme and theme.fullyLoaded then
+      theme:preload()
+    end
+  end
+end
+
 -- Transform from window coordinates to game coordinates
 function Game:transform_coordinates(x, y)
   local newX, newY = (x - self.canvasX) / self.canvasXScale + self.globalCanvas:getWidth() / 2, (y - self.canvasY) / self.canvasYScale + self.globalCanvas:getHeight() / 2
@@ -809,10 +892,10 @@ function Game:initializeDebugOverlay()
     end
   })
 
-  local debugMenu = DebugMenu.makeDebugMenu({layoutRules = {sizing = {vertical = Layout.fixed(consts.CANVAS_HEIGHT - 40)}}})
+  local debugMenu = DebugMenu.makeDebugMenu()
   self.debugOverlay = OverlayContainer({
     content = debugMenu,
-    layoutRules = {floating = Layout.floatAt("leftTop")},
+    layoutRules = {floating = Layout.floatAt("leftTop"), padding = Layout.padding(20)},
   })
 
   self.uiRoot:addChild(self.debugButton)

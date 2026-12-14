@@ -84,14 +84,15 @@ local ModManagementScene = class(function(self, options)
   self.isTabsFocused = false
   self.rows = {}
   self.rowItems = {}
-  self:load()
+  self:load(options and options.tab or TABS[1])
 end,
 Scene)
 
 ModManagementScene.name = "ModManagementScene"
 ModManagementScene.TABS = TABS
 
-function ModManagementScene:load()
+---@param firstTab ModManagementTab the tab shown first
+function ModManagementScene:load(firstTab)
   self:createTabs()
   self.rowsMenu = ui.Menu({
     menuItems = {},
@@ -127,7 +128,7 @@ function ModManagementScene:load()
     self:leave()
   end)
   self:createDetails()
-  self:openTab(TABS[1])
+  self:openTab(firstTab)
   self:focusRows()
 end
 

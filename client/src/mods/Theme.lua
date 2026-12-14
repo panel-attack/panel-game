@@ -48,6 +48,8 @@ local flags = {
 ---@field main_menu_max_height number
 ---@field defaultStage Stage
 ---@field colors table<string, number[]> color palette where each value is an RGBA array of four numbers (0-1 range)
+---@field menuImages table<string, love.Texture> the menu images loadMenuImage loaded by path, each loaded once until the theme
+---loads its graphics again
 ---@field uiStyleFiles table<string, UIStyleFile> the UI style files the theme read by name, each the first time an element asked
 ---for it while the theme was current, see Theme:getUIStyleFile
 Theme =
@@ -59,6 +61,7 @@ Theme =
     self.id = foldername
     self.version = Theme.THEME_VERSIONS.original
     self.images = {}
+    self.menuImages = {}
     self.fontMaps = {}
     self.sounds = {}
     self.musics = {}
@@ -476,7 +479,6 @@ Theme.TEXT_COLOR_NAMES = {
   COMPLETE = "complete",
   -- the title, and the icon, of the menu row the selection is on
   SELECTED = "selected",
-  -- the line under a menu row's title
   SUBTITLE = "subtitle",
   -- the key a key binding row binds, written on its light pill
   KEY_BINDING = "keyBinding",
@@ -594,9 +596,13 @@ end
 ---@param path string the image's path in the menu folder without its extension
 ---@return love.Texture
 function Theme:loadMenuImage(path)
-  local image = self:load_theme_img("menu/" .. path)
+  local image = self.menuImages[path]
   if not image then
-    error("No theme has the menu image " .. path .. " in its menu folder")
+    image = self:load_theme_img("menu/" .. path)
+    if not image then
+      error("No theme has the menu image " .. path .. " in its menu folder")
+    end
+    self.menuImages[path] = image
   end
   return image
 end
@@ -945,10 +951,12 @@ function Theme:deinitializeGraphics()
   end
 
   self.fontMaps = nil
+  self.menuImages = {}
 end
 
 function Theme:graphics_init(full)
   self.images = {}
+  self.menuImages = {}
   self.fontMaps = {}
   -- a theme that loads its graphics again reads its UI style files again, so one loaded less once it isn't current drops them
   self.uiStyleFiles = {}

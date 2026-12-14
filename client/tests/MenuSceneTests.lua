@@ -484,6 +484,29 @@ local function testAMenuOpensScrolledToItsTop()
   logger.trace("passed test testAMenuOpensScrolledToItsTop")
 end
 
+-- The page is one column at most 436 wide in the middle, 12 from the edges of a narrower screen: the top bar, then the rows
+-- down to the hint bar, which runs the screen's whole width along its bottom
+local function testThePageIsOneColumnBetweenTheTopBarAndTheHintBar()
+  withHome(function(stack, home)
+    local page = home.page
+    local topBar, menu, hints = page.topBar.layoutRect, page.menu.layoutRect, stack.hintBar.layoutRect
+    local topBarX, topBarY = page.topBar:getScreenPos()
+    local menuX, menuY = page.menu:getScreenPos()
+    assert(topBarX == 422 and topBarY == 14, "the top bar is 14 down in the middle, at " .. topBarX .. ", " .. topBarY)
+    assert(topBar.width == 436 and topBar.height == 46, "the top bar is 436x46, got " .. topBar.width .. "x" .. topBar.height)
+    assert(menuX == 422 and menuY == 72, "the rows start 12 under the top bar, at " .. menuX .. ", " .. menuY)
+    assert(menu.width == 436 and menu.height == 584, "the rows run down to 16 above the hint bar, got " .. menu.width .. "x"
+           .. menu.height)
+    assert(hints.y == 672 and hints.width == 1280 and hints.height == 48, "the hint bar runs along the bottom edge")
+  end)
+  local narrowHome = HomeScene(createHomeOptions({}))
+  withHomeOf(360, 780, narrowHome, function()
+    local x = narrowHome.page.menu:getScreenPos()
+    assert(x == 12 and narrowHome.page.menu.layoutRect.width == 336, "a narrow screen's column is 12 from its edges, at " .. x)
+  end)
+  logger.trace("passed test testThePageIsOneColumnBetweenTheTopBarAndTheHintBar")
+end
+
 -- Rows fill the column 8 apart from its top, 72 high with a subtitle and at least 56 without
 local function testRowsFillTheColumn8Apart()
   withHome(function(_, home)
@@ -1002,6 +1025,7 @@ testRowsCanOptOutOfTranslation()
 testARowThatMakesItsItemShowsItAsTheOtherRows()
 testLeavingAMenuTellsIt()
 testAMenuOpensScrolledToItsTop()
+testThePageIsOneColumnBetweenTheTopBarAndTheHintBar()
 testRowsFillTheColumn8Apart()
 testAOneLineMenusRowsAre44High4Apart()
 testAMenuSetsItsRowsTextSizes()

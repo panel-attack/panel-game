@@ -44,6 +44,8 @@ local ui = {
   Carousel = import("./Carousel"),
   ---@source ChangeInputButton.lua
   ChangeInputButton = import("./ChangeInputButton"),
+  ---@source ConfirmOverlay.lua
+  ConfirmOverlay = import("./ConfirmOverlay"),
   ---@source ConnectionWarning.lua
   ConnectionWarning = import("./ConnectionWarning"),
   ---@source FieldMenuItem.lua

@@ -3,6 +3,7 @@ local UIElement = require("client.src.ui.UIElement")
 local Layout = require("client.src.ui.Layout")
 local Theme = require("client.src.mods.Theme")
 local UIKeyPress = require("client.src.input.UIKeyPress")
+local touchHandler = require("client.src.ui.touchHandler")
 local TestInput = require("client.tests.TestInput")
 local TestUtils = require("common.tests.TestUtils")
 
@@ -316,6 +317,58 @@ local function aPickerTakesNewChoicesAndCanHaveNone()
   assertEqual(table.concat(changes, ","), "cheer.ogg", "The values reported")
 end
 
+-- Runs the test with the screen on the game's ui tree, where touches find it, and the canvas the screen's size, and takes it off
+-- afterwards
+---@param screen UiElement
+---@param test fun()
+local function withScreenTouchable(screen, test)
+  local canvasWidth, canvasHeight = GAME:getCanvasSize()
+  GAME:setCanvasSize(SCREEN_WIDTH, SCREEN_HEIGHT)
+  screen:setLayoutRule("floating", Layout.floatAt("leftTop"))
+  GAME.uiRoot:addChild(screen)
+  local ok, err = pcall(test)
+  touchHandler:release(-1, -1)
+  screen:detach()
+  GAME:setCanvasSize(canvasWidth, canvasHeight)
+  if not ok then
+    error(err, 0)
+  end
+end
+
+-- Taps the middle of the element
+---@param element UiElement
+local function tap(element)
+  local x, y = element:getScreenPos()
+  x, y = x + element.layoutRect.width / 2, y + element.layoutRect.height / 2
+  touchHandler:touch(x, y)
+  touchHandler:release(x, y)
+end
+
+-- A tap on the picker opens the list, a tap on a choice picks it, and a tap outside the list closes it unchanged
+local function tapsOpenPickAndCloseTheList()
+  local picker, changes = offHiddenShownPicker()
+  local source = TestInput.playerSource()
+  local screen = screenWithPickerAt(picker, 20, 20, source)
+  withScreenTouchable(screen, function()
+    GAME.uiRoot:layOut()
+    tap(picker)
+    GAME.uiRoot:layOut()
+    assert(picker.isOpen, "a tap on the picker should open the list")
+
+    tap(picker.choices[3])
+    assertEqual(table.concat(changes, ","), "shown", "The values a tap on a choice reported")
+    assert(not picker.isOpen, "a tap on a choice should close the list")
+
+    GAME.uiRoot:layOut()
+    tap(picker)
+    GAME.uiRoot:layOut()
+    touchHandler:touch(SCREEN_WIDTH - 5, SCREEN_HEIGHT - 5)
+    touchHandler:release(SCREEN_WIDTH - 5, SCREEN_HEIGHT - 5)
+    assert(not picker.isOpen, "a tap outside the list should close it")
+    assertEqual(#changes, 1, "The changes after a tap outside the list")
+  end)
+end
+
 -- A picker narrower than its widest name gives its picked name all its room but its padding, the gap and the indicator, so the
 -- name shrinks no more than it has to
 local function aNarrowPickerGivesItsNameAllItsRoom()
@@ -342,3 +395,4 @@ aWideListGrowsTowardTheRoomBesideThePicker()
 aListOnAShortScreenTakesTheBiggerSidesRoom()
 aListTooWideForTheScreenFitsBetweenItsSides()
 aPickerTakesNewChoicesAndCanHaveNone()
+tapsOpenPickAndCloseTheList()

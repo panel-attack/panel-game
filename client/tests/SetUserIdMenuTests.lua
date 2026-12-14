@@ -1,5 +1,8 @@
 local Theme = require("client.src.mods.Theme")
 local SetUserIdMenuScene = require("client.src.scenes.SetUserIdMenuScene")
+local MainMenuScene = require("client.src.scenes.MainMenuScene")
+local NavigationStack = require("client.src.NavigationStack")
+local inputFieldManager = require("client.src.ui.inputFieldManager")
 local save = require("client.src.save")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local SceneRecorder = require("client.tests.SceneRecorder")
@@ -11,6 +14,69 @@ local logger = require("common.lib.logger")
 local assertEqual = TestUtils.assertEqual
 
 local serverIp = "setUserIdMenuTests"
+
+-- Runs the test with the user id menu opened from the main menu's Settings > Profile, on a navigation stack of its own
+---@param test fun(menu: SetUserIdMenuScene, mainMenu: MainMenuScene)
+local function withUserIdMenu(test)
+  local navigationStack = GAME.navigationStack
+  local selectedInputField = inputFieldManager.selectedInputField
+  GAME.navigationStack = NavigationStack({})
+  local ok, err = pcall(function()
+    local mainMenu = MainMenuScene()
+    GAME.navigationStack:push(mainMenu)
+    GAME.navigationStack:updateSelf(1 / 60)
+    SceneRecorder.openRowTitled(GAME.navigationStack, "menu_settings")
+    SceneRecorder.openRowTitled(GAME.navigationStack, "menu_profile")
+    local menu = SetUserIdMenuScene({serverIp = serverIp})
+    GAME.navigationStack:push(menu)
+    GAME.navigationStack:updateSelf(1 / 60)
+    test(menu, mainMenu)
+  end)
+  GAME.navigationStack = navigationStack
+  inputFieldManager.selectedInputField = selectedInputField
+  love.keyboard.setTextInput(false)
+  love.filesystem.remove("servers/" .. serverIp .. "/user_id.txt")
+  love.filesystem.remove("servers/" .. serverIp)
+  assert(ok, err)
+end
+
+local function testConfirmingAnIdReturnsToProfileListingItsServer()
+  withUserIdMenu(function(menu, mainMenu)
+    menu.idInputField.value = "12345"
+
+    menu:confirmId()
+    GAME.navigationStack:updateSelf(1 / 60)
+
+    assert(save.read_user_id_file(serverIp) == "12345", "the id is saved")
+    local profile = GAME.navigationStack:getActiveScene() --[[@as MenuScene]]
+    assert(profile:getOwner() == mainMenu and profile.options.title == "menu_profile", "the main menu's Profile is shown again")
+    local listsTheServer = false
+    for _, item in ipairs(profile.page.menu.menuItems) do
+      if item.subtitle ~= nil and item.subtitle.text == serverIp then
+        listsTheServer = true
+      end
+    end
+    assert(listsTheServer, "Profile lists the server with an id now")
+    assert(inputFieldManager.selectedInputField == nil, "the id field no longer takes typed text")
+  end)
+  logger.trace("passed test testConfirmingAnIdReturnsToProfileListingItsServer")
+end
+
+local function testConfirmingNoIdLeavesWithoutTakingTypedText()
+  withUserIdMenu(function(menu, mainMenu)
+    menu.idInputField.value = ""
+
+    menu:confirmId()
+    GAME.navigationStack:updateSelf(1 / 60)
+
+    assert(save.read_user_id_file(serverIp) == nil, "no id is saved")
+    local profile = GAME.navigationStack:getActiveScene() --[[@as MenuScene]]
+    assert(profile:getOwner() == mainMenu and profile.options.title == "menu_profile", "the main menu's Profile is shown again")
+    assert(inputFieldManager.selectedInputField == nil, "the id field no longer takes typed text")
+  end)
+  logger.trace("passed test testConfirmingNoIdLeavesWithoutTakingTypedText")
+end
+
 
 -- Runs the test on a new menu with the saving of the ID, the sounds and the navigation stack stubbed
 ---@param testFunction fun(menu: SetUserIdMenuScene, recording: SceneRecording, written: string[])
@@ -111,6 +177,8 @@ local function testTheMenuTakesPressesOnlyWhileNothingIsTyped()
 end
 
 logger.info("running SetUserIdMenuTests")
+testConfirmingAnIdReturnsToProfileListingItsServer()
+testConfirmingNoIdLeavesWithoutTakingTypedText()
 testTheFieldIsTheFirstRowAndIsTypedIntoAtOnce()
 testTheCardAsksForTheIdAndWarns()
 testGoSavesADigitOnlyIdAndLeaves()

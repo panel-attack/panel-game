@@ -94,7 +94,7 @@ In the most recent version, Panel Attack uses a scene system governed by the `Na
 This `NavigationStack` holds onto a table of scenes with the latest scene being the active one.
 It provides various functions to alter that table to navigate between the scenes and add new ones.
 A scene must be able to deal with user inputs and control audio and visuals and can have any level of complexity.  
-In the current version of Panel Attack, the title screen is a single scene and so is the entire options menu (including sub menus). Character selection is also a single scene and so is ingame.  
+In the current version of Panel Attack, the title screen is a single scene and so is the main menu with every menu below it, Settings included. Character selection is also a single scene and so is ingame.  
 
 Scenes can broadly be divided in 3 types of scenes:
 - menu and configuration

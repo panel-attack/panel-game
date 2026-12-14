@@ -1,4 +1,5 @@
 local ChallengeModeMenuScene = require("client.src.scenes.ChallengeModeMenuScene")
+local ChallengeModeRecapScene = require("client.src.scenes.ChallengeModeRecapScene")
 local MainMenuScene = require("client.src.scenes.MainMenuScene")
 local ChallengeModeSave = require("client.src.ChallengeModeSave")
 local ChallengeMode = require("client.src.ChallengeMode")
@@ -311,6 +312,71 @@ local function testBackLeavesTheMenu()
   logger.trace("passed test testBackLeavesTheMenu")
 end
 
+-- Runs the test on a navigation stack of its own showing the main menu's Single Player, with Challenge on a save nobody else
+-- uses, shutting down any challenge the test starts
+---@param prepareSave fun(save: ChallengeModeSave)
+---@param test fun(stack: NavigationStack, singlePlayer: Scene, save: ChallengeModeSave)
+local function withSinglePlayer(prepareSave, test)
+  removeSaveFiles()
+  local save = ChallengeModeSave.load(SAVE_NAME)
+  prepareSave(save)
+  local challengeModeSave, battleRoom = GAME.challengeModeSave, GAME.battleRoom
+  GAME.challengeModeSave = save
+  local ok, err = pcall(SceneRecorder.runOnStack, MainMenuScene(), function(recording)
+    local stack = recording.stack --[[@as NavigationStack]]
+    SceneRecorder.openRowTitled(stack, "menu_single_player")
+    test(stack, stack:getActiveScene(), save)
+  end)
+  if GAME.battleRoom and GAME.battleRoom ~= battleRoom then
+    GAME.battleRoom:shutdown()
+  end
+  GAME.challengeModeSave, GAME.battleRoom = challengeModeSave, battleRoom
+  removeSaveFiles()
+  assert(ok, err)
+end
+
+-- Continue goes on to the run's character select in place of Challenge's menus, so leaving it lands on Single Player, where
+-- Challenge was opened, and Challenge opened again still offers to continue the run
+local function testBackFromTheCharacterSelectLandsWhereChallengeWasOpened()
+  withSinglePlayer(function(save)
+    save:saveRun(runOnStageTwo(1))
+  end, function(stack, singlePlayer)
+    open("menu_challenge")
+    openDifficulty(1)
+    open("challenge_continue")
+    local characterSelect = stack:getActiveScene() --[[@as CharacterSelectChallengeScene]]
+    assertEqual(characterSelect.name, "CharacterSelectChallengeScene", "The scene Continue goes on to")
+    assertEqual(#stack.scenes, 3, "The scenes up to the character select: Home, Single Player and it")
+
+    characterSelect.ui.leaveButton.onClick()
+    SceneRecorder.settle()
+
+    assert(stack:getActiveScene() == singlePlayer, "back from the character select lands on Single Player")
+    open("menu_challenge")
+    openDifficulty(1)
+    assertEqual(rowTitles(), "challenge_continue,challenge_new_game", "The rows of the difficulty opened again")
+  end)
+  logger.trace("passed test testBackFromTheCharacterSelectLandsWhereChallengeWasOpened")
+end
+
+-- The recap at the end of a run started from Single Player leaves for Single Player, where Challenge was opened
+local function testTheEndOfARunStartedFromSinglePlayerLandsOnSinglePlayer()
+  withSinglePlayer(function() end, function(stack, singlePlayer)
+    open("menu_challenge")
+    openDifficulty(1)
+    open("challenge_new_game")
+    local challengeMode = GAME.battleRoom --[[@as ChallengeMode]]
+    local recap = ChallengeModeRecapScene({challengeMode = challengeMode})
+    stack:push(recap)
+    recap.recapStartTime = love.timer.getTime() - recap.minDisplayTime
+
+    recap:leaveIfShownLongEnough()
+
+    assert(stack:getActiveScene() == singlePlayer, "the recap lands on Single Player")
+  end)
+  logger.trace("passed test testTheEndOfARunStartedFromSinglePlayerLandsOnSinglePlayer")
+end
+
 testTheRowsAreEveryDifficultyUnderChallenge()
 testTheMenuOpensOnTheLastPlayedDifficulty()
 testADifficultysRowShowsItsStageAndContinues()
@@ -323,3 +389,5 @@ testBackingOutOfTheNewGameKeepsTheRunWithTheCancelSound()
 testTheCardShowsTheRunsStagesContinuesAndTime()
 testWithoutARunTheCardShowsTheStatusAndTheBestsAlone()
 testBackLeavesTheMenu()
+testBackFromTheCharacterSelectLandsWhereChallengeWasOpened()
+testTheEndOfARunStartedFromSinglePlayerLandsOnSinglePlayer()

@@ -237,6 +237,14 @@ local function testRowCountsTheModsListedUnderIt()
   assertEqual(table.concat(counts, ","), "2,3,0,0,0,3,0,2", "the mod counts")
 end
 
+-- A hidden mod is still on, only an off one is not
+local function testCountsTheModsThatAreOn()
+  local settings = ModSettings("unused")
+  settings:setStatus("characters", "PPL/Gym Leaders", "off")
+  local modsOn, modCount = buildFolderTree(installedCharacters(), settings):countModsOn()
+  assertEqual(modsOn .. " of " .. modCount, "4 of 6", "The mods on")
+end
+
 testUserModKeyIsRelativeToTheSaveDirectory()
 testBundledModKeyIsUnderBuiltin()
 testDefaultPanelSetKeyIsUnderBuiltin()
@@ -260,3 +268,4 @@ testBundleListsItsSubModsFromOtherFoldersAfterItsChildren()
 testCollapsedBundleHidesItsSubMods()
 testLinkedNodesAreTheInstalledSubModsOutsideTheBundle()
 testRowCountsTheModsListedUnderIt()
+testCountsTheModsThatAreOn()

@@ -177,6 +177,20 @@ function ModFolderTree:getModNodesInOrder()
   return nodes
 end
 
+-- Returns how many of the tree's mods are on, shown or hidden, and how many there are
+---@return integer modsOn
+---@return integer modCount
+function ModFolderTree:countModsOn()
+  local nodes = self:getModNodesInOrder()
+  local modsOn = 0
+  for _, node in ipairs(nodes) do
+    if self:getEffectiveStatus(node) ~= "off" then
+      modsOn = modsOn + 1
+    end
+  end
+  return modsOn, #nodes
+end
+
 -- Returns whether the node is inside the folder at any depth
 ---@param node ModFolderNode
 ---@param folder ModFolderNode
