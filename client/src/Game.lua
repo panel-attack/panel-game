@@ -275,6 +275,7 @@ function Game:setupRoutine()
   SoundController:applyConfigVolumes()
 
   self:createDirectoriesIfNeeded()
+  self:reportHiddenPuzzles()
 
   self:cleanupOldVersions()
   self:writeReleaseStreamDefinition()
@@ -309,6 +310,13 @@ function Game:initializeLocalPlayer()
       end
     end
   end)
+end
+
+-- Reads the player's puzzle files, so boot lists the puzzles they can't load on the mod validation screen
+function Game:reportHiddenPuzzles()
+  local puzzleLibrary = PuzzleLibrary()
+  puzzleLibrary:puzzleSetFromPath(consts.PUZZLES_SAVE_DIRECTORY)
+  ModLoader.setInvalidFiles("puzzles", puzzleLibrary.problemsByFile)
 end
 
 function Game:createDirectoriesIfNeeded()

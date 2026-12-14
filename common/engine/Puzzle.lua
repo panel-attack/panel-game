@@ -494,13 +494,16 @@ function Puzzle:validate()
   local illegalCharacters = {}
   local pendingGarbageStart = nil
   local pendingGarbageStartIndex = 0
+  local hasGarbageOutsideABlock = false
   for i = 1, #self.stack do
     local char = string.sub(self.stack, i, i)
     if not tableUtils.contains(Puzzle.LEGAL_CHARACTERS, char)
       and not tableUtils.contains(illegalCharacters, char) then
       table.insert(illegalCharacters, char)
     end
-    if char == "[" or char == "{" then
+    if not pendingGarbageStart and (char == "=" or char == "]" or char == "}") then
+      hasGarbageOutsideABlock = true
+    elseif char == "[" or char == "{" then
       if not pendingGarbageStart then
         pendingGarbageStart = char
         pendingGarbageStartIndex = i
@@ -508,8 +511,8 @@ function Puzzle:validate()
         errMessage = errMessage ..
         "\nPuzzlestring contains invalid garbage notation, make sure you close garbage before you open another."
       end
-    elseif char == "]" and pendingGarbageStart ~= "[" and pendingGarbageStart
-      or char == "}" and pendingGarbageStart ~= "{" and pendingGarbageStart then
+    elseif char == "]" and pendingGarbageStart ~= "["
+      or char == "}" and pendingGarbageStart ~= "{" then
         errMessage = errMessage ..
         "\nPuzzlestring contains invalid garbage notation, make sure to not mix the symbols for opening/closing regular and shock garbage in your puzzle."
     elseif char == "]" and pendingGarbageStart == "["
@@ -528,6 +531,11 @@ function Puzzle:validate()
         end
         pendingGarbageStart = nil
     end
+  end
+
+  if hasGarbageOutsideABlock or pendingGarbageStart then
+    errMessage = errMessage ..
+    "\nPuzzlestring contains invalid garbage notation, make sure every garbage block opens with [ or { and closes with ] or }."
   end
 
   if #illegalCharacters > 0 then

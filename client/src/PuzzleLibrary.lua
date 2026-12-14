@@ -8,10 +8,13 @@ local tableUtils = require("common.lib.tableUtils")
 -- A puzzle collection is a set of all puzzles that can be queried and filtered for a subset.
 ---@class PuzzleLibrary
 ---@field puzzleResults Scores?
+---@field problemsByFile table<string, string> why puzzles were left out of each file read, or why the file couldn't be read, by
+--- its path
 local PuzzleLibrary =
     class(
       function(self, puzzleResults)
         self.puzzleResults = puzzleResults
+        self.problemsByFile = {}
       end
     )
 
@@ -87,9 +90,19 @@ function PuzzleLibrary:addPuzzleSetDirToPuzzleSet(puzzleSet, fullPath)
   end
 end
 
--- Helper function to load from a puzzle file
+-- Helper function to load from a puzzle file, keeping why puzzles were left out of it, or why it couldn't be read, in
+-- problemsByFile. A file that stops the loader loads nothing rather than stopping boot, which reads the player's files.
 function PuzzleLibrary:puzzleSetsFromFile(path)
-  local puzzleSets = PuzzleSet.loadFromFile(path)
+  local problems = {}
+  local loaded, puzzleSets = pcall(PuzzleSet.loadFromFile, path, problems)
+  if not loaded then
+    problems[#problems + 1] = "it couldn't be read: " .. tostring(puzzleSets)
+    logger.warn("Skipping puzzle file " .. path .. ", " .. problems[#problems])
+    puzzleSets = {}
+  end
+  if #problems > 0 then
+    self.problemsByFile[path] = table.concat(problems, "\n")
+  end
 
   return puzzleSets
 end

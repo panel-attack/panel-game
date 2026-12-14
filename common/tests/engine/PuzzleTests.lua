@@ -105,6 +105,20 @@ function PuzzleTests.validationGarbageShapeCountsRowsFromTheBottomRight()
   assert(alignedCombo:validate(), "combo garbage within one board row was refused")
 end
 
+-- PuzzleSource:createPanels reads garbage body and openers only inside a block, so a puzzle with them outside one crashes it
+function PuzzleTests.validationGarbageOutsideABlock()
+  local strayBody = Puzzle({puzzleType = "moves", moves = 2, stack = "1=1212"})
+  local unclosedRegular = Puzzle({puzzleType = "moves", moves = 2, stack = "[=1212"})
+  local unclosedShock = Puzzle({puzzleType = "moves", moves = 2, stack = "{=1212"})
+  local unopenedRegular = Puzzle({puzzleType = "moves", moves = 2, stack = "1212]1"})
+  local unopenedShock = Puzzle({puzzleType = "moves", moves = 2, stack = "1212}1"})
+  for _, puzzle in ipairs({strayBody, unclosedRegular, unclosedShock, unopenedRegular, unopenedShock}) do
+    local isValid, validationMessage = puzzle:validate()
+    assert(not isValid, "garbage outside a block was accepted in " .. puzzle.stack)
+    assert(string.match(validationMessage, "invalid garbage notation"), validationMessage)
+  end
+end
+
 function PuzzleTests.validationValid()
   local puzzle = Puzzle({puzzleType = "moves", moves = 2, stack = "{====}929999[====]040000224999949999"})
   local isValid, validationMessage = puzzle:validate()
@@ -184,6 +198,7 @@ PuzzleTests.validationGarbageCoherence2()
 PuzzleTests.validationGarbageCoherence3()
 PuzzleTests.validationGarbageCoherence4()
 PuzzleTests.validationGarbageShapeCountsRowsFromTheBottomRight()
+PuzzleTests.validationGarbageOutsideABlock()
 PuzzleTests.validationValid()
 
 function PuzzleTests.testFilledPuzzleString()
