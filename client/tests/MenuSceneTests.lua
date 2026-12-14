@@ -6,6 +6,7 @@ local UIKeyPress = require("client.src.input.UIKeyPress")
 local InputSource = require("client.src.input.InputSource")
 local Scene = require("client.src.scenes.Scene")
 local MenuScene = require("client.src.scenes.MenuScene")
+local InputConfigMenuScene = require("client.src.scenes.InputConfigMenuScene")
 local TestInput = require("client.tests.TestInput")
 local SceneRecorder = require("client.tests.SceneRecorder")
 local TestUtils = require("common.tests.TestUtils")
@@ -900,6 +901,20 @@ local function testASceneOfferingNothingHidesTheHintBar()
   logger.trace("passed test testASceneOfferingNothingHidesTheHintBar")
 end
 
+-- The screens of their own content, such as the controls, offer back on the stack's hint bar like every menu
+local function testScenesOfTheirOwnContentOfferBack()
+  withHome(function(stack)
+    for _, scene in ipairs({InputConfigMenuScene()}) do
+      stack:push(scene)
+      settle()
+      assertEqual(hintActions(stack), "back", "The hints over " .. scene.name)
+      stack:pop()
+      settle()
+    end
+  end)
+  logger.trace("passed test testScenesOfTheirOwnContentOfferBack")
+end
+
 -- A menu's heading is the first in its rows' flow, worked out each time the menu is shown, and shows while it has no rows
 local function testAMenusHeadingShowsOverItsRowsAndWithoutThem()
   local message = "Select a player name to ask for a match."
@@ -977,6 +992,7 @@ testOpenRunsARowsAction()
 testHintsOfferBackOnlyAboveHome()
 testHintsFollowTheSelectionOntoAndOffARowThatOpens()
 testASceneOfferingNothingHidesTheHintBar()
+testScenesOfTheirOwnContentOfferBack()
 testRowsShowTheirBadgeAndCheckAsTheyAreWhenShown()
 testAListOfMoreRowsThanFitScrollsThem()
 testDownFromTheLastWholeRowShowsTheNextOneWhole()

@@ -1,5 +1,4 @@
 local InputConfigMenuScene = require("client.src.scenes.InputConfigMenuScene")
-local TestScreen = require("client.tests.TestScreen")
 local input = require("client.src.inputManager")
 local joystickManager = require("common.lib.joystickManager")
 local consts = require("common.engine.consts")
@@ -9,6 +8,9 @@ local logger = require("common.lib.logger")
 local TestInput = require("client.tests.TestInput")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local NavigationStack = require("client.src.NavigationStack")
+local SceneRecorder = require("client.tests.SceneRecorder")
+local touchHandler = require("client.src.ui.touchHandler")
+local TestScreen = require("client.tests.TestScreen")
 
 local assertEqual = TestUtils.assertEqual
 
@@ -71,65 +73,116 @@ end
 ---@return InputSource
 local function focusAPlayerOn(menu)
   local source = TestInput.playerSource()
-  menu.uiRoot:focusChild(menu.screen, source)
+  menu.uiRoot:focusChild(menu.page, source)
   return source
 end
 
--- The configuration row and the buttons are on the screen, the key rows between them scrolling in the room they leave
-local function testTheKeyRowsScrollBetweenBarsHoldingTheConfigurationRowAndTheButtons()
-  local menu = InputConfigMenuScene()
-  TestScreen.layOutScene(menu)
+-- A top bar naming the screen Controls, the configuration row and the buttons are on the bar across the screen's top, the key
+-- rows scrolling in the room under it down to the hint bar along the screen's bottom
+local function testTheKeyRowsScrollUnderABarHoldingTheTopBarTheConfigurationRowAndTheButtons()
+  local menu = TestScreen.layOutScene(InputConfigMenuScene())
 
-  local topBarX, topBarY = menu.topBar:getScreenPos()
-  local _, bottomBarY = menu.bottomBar:getScreenPos()
+  local barX, barY = menu.page.head:getScreenPos()
+  local _, topBarY = menu.page.topBar:getScreenPos()
   local _, rowY = menu.configurationRow:getScreenPos()
-  local _, keysY = menu.keysMenu:getScreenPos()
   local _, buttonsY = menu.buttonRow:getScreenPos()
-  assertEqual(topBarX, 0, "The top bar's left")
-  assertEqual(topBarY, 0, "The top bar's top")
-  assertEqual(menu.topBar.layoutRect.width, consts.CANVAS_WIDTH, "The top bar's width")
-  assertEqual(bottomBarY + menu.bottomBar.layoutRect.height, consts.CANVAS_HEIGHT, "The bottom bar's bottom")
-  assertEqual(menu.bottomBar.layoutRect.width, consts.CANVAS_WIDTH, "The bottom bar's width")
-  assert(rowY >= topBarY and rowY + menu.configurationRow.layoutRect.height <= topBarY + menu.topBar.layoutRect.height,
-         "The configuration row should be on the top bar")
-  assert(buttonsY >= bottomBarY, "The buttons should be on the bottom bar")
-  assertEqual(keysY, topBarY + menu.topBar.layoutRect.height, "The key rows' top, the top bar's bottom")
-  assertEqual(keysY + menu.keysMenu.layoutRect.height, bottomBarY, "The key rows' bottom, the bottom bar's top")
-  assertEqual(menu.keysMenu.layoutRect.width, 470, "The key rows' width on the canvas")
-  assertEqual(menu.configurationRow.layoutRect.width, 470, "The configuration row's width on the canvas")
-  logger.trace("passed test testTheKeyRowsScrollBetweenBarsHoldingTheConfigurationRowAndTheButtons")
+  local _, keysY = menu.keysMenu:getScreenPos()
+  assertEqual(barX, 0, "The bar's left")
+  assertEqual(barY, 0, "The bar's top")
+  assertEqual(menu.page.head.layoutRect.width, consts.CANVAS_WIDTH, "The bar's width")
+  assertEqual(topBarY, 14, "The top bar's top, where a menu page's is")
+  assert(rowY > topBarY and buttonsY > rowY, "the configuration row should be under the top bar and the buttons under it")
+  assert(buttonsY + menu.buttonRow.layoutRect.height <= barY + menu.page.head.layoutRect.height, "the buttons should be on the bar")
+  assertEqual(keysY, barY + menu.page.head.layoutRect.height, "The key rows' top, the bar's bottom")
+  assertEqual(keysY + menu.keysMenu.layoutRect.height, consts.CANVAS_HEIGHT - 48, "The key rows' bottom, the hint bar's top")
+  assertEqual(menu.keysMenu.layoutRect.width, 436, "The key rows' width on the canvas, a menu page's column's")
+  assertEqual(menu.configurationRow.layoutRect.width, 436, "The configuration row's width on the canvas")
+  assertEqual(menu:getTitle(), loc("menu_controls"), "The screen's title")
+  local titles = {}
+  for i, button in ipairs(menu.buttonRow.buttons) do
+    titles[i] = button.title.text
+  end
+  assertEqual(table.concat(titles, ","), "input_reset_to_default,input_clear_all,op_all_keys", "The buttons, in order")
+  logger.trace("passed test testTheKeyRowsScrollUnderABarHoldingTheTopBarTheConfigurationRowAndTheButtons")
 end
 
--- Down goes from the configuration row through every key row to the buttons, and up from the first key row back; only the
--- part the presses go to is drawn selected
-local function testUpAndDownMoveBetweenTheConfigurationRowTheKeysAndTheButtons()
+-- On a phone the configuration row, the key rows and the buttons take the screen's width less 12 each side, the buttons as wide
+-- as each other
+local function testOnAPhoneTheColumnIsTheScreenLess12EachSide()
+  local menu = InputConfigMenuScene()
+  TestScreen.put(menu.uiRoot, 390, 844)
+  menu:layOut()
+
+  for _, part in ipairs({menu.configurationRow, menu.keysMenu, rowOfKey(menu, "Swap1"), menu.buttonRow}) do
+    local x = part:getScreenPos()
+    assertEqual(x, 12, "The left of the " .. part.TYPE)
+    assertEqual(part.layoutRect.width, 390 - 24, "The width of the " .. part.TYPE)
+  end
+  local buttons = menu.buttonRow.buttons
+  for i = 2, #buttons do
+    assert(math.abs(buttons[i].layoutRect.width - buttons[1].layoutRect.width) <= 2, "the buttons should be as wide as each other")
+  end
+  local last = buttons[#buttons]
+  local lastX = last:getScreenPos()
+  assert(lastX + last.layoutRect.width <= 390 - 12, "the last button should end inside the column")
+  logger.trace("passed test testOnAPhoneTheColumnIsTheScreenLess12EachSide")
+end
+
+-- Down goes from the configuration row to the buttons and on through every key row, and up back; only the part the presses go
+-- to is drawn selected
+local function testUpAndDownMoveBetweenTheConfigurationRowTheButtonsAndTheKeys()
   local menu = InputConfigMenuScene()
   local source = focusAPlayerOn(menu)
   assert(menu.configurationRow.isSelected, "The configuration row should start selected")
-
-  TestInput.dispatch(menu.uiRoot, source, UIKeyPress.DOWN)
-  assert(rowOfKey(menu, "Up").isSelected and not menu.configurationRow.isSelected, "Down should select the Up row alone")
-  TestInput.dispatch(menu.uiRoot, source, UIKeyPress.UP)
-  assert(menu.configurationRow.isSelected and not rowOfKey(menu, "Up").isSelected, "Up should select the configuration row alone")
   TestInput.dispatch(menu.uiRoot, source, UIKeyPress.UP)
   assert(menu.configurationRow.isSelected, "Up from the configuration row should stay on it")
 
+  TestInput.dispatch(menu.uiRoot, source, UIKeyPress.DOWN)
+  assert(menu.buttonRow.isSelected and not menu.configurationRow.isSelected, "Down should select the buttons alone")
+  assertEqual(menu.buttonRow:getControl().title.text, "input_reset_to_default", "The button selected on reaching the row")
+  TestInput.dispatch(menu.uiRoot, source, UIKeyPress.RIGHT)
+  assertEqual(menu.buttonRow:getControl().title.text, "input_clear_all", "The button selected after right")
+  TestInput.dispatch(menu.uiRoot, source, UIKeyPress.DOWN)
+  assert(rowOfKey(menu, "Up").isSelected and not menu.buttonRow.isSelected, "Down from the buttons should select the Up row alone")
+  TestInput.dispatch(menu.uiRoot, source, UIKeyPress.UP)
+  assert(menu.buttonRow.isSelected and not rowOfKey(menu, "Up").isSelected, "Up from the Up row should select the buttons alone")
+  TestInput.dispatch(menu.uiRoot, source, UIKeyPress.UP)
+  assert(menu.configurationRow.isSelected and not menu.buttonRow.isSelected, "Up should select the configuration row alone")
+
+  TestInput.dispatch(menu.uiRoot, source, UIKeyPress.DOWN)
   for _ = 1, #consts.KEY_NAMES do
     TestInput.dispatch(menu.uiRoot, source, UIKeyPress.DOWN)
   end
   assert(rowOfKey(menu, "Start").isSelected, "Down through the key rows should reach Start")
   TestInput.dispatch(menu.uiRoot, source, UIKeyPress.DOWN)
-  assert(menu.buttonRow.isSelected and not rowOfKey(menu, "Start").isSelected, "Down from Start should select the buttons alone")
-  assertEqual(menu.buttonRow:getControl().title.text, "op_all_keys", "The button selected on reaching the row")
-  TestInput.dispatch(menu.uiRoot, source, UIKeyPress.LEFT)
-  assertEqual(menu.buttonRow:getControl().title.text, "op_all_keys", "The button selected after left from the first, which doesn't wrap")
-  TestInput.dispatch(menu.uiRoot, source, UIKeyPress.RIGHT)
-  assertEqual(menu.buttonRow:getControl().title.text, "input_clear_all", "The button selected after right")
-  TestInput.dispatch(menu.uiRoot, source, UIKeyPress.DOWN)
-  assert(menu.buttonRow.isSelected, "Down from the buttons should stay on them")
-  TestInput.dispatch(menu.uiRoot, source, UIKeyPress.UP)
-  assert(rowOfKey(menu, "Start").isSelected and not menu.buttonRow.isSelected, "Up from the buttons should select Start alone")
-  logger.trace("passed test testUpAndDownMoveBetweenTheConfigurationRowTheKeysAndTheButtons")
+  assert(rowOfKey(menu, "Start").isSelected, "Down from Start should stay on it")
+  logger.trace("passed test testUpAndDownMoveBetweenTheConfigurationRowTheButtonsAndTheKeys")
+end
+
+-- A tap on the configuration row's picked choice brings the selection to the row from the key rows
+local function testATapOnTheConfigurationRowSelectsIt()
+  local menu = InputConfigMenuScene()
+  local source = focusAPlayerOn(menu)
+  GAME.navigationStack:setVisibility(false)
+  GAME.uiRoot:addChild(menu.uiRoot)
+  menu.uiRoot:setVisibility(true)
+  local ok, err = pcall(function()
+    GAME.uiRoot:layOut()
+    TestInput.dispatch(menu.uiRoot, source, UIKeyPress.DOWN)
+    TestInput.dispatch(menu.uiRoot, source, UIKeyPress.DOWN)
+    assert(rowOfKey(menu, "Up").isSelected, "Down twice should select the Up row")
+    local buttonGroup = menu.configurationRow.buttonGroup
+    local x, y = buttonGroup.buttons[buttonGroup.selectedIndex]:getScreenPos()
+    touchHandler:touch(x + 4, y + 4)
+    touchHandler:release(x + 4, y + 4)
+    assert(menu.configurationRow.isSelected and not menu.buttonRow.isSelected and not rowOfKey(menu, "Up").isSelected,
+           "the tap should select the configuration row alone")
+  end)
+  touchHandler:release(0, 0)
+  menu.uiRoot:detach()
+  GAME.navigationStack:setVisibility(true)
+  assert(ok, err)
+  logger.trace("passed test testATapOnTheConfigurationRowSelectsIt")
 end
 
 -- Selecting a key row the screen's room cuts off scrolls it, with its section heading over it, wholly into view
@@ -137,7 +190,7 @@ local function testSelectingAKeyRowScrollsItIntoView()
   local menu = InputConfigMenuScene()
   local source = focusAPlayerOn(menu)
   TestScreen.layOutScene(menu)
-  for _ = 1, #consts.KEY_NAMES do
+  for _ = 1, #consts.KEY_NAMES + 1 do
     TestInput.dispatch(menu.uiRoot, source, UIKeyPress.DOWN)
   end
   menu:layOut()
@@ -166,27 +219,29 @@ local function testRightOnTheConfigurationRowPicksTheNextConfiguration()
   logger.trace("passed test testRightOnTheConfigurationRowPicksTheNextConfiguration")
 end
 
--- Back warns while a configuration has some of its keys bound but not all, and stops once it has all
-local function testBackWarnsWhileAConfigurationIsIncomplete()
+-- Back, from the keys or the top bar's arrow, stays while a configuration has some of its keys bound but not all, and leaves
+-- once it has all
+local function testBackStaysWhileAConfigurationIsIncomplete()
   local configuration = input.inputConfigurations[1]
   local swap1 = configuration.Swap1
-  local ok, err = pcall(function()
+  local ok, err = pcall(SceneRecorder.run, function(recording)
     local menu = InputConfigMenuScene()
-    assert(not menu.backButton.isWarning, "Back should not warn while every configuration is complete")
-
     configuration.Swap1 = nil
     menu:refreshUI()
-    assert(menu.backButton.isWarning, "Back should warn while a configuration misses a key")
+    menu.page.topBar.backButton:onClick()
+    TestInput.dispatchToScene(menu, UIKeyPress.BACK)
+    assertEqual(recording.pops, 0, "The times back left while a configuration misses a key")
 
     configuration.Swap1 = swap1
     menu:refreshUI()
-    assert(not menu.backButton.isWarning, "Back should stop warning once the configuration is complete again")
+    menu.page.topBar.backButton:onClick()
+    assertEqual(recording.pops, 1, "The times the arrow left once the configuration is complete")
   end)
   configuration.Swap1 = swap1
   if not ok then
     error(err, 0)
   end
-  logger.trace("passed test testBackWarnsWhileAConfigurationIsIncomplete")
+  logger.trace("passed test testBackStaysWhileAConfigurationIsIncomplete")
 end
 
 -- Runs the test with the first configuration's Swap1 bound to the stand-in gamepad's A button and the gamepad connected,
@@ -268,7 +323,8 @@ local function bindOnlyUp(configuration, key)
   input:updateInputConfiguration(configuration)
 end
 
--- With every configuration in use, the row's title and every choice of a configuration still fit in the row side by side
+-- With every configuration in use, the row's title, written smaller where it must, and every choice of a configuration still fit
+-- in the row side by side
 local function testEveryConfigurationChoiceFitsBesideTheRowsTitle()
   withBindingsPutBack(function()
     for i, configuration in ipairs(input.inputConfigurations) do
@@ -276,8 +332,7 @@ local function testEveryConfigurationChoiceFitsBesideTheRowsTitle()
         bindOnlyUp(configuration, "f" .. i)
       end
     end
-    local menu = InputConfigMenuScene()
-    TestScreen.layOutScene(menu)
+    local menu = TestScreen.layOutScene(InputConfigMenuScene())
     local row, group = menu.configurationRow, menu.configurationGroup
     assertEqual(#group.buttons, input.maxConfigurations, "The configuration choice count")
 
@@ -353,14 +408,47 @@ local function testLeavingSavesBindingsNotYetSaved()
   end
 end
 
+-- Returns the labels under the element whose text is one of the texts, by their text
+---@param element UiElement
+---@param texts table<string, true>
+---@param found table<string, UiElement>?
+---@return table<string, UiElement>
+local function labelsWithTexts(element, texts, found)
+  found = found or {}
+  if element.TYPE == "Label" and texts[element.text] then
+    found[element.text] = element
+  end
+  for _, child in ipairs(element.children) do
+    labelsWithTexts(child, texts, found)
+  end
+  return found
+end
+
+-- The key rows are over the menu background, and each section's heading sits on a backing so it reads over it
+local function testTheMenuBackgroundIsUnderTheMenuAndEachHeadingIsOnABacking()
+  local menu = InputConfigMenuScene()
+  assert(menu.showsMenuBackground, "the input configuration shows the menu background")
+  local headings = {input_section_moving = true, input_section_actions = true, input_section_other = true}
+  local labels = labelsWithTexts(menu.keysMenu, headings)
+  for heading in pairs(headings) do
+    local label = labels[heading]
+    assert(label, "no heading " .. heading)
+    assertEqual(label.parent.TYPE, "BackingPanel", "What the heading " .. heading .. " sits on")
+  end
+  logger.trace("passed test testTheMenuBackgroundIsUnderTheMenuAndEachHeadingIsOnABacking")
+end
+
 testAnIdleFrameKeepsTheConfigurationChoices()
 testDisconnectingAGamepadRenamesItsBindings()
-testTheKeyRowsScrollBetweenBarsHoldingTheConfigurationRowAndTheButtons()
-testUpAndDownMoveBetweenTheConfigurationRowTheKeysAndTheButtons()
+testTheKeyRowsScrollUnderABarHoldingTheTopBarTheConfigurationRowAndTheButtons()
+testOnAPhoneTheColumnIsTheScreenLess12EachSide()
+testUpAndDownMoveBetweenTheConfigurationRowTheButtonsAndTheKeys()
+testATapOnTheConfigurationRowSelectsIt()
 testSelectingAKeyRowScrollsItIntoView()
 testRightOnTheConfigurationRowPicksTheNextConfiguration()
-testBackWarnsWhileAConfigurationIsIncomplete()
+testBackStaysWhileAConfigurationIsIncomplete()
 testEveryConfigurationChoiceFitsBesideTheRowsTitle()
 testAPickedConfigurationNoLongerOfferedLeavesTheFirstPicked()
 testAnotherConfigurationAmongTheSameChoicesIsPicked()
 testLeavingSavesBindingsNotYetSaved()
+testTheMenuBackgroundIsUnderTheMenuAndEachHeadingIsOnABacking()

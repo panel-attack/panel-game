@@ -42,6 +42,15 @@ local PlayerInputDeviceSlot = class(function(self, options)
   self:createDeviceIcon()
 end, UiElement)
 
+-- Sets the drawing color the progress of the way from one color to the other, without making a table each frame
+---@param fromColor number[] red, green, blue and alpha at no progress
+---@param toColor number[] red, green, blue and alpha at full progress
+---@param progress number from 0 to 1
+local function setColorBetween(fromColor, toColor, progress)
+  GraphicsUtil.setColor(fromColor[1] + (toColor[1] - fromColor[1]) * progress, fromColor[2] + (toColor[2] - fromColor[2]) * progress,
+                        fromColor[3] + (toColor[3] - fromColor[3]) * progress, fromColor[4] + (toColor[4] - fromColor[4]) * progress)
+end
+
 function PlayerInputDeviceSlot:drawSelf()
   love.graphics.push()
 
@@ -62,9 +71,13 @@ end
 -- Draws slot background with progress-based color transitions
 ---@param slot PlayerInputDeviceSlot
 function PlayerInputDeviceSlot:drawSlotBackground(slot)
-  local progress = self.holdProgress or 0
-  local bgColor = self:getBackgroundColor(progress)
-  GraphicsUtil.setColor(bgColor[1], bgColor[2], bgColor[3], bgColor[4])
+  local colors = GAME.theme.colors
+  if self.assignedDevice then
+    local color = colors.activeBackgroundColor
+    GraphicsUtil.setColor(color[1], color[2], color[3], color[4])
+  else
+    setColorBetween(colors.inputSlotDefaultBackgroundColor, colors.inputSlotSelectedBackgroundColor, self.holdProgress or 0)
+  end
   GraphicsUtil.drawRectangle("fill", 0, 0, slot.layoutRect.width, slot.layoutRect.height)
   GraphicsUtil.setColor(1, 1, 1, 1)
 end
@@ -72,47 +85,14 @@ end
 -- Draws slot border with progress-based color transitions
 ---@param slot PlayerInputDeviceSlot
 function PlayerInputDeviceSlot:drawSlotBorder(slot)
+  local colors = GAME.theme.colors
   local progress = self.holdProgress or 0
-  local borderColor = self:getBorderColor(progress)
-  GraphicsUtil.setColor(borderColor[1], borderColor[2], borderColor[3], borderColor[4])
+  if self.assignedDevice then
+    progress = 1
+  end
+  setColorBetween(colors.inputSlotDefaultBorderColor, colors.inputSlotSelectedBorderColor, progress)
   GraphicsUtil.drawRectangle("line", 0, 0, slot.layoutRect.width, slot.layoutRect.height)
   GraphicsUtil.setColor(1, 1, 1, 1)
-end
-
--- Gets background color based on assignment and progress
----@param progress number Hold progress from 0-1
----@return table Color array {r, g, b, a}
-function PlayerInputDeviceSlot:getBackgroundColor(progress)
-  if self.assignedDevice then
-    return GAME.theme.colors.activeBackgroundColor
-  else
-    local defaultColor = GAME.theme.colors.inputSlotDefaultBackgroundColor
-    local selectedColor = GAME.theme.colors.inputSlotSelectedBackgroundColor
-    return {
-      defaultColor[1] + (selectedColor[1] - defaultColor[1]) * progress,
-      defaultColor[2] + (selectedColor[2] - defaultColor[2]) * progress,
-      defaultColor[3] + (selectedColor[3] - defaultColor[3]) * progress,
-      defaultColor[4] + (selectedColor[4] - defaultColor[4]) * progress,
-    }
-  end
-end
-
--- Gets border color based on assignment and progress
----@param progress number Hold progress from 0-1
----@return table Color array {r, g, b, a}
-function PlayerInputDeviceSlot:getBorderColor(progress)
-  if self.assignedDevice then
-    return GAME.theme.colors.inputSlotSelectedBorderColor
-  else
-    local defaultColor = GAME.theme.colors.inputSlotDefaultBorderColor
-    local selectedColor = GAME.theme.colors.inputSlotSelectedBorderColor
-    return {
-      defaultColor[1] + (selectedColor[1] - defaultColor[1]) * progress,
-      defaultColor[2] + (selectedColor[2] - defaultColor[2]) * progress,
-      defaultColor[3] + (selectedColor[3] - defaultColor[3]) * progress,
-      defaultColor[4] + (selectedColor[4] - defaultColor[4]) * progress,
-    }
-  end
 end
 
 -- Creates the player number image from theme

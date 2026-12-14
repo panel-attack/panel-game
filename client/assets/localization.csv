@@ -388,6 +388,7 @@ input_section_moving,Input configuration heading over the cursor directions,Movi
 input_section_actions,Input configuration heading over the swap and taunt buttons,Actions,Actions,Ações,アクション,Acciones,Aktionen,Azioni,การกระทำ
 input_section_other,Input configuration heading over the raise and start buttons,Other,Autres,Outros,その他,Otros,Sonstiges,Altro,อื่น ๆ
 input_clear_all,Input configuration button that unbinds every key of the configuration,Clear all,Tout effacer,Limpar tudo,すべて消去,Borrar todo,Alle löschen,Cancella tutto,ล้างทั้งหมด
+input_config_empty_slot,What the input configuration's configuration row says a configuration no device has is,Empty Slot,Emplacement vide,Espaço vazio,空きスロット,Ranura vacía,Leerer Platz,Slot vuoto,ช่องว่าง
 input_reset_to_default,Input configuration button that binds the configuration's default keys,Reset to default,Par défaut,Restaurar padrão,初期設定に戻す,Restablecer,Standard,Predefiniti,ค่าเริ่มต้น
 change_input_device,Label for changing input device,Change Input Device,Changer d'entrée,Trocar entrada,入力デバイスを変更,Cambiar entrada,Eingabegerät ändern,Cambia input,เปลี่ยนอุปกรณ์ควบคุม
 hold_button_device,Prompt to press a button on desired input device,Hold a button on the device you want to use,Maintenez enfoncé un bouton sur l'appareil que vous souhaitez utiliser,Mantenha premido um botão no dispositivo que pretende utilizar,使用したいデバイスのボタンを押し続けてください,Mantén pulsado un botón en el dispositivo que desees utilizar.,"Halte auf dem Gerät, das du verwenden möchtest, eine Taste gedrückt.",Tieni premuto un pulsante sul dispositivo che desideri utilizzare,กดปุ่มบนอุปกรณ์ที่คุณต้องการใช้
@@ -452,6 +453,7 @@ menu_time_attack,Two minute score mode,Time Attack,Contre la montre,Contra o tem
 menu_vs_yourself,Single Player: vs yourself mode,Vs Yourself,Contre soi-même,Contra você mesmo,じぶんとのたたかい,Contra ti mismo,Gegen dich selbst,Contro te stesso,สู้กับตัวเอง
 menu_training,Single Player: training against attack files,Training,Entraînement,Treinamento,トレーニング,Entrenamiento,Training,Allenamento,ฝึกซ้อม
 menu_versus,Multiplayer: versus,Versus,Versus,Versus,たいせん,Versus,Versus,Versus,ประลอง
+menu_controls,Settings: keys and controllers,Controls,Commandes,Controles,そうさ,Controles,Steuerung,Comandi,การควบคุม
 challenge_run_in_progress,Challenge card: beside the difficulty's name while it has an unfinished run,Run in progress,Partie en cours,Partida em andamento,プレイちゅう,Partida en curso,Durchgang läuft,Partita in corso,กำลังเล่นอยู่
 challenge_cleared,Challenge card: beside the difficulty's name once a run beat it,Cleared,Terminé,Concluído,クリア,Superado,Geschafft,Completato,ผ่านแล้ว
 challenge_stage_of,Challenge card: the stage the unfinished run is on; %1 is the stage and %2 how many stages the difficulty has,%1 of %2,%1 sur %2,%1 de %2,%2ちゅう %1,%1 de %2,%1 von %2,%1 di %2,%1 จาก %2

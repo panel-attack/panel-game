@@ -114,3 +114,24 @@ local function aDeviceNoPlayerHasOnlyReopensTheOverlayWhenAsked()
 end
 
 aDeviceNoPlayerHasOnlyReopensTheOverlayWhenAsked()
+
+-- On a phone the overlay covers the whole screen, its title, player slots and leave button centered across it
+local function onAPhoneTheOverlayCoversTheScreenWithItsContentCentered()
+  withOneAssignedPlayer(function(overlay)
+    local screen = overlay.parent
+    screen:setFixedSize(390, 844)
+    overlay:setVisibility(true)
+    screen:layOut()
+
+    assert(overlay.layoutRect.width == 390 and overlay.layoutRect.height == 844, "the overlay covers the screen, is " ..
+           overlay.layoutRect.width .. "x" .. overlay.layoutRect.height)
+    for name, element in pairs({title = overlay.titleLabel, slots = overlay.slotsContainer, leave = overlay.backButton}) do
+      local x, y = element:getScreenPos()
+      local centerX = x + element.layoutRect.width / 2
+      assert(math.abs(centerX - 195) <= 1, "the " .. name .. " is centered across the screen, its center at " .. centerX)
+      assert(y >= 0 and y + element.layoutRect.height <= 844, "the " .. name .. " is on the screen")
+    end
+  end)
+end
+
+onAPhoneTheOverlayCoversTheScreenWithItsContentCentered()

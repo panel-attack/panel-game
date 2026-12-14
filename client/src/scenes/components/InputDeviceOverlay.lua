@@ -66,8 +66,7 @@ function(self, options)
   self.touchTargetSlot = nil
   self.autoCloseTimer = 0
   self.escapeHoldTime = 0
-  -- lies over the whole screen of the scene it is added to
-  self:setLayoutRule("sizing", Layout.fixedSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT))
+  self:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = Layout.GROW})
   self:setLayoutRule("floating", Layout.floatAt("leftTop"))
   self:setVisibility(false)
 
@@ -293,10 +292,6 @@ end
 ---@param dt number Delta time in seconds
 function InputDeviceOverlay:updateTouchHold(dt)
   local touchDescriptor = self:getTouchDescriptor()
-  if not touchDescriptor then
-    return
-  end
-
   local holding = self:isMouseHolding()
   if holding then
     self:processTouchHold(dt, touchDescriptor)
@@ -394,24 +389,17 @@ function InputDeviceOverlay:clearTouchTarget()
     self.touchTargetSlot:setHoldProgress(0, nil)
     self.touchTargetSlot = nil
   end
-  local touchConfig = self:getTouchDescriptor()
-  if touchConfig then
-    local state = self.deviceState[touchConfig.id]
-    if state then
-      state.holdTime = 0
-      state.confirmTriggered = false
-    end
+  local state = self.deviceState[self:getTouchDescriptor().id]
+  if state then
+    state.holdTime = 0
+    state.confirmTriggered = false
   end
 end
 
----@return InputConfiguration? touchInputConfig Touch input configuration or nil if not found
+-- Returns the touch configuration, which is always assignable
+---@return InputConfiguration touchInputConfig
 function InputDeviceOverlay:getTouchDescriptor()
-  for _, config in ipairs(inputManager:getAssignableDevices()) do
-    if config.deviceType == "touch" then
-      return config
-    end
-  end
-  return nil
+  return inputManager.getTouchInputConfiguration()
 end
 
 -- Checks if any button is currently being pressed on any device
@@ -436,8 +424,8 @@ function InputDeviceOverlay:updateSelf(dt)
     end
   end
 
-  for _, config in ipairs(inputManager:getAssignableDevices()) do
-    if config.deviceType ~= "touch" then
+  for _, config in ipairs(inputManager.inputConfigurations) do
+    if not config:isEmpty() then
       self:processConfigHold(config, dt)
     end
   end

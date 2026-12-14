@@ -12,26 +12,25 @@ local UIKeyPress = require("client.src.input.UIKeyPress")
 
 -- Sometimes controllers register buttons as "pressed" even though they aren't. If they have been pressed longer than this they don't count.
 local MAX_PRESS_DURATION = 0.5
--- how wide the column of the configuration row, the key rows and the buttons is at least, on a narrow screen, and at most
-local COLUMN_LEAST_WIDTH = 340
-local COLUMN_MOST_WIDTH = 470
--- the room between the screen's edge and what is on a bar, and between that and the bar's edge the key rows pass under
-local SCREEN_MARGIN = 24
-local BAR_PADDING = 16
--- the room between the new controller notice and the configuration row, and between two key rows
-local ROW_GAP = 8
--- the room above a section's heading on top of the room between rows, and left of it
-local HEADING_PADDING_TOP = 16
-local HEADING_PADDING_LEFT = 4
-local HEADING_FONT_SIZE = 15
--- the room between the last key row and the bottom bar while the rows are scrolled to their end
-local KEYS_PADDING_BOTTOM = 16
+local HEADING_ROOM_ABOVE = 16
+local KEYS_LAYOUT_RULES = {
+  sizing = {horizontal = Layout.GROW, vertical = Layout.GROW},
+  padding = {left = 0, right = 0, top = 0, bottom = ui.MenuPage.ROOM_BELOW_ROWS},
+  childGap = ui.MenuPage.ROW_GAP
+}
+local HEADER_LAYOUT_RULES = {
+  sizing = {horizontal = Layout.GROW},
+  layoutDirection = "topToBottom",
+  childGap = ui.MenuPage.ROW_GAP,
+  childAlignment = Layout.CENTER_HORIZONTALLY
+}
 -- the height of the configuration row's group of choices
 local CONFIGURATION_GROUP_HEIGHT = 40
 -- the width and height of the mark on the choice of a configuration that has some of its keys bound but not all
 local INCOMPLETE_MARK_SIZE = 14
--- what the configuration row says the picked configuration is when no device has it
-local EMPTY_CONFIGURATION_NAME = "Empty Slot"
+local INCOMPLETE_MARK_INSET = 3
+local NEW_CONTROLLER_FONT_SIZE = 14
+local EMPTY_CONFIGURATION_NAME = "input_config_empty_slot"
 
 -- The key rows under each heading, in the order of consts.KEY_NAMES
 local SECTIONS = {
@@ -44,7 +43,8 @@ local KEY_SUBTITLES = {
   Swap1 = "swap1_sub", Swap2 = "swap2_sub", TauntUp = "tauntup_sub", Raise1 = "raise1_sub", Raise2 = "raise2_sub",
 }
 -- the parts of the screen, from the top, which up and down move the presses between
-local PARTS = {CONFIGURATION = 1, KEYS = 2, BUTTONS = 3}
+local PARTS = {CONFIGURATION = 1, BUTTONS = 2, KEYS = 3}
+local LAST_PART = PARTS.KEYS
 
 -- Returns whether a key held for the given seconds was pressed recently enough to count
 ---@param pressDuration number
@@ -116,7 +116,7 @@ local function createConfigurationChoiceButton(choice)
       image = GAME.theme:getInputPromptIcon("controller_error"),
       layoutRules = {
         sizing = Layout.fixedSize(INCOMPLETE_MARK_SIZE, INCOMPLETE_MARK_SIZE),
-        floating = Layout.floatAt("rightBottom", -3, -3)
+        floating = Layout.floatAt("rightBottom", -INCOMPLETE_MARK_INSET, -INCOMPLETE_MARK_INSET)
       }
     }))
   end
@@ -155,18 +155,15 @@ end
 ---@field configurationRow ButtonGroupMenuItem the row of the configurations, with the picked one's device name under its title
 ---@field configurationChoices ConfigurationChoice[] the configurations the group offers, in its choices' order
 ---@field keysMenu Menu the key rows under their section headings, which scroll between the bars, passing under them
----@field buttonRow ButtonRowMenuItem the buttons under the key rows
----@field topBar ScreenBar the bar across the screen's top holding the configuration row
----@field bottomBar ScreenBar the bar across the screen's bottom holding the buttons
----@field screen UiElement the top bar, the key rows and the bottom bar, top to bottom, which passes presses to the focused part
+---@field buttonRow ButtonRowMenuItem the buttons under the configuration row
+---@field page MenuPage the configuration row and the buttons on the bar across the screen's top under the top bar naming the
+--- screen in Settings, over the key rows; it passes presses to the focused part
 ---@field focusedPart integer the one of PARTS the presses go to, the only one drawn with the selection on it
----@field backButton ButtonMenuItem leaves the screen, warning while a configuration is incomplete
 local InputConfigMenuScene = class(
   function (self, sceneParams)
     self.music = {"main"}
     self.settingKey = false
     self.focusedPart = PARTS.CONFIGURATION
-    self.backgroundImg = nil
     self.newInputsConfigured = inputManager.hasUnsavedChanges
     self.configIndex = 1
     self.configurationChoices = {}
@@ -186,24 +183,15 @@ local InputConfigMenuScene = class(
 
 InputConfigMenuScene.name = "InputConfigMenuScene"
 
+---@return string
+function InputConfigMenuScene:getTitle()
+  return loc("menu_controls")
+end
+
 function InputConfigMenuScene:setSettingKeyState(keySettingState)
   self.settingKey = keySettingState ~= KEY_SETTING_STATE.NOT_SETTING
   self.settingKeyState = keySettingState
-  self.screen:setEnabled(not self.settingKey)
-end
-
-function InputConfigMenuScene:allInputConfigurationsValid()
-  local result = true
-
-  for _, config in ipairs(inputManager.inputConfigurations) do
-    local isIncomplete = not config:isEmpty() and not config:isFullyConfigured()
-    if isIncomplete then
-      result = false
-      break
-    end
-  end
-
-  return result
+  self.page:setEnabled(not self.settingKey)
 end
 
 function InputConfigMenuScene:getKeyDisplayName(key)
@@ -335,6 +323,7 @@ function InputConfigMenuScene:exit()
   local currentConfig = inputManager.inputConfigurations[self.configIndex]
 
   if not currentConfig:isEmpty() and not currentConfig:isFullyConfigured() then
+    self:playCancelSfx()
     return
   end
 
@@ -366,14 +355,13 @@ function InputConfigMenuScene:createConfigurationRow()
   self.configurationRow = ui.ButtonGroupMenuItem({
     title = "configuration",
     subtitle = EMPTY_CONFIGURATION_NAME,
-    translateSubtitle = false,
-    leastWidth = COLUMN_LEAST_WIDTH,
+    leastWidth = 0,
     buttonGroup = self.configurationGroup
   })
   return self.configurationRow
 end
 
--- Returns a button for the row under the key rows
+-- Returns a button for the row under the configuration row
 ---@param title string localization key of the button's title
 ---@param onClick fun()
 ---@return ButtonMenuItem
@@ -381,28 +369,16 @@ local function createButton(title, onClick)
   return ui.ButtonMenuItem.createForButtonRow({title = title, onClick = onClick})
 end
 
--- Returns the row of the buttons under the key rows
+-- Returns the row of the buttons under the configuration row, which change all of its keys at once
 ---@return ButtonRowMenuItem
 function InputConfigMenuScene:createButtonRow()
-  self.backButton = createButton("back", function() self:exit() end)
   self.buttonRow = ui.ButtonRowMenuItem({buttons = {
-    createButton("op_all_keys", function() self:setAllKeysStart() end),
-    createButton("input_clear_all", function() self:clearAllInputs() end),
     createButton("input_reset_to_default", function() self:resetToDefault() end),
-    self.backButton
+    createButton("input_clear_all", function() self:clearAllInputs() end),
+    createButton("op_all_keys", function() self:setAllKeysStart() end),
   }})
   self.buttonRow:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = Layout.fit(Layout.TOUCH_TARGET_SIZE)})
   return self.buttonRow
-end
-
--- Returns the heading over a section of key rows
----@param title string localization key
----@return UiElement
-local function createSectionHeading(title)
-  local heading = ui.UiElement({layoutRules = {padding = {left = HEADING_PADDING_LEFT, right = 0, top = HEADING_PADDING_TOP, bottom = 0}}})
-  heading:addChild(ui.Label({text = title, fontName = Theme.FONT_NAMES.STRONG, fontSize = HEADING_FONT_SIZE,
-                             textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE}))
-  return heading
 end
 
 -- Returns the row that binds the key, which waits for its key when run
@@ -413,7 +389,7 @@ function InputConfigMenuScene:createKeyBindingRow(key)
     keyName = key,
     subtitle = KEY_SUBTITLES[key],
     bindingText = self:getKeyDisplayName(inputManager.inputConfigurations[self.configIndex][key]),
-    leastWidth = COLUMN_LEAST_WIDTH,
+    leastWidth = 0,
     onActivate = function()
       if not self.settingKey then
         self:setKeyStart(key)
@@ -433,18 +409,18 @@ function InputConfigMenuScene:createKeysMenu()
     menuItems = rows,
     wrapsAround = false,
     supportsBackButton = false,
-    layoutRules = {
-      sizing = {horizontal = Layout.grow(COLUMN_LEAST_WIDTH, COLUMN_MOST_WIDTH), vertical = Layout.GROW},
-      padding = {left = 0, right = 0, top = 0, bottom = KEYS_PADDING_BOTTOM},
-      childGap = ROW_GAP
-    }
+    layoutRules = KEYS_LAYOUT_RULES
   })
   local index = 1
   for _, section in ipairs(SECTIONS) do
-    self.keysMenu:addElementAbove(createSectionHeading(section.heading), rows[index])
+    self.keysMenu:addElementAbove(ui.MenuSectionHeading({text = section.heading, roomAbove = HEADING_ROOM_ABOVE}), rows[index])
     index = index + #section.keyNames
   end
   -- a touch or the wheel on the key rows brings the presses to them
+  self.keysMenu.selectChild = function(menu, child)
+    ui.Menu.selectChild(menu, child)
+    self:focusPart(PARTS.KEYS)
+  end
   self.keysMenu.onScroll = function(menu, dx, dy)
     ui.Menu.onScroll(menu, dx, dy)
     self:focusPart(PARTS.KEYS)
@@ -458,10 +434,10 @@ end
 function InputConfigMenuScene:getPart(part)
   if part == PARTS.CONFIGURATION then
     return self.configurationRow
-  elseif part == PARTS.KEYS then
-    return self.keysMenu
+  elseif part == PARTS.BUTTONS then
+    return self.buttonRow
   end
-  return self.buttonRow
+  return self.keysMenu
 end
 
 -- Shows whether the selection is on the part, which for the key rows is on their selected row
@@ -482,30 +458,32 @@ function InputConfigMenuScene:focusPart(part)
   self.focusedPart = part
   self:showPartSelected(part, true)
   local partElement = self:getPart(part)
-  for inputSource in pairs(self.screen.focusedFrom) do
-    self.screen:focusChild(partElement, inputSource)
+  for inputSource in pairs(self.page.focusedFrom) do
+    self.page:focusChild(partElement, inputSource)
   end
 end
 
--- Moves the presses to the part above or below the focused one, onto the key row next to the part it leaves
+-- Moves the presses to the part above or below the focused one, onto the first key row on reaching the keys, the last part
 ---@param part integer one of PARTS
 function InputConfigMenuScene:moveToPart(part)
   if part == PARTS.KEYS then
     self:showPartSelected(PARTS.KEYS, false)
-    self.keysMenu:setSelectedIndex(self.focusedPart == PARTS.CONFIGURATION and 1 or #self.keysMenu.menuItems)
+    self.keysMenu:setSelectedIndex(1)
   end
   self:focusPart(part)
   self:playMoveSfx()
 end
 
--- Up and down past the ends of a part move to the part above or below, which don't wrap around
+-- Up and down past the ends of a part move to the part above or below, which don't wrap around, and a back leaves
 ---@param inputSource InputSource
 ---@param dt number
 ---@return boolean
 function InputConfigMenuScene:handlePress(inputSource, dt)
-  if inputSource:isPressedOrRepeating(UIKeyPress.UP) and self.focusedPart > PARTS.CONFIGURATION then
+  if inputSource:isPressed(UIKeyPress.BACK) then
+    self:exit()
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.UP) and self.focusedPart > PARTS.CONFIGURATION then
     self:moveToPart(self.focusedPart - 1)
-  elseif inputSource:isPressedOrRepeating(UIKeyPress.DOWN) and self.focusedPart < PARTS.BUTTONS then
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.DOWN) and self.focusedPart < LAST_PART then
     self:moveToPart(self.focusedPart + 1)
   else
     return false
@@ -513,93 +491,37 @@ function InputConfigMenuScene:handlePress(inputSource, dt)
   return true
 end
 
--- Returns a column as wide as the key rows for the bar, which centers it
----@return UiElement
-local function createBarColumn()
-  return ui.UiElement({layoutRules = {
-    sizing = {horizontal = Layout.grow(COLUMN_LEAST_WIDTH, COLUMN_MOST_WIDTH)},
-    layoutDirection = "topToBottom",
-    childGap = ROW_GAP,
-    childAlignment = {x = "center"}
-  }})
-end
-
--- Returns a bar across the screen holding the column, with the room between the screen's edge and the column and between the
--- column and the edge the key rows pass under
----@param column UiElement
----@param paddingTop number
----@param paddingBottom number
----@return ScreenBar
-local function createBar(column, paddingTop, paddingBottom)
-  local bar = ui.ScreenBar({layoutRules = {
-    sizing = {horizontal = Layout.GROW},
-    padding = {left = 0, right = 0, top = paddingTop, bottom = paddingBottom},
-    childAlignment = {x = "center"}
-  }})
-  bar:addChild(column)
-  return bar
-end
-
--- Returns whether the element is the ancestor or the ancestor's descendant
----@param element UiElement
----@param ancestor UiElement
----@return boolean
-local function isWithin(element, ancestor)
-  while element do
-    if element == ancestor then
-      return true
-    end
-    element = element.parent
-  end
-  return false
-end
-
 function InputConfigMenuScene:loadUI()
-  self.backgroundImg = themes[config.theme].images.bg_main
+  self:setMenuBackground()
 
-  self.screen = ui.UiElement({layoutRules = {
-    sizing = {horizontal = Layout.GROW, vertical = Layout.GROW},
-    layoutDirection = "topToBottom",
-    childAlignment = {x = "center"}
-  }})
-
-  local topColumn = createBarColumn()
+  local header = ui.UiElement({layoutRules = HEADER_LAYOUT_RULES})
   self.newControllerLabel = ui.Label({
     text = "input_config_new_controller",
     fontName = Theme.FONT_NAMES.BODY,
     textColorName = Theme.TEXT_COLOR_NAMES.HIGHLIGHTED,
-    fontSize = 14
+    fontSize = NEW_CONTROLLER_FONT_SIZE
   })
-  topColumn:addChild(self.newControllerLabel)
-  local configurationRow = self:createConfigurationRow()
-  topColumn:addChild(configurationRow)
-  self.topBar = createBar(topColumn, SCREEN_MARGIN, BAR_PADDING)
-  self.screen:addChild(self.topBar)
-
-  self.screen:addChild(self:createKeysMenu())
-
-  local bottomColumn = createBarColumn()
-  bottomColumn:addChild(self:createButtonRow())
-  self.bottomBar = createBar(bottomColumn, BAR_PADDING, SCREEN_MARGIN)
-  self.screen:addChild(self.bottomBar)
-
+  header:addChild(self.newControllerLabel)
+  header:addChild(self:createConfigurationRow())
+  header:addChild(self:createButtonRow())
   -- a touch on a part brings the presses to it
-  self.screen.selectChild = function(screen, child)
-    for part = PARTS.CONFIGURATION, PARTS.BUTTONS do
-      if isWithin(self:getPart(part), child) then
-        self:focusPart(part)
-      end
+  header.selectChild = function(_, child)
+    if child == self.configurationRow then
+      self:focusPart(PARTS.CONFIGURATION)
+    elseif child == self.buttonRow then
+      self:focusPart(PARTS.BUTTONS)
     end
   end
-  self.screen.onFocus = function(screen, inputSource)
-    screen:focusChild(self:getPart(self.focusedPart), inputSource)
-  end
-  self.screen.back = function()
-    self:exit()
-  end
-  self.uiRoot:addChild(self.screen)
 
-  self.uiRoot:focusChild(self.screen, InputSource.anyPlayer)
+  self.page = ui.MenuPage({header = header, content = self:createKeysMenu(), onBack = function()
+    self:exit()
+  end})
+  self.page.onFocus = function(page, inputSource)
+    page:focusChild(self:getPart(self.focusedPart), inputSource)
+  end
+  self:showPage()
+
+  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
   self:showPartSelected(PARTS.KEYS, false)
   self:focusPart(PARTS.CONFIGURATION)
 end
@@ -616,11 +538,6 @@ function InputConfigMenuScene:getInputSources()
 end
 
 function InputConfigMenuScene:update(dt)
-
-  if self.backgroundImg then
-    self.backgroundImg:play(self.animator)
-  end
-
   local noKeysHeld = tableUtils.first(inputManager.allKeys.isPressed, isRecentPress) == nil
 
   if self.settingKeyState == KEY_SETTING_STATE.SETTING_KEY_TRANSITION then
@@ -655,23 +572,19 @@ function InputConfigMenuScene:refreshConfigurationChoices()
   end
 
   local configuration = inputManager.inputConfigurations[self.configIndex]
-  local deviceName = not configuration:isEmpty() and configuration.deviceName or EMPTY_CONFIGURATION_NAME
-  self.configurationRow.subtitle:setText(deviceName, nil, false)
+  if configuration:isEmpty() or not configuration.deviceName then
+    self.configurationRow.subtitle:setText(EMPTY_CONFIGURATION_NAME, nil, true)
+  else
+    self.configurationRow.subtitle:setText(configuration.deviceName, nil, false)
+  end
 end
 
--- Shows the configurations and the bindings of the one picked as they are now, and has Back warn while one is incomplete;
--- called on each change to them, and when a joystick connects or disconnects, which renames the bindings to its buttons
+-- Shows the configurations and the bindings of the one picked as they are now; called on each change to them, and when a joystick
+-- connects or disconnects, which renames the bindings to its buttons
 function InputConfigMenuScene:refreshUI()
   self:refreshConfigurationChoices()
-  self.newControllerLabel:setVisibility(self.newInputsConfigured)
-  self.newControllerLabel:setLayoutRule("floating", not self.newInputsConfigured and Layout.OUT_OF_FLOW or nil)
+  self.newControllerLabel:setHiddenAndFloating(not self.newInputsConfigured)
   self:updateInputConfigMenuLabels()
-  self.backButton:setWarning(not self:allInputConfigurationsValid())
-end
-
-function InputConfigMenuScene:draw()
-  themes[config.theme].images.bg_main:draw()
-  self.uiRoot:draw()
 end
 
 return InputConfigMenuScene
