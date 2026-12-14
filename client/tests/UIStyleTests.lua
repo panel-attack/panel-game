@@ -4,6 +4,7 @@ local UIStyle = require("client.src.ui.UIStyle")
 local UIElement = require("client.src.ui.UIElement")
 local MenuItem = require("client.src.ui.MenuItem")
 local ButtonMenuItem = require("client.src.ui.ButtonMenuItem")
+local StepperMenuItem = require("client.src.ui.StepperMenuItem")
 local ButtonGroupMenuItem = require("client.src.ui.ButtonGroupMenuItem")
 local SliderMenuItem = require("client.src.ui.SliderMenuItem")
 local SwitchMenuItem = require("client.src.ui.SwitchMenuItem")
@@ -729,7 +730,7 @@ end
 
 -- Each kind of setting row is drawn from a UI style file of its own, named for its kind, so a theme can draw each its own way
 local function testEachKindOfSettingRowHasItsOwnFile()
-  for _, rowClass in ipairs({ButtonGroupMenuItem, SliderMenuItem, SwitchMenuItem, KeyBindingMenuItem}) do
+  for _, rowClass in ipairs({StepperMenuItem, ButtonGroupMenuItem, SliderMenuItem, SwitchMenuItem, KeyBindingMenuItem}) do
     assertEqual(rowClass.uiStyle, rowClass.TYPE, "The file a kind of setting row is drawn from")
   end
 end
@@ -831,7 +832,7 @@ local function testButtonGroupDrawsOnlyItsPickedButtonAsPicked()
   assertButtonMiddle(pixels, first, {0, 0, 1}, "The theme's picked fill on the picked button")
   assertButtonMiddle(pixels, second, {0, 1, 0}, "The theme's fill on the button that isn't picked")
 
-  group:setSelectedIndex(2)
+  group:buttonClicked(second)
 
   pixels = elementPixels(group)
   assertButtonMiddle(pixels, first, {0, 1, 0}, "The theme's fill on the button no longer picked")
