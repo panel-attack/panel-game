@@ -60,6 +60,18 @@ local function testConfirmingNoIdLeavesWithoutTakingTypedText()
   logger.trace("passed test testConfirmingNoIdLeavesWithoutTakingTypedText")
 end
 
+-- The warning under the field wraps inside the screen, however long its lines
+local function testTheWarningFitsTheScreen()
+  local menu = SetUserIdMenuScene({serverIp = serverIp})
+  menu.uiRoot:layOut()
+
+  local x = menu.warningLabel:getScreenPos()
+  local right = x + menu.warningLabel.layoutRect.width
+  assert(x >= 0 and right <= menu.uiRoot.layoutRect.width, "the warning runs from " .. x .. " to " .. right)
+  logger.trace("passed test testTheWarningFitsTheScreen")
+end
+
 logger.info("running SetUserIdMenuTests")
 testConfirmingAnIdReturnsToTheUserIdScreen()
 testConfirmingNoIdLeavesWithoutTakingTypedText()
+testTheWarningFitsTheScreen()

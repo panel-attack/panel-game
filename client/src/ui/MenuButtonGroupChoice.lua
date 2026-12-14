@@ -44,7 +44,7 @@ function(self, options)
     self:addChild(self.icon)
   else
     self.label = Label({text = options.text, translate = options.translate, fontName = Theme.FONT_NAMES.STRONG,
-                        fontSize = NAME_FONT_SIZE, textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE})
+                        fontSize = NAME_FONT_SIZE, textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE, shrinksToFit = true})
     self:addChild(self.label)
   end
   self:colorName()

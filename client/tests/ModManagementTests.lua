@@ -6,6 +6,7 @@ local InputSource = require("client.src.input.InputSource")
 local input = require("client.src.inputManager")
 local NavigationStack = require("client.src.NavigationStack")
 local touchHandler = require("client.src.ui.touchHandler")
+local Localization = require("client.src.localization")
 
 local function testOneModUsesTheSingularText()
   local key = ModManagementScene.getModCountLocalizationKey(1)
@@ -22,6 +23,23 @@ local function testTabNamesAreCapitalized()
   for i, tab in ipairs(ModManagementScene.TABS) do
     assert(loc(tab.title) == expected[i], "expected " .. expected[i] .. ", got " .. loc(tab.title))
   end
+end
+
+-- Every tab's name fits its tab in every language
+local function testTheTabNamesFitInEveryLanguage()
+  local languageCode = Localization:getCurrentLanguageCode()
+  local failures = {}
+  for _, code in ipairs(Localization:get_list_codes()) do
+    GAME:setLanguage(code)
+    local ok, err = pcall(function()
+      ModManagementScene().uiRoot:layOut()
+    end)
+    if not ok then
+      failures[#failures + 1] = code .. ": " .. tostring(err)
+    end
+  end
+  GAME:setLanguage(languageCode)
+  assert(#failures == 0, table.concat(failures, "\n"))
 end
 
 -- A mod inside a hidden folder is offered off and hidden, never shown, and the hidden folder itself all three
@@ -470,3 +488,4 @@ testTheWheelOverTheRowsGivesThemThePressesFromTheTabs()
 testAStatusChangeAndATabChangePlayOneSoundEach()
 testADragAlongALongListScrollsItAndChangesNoRow()
 testTheDetailsShowNothingWhileARowAfterTheModsIsSelected()
+testTheTabNamesFitInEveryLanguage()

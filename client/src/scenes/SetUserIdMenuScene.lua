@@ -43,8 +43,10 @@ function SetUserIdMenuScene:load(sceneParams)
            "ALTERING THIS TO SOMETHING ELSE THAN AN EXISTING ID WILL MAKE IT IMPOSSIBLE TO CONNECT TO 2P VS ONLINE FOR THIS SERVER\n",
     translate = false,
     wrap = true,
+    textAlign = "center",
     layoutRules = {
-      floating = Layout.floatAt("centerBottom", 0, -50)
+      floating = Layout.floatAt("centerBottom", 0, -50),
+      sizing = {horizontal = Layout.GROW},
     },
     fontSize = 20,
   })
