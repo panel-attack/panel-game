@@ -159,6 +159,15 @@ local DIRECTION_ROW = {up = 1, down = -1, left = 0, right = 0}
 ---@field wasToppedOut boolean if the stack was topped out at the start of the frame
 
 
+local GARBAGE_DROP_COLUMNS = {
+  {1, 2, 3, 4, 5, 6},
+  {1, 3, 5},
+  {1, 4},
+  {1, 2, 3},
+  {1, 2},
+  {1},
+}
+
 -- Represents the full panel stack for one player
 ---@class Stack
 ---@overload fun(args: {levelData: LevelData, stackSetupModifications: StackSetupModifications, panelSource: PanelSource, inputMethod: InputMethod, is_local: boolean, stackWinConditions: table<StackWinCondition, any>, stackOverCondition: table<StackOverCondition, any>}): Stack
@@ -198,14 +207,7 @@ local Stack = class(
 
     s.health = s.levelData.maxHealth
 
-    s.garbageSizeDropColumnMaps = {
-      {1, 2, 3, 4, 5, 6},
-      {1, 3, 5,},
-      {1, 4},
-      {1, 2, 3},
-      {1, 2},
-      {1}
-    }
+    s.garbageSizeDropColumnMaps = GARBAGE_DROP_COLUMNS
 
     s.currentGarbageDropColumnIndexes = {1, 1, 1, 1, 1, 1}
 
@@ -290,6 +292,7 @@ local Stack = class(
 )
 
 Stack.TYPE = "Stack"
+Stack.GARBAGE_DROP_COLUMNS = GARBAGE_DROP_COLUMNS
 Stack.supportedStackOverConditions = {
   MatchRules.StackOverConditions.HEALTH,
   MatchRules.StackOverConditions.SWAPS,
@@ -1267,12 +1270,20 @@ function Stack:tryDropGarbage()
   return true
 end
 
+-- Returns the column the next piece of garbage of the width drops at, and moves the width on to its next column
+---@param dropColumnMaps integer[][] the columns each width of garbage drops at in turn, see garbageSizeDropColumnMaps
+---@param dropColumnIndexes integer[] each width's place in its columns, changed
+---@param garbageWidth integer
+---@return integer
+function Stack.takeGarbageDropColumn(dropColumnMaps, dropColumnIndexes, garbageWidth)
+  local columns = dropColumnMaps[garbageWidth]
+  local index = dropColumnIndexes[garbageWidth]
+  dropColumnIndexes[garbageWidth] = wrap(1, index + 1, #columns)
+  return columns[index]
+end
+
 function Stack:getGarbageSpawnColumn(garbageWidth)
-  local columns = self.garbageSizeDropColumnMaps[garbageWidth]
-  local index = self.currentGarbageDropColumnIndexes[garbageWidth]
-  local spawnColumn = columns[index]
-  self.currentGarbageDropColumnIndexes[garbageWidth] = wrap(1, index + 1, #columns)
-  return spawnColumn
+  return Stack.takeGarbageDropColumn(self.garbageSizeDropColumnMaps, self.currentGarbageDropColumnIndexes, garbageWidth)
 end
 
 function Stack:dropGarbage(width, height, isMetal)

@@ -808,7 +808,7 @@ local function testEachMultiplayerRowOpensCharacterSelectForItsMode()
   logger.trace("passed test testEachMultiplayerRowOpensCharacterSelectForItsMode")
 end
 
--- A mode opened from Single Player, such as Challenge, names it in its crumb
+-- Challenge and Training opened from Single Player name it in their crumb
 local function testAModeOpenedFromSinglePlayerNamesItInItsCrumb()
   withDebugRows(false, function()
     withMainMenu(function(stack)
@@ -818,6 +818,12 @@ local function testAModeOpenedFromSinglePlayerNamesItInItsCrumb()
       assertEqual(challenge.name, "ChallengeModeMenuScene", "The scene Challenge opens")
       assertEqual(challenge.page.topBar.crumb.text, loc("menu_single_player") .. "  ›", "Challenge's crumb")
       assertEqual(challenge.page.topBar.heading.text, loc("menu_challenge"), "Challenge's heading")
+      press(stack, UIKeyPress.BACK)
+      openRow(stack, "menu_training")
+      local training = stack:getActiveScene()
+      assertEqual(training.name, "TrainingMenuScene", "The scene Training opens")
+      assertEqual(training.page.topBar.crumb.text, loc("menu_single_player") .. "  ›", "Training's crumb")
+      assertEqual(training.page.topBar.heading.text, loc("menu_training"), "Training's heading")
     end)
   end)
   logger.trace("passed test testAModeOpenedFromSinglePlayerNamesItInItsCrumb")

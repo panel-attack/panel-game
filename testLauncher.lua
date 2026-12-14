@@ -192,6 +192,7 @@ local allTests = {
   "client.tests.MenuPartsTests",
   "client.tests.MenuSceneTests",
   "client.tests.MenuAllocationTests",
+  "client.tests.TrainingMenuTests",
   "client.tests.GameBaseLeaveWarningTests",
   "client.tests.GameWatchedMatchTests",
   "client.tests.GameOverContinueTests",
