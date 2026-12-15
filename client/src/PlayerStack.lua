@@ -958,13 +958,25 @@ function PlayerStack:renderEffects()
   self:drawDebug()
 end
 
-function PlayerStack:drawRating()
-  local rating
-  if self.player.rating and tonumber(self.player.rating) then
-    rating = self.player.rating
-  elseif DebugSettings.showStackDebugInfo() then
-    rating = 1544 + self.player.playerNumber
+--- Returns the number shown in the rating area.
+--- Classic one-player modes have no online rating, so their difficulty takes its place.
+---@param player Player
+---@param difficulty integer?
+---@param showDebugInfo boolean
+---@return integer?
+function PlayerStack.getDisplayedRating(player, difficulty, showDebugInfo)
+  local rating = tonumber(player.rating)
+  if rating then
+    return rating
+  elseif showDebugInfo then
+    return 1544 + player.playerNumber
   end
+
+  return difficulty
+end
+
+function PlayerStack:drawRating()
+  local rating = PlayerStack.getDisplayedRating(self.player, self.difficulty, DebugSettings.showStackDebugInfo())
 
   if rating then
     self:drawLabel(self.assets.rating, self.theme.ratingLabel_Pos, self.theme.ratingLabel_Scale, true)

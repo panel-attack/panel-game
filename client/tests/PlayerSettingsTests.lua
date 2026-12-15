@@ -1,4 +1,5 @@
 local Player = require("client.src.Player")
+local PlayerStack = require("client.src.PlayerStack")
 local GameModes = require("common.data.GameModes")
 local LevelPresets = require("common.data.LevelPresets")
 local CharacterSelect = require("client.src.scenes.CharacterSelect")
@@ -104,3 +105,18 @@ local function testVsSelfChangesEndlessClassicSettingsToModern()
 end
 
 testVsSelfChangesEndlessClassicSettingsToModern()
+
+local function testRatingDisplayFallsBackToClassicDifficulty()
+  local player = { rating = nil, playerNumber = 1 }
+
+  assert(PlayerStack.getDisplayedRating(player, 3, false) == 3,
+    "Classic difficulty should be displayed when there is no online rating")
+  assert(PlayerStack.getDisplayedRating(player, nil, false) == nil,
+    "Modern mode without a rating should not display a difficulty")
+  assert(PlayerStack.getDisplayedRating({ rating = 1800, playerNumber = 1 }, 3, false) == 1800,
+    "An online rating should take precedence over difficulty")
+  assert(PlayerStack.getDisplayedRating(player, 3, true) == 1545,
+    "Debug rating should take precedence over difficulty")
+end
+
+testRatingDisplayFallsBackToClassicDifficulty()
