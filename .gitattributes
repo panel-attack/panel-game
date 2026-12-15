@@ -1,2 +1,19 @@
 # Text files are stored with LF line endings and checked out with them on every platform
 * text=auto eol=lf
+
+# Copied in from elsewhere: linguist-vendored is GitHub's attribute for that, and the checks tools/setup.sh installs skip these files too
+client/lib/** linguist-vendored
+server/lib/** linguist-vendored
+.vscode/** linguist-vendored
+common/lib/dkjson.lua linguist-vendored
+common/lib/socket.lua linguist-vendored
+common/lib/socket/** linguist-vendored
+common/lib/csprng.lua linguist-vendored
+common/lib/jprof/** linguist-vendored
+common/lib/import.lua linguist-vendored
+common/lib/class.lua linguist-vendored
+server/simplecsv.lua linguist-vendored
+server/stridx.lua linguist-vendored
+
+# Kept as it would be copied into another repository, where its comments aren't checked
+tools/commentCheck/** linguist-vendored

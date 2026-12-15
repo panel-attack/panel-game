@@ -40,21 +40,4 @@ function DiffLines.read(diff)
   return lines
 end
 
-local WRITTEN_ELSEWHERE_PATHS = {
-  "^client/lib/", "^server/lib/", "^updater/", "^%.vscode/", "^common/lib/dkjson%.lua$", "^common/lib/socket",
-  "^common/lib/csprng%.lua$", "^common/lib/jprof/", "^common/lib/import%.lua$", "^common/lib/class%.lua$",
-  "^server/simplecsv%.lua$", "^server/stridx%.lua$",
-}
-
----@param path string a file, from the repository's root
----@return boolean # whether this project wrote the file, rather than copying it in from elsewhere
-function DiffLines.isWrittenHere(path)
-  for _, pattern in ipairs(WRITTEN_ELSEWHERE_PATHS) do
-    if path:find(pattern) then
-      return false
-    end
-  end
-  return true
-end
-
 return DiffLines

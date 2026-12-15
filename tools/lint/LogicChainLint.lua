@@ -73,7 +73,7 @@ function LogicChainLint.findProblems(diff)
   local problems = {}
   for _, diffLine in ipairs(DiffLines.read(diff)) do
     local path = diffLine.path
-    if diffLine.isAdded and path and path:find("%.lua$") and DiffLines.isWrittenHere(path) then
+    if diffLine.isAdded and path and path:find("%.lua$") then
       local code = readCode(diffLine.text)
       if isAssignment(code) and countAndOr(code) > 1 then
         problems[#problems + 1] = {path = path, line = diffLine.line, message = MESSAGE}
