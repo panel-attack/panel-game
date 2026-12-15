@@ -120,6 +120,9 @@ end
 
 function ReplayV2.createFromV2Data(replayData)
   local replay = ReplayV2(replayData.engineVersion, replayData.seed, replayData.gameMode)
+  if replayData.timestamp then
+    replay:setTimestamp(replayData.timestamp)
+  end
   replay:setStage(replayData.stageId)
   replay:setRanked(replayData.ranked)
   replay:setDuration(replayData.duration)
@@ -148,6 +151,7 @@ function ReplayV2.createFromV2Data(replayData)
     replayPlayer:setAttackEngineSettings(player.settings.attackEngineSettings)
     replayPlayer:setLevel(player.settings.level)
     replayPlayer:setDifficulty(player.settings.difficulty)
+    replayPlayer.analytics = player.analytics
 
     replay:updatePlayer(i, replayPlayer)
   end
@@ -236,6 +240,9 @@ function ReplayV2.createFromLegacyReplay(legacyReplay, timestamp, winnerIndex)
     p1:setAllowAdjacentColors(true)
   end
 
+  local playerStats = v1r.playerStats or {}
+  p1.analytics = playerStats[1]
+
   replay:updatePlayer(1, p1)
 
   if v1r.P2_char then
@@ -257,6 +264,8 @@ function ReplayV2.createFromLegacyReplay(legacyReplay, timestamp, winnerIndex)
     else
       p2.settings.levelData.adjacentDenialFrequency = 1
     end
+
+    p2.analytics = playerStats[2]
 
     replay:updatePlayer(2, p2)
   end

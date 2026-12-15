@@ -52,3 +52,30 @@ local function goalSizesAboveTenSurviveASavedReplay()
 end
 
 goalSizesAboveTenSurviveASavedReplay()
+
+-- A replay saved in format 2 keeps the time its game started when it is upgraded
+local function aVersion2ReplayKeepsItsStartTime()
+  local contents = love.filesystem.read("common/tests/engine/replays/rollbackFromDeath.json")
+  local data = json.decode(contents)
+  assert(data.replayVersion == 2 and data.timestamp == 1729688249, "the fixture is a format 2 replay saved with its time")
+  local replay = ReplayV3.createFromTable(data, true)
+  assert(replay.metadata.timestamp == 1729688249, "the upgraded replay starts when the saved one did, not "
+         .. tostring(replay.metadata.timestamp))
+end
+
+aVersion2ReplayKeepsItsStartTime()
+
+-- A replay saved in an older format keeps the stats it recorded for each player when it is upgraded
+local function anOlderReplayKeepsItsPlayersStats()
+  local folder = "common/tests/engine/replays/"
+  local version2 = love.filesystem.read(folder .. "rollbackFromDeath.json")
+  local legacy = love.filesystem.read(folder .. "v046-2023-02-26-02-44-49-Endaris-L10-vs-z26PingMeDiscord-L10-Casual-P1wins.json")
+  local version2Stats = ReplayV3.createFromTable(json.decode(version2), true).metadata.stacks[1].analytics
+  assert(version2Stats and version2Stats.score == 65 and version2Stats.swap_count == 8, "the format 2 replay's stats")
+  local legacyPlayers = ReplayV3.createFromTable(json.decode(legacy), true).metadata.stacks
+  assert(legacyPlayers[1].analytics and legacyPlayers[1].analytics.score == 1725, "the format 1 replay's first player's stats")
+  assert(legacyPlayers[2].analytics and legacyPlayers[2].analytics.sent_garbage_lines == 23,
+         "the format 1 replay's second player's stats")
+end
+
+anOlderReplayKeepsItsPlayersStats()
