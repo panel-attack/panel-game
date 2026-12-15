@@ -8,12 +8,25 @@ local ClientProtocol = {}
 -- login related requests
 -------------------------
 
-function ClientProtocol.requestLogin(userId, name, level, inputMethod, panels, bundleCharacter, character, bundleStage, stage, wantsRanked, saveReplaysPublicly)
+---@param userId privateUserId? the player's private id, nil for a player the server hasn't given one yet
+---@param name string
+---@param level integer? the player's selected level
+---@param inputMethod InputMethod? "controller" when nil
+---@param panels string? the id of the player's panel set
+---@param bundleCharacter string? the id of the selected character, which may be a bundle the character is picked from
+---@param character string? the id of the character the player plays
+---@param bundleStage string? the id of the selected stage, which may be a bundle the stage is picked from
+---@param stage string? the id of the stage the player plays on
+---@param wantsRanked boolean?
+---@param saveReplaysPublicly ("not at all" | "anonymously" | "with my name")?
+---@param releaseVersion string? the name of the running build, such as "beta 2026-05-07_12-45-08"
+function ClientProtocol.requestLogin(userId, name, level, inputMethod, panels, bundleCharacter, character, bundleStage, stage, wantsRanked, saveReplaysPublicly, releaseVersion)
   local loginRequestMessage =
   {
     login_request = true,
     user_id = userId,
     engine_version = consts.ENGINE_VERSION,
+    release_version = releaseVersion,
     name = name,
     level = level,
     inputMethod = inputMethod or "controller",

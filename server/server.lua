@@ -806,6 +806,7 @@ function Server:login(connection, userId, name, ipAddress, port, engineVersion, 
     -- clients from before ping updates never take a message type they don't know out of their queue, which also stops
     -- their dropOldInputMessages at it, so only clients that say they understand it get pingUpdate
     player.understandsPingUpdates = loginMessage.understandsPingUpdates
+    player.releaseVersion = loginMessage.release_version
     player:setState("lobby")
     assert(player.publicPlayerID ~= nil)
     player:updateSettings(loginMessage.playerSettings)
@@ -817,6 +818,7 @@ function Server:login(connection, userId, name, ipAddress, port, engineVersion, 
       self.leaderboard:update_timestamp(userId)
     end
     self:logIP(player, ipAddress)
+    self.database:insertLogin(player.publicPlayerID, player.releaseVersion)
     self:setLobbyChanged()
 
     local serverNotices = self:getMessages(player)
@@ -837,7 +839,7 @@ function Server:login(connection, userId, name, ipAddress, port, engineVersion, 
     message.login_successful = true
     connection:sendJson(ServerProtocol.approveLogin(player.publicPlayerID, message.server_notice, message.new_user_id, message.new_name, message.old_name))
 
-    logger.warn(connection.index .. " Login from " .. name .. " with ip: " .. ipAddress .. " publicPlayerID: " .. player.publicPlayerID)
+    logger.warn(connection.index .. " Login from " .. name .. " with ip: " .. ipAddress .. " publicPlayerID: " .. player.publicPlayerID .. " release version: " .. player.releaseVersion)
     return true
   end
 end

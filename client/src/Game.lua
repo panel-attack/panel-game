@@ -486,16 +486,27 @@ function Game:drawScaleInfo()
   end
 end
 
+-- Names the running build by its release stream and the UTC time in its file name, such as "beta 2026-05-07_12-45-08".
+-- The updater numbers a version by reading that time as local time, so its number differs between timezones;
+-- reading the number back as local time recovers the file name's time on any machine.
+---@return string
+function Game:releaseVersionName()
+  if not self.updater or not self.updater.activeVersion then
+    return "Unknown"
+  end
+  local activeVersion = self.updater.activeVersion
+  local versionName = tostring(activeVersion.version)
+  if type(activeVersion.version) == "number" then
+    versionName = os.date("%Y-%m-%d_%H-%M-%S", activeVersion.version)
+  end
+  return activeVersion.releaseStream.name .. " " .. versionName
+end
+
 function Game.errorData(errorString, traceBack)
   local systemInfo = system.getOsInfo()
   local loveVersion = system.loveVersionString()
   local username = config.name or "Unknown"
-  local buildVersion
-  if GAME.updater then
-    buildVersion = GAME.updater.activeReleaseStream.name .. " " .. GAME.updater.activeVersion.version
-  else
-    buildVersion = "Unknown"
-  end
+  local buildVersion = GAME:releaseVersionName()
 
   local name, version, vendor, device = love.graphics.getRendererInfo()
   local rendererInfo = name .. ";" .. version .. ";" .. vendor .. ";" .. device
