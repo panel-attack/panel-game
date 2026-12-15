@@ -15,6 +15,7 @@ local TestInput = require("client.tests.TestInput")
 local SceneRecorder = require("client.tests.SceneRecorder")
 local TrackRecorder = require("client.tests.TrackRecorder")
 local Scene = require("client.src.scenes.Scene")
+local Character = require("client.src.mods.Character")
 
 local assertEqual = require("common.tests.TestUtils").assertEqual
 
@@ -589,6 +590,27 @@ local function testPressingTrainingAgainAfterItsMatchEndedStartsItAgain()
   logger.trace("passed test testPressingTrainingAgainAfterItsMatchEndedStartsItAgain")
 end
 
+-- a puzzle start rolls a Random or bundle pick again, and the menu keeps taking input while the rolled character loads
+local function testSelectingAPuzzleWhileThePlayersCharacterLoadsShowsItsPortrait()
+  withMenuOnSet(2, function(menu)
+    local neverLoadedCharacter = Character("client/assets/characters/__default", "PuzzleMenuTestsCharacter")
+    neverLoadedCharacter:preload()
+    characters[neverLoadedCharacter.id] = neverLoadedCharacter
+    local previousCharacterId = GAME.localPlayer.settings.characterId
+    GAME.localPlayer.settings.characterId = neverLoadedCharacter.id
+
+    local ok, err = pcall(selectRow, puzzleTitle(2))
+    GAME.localPlayer.settings.characterId = previousCharacterId
+    characters[neverLoadedCharacter.id] = nil
+    assert(ok, err)
+
+    local character = shownPage().card.board.stack.character
+    assert(character == neverLoadedCharacter, "the card shows " .. character.id .. ", not the player's character")
+    assert(character:portraitImage(1), "the card draws " .. character.id .. " before its portrait loaded")
+  end)
+  logger.trace("passed test testSelectingAPuzzleWhileThePlayersCharacterLoadsShowsItsPortrait")
+end
+
 -- a room that can't restore its players' input configurations is not created, and the editor stays closed
 local function testOpeningTheEditorWithoutARoomLeavesTheMenuOpen()
   withMenuOnSet(1, function(menu)
@@ -627,3 +649,4 @@ testPressingTheLastPuzzleAgainAfterItsMatchEndedStartsItAgain()
 testPressingTrainingTwiceBeforeTheMatchLoadsStartsItOnce()
 testPressingTrainingAgainAfterItsMatchEndedStartsItAgain()
 testOpeningTheEditorWithoutARoomLeavesTheMenuOpen()
+testSelectingAPuzzleWhileThePlayersCharacterLoadsShowsItsPortrait()
