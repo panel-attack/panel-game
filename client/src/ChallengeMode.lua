@@ -6,6 +6,7 @@ local GameModes = require("common.data.GameModes")
 local levelPresets = require("common.data.LevelPresets")
 local Game1pChallenge = require("client.src.scenes.Game1pChallenge")
 local BattleRoom = require("client.src.BattleRoom")
+local Player = require("client.src.Player")
 local save = require("client.src.save")
 local fileUtils = require("client.src.FileUtils")
 
@@ -18,6 +19,7 @@ local fileUtils = require("client.src.FileUtils")
 ---@field run ChallengeRun the progress through the stages, saved whenever a stage starts or ends
 ---@field save ChallengeModeSave
 ---@field player ChallengeModePlayer
+---@field challenger Player The run-local human player, without config persistence callbacks
 local ChallengeMode = class(
   function(self, mode, gameScene, difficulty, save, run)
     self.stages = self:createStages(difficulty)
@@ -27,8 +29,10 @@ local ChallengeMode = class(
     self.save = save
     self.sceneParameters = {leaveWarning = "challenge_leave_warning"}
 
-    self:addPlayer(GAME.localPlayer)
-    GAME.localPlayer:setStyle(GameModes.Styles.MODERN)
+    self.challenger = Player.createLocalPlayerFromConfig()
+    self.challenger.lastUsedInputConfiguration = GAME.localPlayer.lastUsedInputConfiguration
+    self.challenger:setStyle(GameModes.Styles.MODERN)
+    self:addPlayer(self.challenger)
 
     self.player = ChallengeModePlayer(#self.players + 1)
     self.player.settings.difficulty = difficulty
@@ -239,10 +243,10 @@ end
 
 function ChallengeMode:setStage(index)
   logger.debug("Setting stage to index " .. index)
-  GAME.localPlayer:setLevel(self.stages[index].playerLevel)
-  GAME.localPlayer:setLevelData(levelPresets.getModern(GAME.localPlayer.settings.level))
-
   local stageSettings = self.stages[index]
+  self.challenger:setLevel(stageSettings.playerLevel)
+  self.challenger:setLevelData(levelPresets.getModern(stageSettings.playerLevel))
+
   self.player:setAttackEngineSettings(stageSettings.attackSettings)
   self.player.settings.healthSettings = stageSettings.healthSettings
   self.player.settings.level = index

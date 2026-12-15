@@ -1,6 +1,9 @@
 local ChallengeMode = require("client.src.ChallengeMode")
 local ChallengeModeSave = require("client.src.ChallengeModeSave")
 local ChallengeRun = require("client.src.ChallengeRun")
+local CharacterSelectChallenge = require("client.src.scenes.CharacterSelectChallenge")
+local GameModes = require("common.data.GameModes")
+local LevelPresets = require("common.data.LevelPresets")
 
 local SAVE_NAME = "challengeModeTests"
 local DIFFICULTY = 1
@@ -62,7 +65,7 @@ end
 
 local function aWonStageIsSavedOnTheNextStage()
   withChallenge(nil, function(challengeMode)
-    local match = fakeMatch({GAME.localPlayer}, 600, 77)
+    local match = fakeMatch({challengeMode.players[1]}, 600, 77)
     challengeMode:recordStageStart(match)
 
     challengeMode:onMatchEnded(match)
@@ -110,7 +113,7 @@ end
 
 local function beatingTheLastStageRecordsTheRun()
   withChallenge(runOnStage(STAGE_COUNT), function(challengeMode)
-    local match = fakeMatch({GAME.localPlayer}, 600, 77)
+    local match = fakeMatch({challengeMode.players[1]}, 600, 77)
     challengeMode:recordStageStart(match)
 
     challengeMode:onMatchEnded(match)
@@ -128,6 +131,55 @@ local function itsGamesWarnBeforeLeaving()
     assert(challengeMode.sceneParameters.leaveWarning == "challenge_leave_warning")
   end)
 end
+
+local function challengePreservesEndlessSettings(style, endlessLevel)
+  local localPlayer, oldLevel, oldEndlessLevel = GAME.localPlayer, config.level, config.endless_level
+  local oldDifficulty = config.endless_difficulty
+  config.level, config.endless_level, config.endless_difficulty = 5, endlessLevel, 2
+  GAME:initializeLocalPlayer()
+  local original = GAME.localPlayer
+  local levelData = original.settings.levelData
+
+  local function assertEndlessUnchanged()
+    assert(config.level == 5 and config.endless_level == endlessLevel and config.endless_difficulty == 2)
+    assert(original.settings.level == 5 and original.settings.style == style and original.settings.levelData == levelData)
+  end
+
+  local ok, err = pcall(function()
+    withChallenge(nil, function(challengeMode)
+      local human = challengeMode.players[1]
+      assert(human.settings.level == 2 and human.settings.style == GameModes.Styles.MODERN)
+      assert(LevelPresets.getStyleAndPreset(human.settings.levelData).level == 2)
+      assertEndlessUnchanged()
+      challengeMode:setStage(2)
+      assertEndlessUnchanged()
+    end)
+    assertEndlessUnchanged()
+  end)
+  GAME.localPlayer = localPlayer
+  config.level, config.endless_level, config.endless_difficulty = oldLevel, oldEndlessLevel, oldDifficulty
+  assert(ok, err)
+end
+
+local function pointerReadyTargetsTheChallenger()
+  withChallenge(nil, function(challengeMode)
+    local original = GAME.localPlayer
+    local wasReady = original.settings.wantsReady
+    local challenger = challengeMode.players[1]
+    local select = CharacterSelectChallenge({battleRoom = challengeMode})
+    local readyButton = select.ui.readyButton
+    local challengerWasReady = challenger.settings.wantsReady
+
+    readyButton:onClick(nil, 0)
+    assert(challenger.settings.wantsReady ~= challengerWasReady)
+    assert(original.settings.wantsReady == wasReady)
+  end)
+end
+
+pointerReadyTargetsTheChallenger()
+
+challengePreservesEndlessSettings(GameModes.Styles.MODERN, 5)
+challengePreservesEndlessSettings(GameModes.Styles.CLASSIC, nil)
 
 aStartedStageIsOnDiskAsALoss()
 aWonStageIsSavedOnTheNextStage()
