@@ -203,7 +203,7 @@ local function liveDesync()
   StackReplayTestingUtils:fullySimulateMatch(match)
 
   assert(match.ended and not match.aborted)
-  assert(not match:isIrrecoverablyDesynced())
+  assert(not match:isAStackTooFarBehind())
   assert(match.stacks[1].rollbackCount == 5)
   assert(match.gameOverClock == 2039)
 end

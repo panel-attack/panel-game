@@ -18,7 +18,8 @@ local function toLoginData(configuration, localPlayer)
     ps.selectedStageId,
     ps.stageId,
     ps.wantsRanked,
-    c.save_replays_publicly
+    c.save_replays_publicly,
+    GAME:releaseVersionName()
 end
 
 -- returns true/false as the first return value to indicate success or failure of the login

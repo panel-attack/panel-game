@@ -7,6 +7,7 @@ local MockConnection = require("server.tests.MockConnection")
 local Player = require("server.Player")
 local json = require("common.lib.dkjson")
 local GameModes = require("common.data.GameModes")
+local logger = require("common.lib.logger")
 
 local ServerTesting = {}
 
@@ -66,6 +67,15 @@ function ServerTesting.getTestServer()
   local testServer = Server(false, MockPersistence)
   testServer:initializePlayerData("", playerData)
 
+  -- records logins instead of writing them to the database
+  testServer.database = {
+    logins = {},
+    insertLogin = function(self, publicPlayerID, releaseVersion)
+      self.logins[#self.logins + 1] = {publicPlayerID = publicPlayerID, releaseVersion = releaseVersion}
+      return true
+    end
+  }
+
   -- let's just wrap and overwrite the functions that directly access the database for now
   testServer.logIP = function(player, ipAddress) end
   testServer.getMessages = function(player) return {} end
@@ -89,8 +99,9 @@ end
 ---@param server Server
 ---@param player ServerPlayer
 ---@param understandsPingUpdates boolean? if the login says the client understands ping updates
+---@param releaseVersion string? the release version the login names
 ---@return ServerPlayer # the new player object generated on the server; use instead of the param player going forward
-function ServerTesting.login(server, player, understandsPingUpdates)
+function ServerTesting.login(server, player, understandsPingUpdates, releaseVersion)
   if not player.connection.socket then
     player.connection:restore()
   end
@@ -98,7 +109,7 @@ function ServerTesting.login(server, player, understandsPingUpdates)
   -- the mock connections stand in for a fresh connection on every login, which starts unmeasured
   player.connection.pingStats = PingStats()
   server:addConnection(player.connection)
-  local loginRequest = ClientProtocol.requestLogin(player.userId, player.name, 10, "controller", "pacci", nil, nil, nil, nil, true, "with my name").messageText
+  local loginRequest = ClientProtocol.requestLogin(player.userId, player.name, 10, "controller", "pacci", nil, nil, nil, nil, true, "with my name", releaseVersion).messageText
   loginRequest.understandsPingUpdates = understandsPingUpdates
   player.connection:receiveMessage(json.encode(loginRequest))
   server:update()
@@ -172,6 +183,36 @@ function ServerTesting.addSpectator(server, room, spectator)
   spectator.connection:receiveMessage(json.encode(ClientProtocol.requestSpectate(spectator.name, room.roomNumber).messageText))
   server:update()
   ServerTesting.clearOutgoingMessages({spectator})
+end
+
+-- Runs fn while collecting every warn and error message logged
+---@param fn function
+---@return string[]
+function ServerTesting.collectLogs(fn)
+  local logged = {}
+  local originalWarn, originalError = logger.warn, logger.error
+  logger.warn = function(message)
+    logged[#logged + 1] = message
+  end
+  logger.error = logger.warn
+  local status, err = pcall(fn)
+  logger.warn, logger.error = originalWarn, originalError
+  assert(status, err)
+  return logged
+end
+
+-- Counts the messages that contain text
+---@param messages string[]
+---@param text string
+---@return integer
+function ServerTesting.countMatching(messages, text)
+  local count = 0
+  for _, message in ipairs(messages) do
+    if message:find(text, 1, true) then
+      count = count + 1
+    end
+  end
+  return count
 end
 
 return ServerTesting

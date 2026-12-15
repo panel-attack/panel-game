@@ -28,6 +28,7 @@ local LOGOUT_TIMEOUT_SECONDS = 0.5
 -- Most functions of NetClient are private as they only should get triggered via incoming server messages
 --  that get automatically processed via NetClient:update
 
+-- Empties the lobby data and tells the lobby, so it stops showing players and rooms until the server sends them again
 local function resetLobbyData(self)
   ---@class PersonalizedLobbyDataV2
   ---@field players table<PublicPlayerID, LobbyPlayerV2>
@@ -40,6 +41,7 @@ local function resetLobbyData(self)
     incomingChallenges = {},
     rooms = {}
   }
+  self:emitSignal("lobbyStateV2Update", self.lobbyDataV2)
 end
 
 ---@param self NetClient
@@ -479,8 +481,6 @@ local NetClient = class(function(self)
   self.serverTimeDelta = 0
   self.hasSentErrorReport = false
 
-  resetLobbyData(self)
-
   local messageListeners = createListeners(self)
 
   self.lobbyListeners = {
@@ -535,6 +535,8 @@ local NetClient = class(function(self)
   -- only fires for unintended disconnects
   self:createSignal("clientDisconnected")
   self:createSignal("loginFinished")
+
+  resetLobbyData(self)
 end)
 
 NetClient.STATES = states
@@ -550,13 +552,15 @@ function NetClient:leaveRoom()
   end
 end
 
-function NetClient:reportLocalGameResult(winners)
+---@param winners table[] the match's winners
+---@param gameOverClock integer? the frame the game was decided on, nil when no stack lost
+function NetClient:reportLocalGameResult(winners, gameOverClock)
   if #winners == 2 then
     -- we need to translate the result for the server to understand it
     -- two winners means a draw which the server thinks of as 0
-    self.tcpClient:sendRequest(ClientMessages.reportLocalGameResult(0))
+    self.tcpClient:sendRequest(ClientMessages.reportLocalGameResult(0, gameOverClock))
   elseif #winners == 1 then
-    self.tcpClient:sendRequest(ClientMessages.reportLocalGameResult(winners[1].playerNumber))
+    self.tcpClient:sendRequest(ClientMessages.reportLocalGameResult(winners[1].playerNumber, gameOverClock))
   end
 end
 
@@ -625,9 +629,10 @@ function NetClient:requestRoom(gameMode)
   end
 end
 
-function NetClient:sendMatchAbort()
+---@param reason ("latency")? why the match was aborted, nil when the player chose to leave it
+function NetClient:sendMatchAbort(reason)
   if self:isConnected() then
-    self.tcpClient:sendRequest(ClientMessages.sendMatchAbort())
+    self.tcpClient:sendRequest(ClientMessages.sendMatchAbort(nil, reason))
     if self.state == states.INGAME then
       self:setState(states.ROOM)
     end

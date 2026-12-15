@@ -31,7 +31,7 @@ local MatchRules = require("common.data.MatchRules")
 ---@field ended boolean
 ---@field gameOverClock integer?
 ---@field aborted boolean the game stopped in the middle because of crash, desync, game leave, online player left, etc.
----@field desyncError boolean? the match stopped because the other stack became too out of sync
+---@field latencyError boolean? the match stopped because a stack fell more than MAX_LAG frames behind another
 ---@field debug MatchDebugConfig internal debug configuration that defaults to non-debug values
 
 ---@class MatchDebugConfig
@@ -277,8 +277,8 @@ function Match:pushGarbageTo(stack)
         -- recipient went past the frame it was supposed to receive the garbage -> rollback to that frame
         -- this assumes the recipient sends its garbage back to the sender; any other target of its own would need a rollback too
         if not self:rollbackToStopWatch(stack, oldestTransitTime) and not stack.incomingGarbage.illegalStuffIsAllowed then
-          -- if we can't rollback, it's a desync
-          self.desyncError = true
+          -- the garbage is due further back than the rollback buffer reaches, so the sender fell too far behind
+          self.latencyError = true
           self:abort()
         end
       end
@@ -543,11 +543,11 @@ function Match:hasEnded()
     end
   end
 
-  if self:isIrrecoverablyDesynced() then
-    logger.info("Match irrecoverably desynced")
+  if self:isAStackTooFarBehind() then
+    logger.info("Match aborted, a stack fell too far behind")
     self.ended = true
     self.aborted = true
-    self.desyncError = true
+    self.latencyError = true
     return true
   end
 
@@ -563,7 +563,8 @@ function Match:handleMatchEnd()
 end
 
 ---@return boolean
-function Match:isIrrecoverablyDesynced()
+-- returns true when a stack is more than MAX_LAG frames behind a stack it sends garbage to
+function Match:isAStackTooFarBehind()
   for target, sourceArray in pairs(self.garbageSources) do
     for i, source in ipairs(sourceArray) do
       if source.clock + MAX_LAG < target.clock then

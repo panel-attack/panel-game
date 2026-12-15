@@ -202,7 +202,7 @@ function MainMenuScene:drawSelf()
       if DEBUG_ENABLED then
         version = "PA Version: debug"
       else
-        version = "PA Version: " .. GAME.updater.activeReleaseStream.name .. " " .. (GAME.updater.activeVersion and GAME.updater.activeVersion.version or "dev")
+        version = "PA Version: " .. GAME:releaseVersionName()
       end
     end
     GraphicsUtil.printf(version, -5, infoYPosition, consts.CANVAS_WIDTH, "right")

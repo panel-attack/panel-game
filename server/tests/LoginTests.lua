@@ -90,3 +90,61 @@ function testLoginAllowed()
 end
 
 testLoginAllowed()
+
+local ServerTesting = require("server.tests.ServerTesting")
+local Player = require("server.Player")
+local MockConnection = require("server.tests.MockConnection")
+
+-- A test server with a player of its own to log in, so these logins leave ServerTesting's shared players alone
+---@return Server server
+---@return ServerPlayer player
+local function serverWithNewPlayer()
+  local server = ServerTesting.getTestServer()
+  server.playerbase:addPlayer("100", "Carl")
+  return server, Player("100", MockConnection(), "Carl", 100)
+end
+
+local function testLoginLogsTheClientsReleaseVersion()
+  local server, newPlayer = serverWithNewPlayer()
+  local player
+  local logged = ServerTesting.collectLogs(function()
+    player = ServerTesting.login(server, newPlayer, true, "beta 2026-05-07_12-45-08")
+  end)
+
+  assert(player.releaseVersion == "beta 2026-05-07_12-45-08", "the player should keep the release version, got " .. tostring(player.releaseVersion))
+  assert(ServerTesting.countMatching(logged, "release version: beta 2026-05-07_12-45-08") == 1, "the login should be logged with its release version")
+end
+
+testLoginLogsTheClientsReleaseVersion()
+
+local function testLoginFromAClientThatSendsNoReleaseVersionIsLoggedAsUnknown()
+  local server, newPlayer = serverWithNewPlayer()
+  local logged = ServerTesting.collectLogs(function()
+    ServerTesting.login(server, newPlayer, true, nil)
+  end)
+
+  assert(ServerTesting.countMatching(logged, "release version: Unknown") == 1, "a login without a release version should be logged as Unknown")
+end
+
+testLoginFromAClientThatSendsNoReleaseVersionIsLoggedAsUnknown()
+
+local function testLoginCutsALongReleaseVersion()
+  local server, newPlayer = serverWithNewPlayer()
+  local player = ServerTesting.login(server, newPlayer, true, string.rep("x", 500))
+
+  assert(player.releaseVersion == string.rep("x", 100), "a release version should be cut to 100 characters, got " .. #player.releaseVersion)
+end
+
+testLoginCutsALongReleaseVersion()
+
+local function testLoginIsRecordedInTheDatabaseWithItsReleaseVersion()
+  local server, newPlayer = serverWithNewPlayer()
+  local player = ServerTesting.login(server, newPlayer, true, "beta 2026-05-07_12-45-08")
+
+  local logins = server.database.logins
+  assert(#logins == 1, "the login should be recorded once, got " .. #logins)
+  assert(logins[1].publicPlayerID == player.publicPlayerID)
+  assert(logins[1].releaseVersion == "beta 2026-05-07_12-45-08", "the login should be recorded with its release version, got " .. tostring(logins[1].releaseVersion))
+end
+
+testLoginIsRecordedInTheDatabaseWithItsReleaseVersion()

@@ -8,6 +8,9 @@ local GameModes = require("common.data.GameModes")
 
 local ClientMessages = {}
 
+-- the most characters of a client's release version the server keeps
+ClientMessages.RELEASE_VERSION_LENGTH_LIMIT = 100
+
 -- central sanitization function that picks a sanitization function based on the presence of key fields
 function ClientMessages.sanitizeMessage(clientMessage)
   if clientMessage.login_request then
@@ -96,6 +99,7 @@ end
 ---@field understandsPingUpdates boolean true from clients that understand pingUpdate; older clients leave it in their queue
 ---@field user_id privateUserId
 ---@field engine_version string
+---@field release_version string the name of the client's build, "Unknown" when the client didn't send one
 ---@field name string
 ---@field save_replays_publicly ("not at all" | "anonymously" | "with my name")
 
@@ -106,6 +110,11 @@ function ClientMessages.sanitizeLoginRequest(loginRequest)
   sanitized.login_request = true
   sanitized.user_id = loginRequest.user_id
   sanitized.engine_version = loginRequest.engine_version
+  if type(loginRequest.release_version) == "string" then
+    sanitized.release_version = loginRequest.release_version:sub(1, ClientMessages.RELEASE_VERSION_LENGTH_LIMIT)
+  else
+    sanitized.release_version = "Unknown"
+  end
   sanitized.name = loginRequest.name
   sanitized.save_replays_publicly = loginRequest.save_replays_publicly
   sanitized.understandsPingUpdates = loginRequest.understandsPingUpdates == true
@@ -165,8 +174,12 @@ function ClientMessages.sanitizeGameResult(gameResult)
   local sanitized =
   {
     game_over = gameResult.game_over,
-    outcome = gameResult.outcome
+    outcome = gameResult.outcome,
   }
+  local gameOverClock = gameResult.game_over_clock
+  if type(gameOverClock) == "number" and gameOverClock >= 0 and gameOverClock == math.floor(gameOverClock) then
+    sanitized.game_over_clock = gameOverClock
+  end
 
   return sanitized
 end
@@ -196,7 +209,8 @@ function ClientMessages.sanitizeMatchAbort(matchAbort)
   local sanitized =
   {
     roomNumber = matchAbort.recipientId,
-    matchAbort = true
+    matchAbort = true,
+    reason = matchAbort.reason == "latency" and "latency" or nil,
   }
 
   return sanitized

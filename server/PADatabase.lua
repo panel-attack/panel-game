@@ -64,6 +64,13 @@ CREATE TABLE IF NOT EXISTS IPID(
   FOREIGN KEY(publicPlayerID) REFERENCES Player(publicPlayerID)
 );
 
+CREATE TABLE IF NOT EXISTS PlayerLogin(
+  publicPlayerID INTEGER NOT NULL,
+  releaseVersion TEXT NOT NULL,
+  loginTime TIME TIMESTAMP NOT NULL DEFAULT (strftime('%s', 'now')),
+  FOREIGN KEY(publicPlayerID) REFERENCES Player(publicPlayerID)
+);
+
 CREATE TABLE IF NOT EXISTS PlayerBanList(
   banID INTEGER PRIMARY KEY NOT NULL,
   ip TEXT, 
@@ -243,6 +250,21 @@ function PADatabase:insertIPID(ip, publicPlayerID)
   insertIPIDStatement:bind_values(ip, publicPlayerID)
   insertIPIDStatement:step()
   if insertIPIDStatement:reset() ~= sqlite3.OK then
+    logger.error(self.db:errmsg())
+    return false
+  end
+  return true
+end
+
+local insertLoginStatement = assert(db:prepare("INSERT INTO PlayerLogin(publicPlayerID, releaseVersion) VALUES (?, ?)"))
+-- Records a login with the name of the build the player logged in from.
+---@param publicPlayerID integer
+---@param releaseVersion string such as "beta 2026-05-07_12-45-08", "Unknown" when the client didn't send one
+---@return boolean success
+function PADatabase:insertLogin(publicPlayerID, releaseVersion)
+  insertLoginStatement:bind_values(publicPlayerID, releaseVersion)
+  insertLoginStatement:step()
+  if insertLoginStatement:reset() ~= sqlite3.OK then
     logger.error(self.db:errmsg())
     return false
   end

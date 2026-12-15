@@ -32,6 +32,7 @@ local logger = require("common.lib.logger")
 ---@field state PlayerState
 ---@field pingStats PingStats round trips measured on this player's connection, shared with it
 ---@field understandsPingUpdates boolean if the client said at login that it understands ping updates
+---@field releaseVersion string the name of the client's build it sent at login, such as "beta 2026-05-07_12-45-08"
 ---@overload fun(privatePlayerID: privateUserId, connection: Connection, name: string, publicId: integer): ServerPlayer
 local Player = class(
 ---@param self ServerPlayer
