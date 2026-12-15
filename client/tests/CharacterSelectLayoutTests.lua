@@ -5,10 +5,29 @@ local EndlessGameScene = require("client.src.scenes.EndlessGameScene")
 local TimeAttackMenuScene = require("client.src.scenes.TimeAttackMenuScene")
 local TimeAttackGameScene = require("client.src.scenes.TimeAttackGameScene")
 local CharacterSelect2pScene = require("client.src.scenes.CharacterSelect2pScene")
+local CharacterSelectVsSelfScene = require("client.src.scenes.CharacterSelectVsSelfScene")
+local CharacterSelectChallengeScene = require("client.src.scenes.CharacterSelectChallengeScene")
+local ChallengeMode = require("client.src.ChallengeMode")
+local ChallengeModeSave = require("client.src.ChallengeModeSave")
 local GameBaseScene = require("client.src.scenes.GameBaseScene")
 local logger = require("common.lib.logger")
+local playerName = require("common.lib.playerName")
 local TestScreen = require("client.tests.TestScreen")
 local Localization = require("client.src.localization")
+
+-- Runs the test with the character select scene set up on the battle room, laid out, shutting the room down after it
+---@param battleRoom BattleRoom
+---@param sceneClass table
+---@param test fun(scene: CharacterSelectScene)
+local function withRoomScene(battleRoom, sceneClass, test)
+  local ok, err = pcall(function()
+    local scene = sceneClass({battleRoom = battleRoom})
+    TestScreen.layOutScene(scene)
+    test(scene)
+  end)
+  battleRoom:shutdown()
+  assert(ok, err)
+end
 
 -- Runs the test with the character select scene set up on a local battle room of the game mode, laid out
 ---@param gameModeId string
@@ -18,13 +37,7 @@ local Localization = require("client.src.localization")
 local function withScene(gameModeId, gameScene, sceneClass, test)
   local battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(gameModeId), gameScene)
   assert(battleRoom, "the battle room is set up")
-  local ok, err = pcall(function()
-    local scene = sceneClass({battleRoom = battleRoom})
-    TestScreen.layOutScene(scene)
-    test(scene)
-  end)
-  battleRoom:shutdown()
-  assert(ok, err)
+  withRoomScene(battleRoom, sceneClass, test)
 end
 
 -- Returns the element's top and bottom on screen
@@ -168,6 +181,49 @@ local function testTheChangeInputButtonFitsTwoPlayersInEveryLanguage()
   logger.trace("passed test testTheChangeInputButtonFitsTwoPlayersInEveryLanguage")
 end
 
+local LONGEST_PLAYER_NAME = string.rep("W", playerName.LENGTH_LIMIT)
+
+-- Asserts each player's name is within their icon
+---@param scene CharacterSelectScene
+local function assertNamesFitTheirIcons(scene)
+  for i, icon in ipairs(scene.ui.characterIcons) do
+    local iconLeft = icon:getScreenPos()
+    for _, child in ipairs(icon.children) do
+      if child.TYPE == "Label" then
+        local left = child:getScreenPos()
+        local right = left + child.layoutRect.width
+        assert(left >= iconLeft and right <= iconLeft + icon.layoutRect.width, "player " .. i .. "'s name spans " .. left
+               .. " to " .. right .. ", outside their icon's " .. iconLeft .. " to " .. iconLeft + icon.layoutRect.width)
+      end
+    end
+  end
+end
+
+-- A name as long as the server allows fits the player's icon in each character select that shows the player's icon
+local function testTheLongestNameFitsThePlayersIcon()
+  local localPlayer = GAME.localPlayer
+  local name, style = localPlayer.name, localPlayer.settings.style
+  localPlayer.name = LONGEST_PLAYER_NAME
+  local ok, err = pcall(function()
+    withScene(GameModes.IDs.ONE_PLAYER_VS_SELF, GameBaseScene, CharacterSelectVsSelfScene, assertNamesFitTheirIcons)
+
+    local twoPlayerRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), GameBaseScene)
+    assert(twoPlayerRoom, "the battle room is set up")
+    for _, player in ipairs(twoPlayerRoom.players) do
+      player.name = LONGEST_PLAYER_NAME
+    end
+    withRoomScene(twoPlayerRoom, CharacterSelect2pScene, assertNamesFitTheirIcons)
+
+    local challenge = ChallengeMode.create(1, ChallengeModeSave("characterSelectLayoutTests"))
+    challenge.player.name = LONGEST_PLAYER_NAME
+    withRoomScene(challenge, CharacterSelectChallengeScene, assertNamesFitTheirIcons)
+  end)
+  localPlayer.name = name
+  localPlayer:setStyle(style)
+  assert(ok, err)
+  logger.trace("passed test testTheLongestNameFitsThePlayersIcon")
+end
+
 logger.info("running CharacterSelectLayoutTests")
 testEndlessCentersTheStyleToggleInItsBox()
 testTimeAttackCentersTheStyleToggleInItsBox()
@@ -177,3 +233,4 @@ testEndlessGivesThePanelsTheRoomUnderTheirTitle()
 testAPlayersInfoWritesTheirRating()
 testLongInfoTextsShrinkToTheirRoom()
 testTheChangeInputButtonFitsTwoPlayersInEveryLanguage()
+testTheLongestNameFitsThePlayersIcon()

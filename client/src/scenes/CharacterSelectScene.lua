@@ -186,7 +186,9 @@ function CharacterSelectScene:createPlayerIcon(player)
   local playerName = ui.Label.createBody({
     text = player.name,
     translate = false,
-    layoutRules = {floating = Layout.floatAt("centerTop")}
+    layoutRules = {floating = Layout.floatAt("centerTop"), sizing = {horizontal = Layout.GROW}},
+    shrinksToFit = true,
+    textAlign = "center"
   })
   playerIcon:addChild(playerName)
 
