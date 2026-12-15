@@ -75,6 +75,21 @@ local function scrollingMenu(count)
   return menu
 end
 
+-- A menu as tall as its items, in something shorter than them, shrinks to it and scrolls the items
+local function aMenuInSomethingShorterThanItsItemsScrollsThem()
+  local menuItems = {}
+  for i = 1, 5 do
+    menuItems[i] = ui.MenuItem({layoutRules = {sizing = Layout.fixedSize(44, 24)}})
+  end
+  local menu = ui.Menu({menuItems = menuItems})
+  local holder = ui.UiElement({layoutRules = {sizing = Layout.fixedSize(100, 50)}})
+  holder:addChild(menu)
+  holder:layOut()
+
+  assertEqual(menu.layoutRect.height, 50, "The menu's height, its holder's")
+  assert(menu:hasContentPast("bottom"), "items are cut off below")
+end
+
 local function selectingAnItemBelowScrollsToItWithoutALayout()
   local menu = scrollingMenu(5)
   menu:setSelectedIndex(4)
@@ -339,6 +354,7 @@ aMenuUpdatesItsItems()
 aWheelStepOverAMenuSelectsTheNextItemAndStopsAtTheEnds()
 selectingAnItemBelowScrollsToItWithoutALayout()
 aMenuScrollsNoFurtherThanItsLastItem()
+aMenuInSomethingShorterThanItsItemsScrollsThem()
 aMenuStretchesEveryItemToTheWidest()
 aStretchedButtonRowKeepsItsTitleAtItsLeft()
 aMenuThatFitsItemsOfFractionalHeightsMarksNoneCut()

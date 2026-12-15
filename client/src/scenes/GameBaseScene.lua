@@ -243,7 +243,6 @@ function GameBaseScene:createPauseMenu()
   self.pauseMenu = ui.Menu({
     menuItems = self.pauseMenuItems,
     layoutRules = {
-      sizing = {vertical = Layout.fit(nil, 200)},
       floating = Layout.floatAt("centerTop", 0, ClientMatch.PAUSE_SUBTITLE_Y + GraphicsUtil.getGlobalFont():getHeight() + PAUSE_MENU_GAP)
     }
   })

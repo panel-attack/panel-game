@@ -12,13 +12,9 @@ local NAVIGATION_BUTTON_WIDTH = 30
 local BUTTON_VERTICAL_PADDING = 8
 local VERTICAL_CLIP = {vertical = true}
 
--- Menu is a collection of buttons that stack vertically and supports scrolling and keyboard navigation.
--- It requires the passed in menu items to have valid widths and puts its layoutRules' childGap between each, 8 when that
--- isn't given. Its height is its layoutRules' sizing.vertical, fitting all items when that isn't fixed, and its width is its
--- sizing.horizontal, the maximum of all buttons when that isn't given.
--- When its items don't all fit it scrolls them, drawing those cut off by its edges clipped with the theme's scroll cue on
--- each side more continues (see UIElement), and scrolls a selected item wholly into view. Other elements, such as section
--- headings, can sit between the items; the selection skips them.
+-- A vertical stack of menu items 8 apart unless its childGap says otherwise, as tall as its items and as wide as the widest unless
+-- its sizing says otherwise. When the items don't all fit it scrolls them, cueing each side cut off, and keeps the selected one in
+-- view; elements such as section headings can sit between the items, and the selection skips them.
 ---@class Menu : UiElement
 ---@field scrollToSelected boolean true from a selection made while the layout was out of date until the next layout
 --- scrolls the selected item into view
@@ -44,6 +40,7 @@ local Menu = class(
     self:setLayoutRule("layoutDirection", "topToBottom")
     self:setLayoutRule("childGap", self.layoutRules.childGap or BUTTON_VERTICAL_PADDING)
     self:setLayoutRule("sizing", {horizontal = widthSizing or Layout.FIT, vertical = heightSizing or Layout.FIT})
+    self:setLayoutRule("clip", VERTICAL_CLIP)
 
     self.centersItems = false
     self.centerOffset = 0
@@ -92,24 +89,6 @@ function Menu.createCenteredMenu(items, height, options)
   local menu = Menu(options)
   menu.centersItems = themes[config.theme].centerMenusVertically and heightSizing ~= nil
   return menu
-end
-
--- Sets the layout rule; a height that isn't fit, or fits up to a most height, scrolls the items in it rather than growing with
--- them
----@param key string
----@param value any
-function Menu:setLayoutRule(key, value)
-  UIElement.setLayoutRule(self, key, value)
-  if key == "sizing" then
-    -- a fit with a most height scrolls the items past it
-    local vertical = value.vertical
-    local sizesToFit = vertical == nil
-    if vertical and vertical.type == "fit" then
-      sizesToFit = vertical.max == nil
-    end
-    -- keeps the items at their size when they don't all fit
-    UIElement.setLayoutRule(self, "clip", not sizesToFit and VERTICAL_CLIP or nil)
-  end
 end
 
 -- Makes the items the menu's, in their order, with the selection on the one at the index
