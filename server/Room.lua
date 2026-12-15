@@ -327,11 +327,11 @@ function Room:handleTaunt(message, sender)
   self:broadcastJson(msg, sender)
 end
 
----@param message { outcome: integer, [any]: any }
+---@param message { outcome: integer, game_over_clock: integer?, [any]: any }
 ---@param sender ServerPlayer
 function Room:handleGameOverOutcome(message, sender)
   logger.debug(self.roomNumber .. ": Received game result from " .. sender.name .. ": " .. message.outcome)
-  self.game:receiveOutcomeReport(sender, message.outcome)
+  self.game:receiveOutcomeReport(sender, message.outcome, message.game_over_clock)
 
   if self.game.complete then
     self:updateWinCounts(self.game)
@@ -378,7 +378,11 @@ function Room:updateWinCounts(game)
 end
 
 ---@param sender ServerPlayer
-function Room:handleGameAbort(sender)
+---@param reason ("latency")? why the sender's client aborted, nil when the player chose to leave the match
+function Room:handleGameAbort(sender, reason)
+  if reason == "latency" then
+    self:logLatencyAbort(sender)
+  end
   if #self.players == 1 and self.players[1] == sender then
     logger.debug(sender.name .. " aborted the game")
     self:abortGame(sender)
@@ -421,6 +425,19 @@ function Room:handleGameAbort(sender)
   else
     logger.warn(self.roomNumber .. ": Unexpected abort from player with publicID " .. sender.publicPlayerID)
   end
+end
+
+-- Logs that sender's client aborted the match for latency, with the release version of everyone in the room
+---@param sender ServerPlayer
+function Room:logLatencyAbort(sender)
+  local opponents = {}
+  for _, player in ipairs(self.players) do
+    if player ~= sender then
+      opponents[#opponents + 1] = player.name .. " on " .. tostring(player.releaseVersion)
+    end
+  end
+  logger.warn("Match aborted for latency in room " .. self.roomNumber .. " by " .. sender.name .. " on " .. tostring(sender.releaseVersion)
+              .. ", playing " .. table.concat(opponents, " and "))
 end
 
 ---@param sender ServerPlayer

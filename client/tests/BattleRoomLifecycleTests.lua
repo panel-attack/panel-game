@@ -489,12 +489,81 @@ end
 
 testAMatchTheServerAbortedReturnsTheRoomToCharacterSelect()
 
+-- Alice's match aborts, for latency when lagging; returns what the server logged on hearing of her abort
+---@param lagging boolean
+---@return string[] logged
+local function serverLogsOfAliceAborting(lagging)
+  local logged
+  whileOnline(function(sent)
+    local t = aliceInARoomWithBen()
+    bothReadyUp(t)
+    deliverToClient(t.socket, t.alice)
+    GAME.netClient:update()
+    local match = t.room.match
+    GAME.navigationStack.pop = function() end
+    ServerTesting.clearOutgoingMessages({t.alice, t.ben})
+
+    match.engine.latencyError = lagging or nil
+    match:abort()
+    logged = ServerTesting.collectLogs(function()
+      deliverToServer(sent, t.server, t.alice)
+    end)
+
+    releaseAliceInARoomWithBen(t, {match})
+  end)
+  return logged
+end
+
+local function testALatencyAbortIsReportedToTheServer()
+  local logged = serverLogsOfAliceAborting(true)
+
+  local allLogged = table.concat(logged, "\n")
+  assert(ServerTesting.countMatching(logged, "Match aborted for latency in room") == 1, "the server should log the latency abort, logged:\n" .. allLogged)
+  assert(ServerTesting.countMatching(logged, "by Alice on Unknown, playing Ben on Unknown") == 1,
+         "the server should log both players' release versions, logged:\n" .. allLogged)
+end
+
+testALatencyAbortIsReportedToTheServer()
+
+local function testAnAbortWithoutLatencyIsNotLoggedAsOne()
+  local logged = serverLogsOfAliceAborting(false)
+
+  assert(ServerTesting.countMatching(logged, "latency") == 0, "an abort without latency should not be logged as one")
+end
+
+testAnAbortWithoutLatencyIsNotLoggedAsOne()
+
 -- Ends match the way a game over does, without playing it to one
 ---@param match ClientMatch
 local function endTheMatch(match)
   match.engine.ended = true
   match:handleMatchEnd()
 end
+
+local function testTheResultNamesTheFrameTheGameEndedOn()
+  whileOnline(function(sent)
+    local t = aliceInARoomWithBen()
+    bothReadyUp(t)
+    deliverToClient(t.socket, t.alice)
+    GAME.netClient:update()
+    local match = t.room.match
+
+    match.engine.gameOverClock = 1234
+    endTheMatch(match)
+    local result
+    for _, message in ipairs(sent) do
+      if message.game_over then
+        result = message
+      end
+    end
+
+    releaseAliceInARoomWithBen(t, {match})
+    assert(result, "the client should report the result")
+    assert(result.game_over_clock == 1234, "the result should name the frame the game ended on, got " .. tostring(result.game_over_clock))
+  end)
+end
+
+testTheResultNamesTheFrameTheGameEndedOn()
 
 -- Alice's client sees the match end and is on the game over screen when Ben's abort on a desync reaches it
 local function testAnAbortAfterTheMatchEndedLetsTheNextMatchStart()

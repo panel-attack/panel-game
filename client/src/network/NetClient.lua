@@ -556,13 +556,15 @@ function NetClient:leaveRoom()
   end
 end
 
-function NetClient:reportLocalGameResult(winners)
+---@param winners table[] the match's winners
+---@param gameOverClock integer? the frame the game was decided on, nil when no stack lost
+function NetClient:reportLocalGameResult(winners, gameOverClock)
   if #winners == 2 then
     -- we need to translate the result for the server to understand it
     -- two winners means a draw which the server thinks of as 0
-    self.tcpClient:sendRequest(ClientMessages.reportLocalGameResult(0))
+    self.tcpClient:sendRequest(ClientMessages.reportLocalGameResult(0, gameOverClock))
   elseif #winners == 1 then
-    self.tcpClient:sendRequest(ClientMessages.reportLocalGameResult(winners[1].playerNumber))
+    self.tcpClient:sendRequest(ClientMessages.reportLocalGameResult(winners[1].playerNumber, gameOverClock))
   end
 end
 
@@ -631,9 +633,10 @@ function NetClient:requestRoom(gameMode)
   end
 end
 
-function NetClient:sendMatchAbort()
+---@param reason ("latency")? why the match was aborted, nil when the player chose to leave it
+function NetClient:sendMatchAbort(reason)
   if self:isConnected() then
-    self.tcpClient:sendRequest(ClientMessages.sendMatchAbort())
+    self.tcpClient:sendRequest(ClientMessages.sendMatchAbort(nil, reason))
     if self.state == states.INGAME then
       self:setState(states.ROOM)
     end

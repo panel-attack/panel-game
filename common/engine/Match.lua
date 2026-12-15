@@ -31,7 +31,7 @@ local MatchRules = require("common.data.MatchRules")
 ---@field ended boolean
 ---@field gameOverClock integer?
 ---@field aborted boolean the game stopped in the middle because of crash, desync, game leave, online player left, etc.
----@field desyncError boolean? the match stopped because the other stack became too out of sync
+---@field latencyError boolean? the match stopped because a stack fell more than MAX_LAG frames behind another
 ---@field debug MatchDebugConfig internal debug configuration that defaults to non-debug values
 
 ---@class MatchDebugConfig
@@ -293,8 +293,8 @@ function Match:pushGarbageTo(stack)
         --  it may be necessary to perform extra steps to ensure the recipient of the stack getting rolled back is getting correct garbage
         --  which may even include another rollback
         if not self:rollbackToStopWatch(stack, oldestTransitTime) and not stack.incomingGarbage.illegalStuffIsAllowed then
-          -- if we can't rollback, it's a desync
-          self.desyncError = true
+          -- the garbage is due further back than the rollback buffer reaches, so the sender fell too far behind
+          self.latencyError = true
           self:abort()
         end
       end
@@ -561,11 +561,11 @@ function Match:hasEnded()
     end
   end
 
-  if self:isIrrecoverablyDesynced() then
-    logger.info("Match irrecoverably desynced")
+  if self:isAStackTooFarBehind() then
+    logger.info("Match aborted, a stack fell too far behind")
     self.ended = true
     self.aborted = true
-    self.desyncError = true
+    self.latencyError = true
     return true
   end
 
@@ -581,7 +581,8 @@ function Match:handleMatchEnd()
 end
 
 ---@return boolean
-function Match:isIrrecoverablyDesynced()
+-- returns true when a stack is more than MAX_LAG frames behind a stack it sends garbage to
+function Match:isAStackTooFarBehind()
   for target, sourceArray in pairs(self.garbageSources) do
     for i, source in ipairs(sourceArray) do
       if source.clock + MAX_LAG < target.clock then

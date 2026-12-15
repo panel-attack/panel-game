@@ -229,7 +229,7 @@ function ChallengeMode:onMatchEnded(match)
   self:recordStageResult(match)
 
   if self.online and match:hasLocalPlayer() then
-    GAME.netClient:reportLocalGameResult(match:getWinners())
+    GAME.netClient:reportLocalGameResult(match:getWinners(), match.engine.gameOverClock)
   end
 
   -- nilling the match here doesn't keep the game scene from rendering it as it has its own reference
