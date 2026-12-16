@@ -14,7 +14,6 @@ local LobbyScene = require("client.src.scenes.LobbyScene")
 local ReplayBrowserScene = require("client.src.scenes.ReplayBrowserScene")
 local InputConfigMenuScene = require("client.src.scenes.InputConfigMenuScene")
 local SetNameMenuScene = require("client.src.scenes.SetNameMenuScene")
-local DesignHelperScene = require("client.src.scenes.DesignHelperScene")
 local MenuScene = require("client.src.scenes.MenuScene")
 local SettingsPages = require("client.src.scenes.SettingsPages")
 local VersionLabels = require("client.src.scenes.components.VersionLabels")
@@ -177,7 +176,7 @@ function MainMenuScene:createSettingsScene()
   }})
 end
 
--- Returns Home's rows, with the debug servers after Online and the design helper before Quit when the debug settings show them
+-- Returns Home's rows, with the debug servers after Online when the debug settings show them
 ---@return MenuRow[]
 function MainMenuScene:createHomeRows()
   local rows = {
@@ -205,11 +204,6 @@ function MainMenuScene:createHomeRows()
   rows[#rows + 1] = {icon = "settings", title = "menu_settings", subtitle = "menu_settings_sub", opens = function()
     return self:createSettingsScene()
   end}
-  if DebugSettings.showDesignHelper() then
-    rows[#rows + 1] = {icon = "developer", title = "Design Helper", translate = false, opens = function()
-      return DesignHelperScene()
-    end}
-  end
   rows[#rows + 1] = {icon = "quit", title = "mm_quit", subtitle = "menu_quit_sub", open = function()
     love.event.quit()
   end}

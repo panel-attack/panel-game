@@ -5,9 +5,6 @@ local FileUtils = require("client.src.FileUtils")
 local logger = require("common.lib.logger")
 local PanelLoader = require("client.src.mods.PanelLoader")
 
--- reloaded from disk by the refresh shortcut while it is the active scene
-local DESIGN_HELPER_MODULE = "client.src.scenes.DesignHelperScene"
-
 local function runSystemCommands()
   if input.allKeys.isDown["d"] then
     if GAME.debugOverlay then
@@ -37,14 +34,6 @@ local function takeScreenshot()
   GAME.notificationCenter:skipNextDraw()
   GAME.notificationCenter:show("notification_screenshot_saved")
   return true
-end
-
-local function refreshDesignHelper()
-  -- the active scene, so not while a transition runs
-  if GAME.navigationStack:getActiveScene() and GAME.navigationStack:isTopScene(package.loaded[DESIGN_HELPER_MODULE]) then
-    package.loaded[DESIGN_HELPER_MODULE] = nil
-    GAME.navigationStack:replace(require(DESIGN_HELPER_MODULE)())
-  end
 end
 
 local function handleCopy()
@@ -126,10 +115,6 @@ end
 function handleShortcuts()
   if input.allKeys.isDown["f2"] or input.allKeys.isDown["printscreen"] then
     takeScreenshot()
-  end
-
-  if DEBUG_ENABLED and input.allKeys.isDown["f5"] then
-    refreshDesignHelper()
   end
 
   if input.isPressed["SystemKey"] then

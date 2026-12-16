@@ -105,7 +105,6 @@ local allTests = {
   "client.tests.SettingRowsTests",
   "client.tests.InputConfigMenuTests",
   "client.tests.TransitionTests",
-  "client.tests.DesignHelperTests",
   "client.tests.TextureAtlasTests",
   "client.tests.AnimationBakerTests",
   "common.tests.engine.PanelGenTests",

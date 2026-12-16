@@ -185,15 +185,12 @@ local function testTheVersionSitsInTheBottomRightCornerRightOfTheHints()
   logger.trace("passed test testTheVersionSitsInTheBottomRightCornerRightOfTheHints")
 end
 
--- runs testFunction with the debug server rows shown or not and the design helper row hidden, restoring them afterwards
+-- runs testFunction with the debug server rows shown or not, restoring them afterwards
 local function withDebugRows(showDebugServers, testFunction)
   local originalServers = DebugSettings.showDebugServers()
-  local originalDesignHelper = DebugSettings.showDesignHelper()
   DebugSettings.setShowDebugServers(showDebugServers)
-  DebugSettings.setShowDesignHelper(false)
   local success, err = pcall(testFunction)
   DebugSettings.setShowDebugServers(originalServers)
-  DebugSettings.setShowDesignHelper(originalDesignHelper)
   if not success then
     error(err, 0)
   end
