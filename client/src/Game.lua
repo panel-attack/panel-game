@@ -694,19 +694,33 @@ end
 
 local windowFlags = {}
 
--- Sizes the canvas to the window while the debug setting asks for it, following the window's resizes, and back to
--- 1280x720 when the setting is turned off
+local SMALLEST_PHONE_SHORT_SIDE = 320
+
+-- Sets the smallest width and height the player can make the window
+---@param size integer
+local function setWindowMinimumSize(size)
+  local width, height = love.window.getMode()
+  love.window.updateMode(width, height, {minwidth = size, minheight = size})
+end
+
+-- Sizes the canvas to the window while the debug setting asks for it, following the window's resizes down to the smallest
+-- phone's short side square, which the window can't be made smaller than meanwhile, and back to 1280x720 when it's turned off
 function Game:resizeCanvasForDebugSetting()
   local isSizedToWindow = DebugSettings.doesCanvasMatchWindow()
   if isSizedToWindow then
+    if not self.isCanvasSizedToWindow then
+      setWindowMinimumSize(SMALLEST_PHONE_SHORT_SIDE)
+    end
     -- the window's size in the system's units, points on macOS and phones, as the design boards measure screens
     local windowWidth, windowHeight = love.window.getMode(windowFlags)
-    windowWidth, windowHeight = windowWidth - windowWidth % 2, windowHeight - windowHeight % 2
+    windowWidth = math.max(windowWidth - windowWidth % 2, SMALLEST_PHONE_SHORT_SIDE)
+    windowHeight = math.max(windowHeight - windowHeight % 2, SMALLEST_PHONE_SHORT_SIDE)
     local canvasWidth, canvasHeight = self:getCanvasSize()
     if canvasWidth ~= windowWidth or canvasHeight ~= windowHeight then
       self:setCanvasSize(windowWidth, windowHeight)
     end
   elseif self.isCanvasSizedToWindow then
+    setWindowMinimumSize(1)
     self:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   end
   self.isCanvasSizedToWindow = isSizedToWindow

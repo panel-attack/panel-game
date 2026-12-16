@@ -227,3 +227,37 @@ local function testWithoutAnUpdaterNoUpdaterIsOutdated()
 end
 
 testWithoutAnUpdaterNoUpdaterIsOutdated()
+
+-- A window shrunk to a sliver, as one saved at 87x1 points crashed the game at boot making a canvas 0 high
+local function testTheCanvasFollowingTheWindowKeepsBothAtLeast320Square()
+  local DebugSettings = require("client.src.debug.DebugSettings")
+  local consts = require("common.engine.consts")
+  local isCanvasFollowingWindow = DebugSettings.doesCanvasMatchWindow()
+  local getMode, updateMode = love.window.getMode, love.window.updateMode
+  local minimumSizes = {}
+  love.window.getMode = function()
+    return 87, 1, {}
+  end
+  love.window.updateMode = function(width, height, flags)
+    minimumSizes[#minimumSizes + 1] = flags.minwidth .. "x" .. flags.minheight
+    return true
+  end
+  local ok, err = pcall(function()
+    DebugSettings.set("canvasMatchesWindow", true)
+    GAME:resizeCanvasForDebugSetting()
+    local canvasWidth, canvasHeight = GAME:getCanvasSize()
+    assert(canvasWidth == 320 and canvasHeight == 320, "the canvas should be 320x320, but is " .. canvasWidth .. "x" .. canvasHeight)
+    assert(minimumSizes[1] == "320x320", "the window should not shrink below 320x320, but its minimum is " .. tostring(minimumSizes[1]))
+
+    DebugSettings.set("canvasMatchesWindow", false)
+    GAME:resizeCanvasForDebugSetting()
+    assert(minimumSizes[2] == "1x1", "turned off, the window should shrink to any size again, but its minimum is " .. tostring(minimumSizes[2]))
+  end)
+  love.window.getMode, love.window.updateMode = getMode, updateMode
+  DebugSettings.set("canvasMatchesWindow", isCanvasFollowingWindow)
+  GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  GAME.isCanvasSizedToWindow = false
+  assert(ok, err)
+end
+
+testTheCanvasFollowingTheWindowKeepsBothAtLeast320Square()
