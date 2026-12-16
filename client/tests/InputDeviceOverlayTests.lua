@@ -135,3 +135,57 @@ local function onAPhoneTheOverlayCoversTheScreenWithItsContentCentered()
 end
 
 onAPhoneTheOverlayCoversTheScreenWithItsContentCentered()
+
+-- Opens the overlay with the assignments released and holds the player's device key until the overlay assigns it
+---@param overlay InputDeviceOverlay
+local function assignByHoldingTheAssignedKey(overlay)
+  overlay:openWithAssignmentsReleased()
+  pressKey(ASSIGNED_KEY)
+  local heldSeconds = 0
+  while not overlay.players[1]:hasInputConfiguration() do
+    assert(heldSeconds < 1, "holding the key assigns its device")
+    input:update(consts.FRAME_RATE)
+    overlay:updateSelf(consts.FRAME_RATE)
+    heldSeconds = heldSeconds + consts.FRAME_RATE
+  end
+end
+
+-- a stick resting past its threshold or a second controller's button reads as held, and must not keep the overlay open
+local function aHeldKeyOfNoAssignedDeviceDoesNotKeepTheOverlayOpen()
+  withOneAssignedPlayer(function(overlay, player)
+    assignByHoldingTheAssignedKey(overlay)
+    input:keyReleased(ASSIGNED_KEY)
+    input:keyPressed(UNASSIGNED_KEY)
+
+    for _ = 1, 60 do
+      input:update(consts.FRAME_RATE)
+      overlay:updateSelf(consts.FRAME_RATE)
+    end
+
+    assert(not overlay:isActive(), "every player has a device, so the overlay closes")
+    assert(player.inputConfiguration == input.inputConfigurations[1])
+  end)
+end
+
+aHeldKeyOfNoAssignedDeviceDoesNotKeepTheOverlayOpen()
+
+-- the hold that picked a device must not also act on the scene below, such as selecting the character under the cursor
+local function theKeyHeldToPickADeviceIsIgnoredAfterTheOverlayCloses()
+  withOneAssignedPlayer(function(overlay, player)
+    assignByHoldingTheAssignedKey(overlay)
+
+    for _ = 1, 60 do
+      input:update(consts.FRAME_RATE)
+      overlay:updateSelf(consts.FRAME_RATE)
+    end
+
+    assert(not overlay:isActive(), "every player has a device, so the overlay closes")
+    assert(not player.inputConfiguration.isPressed[BOUND_KEY_NAME], "the key held to pick the device is ignored until released")
+    input:keyReleased(ASSIGNED_KEY)
+    input:update(consts.FRAME_RATE)
+    pressKey(ASSIGNED_KEY)
+    assert(player.inputConfiguration.isDown[BOUND_KEY_NAME], "a new press of the key reaches the player")
+  end)
+end
+
+theKeyHeldToPickADeviceIsIgnoredAfterTheOverlayCloses()

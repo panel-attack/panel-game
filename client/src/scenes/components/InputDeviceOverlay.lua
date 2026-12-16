@@ -1,5 +1,4 @@
 local class = require("common.lib.class")
-local tableUtils = require("common.lib.tableUtils")
 local UiElement = require("client.src.ui.UIElement")
 local Layout = require("client.src.ui.Layout")
 local Label = require("client.src.ui.Label")
@@ -402,20 +401,6 @@ function InputDeviceOverlay:getTouchDescriptor()
   return inputManager.getTouchInputConfiguration()
 end
 
--- Checks if any button is currently being pressed on any device
----@return boolean # True if any device has active input
-function InputDeviceOverlay:isAnyButtonCurrentlyPressed()
-  if self:isMouseHolding() then
-    return true
-  end
-
-  if tableUtils.length(inputManager.allKeys.isPressed) > 0 then
-    return true
-  end
-
-  return false
-end
-
 ---@param dt number Delta time in seconds
 function InputDeviceOverlay:updateSelf(dt)
   for _, slot in ipairs(self.playerSlots) do
@@ -432,7 +417,7 @@ function InputDeviceOverlay:updateSelf(dt)
 
   self:updateTouchHold(dt)
 
-  if self.autoCloseTimer > 0 and not self:isAnyButtonCurrentlyPressed() then
+  if self.autoCloseTimer > 0 then
     self.autoCloseTimer = self.autoCloseTimer - dt
     if self.autoCloseTimer <= 0 then
       self:close()
@@ -513,6 +498,7 @@ function InputDeviceOverlay:close()
   else
     self:resignFocus(InputSource.anyPlayer)
   end
+  inputManager:ignoreHeldKeysUntilReleased()
 
   if self.onClose then
     self.onClose()
