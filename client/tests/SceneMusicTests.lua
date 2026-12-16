@@ -70,6 +70,7 @@ local function testSinglePlayerPlaysMainAfterCharacterSelect()
     pop(stack)
     assertEqual(playingTrack(), "main", "The track playing on Single Player after character select")
   end)
+  room:shutdown()
   logger.trace("passed test testSinglePlayerPlaysMainAfterCharacterSelect")
 end
 
