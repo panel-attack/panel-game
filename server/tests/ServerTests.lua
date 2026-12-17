@@ -7,6 +7,7 @@ local ServerTesting = require("server.tests.ServerTesting")
 local Leaderboard = require("server.Leaderboard")
 local GameModes = require("common.data.GameModes")
 local tableUtils = require("common.lib.tableUtils")
+local LeagueLadder = require("common.data.LeagueLadder")
 
 local function testLogin()
   local server = ServerTesting.getTestServer()
@@ -25,6 +26,9 @@ local function testLogin()
   assert(server.nameToPlayer["Bob"] == p)
   local message = bob.connection.outgoingMessageQueue:pop()
   assert(message and message.messageText.type == "loginResponse" and message.messageText.content.approved)
+  local content = message.messageText.content
+  assert(content.publicId == p.publicPlayerID and content.serverTime and content.nameChanged ~= nil,
+         "the login response keeps the fields released clients read")
   message = bob.connection.outgoingMessageQueue:pop().messageText
   assert(message and message.type == "lobbyStateV2" and message.content.players and message.content.players[4].name == "Bob")
 end
@@ -349,7 +353,28 @@ local function testSinglePlayer()
   assert(message.type == "gameAbort")
 end
 
+-- A server with a leaderboard sends its league ranges at login, so the client builds the ladder the server ranks by
+local function testTheLoginResponseGivesTheLeagueLadder()
+  local server = ServerTesting.getTestServer()
+  server.leaderboard = Leaderboard(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), MockPersistence)
+  local bob = ServerTesting.players[1]
+  bob.connection.loggedIn = false
+  bob.connection.outgoingMessageQueue:clear()
+  server:addConnection(bob.connection)
+
+  bob.connection:receiveMessage(json.encode(ClientProtocol.requestLogin(bob.userId, bob.name, 10, "controller", "pacci", nil, nil, nil, nil, true, "with my name").messageText))
+  server:update()
+
+  local content = bob.connection.outgoingMessageQueue:pop().messageText.content
+  local ladder = LeagueLadder(content.leagueRanges)
+  for _, rating in ipairs({-100, 1124, 1125, 2025}) do
+    assert(ladder:getLeagueForRating(rating).name == server.leaderboard:getLeagueName(rating),
+           "the ladder of the login response puts " .. rating .. " in " .. ladder:getLeagueForRating(rating).name)
+  end
+end
+
 testLogin()
+testTheLoginResponseGivesTheLeagueLadder()
 testRoomSetup()
 testRoomSetup2()
 testGameplay()

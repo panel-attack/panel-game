@@ -820,7 +820,12 @@ function Server:login(connection, userId, name, ipAddress, port, engineVersion, 
     end
 
     message.login_successful = true
-    connection:sendJson(ServerProtocol.approveLogin(player.publicPlayerID, message.server_notice, message.new_user_id, message.new_name, message.old_name))
+    local leagueRanges
+    if self.leaderboard then
+      leagueRanges = self.leaderboard.leagueLadder:getRanges()
+    end
+    connection:sendJson(ServerProtocol.approveLogin(player.publicPlayerID, message.server_notice, message.new_user_id, message.new_name,
+                                                    message.old_name, leagueRanges))
 
     logger.warn(connection.index .. " Login from " .. name .. " with ip: " .. ipAddress .. " publicPlayerID: " .. player.publicPlayerID .. " release version: " .. player.releaseVersion)
     return true

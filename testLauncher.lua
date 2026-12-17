@@ -137,6 +137,7 @@ local allTests = {
   "common.tests.network.PingStatsTests",
   "common.tests.data.InputCompressionTests",
   "common.tests.data.GameModesTests",
+  "common.tests.data.LeagueLadderTests",
   "server.tests.LoginTests",
   "server.tests.LeaderboardTests",
   "server.tests.RoomTests",

@@ -325,12 +325,13 @@ local loginResponseTemplate = {
 }
 
 ---@param publicId integer
----@param notice string
+---@param notice string? the server's notices for the player, nil when there are none
 ---@param newId privateUserId?
 ---@param newName string?
 ---@param oldName string?
+---@param leagueRanges LeagueRange[]? the leagues of the server's leaderboard, nil for a server without one
 ---@return {messageType: table, messageText: ServerMessage}
-function ServerProtocol.approveLogin(publicId, notice, newId, newName, oldName)
+function ServerProtocol.approveLogin(publicId, notice, newId, newName, oldName, leagueRanges)
   local approveLoginMessage = loginResponseTemplate
   local content = {}
   content.approved = true
@@ -341,6 +342,7 @@ function ServerProtocol.approveLogin(publicId, notice, newId, newName, oldName)
   content.oldName = oldName
   content.nameChanged = (newName ~= nil)
   content.serverTime = os.time()
+  content.leagueRanges = leagueRanges
 
   approveLoginMessage.content = content
 

@@ -165,6 +165,9 @@ local function testPlacementGameProcessing()
   assert(not ratingChanges[2].placement_match_progress)
   assert(ratingChanges[1].difference < -30)
   assert(ratingChanges[1].placement_match_progress)
+  assert(ratingChanges[1].league == "Provisional", "a player in placement is in " .. ratingChanges[1].league)
+  assert(ratingChanges[2].league == leaderboard:getLeagueName(ratingChanges[2].new),
+         "a rated player is in " .. ratingChanges[2].league)
   -- the official rating has not changed
   assert(leaderboard.players[p4.userId].rating == leaderboard.consts.DEFAULT_RATING)
   -- only the placement rating
@@ -207,7 +210,21 @@ local function testTheReportHasTheDayOfTheLastRankedGame()
   assert(dates[p6.name] == "none", "no day for a player without a ranked game, not " .. tostring(dates[p6.name]))
 end
 
+-- Released clients show the league name the server sends, so every rated league starts at the rating it always did
+local function testEveryLeagueStartsWhereItAlwaysDid()
+  local namesByRating = {
+    [1] = "Copper", [1124] = "Copper", [1125] = "Bronze", [1274] = "Bronze", [1275] = "Silver", [1424] = "Silver",
+    [1425] = "Gold", [1574] = "Gold", [1575] = "Platinum", [1724] = "Platinum", [1725] = "Diamond", [1874] = "Diamond",
+    [1875] = "Master", [2024] = "Master", [2025] = "Grandmaster",
+  }
+  for rating, name in pairs(namesByRating) do
+    assert(leaderboard:getLeagueName(rating) == name, rating .. " is in " .. leaderboard:getLeagueName(rating) .. ", not " .. name)
+  end
+  assert(leaderboard:getLeagueName(nil) == "Provisional", "a player in placement is in " .. leaderboard:getLeagueName(nil))
+end
+
 testRankedApproved()
+testEveryLeagueStartsWhereItAlwaysDid()
 testTheReportHasTheDayOfTheLastRankedGame()
 testSimpleGameProcessing()
 testImpossibleGameProcessing()

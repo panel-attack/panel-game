@@ -1,22 +1,20 @@
 local class = require("common.lib.class")
 local logger = require("common.lib.logger")
+local LeagueLadder = require("common.data.LeagueLadder")
 
-local leagues = {
-            {league="Newcomer",     min_rating = -1000},
-            {league="Copper",       min_rating = 1},
-            {league="Bronze",       min_rating = 1125},
-            {league="Silver",       min_rating = 1275},
-            {league="Gold",         min_rating = 1425},
-            {league="Platinum",     min_rating = 1575},
-            {league="Diamond",      min_rating = 1725},
-            {league="Master",       min_rating = 1875},
-            {league="Grandmaster",  min_rating = 2025}
-          }
+---@type LeagueRange[]
+local LEAGUE_RANGES = {
+  {name = "Copper"},
+  {name = "Bronze", minRating = 1125},
+  {name = "Silver", minRating = 1275},
+  {name = "Gold", minRating = 1425},
+  {name = "Platinum", minRating = 1575},
+  {name = "Diamond", minRating = 1725},
+  {name = "Master", minRating = 1875},
+  {name = "Grandmaster", minRating = 2025},
+}
 
-logger.debug("Leagues")
-for k, v in ipairs(leagues) do
-  logger.debug(v.league .. ":  " .. v.min_rating)
-end
+local PROVISIONAL_LEAGUE_NAME = "Provisional"
 
 -- Returns the UTC day of a last ranked game time as YYYY-MM-DD, the only part of it shown to others
 ---@param lastRankedGameTime integer?
@@ -45,12 +43,14 @@ end
 ---@field consts table
 ---@field gameMode GameMode the game mode this leaderboard is for; currently unused
 ---@field persistence Persistence a collection of persistence methods; referenced directly on the leaderboard so they can be replaced for testing
+---@field leagueLadder LeagueLadder
 ---@overload fun(gameMode: GameMode, persistence: Persistence): Leaderboard
 local Leaderboard =
   class(
   function(self, gameMode, persistence)
     self.gameMode = gameMode
     self.persistence = persistence
+    self.leagueLadder = LeagueLadder(LEAGUE_RANGES)
     self.players = {}
     self.loadedPlacementMatches = {
       incomplete = {},
@@ -250,18 +250,14 @@ function Leaderboard:addToLeaderboard(player)
   end
 end
 
----@param rating number
----@return string
-function Leaderboard:get_league(rating)
+-- Released clients show this name as it comes; newer clients work the league out from the rating and the ladder's ranges
+---@param rating number? nil for a player in placement
+---@return string # the name of the rating's league, Provisional for a player in placement
+function Leaderboard:getLeagueName(rating)
   if not rating then
-    return leagues[1].league
+    return PROVISIONAL_LEAGUE_NAME
   end
-  for i = 1, #leagues do
-    if i == #leagues or leagues[i + 1].min_rating > rating then
-      return leagues[i].league
-    end
-  end
-  return "LeagueNotFound"
+  return self.leagueLadder:getLeagueForRating(rating).name
 end
 
 function Leaderboard:calculate_rating_adjustment(Rc, Ro, Oa, k) -- -- print("calculating expected outcome for") -- print(players[player_number].name.." Ranking: "..self.players[players[player_number].user_id].rating)
@@ -333,7 +329,7 @@ function Leaderboard:isPlacementGame(game)
   return false
 end
 
----@alias RatingUpdate {old: number, new: number, difference: number, ranked_games_played: integer, ranked_games_won: integer, userId: privateUserId, placement_match_progress: string}
+---@alias RatingUpdate {old: number, new: number, difference: number, ranked_games_played: integer, ranked_games_won: integer, userId: privateUserId, placement_match_progress: string, league: string}
 
 ---@param game ServerGame
 ---@return RatingUpdate[] # The rating changes for each player in the game
@@ -423,9 +419,9 @@ function Leaderboard:processGameResult(game)
     ratings[i].ranked_games_won = leaderboardPlayer.ranked_games_won or 0
     ratings[i].userId = player.userId
     if ratings[i].placement_match_progress then
-      ratings[i].league = self:get_league(0)
+      ratings[i].league = self:getLeagueName(nil)
     else
-      ratings[i].league = self:get_league(ratings[i].new)
+      ratings[i].league = self:getLeagueName(ratings[i].new)
     end
   end
 

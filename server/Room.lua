@@ -61,9 +61,9 @@ function(self, roomNumber, players, gameMode, leaderboard)
         placement_match_progress = placementProgress
       }
       if placementProgress then
-        self.ratings[i].league = self.leaderboard:get_league(0)
+        self.ratings[i].league = self.leaderboard:getLeagueName(nil)
       else
-        self.ratings[i].league = self.leaderboard:get_league(rating)
+        self.ratings[i].league = self.leaderboard:getLeagueName(rating)
       end
     end
     player.cursor = "__Ready"
