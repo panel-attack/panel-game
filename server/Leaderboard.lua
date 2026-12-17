@@ -18,6 +18,13 @@ for k, v in ipairs(leagues) do
   logger.debug(v.league .. ":  " .. v.min_rating)
 end
 
+-- Returns the UTC day of a last ranked game time as YYYY-MM-DD, the only part of it shown to others
+---@param lastRankedGameTime integer?
+---@return string?
+local function getLastRankedGameDate(lastRankedGameTime)
+  return lastRankedGameTime and os.date("!%Y-%m-%d", lastRankedGameTime) --[[@as string]]
+end
+
 ---@class LeaderboardPlayer 
 ---@field user_name string?
 ---@field rating number
@@ -144,11 +151,13 @@ function Leaderboard:get_report(server, user_id_of_requester)
             if k == user_id_of_requester then
               player_is_leaderboard_requester = true
             end
+            local line = {user_name = server.playerbase.players[k], rating = v.rating, is_you = player_is_leaderboard_requester,
+                          last_ranked_game_date = getLastRankedGameDate(v.last_ranked_game_time)}
             if report[insert_index] and report[insert_index].rating and v.rating >= report[insert_index].rating then
-              table.insert(report, insert_index, {user_name = server.playerbase.players[k], rating = v.rating, is_you = player_is_leaderboard_requester})
+              table.insert(report, insert_index, line)
               break
             elseif insert_index == leaderboard_player_count or #report == 0 then
-              table.insert(report, {user_name = server.playerbase.players[k], rating = v.rating, is_you = player_is_leaderboard_requester})
+              table.insert(report, line)
               break
             end
           end
@@ -548,7 +557,7 @@ function Leaderboard:toSheetData()
       v.ranked_games_played, v.ranked_games_won, v.last_login_time, v.public_player_id, v.last_ranked_game_time
     }
     -- only the day is published so the public file does not reveal when people play
-    local lastRankedGameDate = v.last_ranked_game_time and os.date("!%Y-%m-%d", v.last_ranked_game_time)
+    local lastRankedGameDate = getLastRankedGameDate(v.last_ranked_game_time)
     public_leaderboard_table[#public_leaderboard_table + 1] = {
       v.user_name, v.rating, v.ranked_games_played, v.public_player_id, lastRankedGameDate
     }

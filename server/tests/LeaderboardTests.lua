@@ -191,7 +191,24 @@ local function testPlacementGameProcessing()
   assert(ratingChanges[2].ranked_games_won == 2)
 end
 
+-- A report's line has the UTC day of its player's last ranked game, and none for a player of no ranked game since the times
+-- were kept
+local function testTheReportHasTheDayOfTheLastRankedGame()
+  leaderboard.players[p2.userId].last_ranked_game_time = 1760000000
+  local server = {playerbase = {players = {}}}
+  for _, player in ipairs({p2, p6}) do
+    server.playerbase.players[player.userId] = player.name
+  end
+  local dates = {}
+  for _, line in ipairs(leaderboard:get_report(server)) do
+    dates[line.user_name] = line.last_ranked_game_date or "none"
+  end
+  assert(dates[p2.name] == "2025-10-09", "the day of the last ranked game, not " .. tostring(dates[p2.name]))
+  assert(dates[p6.name] == "none", "no day for a player without a ranked game, not " .. tostring(dates[p6.name]))
+end
+
 testRankedApproved()
+testTheReportHasTheDayOfTheLastRankedGame()
 testSimpleGameProcessing()
 testImpossibleGameProcessing()
 testPlacementGameProcessing()
