@@ -15,6 +15,7 @@ local SoundController = require("client.src.music.SoundController")
 local GameCatchUpScene = require("client.src.scenes.GameCatchUpScene")
 local GameBaseScene = require("client.src.scenes.GameBaseScene")
 local LoginRoutine = require("client.src.network.LoginRoutine")
+local LeagueLadder = require("common.data.LeagueLadder")
 local MessageTransition = require("client.src.scenes.Transitions.MessageTransition")
 local LevelData = require("common.data.LevelData")
 local GameModes = require("common.data.GameModes")
@@ -103,7 +104,7 @@ end
 -- starts a 2p vs online match
 local function start2pVsOnlineMatch(self, createRoomMessage)
   resetLobbyData(self)
-  GAME.battleRoom = BattleRoom.createFromServerMessage(createRoomMessage)
+  GAME.battleRoom = BattleRoom.createFromServerMessage(createRoomMessage, self.leagueLadder)
   self.room = GAME.battleRoom
   love.window.requestAttention()
   SoundController:playSfx(themes[config.theme].sounds.notification)
@@ -128,9 +129,7 @@ local function processGameResultMessage(self, message)
     roomPlayer:setWinCount(messagePlayer.winCount)
 
     if messagePlayer.ratingInfo then
-      local ratingInfo = messagePlayer.ratingInfo
-      roomPlayer:setRating(ratingInfo.placement_match_progress or ratingInfo.new)
-      roomPlayer:setLeague(ratingInfo.league)
+      roomPlayer:setRatingInfo(messagePlayer.ratingInfo, self.leagueLadder)
     end
   end
 
@@ -319,7 +318,7 @@ local function spectate2pVsOnlineMatch(self, spectateRequestGrantedMessage)
   -- a grant that arrives after the request timed out still made the server count the client as a spectator, so it is taken too
   self.pendingResponses.spectateResponse = nil
   resetLobbyData(self)
-  GAME.battleRoom = BattleRoom.createFromServerMessage(spectateRequestGrantedMessage)
+  GAME.battleRoom = BattleRoom.createFromServerMessage(spectateRequestGrantedMessage, self.leagueLadder)
   self.room = GAME.battleRoom
   if GAME.battleRoom.match then
     self.state = states.INGAME
@@ -472,6 +471,7 @@ end
 ---@field serverTimeDelta integer in seconds
 ---@field pings table<PublicPlayerID, PingSummary>? each player's ping in the latest ping update, nil until one arrives
 ---@field hasSentErrorReport boolean if this run already sent the server an error report
+---@field leagueLadder LeagueLadder? the leagues the server ranks by, nil for a server that sent none at login
 ---@overload fun(): NetClient
 local NetClient = class(function(self)
   self.tcpClient = TcpClient()
@@ -753,6 +753,11 @@ function NetClient:update()
         self.loginTime = love.timer.getTime()
         local t = os.time()
         self.serverTimeDelta = os.difftime(t, result.serverTime)
+        if result.leagueRanges then
+          self.leagueLadder = LeagueLadder(result.leagueRanges)
+        else
+          self.leagueLadder = nil
+        end
         local date = os.date("*t")
         if date.isdst then
           self.serverTimeDelta = self.serverTimeDelta - 3600

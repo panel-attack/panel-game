@@ -512,3 +512,4 @@ training_garbage_pattern,Training: the row and the card's line naming the garbag
 training_custom,Training: the garbage pattern of blocks the size of the Width and Height sliders,Custom,Personnalisé,Personalizado,カスタム,Personalizado,Eigenes,Personalizzato,กำหนดเอง
 training_size,Training card: heading over the size of the pattern's garbage blocks,Size,Taille,Tamanho,サイズ,Tamaño,Größe,Dimensione,ขนาด
 training_size_mixed,Training card: shown as the size when the pattern's garbage blocks are of different sizes,Mixed,Variée,Variado,いろいろ,Variado,Gemischt,Misto,ผสม
+ss_provisional,"Character select: after Rating:, the league of an online player still playing their placement matches",Provisional,Provisoire,Provisória,暫定,Provisional,Vorläufig,Provvisorio,ชั่วคราว

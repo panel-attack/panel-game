@@ -836,16 +836,32 @@ function CharacterSelectScene:createRecordsBox(lastText)
   return stackPanel
 end
 
+-- The rating heading with the player's league, provisional while they play their placement matches, alone for a rating of a
+-- server that sent no league ladder
+---@param player Player
+---@return string
+local function getLeagueText(player)
+  if player.league then
+    return loc("ss_rating") .. " " .. player.league.name
+  elseif player:isInPlacement() then
+    return loc("ss_rating") .. " " .. loc("ss_provisional")
+  elseif player.rating then
+    return loc("ss_rating")
+  else
+    return loc("ss_rating") .. " none"
+  end
+end
+
 function CharacterSelectScene:createPlayerInfo(player)
   local stackPanel = ui.StackPanel({alignment = "top", layoutRules = {sizing = {horizontal = Layout.GROW}, padding = {left = 4}}})
 
   stackPanel.leagueLabel = ui.Label.createBody({
-    text = loc("ss_rating") .. " " .. ((player.league) or "none"),
+    text = getLeagueText(player),
     translate = false,
     shrinksToFit = true
   })
-  stackPanel.leagueLabel.updateLabel = function(self, league)
-    self:setText(loc("ss_rating") .. " " .. (league or "none"))
+  stackPanel.leagueLabel.updateLabel = function(self)
+    self:setText(getLeagueText(player), nil, false)
   end
 
   stackPanel.ratingLabel = ui.Label.createBody({
@@ -887,6 +903,7 @@ function CharacterSelectScene:createPlayerInfo(player)
   end
 
   player:connectSignal("leagueChanged", stackPanel.leagueLabel, stackPanel.leagueLabel.updateLabel)
+  player:connectSignal("ratingChanged", stackPanel.leagueLabel, stackPanel.leagueLabel.updateLabel)
   player:connectSignal("ratingChanged", stackPanel.ratingLabel, stackPanel.ratingLabel.updateLabel)
   player:connectSignal("winsChanged", stackPanel.winsLabel, stackPanel.winsLabel.updateLabel)
   player:connectSignal("winrateChanged", stackPanel.winrateValueLabel, stackPanel.winrateValueLabel.updateLabel)

@@ -37,6 +37,7 @@ local StackBehaviours = require("common.data.StackBehaviours")
 ---@field inputConfiguration InputConfiguration?
 ---@field lastUsedInputConfiguration InputConfiguration?
 ---@field inputSource InputSource the source this player navigates the UI with, stable across device changes
+---@field league League? nil while the player has no rating or is in placement
 ---@overload fun(name: string, publicId: integer, isLocal: boolean?): Player
 local Player = class(
 ---@param self Player
@@ -195,9 +196,14 @@ function Player:setStyle(style)
   end
 end
 
+---@return boolean # whether the player's rating is their placement progress, as the server sends it while they play their
+--- placement matches
+function Player:isInPlacement()
+  return self.rating ~= nil and tonumber(self.rating) == nil
+end
+
 function Player:setRating(rating)
-  if self.rating and tonumber(self.rating) then
-    -- only save a rating if we actually have one, tonumber assures that rating does not track placement progress instead
+  if self.rating and not self:isInPlacement() then
     self.ratingHistory[#self.ratingHistory + 1] = self.rating
   end
 
@@ -212,11 +218,24 @@ function Player:setRating(rating)
   self:emitSignal("ratingChanged", rating, self:getRatingDiff())
 end
 
+---@param league League?
 function Player:setLeague(league)
   if self.league ~= league then
     self.league = league
     self:emitSignal("leagueChanged", league)
   end
+end
+
+-- Sets the rating the server sent, or the placement progress while the player is in placement, and the league of the rating
+---@param ratingInfo {new: number, placement_match_progress: string?}
+---@param leagueLadder LeagueLadder? nil for a server that sent no ladder, which leaves the league unknown
+function Player:setRatingInfo(ratingInfo, leagueLadder)
+  local league
+  if leagueLadder and not ratingInfo.placement_match_progress then
+    league = leagueLadder:getLeagueForRating(ratingInfo.new)
+  end
+  self:setRating(ratingInfo.placement_match_progress or ratingInfo.new)
+  self:setLeague(league)
 end
 
 ---@param inputConfiguration InputConfiguration

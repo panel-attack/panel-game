@@ -87,6 +87,7 @@ local function login(tcpClient, ip, port)
               GAME.localPlayer.publicId = value.publicId
             end
             result.serverTime = value.serverTime
+            result.leagueRanges = value.leagueRanges
 
             return result
           else

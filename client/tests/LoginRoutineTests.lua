@@ -78,3 +78,16 @@ local function testLoginSendsTheReleaseVersion()
 end
 
 testLoginSendsTheReleaseVersion()
+
+-- The login result keeps the league ranges the server sends, for the net client to build its ladder from
+local function testTheLoginResultKeepsTheServersLeagueRanges()
+  local leagueRanges = {{name = "Copper"}, {name = "Bronze", minRating = 1125}}
+  local result = loginWith({
+    {versionCompatible = true},
+    {login_successful = true, leagueRanges = leagueRanges},
+  })
+
+  assert(result.leagueRanges == leagueRanges, "the login result has the league ranges " .. tostring(result.leagueRanges))
+end
+
+testTheLoginResultKeepsTheServersLeagueRanges()

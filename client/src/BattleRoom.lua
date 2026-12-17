@@ -73,7 +73,8 @@ end)
 ---@enum BattleRoomState
 BattleRoom.states = { Setup = 1, MatchInProgress = 2 }
 
-function BattleRoom.createFromServerMessage(message)
+---@param leagueLadder LeagueLadder? the ladder that names the players' leagues, nil for a server that sent none
+function BattleRoom.createFromServerMessage(message, leagueLadder)
   local gameMode = GameModes.createFromServerData(message.gameMode)
   local battleRoom = BattleRoom(gameMode, nil, true)
   battleRoom.roomNumber = message.roomNumber
@@ -100,9 +101,7 @@ function BattleRoom.createFromServerMessage(message)
 
     for i = 1, #battleRoom.players do
       if message.players[i].ratingInfo then
-        local ratingInfo = message.players[i].ratingInfo
-        battleRoom.players[i]:setRating(ratingInfo.placement_match_progress or ratingInfo.new)
-        battleRoom.players[i]:setLeague(ratingInfo.league)
+        battleRoom.players[i]:setRatingInfo(message.players[i].ratingInfo, leagueLadder)
       end
     end
     if message.winCounts then
@@ -130,8 +129,7 @@ function BattleRoom.createFromServerMessage(message)
       p:updateSettings(player.settings)
 
       if player.ratingInfo then
-        p:setRating(player.ratingInfo.placement_match_progress or player.ratingInfo.new)
-        p:setLeague(player.ratingInfo.league)
+        p:setRatingInfo(player.ratingInfo, leagueLadder)
       end
 
       p.playerNumber = player.playerNumber

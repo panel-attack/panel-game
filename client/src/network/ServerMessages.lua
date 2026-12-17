@@ -139,7 +139,8 @@ function ServerMessages.sanitizeServerMessage(message)
         new_name = message.content.newName,
         old_name = message.content.oldName,
         name_changed = message.content.nameChanged,
-        serverTime = message.content.serverTime
+        serverTime = message.content.serverTime,
+        leagueRanges = message.content.leagueRanges,
       }
     else
       return

@@ -14,6 +14,8 @@ local logger = require("common.lib.logger")
 local playerName = require("common.lib.playerName")
 local TestScreen = require("client.tests.TestScreen")
 local Localization = require("client.src.localization")
+local LeagueLadder = require("common.data.LeagueLadder")
+local League = require("common.data.League")
 
 -- Runs the test with the character select scene set up on the battle room, laid out, shutting the room down after it
 ---@param battleRoom BattleRoom
@@ -152,12 +154,46 @@ local function testAPlayersInfoWritesTheirRating()
   logger.trace("passed test testAPlayersInfoWritesTheirRating")
 end
 
+local LADDER = LeagueLadder({{name = "Copper"}, {name = "Gold", minRating = 1425}})
+
+-- A rated player's info names the league the login's ladder puts their rating in
+local function testARatedPlayersInfoNamesTheirLeague()
+  withScene(GameModes.IDs.TWO_PLAYER_VS, GameBaseScene, CharacterSelect2pScene, function(scene)
+    local player = scene.players[1]
+    local playerInfo = scene:createPlayerInfo(player)
+
+    player:setRatingInfo({new = 1500, league = "a name only released clients show"}, LADDER)
+
+    local expected = loc("ss_rating") .. " Gold"
+    assert(playerInfo.leagueLabel.text == expected, "the league label writes " .. tostring(playerInfo.leagueLabel.text))
+    assert(playerInfo.ratingLabel.text == "1500", "the rating label writes " .. tostring(playerInfo.ratingLabel.text))
+  end)
+  logger.trace("passed test testARatedPlayersInfoNamesTheirLeague")
+end
+
+-- A player in placement has no league yet, so their info calls their rating provisional over their placement progress
+local function testAPlayerInPlacementShowsTheirProgressWithoutALeague()
+  withScene(GameModes.IDs.TWO_PLAYER_VS, GameBaseScene, CharacterSelect2pScene, function(scene)
+    local player = scene.players[1]
+    local playerInfo = scene:createPlayerInfo(player)
+
+    player:setRatingInfo({new = 0, placement_match_progress = "3/30 placement matches played.", league = "Provisional"}, LADDER)
+
+    assert(player.league == nil, "a player in placement is in " .. tostring(player.league and player.league.name))
+    local expected = loc("ss_rating") .. " " .. loc("ss_provisional")
+    assert(playerInfo.leagueLabel.text == expected, "the league label writes " .. tostring(playerInfo.leagueLabel.text))
+    assert(playerInfo.ratingLabel.text == "3/30 placement matches played.",
+           "the rating label writes " .. tostring(playerInfo.ratingLabel.text))
+  end)
+  logger.trace("passed test testAPlayerInPlacementShowsTheirProgressWithoutALeague")
+end
+
 -- A player's info and the room's ranked status shrink texts too long for their room, such as a long league name or a
 -- translation longer than the English, rather than sticking out of the grid's cell
 local function testLongInfoTextsShrinkToTheirRoom()
   withScene(GameModes.IDs.TWO_PLAYER_VS, GameBaseScene, CharacterSelect2pScene, function(scene)
     local player = scene.players[1]
-    player.league = "Grandmaster of the Endless Garbage Rain"
+    player.league = League({name = "Grandmaster of the Endless Garbage Rain", minRating = 2025})
     local screen = TestScreen.put(scene:createPlayerInfo(player), 120, 200)
     scene.battleRoom.rankedComments = "The other player's rating is too far from yours for a ranked match today"
     screen:layOut()
@@ -234,6 +270,8 @@ testSwitchingTheStyleAndBackKeepsTheSelections()
 testTwoPlayersShareTheRoomUnderThePanelsAndLevelTitles()
 testEndlessPanelsFillTheCellUnderATitleThatChangedHeight()
 testAPlayersInfoWritesTheirRating()
+testARatedPlayersInfoNamesTheirLeague()
+testAPlayerInPlacementShowsTheirProgressWithoutALeague()
 testLongInfoTextsShrinkToTheirRoom()
 testTheChangeInputButtonFitsTwoPlayersInEveryLanguage()
 testTheLongestNameFitsThePlayersIcon()

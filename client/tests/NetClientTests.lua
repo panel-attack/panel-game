@@ -306,3 +306,14 @@ local function testAnAbortKeepsTheReasonTheServerGives()
 end
 
 testAnAbortKeepsTheReasonTheServerGives()
+
+-- A login response keeps the league ranges the server sends
+local function testALoginResponseKeepsTheLeagueRanges()
+  local leagueRanges = {{name = "Copper"}, {name = "Bronze", minRating = 1125}}
+  local response = json.decode(json.encode(ServerProtocol.approveLogin(7, nil, nil, nil, nil, leagueRanges).messageText))
+  local message = ServerMessages.sanitizeMessage(response)
+  assert(message.leagueRanges and message.leagueRanges[2].name == "Bronze" and message.leagueRanges[2].minRating == 1125,
+         "the login response keeps the league ranges")
+end
+
+testALoginResponseKeepsTheLeagueRanges()
