@@ -12,6 +12,8 @@ local CharacterSelect2pScene = class(
 
 CharacterSelect2pScene.name = "CharacterSelect2pScene"
 
+local PLAYER_INFO_COLUMNS = 2
+
 function CharacterSelect2pScene:customLoad(sceneParams)
   self:loadUserInterface()
   self.uiRoot.rankedStatus = self:createRankedStatusPanel()
@@ -99,13 +101,13 @@ function CharacterSelect2pScene:loadUserInterface()
     self.ui.cursors[i] = cursor
 
     self.ui.characterIcons[i] = self:createPlayerIcon(player)
-    self.ui.playerInfos[i] = self:createPlayerInfo(player)
+    self.ui.playerInfos[i] = self:createPlayerInfo(player, PLAYER_INFO_COLUMNS * self.ui.grid.unitSize - 2 * self.ui.grid.unitMargin)
   end
 
   self.ui.grid:createElementAt(1, 1, 1, 1, "p1 icon", self.ui.characterIcons[1])
-  self.ui.grid:createElementAt(2, 1, 1, 1, "player 1 info", self.ui.playerInfos[1])
+  self.ui.grid:createElementAt(2, 1, PLAYER_INFO_COLUMNS, 1, "player 1 info", self.ui.playerInfos[1])
   self.ui.grid:createElementAt(7, 1, 1, 1, "p2 icon", self.ui.characterIcons[2])
-  self.ui.grid:createElementAt(8, 1, 1, 1, "player 2 info", self.ui.playerInfos[2])
+  self.ui.grid:createElementAt(8, 1, PLAYER_INFO_COLUMNS, 1, "player 2 info", self.ui.playerInfos[2])
 
   -- need to be created at the end after the character grid has been settled in
   -- otherwise the placement will be wrong

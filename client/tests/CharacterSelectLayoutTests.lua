@@ -148,19 +148,36 @@ local function testAPlayersInfoWritesTheirRating()
   withScene(GameModes.IDs.TWO_PLAYER_VS, GameBaseScene, CharacterSelect2pScene, function(scene)
     local player = scene.players[1]
     player.rating = 1532
-    local playerInfo = scene:createPlayerInfo(player)
+    local playerInfo = scene:createPlayerInfo(player, 200)
     assert(playerInfo.ratingLabel.text == "1532", "the rating label writes " .. tostring(playerInfo.ratingLabel.text))
   end)
   logger.trace("passed test testAPlayersInfoWritesTheirRating")
 end
 
 local LADDER = LeagueLadder({{name = "Copper"}, {name = "Gold", minRating = 1425}})
+local LADDER_TO_GRANDMASTER = LeagueLadder({{name = "Copper"}, {name = "Grandmaster", minRating = 2025}})
+
+-- A player's info writes their winrate on one line, before and after it changes
+local function testAPlayersInfoWritesTheirWinrateOnOneLine()
+  withScene(GameModes.IDs.TWO_PLAYER_VS, GameBaseScene, CharacterSelect2pScene, function(scene)
+    local player = scene.players[1]
+    local playerInfo = scene:createPlayerInfo(player, 200)
+    local expected = loc("ss_winrate") .. " 0%"
+    assert(playerInfo.winrateLabel.text == expected, "the winrate label writes " .. tostring(playerInfo.winrateLabel.text))
+
+    player:setWinrate(50)
+
+    expected = loc("ss_winrate") .. " 50%"
+    assert(playerInfo.winrateLabel.text == expected, "the winrate label writes " .. tostring(playerInfo.winrateLabel.text))
+  end)
+  logger.trace("passed test testAPlayersInfoWritesTheirWinrateOnOneLine")
+end
 
 -- A rated player's info names the league the login's ladder puts their rating in
 local function testARatedPlayersInfoNamesTheirLeague()
   withScene(GameModes.IDs.TWO_PLAYER_VS, GameBaseScene, CharacterSelect2pScene, function(scene)
     local player = scene.players[1]
-    local playerInfo = scene:createPlayerInfo(player)
+    local playerInfo = scene:createPlayerInfo(player, 200)
 
     player:setRatingInfo({new = 1500, league = "a name only released clients show"}, LADDER)
 
@@ -175,7 +192,7 @@ end
 local function testAPlayerInPlacementShowsTheirProgressWithoutALeague()
   withScene(GameModes.IDs.TWO_PLAYER_VS, GameBaseScene, CharacterSelect2pScene, function(scene)
     local player = scene.players[1]
-    local playerInfo = scene:createPlayerInfo(player)
+    local playerInfo = scene:createPlayerInfo(player, 200)
 
     player:setRatingInfo({new = 0, placement_match_progress = "3/30 placement matches played.", league = "Provisional"}, LADDER)
 
@@ -188,16 +205,62 @@ local function testAPlayerInPlacementShowsTheirProgressWithoutALeague()
   logger.trace("passed test testAPlayerInPlacementShowsTheirProgressWithoutALeague")
 end
 
--- A player's info and the room's ranked status shrink texts too long for their room, such as a long league name or a
--- translation longer than the English, rather than sticking out of the grid's cell
+-- Asserts the label shows its whole text at its font's size
+---@param label Label
+---@param what string what the label shows, for the failure
+local function assertFitsAtFullSize(label, what)
+  assert(not label.isCut and label.shownFontSize == label.fontSize, what .. " \"" .. label.shownText .. "\" is "
+         .. (label.isCut and "cut" or "shrunk to " .. label.shownFontSize .. " from " .. label.fontSize))
+end
+
+-- A rated player in the longest league and a player in placement each have their whole info written at full size in each
+-- language the game is translated to
+local function testRatingsAndLeaguesFitTheirInfoInEveryLanguage()
+  local languageCode = Localization:getCurrentLanguageCode()
+  local failures = {}
+  for _, code in ipairs(Localization:get_list_codes()) do
+    GAME:setLanguage(code)
+    local ok, err = pcall(withScene, GameModes.IDs.TWO_PLAYER_VS, GameBaseScene, CharacterSelect2pScene, function(scene)
+      scene.players[1]:setRatingInfo({new = 2025}, LADDER_TO_GRANDMASTER)
+      scene.players[1]:setRatingInfo({new = 2037}, LADDER_TO_GRANDMASTER)
+      scene.players[2]:setRatingInfo({new = 0, placement_match_progress = "29/30 placement matches played."}, LADDER_TO_GRANDMASTER)
+      scene:layOut()
+      for i, info in ipairs(scene.ui.playerInfos) do
+        for _, label in ipairs(info.children) do
+          assertFitsAtFullSize(label, "player " .. i .. "'s info")
+        end
+      end
+    end)
+    if not ok then
+      failures[#failures + 1] = code .. ": " .. tostring(err)
+    end
+  end
+  GAME:setLanguage(languageCode)
+  assert(#failures == 0, table.concat(failures, "\n"))
+  logger.trace("passed test testRatingsAndLeaguesFitTheirInfoInEveryLanguage")
+end
+
+-- The room's ranked note wraps onto as many lines as it needs at full size, such as the server's note for a match with a
+-- player in placement
+local function testTheRankedNoteWrapsAtFullSize()
+  withScene(GameModes.IDs.TWO_PLAYER_VS, GameBaseScene, CharacterSelect2pScene, function(scene)
+    local note = "Note: Rating adjustments for these matches will be processed when the newcomer finishes placement."
+    scene.battleRoom:emitSignal("rankedStatusChanged", true, note)
+    scene:layOut()
+    local commentLabel = scene.uiRoot.rankedStatus.commentLabel
+    assertFitsAtFullSize(commentLabel, "the ranked note")
+    assert(commentLabel.lineCount > 1, "the ranked note is on " .. commentLabel.lineCount .. " line")
+  end)
+  logger.trace("passed test testTheRankedNoteWrapsAtFullSize")
+end
+
+-- A player's info shrinks a text too long for its room, such as a long league name, rather than sticking out of the grid's
+-- cell
 local function testLongInfoTextsShrinkToTheirRoom()
   withScene(GameModes.IDs.TWO_PLAYER_VS, GameBaseScene, CharacterSelect2pScene, function(scene)
     local player = scene.players[1]
     player.league = League({name = "Grandmaster of the Endless Garbage Rain", minRating = 2025})
-    local screen = TestScreen.put(scene:createPlayerInfo(player), 120, 200)
-    scene.battleRoom.rankedComments = "The other player's rating is too far from yours for a ranked match today"
-    screen:layOut()
-    TestScreen.put(scene:createRankedStatusPanel(), 300, 200):layOut()
+    TestScreen.put(scene:createPlayerInfo(player, 120), 120, 200):layOut()
   end)
   logger.trace("passed test testLongInfoTextsShrinkToTheirRoom")
 end
@@ -270,8 +333,11 @@ testSwitchingTheStyleAndBackKeepsTheSelections()
 testTwoPlayersShareTheRoomUnderThePanelsAndLevelTitles()
 testEndlessPanelsFillTheCellUnderATitleThatChangedHeight()
 testAPlayersInfoWritesTheirRating()
+testAPlayersInfoWritesTheirWinrateOnOneLine()
 testARatedPlayersInfoNamesTheirLeague()
 testAPlayerInPlacementShowsTheirProgressWithoutALeague()
+testRatingsAndLeaguesFitTheirInfoInEveryLanguage()
+testTheRankedNoteWrapsAtFullSize()
 testLongInfoTextsShrinkToTheirRoom()
 testTheChangeInputButtonFitsTwoPlayersInEveryLanguage()
 testTheLongestNameFitsThePlayersIcon()

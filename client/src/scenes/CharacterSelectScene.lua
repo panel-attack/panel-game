@@ -852,7 +852,9 @@ local function getLeagueText(player)
   end
 end
 
-function CharacterSelectScene:createPlayerInfo(player)
+---@param player Player
+---@param width number the info's width, which a rating too long for it wraps at
+function CharacterSelectScene:createPlayerInfo(player, width)
   local stackPanel = ui.StackPanel({alignment = "top", layoutRules = {sizing = {horizontal = Layout.GROW}, padding = {left = 4}}})
 
   stackPanel.leagueLabel = ui.Label.createBody({
@@ -867,7 +869,7 @@ function CharacterSelectScene:createPlayerInfo(player)
   stackPanel.ratingLabel = ui.Label.createBody({
     text = tostring(player.rating or ""),
     translate = false,
-    shrinksToFit = true
+    wrapWidth = width
   })
   stackPanel.ratingLabel.updateLabel = function(self, rating, ratingDiff)
     if ratingDiff > 0 then
@@ -889,39 +891,35 @@ function CharacterSelectScene:createPlayerInfo(player)
   end
 
   stackPanel.winrateLabel = ui.Label.createBody({
-    text = "ss_winrate",
-    shrinksToFit = true
-  })
-
-  stackPanel.winrateValueLabel = ui.Label.createBody({
-    text = "  " .. loc("ss_current_rating") .. " " .. tostring(player.winrate) .. "%",
+    text = loc("ss_winrate") .. " " .. tostring(player.winrate) .. "%",
     translate = false,
     shrinksToFit = true
   })
-  stackPanel.winrateValueLabel.updateLabel = function(self, winrate)
-    self:setText("  " .. loc("ss_current_rating") .. tostring(winrate) .. "%", nil, false)
+  stackPanel.winrateLabel.updateLabel = function(self, winrate)
+    self:setText(loc("ss_winrate") .. " " .. tostring(winrate) .. "%", nil, false)
   end
 
   player:connectSignal("leagueChanged", stackPanel.leagueLabel, stackPanel.leagueLabel.updateLabel)
   player:connectSignal("ratingChanged", stackPanel.leagueLabel, stackPanel.leagueLabel.updateLabel)
   player:connectSignal("ratingChanged", stackPanel.ratingLabel, stackPanel.ratingLabel.updateLabel)
   player:connectSignal("winsChanged", stackPanel.winsLabel, stackPanel.winsLabel.updateLabel)
-  player:connectSignal("winrateChanged", stackPanel.winrateValueLabel, stackPanel.winrateValueLabel.updateLabel)
+  player:connectSignal("winrateChanged", stackPanel.winrateLabel, stackPanel.winrateLabel.updateLabel)
 
   stackPanel:addChild(stackPanel.leagueLabel)
   stackPanel:addChild(stackPanel.ratingLabel)
   stackPanel:addChild(stackPanel.winsLabel)
   stackPanel:addChild(stackPanel.winrateLabel)
-  stackPanel:addChild(stackPanel.winrateValueLabel)
 
   return stackPanel
 end
+
+local RANKED_STATUS_WIDTH = 300
 
 function CharacterSelectScene:createRankedStatusPanel()
   local rankedStatus = ui.StackPanel({
     alignment = "top",
     layoutRules = {
-      sizing = {horizontal = Layout.fixed(300)},
+      sizing = {horizontal = Layout.fixed(RANKED_STATUS_WIDTH)},
       childAlignment = Layout.CENTER_HORIZONTALLY,
       floating = Layout.floatAt("centerTop", 0, 40)
     }
@@ -938,7 +936,8 @@ function CharacterSelectScene:createRankedStatusPanel()
   rankedStatus.commentLabel = ui.Label.createBody({
     text = self.battleRoom.rankedComments or "",
     translate = false,
-    shrinksToFit = true
+    wrapWidth = RANKED_STATUS_WIDTH,
+    textAlign = "center"
   })
   rankedStatus:addChild(rankedStatus.rankedLabel)
   rankedStatus:addChild(rankedStatus.commentLabel)
