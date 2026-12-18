@@ -4,6 +4,7 @@ local ReplayV3 = require("common.data.ReplayV3")
 local MatchRules = require("common.data.MatchRules")
 local Puzzle = require("common.engine.Puzzle")
 local json = require("common.lib.dkjson")
+local consts = require("common.engine.consts")
 
 
 local function endlessSaveTest()
@@ -64,6 +65,25 @@ local function aVersion2ReplayKeepsItsStartTime()
 end
 
 aVersion2ReplayKeepsItsStartTime()
+
+-- A debug build refuses the same replays a player's build does, so developers see what players see
+local function aDebugBuildRefusesTheReplaysAPlayersBuildRefuses()
+  assert(DEBUG_ENABLED, "the tests run as a debug build")
+  local function canBeViewed(engineVersion, secondStack)
+    ---@type any
+    local replay = {engineVersion = engineVersion, stacks = {{}, secondStack}}
+    return ReplayV3.replayCanBeViewed(replay)
+  end
+  local sidewaysGarbage = {stackType = ReplayV3.stackTypes.SimulatedStack, attackSettings = {attackPatterns = {{height = 2, width = 3}}}}
+
+  assert(not canBeViewed("999"), "a replay from a newer engine is refused")
+  assert(not canBeViewed(consts.ENGINE_VERSIONS.TOUCH_COMPATIBLE), "a replay older than the oldest viewable engine is refused")
+  assert(not canBeViewed(consts.ENGINE_VERSIONS.LEVELDATA, sidewaysGarbage),
+         "a v048 replay with the garbage it matched wrongly is refused")
+  assert(canBeViewed(consts.ENGINE_VERSION), "a replay of this engine can be watched")
+end
+
+aDebugBuildRefusesTheReplaysAPlayersBuildRefuses()
 
 -- A replay saved in an older format keeps the stats it recorded for each player when it is upgraded
 local function anOlderReplayKeepsItsPlayersStats()
