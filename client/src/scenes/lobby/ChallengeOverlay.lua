@@ -11,7 +11,6 @@ local CHALLENGE_MODES = {
   {gameModeId = GameModes.IDs.TWO_PLAYER_TIME_ATTACK, icon = "timeAttack", title = "menu_time_attack",
    description = "menu_time_attack_2p_sub"},
 }
-local SCREEN_EDGE_ROOM = 12
 local CARD_MOST_WIDTH = 560
 local CARD_PADDING = {left = 12, right = 12, top = 16, bottom = 16}
 local CARD_GAP = 14
@@ -62,7 +61,7 @@ function(self, netClient, localPlayer, lobbyData, publicId)
   self.playerName = lobbyData.players[publicId].name
   self.isClosed = false
   self:setLayoutRule("floating", Layout.floatAt("leftTop"))
-  self:setLayoutRule("padding", Layout.padding(SCREEN_EDGE_ROOM))
+  self:setLayoutRule("padding", OverlayContainer.CONTENT_ROOM)
 
   self.card = ui.MenuCard({})
   self.card:setLayoutRule("sizing", {horizontal = Layout.grow(nil, CARD_MOST_WIDTH), vertical = Layout.FIT})

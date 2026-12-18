@@ -760,6 +760,19 @@ local function testTheChallengesWarnWhileRollbackIsLikely()
   logger.trace("passed test testTheChallengesWarnWhileRollbackIsLikely")
 end
 
+-- On a phone held upright the card fits inside the screen with room at its edges and above the hints, as a menu page does
+local function testTheChallengesFitAPhoneHeldUpright()
+  withLobby(function(lobby)
+    selectAndOpen("Player9001")
+    local card = lobby.playersTab.challengeOverlay.card
+    local x, y = card:getScreenPos()
+    local rect = card.layoutRect
+    assert(x >= 12 and x + rect.width <= 378, "the card is across the screen inside its edges, at " .. x .. " " .. rect.width .. " wide")
+    assert(y >= 12 and y + rect.height <= 844 - 12 - 48, "the card is above the hints, at " .. y .. " " .. rect.height .. " high")
+  end, 390, 844)
+  logger.trace("passed test testTheChallengesFitAPhoneHeldUpright")
+end
+
 local function testThePlayersChallengesCloseWhenTheyLeave()
   withLobby(function(lobby)
     selectAndOpen("Player9002")
@@ -1183,6 +1196,7 @@ testAChallengeArrivingWhileOpenShowsThere()
 testAcceptingChallengesThemToTheSameModeBack()
 testTheBackArrowClosesTheChallenges()
 testTheChallengesWarnWhileRollbackIsLikely()
+testTheChallengesFitAPhoneHeldUpright()
 testThePlayersChallengesCloseWhenTheyLeave()
 testAChallengeAcceptedTakesTheCardAwayWithoutTheCancelSound()
 testBackClosesAPlayersChallengesThenLeaves()

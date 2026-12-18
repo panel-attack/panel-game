@@ -3,6 +3,9 @@ local UiElement = require("client.src.ui.UIElement")
 local Layout = require("client.src.ui.Layout")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local InputSource = require("client.src.input.InputSource")
+local HintBar = require("client.src.ui.HintBar")
+
+local SCREEN_EDGE_ROOM = 12
 
 -- Semi-transparent overlay covering its parent, the screen it is put on, that holds a centered UI element
 -- Closes on click outside content area
@@ -28,6 +31,9 @@ local OverlayContainer = class(
   end,
   UiElement, "OverlayContainer"
 )
+
+OverlayContainer.CONTENT_ROOM = {left = SCREEN_EDGE_ROOM, right = SCREEN_EDGE_ROOM, top = SCREEN_EDGE_ROOM,
+                                 bottom = SCREEN_EDGE_ROOM + HintBar.HEIGHT}
 
 -- Opens the overlay
 function OverlayContainer:open()

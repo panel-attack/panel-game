@@ -9,7 +9,6 @@ local UIKeyPress = require("client.src.input.UIKeyPress")
 
 local CANCEL_INDEX = 1
 local COLUMN_RULES = {sizing = {horizontal = Layout.grow(nil, 640)}, layoutDirection = "topToBottom", childGap = 16}
-local SCREEN_EDGE_ROOM = 12
 
 ---@class ConfirmOverlayOptions
 ---@field text string localization key of the question
@@ -34,7 +33,7 @@ function(self, options)
   self.onCancel = options.onCancel
   self.isAnswered = false
   self:setLayoutRule("floating", Layout.floatAt("leftTop"))
-  self:setLayoutRule("padding", Layout.padding(SCREEN_EDGE_ROOM))
+  self:setLayoutRule("padding", OverlayContainer.CONTENT_ROOM)
 
   local card = MenuCard.createForText()
   card:addChild(MenuCard.createParagraph({text = options.text}))
