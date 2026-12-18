@@ -3,7 +3,7 @@ local Playerbase = require("server.PlayerBase")
 local Server = require("server.server")
 local MockPersistence = require("server.tests.MockPersistence")
 
-local testServer = {nameToConnectionIndex = {}}
+local testServer = {publicIdToPlayer = {}}
 
 testServer.insertBan = function (ip, reason, completionTime)
   return {} -- might need more details later like reason and completiontime

@@ -8,6 +8,8 @@ local Leaderboard = require("server.Leaderboard")
 local GameModes = require("common.data.GameModes")
 local tableUtils = require("common.lib.tableUtils")
 local LeagueLadder = require("common.data.LeagueLadder")
+local Player = require("server.Player")
+local MockConnection = require("server.tests.MockConnection")
 
 local function testLogin()
   local server = ServerTesting.getTestServer()
@@ -22,7 +24,6 @@ local function testLogin()
   assert(server.connectionNumberIndex == 2)
   local p = server.connectionToPlayer[bob.connection]
   assert(p)
-  assert(server.nameToConnectionIndex["Bob"] == 1)
   assert(server.nameToPlayer["Bob"] == p)
   local message = bob.connection.outgoingMessageQueue:pop()
   assert(message and message.messageText.type == "loginResponse" and message.messageText.content.approved)
@@ -378,6 +379,37 @@ local function testTheLoginResponseGivesTheLeagueLadder()
   end
 end
 
+-- A user logged in on one connection can't log in on another, since closing either connection takes the user out of the lobby
+local function testSecondLoginOfALoggedInUserIsDenied()
+  local server = ServerTesting.getTestServer()
+  server.leaderboard = Leaderboard(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), MockPersistence)
+  local bob = ServerTesting.login(server, ServerTesting.players[1])
+  local bobOnAnotherClient = Player(bob.userId, MockConnection(), "Bobby", bob.publicPlayerID)
+
+  local secondLogin = ServerTesting.login(server, bobOnAnotherClient)
+
+  assert(secondLogin == nil, "a second login of a logged in user should be denied")
+  assert(server.publicIdToPlayer[bob.publicPlayerID] == bob)
+end
+
+-- An error while a player's room closes on their logout leaves their account free to log in again
+local function testAnErrorClosingTheRoomLeavesTheAccountFree()
+  local server = ServerTesting.getTestServer()
+  server.leaderboard = Leaderboard(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), MockPersistence)
+  local bob = ServerTesting.login(server, ServerTesting.players[1])
+  server:create_room(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_VS_SELF), bob)
+  server.playerToRoom[bob].close = function()
+    error("the room failed to close")
+  end
+
+  ServerTesting.collectLogs(function()
+    ServerTesting.receiveMessage(bob, {logout = true})
+    server:update()
+  end)
+
+  assert(ServerTesting.login(server, ServerTesting.players[1]), "the account should be free to log in again")
+end
+
 testLogin()
 testTheLoginResponseGivesTheLeagueLadder()
 testRoomSetup()
@@ -386,3 +418,5 @@ testGameplay()
 testDisconnect()
 testLobbyDataComposition()
 testSinglePlayer()
+testSecondLoginOfALoggedInUserIsDenied()
+testAnErrorClosingTheRoomLeavesTheAccountFree()

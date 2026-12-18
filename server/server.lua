@@ -43,7 +43,6 @@ local time = os.time
 ---@field rooms Room[] mapping of room number to room
 ---@field proposals table<PublicPlayerID, table<PublicPlayerID, table<GameModeID, boolean>>> mapping of player name to a mapping of the players they have challenged for each game mode
 ---@field connections Connection[] mapping of connection number to connection
----@field nameToConnectionIndex table<string, integer> mapping of player names to their unique connectionNumberIndex
 ---@field socketToConnectionIndex table<TcpSocket, integer> mapping of sockets to their unique connectionNumberIndex
 ---@field connectionToPlayer table<Connection, ServerPlayer> Mapping of connections to the player they send for
 ---@field publicIdToPlayer table<PublicPlayerID, ServerPlayer> Mapping of publicId to the logged in ServerPlayer
@@ -69,7 +68,6 @@ local Server = class(
     self.rooms = {}
     self.proposals = {}
     self.connections = {}
-    self.nameToConnectionIndex = {}
     self.socketToConnectionIndex = {}
     self.connectionToPlayer = {}
     self.publicIdToPlayer = {}
@@ -800,7 +798,6 @@ function Server:login(connection, userId, name, ipAddress, port, engineVersion, 
     player:setState("lobby")
     assert(player.publicPlayerID ~= nil)
     player:updateSettings(loginMessage.playerSettings)
-    self.nameToConnectionIndex[name] = connection.index
     self.connectionToPlayer[connection] = player
     self.publicIdToPlayer[player.publicPlayerID] = player
     self.nameToPlayer[name] = player
@@ -862,8 +859,8 @@ function Server:canLogin(userID, name, IP_logging_in, engineVersion)
   elseif self.playerbase.players[userID] ~= name and self.playerbase:nameTaken(userID, name) then
     denyReason = "That player name is already taken"
     logger.warn("Login failure: Player (" .. userID .. ") tried to use already taken name: " .. name)
-  elseif self.nameToConnectionIndex[name] then
-    denyReason = "Cannot login with the same name twice"
+  elseif self.publicIdToPlayer[self.playerbase.privateIdToPublicId[userID]] then
+    denyReason = "This account is already logged in. Close the game where it is open, or try again in 15 seconds if you lost connection."
   end
 
   if denyReason then
@@ -923,14 +920,13 @@ function Server:closeConnection(connection, reason)
   connection.loggedIn = false
   connection:close()
   if player then
+    self.publicIdToPlayer[player.publicPlayerID] = nil
+    self.nameToPlayer[player.name] = nil
+    self:setLobbyChanged()
     self:clearProposals(player)
     self:handleLeaveRoom(player, reason)
-    self.publicIdToPlayer[player.publicPlayerID] = nil
     self.playerToRoom[player] = nil
     self.spectatorToRoom[player] = nil
-    self.nameToPlayer[player.name] = nil
-    self.nameToConnectionIndex[player.name] = nil
-    self:setLobbyChanged()
   end
 end
 
