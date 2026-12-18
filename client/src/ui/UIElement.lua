@@ -29,6 +29,8 @@ local LAYOUT_RULE_KEYS = {
 --- notches, in place of scrolling it
 ---@field focusedChild table<InputSource, UiElement> per input source, the next element down its focus chain
 ---@field focusedFrom table<InputSource, UiElement> per input source that has this element on its focus chain, the element that focused it
+---@field focusesOnTouch boolean? true on a part of a screen the presses move between, such as a page's rows, that a touch or the
+--- wheel landing in gives the presses to, see UIElement:takePresses
 ---@field isFocusRoot boolean? true on a scene's root, where every focus chain starts and which so has the focus of a source that has focused nothing
 ---@field activate (fun(self: UiElement, inputSource: InputSource, secondsHeld: number?))? what a select, a click or a tap on this element does; a click or a tap comes from the touch player's source, or else the any-player source, with how long it was held
 ---@field back (fun(self: UiElement, inputSource: InputSource))? what a back does while this element is on the input source's focus chain
@@ -847,6 +849,14 @@ function UIElement:focusChild(child, inputSource)
   self.focusedChild[inputSource] = child
   child.focusedFrom[inputSource] = self
   child:onFocus(inputSource)
+  self:onChildFocused(child, inputSource)
+end
+
+---Called when the element gives the input source's focus to a child, for an element that shows which of its parts has the
+---presses
+---@param child UiElement
+---@param inputSource InputSource
+function UIElement:onChildFocused(child, inputSource)
 end
 
 ---Gives the input source's focus back to the element that focused this one; nothing on an element nothing focused
@@ -855,6 +865,27 @@ function UIElement:resignFocus(inputSource)
   local focuser = self.focusedFrom[inputSource]
   if focuser then
     popFocusBelow(focuser, inputSource)
+  end
+end
+
+---Gives the element the presses of every input source whose focus chain reaches its closest parent on one, as a touch on a
+---part of a screen does, for the sources it doesn't have already
+function UIElement:takePresses()
+  local holder = self.parent
+  while holder and next(holder.focusedFrom) == nil and not holder.isFocusRoot do
+    holder = holder.parent
+  end
+  if not holder then
+    return
+  end
+  local inputSources = {}
+  for inputSource in pairs(holder.isFocusRoot and holder.focusedChild or holder.focusedFrom) do
+    if self.focusedFrom[inputSource] ~= holder then
+      inputSources[#inputSources + 1] = inputSource
+    end
+  end
+  for _, inputSource in ipairs(inputSources) do
+    holder:focusChild(self, inputSource)
   end
 end
 

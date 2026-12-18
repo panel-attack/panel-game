@@ -192,6 +192,21 @@ local function selectTouchedChild(element)
   end
 end
 
+-- Gives the presses to every part of a screen the touch or the wheel is in, the outermost first, see UIElement.focusesOnTouch
+---@param element UiElement
+local function givePressesToTouchedParts(element)
+  local parts = {}
+  while element do
+    if element.focusesOnTouch then
+      table.insert(parts, 1, element)
+    end
+    element = element.parent
+  end
+  for _, part in ipairs(parts) do
+    part:takePresses()
+  end
+end
+
 -- Hands the touch over, once it moved far enough, to the closest of the touched element and its parents that takes drags
 -- or scrolls the way the touch moved, so the touched element is no longer pressed
 ---@param x number
@@ -232,7 +247,8 @@ local function scrollWithTouch(x, y)
   handler.scrollingElement:setScroll(handler.scrollStartX + x - handler.touchX, handler.scrollStartY + y - handler.touchY)
 end
 
--- Starts a touch on the element under the point, ignoring any other finger while one is down
+-- Starts a touch on the element under the point, giving the presses to the parts of the screen it is in, ignoring any other
+-- finger while one is down
 ---@param x number
 ---@param y number
 function touchHandler:touch(x, y)
@@ -251,6 +267,7 @@ function touchHandler:touch(x, y)
   end
   element:setPressed(true)
   selectTouchedChild(element)
+  givePressesToTouchedParts(element)
   local handler = handlerOf(element, "onTouch")
   if handler then
     handler:onTouch(x, y)
@@ -313,8 +330,8 @@ function touchHandler:release(x, y)
   end
 end
 
--- Gives a mouse wheel movement to the closest element that takes it or can scroll, from the one under the mouse up
--- through its parents. One that takes it gets the movement in wheel notches; one that only scrolls is scrolled, a
+-- Gives the presses to the parts of the screen under the mouse, and a mouse wheel movement to the closest element that takes it
+-- or can scroll, from the one under the mouse up through its parents. One that takes it gets the movement in wheel notches; one that only scrolls is scrolled, a
 -- positive y moving the content down to show what is above
 ---@param x number
 ---@param y number
@@ -322,6 +339,9 @@ end
 ---@param dy number
 function touchHandler:scroll(x, y, dx, dy)
   local element = elementAt(x, y)
+  if element then
+    givePressesToTouchedParts(element)
+  end
   while element and not element.onScroll and not canScroll(element) do
     element = element.parent
   end

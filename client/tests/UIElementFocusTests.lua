@@ -23,6 +23,7 @@ local inputManager = require("client.src.inputManager")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local logger = require("common.lib.logger")
 local TestInput = require("client.tests.TestInput")
+local touchHandler = require("client.src.ui.touchHandler")
 
 -- an element that counts the frames it is offered presses, uses them if told to, and resigns its focus when told to
 local function createRecordingElement(usesPresses)
@@ -593,6 +594,40 @@ local function testASuperSelectThatLostTheFocusDoesNotClick()
   assert(#button.holds == 0, "a hold the button lost the focus during should not click")
 end
 
+-- A touch or the wheel in a part of a screen that takes the presses on a touch gives it the presses from the part that had them,
+-- and the element holding the parts hears which part has them now
+local function testATouchOrTheWheelGivesAPartThePresses()
+  local source = InputSource.anyPlayer
+  local focusRoot = UIElement({})
+  focusRoot.isFocusRoot = true
+  local holder = UIElement({layoutRules = {floating = Layout.floatAt("leftTop", 0, 0), layoutDirection = "topToBottom"}})
+  local first, second = createRecordingElement(true), createRecordingElement(true)
+  for _, part in ipairs({first, second}) do
+    part:setLayoutRule("sizing", Layout.fixedSize(200, 50))
+    part.focusesOnTouch = true
+    part.onScroll = function() end
+    holder:addChild(part)
+  end
+  local partsFocused = {}
+  holder.onChildFocused = function(_, child)
+    partsFocused[#partsFocused + 1] = child
+  end
+  GAME.uiRoot:addChild(holder)
+  GAME.uiRoot:layOut()
+  focusRoot:focusChild(holder, source)
+  holder:focusChild(first, source)
+  touchHandler:touch(100, 75)
+  touchHandler:release(100, 75)
+  local touchedHasPresses = holder.focusedChild[source] == second
+  touchHandler:scroll(100, 25, 0, -1)
+  local wheeledHasPresses = holder.focusedChild[source] == first
+  holder:detach()
+  assert(touchedHasPresses, "the part touched should have the presses")
+  assert(wheeledHasPresses, "the part the wheel turned over should have the presses")
+  assert(#partsFocused == 3 and partsFocused[2] == second and partsFocused[3] == first,
+         "the holder should hear each part that got the presses, heard " .. #partsFocused)
+end
+
 local tests = {
   testFocusCallbacksFollowWhatIsPushedAndPopped = testFocusCallbacksFollowWhatIsPushedAndPopped,
   testFocusingTheDeepestFocusedChildAgainDoesNothing = testFocusingTheDeepestFocusedChildAgainDoesNothing,
@@ -612,6 +647,7 @@ local tests = {
   testFocusingAChildDropsWhatWasFocusedBelow = testFocusingAChildDropsWhatWasFocusedBelow,
   testAScrollTextKeepsItsDirectionsAndIgnoresASelect = testAScrollTextKeepsItsDirectionsAndIgnoresASelect,
   testAMenuFocusesItsSelectedItem = testAMenuFocusesItsSelectedItem,
+  testATouchOrTheWheelGivesAPartThePresses = testATouchOrTheWheelGivesAPartThePresses,
   testBackInAMenuGoesToItsLastItemAndThenActivatesIt = testBackInAMenuGoesToItsLastItemAndThenActivatesIt,
   testAControlInAMenuItemGetsItsItemsPresses = testAControlInAMenuItemGetsItsItemsPresses,
   testAGridCursorFocusesTheCellItIsOn = testAGridCursorFocusesTheCellItIsOn,

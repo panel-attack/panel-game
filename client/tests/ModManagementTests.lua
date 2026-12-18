@@ -498,15 +498,6 @@ local function testTheWheelMovesNoSelectionWhileARowIsPickedUp()
   end)
 end
 
-local function testTheWheelOverTheRowsGivesThemThePressesFromTheTabs()
-  local scene = ModManagementScene()
-  pressKey(scene, "Up")
-
-  scene.rowsMenu:onScroll(0, -1)
-
-  assert(not scene.isTabsFocused and scene.rowsMenu.selectedIndex == 2, "the wheel didn't select the second row for the rows' presses")
-  assert(not scene.tabsItem.isSelected, "the tabs stay selected beside the row the wheel selected")
-end
 
 -- Runs the test with a new mod management scene on screen, on a fresh navigation stack
 ---@param test fun(scene: ModManagementScene)
@@ -581,6 +572,19 @@ end
 local function tap(x, y)
   touchHandler:touch(x, y)
   touchHandler:release(x, y)
+end
+
+local function testTheWheelOverTheRowsGivesThemThePressesFromTheTabs()
+  withSceneOnRoot(function(scene)
+    pressKey(scene, "Up")
+    local firstRow = scene.rowsMenu.menuItems[1]
+    local x, y = firstRow:getScreenPos()
+
+    touchHandler:scroll(x + firstRow.layoutRect.width / 2, y + firstRow.layoutRect.height / 2, 0, -1)
+
+    assert(not scene.isTabsFocused and scene.rowsMenu.selectedIndex == 2, "the wheel didn't select the second row for the rows' presses")
+    assert(not scene.tabsItem.isSelected, "the tabs stay selected beside the row the wheel selected")
+  end)
 end
 
 -- A touch on a row's grip column, above the grip drawn there but inside the row, picks the row up, and dragging it past the

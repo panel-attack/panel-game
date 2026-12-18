@@ -111,21 +111,16 @@ function ModManagementScene:load(tab)
     supportsBackButton = false,
     layoutRules = {sizing = GROWING_SIZING},
   })
-  -- a touch on a row brings the presses back to the rows
-  self.rowsMenu.selectChild = function(menu, child)
-    ui.Menu.selectChild(menu, child)
-    if self.isTabsFocused then
-      self:focusRows()
-    end
-  end
+  self.rowsMenu.focusesOnTouch = true
   -- the wheel moves the selection like a touch, but not off a row picked up
   self.rowsMenu.onScroll = function(menu, dx, dy)
-    if self.movingNode then
-      return
+    if not self.movingNode then
+      ui.Menu.onScroll(menu, dx, dy)
     end
-    ui.Menu.onScroll(menu, dx, dy)
-    if self.isTabsFocused then
-      self:focusRows()
+  end
+  self.uiRoot.onChildFocused = function(_, child)
+    if child == self.tabsItem or child == self.rowsMenu then
+      self:showSelectionOn(child)
     end
   end
   column:addChild(self.rowsMenu)
@@ -203,18 +198,20 @@ end
 
 -- Moves the presses from the rows to the tabs, and the selection with them
 function ModManagementScene:focusTabs()
-  self.isTabsFocused = true
-  self.rowsMenu.menuItems[self.rowsMenu.selectedIndex]:setSelected(false)
-  self.tabsItem:setSelected(true)
   self.uiRoot:focusChild(self.tabsItem, InputSource.anyPlayer)
 end
 
 -- Moves the presses from the tabs to the rows, and the selection with them
 function ModManagementScene:focusRows()
-  self.isTabsFocused = false
-  self.tabsItem:setSelected(false)
-  self.rowsMenu.menuItems[self.rowsMenu.selectedIndex]:setSelected(true)
   self.uiRoot:focusChild(self.rowsMenu, InputSource.anyPlayer)
+end
+
+-- Shows the selection on the part the presses went to, the tabs or the selected row
+---@param part UiElement
+function ModManagementScene:showSelectionOn(part)
+  self.isTabsFocused = part == self.tabsItem
+  self.tabsItem:setSelected(self.isTabsFocused)
+  self.rowsMenu.menuItems[self.rowsMenu.selectedIndex]:setSelected(not self.isTabsFocused)
 end
 
 -- Leaves the screen

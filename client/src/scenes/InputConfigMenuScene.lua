@@ -416,15 +416,7 @@ function InputConfigMenuScene:createKeysMenu()
     self.keysMenu:addElementAbove(ui.MenuSectionHeading({text = section.heading, roomAbove = HEADING_ROOM_ABOVE}), rows[index])
     index = index + #section.keyNames
   end
-  -- a touch or the wheel on the key rows brings the presses to them
-  self.keysMenu.selectChild = function(menu, child)
-    ui.Menu.selectChild(menu, child)
-    self:focusPart(PARTS.KEYS)
-  end
-  self.keysMenu.onScroll = function(menu, dx, dy)
-    ui.Menu.onScroll(menu, dx, dy)
-    self:focusPart(PARTS.KEYS)
-  end
+  self.keysMenu.focusesOnTouch = true
   return self.keysMenu
 end
 
@@ -504,20 +496,24 @@ function InputConfigMenuScene:loadUI()
   header:addChild(self.newControllerLabel)
   header:addChild(self:createConfigurationRow())
   header:addChild(self:createButtonRow())
-  -- a touch on a part brings the presses to it
-  header.selectChild = function(_, child)
-    if child == self.configurationRow then
-      self:focusPart(PARTS.CONFIGURATION)
-    elseif child == self.buttonRow then
-      self:focusPart(PARTS.BUTTONS)
-    end
-  end
+  self.configurationRow.focusesOnTouch = true
+  self.buttonRow.focusesOnTouch = true
 
   self.page = ui.MenuPage({header = header, content = self:createKeysMenu(), onBack = function()
     self:exit()
   end})
   self.page.onFocus = function(page, inputSource)
     page:focusChild(self:getPart(self.focusedPart), inputSource)
+  end
+  -- a touch or the wheel that gave a part the presses moves the selection there too
+  self.page.onChildFocused = function(_, child)
+    for _, part in pairs(PARTS) do
+      if self:getPart(part) == child and part ~= self.focusedPart then
+        self:showPartSelected(self.focusedPart, false)
+        self.focusedPart = part
+        self:showPartSelected(part, true)
+      end
+    end
   end
   self:showPage()
 
