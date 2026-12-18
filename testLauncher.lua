@@ -154,6 +154,7 @@ local allTests = {
   "client.tests.RendererSettingTests",
   "client.tests.RendererFallbackSetupTests",
   "client.tests.ReplayFileDropTests",
+  "client.tests.DateFormatTests",
   "client.tests.ReplayGameTests",
   "client.tests.SetUserIdMenuTests",
   "client.tests.SoundTestSceneTests",

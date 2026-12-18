@@ -38,3 +38,10 @@ local currentTimeZoneOffset = get_timezone_offset(os.time())
 function to_UTC(time_to_convert)
   return time_to_convert + -1 * currentTimeZoneOffset
 end
+
+-- Returns the local time of a time to_UTC converted, with the offset of its own date so it keeps its daylight saving time
+---@param utcTime integer
+---@return integer
+function fromUTC(utcTime)
+  return utcTime + get_timezone_offset(utcTime)
+end

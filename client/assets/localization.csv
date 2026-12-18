@@ -222,6 +222,40 @@ op_shakeIntensity,Title of the slider that sets how far the shake animation move
 pause_resume,Label for the resume button in the pause menu,Resume,Continuer,Retomar,再開,Continuar,Fortsetzen,Riprendi,ดำเนินต่อ
 op_menu_music,Label for toggling menu music,Menu Music,Musique du menu,Música do menu,メニューミュージック,Música del menú,Menümusik,Musica del menu,เพลงเมนู
 rp_browser_info_challenge_stage,Label for displaying the stage of the challenge mode difficulty,Stage,Étape,Fase,ステージ,Etapa,Stufe,Fase,ด่าน
+date_day_year,"Dates: a day with its year; %1 is the month shortened, %2 the day of the month as an ordinal, %3 the year, %4 the month's number",%1 %2 %3,%2 %1 %3,%2 %1 %3,%3年%4月%2日,%2 %1 %3,%2. %1 %3,%2 %1 %3,%2 %1 %3
+date_ordinal_1,"Dates: the day of the month %1 as an ordinal, for 1, 21 and 31",%1st,%1,%1,%1,%1,%1,%1,%1
+date_ordinal_2,"Dates: the day of the month %1 as an ordinal, for 2 and 22",%1nd,%1,%1,%1,%1,%1,%1,%1
+date_ordinal_3,"Dates: the day of the month %1 as an ordinal, for 3 and 23",%1rd,%1,%1,%1,%1,%1,%1,%1
+date_ordinal_other,"Dates: the day of the month %1 as an ordinal, for every day but 1, 2, 3, 21, 22, 23 and 31",%1th,%1,%1,%1,%1,%1,%1,%1
+date_month_year,"Dates: a month; %1 is the month's name, %2 the year, %3 the month's number",%1 %2,%1 %2,%1 de %2,%2年%3月,%1 de %2,%1 %2,%1 %2,%1 %2
+date_time,"Dates: a time of day; %1 is the hour, %2 the minutes, %3 AM or PM on a 12 hour clock",%1:%2 %3,%1:%2,%1:%2,%1:%2,%1:%2,%1:%2,%1:%2,%1:%2
+date_clock_hours,"Dates: not shown; enter 12 or 24, the hours a clock counts in your language, which says whether times show AM and PM",12,24,24,24,24,24,24,24
+date_am,Dates: before noon on a 12 hour clock,AM,AM,AM,午前,a. m.,AM,AM,AM
+date_pm,Dates: after noon on a 12 hour clock,PM,PM,PM,午後,p. m.,PM,PM,PM
+date_month_1,Dates: a month's name,January,Janvier,Janeiro,1月,Enero,Januar,Gennaio,มกราคม
+date_month_2,Dates: a month's name,February,Février,Fevereiro,2月,Febrero,Februar,Febbraio,กุมภาพันธ์
+date_month_3,Dates: a month's name,March,Mars,Março,3月,Marzo,März,Marzo,มีนาคม
+date_month_4,Dates: a month's name,April,Avril,Abril,4月,Abril,April,Aprile,เมษายน
+date_month_5,Dates: a month's name,May,Mai,Maio,5月,Mayo,Mai,Maggio,พฤษภาคม
+date_month_6,Dates: a month's name,June,Juin,Junho,6月,Junio,Juni,Giugno,มิถุนายน
+date_month_7,Dates: a month's name,July,Juillet,Julho,7月,Julio,Juli,Luglio,กรกฎาคม
+date_month_8,Dates: a month's name,August,Août,Agosto,8月,Agosto,August,Agosto,สิงหาคม
+date_month_9,Dates: a month's name,September,Septembre,Setembro,9月,Septiembre,September,Settembre,กันยายน
+date_month_10,Dates: a month's name,October,Octobre,Outubro,10月,Octubre,Oktober,Ottobre,ตุลาคม
+date_month_11,Dates: a month's name,November,Novembre,Novembro,11月,Noviembre,November,Novembre,พฤศจิกายน
+date_month_12,Dates: a month's name,December,Décembre,Dezembro,12月,Diciembre,Dezember,Dicembre,ธันวาคม
+date_month_short_1,Dates: a month's name shortened,Jan,janv.,jan,1月,ene,Jan.,gen,ม.ค.
+date_month_short_2,Dates: a month's name shortened,Feb,févr.,fev,2月,feb,Feb.,feb,ก.พ.
+date_month_short_3,Dates: a month's name shortened,Mar,mars,mar,3月,mar,März,mar,มี.ค.
+date_month_short_4,Dates: a month's name shortened,Apr,avr.,abr,4月,abr,Apr.,apr,เม.ย.
+date_month_short_5,Dates: a month's name shortened,May,mai,mai,5月,may,Mai,mag,พ.ค.
+date_month_short_6,Dates: a month's name shortened,Jun,juin,jun,6月,jun,Juni,giu,มิ.ย.
+date_month_short_7,Dates: a month's name shortened,Jul,juil.,jul,7月,jul,Juli,lug,ก.ค.
+date_month_short_8,Dates: a month's name shortened,Aug,août,ago,8月,ago,Aug.,ago,ส.ค.
+date_month_short_9,Dates: a month's name shortened,Sep,sept.,set,9月,sept,Sept.,set,ก.ย.
+date_month_short_10,Dates: a month's name shortened,Oct,oct.,out,10月,oct,Okt.,ott,ต.ค.
+date_month_short_11,Dates: a month's name shortened,Nov,nov.,nov,11月,nov,Nov.,nov,พ.ย.
+date_month_short_12,Dates: a month's name shortened,Dec,déc.,dez,12月,dic,Dez.,dic,ธ.ค.
 op_openSaveDir,Button to open the save directory of Panel Attack,Open Save Directory,Ouvrir le dossier de sauvegarde,Abrir pasta de salvamento,セーブディレクトリを開く,Abrir carpeta de guardado,Speicherordner öffnen,Apri cartella di salvataggio,เปิดไดเรกทอรีเซฟ
 puzzle_set_name_classic,name of the classic puzzle set in puzzle mode,Classic,Classique,Clássico,クラシック,Clásico,Klassisch,Classico,คลาสสิก
 puzzle_set_name_mission,name of the mission puzzle set in puzzle mode,Missions,Missions,Missões,ミッション,Misiones,Missionen,Missioni,ภารกิจ
