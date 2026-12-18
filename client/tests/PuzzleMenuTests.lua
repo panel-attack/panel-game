@@ -388,7 +388,7 @@ local function testTheCardOfAPuzzleWithAHintDoesNotShowIt()
   withMenu(function(menu)
     local indices = firstSetWithPuzzles(menu.rootPuzzleSet, {})
     local puzzleSet = menu.rootPuzzleSet:getPuzzleSetFromIndices(indices)
-    puzzleSet.puzzles[1].solution = {}
+    puzzleSet.puzzles[1].solution = ""
     openSets(menu, indices)
 
     selectRow(puzzleTitle(1))
@@ -429,7 +429,7 @@ local function testMarksShowBeatenAndHintedPuzzlesAndTheirSets()
     for _, puzzle in ipairs(puzzleSet.puzzles) do
       puzzle.solution = nil
     end
-    puzzleSet.puzzles[1].solution = {}
+    puzzleSet.puzzles[1].solution = ""
     local scores = Scores()
     scores.puzzleRecords[puzzleSet.puzzles[1].UUID] = {{inputs = "", timestamp = to_UTC(os.time()), success = true}}
     menu.puzzleLibrary = PuzzleLibrary(scores)
