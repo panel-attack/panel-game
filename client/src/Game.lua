@@ -75,7 +75,7 @@ end
 ---@field automaticScales number[]
 ---@field config UserConfig
 ---@field puzzleSets table<string, PuzzleSet>
----@field lastReplayPath string?
+---@field lastReplayPath string? the file the last replay was saved to
 ---@field crashTrace string?
 ---@field theme Theme
 ---@field focused boolean
@@ -414,14 +414,15 @@ function Game:onJoystickRemoved(joystick)
   self.input:onJoystickRemoved(joystick)
 end
 
---- Opens a dropped replay in the replay browser, from the main menu or the browser itself.
+--- Opens a dropped replay in the replay browser: in the browser itself when the scene shown is one of its folders, or else in a new
+--- one over a menu. The scene shown takes the drop when the scene owning it does.
 ---@param file love.File
 ---@return boolean accepted
 function Game:onFileDropped(file)
   local activeScene = self.navigationStack and self.navigationStack:getActiveScene()
-  if not activeScene or not activeScene.acceptsDroppedReplay
+  if not activeScene or not activeScene:getOwner().acceptsDroppedReplay
     or self.netClient.state ~= NetClient.STATES.OFFLINE or self.battleRoom then
-    logger.warn("Could not open dropped replay: replays can only be dropped on the main menu or the replay browser while offline")
+    logger.warn("Could not open dropped replay: replays can only be dropped on a menu or the replay browser while offline")
     if self.theme then
       self.theme:playCancelSfx()
     end
@@ -438,7 +439,7 @@ function Game:onFileDropped(file)
   local displayName = filename:match("[^/\\]+$") or filename
   if getmetatable(activeScene) == ReplayBrowserScene then
     ---@cast activeScene ReplayBrowserScene
-    activeScene:showReplay(replay, displayName)
+    activeScene:openDroppedReplay(replay, displayName)
   else
     self.navigationStack:push(ReplayBrowserScene({replay = replay, filename = displayName}))
   end

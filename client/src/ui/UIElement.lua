@@ -459,6 +459,17 @@ function UIElement:getScreenPos()
   return x, y
 end
 
+-- Returns the root of the scene the element is in, or the top of its tree when it is in none. A list opened over the element goes
+-- there, as it covers the screen and leaves it with the scene, while the element's own parents may clip the list.
+---@return UiElement
+function UIElement:getSceneRoot()
+  local element = self --[[@as UiElement]]
+  while element.parent and not element.isFocusRoot do
+    element = element.parent
+  end
+  return element
+end
+
 -- Returns the element's left and top on screen measured from the other element's
 ---@param other UiElement
 ---@return number x

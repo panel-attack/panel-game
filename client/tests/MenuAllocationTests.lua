@@ -9,6 +9,10 @@ local ReplayBrowserScene = require("client.src.scenes.ReplayBrowserScene")
 local ModManagementScene = require("client.src.scenes.ModManagementScene")
 local InputConfigMenuScene = require("client.src.scenes.InputConfigMenuScene")
 local GameModes = require("common.data.GameModes")
+local LevelPresets = require("common.data.LevelPresets")
+local Match = require("common.engine.Match")
+local GeneratorSource = require("common.engine.GeneratorSource")
+local json = require("common.lib.dkjson")
 local InputSource = require("client.src.input.InputSource")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local inputManager = require("client.src.inputManager")
@@ -22,6 +26,10 @@ local MEASURED_FRAMES_PER_SCREEN = 300
 local DT = 1 / 60
 local IDLE_KILOBYTES_PER_FRAME = 0.15
 local NAVIGATING_KILOBYTES_PER_FRAME = 10
+local MOST_SECONDS_TO_READ_REPLAYS = 10
+local REPLAYS_FOLDER = "__MenuAllocationTestsReplays"
+local REPLAYS_DAY_FOLDER = REPLAYS_FOLDER .. "/v049/2026/11/15"
+local REPLAY_COUNT = 20
 
 local canvasSetup = love.graphics.isActive()
   and {love.graphics.newCanvas(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT), stencil = true}
@@ -42,6 +50,30 @@ local function runFrame(screen)
     -- hands the frame to the GPU as the game's loop does, else thousands of frames' commands pile up until Metal runs out of memory
     love.graphics.present()
   end
+end
+
+-- Writes versus replays of one day into the replay browser's folder for the test, each a minute after the one before, and returns
+-- the path of the last, which the browser opens on as the game's last replay
+---@return string
+local function writeReplays()
+  local mode = GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS)
+  local match = Match(GeneratorSource(1, false), mode.matchRules)
+  match:createStackWithSettings(LevelPresets.getModern(10), false, "controller")
+  match:createStackWithSettings(LevelPresets.getModern(10), false, "controller")
+  local replay = json.decode(json.encode(match:createNewReplay()))
+  replay.metadata.gameModeName = "VS"
+  replay.metadata.duration = 3600
+  replay.metadata.winnerIndex = 1
+  replay.metadata.stacks = {{stackIndex = 1, name = "Rattles", level = 10, wins = 2},
+                            {stackIndex = 2, name = "Esme", level = 10, wins = 1}}
+  assert(love.filesystem.createDirectory(REPLAYS_DAY_FOLDER))
+  local path
+  for minute = 1, REPLAY_COUNT do
+    replay.metadata.timestamp = os.time({year = 2026, month = 11, day = 15, hour = 18, min = minute, sec = 0})
+    path = string.format("%s/v049-2026-11-15-18-%02d-00-vs.json", REPLAYS_DAY_FOLDER, minute)
+    assert(love.filesystem.write(path, json.encode(replay)))
+  end
+  return path
 end
 
 -- Returns the kilobytes a frame of the navigation stack allocates on average, with every device starting the press on every
@@ -178,8 +210,30 @@ local function screens()
   end, cleanUp = function()
     battleRoom:shutdown()
   end}
+  local lastReplayPath
   list[#list + 1] = {name = "Replays", navigatingKilobytes = 3 * NAVIGATING_KILOBYTES_PER_FRAME, open = function(stack)
-    stack:push(ReplayBrowserScene())
+    lastReplayPath = GAME.lastReplayPath
+    GAME.lastReplayPath = writeReplays()
+    local browser = ReplayBrowserScene({basePath = REPLAYS_FOLDER})
+    stack:push(browser)
+    browser.page:openRow(browser.menus[1].rowCache.latest)
+    local deadline = love.timer.getTime() + MOST_SECONDS_TO_READ_REPLAYS
+    repeat
+      runFrame(stack.parent --[[@as UiElement]])
+      if not browser.library:isReading() and #stack:getActiveScene().page.shownRows > REPLAY_COUNT then
+        return
+      end
+    until love.timer.getTime() > deadline
+    error("the replay browser didn't show its replays within " .. MOST_SECONDS_TO_READ_REPLAYS .. " seconds")
+  end, cleanUp = function()
+    GAME.lastReplayPath = lastReplayPath
+    for _, name in ipairs(love.filesystem.getDirectoryItems(REPLAYS_DAY_FOLDER)) do
+      love.filesystem.remove(REPLAYS_DAY_FOLDER .. "/" .. name)
+    end
+    for _, folder in ipairs({REPLAYS_DAY_FOLDER, REPLAYS_FOLDER .. "/v049/2026/11", REPLAYS_FOLDER .. "/v049/2026",
+                             REPLAYS_FOLDER .. "/v049", REPLAYS_FOLDER}) do
+      love.filesystem.remove(folder)
+    end
   end}
   list[#list + 1] = {name = "Mod management", open = function(stack)
     stack:push(ModManagementScene())

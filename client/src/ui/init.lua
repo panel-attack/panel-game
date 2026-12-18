@@ -50,6 +50,8 @@ local ui = {
   ConnectionWarning = import("./ConnectionWarning"),
   ---@source FieldMenuItem.lua
   FieldMenuItem = import("./FieldMenuItem"),
+  ---@source FieldSuggestionList.lua
+  FieldSuggestionList = import("./FieldSuggestionList"),
   ---@source Grid.lua
   Grid = import("./Grid"),
   ---@source GridCursor.lua
@@ -108,12 +110,16 @@ local ui = {
   PagedUniGrid = import("./PagedUniGrid"),
   ---@source PanelCarousel.lua
   PanelCarousel = import("./PanelCarousel"),
+  ---@source PillMenuItem.lua
+  PillMenuItem = import("./PillMenuItem"),
   ---@source PixelFontLabel.lua
   PixelFontLabel = import("./PixelFontLabel"),
   ---@source PopupPicker.lua
   PopupPicker = import("./PopupPicker"),
   ---@source PopupPickerMenuItem.lua
   PopupPickerMenuItem = import("./PopupPickerMenuItem"),
+  ---@source PopupPickerList.lua
+  PopupPickerList = import("./PopupPickerList"),
   ---@source RoundIconButton.lua
   RoundIconButton = import("./RoundIconButton"),
   ---@source ScreenBar.lua

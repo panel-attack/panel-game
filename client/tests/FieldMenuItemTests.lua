@@ -1,7 +1,9 @@
 local FieldMenuItem = require("client.src.ui.FieldMenuItem")
+local FieldSuggestionList = require("client.src.ui.FieldSuggestionList")
 local InputField = require("client.src.ui.InputField")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local Layout = require("client.src.ui.Layout")
+local UiElement = require("client.src.ui.UIElement")
 local touchHandler = require("client.src.ui.touchHandler")
 local TestInput = require("client.tests.TestInput")
 local TestUtils = require("common.tests.TestUtils")
@@ -81,6 +83,43 @@ local function aFieldRowShowsTheLengthOfItsValue()
   logger.trace("passed test aFieldRowShowsTheLengthOfItsValue")
 end
 
+-- A touch anywhere but on the field's row or its suggestions ends the typing, keeping the text, which closes a phone's keyboard
+local function aTouchOffAFieldsRowEndsItsTyping()
+  local list = FieldSuggestionList({buttons = {}})
+  local picked = false
+  list:setSuggestions({{text = "Rattles", pick = function()
+    picked = true
+  end}})
+  local row = FieldMenuItem({title = "Name", translate = false, field = InputField({value = "ab"}), suggestionList = list})
+  row:setLayoutRule("floating", Layout.floatAt("leftTop", 0, 100))
+  GAME.uiRoot:addChild(row)
+  row.field:startEditing()
+  GAME.uiRoot:layOut()
+  row:update(0)
+  GAME.uiRoot:layOut()
+
+  local titleX, titleY = row.title:getScreenPos()
+  touchHandler:touch(titleX + 2, titleY + 2)
+  local isEditingAfterTouchOnRow = row.field.isEditing
+  touchHandler:release(-1, -1)
+  local choiceX, choiceY = list.buttons[1]:getScreenPos()
+  touchHandler:touch(choiceX + 2, choiceY + 2)
+  local isEditingAfterTouchOnSuggestion = row.field.isEditing
+  touchHandler:release(choiceX + 2, choiceY + 2)
+  touchHandler:touch(2, 2)
+  local isEditingAfterTouchElsewhere = row.field.isEditing
+  touchHandler:release(-1, -1)
+  row.field:stopEditing()
+  list:hide()
+  row:detach()
+
+  assert(isEditingAfterTouchOnRow, "a touch on the row goes on typing")
+  assert(isEditingAfterTouchOnSuggestion and picked, "a touch on a suggestion goes on typing, and a tap picks it")
+  assert(not isEditingAfterTouchElsewhere, "a touch elsewhere ends the typing")
+  assertEqual(row.field.value, "ab", "The text after the typing ended")
+  logger.trace("passed test aTouchOffAFieldsRowEndsItsTyping")
+end
+
 -- The field outlives its row, so a menu showing its rows again moves it into the new row
 local function aNewRowTakesTheFieldFromTheOldOne()
   local field = InputField({value = "ab"})
@@ -93,6 +132,36 @@ local function aNewRowTakesTheFieldFromTheOldOne()
   logger.trace("passed test aNewRowTakesTheFieldFromTheOldOne")
 end
 
+-- A row scrolled out of view takes its suggestions off the screen with it, and scrolled back shows them again
+local function aFieldRowScrolledOutOfViewHidesItsSuggestions()
+  local list = FieldSuggestionList({buttons = {}})
+  list:setSuggestions({{text = "Rattles", pick = function() end}})
+  local row = FieldMenuItem({title = "Name", translate = false, field = InputField({value = "ab"}), suggestionList = list})
+  local menu = UiElement({layoutRules = {sizing = Layout.fixedSize(800, 100), clip = {vertical = true},
+                                         layoutDirection = "topToBottom", floating = Layout.floatAt("leftTop", 0, 100)}})
+  menu:addChild(row)
+  menu:addChild(UiElement({layoutRules = {sizing = Layout.fixedSize(50, 3000)}}))
+  GAME.uiRoot:addChild(menu)
+  row.field:startEditing()
+  local shown = {}
+  for i, scroll in ipairs({0, -2000, 0}) do
+    GAME.uiRoot:layOut()
+    menu:setScroll(0, scroll)
+    GAME.uiRoot:layOut()
+    row:update(0)
+    GAME.uiRoot:layOut()
+    shown[i] = list.parent ~= nil
+  end
+  row.field:stopEditing()
+  list:hide()
+  menu:detach()
+
+  assert(shown[1], "the suggestions are listed under the row")
+  assert(not shown[2], "the suggestions are gone while the row is scrolled out of view")
+  assert(shown[3], "the suggestions are back with the row")
+  logger.trace("passed test aFieldRowScrolledOutOfViewHidesItsSuggestions")
+end
+
 logger.info("running FieldMenuItemTests")
 aFieldRowHasItsTitleLeftAndItsFieldRight()
 anEmptyFieldInARowIsALineHigh()
@@ -100,3 +169,5 @@ selectingAFieldRowStartsTypingIntoItsField()
 aTapOnAFieldRowsTitleStartsTypingIntoItsField()
 aFieldRowShowsTheLengthOfItsValue()
 aNewRowTakesTheFieldFromTheOldOne()
+aTouchOffAFieldsRowEndsItsTyping()
+aFieldRowScrolledOutOfViewHidesItsSuggestions()

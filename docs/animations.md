@@ -71,6 +71,8 @@ The elements drawn from a UI style file, and the states each can be in:
 | `MenuCardTile.json` | The tile behind one number of a menu screen's card, its caption over its value | none |
 | `ChallengeStagePip.json` | One stage of a Challenge run on an opened difficulty's card | `won`, `current` (the stage the run is on), `ahead` |
 | `TrainingPatternPicture.json` | The well on Training's card behind the picked pattern's garbage, which the character's garbage art draws over | none |
+| `ReplayCardPlayerDetails.json` | The fill behind one player on the replay browser's card, their name over their details | none |
+| `ReplayWonChip.json` | The chip at the right of the player who won on the replay browser's card | none |
 | `BackingPanel.json` | The dark panel under text that sits on the menu background: System info's lines and the input configuration's section headings | none |
 | `MenuPageRowsArea.json` | The room holding a menu screen's card over its rows | `default`, `table` (the card heads a table whose lines are the rows, such as the online leaderboard's: the plate under the card and the rows) |
 | `LeaderboardHeader.json` | The bar naming the columns of the online leaderboard's table, pinned over its lines on the table's plate | none |

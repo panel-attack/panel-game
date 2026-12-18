@@ -49,6 +49,7 @@ local Theme = require("client.src.mods.Theme")
 ---@field TYPE string type identifier for this class
 ---@field control UiElement? the item's part that its presses go to, nil for a row that takes them itself
 ---@field onSelectedFunction function? callback function to execute when the item is selected
+---@field onHintsChanged fun()? called when what the item offers changes while it stays selected, so the hint bar names it again
 ---@field isSelected boolean whether the menu's selection is on this item
 ---@field icon ImageContainer? the picture left of the title, nil for a row without one
 ---@field iconCaption IconCaption? the text over the icon or its room, nil for a row without one

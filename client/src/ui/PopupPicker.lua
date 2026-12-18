@@ -3,9 +3,8 @@ local UiElement = require(PATH .. ".UIElement")
 local ChoiceControl = require(PATH .. ".ChoiceControl")
 local Label = require(PATH .. ".Label")
 local MenuButtonGroupChoice = require(PATH .. ".MenuButtonGroupChoice")
-local MenuButtonGroup = require(PATH .. ".MenuButtonGroup")
+local PopupPickerList = require(PATH .. ".PopupPickerList")
 local Layout = require(PATH .. ".Layout")
-local MenuPage = require(PATH .. ".MenuPage")
 local class = require("common.lib.class")
 local util = require("common.lib.util")
 local Theme = require("client.src.mods.Theme")
@@ -15,12 +14,6 @@ local PADDING = {left = 12, right = 8, top = 8, bottom = 8}
 local NAME_GAP = 6
 local NAME_FONT_SIZE = 16
 local INDICATOR_SIZE = 18
-local LIST_PADDING = MenuButtonGroup.PADDING
-local LIST_GAP = 4
-local MOST_SHOWN_CHOICES = 6
-local SCREEN_EDGE_ROOM = MenuPage.EDGE_ROOM
-local LIST_CHOICE_SIZING = {horizontal = Layout.GROW, vertical = Layout.fixed(Layout.TOUCH_TARGET_SIZE)}
-local LIST_CLIP = {vertical = true}
 local LAYER_SIZING = {horizontal = Layout.GROW, vertical = Layout.GROW}
 
 -- Draws the closed picker's mark that it opens a list, from its theme's UI style file.
@@ -32,34 +25,6 @@ function(self, options)
 end, UiElement)
 PopupPickerIndicator.TYPE = "PopupPickerIndicator"
 PopupPickerIndicator.uiStyle = "PopupPickerIndicator"
-
--- Draws the panel behind the open list's choices, from its theme's UI style file.
----@class PopupPickerList : UiElement
----@field buttons MenuButtonGroupChoice[] the choices, top to bottom, which each fit the widest of them
-local PopupPickerList = class(
----@param self PopupPickerList
-function(self, options)
-  self:setLayoutRule("padding", Layout.padding(LIST_PADDING))
-  self:setLayoutRule("layoutDirection", "topToBottom")
-  self:setLayoutRule("clip", LIST_CLIP)
-  self:setButtons(options.buttons)
-end, UiElement)
-PopupPickerList.TYPE = "PopupPickerList"
-PopupPickerList.uiStyle = "PopupPickerList"
-
--- Replaces the choices with the buttons, top to bottom
----@param buttons MenuButtonGroupChoice[]
-function PopupPickerList:setButtons(buttons)
-  if self.buttons then
-    for _, choice in ipairs(self.buttons) do
-      choice:detach()
-    end
-  end
-  self.buttons = buttons
-  for _, choice in ipairs(buttons) do
-    self:addChild(choice)
-  end
-end
 
 -- Covers the screen while a picker is open: it holds the list of choices where there is room beside the picker, takes the
 -- presses of the source that opened it, and closes the picker on a tap anywhere outside the list.
@@ -95,10 +60,7 @@ end
 ---@param index integer
 function PopupPickerPopup:highlight(index)
   self.highlightedIndex = index
-  for i, choice in ipairs(self.list.buttons) do
-    choice:setPicked(i == index)
-  end
-  self.list:scrollChildIntoView(self.list.buttons[index])
+  self.list:showPicked(index)
   self.picker:onHighlight(self.picker.values[index])
 end
 
@@ -229,7 +191,7 @@ function PopupPicker:setChoices(names, values, selectedIndex)
     self.choices[i] = MenuButtonGroupChoice({text = choice.text, translate = choice.translate, onClick = function()
       self:pick(i)
     end})
-    self.choices[i]:setLayoutRule("sizing", LIST_CHOICE_SIZING)
+    self.choices[i]:setLayoutRule("sizing", PopupPickerList.CHOICE_SIZING)
   end
   self.popup.list:setButtons(self.choices)
   self:setSelectedIndex(selectedIndex)
@@ -258,59 +220,19 @@ function PopupPicker:pick(index)
   self:selectAndReport(index)
 end
 
--- Returns the element the list is put on: the root of the picker's scene, the top of its focus chains, or else the top of
--- its tree
----@return UiElement
-function PopupPicker:getScreen()
-  local element = self --[[@as UiElement]]
-  while element.parent and not element.isFocusRoot do
-    element = element.parent
-  end
-  return element
-end
-
 -- Returns how wide the list is to write every choice's name at its size: the widest name, its choice's padding and the list's
 ---@return number
 function PopupPicker:measureListWidth()
   local choice = self.choices[1]
   local padding = choice.layoutRules.padding
-  return choice:measureContentWidth() + padding.left + padding.right + 2 * LIST_PADDING
+  return choice:measureContentWidth() + padding.left + padding.right + 2 * PopupPickerList.PADDING
 end
 
--- Places the list from the picker's left, as wide as its names or the picker and inside the screen's sides: below the
--- picker when six choices fit there, else above it when they fit there, else on the side with more room, scrolling.
+-- Places the list beside the picker, as wide as its names or the picker (see PopupPickerList.placeBeside)
 ---@param screen UiElement
 function PopupPicker:placeList(screen)
-  local pickerX, pickerY = self:getPositionRelativeToElement(screen)
-  local screenWidth, screenHeight = screen.layoutRect.width, screen.layoutRect.height
-  local width = math.min(math.max(self.layoutRect.width, self:measureListWidth()), screenWidth - 2 * SCREEN_EDGE_ROOM)
-  local shownChoices = math.min(#self.choices, MOST_SHOWN_CHOICES)
-  local height = math.min(shownChoices * Layout.TOUCH_TARGET_SIZE + 2 * LIST_PADDING, screenHeight - 2 * SCREEN_EDGE_ROOM)
-
-  local belowY = pickerY + self.layoutRect.height + LIST_GAP
-  local roomBelow = screenHeight - SCREEN_EDGE_ROOM - belowY
-  local roomAbove = pickerY - LIST_GAP - SCREEN_EDGE_ROOM
-  local leastHeight = math.min(height, Layout.TOUCH_TARGET_SIZE + 2 * LIST_PADDING)
-  local y
-  if height <= roomBelow then
-    y = belowY
-  elseif height <= roomAbove then
-    y = pickerY - LIST_GAP - height
-  elseif math.max(roomBelow, roomAbove) >= leastHeight then
-    height = math.max(roomBelow, roomAbove)
-    y = SCREEN_EDGE_ROOM
-    if roomBelow >= roomAbove then
-      y = belowY
-    end
-  else
-    y = util.bound(SCREEN_EDGE_ROOM, belowY, screenHeight - SCREEN_EDGE_ROOM - height)
-  end
-  local x = util.bound(SCREEN_EDGE_ROOM, pickerX, screenWidth - SCREEN_EDGE_ROOM - width)
-
-  local list = self.popup.list
-  list:setFixedSize(width, height)
-  list:setLayoutRule("floating", Layout.floatAt("leftTop", x, y))
-  self.popup.placedOnWidth, self.popup.placedOnHeight = screenWidth, screenHeight
+  self.popup.list:placeBeside(self, screen, math.max(self.layoutRect.width, self:measureListWidth()))
+  self.popup.placedOnWidth, self.popup.placedOnHeight = screen.layoutRect.width, screen.layoutRect.height
 end
 
 -- Opens the list over the picker's screen with the picked choice highlighted, giving it the source's presses from the element
@@ -320,7 +242,7 @@ function PopupPicker:open(inputSource)
   if self.isOpen or #self.choices == 0 then
     return
   end
-  local screen = self:getScreen()
+  local screen = self:getSceneRoot()
   self.isOpen = true
   self:placeList(screen)
   self.popup:highlight(self.selectedIndex)

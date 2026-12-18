@@ -1,5 +1,4 @@
 local ReplayBrowserScene = require("client.src.scenes.ReplayBrowserScene")
-local TestScreen = require("client.tests.TestScreen")
 local MainMenuScene = require("client.src.scenes.MainMenuScene")
 local NavigationStack = require("client.src.NavigationStack")
 local Scene = require("client.src.scenes.Scene")
@@ -11,24 +10,22 @@ local LevelPresets = require("common.data.LevelPresets")
 local InputCompression = require("common.data.InputCompression")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local TouchDataEncoding = require("common.data.TouchDataEncoding")
-local GraphicsUtil = require("client.src.graphics.graphics_util")
 local input = require("client.src.inputManager")
 local ClientMatch = require("client.src.ClientMatch")
 local ReplayV3 = require("common.data.ReplayV3")
 local FileUtils = require("client.src.FileUtils")
 local ReleaseBuild = require("client.tests.ReleaseBuild")
+local TestScreen = require("client.tests.TestScreen")
 
 local originalNavigation = GAME.navigationStack
 local originalRoom = GAME.battleRoom
 local originalNetState = GAME.netClient.state
 local originalMessageBox = love.window.showMessageBox
-local originalPrint = GraphicsUtil.print
 local originalInputDown = input.everyDevice.isDown
 local originalLastReplayPath = GAME.lastReplayPath
 local replayTestDirectory
 local cancelSounds = 0
 local originalCancelSfx = GAME.theme.playCancelSfx
-local displayed = {}
 local liveMatches = {}
 
 ---@param file love.File
@@ -100,7 +97,6 @@ local function resetNavigation()
   GAME.netClient.state = NetClient.STATES.OFFLINE
   input.everyDevice.isDown = {}
   cancelSounds = 0
-  displayed = {}
   return menu
 end
 
@@ -110,14 +106,48 @@ local function finishTransition()
   return GAME.navigationStack:getActiveScene()
 end
 
-local function assertDisplayed(text)
-  assert(displayed[text], "Expected replay details to display: " .. text)
+-- Returns whether a label under the element that isn't hidden shows the text
+---@param element UiElement
+---@param text string
+---@return boolean
+local function showsText(element, text)
+  if not element.isVisible then
+    return false
+  end
+  if element.TYPE == "Label" and element.shownText == text then
+    return true
+  end
+  for _, child in ipairs(element.children) do
+    if showsText(child, text) then
+      return true
+    end
+  end
+  return false
 end
 
+-- Updates, lays out and draws the scene, as a frame does, and errors unless it shows the text
+---@param scene Scene
+---@param text string
+local function assertDisplayed(scene, text)
+  scene.uiRoot:update(0)
+  scene:layOut()
+  scene:draw()
+  assert(showsText(scene.uiRoot, text), "Expected the replay browser to display: " .. text)
+end
+
+-- Dispatches a frame in which every device presses the key to the scene
+---@param scene Scene
+---@param key string
+local function press(scene, key)
+  input.everyDevice.isDown[key] = 1
+  scene:dispatchPresses(1 / 60)
+  input.everyDevice.isDown[key] = nil
+end
+
+-- Confirms the replay selected in the browser, which plays it
+---@param browser Scene
 local function confirmReplay(browser)
-  input.everyDevice.isDown.Swap1 = 1
-  browser:dispatchPresses(1 / 60)
-  input.everyDevice.isDown.Swap1 = nil
+  press(browser, "Swap1")
   local scene = finishTransition()
   assert(scene.name == "ReplayGameScene", "Confirm should start replay playback")
   liveMatches[scene.match] = true
@@ -129,13 +159,13 @@ local function testDropShowsDetailsBeforePlaying()
   local file, calls = droppedFile(json.encode(makeReplayData()))
   assert(handleReplayFileDrop(file))
   assert(calls.opens == 1 and calls.reads == 1 and calls.closes == 1)
-  local browser = finishTransition()
+  local browser = finishTransition() --[[@as ReplayBrowserScene]]
   assert(browser.name == "ReplayBrowserScene", "A drop should show details, not immediately play")
-  assert(#GAME.navigationStack.scenes == 2 and GAME.navigationStack.scenes[1] == menu)
-  browser:layOut()
-  browser:draw()
-  assertDisplayed(loc("rp_browser_info_header"))
-  assertDisplayed("test-replay.json")
+  local scenes = GAME.navigationStack.scenes
+  assert(#scenes == 2 and scenes[1] == menu and #browser.menus == 2, "the browser shows the drop in a menu of its own")
+  assertDisplayed(browser, "test-replay.json")
+  assertDisplayed(browser, loc("rp_level", 5))
+  assert(browser.page.card ~= nil, "the card shows the dropped replay")
   assert(cancelSounds == 0)
 
   local scene = confirmReplay(browser)
@@ -160,43 +190,79 @@ end
 local function testDropReplacesTheReplayShownInTheBrowser()
   resetNavigation()
   assert(handleReplayFileDrop(droppedFile(json.encode(makeReplayData()))))
-  local browser = finishTransition()
+  local browser = finishTransition() --[[@as ReplayBrowserScene]]
   local malformed = makeReplayData()
   malformed.panelSource = nil
   assert(not handleReplayFileDrop(droppedFile(json.encode(malformed), "invalid.json")))
-  browser:layOut()
-  browser:draw()
-  assertDisplayed("test-replay.json")
+  assertDisplayed(browser, "test-replay.json")
 
   assert(handleReplayFileDrop(droppedFile(json.encode(makeReplayData()), "replacement.JSON")))
-  assert(GAME.navigationStack:getActiveScene() == browser and #GAME.navigationStack.scenes == 2)
-  displayed = {}
-  browser:layOut()
-  browser:draw()
-  assertDisplayed("replacement.JSON")
+  assert(finishTransition() == browser and #browser.menus == 2,
+         "the browser shows the new drop in place of the menu of the one before")
+  assertDisplayed(browser, "replacement.JSON")
+  assert(not showsText(browser.uiRoot, "test-replay.json"), "the new replay replaces the one dropped before")
   confirmReplay(browser)
 end
 
 local function testDropIntoBrowserAndBackNavigation()
   local menu = resetNavigation()
-  local browser = ReplayBrowserScene({})
+  GAME.lastReplayPath = nil
+  local browser = ReplayBrowserScene({basePath = "replayFileDropTestsNoReplays"})
   GAME.navigationStack:push(browser)
   finishTransition()
   for i = 1, 3 do
     assert(handleReplayFileDrop(droppedFile(json.encode(makeReplayData()), "replay" .. i .. ".json")))
-    assert(GAME.navigationStack:getActiveScene() == browser)
-    assert(#GAME.navigationStack.scenes == 2)
+    assert(finishTransition() == browser)
+    assert(#GAME.navigationStack.scenes == 2 and #browser.menus == 2)
   end
-  input.everyDevice.isDown.Swap2 = 1
-  browser:dispatchPresses(1 / 60)
-  input.everyDevice.isDown.Swap2 = nil
-  browser:layOut()
-  browser:draw()
-  assertDisplayed(loc("rp_browser_header"))
-  input.everyDevice.isDown.Swap2 = 1
-  browser:dispatchPresses(1 / 60)
-  input.everyDevice.isDown.Swap2 = nil
+  press(browser, "Swap2")
+  assert(finishTransition() == browser)
+  assertDisplayed(browser, loc("menu_replays"))
+  press(browser, "Swap2")
   assert(finishTransition() == menu)
+end
+
+-- A replay dropped on a page of the main menu's, such as Settings, opens in a new replay browser over it
+local function testADropOnSettingsOpensTheBrowser()
+  local menu = resetNavigation()
+  local settings = menu:createSettingsScene()
+  GAME.navigationStack:push(settings)
+  finishTransition()
+
+  assert(handleReplayFileDrop(droppedFile(json.encode(makeReplayData()))), "Settings takes a dropped replay")
+
+  local browser = finishTransition()
+  local scenes = GAME.navigationStack.scenes
+  assert(#scenes == 3 and scenes[2] == settings and browser.name == "ReplayBrowserScene",
+         "a new browser over Settings shows the drop")
+  assertDisplayed(browser, "test-replay.json")
+end
+
+-- A replay dropped inside a folder of the replay browser, opened on its first menu, is shown by that browser, over the folder;
+-- the browser lists a replays folder of the test's own holding one folder
+local function testADropInsideAReplayFolderShowsItInThatBrowser()
+  local basePath = "__ReplayFileDropTestsFolders"
+  assert(not love.filesystem.getInfo(basePath), "the test's replays folder must not overwrite existing files")
+  assert(love.filesystem.createDirectory(basePath .. "/a folder"))
+  local ok, err = pcall(function()
+    resetNavigation()
+    GAME.lastReplayPath = nil
+    local browser = ReplayBrowserScene({basePath = basePath})
+    GAME.navigationStack:push(browser)
+    finishTransition()
+    browser.page:openRow(browser.page.shownRows[1])
+    assert(finishTransition() == browser and #browser.menus == 2, "a folder of the browser is shown")
+    local opened = browser.menus[2]
+
+    assert(handleReplayFileDrop(droppedFile(json.encode(makeReplayData()))), "a folder takes a dropped replay")
+
+    assert(finishTransition() == browser and #browser.menus == 3 and browser.menus[2] == opened,
+           "the browser shows the drop over the folder")
+    assertDisplayed(browser, "test-replay.json")
+  end)
+  assert(love.filesystem.remove(basePath .. "/a folder"))
+  assert(love.filesystem.remove(basePath))
+  assert(ok, err)
 end
 
 local function testOtherMenusRefuseDropsWithoutReadingTheFile()
@@ -239,8 +305,7 @@ local function testRejectedFilesKeepTheCurrentScene()
     local file, calls = droppedFile(json.encode(makeReplayData()), filename)
     assert(handleReplayFileDrop(file), "Valid replay contents must not require a .json extension")
     assert(calls.opens == 1 and calls.closes == 1 and cancelSounds == 0)
-    finishTransition():draw()
-    assertDisplayed(filename)
+    assertDisplayed(finishTransition(), filename)
   end
 
   for _, failure in ipairs({"open", "read", "close"}) do
@@ -314,8 +379,7 @@ local function testValidControllerAndTouchInputStreams()
     replay.stacks[1].inputs = InputCompression.compressInputTable(example.inputs)
     assert(handleReplayFileDrop(droppedFile(json.encode(replay))))
     local browser = finishTransition()
-    browser:layOut()
-    browser:draw()
+    assertDisplayed(browser, "test-replay.json")
     local scene = confirmReplay(browser)
     for _ = 1, #example.inputs do
       scene.match:run()
@@ -360,11 +424,9 @@ local function testIncompatibleVersionUsesExistingWarning()
   data.engineVersion = "999"
   assert(handleReplayFileDrop(droppedFile(json.encode(data))))
   local browser = finishTransition()
-  browser:layOut()
-  browser:draw()
-  assertDisplayed(loc("rp_browser_wrong_version"))
-  assert(not browser:playReplay())
-  assert(GAME.navigationStack:getActiveScene() == browser)
+  assertDisplayed(browser, loc("rp_browser_wrong_version"))
+  press(browser, "Swap1")
+  assert(finishTransition() == browser and cancelSounds == 1, "a replay of another version doesn't start")
 end
 
 local function testLegacyReplayFiles()
@@ -376,40 +438,33 @@ local function testLegacyReplayFiles()
       assert(ReplayBrowserScene.createFromReplayFile(FileUtils.openFile(path .. filename, "r")),
         "Could not read browser fixture " .. filename)
       assert(handleReplayFileDrop(droppedFile(contents, filename)), "Could not open fixture " .. filename)
-      finishTransition():draw()
-      assertDisplayed(loc("rp_browser_info_header"))
+      assertDisplayed(finishTransition(), filename)
     end
   end
 end
 
 local function testBrowserUsesSharedLoading()
-  local directory = "replays/__ReplayFileDropTests"
+  local directory = "replays/replayFileDropTests"
   assert(not love.filesystem.getInfo(directory), "Replay test directory must not overwrite existing files")
   assert(love.filesystem.createDirectory(directory))
   replayTestDirectory = directory
-  GAME.lastReplayPath = directory
   local path = directory .. "/test.json"
+  GAME.lastReplayPath = path
 
-  local function selectReplayFile(contents)
+  -- Returns a new browser in the folder of the last replay saved, which its Go to Latest opens
+  local function openReplaysFolder(contents)
     resetNavigation()
     assert(love.filesystem.write(path, contents))
     local browser = ReplayBrowserScene({})
     GAME.navigationStack:push(browser)
     finishTransition()
-    input.everyDevice.isDown.Down = 1
-    browser:dispatchPresses(1 / 60)
-    input.everyDevice.isDown.Down = nil
-    input.everyDevice.isDown.Swap1 = 1
-    browser:dispatchPresses(1 / 60)
-    input.everyDevice.isDown.Swap1 = nil
-    browser:layOut()
-    browser:draw()
-    return browser
+    browser.page:openRow(browser.menus[1].rowCache.latest)
+    return finishTransition()
   end
 
-  local browser = selectReplayFile(json.encode(makeReplayData()))
-  assertDisplayed(loc("rp_browser_info_header"))
-  assertDisplayed(path)
+  local browser = openReplaysFolder(json.encode(makeReplayData()))
+  assertDisplayed(browser, "replayFileDropTests")
+  assertDisplayed(browser, loc("rp_level", 5))
   assert(cancelSounds == 0)
   local scene = confirmReplay(browser)
   scene:update(1 / 60)
@@ -420,11 +475,11 @@ local function testBrowserUsesSharedLoading()
   malformed.engineVersion = nil
   invalidContents[#invalidContents + 1] = json.encode(malformed)
   for _, contents in ipairs(invalidContents) do
-    browser = selectReplayFile(contents)
-    assertDisplayed(loc("rp_browser_header"))
-    assert(not displayed[loc("rp_browser_info_header")], "Invalid browser selections should not show replay details")
-    assert(GAME.navigationStack:getActiveScene() == browser)
-    assert(cancelSounds == 1)
+    browser = openReplaysFolder(contents)
+    assertDisplayed(browser, "test.json · " .. loc("rp_unreadable"))
+    browser.page:openRow(browser.page.shownRows[browser.page.menu.selectedIndex])
+    assert(GAME.navigationStack:getActiveScene() == browser, "Invalid replays should be listed but not start")
+    assert(cancelSounds == 1, "Opening an invalid replay plays the cancel sound")
   end
 end
 
@@ -455,7 +510,8 @@ local function testBrowserPropagatesPlaybackFailure()
   ClientMatch.createFromReplay = function()
     error("Unexpected replay setup bug")
   end
-  local success, err = pcall(browser.playReplay, browser)
+  local success, err = pcall(press, browser, "Swap1")
+  input.everyDevice.isDown.Swap1 = nil
   ClientMatch.createFromReplay = originalCreate
   assert(not success and tostring(err):find("Unexpected replay setup bug", 1, true),
     "Unexpected playback errors must propagate instead of being reported as invalid files")
@@ -470,13 +526,12 @@ local function runTests()
   GAME.theme.playCancelSfx = function()
     cancelSounds = cancelSounds + 1
   end
-  GraphicsUtil.print = function(text)
-    displayed[text] = true
-  end
   testDropShowsDetailsBeforePlaying()
   testPlaybackRefusesDropsWithoutReadingTheFile()
   testDropReplacesTheReplayShownInTheBrowser()
   testDropIntoBrowserAndBackNavigation()
+  testADropOnSettingsOpensTheBrowser()
+  testADropInsideAReplayFolderShowsItInThatBrowser()
   testOtherMenusRefuseDropsWithoutReadingTheFile()
   testRejectedFilesKeepTheCurrentScene()
   testRejectsMissingFields()
@@ -502,7 +557,6 @@ GAME.battleRoom = originalRoom
 GAME.netClient.state = originalNetState
 love.window.showMessageBox = originalMessageBox
 GAME.theme.playCancelSfx = originalCancelSfx
-GraphicsUtil.print = originalPrint
 input.everyDevice.isDown = originalInputDown
 if replayTestDirectory then
   assert(love.filesystem.remove(replayTestDirectory .. "/test.json"))

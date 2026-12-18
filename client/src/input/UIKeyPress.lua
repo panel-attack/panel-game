@@ -44,6 +44,7 @@ UIKeyPress.PAUSE = UIKeyPress("Start")
 
 -- picking a row of a list up to move it, and dropping it again
 UIKeyPress.MOVE_ROW = UIKeyPress("TauntUp")
+UIKeyPress.SHOW_SIMILAR_REPLAYS = UIKeyPress("TauntDown")
 
 UIKeyPress.RESET_PUZZLE = UIKeyPress("TauntUp")
 UIKeyPress.SHOW_PUZZLE_HELP = UIKeyPress("TauntDown")

@@ -1,5 +1,6 @@
 local input = require("client.src.inputManager")
 local InputSource = require("client.src.input.InputSource")
+local inputFieldManager = require("client.src.ui.inputFieldManager")
 
 -- canvas pixels a touch moves before it becomes a drag for an element that doesn't take drags itself
 local DRAG_THRESHOLD = 8
@@ -247,6 +248,15 @@ local function scrollWithTouch(x, y)
   handler.scrollingElement:setScroll(handler.scrollStartX + x - handler.touchX, handler.scrollStartY + y - handler.touchY)
 end
 
+-- Ends the typing into a field when the touch is off it and what belongs to it, which closes a phone's keyboard
+---@param element UiElement? the element touched
+local function stopTypingOff(element)
+  local field = inputFieldManager.selectedInputField
+  if field and not field:isTypedIntoTouching(element) then
+    field:stopEditing()
+  end
+end
+
 -- Starts a touch on the element under the point, giving the presses to the parts of the screen it is in, ignoring any other
 -- finger while one is down
 ---@param x number
@@ -256,6 +266,7 @@ function touchHandler:touch(x, y)
     return
   end
   local element = elementAt(x, y)
+  stopTypingOff(element)
   if not element then
     return
   end

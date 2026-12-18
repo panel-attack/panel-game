@@ -157,6 +157,8 @@ local allTests = {
   "client.tests.DateFormatTests",
   "client.tests.ReplayDateGroupTests",
   "client.tests.ReplayLibraryTests",
+  "client.tests.ReplayTextFormatterTests",
+  "client.tests.ReplayBrowserTests",
   "client.tests.ReplayGameTests",
   "client.tests.SetUserIdMenuTests",
   "client.tests.SoundTestSceneTests",

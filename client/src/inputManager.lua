@@ -56,9 +56,17 @@ local KEY_CHANGE = {NONE = nil, DETECTED = 1, APPLIED = 2}
 
 local currentDt
 
+-- Returns whether the keys pressed come from the on-screen keyboard a touch opened
+---@return boolean
+function inputManager:isTypingOnScreen()
+  return self.lastDeviceType == "touch" and love.keyboard.hasScreenKeyboard() and love.keyboard.hasTextInput()
+end
+
 function inputManager:keyPressed(key, scancode, isrepeat)
   self.allKeys.isDown[key] = KEY_CHANGE.DETECTED
-  self.lastDeviceType = "keyboard"
+  if not self:isTypingOnScreen() then
+    self.lastDeviceType = "keyboard"
+  end
   self.lastConfigurationIndex = self:findConfigurationIndexOf(key) or self.lastConfigurationIndex
 end
 

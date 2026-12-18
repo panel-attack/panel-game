@@ -12,6 +12,7 @@ local UIKeyPress = require("client.src.input.UIKeyPress")
 ---@field onValueChange fun(slider: SliderControl)? callback for whenever the value is changed
 ---@field onlyChangeOnRelease boolean? flag to control when onValueChange is called; set it to true for sliders that have a callback
 --- that takes a long time
+---@field formatValue (fun(value: number): string)? writes the value out where the slider shows it, tostring when nil
 
 -- Sets a number from min to max in steps of tickAmount by dragging along a track or pressing left and right, as a slider and a
 -- menu slider do; each draws its track and says which value a point on it stands for.
@@ -23,6 +24,7 @@ local UIKeyPress = require("client.src.input.UIKeyPress")
 ---@field onValueChange fun(slider: SliderControl) callback for whenever the value is changed
 ---@field onlyChangeOnRelease boolean flag to control when onValueChange is called; set it to true for sliders that have a callback
 --- that takes a long time
+---@field formatValue fun(value: number): string writes the value out where the slider shows it
 ---@overload fun(options: SliderControlOptions): SliderControl
 local SliderControl = class(
 ---@param self SliderControl
@@ -35,6 +37,7 @@ local SliderControl = class(
     local value = options.value or math.floor((self.max - self.min) / 2)
     self.value = self:getBoundedValue(value)
     self.onlyChangeOnRelease = options.onlyChangeOnRelease or false
+    self.formatValue = options.formatValue or tostring
   end,
   UIElement
 )

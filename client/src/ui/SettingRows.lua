@@ -64,7 +64,7 @@ end
 
 -- Returns a row setting an amount with a slider
 ---@param title string localization key of the row's title
----@param range SliderControlOptions the slider's min, max, tickAmount and onlyChangeOnRelease
+---@param range SliderControlOptions the slider's min, max, tickAmount, onlyChangeOnRelease and formatValue
 ---@param getAmount fun(): number the amount the slider shows
 ---@param setAmount fun(amount: number)
 ---@return MenuRow
@@ -72,7 +72,8 @@ function SettingRows.createSliderRow(title, range, getAmount, setAmount)
   return {title = title, createItem = function(options)
     ---@cast options SliderMenuItemOptions
     options.slider = MenuSlider({min = range.min, max = range.max, tickAmount = range.tickAmount,
-                                 onlyChangeOnRelease = range.onlyChangeOnRelease, value = getAmount(),
+                                 onlyChangeOnRelease = range.onlyChangeOnRelease, formatValue = range.formatValue,
+                                 value = getAmount(),
                                  onValueChange = function(slider)
                                    setAmount(slider.value)
                                  end})

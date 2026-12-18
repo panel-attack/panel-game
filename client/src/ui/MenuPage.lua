@@ -40,7 +40,7 @@ local TOP_BAR_SIZING = {horizontal = Layout.GROW, vertical = Layout.fixed(46)}
 local TABS_SIZING = {horizontal = Layout.GROW}
 local ROW_WITH_SUBTITLE_SIZING = {horizontal = Layout.GROW, vertical = Layout.fit(72)}
 local ROW_SIZING = {horizontal = Layout.GROW, vertical = Layout.fit(56)}
-local ONE_LINE_ROW_SIZING = {horizontal = Layout.GROW, vertical = Layout.fixed(Layout.TOUCH_TARGET_SIZE)}
+local ONE_LINE_ROW_SIZING = {horizontal = Layout.GROW, vertical = Layout.fit(Layout.TOUCH_TARGET_SIZE)}
 local ROWS_FROM_TOP = {y = "top"}
 local ROWS_FROM_BOTTOM = {y = "bottom"}
 local HEADING_ROOM_ABOVE = 4
@@ -85,12 +85,16 @@ end
 ---@param row MenuRow?
 ---@param item MenuItem? the row's item
 ---@return boolean # whether opening the row does something: opening a scene, running an action, backing out, or what the item
---- it makes does with a press
+--- it makes does with a press; a row set back does nothing
 local function isOpening(row, item)
-  if row == nil then
+  if row == nil or getWorkedOutValue(row.isSetBack) then
     return false
   elseif row.createItem then
-    return item ~= nil and (item.control ~= nil or item.activate ~= nil)
+    if item == nil then
+      return false
+    end
+    local control = item:getControl()
+    return (control ~= nil and control.activate ~= nil) or item.activate ~= nil
   end
   return row.opens ~= nil or row.open ~= nil or row.backs == true
 end
@@ -134,6 +138,9 @@ end
 ---@field backs boolean? whether opening the row does what a back does, with the cancel sound, as an answer that backs out of what
 --- the menu asks does
 ---@field heading string? the already translated text of a heading right above the row, over a section of rows starting with it
+---@field selectHintAction HintAction? what the hint bar names a select on the row, Open when nil
+---@field isSetBack (boolean|fun(): boolean)? whether the row is faded and opening it does nothing, as it can't do what it does yet,
+--- such as adding a filter not set; worked out each time the row is shown when it is a function
 
 ---@class MenuPageOptions : UiElementOptions
 ---@field title string? localization key of the menu's name, or the name itself when the page isn't translated; for one of a
@@ -150,7 +157,8 @@ end
 ---@field textSizes MenuItemTextSizes? how big the rows' texts and icons are, such as MenuItem.TEXT_SIZES for a page of
 --- settings: MenuItem.MAIN_MENU_TEXT_SIZES when nil
 ---@field hasOneLineRows boolean? whether the rows are a line each, 44 high and 4 apart, fitting more of a long list such as the
---- lobby's players, rather than at least 72 with a subtitle and 56 without, 8 apart. The fixed rows are a line each too.
+--- lobby's players, rather than at least 72 with a subtitle and 56 without, 8 apart. The fixed rows are a line each too. A row
+--- making its own item, such as a field or a slider, is at least a line high and as high as its control needs.
 ---@field card UiElement? shown between the top bar and the rows, staying in place as the rows scroll, such as a card showing
 --- what the menu is about; a card belongs to one page
 ---@field isTable boolean? whether the card is the header of a table whose lines are the rows, such as the leaderboard's: the card
@@ -338,8 +346,18 @@ function MenuPage:getHintActions()
     actions[#actions + 1] = "back"
   end
   local menu, rows = self:getFocusedMenu()
-  if menu and isOpening(rows[menu.selectedIndex], menu.menuItems[menu.selectedIndex]) then
-    actions[#actions + 1] = "open"
+  if menu then
+    local selectedItem = menu.menuItems[menu.selectedIndex]
+    if selectedItem and selectedItem.getTypingHintActions then
+      local typingHintActions = selectedItem:getTypingHintActions()
+      if typingHintActions then
+        return typingHintActions
+      end
+    end
+    local selectedRow = rows[menu.selectedIndex]
+    if isOpening(selectedRow, selectedItem) then
+      actions[#actions + 1] = selectedRow.selectHintAction or "open"
+    end
   end
   return actions
 end
@@ -599,6 +617,12 @@ function MenuPage:showFixedRows(fixedRows, textSizes, isOneLine)
   self.fixedMenu:setHiddenAndFloating(#items == 0)
 end
 
+-- Shows the heading over the rows again, worked out again when it is a function, keeping the rows' items
+function MenuPage:refreshHeading()
+  local shown = self:getPickedTab() or self.options
+  self:showHeadings(getWorkedOutValue(shown.heading), self.menu.menuItems)
+end
+
 -- Places the rows under the top bar and the card as the page asks (see MenuPageOptions.rowsAlignment), right under the card of
 -- a table
 ---@param rowsAlignment ("top"|"bottom"|"center")?
@@ -669,7 +693,7 @@ local function getItemOptions(row, translate, textSizes, isOneLine)
   return {icon = row.icon, iconImage = getWorkedOutValue(row.iconImage), keepsIconRoom = row.keepsIconRoom,
           createIconCaption = row.createIconCaption, title = row.title, subtitle = row.subtitle, translate = translate,
           translateSubtitle = row.translateSubtitle, textSizes = textSizes, isOneLine = isOneLine, isOwn = row.isOwn,
-          isSelectable = row.isSelectable}
+          isSelectable = row.isSelectable, isSetBack = getWorkedOutValue(row.isSetBack)}
 end
 
 -- Returns the menu item of the row: the one the row makes, or a button that opens the row
@@ -706,6 +730,9 @@ function MenuPage:createItem(row, textSizes, isOneLine)
       item:addMark(mark)
     end
   end
+  item.onHintsChanged = function()
+    self:tellHintsChanged()
+  end
   item.onSelectedFunction = function()
     self:tellHintsChanged()
     if row.onSelect then
@@ -715,10 +742,10 @@ function MenuPage:createItem(row, textSizes, isOneLine)
   local height = item.layoutRules.sizing and item.layoutRules.sizing.vertical
   if not (height and height.type == "fixed") then
     local sizing = ROW_SIZING
-    if isOneLine then
-      sizing = ONE_LINE_ROW_SIZING
-    elseif row.subtitle then
+    if row.subtitle and (row.createItem or not isOneLine) then
       sizing = ROW_WITH_SUBTITLE_SIZING
+    elseif isOneLine then
+      sizing = ONE_LINE_ROW_SIZING
     end
     item:setLayoutRule("sizing", sizing)
   end

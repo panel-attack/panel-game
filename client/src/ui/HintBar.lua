@@ -9,11 +9,19 @@ local UIKeyPress = require("client.src.input.UIKeyPress")
 
 local HEIGHT = 48
 
----@alias HintAction ("back" | "open" | "tab" | "next")
+---@alias HintAction ("back" | "open" | "done" | "tab" | "next" | "similar" | "typingConfirm" | "typingCancel" | "typingPick"
+--- | "typingDone")
 
-local ACTION_NAMES = {back = "back", open = "menu_open", tab = "menu_tab", next = "next_button"}
-local ACTION_PRESSES = {back = {UIKeyPress.BACK}, open = {UIKeyPress.SELECT}, tab = {UIKeyPress.PREVIOUS_PAGE, UIKeyPress.NEXT_PAGE},
-                        next = {UIKeyPress.SELECT}}
+local TYPING_RETURN_KEY = {typingKey = "return"}
+local TYPING_ESCAPE_KEY = {typingKey = "escape"}
+
+local ACTION_NAMES = {back = "back", open = "menu_open", done = "hint_done", tab = "menu_tab", next = "next_button",
+                      similar = "hint_similar",
+                      typingConfirm = "hint_confirm", typingCancel = "hint_cancel", typingPick = "hint_pick", typingDone = "hint_done"}
+local ACTION_PRESSES = {back = {UIKeyPress.BACK}, open = {UIKeyPress.SELECT}, done = {UIKeyPress.SELECT},
+                        tab = {UIKeyPress.PREVIOUS_PAGE, UIKeyPress.NEXT_PAGE}, next = {UIKeyPress.SELECT},
+                        similar = {UIKeyPress.SHOW_SIMILAR_REPLAYS},
+                        typingConfirm = {TYPING_RETURN_KEY}, typingCancel = {TYPING_ESCAPE_KEY}, typingPick = {TYPING_RETURN_KEY}, typingDone = {TYPING_ESCAPE_KEY}}
 local KEY_CAPS = {escape = "Esc", ["return"] = "Enter"}
 
 local BAR_SIZING = {horizontal = Layout.GROW, vertical = Layout.fixed(HEIGHT)}
@@ -100,7 +108,8 @@ Hint.TYPE = "HintBarHint"
 ---@param configuration InputConfiguration?
 ---@return boolean
 function Hint:hasButtonsFor(configuration)
-  return configuration ~= nil or ACTION_PRESSES[self.action][1].fallbackKeys ~= nil
+  local press = ACTION_PRESSES[self.action][1]
+  return configuration ~= nil or press.fallbackKeys ~= nil or press.typingKey ~= nil
 end
 
 -- Shows the buttons that do the action: the keys or buttons the configuration binds to it, or without a configuration the key
@@ -108,7 +117,10 @@ end
 ---@param configuration InputConfiguration?
 function Hint:showButtonsOf(configuration)
   for i, press in ipairs(ACTION_PRESSES[self.action]) do
-    if configuration then
+    if press.typingKey then
+      self.glyphs[i]:showButton(KEY_CAPS[press.typingKey], false)
+      self.shownBindings[i] = false
+    elseif configuration then
       local binding = configuration[press.keyName]
       self.glyphs[i]:showButton(configuration:getButtonDisplayName(binding), InputConfiguration.parseBindingString(binding) ~= nil)
       self.shownBindings[i] = binding or false
@@ -125,7 +137,7 @@ end
 function Hint:isShowingBindingsOf(configuration)
   for i, press in ipairs(ACTION_PRESSES[self.action]) do
     local binding = false
-    if configuration and configuration[press.keyName] then
+    if configuration and press.keyName and configuration[press.keyName] then
       binding = configuration[press.keyName]
     end
     if self.shownBindings[i] ~= binding then
@@ -144,6 +156,8 @@ end
 ---@class HintBar : UiElement
 ---@field inputManager InputManager
 ---@field hints HintBarHint[] the hints shown, left to right
+---@field hintsByAction table<HintAction, HintBarHint> every hint made, kept for when its action is named again, so moving between
+--- rows that offer different actions makes none
 ---@field shownDeviceType InputDeviceType? the device type the hints were last shown for
 ---@field shownConfiguration InputConfiguration|false|nil the configuration the hints were last shown for, false for none, nil
 --- before they were shown or after a joystick was added or removed or the language changed, which can rename its buttons
@@ -155,6 +169,7 @@ local HintBar = class(
 function(self, options)
   self.inputManager = options.inputManager
   self.hints = {}
+  self.hintsByAction = {}
   self.shownLanguageCode = Localization:get_language()
   self:setVisibility(false)
   self:setLayoutRule("sizing", BAR_SIZING)
@@ -169,7 +184,7 @@ HintBar.HEIGHT = HEIGHT
 HintBar.TYPE = "HintBar"
 HintBar.uiStyle = "HintBar"
 
--- Sets the actions the bar names, left to right, keeping its hints when it names those already
+-- Sets the actions the bar names, left to right, keeping its hints when it names those already and reusing those it named before
 ---@param actions HintAction[]
 function HintBar:setActions(actions)
   if #actions == #self.hints then
@@ -184,10 +199,17 @@ function HintBar:setActions(actions)
   for _, hint in ipairs(self.hints) do
     hint:detach()
   end
-  self.hints = {}
+  for i = #self.hints, 1, -1 do
+    self.hints[i] = nil
+  end
   for i, action in ipairs(actions) do
-    self.hints[i] = Hint({action = action})
-    self:addChild(self.hints[i])
+    local hint = self.hintsByAction[action]
+    if not hint then
+      hint = Hint({action = action})
+      self.hintsByAction[action] = hint
+    end
+    self.hints[i] = hint
+    self:addChild(hint)
   end
   self:setVisibility(#actions > 0)
   self:showButtons()

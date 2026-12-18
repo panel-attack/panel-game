@@ -1,5 +1,6 @@
 local utf8 = require("common.lib.utf8Additions")
 local util = require("common.lib.util")
+local tableUtils = require("common.lib.tableUtils")
 
 local PATH = (...):gsub('%.[^%.]+$', '')
 local UIElement = require(PATH .. ".UIElement")
@@ -38,6 +39,7 @@ local DRAW_STATES = {"default", "editing"}
 ---@field filter InputFieldFilter? which characters it takes, letters, digits and underscores when nil
 ---@field onConfirm function? called when return is pressed while the field is edited
 ---@field onCancel function? called when escape is pressed while the field is edited
+---@field onValueChange fun(value: string)? called after typing changed the value
 
 -- A box text is typed into while it is edited, its value in the theme's strong font and a blinking cursor where typing goes,
 -- drawn from its theme's UI style file. Only the edited field takes typed text (see inputFieldManager).
@@ -47,9 +49,11 @@ local DRAW_STATES = {"default", "editing"}
 ---@field filter InputFieldFilter which characters it takes
 ---@field onConfirm function? called when return is pressed while the field is edited
 ---@field onCancel function? called when escape is pressed while the field is edited
+---@field onValueChange fun(value: string)? called after typing changed the value
 ---@field valueLabel Label the value
 ---@field isEditing boolean whether typed text goes into the field
 ---@field offset integer the characters before the cursor
+---@field typingAreas UiElement[] where a touch goes on typing, besides the field itself: its row and what its text could be
 ---@field cursorCenterX number? the cursor's middle right of the value's left, measured for cursorValue, cursorOffset and cursorFont
 ---@field cursorValue string? the value cursorCenterX was measured in
 ---@field cursorOffset integer? the offset cursorCenterX was measured at
@@ -64,6 +68,7 @@ function(self, options)
   self.filter = options.filter or InputFieldFilter.ALPHANUMERIC
   self.onConfirm = options.onConfirm
   self.onCancel = options.onCancel
+  self.onValueChange = options.onValueChange
   if not self.layoutRules.sizing then
     self:setLayoutRule("sizing", SIZING)
   end
@@ -75,6 +80,7 @@ function(self, options)
 
   self.isEditing = false
   self.offset = 0
+  self.typingAreas = {}
 
   if self.isVisible then
     inputFieldManager.inputFields[self.id] = self
@@ -157,6 +163,19 @@ function InputField:stopEditing()
   self.isEditing = false
 end
 
+-- Returns whether a touch on the element goes on typing: it is in the field or one of its typing areas
+---@param element UiElement?
+---@return boolean
+function InputField:isTypedIntoTouching(element)
+  while element do
+    if element == self or tableUtils.contains(self.typingAreas, element) then
+      return true
+    end
+    element = element.parent
+  end
+  return false
+end
+
 ---Sends typed text into this field, with the text cursor at the end of its value
 function InputField:startEditing()
   inputFieldManager.selectedInputField = self
@@ -197,6 +216,7 @@ function InputField:onBackspace()
   end
   self.valueLabel:setText(self.value)
   self.offset = self.offset - 1
+  self:tellValueChanged()
 end
 
 function InputField:onMoveCursor(dir)
@@ -220,6 +240,22 @@ function InputField:textInput(t)
     end
     self.valueLabel:setText(self.value)
     self.offset = self.offset + utf8.len(t)
+    self:tellValueChanged()
+  end
+end
+
+-- Sets the value, as typing it would, with the cursor at its end
+---@param value string
+function InputField:setValue(value)
+  self.value = value
+  self.valueLabel:setText(value)
+  self.offset = utf8.len(value)
+  self:tellValueChanged()
+end
+
+function InputField:tellValueChanged()
+  if self.onValueChange then
+    self.onValueChange(self.value)
   end
 end
 

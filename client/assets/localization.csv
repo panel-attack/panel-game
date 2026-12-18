@@ -73,10 +73,7 @@ ld_stages,,Preloading stages...,Préchargement des terrains...,Pré-carregando c
 ld_panels,,Loading panels...,Chargement des blocs...,Carregando painéis...,パネルを読み込んでいます…,Cargando paneles...,Lade Panels...,Caricamento dei pannelli...,กำลังโหลดพาเนล
 ld_analytics,,Loading analytics...,Chargement des statistiques...,Carregando estatísticas...,解析を読み込んでいます…,Cargando estadísticas...,Lade Statistikmodul...,Caricamento delle statistiche...,กำลังโหลดสถิติ
 mm_1_endless,,1P endless,1J infini,1J infinito,1P エンドレス,1J infinito,1P Endlos,1P infinito,1P แบบไม่มีจบ
-mm_1_puzzle,,1P puzzle,1J puzzle,1J quebra-cabeça,1P パズル,1J puzle,1P Puzzle,1P puzzle,1P ปริศนา
 mm_1_time,,1P time attack,1J contre la montre,1J contra o tempo,1P スコアアタック,1J contrarreloj,1P Time Attack,1P a tempo,1P จับเวลา
-mm_1_training,Vs training mode,1P training,Entraînement 1J,1J treinamento,1P トレーニング,1J entrenamiento,1P Training,Allenamento 1P,1P ฝึกซ้อม
-mm_1_challenge_mode,Challenge Mode,Challenge Mode,Mode défi,Modo desafio,チャレンジモード,Modo Desafío,Herausforderungsmodus,Modalità sfida,โหมดท้าทาย
 mm_1_vs,,1P vs yourself,1J contre soi-même,1J vs você mesmo,1P じぶんとのたたかい,1J vs ti mismo,1P gegen dich selbst,1P vs te stesso,1P สู้กับตัวเอง
 op_fullscreen,Settings switch that shows the game on the whole screen,Fullscreen,Plein écran,Tela cheia,フルスクリーン,Pantalla completa,Vollbild,Schermo intero,เต็มจอ
 mm_music_test,,Music test,Test des musiques,Teste de música,サウンドテスト,Prueba de música,Musik-Test,Testa la musica,ทดสอบเพลง
@@ -164,24 +161,7 @@ ss_ex_mode,,EX Mode,Mode EX,Modo EX,EXモード,Modo EX,EX-Modus,Modalità EX,�
 ss_network_latency,Title of the card in character select that lists each player's ping,Network Latency,Latence réseau,Latência de rede,ネットワーク遅延,Latencia de red,Netzwerklatenz,Latenza di rete,ความหน่วงของเครือข่าย
 ss_ping_average,"A player's recent average ping on the Network Latency card, %1 in milliseconds",%1 ms,%1 ms,%1 ms,%1 ms,%1 ms,%1 ms,%1 ms,%1 ms
 ss_rollback_likely,Warning at the bottom of the Network Latency card while a player's connection is slow enough to cause rollback,Rollback likely,Rollback probable,Rollback provável,ロールバックの恐れ,Rollback probable,Rollback wahrscheinlich,Rollback probabile,อาจเกิดการย้อนเฟรม
-rp_browser_header,,~ Replay Browser ~,~ Bibliothèque des replays ~,~ Navegador de Replays ~,～リプレイブラウザ～,~ Navegador de repeticiones ~,~ Replay-Browser ~,~ Navigatore Replay ~,- คลังรีเพลย์ -
-rp_browser_info_header,,~ Replay Information ~,~ Informations du replay ~,~ Informações de Replays ~,～リプレイ情報～,~ Información de la repetición ~,~ Replay-Informationen ~,~ Informazioni Replay ~,- ข้อมูลรีเพลย์ -
-rp_browser_current_dir,,Current directory: %1,Dossier actuel : %1,Pasta atual: %1,現在のディレクトリ：%1,Directorio actual: %1,Aktuelles Verzeichnis: %1,Cartella corrente: %1,ไดเรกทอรีปัจจุบัน: %1
-rp_browser_up,,up,monter,acima,戻る,volver,zurück ins übergeordnete Verzeichnis,su,ขึ้น
-rp_browser_root,,root,racine,raiz,ルート,raíz,Wurzel,radice,root
-rp_browser_more,,more,plus,mais,次,más,mehr,altro,เพิ่มเติม
-rp_browser_info_2p_vs,,2P VS,2J VS,2J VS,2P VS,2J VS,2P VS,2P VS,2P VS
-rp_browser_info_1p,,1P,1J,1J,1P,1J,1P,1P,1P
-rp_browser_info_2p,,2P,2J,2J,2P,2J,2P,2P,2P
-rp_browser_info_name,,Name: %1,Nom : %1,Apelido: %1,名前：%1,Nombre: %1,Name: %1,Nome: %1,ชื่อ: %1
-rp_browser_info_level,,Level: %1,Niveau : %1,Nível: %1,LV：%1,Nivel: %1,Level: %1,Livello: %1,ระดับ: %1
-rp_browser_info_character,,Character: %1,Personnage : %1,Personagem: %1,キャラクター：%1,Personaje: %1,Charakter: %1,Personaggio: %1,ตัวละคร: %1
-rp_browser_info_ranked,,Ranked Match,Match classé,Partida Ranqueada,レート対戦,Partida Clasificatoria,Bewertete Partie,Partita Classificata,แข่งแบบ Ranked
-rp_browser_info_time_trial,,Time Attack,Contre la montre,Contra o Tempo,スコアアタック,Contrarreloj,Time Attack,A Tempo,Time Trial
-rp_browser_info_speed,,Speed: %1,Vitesse : %1,Velocidade: %1,SPEED LV：%1,Velocidad: %1,Geschwindigkeit: %1,Velocità: %1,ความเร็ว: %1
-rp_browser_info_difficulty,,Difficulty: %1,Difficulté : %1,Dificuldade: %1,難易度：%1,Dificultad: %1,Schwierigkeit: %1,Difficoltà: %1,ความยาก: %1
 rp_browser_info_puzzle,,Puzzle,Puzzle,Quebra-Cabeça,パズル,Puzle,Puzzle,Puzzle,ปริศนา
-rp_browser_watch,,"Press A/Confirm to view this replay, or B/Cancel to exit.","Appuyez sur A/Valider pour voir le replay, ou B/Annuler pour quitter.",Aperte A/Confirmar para ver este replay ou B/Cancelar para sair.,Aボタンでリプレイを再生、Bボタンで戻る,"Pulsa A/Confirmar para ver esta repetición, o B/Cancelar para salir.","Drücke A/Enter, um das Replay anzuschauen, oder B/Escape, um zurückzukehren.","Premi A/Conferma per vedere questo replay, o B/Annulla per uscire.",กด A/Confirm เพื่อดูรีเพลย์นี้ หรือ B/Cancel เพื่อออก
 rp_browser_wrong_version,Error shown when trying to load a old version replay,This replay cannot be viewed because it was played on a different version of the game.,Ce replay ne peut pas être vu car il a été joué sur une version différente du jeu.,Este replay não pode ser visto porque foi jogado em uma versão diferente do jogo.,このリプレイは別のバージョンのゲームでプレイされたため、再生できません。,Esta repetición no se puede ver porque se jugó en una versión diferente del juego.,"Dieses Replay kann nicht angesehen werden, da es mit einer anderen Version des Spiels gespielt wurde.",Questo replay non può essere visto perché è stato giocato su una versione diversa del gioco.,รีเพลย์นี้ ดูไม่ได้ เพราะเป็นรีเพลย์ของเกมเวอร์ชันอื่น
 continue_button,Text shown to press any key to continue,Press Any Button,Appuyer sur une touche,Pressione qualquer botão,いずれかのボタンを押してください,Pulsa cualquier botón,Bitte drücke eine beliebige Taste.,Premere qualsiasi pulsante,กดปุ่มใดก็ได้
 configuration,Configuration for controller / keyboard setup,Configuration,Configuration,Configuração,キーコンフィグ,Configuración,Konfiguration,Configurazione,ตั้งค่า
@@ -222,7 +202,59 @@ op_shakeIntensity,Title of the slider that sets how far the shake animation move
 pause_resume,Label for the resume button in the pause menu,Resume,Continuer,Retomar,再開,Continuar,Fortsetzen,Riprendi,ดำเนินต่อ
 op_menu_music,Label for toggling menu music,Menu Music,Musique du menu,Música do menu,メニューミュージック,Música del menú,Menümusik,Musica del menu,เพลงเมนู
 rp_browser_info_challenge_stage,Label for displaying the stage of the challenge mode difficulty,Stage,Étape,Fase,ステージ,Etapa,Stufe,Fase,ด่าน
+rp_show_results,Replays: toggle row showing each replay's length and the players' wins,Show length and wins,Afficher durée et victoires,Mostrar duração e vitórias,じかんとしょうりをひょうじ,Mostrar duración y victorias,Länge und Siege zeigen,Mostra durata e vittorie,แสดงเวลาและชัยชนะ
+rp_won,Replays: chip beside the player who won,Won,Gagné,Venceu,かち,Ganó,Gewonnen,Vinto,ชนะ
+rp_search,Replays: row and title of the menu searching the replays,Search,Rechercher,Buscar,さがす,Buscar,Suchen,Cerca,ค้นหา
+rp_go_to_latest,Replays: row opening the folder of the newest replay with it selected,Go to Latest,Aller au plus récent,Ir para o mais recente,さいしんへ,Ir a lo más reciente,Zum Neuesten,Vai al più recente,ไปที่ล่าสุด
+rp_finding,Replays: shown while the replay files are still being found,Finding replays…,Recherche des replays…,Procurando replays…,リプレイをさがしています…,Buscando repeticiones…,Replays werden gesucht…,Ricerca dei replay…,กำลังค้นหารีเพลย์…
+rp_reading,Replays: heading while the replays are read; %1 replays read so far,Reading replays: %1,Lecture des replays : %1,Lendo replays: %1,リプレイをよみこみ中：%1,Leyendo repeticiones: %1,Replays werden gelesen: %1,Lettura dei replay: %1,กำลังอ่านรีเพลย์: %1
 rp_unknown_date,Replays: row of the replays that don't say when they were played,Unknown Date,Date inconnue,Data desconhecida,日づけふめい,Fecha desconocida,Unbekanntes Datum,Data sconosciuta,ไม่ทราบวันที่
+rp_similar,Replays: hint for the button listing the replays of the selected replay's opponent and mode,Similar replays,Replays similaires,Replays parecidos,にているリプレイ,Repeticiones similares,Ähnliche Replays,Replay simili,รีเพลย์ที่คล้ายกัน
+rp_filter,"Replays: row with the search field, where a filter's name, a player, a mode or a year is typed",Filter,Filtrer,Filtrar,しぼりこみ,Filtrar,Filtern,Filtra,กรอง
+rp_add_filter,Replays: row and title of the menu adding a filter to the search,+ Add Filter,+ Ajouter un filtre,+ Adicionar filtro,+ フィルターをついか,+ Añadir filtro,+ Filter hinzufügen,+ Aggiungi filtro,+ เพิ่มตัวกรอง
+rp_add,Replays: row at the bottom of a filter's menu adding the filter to the search,Add,Ajouter,Adicionar,ついか,Añadir,Hinzufügen,Aggiungi,เพิ่ม
+rp_filter_player,Replays: filter by a player who played the replay,Player,Joueur,Jogador,プレイヤー,Jugador,Spieler,Giocatore,ผู้เล่น
+rp_filter_mode,Replays: filter by the mode a replay was played in,Mode,Mode,Modo,モード,Modo,Modus,Modalità,โหมด
+rp_filter_length,Replays: filter by how long a replay's game lasted,Game Length,Durée de la partie,Duração da partida,ゲームのながさ,Duración de la partida,Spieldauer,Durata della partita,ความยาวเกม
+rp_filter_apm,Replays: filter by the actions (swaps and moves) a minute,APM,APM,APM,APM,APM,APM,APM,APM
+rp_filter_gpm,Replays: filter by the garbage lines sent a minute,GPM,GPM,GPM,GPM,GPM,GPM,GPM,GPM
+rp_filter_dates,Replays: filter by the days a replay was played between,Date Range,Période,Período,きかん,Rango de fechas,Zeitraum,Intervallo di date,ช่วงวันที่
+rp_filter_value,Replays: a filter in use; %1 is its name and %2 its value,%1: %2,%1 : %2,%1: %2,%1：%2,%1: %2,%1: %2,%1: %2,%1: %2
+rp_filter_by,Replays: suggestion opening the filter named %1,Filter by %1,Filtrer par %1,Filtrar por %1,%1 でしぼりこむ,Filtrar por %1,Nach %1 filtern,Filtra per %1,กรองตาม %1
+rp_at_least,Replays: a filter's least value %1,at least %1,au moins %1,pelo menos %1,%1 いじょう,al menos %1,mindestens %1,almeno %1,อย่างน้อย %1
+rp_at_most,Replays: a filter's most value %1,at most %1,au plus %1,no máximo %1,%1 いか,como máximo %1,höchstens %1,al massimo %1,ไม่เกิน %1
+rp_any,Replays: a filter's bound that is not set,Any,Tous,Qualquer,すべて,Cualquiera,Beliebig,Qualsiasi,ทั้งหมด
+rp_least,Replays: slider setting a filter's least value,At least,Au moins,Pelo menos,いじょう,Al menos,Mindestens,Almeno,อย่างน้อย
+rp_most,Replays: slider setting a filter's most value,At most,Au plus,No máximo,いか,Como máximo,Höchstens,Al massimo,ไม่เกิน
+rp_remove_filter,Replays: row taking a filter out of the search,Remove Filter,Retirer le filtre,Remover filtro,フィルターをはずす,Quitar filtro,Filter entfernen,Rimuovi filtro,ลบตัวกรอง
+rp_from,Replays: the first day of a date range,From,Du,De,から,Desde,Von,Dal,จาก
+rp_to,Replays: the last day of a date range,To,Au,Até,まで,Hasta,Bis,Al,ถึง
+rp_matches,Replays: heading over a search's results; %1 is how many replays match,%1 replays,%1 replays,%1 replays,%1 こ のリプレイ,%1 repeticiones,%1 Replays,%1 replay,%1 รีเพลย์
+rp_no_matches,Replays: shown when no replay matches a search,No replays match,Aucun replay ne correspond,Nenhum replay corresponde,あうリプレイがありません,Ninguna repetición coincide,Keine passenden Replays,Nessun replay corrisponde,ไม่มีรีเพลย์ที่ตรงกัน
+rp_none,Replays: shown in a folder without replays,No replays here,Aucun replay ici,Nenhum replay aqui,リプレイがありません,No hay repeticiones aquí,Keine Replays hier,Nessun replay qui,ไม่มีรีเพลย์ที่นี่
+hint_confirm,Hint bar: the key that confirms what was typed,OK,OK,OK,けってい,Aceptar,OK,OK,ตกลง
+hint_cancel,Hint bar: the key that cancels typing,Cancel,Annuler,Cancelar,キャンセル,Cancelar,Abbrechen,Annulla,ยกเลิก
+hint_pick,Hint bar: the key that picks the first suggestion of what was typed,Pick,Choisir,Escolher,えらぶ,Elegir,Wählen,Scegli,เลือก
+hint_done,Hint bar: the key or button that is done typing or setting a value,Done,Terminé,Pronto,おわる,Listo,Fertig,Fatto,เสร็จ
+hint_similar,Hint bar: the button listing the replays like the selected one (same opponent and mode),Similar,Similaires,Parecidos,にている,Similares,Ähnliche,Simili,คล้ายกัน
+rp_filter_hint,"Replays: under the search field, what can be typed into it","Type a name, mode, year or filter","Tapez un nom, un mode, une année ou un filtre","Digite um nome, modo, ano ou filtro",なまえ、モード、ねん、フィルターを入力,"Escribe un nombre, modo, año o filtro","Name, Modus, Jahr oder Filter eingeben","Scrivi un nome, una modalità, un anno o un filtro",พิมพ์ชื่อ โหมด ปี หรือตัวกรอง
+rp_filters,Replays: name of the row of the filters in use,Filters,Filtres,Filtros,フィルター,Filtros,Filter,Filtri,ตัวกรอง
+rp_match_one,Replays: heading over a search's results when one replay matches,1 replay,1 replay,1 replay,1 こ のリプレイ,1 repetición,1 Replay,1 replay,1 รีเพลย์
+rp_apm_recorded,Replays: note in the APM filter that replays without it are left out,Only replays that recorded APM,Seulement les replays qui ont enregistré l'APM,Só replays que registraram o APM,APMをきろくしたリプレイだけ,Solo repeticiones que registraron el APM,"Nur Replays, die APM aufgezeichnet haben",Solo i replay che hanno registrato l'APM,เฉพาะรีเพลย์ที่บันทึก APM
+rp_gpm_recorded,Replays: note in the GPM filter that replays without it are left out,Only replays that recorded GPM,Seulement les replays qui ont enregistré le GPM,Só replays que registraram o GPM,GPMをきろくしたリプレイだけ,Solo repeticiones que registraron el GPM,"Nur Replays, die GPM aufgezeichnet haben",Solo i replay che hanno registrato il GPM,เฉพาะรีเพลย์ที่บันทึก GPM
+rp_today,Replays: date filter of the replays played today,Today,Aujourd'hui,Hoje,きょう,Hoy,Heute,Oggi,วันนี้
+rp_last_7_days,"Replays: date filter of the replays played in the last 7 days, today included",Last 7 Days,7 derniers jours,Últimos 7 dias,さいきん7日,Últimos 7 días,Letzte 7 Tage,Ultimi 7 giorni,7 วันที่ผ่านมา
+rp_last_30_days,"Replays: date filter of the replays played in the last 30 days, today included",Last 30 Days,30 derniers jours,Últimos 30 dias,さいきん30日,Últimos 30 días,Letzte 30 Tage,Ultimi 30 giorni,30 วันที่ผ่านมา
+rp_this_year,Replays: date filter of the replays played this year,This Year,Cette année,Este ano,ことし,Este año,Dieses Jahr,Quest'anno,ปีนี้
+rp_from_day,Replays: a date filter's first day %1,from %1,à partir du %1,a partir de %1,%1 から,desde el %1,ab %1,dal %1,ตั้งแต่ %1
+rp_until_day,Replays: a date filter's last day %1,until %1,jusqu'au %1,até %1,%1 まで,hasta el %1,bis %1,fino al %1,จนถึง %1
+rp_mode_2p_time_attack,Replays: the two player time attack mode,2P Time Attack,Contre la montre à 2,Contra o tempo 2P,2P スコアアタック,Contrarreloj 2J,2P Time Attack,A tempo 2G,จับเวลา 2 คน
+rp_unknown_mode,Replays: a mode the browser doesn't know,Unknown,Inconnu,Desconhecido,ふめい,Desconocido,Unbekannt,Sconosciuta,ไม่ทราบ
+rp_player_hint,"Replays: heading of the player filter, which finds a player by their account, or by name when they have none","Found by account, or by name without one","Trouvé par son compte, ou par son nom s'il n'en a pas","Encontrado pela conta, ou pelo nome se não tiver uma",アカウントでさがす。ないときはなまえで,"Por su cuenta, o por su nombre si no tiene","Nach Konto, sonst nach Name","Per account, o per nome se non ne ha uno","ค้นหาจากบัญชี หรือจากชื่อเมื่อไม่มีบัญชี"
+rp_filter_level,Replays: filter by the level a replay was played at,Level,Niveau,Nível,レベル,Nivel,Level,Livello,เลเวล
+rp_unreadable,Replays: shown beside a replay file that can't be read,This replay file can't be read.,Ce fichier de replay ne peut pas être lu.,Este arquivo de replay não pode ser lido.,このリプレイファイルはよみこめません。,Este archivo de repetición no se puede leer.,Diese Replay-Datei kann nicht gelesen werden.,Questo file di replay non può essere letto.,ไม่สามารถอ่านไฟล์รีเพลย์นี้ได้
+rp_level,Replays: the level %1 a player played at,Level %1,Niveau %1,Nível %1,レベル %1,Nivel %1,Level %1,Livello %1,ระดับ %1
+rp_speed_difficulty,Replays: the classic speed %1 and difficulty %2 a player played at,Speed %1 · %2,Vitesse %1 · %2,Velocidade %1 · %2,スピード %1 · %2,Velocidad %1 · %2,Tempo %1 · %2,Velocità %1 · %2,ความเร็ว %1 · %2
 date_day_year,"Dates: a day with its year; %1 is the month shortened, %2 the day of the month as an ordinal, %3 the year, %4 the month's number",%1 %2 %3,%2 %1 %3,%2 %1 %3,%3年%4月%2日,%2 %1 %3,%2. %1 %3,%2 %1 %3,%2 %1 %3
 date_ordinal_1,"Dates: the day of the month %1 as an ordinal, for 1, 21 and 31",%1st,%1,%1,%1,%1,%1,%1,%1
 date_ordinal_2,"Dates: the day of the month %1 as an ordinal, for 2 and 22",%1nd,%1,%1,%1,%1,%1,%1,%1

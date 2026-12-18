@@ -270,6 +270,33 @@ local function testTheDeviceAndConfigurationUsedLastAreKnown()
   logger.trace("passed test testTheDeviceAndConfigurationUsedLastAreKnown")
 end
 
+-- A key of a phone's keyboard, opened by touching a field, is still the touch's, so the hint bar doesn't show the keys of a keyboard
+-- the player doesn't have
+local function testAnOnScreenKeyboardsKeysLeaveTouchTheDeviceUsedLast()
+  local hasScreenKeyboard, hasTextInput = love.keyboard.hasScreenKeyboard, love.keyboard.hasTextInput
+  local isTyping = true
+  love.keyboard.hasScreenKeyboard = function()
+    return true
+  end
+  love.keyboard.hasTextInput = function()
+    return isTyping
+  end
+  local typeWhileTyping, typeAfterTyping
+  withLastDevice("touch", nil, function()
+    inputManager:keyPressed("f13", "f13", false)
+    inputManager:keyReleased("f13", "f13")
+    typeWhileTyping = inputManager.lastDeviceType
+    isTyping = false
+    inputManager:keyPressed("f13", "f13", false)
+    inputManager:keyReleased("f13", "f13")
+    typeAfterTyping = inputManager.lastDeviceType
+  end)
+  love.keyboard.hasScreenKeyboard, love.keyboard.hasTextInput = hasScreenKeyboard, hasTextInput
+  assertEqual(typeWhileTyping, "touch", "The device used last after a key while typing")
+  assertEqual(typeAfterTyping, "keyboard", "The device used last after a key while not typing")
+  logger.trace("passed test testAnOnScreenKeyboardsKeysLeaveTouchTheDeviceUsedLast")
+end
+
 local function testTheHintBarNamesTheKeyboardsKeys()
   local stack, bar = backAndOpenHints()
   withLastDevice("keyboard", nil, function()
@@ -502,6 +529,7 @@ testALongPathShrinksToFitTheBar()
 testTheCrumbNamesAtMostTwoMenus()
 testTappingTheTopBarsBackArrowGoesBack()
 testTheDeviceAndConfigurationUsedLastAreKnown()
+testAnOnScreenKeyboardsKeysLeaveTouchTheDeviceUsedLast()
 testTheHintBarNamesTheKeyboardsKeys()
 testTheHintBarNamesTheKeysTheKeyboardsConfigurationBinds()
 testTheHintBarNamesTheButtonsTheControllersConfigurationBinds()
