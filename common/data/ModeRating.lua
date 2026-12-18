@@ -1,4 +1,5 @@
 local class = require("common.lib.class")
+local Time = require("common.lib.Time")
 require("common.lib.mathExtensions")
 
 ---@class ModeRatingMessage
@@ -29,6 +30,14 @@ function(self, options)
 end)
 
 ModeRating.getShownRating = getShownRating
+
+-- Returns how many days before the day their last ranked game was
+---@param today UTCDate
+---@return integer? # nil for a player of no ranked game since 2026-10-12
+function ModeRating:getDaysSinceLastRankedGame(today)
+  local lastRankedGameDate = Time.parseUTCDate(self.lastRankedGameDate)
+  return lastRankedGameDate and Time.getDaysBetween(lastRankedGameDate, today)
+end
 
 ---@return ModeRatingMessage
 function ModeRating:toMessage()
