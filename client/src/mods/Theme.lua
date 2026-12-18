@@ -75,7 +75,7 @@ Theme =
 
     self.colors = {
       activeBackgroundColor = {0.2, 0.3, 0.4, 0.9},
-      darkTransparentBackgroundColor = {0, 0, 0, 0.75},
+      darkTransparentBackgroundColor = {0, 0, 0, 0.65},
       inputSlotDefaultBackgroundColor = {0.2, 0.2, 0.2, 0.9},
       inputSlotDefaultBorderColor = {0.4, 0.4, 0.4, 0.9},
       inputSlotSelectedBackgroundColor = {0.2, 0.2, 0.34, 1.0},

@@ -102,7 +102,8 @@ function OverlayContainer:drawSelf()
     return
   end
 
-  GraphicsUtil.setColor(0, 0, 0, 0.75)
+  local dimColor = GAME.theme.colors.darkTransparentBackgroundColor
+  GraphicsUtil.setColor(dimColor[1], dimColor[2], dimColor[3], dimColor[4])
   GraphicsUtil.drawRectangle("fill", 0, 0, self.layoutRect.width, self.layoutRect.height)
   GraphicsUtil.setColor(1, 1, 1, 1)
 end
