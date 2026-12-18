@@ -252,35 +252,38 @@ function ReplayV3.finalizeReplay(match, replay)
   end
 end
 
+-- Returns whether the replay is one v048 recorded with garbage blocks over a row high touching sideways, which that version
+-- matched wrongly, so it plays differently now
+---@param replay ReplayV3
+---@return boolean
+function ReplayV3.hasBrokenGarbage(replay)
+  if replay.engineVersion ~= consts.ENGINE_VERSIONS.LEVELDATA then
+    return false
+  end
+  local stack = replay.stacks[2]
+  ---@cast stack ReplaySimulatedStack
+  if not (stack and stack.stackType == 2 and not stack.healthSettings) then
+    return false
+  end
+  for _, attackPattern in ipairs(stack.attackSettings.attackPatterns) do
+    if attackPattern.height > 1 and attackPattern.width <= 3 then
+      return true
+    end
+  end
+  return false
+end
+
+-- Returns whether a replay of the engine version can be watched on this version of the game
+---@param engineVersion string
+---@param hasBrokenGarbage boolean what ReplayV3.hasBrokenGarbage says of the replay
+---@return boolean
+function ReplayV3.canEngineVersionBeViewed(engineVersion, hasBrokenGarbage)
+  return engineVersion <= consts.ENGINE_VERSION and engineVersion >= consts.VERSION_MIN_VIEW and not hasBrokenGarbage
+end
+
 ---@param replay ReplayV3
 function ReplayV3.replayCanBeViewed(replay)
-  if replay.engineVersion > consts.ENGINE_VERSION then
-    -- replay is from a newer game version, we can't watch
-    -- or maybe we can but there is no way to verify we can
-    return false
-  elseif replay.engineVersion < consts.VERSION_MIN_VIEW then
-    -- there were breaking changes since the version the replay was recorded on
-    -- definitely can not watch
-    return false
-  else
-    if replay.engineVersion == consts.ENGINE_VERSIONS.LEVELDATA then
-      local stack = replay.stacks[2]
-      ---@cast stack ReplaySimulatedStack
-      if stack and stack.stackType == 2 and not stack.healthSettings then
-        -- in v048 garbage matching was broken for blocks higher than 1 row that were touching horizontally, so deny viewing those
-        local hasBrokenGarbage = false
-        for i, attackPattern in ipairs(stack.attackSettings.attackPatterns) do
-          if attackPattern.height > 1 and attackPattern.width <= 3 then
-            hasBrokenGarbage = true
-            break
-          end
-        end
-        return not hasBrokenGarbage
-      end
-    end
-
-    return true
-  end
+  return ReplayV3.canEngineVersionBeViewed(replay.engineVersion, ReplayV3.hasBrokenGarbage(replay))
 end
 
 ---@param replayData table

@@ -65,21 +65,48 @@ function fileUtils.getFilteredDirectoryItems(path, fileType)
   return results
 end
 
--- recursively goes down all folders and returns all non folder files as a tuple of directory and filename
+-- Returns the names of the folder's folders and of its files with the extension, filtered as getFilteredDirectoryItems does; only
+-- the other items are looked up, so a folder of many such files lists quickly
 ---@param path string
----@return {directory: string, filename: string}[]
-function fileUtils.getFilteredFilesRecursive(path)
-  local results = {}
-
-  for _, filename in ipairs(fileUtils.getFilteredDirectoryItems(path, "file")) do
-    results[#results+1] = {directory=path, filename=filename}
-  end
-  for _, subDirectory in ipairs(fileUtils.getFilteredDirectoryItems(path, "directory")) do
-    for _, record in ipairs(fileUtils.getFilteredFilesRecursive(path .. "/" .. subDirectory)) do
-      results[#results+1] = {directory=record.directory, filename=record.filename}
+---@param extension string such as ".json"
+---@return string[] folders
+---@return string[] files
+function fileUtils.getFoldersAndFiles(path, extension)
+  local folders, files = {}, {}
+  for _, name in ipairs(fileUtils.getFilteredDirectoryItems(path)) do
+    if name:sub(-#extension) == extension then
+      files[#files + 1] = name
+    else
+      local info = love.filesystem.getInfo(path .. "/" .. name)
+      if info and info.type == "directory" then
+        folders[#folders + 1] = name
+      end
     end
   end
+  return folders, files
+end
 
+-- Returns every file in the folder and in its folders, filtered as getFilteredDirectoryItems does, each as the folder it is in and
+-- its name; given an extension, only the files with it, found as getFoldersAndFiles finds them so a folder of many lists quickly
+---@param path string
+---@param extension string?
+---@return {directory: string, filename: string}[]
+function fileUtils.getFilteredFilesRecursive(path, extension)
+  local folders, files
+  if extension then
+    folders, files = fileUtils.getFoldersAndFiles(path, extension)
+  else
+    folders, files = fileUtils.getFilteredDirectoryItems(path, "directory"), fileUtils.getFilteredDirectoryItems(path, "file")
+  end
+  local results = {}
+  for _, filename in ipairs(files) do
+    results[#results + 1] = {directory = path, filename = filename}
+  end
+  for _, folder in ipairs(folders) do
+    for _, record in ipairs(fileUtils.getFilteredFilesRecursive(path .. "/" .. folder, extension)) do
+      results[#results + 1] = record
+    end
+  end
   return results
 end
 
@@ -310,7 +337,7 @@ end
 ---@param replay ReplayV3
 function fileUtils.saveReplay(replay)
   local folder, fileName = replayLocation(replay)
-  GAME.lastReplayPath = folder
+  GAME.lastReplayPath = folder .. "/" .. fileName
   fileUtils.writeJson(folder, fileName, replay, replay.keyOrder)
 end
 
