@@ -153,7 +153,7 @@ local function aChoiceWithAnImageHasItOverItsName()
   assertEqual(choice.icon.color, Theme.getTextColor(Theme.TEXT_COLOR_NAMES.PICKED), "The picked choice's image color")
 end
 
--- A tabs row lays its group across its width, 20 in from each side, every tab an equal share of it
+-- A tabs row lays its group across its whole width, every tab an equal share of it, and highlights it while it is selected
 local function aTabsRowLaysItsGroupAcrossIt()
   local function tab(text, icon)
     return MenuButtonGroupChoice({text = text, translate = false, image = GAME.theme:loadMenuImage("icons/" .. icon)})
@@ -167,10 +167,14 @@ local function aTabsRowLaysItsGroupAcrossIt()
   row:layOut()
   local groupX = group:getPositionRelativeToElement(row)
 
-  assertEqual(groupX, 20, "The group's distance from the row's left")
-  assertEqual(group.layoutRect.width, 436 - 40, "The group's width")
+  assertEqual(groupX, 0, "The group's distance from the row's left")
+  assertEqual(group.layoutRect.width, 436, "The group's width")
+  assert(not row.frame.isVisible, "The selection's frame should be hidden while the row isn't selected")
+  row:setSelected(true)
+  assert(row.frame.isVisible, "The selection's frame should show while the row is selected")
+  assertEqual(row.frame.layoutRect.width, 436, "The selection's frame's width, the row's")
   for i, choice in ipairs(group.buttons) do
-    assert(math.abs(choice.layoutRect.width - (436 - 40 - 4) / 3) < 2, "Tab " .. i .. " should take a third of the group, not "
+    assert(math.abs(choice.layoutRect.width - (436 - 4) / 3) < 2, "Tab " .. i .. " should take a third of the group, not "
            .. choice.layoutRect.width)
   end
 end

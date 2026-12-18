@@ -72,7 +72,7 @@ The elements drawn from a UI style file, and the states each can be in:
 | `ChallengeStagePip.json` | One stage of a Challenge run on an opened difficulty's card | `won`, `current` (the stage the run is on), `ahead` |
 | `TrainingPatternPicture.json` | The well on Training's card behind the picked pattern's garbage, which the character's garbage art draws over | none |
 | `BackingPanel.json` | The dark panel under text that sits on the menu background: System info's lines and the input configuration's section headings | none |
-| `TabsMenuItem.json` | A row of tabs, such as mod management's mod types; draws only the selection around them | `default`, `selected`, `pressed` |
+| `TabsMenuItemFrame.json` | The selection's frame over a row of tabs, such as the online screen's, drawn over the picked tab too while the selection is on the row | none |
 | `MenuButtonGroup.json` | The well a menu row's group of choices sits on | none |
 | `MenuButtonGroupChoice.json` | One choice of a menu row's group | `default`, `pressed`, `picked` (it is the group's chosen one), `pickedPressed`, as a button's |
 | `MenuButtonGroupDivider.json` | The line between two choices of a menu row's group, drawn only while neither choice beside it is picked; it has no width, so a drawable at its left edge reaches into the choice after it | none |
