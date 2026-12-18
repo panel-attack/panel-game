@@ -187,6 +187,14 @@ function Menu:setSelectedIndex(index)
   if index <= 0 then
     index = 1
   end
+  local item = self.menuItems[index]
+  if item and not item.isSelectable then
+    local selectableIndex = self:findSelectableIndex(index, 1, false)
+    if not selectableIndex then
+      selectableIndex = self:findSelectableIndex(index, -1, false)
+    end
+    index = selectableIndex or index
+  end
 
   if #self.menuItems >= self.selectedIndex then
     self.menuItems[self.selectedIndex]:setSelected(false)
@@ -225,33 +233,58 @@ function Menu:onFocus(inputSource)
   end
 end
 
--- Moves the selection up an item, from the first to the last when the menu wraps around
----@return boolean # false on the first item of a menu that doesn't wrap around, where the selection stays
+-- Returns the index of the first item the selection can land on from the index on, going the step's way, nil when there is
+-- none before the menu's end
+---@param index integer
+---@param step integer 1 to look down, -1 to look up
+---@param wrapsAround boolean whether to go on from the other end
+---@return integer?
+function Menu:findSelectableIndex(index, step, wrapsAround)
+  local count = #self.menuItems
+  for _ = 1, count do
+    if index < 1 or index > count then
+      if not wrapsAround then
+        return nil
+      end
+      index = wrap(1, index, count)
+    end
+    if self.menuItems[index].isSelectable then
+      return index
+    end
+    index = index + step
+  end
+end
+
+-- Moves the selection up to the next item it can land on, from the first to the last when the menu wraps around
+---@return boolean # false when there is none above in a menu that doesn't wrap around, where the selection stays
 function Menu:selectPreviousItem()
-  if not self.wrapsAround and self.selectedIndex <= 1 then
+  local index = self:findSelectableIndex(self.selectedIndex - 1, -1, self.wrapsAround)
+  if not index then
     return false
   end
-  self:setSelectedIndex(wrap(1, self.selectedIndex - 1, #self.menuItems))
+  self:setSelectedIndex(index)
   self:playMoveSfx()
   return true
 end
 
--- Moves the selection down an item, from the last to the first when the menu wraps around
----@return boolean # false on the last item of a menu that doesn't wrap around, where the selection stays
+-- Moves the selection down to the next item it can land on, from the last to the first when the menu wraps around
+---@return boolean # false when there is none below in a menu that doesn't wrap around, where the selection stays
 function Menu:selectNextItem()
-  if not self.wrapsAround and self.selectedIndex >= #self.menuItems then
+  local index = self:findSelectableIndex(self.selectedIndex + 1, 1, self.wrapsAround)
+  if not index then
     return false
   end
-  self:setSelectedIndex(wrap(1, self.selectedIndex + 1, #self.menuItems))
+  self:setSelectedIndex(index)
   self:playMoveSfx()
   return true
 end
 
--- Selects the item a touch landed in, scrolling it wholly into view when the menu's edge cut it off
+-- Selects the item a touch landed in, scrolling it wholly into view when the menu's edge cut it off; an item the selection
+-- can't land on stays unselected
 ---@param child UiElement
 function Menu:selectChild(child)
   local index = tableUtils.indexOf(self.menuItems, child)
-  if index and index ~= self.selectedIndex then
+  if index and index ~= self.selectedIndex and self.menuItems[index].isSelectable then
     self:setSelectedIndex(index)
   end
 end
@@ -292,7 +325,7 @@ end
 ---@param dy number wheel movement, positive away from the player
 function Menu:onScroll(dx, dy)
   local step = dy > 0 and -1 or 1
-  local index = math.max(1, math.min(#self.menuItems, self.selectedIndex + step))
+  local index = self:findSelectableIndex(self.selectedIndex + step, step, false) or self.selectedIndex
   if dy ~= 0 and index ~= self.selectedIndex then
     self:setSelectedIndex(index)
     self:playMoveSfx()

@@ -5,7 +5,6 @@ local MenuCard = require(PATH .. ".MenuCard")
 local ButtonRowMenuItem = require(PATH .. ".ButtonRowMenuItem")
 local Layout = require(PATH .. ".Layout")
 local class = require("common.lib.class")
-local InputSource = require("client.src.input.InputSource")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 
 local CANCEL_INDEX = 1
@@ -62,10 +61,7 @@ end, OverlayContainer, "ConfirmOverlay")
 -- Puts the overlay over the screen and gives it the presses of the menus
 ---@param screen UiElement the root of the scene it asks over
 function ConfirmOverlay:show(screen)
-  screen:addChild(self)
-  self:open()
-  screen:getFocusedElement(InputSource.anyPlayer):focusChild(self, InputSource.anyPlayer)
-  self:focusChild(self.answers, InputSource.anyPlayer)
+  self:showOver(screen, self.answers)
 end
 
 -- A back picks Back; it uses every press the answers leave, so nothing under it acts while it asks
@@ -82,11 +78,7 @@ end
 -- Closes the overlay, giving the presses back to the element they came from
 function ConfirmOverlay:dismiss()
   self.isAnswered = true
-  for inputSource in pairs(self.focusedFrom) do
-    self:resignFocus(inputSource)
-  end
-  self.active = false
-  self:detach()
+  OverlayContainer.dismiss(self)
 end
 
 -- Closes on the answer that goes ahead

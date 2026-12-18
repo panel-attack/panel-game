@@ -2,6 +2,7 @@ local class = require("common.lib.class")
 local UiElement = require("client.src.ui.UIElement")
 local Layout = require("client.src.ui.Layout")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
+local InputSource = require("client.src.input.InputSource")
 
 -- Semi-transparent overlay covering its parent, the screen it is put on, that holds a centered UI element
 -- Closes on click outside content area
@@ -46,6 +47,23 @@ function OverlayContainer:close()
   if self.onClose then
     self.onClose()
   end
+end
+
+-- Puts the overlay over the screen, open, with the presses on the element in it
+---@param screen UiElement the root of the scene it shows over
+---@param focusedElement UiElement the element of the overlay that takes the presses
+function OverlayContainer:showOver(screen, focusedElement)
+  screen:addChild(self)
+  self:open()
+  self:takePressesOver(screen)
+  self:focusChild(focusedElement, InputSource.anyPlayer)
+end
+
+-- Takes the overlay off its screen without telling onClose, giving the presses back
+function OverlayContainer:dismiss()
+  self:givePressesBack()
+  self.active = false
+  self:detach()
 end
 
 -- Checks if the overlay is currently active

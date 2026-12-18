@@ -781,6 +781,12 @@ local function withTabs(options, test)
   end)
 end
 
+-- Moves the presses from the tabs, which a menu of tabs opens on, to its rows, as a down on the tabs does
+---@param stack NavigationStack
+local function goToRows(stack)
+  press(stack, UIKeyPress.DOWN)
+end
+
 ---@param page MenuPage
 ---@return string # the titles of the rows shown, in their order
 local function rowTitles(page)
@@ -834,6 +840,7 @@ end
 -- A tab opens on the row that was selected when it was left
 local function testATabKeepsItsSelectedRow()
   withTabs(createTabbedOptions({}), function(stack, online)
+    goToRows(stack)
     press(stack, UIKeyPress.DOWN)
     press(stack, UIKeyPress.DOWN)
     press(stack, UIKeyPress.NEXT_PAGE)
@@ -853,9 +860,27 @@ local function testTappingATabPicksIt()
   logger.trace("passed test testTappingATabPicksIt")
 end
 
+-- The wheel over a tab's rows gives them the presses from the tabs, and the selection with them
+local function testTheWheelOverTheRowsGivesThemThePressesFromTheTabs()
+  withTabs(createTabbedOptions({}), function(stack, online)
+    local firstRow = online.page.menu.menuItems[1]
+    local x, y = firstRow:getScreenPos()
+    touchHandler:scroll(x + firstRow.layoutRect.width / 2, y + firstRow.layoutRect.height / 2, 0, -1)
+    settle()
+    assertEqual(online.page.focusedPart, "rows", "The part with the presses after the wheel over the rows")
+    assertEqual(online.page.menu.selectedIndex, 2, "The row the wheel selected")
+    assert(online.page.menu.menuItems[2].isSelected and not online.page.tabsRow.isSelected,
+           "the selection shows on the row the wheel selected, not on the tabs")
+    press(stack, UIKeyPress.DOWN)
+    assertEqual(online.page.menu.selectedIndex, 3, "The row a down selected after the wheel")
+  end)
+  logger.trace("passed test testTheWheelOverTheRowsGivesThemThePressesFromTheTabs")
+end
+
 -- A menu a tab's row opens shows no tabs, and back returns to the tab and row it came from with the tabs over them
 local function testAMenuATabsRowOpensShowsNoTabsUntilBack()
   withTabs(createTabbedOptions({}), function(stack, online)
+    goToRows(stack)
     press(stack, UIKeyPress.SELECT)
     local esme = shownPage(stack)
     local _, firstRowY = esme.menu.menuItems[1]:getScreenPos()
@@ -878,6 +903,8 @@ local function testHintsOfferTabsOnAMenuOfTabsAndOpenOnlyOnARowThatOpens()
     return ui.MenuItem(itemOptions)
   end}
   withTabs(options, function(stack, online)
+    assertEqual(hintActions(stack), "tab,back", "The hints on the tabs, which open nothing")
+    goToRows(stack)
     assertEqual(hintActions(stack), "tab,back,open", "The hints on a row that opens something")
     assertEqual(#stack.hintBar.hints[1].glyphs, 2, "The buttons the tab hint names, one for each way")
     press(stack, UIKeyPress.NEXT_PAGE)
@@ -1046,6 +1073,7 @@ testAMenuOfTabsShowsThemUnderTheTopBarOverThePickedTabsRows()
 testThePagePressesPickTheTabsAroundThePickedOne()
 testATabKeepsItsSelectedRow()
 testTappingATabPicksIt()
+testTheWheelOverTheRowsGivesThemThePressesFromTheTabs()
 testAMenuATabsRowOpensShowsNoTabsUntilBack()
 testHintsOfferTabsOnAMenuOfTabsAndOpenOnlyOnARowThatOpens()
 testAMenusHeadingShowsOverItsRowsAndWithoutThem()

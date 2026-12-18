@@ -45,6 +45,31 @@ local ROWS_FROM_TOP = {y = "top"}
 local ROWS_FROM_BOTTOM = {y = "bottom"}
 local HEADING_ROOM_ABOVE = 4
 local NO_ROWS = {}
+local ROWS_AREA_DRAW_STATES = {"default", "table"}
+
+-- The room holding a page's card over its rows or content, drawing the plate of a table from its theme's UI style file when the
+-- card heads a table whose lines are the rows.
+---@class MenuPageRowsArea : UiElement
+---@field isTable boolean whether the card heads a table whose lines are the rows
+---@overload fun(options: UiElementOptions): MenuPageRowsArea
+local MenuPageRowsArea = class(
+---@param self MenuPageRowsArea
+function(self)
+  self.isTable = false
+end, UIElement)
+
+MenuPageRowsArea.TYPE = "MenuPageRowsArea"
+MenuPageRowsArea.uiStyle = "MenuPageRowsArea"
+
+---@return string[]
+function MenuPageRowsArea:getAllDrawStates()
+  return ROWS_AREA_DRAW_STATES
+end
+
+---@return string # the table state while the card heads a table, else the default one
+function MenuPageRowsArea:getCurrentDrawState()
+  return self.isTable and "table" or "default"
+end
 
 -- Returns the value, or what it works out to when it is a function, as a row's badge or check may be
 ---@generic T
@@ -78,10 +103,15 @@ end
 --- worked out each time the row is shown when it is a function
 ---@field keepsIconRoom boolean? whether the row leaves the icon's room empty when it has no icon, lining its title up with rows
 --- that have one
+---@field createIconCaption (fun(): IconCaption)? makes a short text over the icon, or in the middle of its empty room
 ---@field title string localization key of the row's title, or the text itself when the row isn't translated
+---@field key any? what the row shows, such as a room's number, which keeps the selection on it when the rows are worked out
+--- again with its title changed
 ---@field subtitle string? localization key of the line under the title
 ---@field translate boolean? whether the row's title and subtitle are localization keys, as the page's translate says when nil
 ---@field translateSubtitle boolean? whether the subtitle is a localization key, as translate says when nil
+---@field isOwn boolean? whether the row is the player's own, which shows highlighted
+---@field isSelectable boolean? whether the selection can land on the row, true when nil
 ---@field badge (string|fun(): string?)? the already translated value a badge at the row's right shows, worked out each time the
 --- row is shown when it is a function
 ---@field badgeCaption (string|fun(): string?)? the already translated line over the badge's value naming it, such as Best, worked
@@ -110,6 +140,8 @@ end
 --- page's tabs the name on the tab
 ---@field rows (MenuRow[]|fun(): MenuRow[])? the rows, worked out each time the page shows them when it is a function, as for
 --- rows that change while the page isn't shown; none for a page of tabs or of content
+---@field fixedRows MenuRow[]? rows of one of a page's tabs that stay in place between the tabs and the card as the rows scroll,
+--- such as the filters of a long list
 ---@field tabs MenuPageOptions[]? menus shown one at a time in place of rows, under a row of tabs naming them: the page presses
 --- and a tap pick the one shown
 ---@field icon string? name of the picture in the theme's menu/icons folder drawn over the name of a tab
@@ -118,9 +150,11 @@ end
 ---@field textSizes MenuItemTextSizes? how big the rows' texts and icons are, such as MenuItem.TEXT_SIZES for a page of
 --- settings: MenuItem.MAIN_MENU_TEXT_SIZES when nil
 ---@field hasOneLineRows boolean? whether the rows are a line each, 44 high and 4 apart, fitting more of a long list such as the
---- lobby's players, rather than at least 72 with a subtitle and 56 without, 8 apart
+--- lobby's players, rather than at least 72 with a subtitle and 56 without, 8 apart. The fixed rows are a line each too.
 ---@field card UiElement? shown between the top bar and the rows, staying in place as the rows scroll, such as a card showing
 --- what the menu is about; a card belongs to one page
+---@field isTable boolean? whether the card is the header of a table whose lines are the rows, such as the leaderboard's: the card
+--- and the rows sit on one plate, the rows right under the card with no room between them
 ---@field rowsAlignment ("top"|"bottom"|"center")? where the rows sit under the top bar and the card: from the top when nil,
 --- scrolling there when they don't all fit; at the bottom, such as languages under a card about them; or, for a question
 --- whose card asks it, the card and the rows as high as they are and centered together, 32 apart
@@ -146,8 +180,13 @@ end
 ---@field tabsArea UiElement holds the tabs, out of the flow for a page without them
 ---@field tabsRow TabsMenuItem? the page's tabs
 ---@field pickedTabIndex integer the index of the tab shown, of a page of tabs
+---@field focusedPart "tabs"|"fixedRows"|"rows" the part of the page the presses go to and the selection shows on; a page of tabs
+--- opens on its tabs
 ---@field tabSelectedIndices table<MenuPageOptions, integer> the row selected in each tab when it was left, by the tab
----@field body UiElement the card area and the rows or the content
+---@field body UiElement the fixed rows over the rows area
+---@field fixedMenu Menu? the picked tab's fixed rows, out of the flow while it has none; nil for a page of content
+---@field shownFixedRows MenuRow[] the fixed rows the fixed menu shows
+---@field rowsArea MenuPageRowsArea the card area over the rows or the content
 ---@field cardArea UiElement holds the card shown, out of the flow while there is none
 ---@field card UiElement? the card shown, the page's or its picked tab's
 ---@field menu Menu? the rows, nil for a page of content
@@ -165,6 +204,11 @@ function(self, options)
   self.translate = options.translate ~= false
   self.onBack = options.onBack
   self.pickedTabIndex = 1
+  self.focusedPart = "rows"
+  if options.tabs then
+    self.focusedPart = "tabs"
+  end
+  self.shownFixedRows = NO_ROWS
   self.tabSelectedIndices = {}
   self.shownRows = NO_ROWS
   self.headings = {}
@@ -177,11 +221,18 @@ function(self, options)
   self:addChild(self:createBodyArea(columnWidth))
   if options.content then
     self.content = options.content
-    self.body:addChild(self.content)
+    self.rowsArea:addChild(self.content)
   else
-    self.menu = Menu({menuItems = {}, supportsBackButton = false,
+    self.fixedMenu = Menu({menuItems = {}, supportsBackButton = false, wrapsAround = false,
+                           layoutRules = {sizing = CARD_AREA_SIZING, childGap = ROW_GAP}})
+    self.fixedMenu:setHiddenAndFloating(true)
+    self.body:addChild(self.fixedMenu)
+    self.body:moveChild(self.fixedMenu, 1)
+    self.menu = Menu({menuItems = {}, supportsBackButton = false, wrapsAround = options.tabs == nil,
                       layoutRules = {sizing = GROWING_SIZING, childGap = ROW_GAP, childAlignment = ROWS_FROM_TOP}})
-    self.body:addChild(self.menu)
+    self.menu.focusesOnTouch = true
+    self.fixedMenu.focusesOnTouch = true
+    self.rowsArea:addChild(self.menu)
     self:showTabs()
     self:showRows(nil, 1)
   end
@@ -227,7 +278,7 @@ function MenuPage:createHead(columnWidth)
 end
 
 -- Returns the room under the head, with a column as wide as the page's in its middle holding the tabs area over the body, which
--- holds the card area over the rows or the content
+-- holds the fixed rows over the rows area
 ---@param columnWidth LayoutSizing
 ---@return UiElement
 function MenuPage:createBodyArea(columnWidth)
@@ -241,10 +292,12 @@ function MenuPage:createBodyArea(columnWidth)
                                            childGap = COLUMN_GAP}})
   self.tabsArea = UIElement({layoutRules = {sizing = CARD_AREA_SIZING}})
   self.tabsArea:setHiddenAndFloating(true)
-  self.body = UIElement({layoutRules = {layoutDirection = "topToBottom", sizing = GROWING_SIZING}})
+  self.body = UIElement({layoutRules = {layoutDirection = "topToBottom", sizing = GROWING_SIZING, childGap = CARD_GAP}})
+  self.rowsArea = MenuPageRowsArea({layoutRules = {layoutDirection = "topToBottom", sizing = GROWING_SIZING}})
   self.cardArea = UIElement({layoutRules = {sizing = CARD_AREA_SIZING}})
   self.cardArea:setHiddenAndFloating(true)
-  self.body:addChild(self.cardArea)
+  self.rowsArea:addChild(self.cardArea)
+  self.body:addChild(self.rowsArea)
   column:addChild(self.tabsArea)
   column:addChild(self.body)
   bodyArea:addChild(column)
@@ -284,11 +337,9 @@ function MenuPage:getHintActions()
   if self.topBar.showsBackArrow then
     actions[#actions + 1] = "back"
   end
-  if self.menu then
-    local selectedIndex = self.menu.selectedIndex
-    if isOpening(self.shownRows[selectedIndex], self.menu.menuItems[selectedIndex]) then
-      actions[#actions + 1] = "open"
-    end
+  local menu, rows = self:getFocusedMenu()
+  if menu and isOpening(rows[menu.selectedIndex], menu.menuItems[menu.selectedIndex]) then
+    actions[#actions + 1] = "open"
   end
   return actions
 end
@@ -297,9 +348,13 @@ end
 -- tapped needn't be the selected one, so a back returns to it.
 ---@param row MenuRow
 function MenuPage:openRow(row)
-  local index = tableUtils.indexOf(self.shownRows, row)
-  if index and index ~= self.menu.selectedIndex then
-    self.menu:setSelectedIndex(index)
+  local menu, rows = self.menu, self.shownRows
+  if tableUtils.indexOf(self.shownFixedRows, row) then
+    menu, rows = self.fixedMenu, self.shownFixedRows
+  end
+  local index = tableUtils.indexOf(rows, row)
+  if index and index ~= menu.selectedIndex then
+    menu:setSelectedIndex(index)
   end
   if row.opens then
     local scene = row.opens()
@@ -327,8 +382,93 @@ function MenuPage:pickTab(index)
   end
 end
 
--- On a page of rows, a back does what the back arrow does, with the cancel sound; the page presses pick the tab before or after
--- the picked one, from the first to the last and back
+---@return Menu? # the menu of the part the presses go to, nil while they go to the tabs or the content
+---@return MenuRow[] # that menu's rows
+function MenuPage:getFocusedMenu()
+  if self.focusedPart == "fixedRows" then
+    return self.fixedMenu, self.shownFixedRows
+  elseif self.focusedPart == "rows" and self.menu then
+    return self.menu, self.shownRows
+  end
+  return nil, NO_ROWS
+end
+
+---@param part "tabs"|"fixedRows"|"rows"
+---@return UiElement? # the element the presses go to while the part has them, nil for a part the page doesn't show
+function MenuPage:getPartElement(part)
+  if part == "tabs" then
+    return self.tabsRow
+  elseif part == "fixedRows" then
+    return #self.shownFixedRows > 0 and self.fixedMenu or nil
+  end
+  return self.menu or self.content
+end
+
+-- Draws the selection on the focused part only: the tabs, or the selected row of the fixed rows or of the rows. An item already
+-- drawn as it should be is left alone, so a row isn't told again that it is selected.
+function MenuPage:showSelectionOnFocusedPart()
+  local selectables = {{part = "tabs", item = self.tabsRow}}
+  for part, menu in pairs({fixedRows = self.fixedMenu, rows = self.menu}) do
+    selectables[#selectables + 1] = {part = part, item = menu.menuItems[menu.selectedIndex]}
+  end
+  for _, selectable in ipairs(selectables) do
+    local isFocused = self.focusedPart == selectable.part
+    if selectable.item and selectable.item.isSelected ~= isFocused then
+      selectable.item:setSelected(isFocused)
+    end
+  end
+end
+
+-- Moves the presses and the selection to the part of the page
+---@param part "tabs"|"fixedRows"|"rows"
+function MenuPage:focusPart(part)
+  self.focusedPart = part
+  self:showSelectionOnFocusedPart()
+  local element = self:getPartElement(part)
+  for inputSource in pairs(self.focusedFrom) do
+    self:focusChild(element, inputSource)
+  end
+  self:tellHintsChanged()
+end
+
+-- Returns the part above or below the focused one that the presses can go to, of the tabs, the fixed rows and the rows
+---@param step integer -1 for the part above, 1 for the one below
+---@return ("tabs"|"fixedRows"|"rows")?
+function MenuPage:findPartAround(step)
+  local parts = {"tabs", "fixedRows", "rows"}
+  local index = tableUtils.indexOf(parts, self.focusedPart) + step
+  while parts[index] do
+    local element = self:getPartElement(parts[index])
+    if element and (element ~= self.menu or #self.menu.menuItems > 0) then
+      return parts[index]
+    end
+    index = index + step
+  end
+end
+
+-- A touch or the wheel that gave a part the presses moves the selection there too
+---@param child UiElement
+---@param inputSource InputSource
+function MenuPage:onChildFocused(child, inputSource)
+  for _, part in ipairs({"tabs", "fixedRows", "rows"}) do
+    if child == self:getPartElement(part) and part ~= self.focusedPart then
+      self.focusedPart = part
+      self:showSelectionOnFocusedPart()
+      self:tellHintsChanged()
+    end
+  end
+end
+
+-- Selects the row at the index, drawn selected only while the presses are on the rows
+---@param index integer
+function MenuPage:selectRowAt(index)
+  self.menu:setSelectedIndex(index)
+  self:showSelectionOnFocusedPart()
+end
+
+-- On a page of rows, a back does what the back arrow does, with the cancel sound. On a page of tabs, up from the first row of a
+-- part reaches the part above, of the tabs, the fixed rows and the rows, and down from the last the part below, and the page
+-- presses pick the tab before or after the picked one, from the first to the last and back.
 ---@param inputSource InputSource
 ---@param dt number
 ---@return boolean
@@ -341,6 +481,14 @@ function MenuPage:handlePress(inputSource, dt)
   local tabs = self.options.tabs
   if not tabs then
     return false
+  end
+  for key, step in pairs({[UIKeyPress.UP] = -1, [UIKeyPress.DOWN] = 1}) do
+    local part = inputSource:isPressedOrRepeating(key) and self:findPartAround(step)
+    if part then
+      self:focusPart(part)
+      self:playMoveSfx()
+      return true
+    end
   end
   local step
   if inputSource:isPressed(UIKeyPress.PREVIOUS_PAGE) then
@@ -372,12 +520,13 @@ function MenuPage:showTabs()
                                          self:pickTab(index)
                                        end})
   self.tabsRow = TabsMenuItem({buttonGroup = buttonGroup, layoutRules = {sizing = TABS_SIZING}})
+  self.tabsRow:setSelected(self.focusedPart == "tabs")
   self.tabsArea:addChild(self.tabsRow)
   self.tabsArea:setHiddenAndFloating(false)
 end
 
--- Returns where the rows have the row itself, or else a row of its title, as rows worked out again are new ones, or else the
--- index kept within them, as the rows shown can change
+-- Returns where the rows have the row itself, or else a row of its key, or else of its title, as rows worked out again are new
+-- ones, or else the index kept within them, as the rows shown can change
 ---@param rows MenuRow[]
 ---@param row MenuRow?
 ---@param index integer where the row was
@@ -386,6 +535,13 @@ local function findRow(rows, row, index)
   local sameRowIndex = row and tableUtils.indexOf(rows, row)
   if sameRowIndex then
     return sameRowIndex
+  end
+  if row and row.key ~= nil then
+    for i, candidate in ipairs(rows) do
+      if candidate.key == row.key then
+        return i
+      end
+    end
   end
   for i, candidate in ipairs(rows) do
     if row and candidate.title == row.title then
@@ -407,20 +563,58 @@ function MenuPage:showRows(selectedRow, selectedIndex)
   for i, row in ipairs(self.shownRows) do
     items[i] = self:createItem(row, textSizes, shown.hasOneLineRows == true)
   end
-  self.menu:setLayoutRule("childGap", shown.hasOneLineRows and ONE_LINE_ROW_GAP or ROW_GAP)
+  local rowGap = ROW_GAP
+  if shown.isTable then
+    rowGap = 0
+  elseif shown.hasOneLineRows then
+    rowGap = ONE_LINE_ROW_GAP
+  end
+  self.menu:setLayoutRule("childGap", rowGap)
   self.menu:setMenuItems(items, findRow(self.shownRows, selectedRow, selectedIndex))
+  self:showFixedRows(shown.fixedRows or NO_ROWS, textSizes, shown.hasOneLineRows == true)
+  if self.focusedPart == "fixedRows" and #self.shownFixedRows == 0 then
+    self:focusPart("rows")
+  else
+    self:showSelectionOnFocusedPart()
+  end
   self:showHeadings(getWorkedOutValue(shown.heading), items)
   self:showCard(shown.card)
-  self:alignRows(shown.rowsAlignment)
+  self:alignRows(shown.rowsAlignment, shown.isTable == true)
   self:tellHintsChanged()
 end
 
--- Places the rows under the top bar and the card as the page asks (see MenuPageOptions.rowsAlignment)
+-- Shows the fixed rows over the card, staying on the one selected
+---@param fixedRows MenuRow[]
+---@param textSizes MenuItemTextSizes
+---@param isOneLine boolean whether the rows are a line each
+function MenuPage:showFixedRows(fixedRows, textSizes, isOneLine)
+  local selectedRow = self.shownFixedRows[self.fixedMenu.selectedIndex]
+  self.shownFixedRows = fixedRows
+  local items = {}
+  for i, row in ipairs(fixedRows) do
+    items[i] = self:createItem(row, textSizes, isOneLine)
+  end
+  self.fixedMenu:setLayoutRule("childGap", isOneLine and ONE_LINE_ROW_GAP or ROW_GAP)
+  self.fixedMenu:setMenuItems(items, findRow(fixedRows, selectedRow, self.fixedMenu.selectedIndex))
+  self.fixedMenu:setHiddenAndFloating(#items == 0)
+end
+
+-- Places the rows under the top bar and the card as the page asks (see MenuPageOptions.rowsAlignment), right under the card of
+-- a table
 ---@param rowsAlignment ("top"|"bottom"|"center")?
-function MenuPage:alignRows(rowsAlignment)
+---@param isTable boolean whether the card heads a table whose lines are the rows
+function MenuPage:alignRows(rowsAlignment, isTable)
   local isQuestion = rowsAlignment == "center"
+  local cardGap = CARD_GAP
+  if isQuestion then
+    cardGap = QUESTION_CARD_GAP
+  elseif isTable then
+    cardGap = 0
+  end
+  self.rowsArea.isTable = isTable
+  self.rowsArea:setLayoutRule("childGap", cardGap)
   self.body:setLayoutRule("childAlignment", isQuestion and Layout.CENTER_VERTICALLY or ROWS_FROM_TOP)
-  self.body:setLayoutRule("childGap", isQuestion and QUESTION_CARD_GAP or CARD_GAP)
+  self.rowsArea:setLayoutRule("sizing", isQuestion and QUESTION_ROWS_SIZING or GROWING_SIZING)
   self.menu:setLayoutRule("sizing", isQuestion and QUESTION_ROWS_SIZING or GROWING_SIZING)
   self.menu:setLayoutRule("childAlignment", rowsAlignment == "bottom" and ROWS_FROM_BOTTOM or ROWS_FROM_TOP)
 end
@@ -465,16 +659,26 @@ function MenuPage:showCard(card)
   self.cardArea:setHiddenAndFloating(card == nil)
 end
 
+-- Returns the options of the row's icon and texts its menu item is made with
+---@param row MenuRow
+---@param translate boolean whether the row's title and subtitle are localization keys
+---@param textSizes MenuItemTextSizes
+---@param isOneLine boolean whether the row is a line 44 high
+---@return MenuItemOptions
+local function getItemOptions(row, translate, textSizes, isOneLine)
+  return {icon = row.icon, iconImage = getWorkedOutValue(row.iconImage), keepsIconRoom = row.keepsIconRoom,
+          createIconCaption = row.createIconCaption, title = row.title, subtitle = row.subtitle, translate = translate,
+          translateSubtitle = row.translateSubtitle, textSizes = textSizes, isOneLine = isOneLine, isOwn = row.isOwn,
+          isSelectable = row.isSelectable}
+end
+
 -- Returns the menu item of the row: the one the row makes, or a button that opens the row
 ---@param row MenuRow
 ---@param textSizes MenuItemTextSizes
 ---@param isOneLine boolean whether the row is a line 44 high
 ---@return MenuItem
 function MenuPage:createItem(row, textSizes, isOneLine)
-  ---@type MenuItemOptions
-  local options = {icon = row.icon, iconImage = getWorkedOutValue(row.iconImage), keepsIconRoom = row.keepsIconRoom,
-                   title = row.title, subtitle = row.subtitle,
-                   translate = self:doesTranslateRow(row), translateSubtitle = row.translateSubtitle, textSizes = textSizes}
+  local options = getItemOptions(row, self:doesTranslateRow(row), textSizes, isOneLine)
   local item
   if row.createItem then
     item = row.createItem(options)
@@ -510,7 +714,13 @@ function MenuPage:createItem(row, textSizes, isOneLine)
   end
   local height = item.layoutRules.sizing and item.layoutRules.sizing.vertical
   if not (height and height.type == "fixed") then
-    item:setLayoutRule("sizing", isOneLine and ONE_LINE_ROW_SIZING or row.subtitle and ROW_WITH_SUBTITLE_SIZING or ROW_SIZING)
+    local sizing = ROW_SIZING
+    if isOneLine then
+      sizing = ONE_LINE_ROW_SIZING
+    elseif row.subtitle then
+      sizing = ROW_WITH_SUBTITLE_SIZING
+    end
+    item:setLayoutRule("sizing", sizing)
   end
   return item
 end
@@ -530,7 +740,11 @@ end
 ---@return MenuItem? # nil when the page doesn't show the row
 function MenuPage:findItem(row)
   local index = tableUtils.indexOf(self.shownRows, row)
-  return index and self.menu.menuItems[index]
+  if index then
+    return self.menu.menuItems[index]
+  end
+  index = tableUtils.indexOf(self.shownFixedRows, row)
+  return index and self.fixedMenu.menuItems[index]
 end
 
 -- Shows the rows again, worked out again when they are a function, staying on the selected row, for rows or a language that
@@ -542,10 +756,10 @@ function MenuPage:refresh()
   end
 end
 
--- An input source on the page is on its rows, or its content
+-- An input source on the page is on the part that has the presses
 ---@param inputSource InputSource
 function MenuPage:onFocus(inputSource)
-  self:focusChild(self.menu or self.content, inputSource)
+  self:focusChild(self:getPartElement(self.focusedPart), inputSource)
 end
 
 return MenuPage

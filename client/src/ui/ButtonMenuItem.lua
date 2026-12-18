@@ -11,6 +11,7 @@ local class = require("common.lib.class")
 ---@field isBadgeDashed boolean? whether the badge is drawn dashed, as a note on what the row is for rather than a value it shows
 ---@field isBadgeHighlighted boolean? whether the badge is drawn filled with the picked color, as for something the player is asked
 --- to answer
+---@field isBadgeAction boolean? whether the badge names what running the row does, such as Challenge, see MenuItemBadge
 ---@field isChecked boolean? whether a check at the row's right marks it the picked one of the rows beside it
 
 -- Makes a whole row of a menu a button, running its action when the row is selected or tapped.
@@ -23,7 +24,7 @@ local ButtonMenuItem = class(function(self, options)
   self:addIconAndTexts(options)
   if options.badge then
     self:addBadge({value = options.badge, caption = options.badgeCaption, isDashed = options.isBadgeDashed,
-                   isHighlighted = options.isBadgeHighlighted})
+                   isHighlighted = options.isBadgeHighlighted, isAction = options.isBadgeAction})
   end
   if options.isChecked then
     self:addCheck()

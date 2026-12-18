@@ -10,6 +10,8 @@ local BOX_PADDING = {left = 12, right = 12, top = 0, bottom = 0}
 local BOX_LEAST_WIDTH = 64
 local PILL_SIZING = {horizontal = Layout.FIT, vertical = Layout.FIT}
 local PILL_PADDING = {left = 12, right = 12, top = 4, bottom = 4}
+local ACTION_PADDING = {left = 12, right = 12, top = 10, bottom = 10}
+local ACTION_LEAST_WIDTH = 116
 local CAPTION_FONT_SIZE = 13
 local BOX_VALUE_FONT_SIZE = 17
 local PILL_VALUE_FONT_SIZE = 15
@@ -20,6 +22,7 @@ local DRAW_STATES = {"default", "dashed", "highlighted"}
 ---@field caption string? the already translated line over the value naming it, such as Best; nil for a badge of one line
 ---@field isDashed boolean? whether it is drawn dashed, as a note on what its row is for rather than a value the row shows
 ---@field isHighlighted boolean? whether it is drawn filled with the picked color, as for something the player is asked to answer
+---@field isAction boolean? whether it names what running its row does, such as Challenge: a pill as wide as every action's
 
 -- A short value at a menu row's right, drawn from its theme's UI style file: a box as high as the row for a value the row shows,
 -- such as a best score under the caption Best, or a pill as high as its text for a note on the row, such as Request sent.
@@ -28,6 +31,7 @@ local DRAW_STATES = {"default", "dashed", "highlighted"}
 ---@field label Label the value
 ---@field isDashed boolean whether it is drawn in its dashed state, its value in the subtitle color
 ---@field isHighlighted boolean whether it is drawn in its highlighted state, its value in the picked color
+---@field isAction boolean whether it names what running its row does, a pill 116 wide where its row has room and 40 high
 ---@field isPill boolean whether it is a pill as high as its value, as a dashed or highlighted badge is, rather than a box as high as
 --- its row
 ---@overload fun(options: MenuItemBadgeOptions): MenuItemBadge
@@ -37,9 +41,17 @@ local MenuItemBadge = class(
 function(self, options)
   self.isDashed = options.isDashed == true
   self.isHighlighted = options.isHighlighted == true
-  self.isPill = self.isDashed or self.isHighlighted
+  self.isAction = options.isAction == true
+  local isNote = self.isDashed or self.isHighlighted
+  self.isPill = isNote or self.isAction
   self:setLayoutRule("sizing", self.isPill and PILL_SIZING or BOX_SIZING)
-  self:setLayoutRule("padding", self.isPill and PILL_PADDING or BOX_PADDING)
+  local padding = BOX_PADDING
+  if self.isAction then
+    padding = ACTION_PADDING
+  elseif self.isPill then
+    padding = PILL_PADDING
+  end
+  self:setLayoutRule("padding", padding)
   self:setLayoutRule("layoutDirection", "topToBottom")
   self:setLayoutRule("childAlignment", Layout.CENTER)
   if options.caption then
@@ -60,11 +72,14 @@ end, UIElement)
 MenuItemBadge.TYPE = "MenuItemBadge"
 MenuItemBadge.uiStyle = "MenuItemBadge"
 
--- Returns the width the texts take at least, which keeps a box of short texts 64 wide with its padding and a pill no wider than
--- its value
+-- Returns the width the texts take at least, which keeps a box of short texts 64 wide with its padding, an action 116 unless its
+-- row is too narrow for that, and any other pill no wider than its value
 ---@return number natural
 ---@return number smallest
 function MenuItemBadge:measureContentWidth()
+  if self.isAction then
+    return ACTION_LEAST_WIDTH - ACTION_PADDING.left - ACTION_PADDING.right, 0
+  end
   local width = 0
   if not self.isPill then
     width = BOX_LEAST_WIDTH - BOX_PADDING.left - BOX_PADDING.right

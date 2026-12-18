@@ -159,6 +159,10 @@
           {"id": "Plate", "type": "SlicedImage", "filePath": "menu/Row", "slice": [16, 16, 16, 16]},
           {"id": "Warning", "ref": "WarningFill"}
         ],
+        "own": [
+          {"id": "OwnWell", "type": "Rectangle", "inset": 1, "cornerRadius": 13, "color": [0.02, 0.04, 0.09], "alpha": 0.62},
+          {"id": "OwnWellRim", "type": "Rectangle", "lineWidth": 1.5, "inset": 1, "cornerRadius": 13, "color": [1, 1, 1], "alpha": 0.1}
+        ],
         "setBack": [
           {"ref": "Plate", "overrides": {"alpha": 0.4}}
         ],

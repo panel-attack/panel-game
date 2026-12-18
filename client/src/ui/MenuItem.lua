@@ -19,11 +19,15 @@ local Theme = require("client.src.mods.Theme")
 ---@field replacements string[]? the texts the title's marked parts are replaced with
 ---@field translate boolean? whether the title and subtitle are localization keys, true when nil
 ---@field subtitle string? localization key of the line under the title
+---@field subtitleColorName ThemeTextColorName? the color of the line under the title, the subtitle color when nil
+---@field wrapsSubtitle boolean? whether the line under the title wraps where the row is too narrow for it, rather than shrinking
 ---@field icon string? name of the picture in the theme's menu/icons folder drawn left of the title
 ---@field iconImage love.Texture? a picture drawn left of the title in its own colors, in place of an icon tinted with the title,
 --- such as Challenge's mark of a beaten difficulty
 ---@field keepsIconRoom boolean? whether a row without an icon leaves the icon's room empty, lining its title up with rows that
 --- have one, such as a Challenge difficulty not started among marked ones
+---@field createIconCaption (fun(): IconCaption)? makes a short text over the icon, or in the middle of its empty room, such as a
+--- player's rating over the circle of their league's picture
 ---@field textSizes MenuItemTextSizes? how big the title, subtitle and icon are, MenuItem.TEXT_SIZES when nil
 ---@field centersTexts boolean? whether the texts are centered in the row with little room at its sides, as for one of a few
 --- buttons side by side, rather than at its left; such a row is as wide as its texts unless widened
@@ -31,6 +35,14 @@ local Theme = require("client.src.mods.Theme")
 ---@field leastWidth number? how wide the row is at least: MenuItem.WIDTH when nil, or none for a row that centers its texts
 ---@field isSetBack boolean? whether the row is faded because it can't take part in what is happening, such as a mod folder
 --- outside the one a mod is being moved within
+---@field isOwn boolean? whether the row is the player's own, such as their line of the leaderboard, which shows highlighted
+---@field isSelectable boolean? whether the menu's selection can land on the row, true when nil
+---@field isOneLine boolean? whether the row is one line among many in a long list, with little room above and below its texts and
+--- control so that it fits a touch target's height
+
+-- A short text over a menu row's icon, such as a player's rating, or in the middle of the icon's empty room, which places itself
+-- over its parent, the icon or the room
+---@class IconCaption : UiElement
 
 -- Lays out a row of a menu and tracks whether the menu's selection is on it, with a subclass and UI style file for each kind of row.
 ---@class MenuItem : UiElement
@@ -39,6 +51,7 @@ local Theme = require("client.src.mods.Theme")
 ---@field onSelectedFunction function? callback function to execute when the item is selected
 ---@field isSelected boolean whether the menu's selection is on this item
 ---@field icon ImageContainer? the picture left of the title, nil for a row without one
+---@field iconCaption IconCaption? the text over the icon or its room, nil for a row without one
 ---@field isIconTinted boolean whether the icon is tinted with the title's color, false for one drawn in its own colors
 ---@field title Label? the row's title, nil for a row not made with addIconAndTexts
 ---@field subtitle Label? the line under the title, nil for a row without one
@@ -48,6 +61,8 @@ local Theme = require("client.src.mods.Theme")
 --- right, none for a row without one
 ---@field isWarning boolean whether the row warns that running it can't do what it does yet, which its warning draw states show
 ---@field isSetBack boolean whether the row is faded because it can't take part in what is happening, see setSetBack
+---@field isOwn boolean whether the row is the player's own, which its own draw state highlights
+---@field isSelectable boolean whether the menu's selection can land on the row; a touch doesn't press a row it can't
 ---@overload fun(options: MenuItemOptions): MenuItem
 local MenuItem = class(
   function(self, options)
@@ -56,11 +71,13 @@ local MenuItem = class(
   self.badges = {}
   self.marks = {}
   self.isSetBack = options.isSetBack or false
+  self.isOwn = options.isOwn == true
+  self.isSelectable = options.isSelectable ~= false
 end,
 UiElement)
 
 MenuItem.TYPE = "MenuItem"
-local DRAW_STATES = {"default", "selected", "pressed", "warning", "warningSelected", "warningPressed", "setBack"}
+local DRAW_STATES = {"default", "own", "selected", "pressed", "warning", "warningSelected", "warningPressed", "setBack"}
 
 -- how wide a row made with addIconAndTexts is at least, the width of the new menu's list
 MenuItem.WIDTH = 470
@@ -75,6 +92,7 @@ local ICON_AND_TEXTS_PADDING = 20
 -- the room left and right of the texts of a row that centers them
 local CENTERED_TEXTS_PADDING = 8
 local PADDING_VERTICAL = 8
+local ONE_LINE_PADDING_VERTICAL = 4
 -- the room between the icon, the texts and the parts after them
 local ICON_AND_TEXTS_GAP = 18
 -- the room between the title and the subtitle
@@ -96,7 +114,11 @@ function MenuItem:addIconAndTexts(options)
   if options.centersTexts then
     paddingSide = CENTERED_TEXTS_PADDING
   end
-  self:setLayoutRule("padding", {left = paddingSide, right = paddingSide, top = PADDING_VERTICAL, bottom = PADDING_VERTICAL})
+  local paddingVertical = PADDING_VERTICAL
+  if options.isOneLine then
+    paddingVertical = ONE_LINE_PADDING_VERTICAL
+  end
+  self:setLayoutRule("padding", {left = paddingSide, right = paddingSide, top = paddingVertical, bottom = paddingVertical})
   self:setLayoutRule("childGap", ICON_AND_TEXTS_GAP)
   self:setLayoutRule("childAlignment", Layout.CENTER_VERTICALLY)
   local leastWidth = options.leastWidth or (options.centersTexts and 0 or MenuItem.WIDTH)
@@ -114,8 +136,17 @@ function MenuItem:addIconAndTexts(options)
       layoutRules = {sizing = Layout.fixedSize(textSizes.icon, textSizes.icon)}
     })
     self:addChild(self.icon)
+    if options.createIconCaption then
+      self.iconCaption = options.createIconCaption()
+      self.icon:addChild(self.iconCaption)
+    end
   elseif options.keepsIconRoom then
-    self:addChild(UiElement({layoutRules = {sizing = Layout.fixedSize(textSizes.icon, textSizes.icon)}}))
+    local iconRoom = UiElement({layoutRules = {sizing = Layout.fixedSize(textSizes.icon, textSizes.icon)}})
+    if options.createIconCaption then
+      self.iconCaption = options.createIconCaption()
+      iconRoom:addChild(self.iconCaption)
+    end
+    self:addChild(iconRoom)
   end
   local texts = UiElement({layoutRules = {
     sizing = {horizontal = Layout.GROW},
@@ -128,9 +159,13 @@ function MenuItem:addIconAndTexts(options)
                       textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
   texts:addChild(self.title)
   if options.subtitle then
+    local wrapWidth = nil
+    if options.wrapsSubtitle then
+      wrapWidth = math.huge
+    end
     self.subtitle = Label({text = options.subtitle, translate = translateSubtitle, fontName = Theme.FONT_NAMES.STRONG,
-                           fontSize = textSizes.subtitle, shrinksToFit = true,
-                           textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE})
+                           fontSize = textSizes.subtitle, shrinksToFit = not options.wrapsSubtitle, wrapWidth = wrapWidth,
+                           textColorName = options.subtitleColorName or Theme.TEXT_COLOR_NAMES.SUBTITLE})
     texts:addChild(self.subtitle)
   end
   self:addChild(texts)
@@ -187,7 +222,10 @@ function MenuItem:getTextColorName()
   if self.isSetBack then
     return Theme.TEXT_COLOR_NAMES.DIMMED
   end
-  return self.isSelected and Theme.TEXT_COLOR_NAMES.SELECTED or Theme.TEXT_COLOR_NAMES.NORMAL
+  if self.isSelected then
+    return Theme.TEXT_COLOR_NAMES.SELECTED
+  end
+  return Theme.TEXT_COLOR_NAMES.NORMAL
 end
 
 -- Writes the title, and tints an icon that isn't drawn in its own colors, in the row's text color (see getTextColorName), dims
@@ -239,9 +277,9 @@ function MenuItem:getAllDrawStates()
   return DRAW_STATES
 end
 
--- Returns the set back state while the row is faded, else the pressed state while a touch holds the row down, else the selected
--- state while the menu's selection is on it, else the default state, those three the warning ones while the row warns. Only a
--- row with an activate of its own takes touches, so only such a row is ever pressed.
+-- Returns the set back state while the row is faded, else the pressed, selected, then own (the player's own row) or default
+-- state, the first three the warning ones while the row warns. Only a row with an activate of its own takes touches, so only
+-- such a row is ever pressed.
 ---@return string
 function MenuItem:getCurrentDrawState()
   if self.isSetBack then
@@ -253,10 +291,16 @@ function MenuItem:getCurrentDrawState()
     end
     return self.isSelected and "warningSelected" or "warning"
   end
-  if self.isPressed then
+  if self.isPressed and self.isSelectable then
     return "pressed"
   end
-  return self.isSelected and "selected" or "default"
+  if self.isSelected then
+    return "selected"
+  end
+  if self.isOwn then
+    return "own"
+  end
+  return "default"
 end
 
 ---@return UiElement? # the item's part that it focuses, nil for a row that takes its presses itself
