@@ -13,6 +13,7 @@ local Response = require("client.src.network.Response")
 local input = require("client.src.inputManager")
 local ClientMatch = require("client.src.ClientMatch")
 local LobbyScene = require("client.src.scenes.LobbyScene")
+local SoundController = require("client.src.music.SoundController")
 require("client.src.BattleRoom")
 local TestUtils = require("common.tests.TestUtils")
 
@@ -878,6 +879,38 @@ local function testDisconnectingAMissingCallbackKeepsTheOthers()
 end
 
 testDisconnectingAMissingCallbackKeepsTheOthers()
+
+-- A room the player opened alone, such as Vs Yourself, opens without the notification sound and the call for the window's
+-- attention that a match someone else started gets
+local function testOpeningYourOwnSinglePlayerRoomIsQuiet()
+  whileOnline(function(sent)
+    local server = ServerTesting.getTestServer()
+    local bob = ServerTesting.login(server, ServerTesting.players[1])
+    ServerTesting.clearOutgoingMessages({bob})
+    GAME.navigationStack.push = function() end
+    GAME.netClient:setState(NetClient.STATES.ONLINE)
+    local sounds, attentionCalls = {}, 0
+    local playSfx, requestAttention = SoundController.playSfx, love.window.requestAttention
+    SoundController.playSfx = function(_, sfx)
+      sounds[#sounds + 1] = sfx
+    end
+    love.window.requestAttention = function()
+      attentionCalls = attentionCalls + 1
+    end
+
+    GAME.netClient:requestRoom(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_VS_SELF))
+    deliverToServer(sent, server, bob)
+    deliverToClient(GAME.netClient.tcpClient.socket, bob)
+    GAME.netClient:update()
+
+    SoundController.playSfx, love.window.requestAttention = playSfx, requestAttention
+    local room = GAME.netClient.room
+    assert(room and #room.players == 1, "the single player room opens")
+    assert(#sounds == 0 and attentionCalls == 0, "opening your own room plays no sound and asks for no attention")
+  end)
+end
+
+testOpeningYourOwnSinglePlayerRoomIsQuiet()
 
 -- The tests above stand in for the connection, the server and the navigation stack. Nothing of that may outlive them:
 -- the next test file runs in the same game.

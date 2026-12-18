@@ -115,13 +115,16 @@ local function getSceneFromRoom(room)
   end
 end
 
--- starts a 2p vs online match
-local function start2pVsOnlineMatch(self, createRoomMessage)
+-- Opens the room the server made: a match with another player, which calls for the player's attention with the window and the
+-- notification sound, or a single player mode the player asked for, which opens quietly
+local function openCreatedRoom(self, createRoomMessage)
   resetLobbyData(self)
   GAME.battleRoom = BattleRoom.createFromServerMessage(createRoomMessage, self.leagueLadder)
   self.room = GAME.battleRoom
-  love.window.requestAttention()
-  SoundController:playSfx(themes[config.theme].sounds.notification)
+  if #self.room.players > 1 then
+    love.window.requestAttention()
+    SoundController:playSfx(themes[config.theme].sounds.notification)
+  end
   GAME.navigationStack:push(getSceneFromRoom(self.room))
   self.state = states.ROOM
 end
@@ -398,7 +401,7 @@ local function createListeners(self)
   local messageListeners = {}
   messageListeners[OPPONENT_INPUT] = createListener(self, OPPONENT_INPUT, processInputMessage)
   messageListeners[SECOND_OPPONENT_INPUT] = createListener(self, SECOND_OPPONENT_INPUT, processInputMessage)
-  messageListeners.create_room = createListener(self, "create_room", start2pVsOnlineMatch)
+  messageListeners.create_room = createListener(self, "create_room", openCreatedRoom)
   messageListeners.lobbyStateV2 = createListener(self, "lobbyStateV2", updateLobbyStateV2)
   messageListeners.challengeUpdate = createListener(self, "challengeUpdate", processChallengeUpdate)
   messageListeners.spectate_request_granted = createListener(self, "spectate_request_granted", spectate2pVsOnlineMatch)
