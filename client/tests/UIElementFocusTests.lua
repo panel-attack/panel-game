@@ -594,6 +594,31 @@ local function testASuperSelectThatLostTheFocusDoesNotClick()
   assert(#button.holds == 0, "a hold the button lost the focus during should not click")
 end
 
+-- An element shown over a screen takes the presses from the element the screen gives them to, keeps them while a row deeper
+-- down is rebuilt, and gives them back to that element, which passes them on to what it has selected
+local function testAnElementOverAScreenTakesThePressesAndGivesThemBack()
+  local source = InputSource.anyPlayer
+  local screen = UIElement({})
+  screen.isFocusRoot = true
+  local menu, items = createMenu(2)
+  local page = UIElement({})
+  page.onFocus = function(_, inputSource)
+    page:focusChild(menu, inputSource)
+  end
+  page:addChild(menu)
+  local overlay = createRecordingElement(true)
+  screen:addChild(page)
+  screen:focusChild(page, source)
+
+  overlay:takePressesOver(screen)
+  menu:setSelectedIndex(2)
+  local overlayKeptThem = overlay:hasFocus(source)
+  overlay:givePressesBack()
+
+  assert(overlayKeptThem, "the element over the screen should keep the presses while the page's menu selects another row")
+  assert(page:getFocusedElement(source) == items[2], "the page should pass the presses back to its menu's selected row")
+end
+
 -- A touch or the wheel in a part of a screen that takes the presses on a touch gives it the presses from the part that had them,
 -- and the element holding the parts hears which part has them now
 local function testATouchOrTheWheelGivesAPartThePresses()
@@ -647,6 +672,7 @@ local tests = {
   testFocusingAChildDropsWhatWasFocusedBelow = testFocusingAChildDropsWhatWasFocusedBelow,
   testAScrollTextKeepsItsDirectionsAndIgnoresASelect = testAScrollTextKeepsItsDirectionsAndIgnoresASelect,
   testAMenuFocusesItsSelectedItem = testAMenuFocusesItsSelectedItem,
+  testAnElementOverAScreenTakesThePressesAndGivesThemBack = testAnElementOverAScreenTakesThePressesAndGivesThemBack,
   testATouchOrTheWheelGivesAPartThePresses = testATouchOrTheWheelGivesAPartThePresses,
   testBackInAMenuGoesToItsLastItemAndThenActivatesIt = testBackInAMenuGoesToItsLastItemAndThenActivatesIt,
   testAControlInAMenuItemGetsItsItemsPresses = testAControlInAMenuItemGetsItsItemsPresses,

@@ -9,7 +9,6 @@ local inputManager = require("client.src.inputManager")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local consts = require("common.engine.consts")
 local logger = require("common.lib.logger")
-local InputSource = require("client.src.input.InputSource")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 
 local HOLD_THRESHOLD = 0.25
@@ -476,9 +475,7 @@ function InputDeviceOverlay:open()
   self.autoCloseTimer = 0
   self.active = true
   self:setVisibility(true)
-  -- the overlay has the any-player source until it closes, and what that source was on has it back then
-  self.focusedBeforeOpening = self.parent.focusedChild[InputSource.anyPlayer]
-  self.parent:focusChild(self, InputSource.anyPlayer)
+  self:takePressesOver(self.parent)
 
   self:buildPlayerSlots()
 end
@@ -492,12 +489,7 @@ function InputDeviceOverlay:close()
   self:setVisibility(false)
   self:clearTouchTarget()
   self.autoCloseTimer = 0
-  if self.focusedBeforeOpening then
-    self.parent:focusChild(self.focusedBeforeOpening, InputSource.anyPlayer)
-    self.focusedBeforeOpening = nil
-  else
-    self:resignFocus(InputSource.anyPlayer)
-  end
+  self:givePressesBack()
   inputManager:ignoreHeldKeysUntilReleased()
 
   if self.onClose then

@@ -6,6 +6,7 @@ local Layout = require("client.src.ui.Layout")
 local UIStyle = require("client.src.ui.UIStyle")
 local logger = require("common.lib.logger")
 local UIKeyPress = require("client.src.input.UIKeyPress")
+local InputSource = require("client.src.input.InputSource")
 
 -- the keys of Clay's element declaration, the only rules an element has
 local LAYOUT_RULE_KEYS = {
@@ -886,6 +887,22 @@ function UIElement:takePresses()
   end
   for _, inputSource in ipairs(inputSources) do
     holder:focusChild(self, inputSource)
+  end
+end
+
+---Gives the element, shown over the screen, the any-player source's presses from the element the screen gives them to, such as
+---its page, rather than from deeper down, where a row the screen rebuilds under the element would take them back
+---@param screen UiElement the root of the scene the element shows over
+function UIElement:takePressesOver(screen)
+  local focuser = screen.focusedChild[InputSource.anyPlayer] or screen
+  focuser:focusChild(self, InputSource.anyPlayer)
+end
+
+---Gives the presses back to the elements they came from, each passing them on to what it has selected
+function UIElement:givePressesBack()
+  for inputSource, focuser in pairs(self.focusedFrom) do
+    self:resignFocus(inputSource)
+    focuser:onFocus(inputSource)
   end
 end
 
