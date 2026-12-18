@@ -15,6 +15,7 @@ local MODES = {
 local MODE_BY_FOLDER_NAME = {["Time Attack"] = "timeattack", Endless = "endless", Puzzle = "puzzle", ["Vs Self"] = "vsSelf",
                       Training = "training", ["Challenge Mode"] = "challenge"}
 local SETTINGS_MODES = {endless = true, timeattack = true, vsSelf = true}
+local SCORE_MODES = {endless = true, timeattack = true}
 local DIFFICULTY_NAMES = {"easy", "normal", "hard", "ss_ex_mode"}
 
 -- Writes what the replay browser shows of a replay: its row's line and score, its card's line and each player's name and details,
@@ -212,6 +213,18 @@ function ReplayTextFormatter.getTitle(entry, showsResults, facts)
   return table.concat(parts, SEPARATOR)
 end
 
+-- Returns the score the replay's player made in a mode played for its score, nothing for another mode or a replay that doesn't
+-- keep it
+---@param entry ReplayEntry
+---@return string?
+local function getPointsText(entry)
+  local score = entry:getPlayerCount() > 0 and entry:getPlayerScore(1)
+  if not SCORE_MODES[entry:getMode()] or not score then
+    return nil
+  end
+  return loc("rp_points", score)
+end
+
 -- Returns each player's wins once the game ended, the winner's counting it, set apart by a dash, nothing when the replay doesn't
 -- keep them, as a game of one player doesn't
 ---@param entry ReplayEntry
@@ -235,8 +248,8 @@ local function getWinsAfterText(entry)
   return table.concat(wins, "–")
 end
 
--- Returns the score at the row's right while the results are shown: the players' wins once a game counting them ended, nothing
--- for another replay
+-- Returns the score at the row's right while the results are shown: the players' wins once a game counting them ended, or the
+-- score of a mode played for it, nothing for a replay of neither
 ---@param entry ReplayEntry
 ---@param showsResults boolean
 ---@return string?
@@ -244,7 +257,7 @@ function ReplayTextFormatter.getScore(entry, showsResults)
   if not showsResults then
     return nil
   end
-  return getWinsAfterText(entry)
+  return getWinsAfterText(entry) or getPointsText(entry)
 end
 
 -- Returns whether the replay was ranked or casual, nothing for a game of one player, which is never ranked

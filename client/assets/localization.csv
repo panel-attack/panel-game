@@ -202,7 +202,8 @@ op_shakeIntensity,Title of the slider that sets how far the shake animation move
 pause_resume,Label for the resume button in the pause menu,Resume,Continuer,Retomar,再開,Continuar,Fortsetzen,Riprendi,ดำเนินต่อ
 op_menu_music,Label for toggling menu music,Menu Music,Musique du menu,Música do menu,メニューミュージック,Música del menú,Menümusik,Musica del menu,เพลงเมนู
 rp_browser_info_challenge_stage,Label for displaying the stage of the challenge mode difficulty,Stage,Étape,Fase,ステージ,Etapa,Stufe,Fase,ด่าน
-rp_show_results,Replays: toggle row showing each replay's length and the players' wins,Show length and wins,Afficher durée et victoires,Mostrar duração e vitórias,じかんとしょうりをひょうじ,Mostrar duración y victorias,Länge und Siege zeigen,Mostra durata e vittorie,แสดงเวลาและชัยชนะ
+rp_show_results,"Replays: switch revealing each replay's results: its length, score, the players' wins and the winner",Reveal Game Results,Révéler les résultats,Revelar resultados,けっかをみせる,Revelar resultados,Ergebnisse aufdecken,Rivela i risultati,เปิดเผยผลการแข่งขัน
+rp_points,Replays: the score %1 a player made in endless or time attack,%1 points,%1 points,%1 pontos,%1 てん,%1 puntos,%1 Punkte,%1 punti,%1 คะแนน
 rp_won,Replays: chip beside the player who won,Won,Gagné,Venceu,かち,Ganó,Gewonnen,Vinto,ชนะ
 rp_search,Replays: row and title of the menu searching the replays,Search,Rechercher,Buscar,さがす,Buscar,Suchen,Cerca,ค้นหา
 rp_go_to_latest,Replays: row opening the folder of the newest replay with it selected,Go to Latest,Aller au plus récent,Ir para o mais recente,さいしんへ,Ir a lo más reciente,Zum Neuesten,Vai al più recente,ไปที่ล่าสุด

@@ -145,6 +145,22 @@ local function testAVersusScoreIsTheWinsAfterTheGame()
   logger.trace("passed test testAVersusScoreIsTheWinsAfterTheGame")
 end
 
+-- Endless and time attack are played for their score, so their rows show it with the results
+local function testAScoreModeShowsItsScoreOnlyWithTheResults()
+  local replay = soloReplay("timeattack", {level = 8, analytics = {score = 12345}})
+  assertEqual(ReplayTextFormatter.getScore(entryOf(replay), true), loc("rp_points", 12345))
+  assertEqual(ReplayTextFormatter.getScore(entryOf(replay), false), nil)
+  assertEqual(ReplayTextFormatter.getScore(entryOf(soloReplay("endless", {level = 5, analytics = {score = 870}})), true), loc("rp_points", 870))
+  logger.trace("passed test testAScoreModeShowsItsScoreOnlyWithTheResults")
+end
+
+-- A mode not played for its score, or a replay saved without one, shows no score
+local function testOtherModesAndReplaysWithoutAScoreShowNoScore()
+  assertEqual(ReplayTextFormatter.getScore(entryOf(soloReplay("vsSelf", {level = 8, analytics = {score = 500}})), true), nil)
+  assertEqual(ReplayTextFormatter.getScore(entryOf(soloReplay("endless", {level = 5})), true), nil)
+  logger.trace("passed test testOtherModesAndReplaysWithoutAScoreShowNoScore")
+end
+
 -- The card's line names the mode, the day and time it was recorded, whether it was ranked, and its stage
 local function testTheCardsLineNamesTheModeDateRankedAndStage()
   local replay, time = versusReplay()
@@ -216,6 +232,8 @@ testAReplayOfAModeTheBrowserDoesntKnowIsUnknown()
 testDayFoldersAreNamedByWhatTheGameNamedThemFor()
 testARowSaysWhatAndWhenAndTheLengthOnlyWithTheResults()
 testAVersusScoreIsTheWinsAfterTheGame()
+testAScoreModeShowsItsScoreOnlyWithTheResults()
+testOtherModesAndReplaysWithoutAScoreShowNoScore()
 testTheCardsLineNamesTheModeDateRankedAndStage()
 testAReplayWithoutItsTimeLeavesItOutOfTheCard()
 testThePlayersAreNamedWithTheirDetailsAndTheWinner()
