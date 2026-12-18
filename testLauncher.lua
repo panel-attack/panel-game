@@ -138,6 +138,7 @@ local allTests = {
   "common.tests.data.InputCompressionTests",
   "common.tests.data.GameModesTests",
   "common.tests.data.LeagueLadderTests",
+  "common.tests.data.OnlinePlayerTests",
   "server.tests.LoginTests",
   "server.tests.LeaderboardTests",
   "server.tests.RoomTests",

@@ -1,6 +1,9 @@
 local class = require("common.lib.class")
 local logger = require("common.lib.logger")
 local LeagueLadder = require("common.data.LeagueLadder")
+local ModeRating = require("common.data.ModeRating")
+local OnlinePlayer = require("common.data.OnlinePlayer")
+local GameModes = require("common.data.GameModes")
 
 ---@type LeagueRange[]
 local LEAGUE_RANGES = {
@@ -127,48 +130,71 @@ function Leaderboard:update(user_id, new_rating)
   logger.debug("done with Leaderboard.update")
 end
 
+-- Returns the placed players the playerbase knows, best first, each with their private ID and their name in the playerbase
+---@param leaderboard Leaderboard
 ---@param server Server
----@param user_id_of_requester privateUserId?
----@return {user_name: string, rating: number, is_you: boolean?}[]
-function Leaderboard:get_report(server, user_id_of_requester)
-  --returns the leaderboard as an array sorted from highest rating to lowest,
-  --with usernames from playerbase.players instead of user_ids
-  --ie report[1] will give the highest rating player's user_name and how many points they have. Like this:
-  --report[1] might return {user_name="Alice",rating=2250}
-  --report[2] might return {user_name="Bob",rating=2100,is_you=true} if Bob requested the leaderboard
-  local report = {}
-  local leaderboard_player_count = 0
-  --count how many entries there are in self.players since #self.players will not give us an accurate answer for sparse tables
-  for k, v in pairs(self.players) do
-    leaderboard_player_count = leaderboard_player_count + 1
-  end
-  for k, v in pairs(self.players) do
-    for insert_index = 1, leaderboard_player_count do
-      local player_is_leaderboard_requester = nil
-      if server.playerbase.players[k] then
-        if v.placement_done then
-          if v.rating then
-            if k == user_id_of_requester then
-              player_is_leaderboard_requester = true
-            end
-            local line = {user_name = server.playerbase.players[k], rating = v.rating, is_you = player_is_leaderboard_requester,
-                          last_ranked_game_date = getLastRankedGameDate(v.last_ranked_game_time)}
-            if report[insert_index] and report[insert_index].rating and v.rating >= report[insert_index].rating then
-              table.insert(report, insert_index, line)
-              break
-            elseif insert_index == leaderboard_player_count or #report == 0 then
-              table.insert(report, line)
-              break
-            end
-          end
-        end
-      end
+---@return {userId: privateUserId, player: LeaderboardPlayer, name: string}[]
+local function getPlacedPlayersBestFirst(leaderboard, server)
+  local placedPlayers = {}
+  for userId, player in pairs(leaderboard.players) do
+    local name = server.playerbase.players[userId]
+    if name and player.placement_done and player.rating then
+      placedPlayers[#placedPlayers + 1] = {userId = userId, player = player, name = name}
     end
   end
-  for k, v in pairs(report) do
-    v.rating = math.round(v.rating)
+  table.sort(placedPlayers, function(a, b)
+    if a.player.rating ~= b.player.rating then
+      return a.player.rating > b.player.rating
+    elseif a.name ~= b.name then
+      return a.name < b.name
+    end
+    return tostring(a.userId) < tostring(b.userId)
+  end)
+  return placedPlayers
+end
+
+-- Returns the leaderboard as released clients read it: the placed players best first, each with their name, their rating and,
+-- for the one who asked, is_you
+---@param server Server
+---@param user_id_of_requester privateUserId?
+---@return {user_name: string, rating: integer, is_you: boolean?, last_ranked_game_date: string?}[]
+function Leaderboard:get_report(server, user_id_of_requester)
+  local report = {}
+  for i, placed in ipairs(getPlacedPlayersBestFirst(self, server)) do
+    local modeRating = self:getModeRating(placed.userId) --[[@as ModeRating]]
+    report[i] = {user_name = placed.name, rating = modeRating.rating, is_you = placed.userId == user_id_of_requester or nil,
+                 last_ranked_game_date = modeRating.lastRankedGameDate}
   end
   return report
+end
+
+-- Returns the placed players best first as online players
+---@param server Server
+---@return OnlinePlayer[]
+function Leaderboard:getRankedPlayers(server)
+  local rankedPlayers = {}
+  for i, placed in ipairs(getPlacedPlayersBestFirst(self, server)) do
+    rankedPlayers[i] = OnlinePlayer(placed.player.public_player_id, placed.name, self:getModeRatings(placed.userId))
+  end
+  return rankedPlayers
+end
+
+-- Returns a placed player's standing in the leaderboard's mode, the only place its rating is turned into the one players see
+---@param userId privateUserId
+---@return ModeRating? # nil for a player who isn't placed
+function Leaderboard:getModeRating(userId)
+  local player = self.players[userId]
+  if player and player.placement_done and player.rating then
+    return ModeRating({rating = player.rating, rankedGamesPlayed = player.ranked_games_played,
+                       lastRankedGameDate = getLastRankedGameDate(player.last_ranked_game_time)})
+  end
+end
+
+-- Returns a player's standings by mode, for an online player
+---@param userId privateUserId
+---@return table<GameModeID, ModeRating> # empty for a player who isn't placed
+function Leaderboard:getModeRatings(userId)
+  return {[GameModes.nameToGameModeId[self.gameMode.name]] = self:getModeRating(userId)}
 end
 
 function Leaderboard:update_timestamp(user_id)

@@ -275,6 +275,11 @@ local function testLobbyDataComposition()
   assert(message.rooms and tableUtils.length(message.rooms) == 1)
   for id, player in pairs(message.players) do
     assert(id == player.publicId)
+    assert(player.player.publicPlayerID == id and player.player.name == player.name, "a lobby player is an online player too")
+    if player.ratings.TWO_PLAYER_VS then
+      assert(player.player.ratings.TWO_PLAYER_VS.rating == player.ratings.TWO_PLAYER_VS,
+             "the online player's versus rating is the one released clients read")
+    end
     assert((player.state == "lobby" and (player.name == "Alice" or player.name == "Berta") and tonumber(player.ratings.TWO_PLAYER_VS))
         or (player.state == "character select" and (player.name == "Ben" or player.name == "Jerry"))
         or (player.state == "spectating" and player.name == "Bob"))

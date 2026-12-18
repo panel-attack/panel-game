@@ -24,6 +24,7 @@ local Player = require("server.Player")
 local util = require("common.lib.util")
 local FileIO = require("server.FileIO")
 local GameModes = require("common.data.GameModes")
+local OnlinePlayer = require("common.data.OnlinePlayer")
 local playerName = require("common.lib.playerName")
 
 local pairs = pairs
@@ -219,7 +220,7 @@ function Server:setLobbyChanged()
   self.lobbyChanged = true
 end
 
----@alias LobbyPlayerV2 { publicId: PublicPlayerID, name: string, state: string, ratings: table<GameModeID, number?>, roomNumber: roomNumber? }
+---@alias LobbyPlayerV2 { publicId: PublicPlayerID, name: string, state: string, ratings: table<GameModeID, number?>, roomNumber: roomNumber?, player: OnlinePlayerMessage }
 ---@alias LobbyRoomV2 { roomNumber: roomNumber, state: string, gameModeId: GameModeID, players: PublicPlayerID[], spectators: PublicPlayerID[], wins: integer[], gameStartTime: integer? }
 ---@alias LobbyStateV2 { players: table<PublicPlayerID, LobbyPlayerV2>, rooms: table<roomNumber, LobbyRoomV2> }
 
@@ -229,16 +230,21 @@ function Server:lobbyStateV2()
   local rooms = {}
 
   for publicId, player in pairs(self.publicIdToPlayer) do
+    local modeRatings = {}
+    if self.leaderboard then
+      modeRatings = self.leaderboard:getModeRatings(player.userId)
+    end
+    local ratings = {}
+    for gameModeId, modeRating in pairs(modeRatings) do
+      ratings[gameModeId] = modeRating.rating
+    end
     players[publicId] = {
       publicId = publicId,
       name = player.name,
       state = player.state,
-      ratings = { },
+      ratings = ratings,
+      player = OnlinePlayer(publicId, player.name, modeRatings):toMessage(),
     }
-
-    if self.leaderboard and self.leaderboard.players[player.userId] and self.leaderboard.players[player.userId].placement_done then
-      players[publicId].ratings.TWO_PLAYER_VS = math.round(self.leaderboard.players[player.userId].rating)
-    end
   end
 
   for _, room in pairs(self.rooms) do
@@ -611,7 +617,8 @@ function Server:processMessage(message, connection)
       self:create_room(message.gameMode, player)
       return true
     elseif message.leaderboard_request then
-      connection:sendJson(ServerProtocol.sendLeaderboard(self.leaderboard:get_report(self, self.connectionToPlayer[connection].userId)))
+      connection:sendJson(ServerProtocol.sendLeaderboard(self.leaderboard:get_report(self, player.userId),
+                                                         self.leaderboard:getRankedPlayers(self)))
       return true
     elseif message.spectate_request then
       self:handleSpectateRequest(message, player)

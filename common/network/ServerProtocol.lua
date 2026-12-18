@@ -134,20 +134,17 @@ function ServerProtocol.leaveRoom(roomId, reason)
   }
 end
 
-local leaderboardReportTemplate = {
-  sender = "server",
-  type = "leaderboardReport",
-  content = nil
-}
-
+---@param report table[] the leaderboard as released clients read it
+---@param players OnlinePlayer[] best first
 ---@return {messageType: table, messageText: ServerMessage}
-function ServerProtocol.sendLeaderboard(leaderboard)
-  local leaderboardReport = leaderboardReportTemplate
-  leaderboardReport.content = leaderboard
-
+function ServerProtocol.sendLeaderboard(report, players)
+  local playerMessages = {}
+  for i, player in ipairs(players) do
+    playerMessages[i] = player:toMessage()
+  end
   return {
     messageType = msgTypes.jsonMessage,
-    messageText = leaderboardReport,
+    messageText = {sender = "server", type = "leaderboardReport", content = report, players = playerMessages},
   }
 end
 

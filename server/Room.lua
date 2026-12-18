@@ -3,6 +3,7 @@ local logger = require("common.lib.logger")
 local ServerProtocol = require("common.network.ServerProtocol")
 local NetworkProtocol = require("common.network.NetworkProtocol")
 local GameModes = require("common.data.GameModes")
+local ModeRating = require("common.data.ModeRating")
 local tableUtils = require("common.lib.tableUtils")
 local ServerPlayer = require("server.Player")
 local Signal = require("common.lib.signal")
@@ -52,7 +53,7 @@ function(self, roomNumber, players, gameMode, leaderboard)
     player:addToRoom(self)
     self.win_counts[i] = 0
     if self.leaderboard then
-      local rating = math.round(self.leaderboard:getRating(player) or 0)
+      local rating = ModeRating.getShownRating(self.leaderboard:getRating(player) or 0)
       local placementProgress = self.leaderboard:getPlacementProgress(player)
       self.ratings[i] = {
         old = rating,

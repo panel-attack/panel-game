@@ -5,6 +5,7 @@ local GameModes = require("common.data.GameModes")
 -- we don't want to test the persistence part here, do that explicitly elsewhere instead
 local MockPersistence = require("server.tests.MockPersistence")
 local ServerTesting = require("server.tests.ServerTesting")
+local ServerProtocol = require("common.network.ServerProtocol")
 
 local leaderboard = Leaderboard(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), MockPersistence)
 leaderboard.consts.PLACEMENT_MATCH_COUNT_REQUIREMENT = 2
@@ -210,6 +211,35 @@ local function testTheReportHasTheDayOfTheLastRankedGame()
   assert(dates[p6.name] == "none", "no day for a player without a ranked game, not " .. tostring(dates[p6.name]))
 end
 
+-- The report's players are online players, best first, their versus rating carrying the columns of the public leaderboard file,
+-- beside the old report that released clients read
+local function testTheReportsPlayersAreOnlinePlayers()
+  leaderboard.players[p2.userId].last_ranked_game_time = 1760000000
+  leaderboard.players[p2.userId].public_player_id = p2.publicPlayerID
+  leaderboard.players[p2.userId].ranked_games_played = 7
+  local server = {playerbase = {players = {}}}
+  for _, player in ipairs({p2, p6}) do
+    server.playerbase.players[player.userId] = player.name
+  end
+  local message = ServerProtocol.sendLeaderboard(leaderboard:get_report(server, p2.userId), leaderboard:getRankedPlayers(server)).messageText
+  local playersByName = {}
+  for _, player in ipairs(message.players) do
+    playersByName[player.name] = player
+  end
+  local reported = playersByName[p2.name]
+  assert(reported.publicPlayerID == p2.publicPlayerID, "the public player ID, not " .. tostring(reported.publicPlayerID))
+  local rating = reported.ratings[GameModes.IDs.TWO_PLAYER_VS]
+  assert(rating.rating == math.round(leaderboard.players[p2.userId].rating), "the rating, not " .. tostring(rating.rating))
+  assert(rating.rankedGamesPlayed == 7, "the ranked games played, not " .. tostring(rating.rankedGamesPlayed))
+  assert(rating.lastRankedGameDate == "2025-10-09", "the day of the last ranked game, not " .. tostring(rating.lastRankedGameDate))
+  assert(playersByName[p6.name].ratings[GameModes.IDs.TWO_PLAYER_VS].lastRankedGameDate == nil,
+         "no day for a player without a ranked game")
+  local first, last = message.players[1], message.players[#message.players]
+  assert(first.ratings[GameModes.IDs.TWO_PLAYER_VS].rating >= last.ratings[GameModes.IDs.TWO_PLAYER_VS].rating, "best first")
+  assert(#message.content == #message.players, "the old report beside them, not " .. #message.content .. " lines")
+  assert(message.content[1].user_name == first.name)
+end
+
 -- Released clients show the league name the server sends, so every rated league starts at the rating it always did
 local function testEveryLeagueStartsWhereItAlwaysDid()
   local namesByRating = {
@@ -226,6 +256,7 @@ end
 testRankedApproved()
 testEveryLeagueStartsWhereItAlwaysDid()
 testTheReportHasTheDayOfTheLastRankedGame()
+testTheReportsPlayersAreOnlinePlayers()
 testSimpleGameProcessing()
 testImpossibleGameProcessing()
 testPlacementGameProcessing()
