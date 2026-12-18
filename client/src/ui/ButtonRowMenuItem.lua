@@ -46,9 +46,9 @@ end, MenuItem)
 
 ButtonRowMenuItem.TYPE = "ButtonRowMenuItem"
 
--- Returns the answers to a question under the card asking it: buttons 24 apart and at least 60 high with their titles at 22,
--- the cancel answer first, on the left, and the default answer last, on the right, selected. Given what cancelling does, a
--- back moves to the cancel answer and a back there cancels, each with the cancel sound.
+-- Returns the answers to a question under the card asking it: buttons sharing its width 24 apart, at least 60 high with titles
+-- at 22, the cancel answer first, on the left, and the default answer last, on the right, selected. Given what cancelling does,
+-- a back moves to the cancel answer and a back there cancels, each with the cancel sound.
 ---@param answers ButtonMenuItemOptions[] the options of each answer's button, in order
 ---@param cancel fun()? what a back on the cancel answer does, which is what that answer does but for its sound; nil leaves backs
 --- to the elements the row is in
@@ -63,6 +63,7 @@ function ButtonRowMenuItem.createForQuestion(answers, cancel)
     buttons[i] = button
   end
   local row = ButtonRowMenuItem({buttons = buttons})
+  row:setLayoutRule("sizing", {horizontal = Layout.GROW})
   row:setLayoutRule("childGap", ANSWER_GAP)
   row:selectButton(#buttons)
   if cancel then

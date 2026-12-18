@@ -17,7 +17,6 @@ local TILE_GAP = 8
 local TEXT_CARD_PADDING = {left = 26, right = 26, top = 22, bottom = 22}
 local TEXT_HEADING_FONT_SIZE = 28
 local PARAGRAPH_FONT_SIZE = 18
-local PARAGRAPH_MOST_WIDTH = MenuPage.COLUMN_MOST_WIDTH - TEXT_CARD_PADDING.left - TEXT_CARD_PADDING.right
 
 -- A panel pinned above a menu page's rows showing what the open menu is about, such as a training pattern's picture and
 -- numbers, drawn from its theme's UI style file. The screen fills it with what it shows, from the parts made here.
@@ -92,6 +91,16 @@ function MenuCard.createTextHeading(options)
   return Label(options)
 end
 
+-- Returns a label of the text that fills the width of the card it is in and wraps there
+---@param options LabelOptions
+---@return Label
+local function createWrappingAtCardWidth(options)
+  options.wrapWidth = math.huge
+  local label = Label(options)
+  label:setLayoutRule("sizing", {horizontal = Layout.GROW})
+  return label
+end
+
 -- Returns a paragraph of a card of text in the theme's body font at 18 and subtitle color, wrapping at the card's width
 ---@param options LabelTextOptions
 ---@return Label
@@ -100,8 +109,7 @@ function MenuCard.createParagraph(options)
   options.fontName = Theme.FONT_NAMES.BODY
   options.fontSize = PARAGRAPH_FONT_SIZE
   options.textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE
-  options.wrapWidth = PARAGRAPH_MOST_WIDTH
-  return Label(options)
+  return createWrappingAtCardWidth(options)
 end
 
 -- Returns a warning in a card of text, such as what not to do with an ID: a paragraph in the theme's strong font and normal color
@@ -113,8 +121,7 @@ function MenuCard.createWarning(options)
   options.fontName = Theme.FONT_NAMES.STRONG
   options.fontSize = PARAGRAPH_FONT_SIZE
   options.textColorName = Theme.TEXT_COLOR_NAMES.NORMAL
-  options.wrapWidth = PARAGRAPH_MOST_WIDTH
-  return Label(options)
+  return createWrappingAtCardWidth(options)
 end
 
 -- Returns a row holding the tiles side by side, 8 apart, sharing the card's width
