@@ -68,6 +68,8 @@ local ui = {
   KeyBindingMenuItem = import("./KeyBindingMenuItem"),
   ---@source Label.lua
   Label = import("./Label"),
+  ---@source LeagueRatingCaption.lua
+  LeagueRatingCaption = import("./LeagueRatingCaption"),
   ---@source Leaderboard.lua
   Leaderboard = import("./Leaderboard"),
   ---@source LevelSlider.lua

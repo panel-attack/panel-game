@@ -174,6 +174,16 @@ Additionally it used ingame during the countdown.
 `hint`: Icon displayed on puzzle menu buttons when the puzzle has a solution/hint available. Overlaid on the right side of the button.
 `complete`: Icon displayed on puzzle menu buttons when the puzzle has been completed. Overlaid on the right side of the button, positioned to the left of the hint icon if both are present.
 
+#### League pictures
+
+The online lobby shows each player's league as the picture of the league's name in `menu/leagues`, such as `menu/leagues/Gold`, with their rating shimmering over the picture's circle. `menu/leagues/leagues.json` gives, for each league by name, the middle of the picture's circle as fractions of the picture's width and height (`circleMiddle`) and the colors of the rating (`textColors`), each a red, green and blue from 0 to 1: its letters shade from the `top` color down to the `bottom` color inside a line of the `outline` color, with a shine sweeping across them. Taking them from the picture's own colors, a light tint, its main color and its darkest shade, makes the rating go with the picture:
+
+```json
+{"Gold": {"circleMiddle": [0.5, 0.573], "textColors": {"top": [1, 0.961, 0.761], "bottom": [0.949, 0.761, 0.227], "outline": [0.29, 0.184, 0]}}}
+```
+
+A theme that draws its own league pictures gives its own `leagues.json`; a league it leaves out uses the default theme's.
+
 #### Level display
 
 Level icons have to be provided inside its own `level` subdirectory.  

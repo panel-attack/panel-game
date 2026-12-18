@@ -1,3 +1,4 @@
+local utf8 = require("common.lib.utf8Additions")
 local consts = require("common.engine.consts")
 local logger = require("common.lib.logger")
 local FileUtils = require("client.src.FileUtils")
@@ -412,32 +413,56 @@ function GraphicsUtil.getFontWithFallbacks(fontPath, fallbackPaths, fontSize)
   return f
 end
 
--- Returns where a character's ink starts and ends right of where the font starts drawing it, in the font's units, read from the
--- first of the font's files that has the character; a character without ink, such as a space, spans its width
+-- Returns where a character's ink starts and ends right of where the font starts drawing it, and below the top of its line,
+-- in the font's units, read from the first of the font's files that has the character; a character without ink, such as a
+-- space, spans its width on its baseline
 ---@param font love.Font made by getFontWithFallbacks
 ---@param character string one character
 ---@return number left
 ---@return number right
+---@return number top
+---@return number bottom
 function GraphicsUtil.getGlyphInk(font, character)
   local source = GraphicsUtil.fontGlyphSources[font]
   local ink = source.inkByCharacter[character]
   if not ink then
-    ink = {0, font:getWidth(character)}
+    local baseline = font:getBaseline()
+    ink = {0, font:getWidth(character), baseline, baseline}
     local dpiScale = font:getDPIScale()
     for _, fontPath in ipairs(source.fontPaths) do
       local rasterizer = getRasterizer(fontPath, source.size, dpiScale)
       if rasterizer:hasGlyphs(character) then
         local glyph = rasterizer:getGlyphData(character)
         if glyph:getWidth() > 0 then
-          local bearingX = glyph:getBearing()
-          ink = {bearingX / dpiScale, (bearingX + glyph:getWidth()) / dpiScale}
+          local bearingX, bearingY = glyph:getBearing()
+          local top = baseline - bearingY / dpiScale
+          ink = {bearingX / dpiScale, (bearingX + glyph:getWidth()) / dpiScale, top, top + glyph:getHeight() / dpiScale}
         end
         break
       end
     end
     source.inkByCharacter[character] = ink
   end
-  return ink[1], ink[2]
+  return ink[1], ink[2], ink[3], ink[4]
+end
+
+-- Returns the middle of the ink of a line of text from where the font starts drawing it, in the font's units: the middle of
+-- the letters' shapes rather than of the room the font gives them
+---@param font love.Font made by getFontWithFallbacks
+---@param text string one line, not empty
+---@return number x
+---@return number y
+function GraphicsUtil.getTextInkCenter(font, text)
+  local left = GraphicsUtil.getGlyphInk(font, utf8.char(utf8.codepoint(text, 1)))
+  local lastStart = utf8.offset(text, -1)
+  local _, lastRight = GraphicsUtil.getGlyphInk(font, text:sub(lastStart))
+  local right = font:getWidth(text:sub(1, lastStart - 1)) + lastRight
+  local top, bottom = math.huge, -math.huge
+  for _, codepoint in utf8.codes(text) do
+    local _, _, characterTop, characterBottom = GraphicsUtil.getGlyphInk(font, utf8.char(codepoint))
+    top, bottom = math.min(top, characterTop), math.max(bottom, characterBottom)
+  end
+  return (left + right) / 2, (top + bottom) / 2
 end
 
 -- Sets the global font, which text that doesn't choose a font is written in: the font file at the size, with the letters it

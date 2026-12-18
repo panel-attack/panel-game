@@ -111,6 +111,8 @@ end
 ---@field strokeColors table? List of red, green, blue, and alpha color for stroke, no stroke if nil
 ---@field textColor number[] the theme's color of the text, its red, green and blue from 0 to 1, see Theme.getTextColor
 ---@field opacity number how opaque the text is drawn, from 0 to 1, 1 unless an animation fades it
+---@field outlineColor number[]? the red, green, blue and alpha of the line around the text's letters, nil for none
+---@field textShader love.Shader? the shader the text's letters are drawn with, not their outline, nil for none
 ---@field drawable love.TextBatch Cached love.TextBatch for redrawing
 ---@field contentWidth number the width of the text on one line, wrapped or fitted at its width cap, with the padding
 ---@field smallestWidth number the narrowest the label gets with the padding: its whole text, its widest character when it wraps,
@@ -268,6 +270,19 @@ end
 function Label:setStrokeColors(red, green, blue, alpha)
   self.strokeColors = {red, green, blue, alpha}
   self:refreshFormatting()
+end
+
+-- Draws a line of the color around the text's letters from now on, its red, green, blue and alpha from 0 to 1, so the text reads
+-- over a busy picture
+---@param color number[]
+function Label:setOutlineColor(color)
+  self.outlineColor = color
+end
+
+-- Draws the text's letters, not their outline, with the shader from now on, which colors them in place of the text color
+---@param shader love.Shader
+function Label:setTextShader(shader)
+  self.textShader = shader
 end
 
 -- Writes the text in the theme's color of the name from now on
@@ -472,6 +487,14 @@ function Label:refreshLocalization()
 end
 
 local ROOM_SHARE_LEFT_OF_TEXT_BY_ALIGNMENT = {left = 0, center = 0.5, right = 1}
+local OUTLINE_WIDTH = 2
+local OUTLINE_RING_OFFSETS = {}
+for radius = 1, OUTLINE_WIDTH do
+  for i = 0, 11 do
+    local angle = i * math.pi / 6
+    OUTLINE_RING_OFFSETS[#OUTLINE_RING_OFFSETS + 1] = {math.cos(angle) * radius, math.sin(angle) * radius}
+  end
+end
 
 -- Returns the left of the text in the label: wrapped text is aligned line by line as it is laid out, and other text is placed
 -- by its alignment in the room the label leaves beside it
@@ -495,14 +518,26 @@ function Label:drawSelf()
     GraphicsUtil.drawRectangle("line", 0, 0, width, height, stroke[1], stroke[2], stroke[3], stroke[4])
   end
 
-  local textX = self:getTextX()
-  local textY = self.paddingTop
-  local textColor = self.textColor
-  GraphicsUtil.setColor(textColor[1], textColor[2], textColor[3], self.opacity)
+  local textX = math.round(self:getTextX())
+  local textY = math.round(self.paddingTop)
   if self.isCut then
     GraphicsUtil.clipStack:pushRectangle(0, 0, width, height)
   end
-  GraphicsUtil.draw(self.drawable, math.round(textX), math.round(textY))
+  if self.outlineColor then
+    local outline = self.outlineColor
+    GraphicsUtil.setColor(outline[1], outline[2], outline[3], outline[4] * self.opacity)
+    for _, offset in ipairs(OUTLINE_RING_OFFSETS) do
+      GraphicsUtil.draw(self.drawable, textX + offset[1], textY + offset[2])
+    end
+  end
+  local textColor = self.textColor
+  GraphicsUtil.setColor(textColor[1], textColor[2], textColor[3], self.opacity)
+  local shaderBefore = love.graphics.getShader()
+  if self.textShader then
+    love.graphics.setShader(self.textShader)
+  end
+  GraphicsUtil.draw(self.drawable, textX, textY)
+  love.graphics.setShader(shaderBefore)
   if self.isCut then
     GraphicsUtil.clipStack:pop()
   end

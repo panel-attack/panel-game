@@ -337,3 +337,61 @@ local function theAnalyticsIconsLoadOnACaseSensitiveFilesystem()
 end
 
 theAnalyticsIconsLoadOnACaseSensitiveFilesystem()
+
+-- A theme's own league pictures file lays out the leagues it gives, and the default theme's the others
+local function aThemesOwnLeaguePicturesFileLaysOutItsLeagues()
+  local path = Theme.themeDirectoryPath .. "ConfigCheck"
+  love.filesystem.createDirectory(path .. "/menu/leagues")
+  love.filesystem.write(path .. "/config.json", '{"version": 4, "id": "ConfigCheck"}')
+  love.filesystem.write(path .. "/" .. Theme.LEAGUE_PICTURES_FILE,
+                        '{"Gold": {"circleMiddle": [0.25, 0.75], "textColors": {"top": [1, 0.9, 0.8], "bottom": [0.7, 0.6, 0.5], ' ..
+                        '"outline": [0.1, 0.2, 0.3]}}}')
+  local theme = Theme(path, "ConfigCheck")
+  local isValid = theme:validate()
+  local gold, silver = theme:getLeaguePictureLayout("Gold"), theme:getLeaguePictureLayout("Silver")
+  recursiveRemoveDirectory(path)
+  assert(isValid, "a theme with a league pictures file of each league's circleMiddle and textColors should be valid")
+  assert(gold.circleMiddle[1] == 0.25 and gold.circleMiddle[2] == 0.75 and gold.textColors.top[2] == 0.9
+         and gold.textColors.bottom[1] == 0.7 and gold.textColors.outline[3] == 0.3,
+         "the theme's own layout of Gold's picture should be used")
+  local defaultSilver = defaultTheme:getLeaguePictureLayout("Silver")
+  assert(silver.circleMiddle[2] == defaultSilver.circleMiddle[2]
+         and silver.textColors.outline[1] == defaultSilver.textColors.outline[1],
+         "the default theme's layout of Silver's picture should be used")
+  assert(theme:getLeaguePictureLayout("Bismuth") == nil, "a league no theme lays out should have no layout")
+end
+aThemesOwnLeaguePicturesFileLaysOutItsLeagues()
+
+-- A league no theme has a picture for, such as one a server's own ladder names, has no picture rather than stopping the game
+local function aLeagueWithoutAPictureHasNone()
+  assert(defaultTheme:loadLeaguePicture("Bismuth") == nil, "a league no theme has a picture for should have none")
+  assert(defaultTheme:loadLeaguePicture("Gold") ~= nil, "the default theme's league should have its picture")
+end
+aLeagueWithoutAPictureHasNone()
+
+-- A theme can't be used if its league pictures file gives a league something other than a layout, which is named rather than
+-- stopping the game
+local function aLeaguePicturesFileWithANumberForALeagueIsNamed()
+  local path = Theme.themeDirectoryPath .. "ConfigCheck"
+  love.filesystem.createDirectory(path .. "/menu/leagues")
+  love.filesystem.write(path .. "/config.json", '{"version": 4, "id": "ConfigCheck"}')
+  love.filesystem.write(path .. "/" .. Theme.LEAGUE_PICTURES_FILE, '{"Gold": 5}')
+  local isValid, reason = Theme(path, "ConfigCheck"):validate()
+  recursiveRemoveDirectory(path)
+  assert(not isValid and reason:find("Gold", 1, true), "a league given a number should be named, got: " .. tostring(reason))
+end
+aLeaguePicturesFileWithANumberForALeagueIsNamed()
+
+-- A theme can't be used if its league pictures file gives a league without a circleMiddle of two numbers and textColors of three
+-- numbers each
+local function aLeaguePicturesFileWithoutAColorIsNamed()
+  local path = Theme.themeDirectoryPath .. "ConfigCheck"
+  love.filesystem.createDirectory(path .. "/menu/leagues")
+  love.filesystem.write(path .. "/config.json", '{"version": 4, "id": "ConfigCheck"}')
+  love.filesystem.write(path .. "/" .. Theme.LEAGUE_PICTURES_FILE,
+                        '{"Gold": {"circleMiddle": [0.5, 0.5], "textColors": {"top": [1, 1, 1], "bottom": [0.5, 0.5, 0.5]}}}')
+  local isValid, reason = Theme(path, "ConfigCheck"):validate()
+  recursiveRemoveDirectory(path)
+  assert(not isValid and reason:find("Gold", 1, true), "a league without an outline color should be named, got: " .. tostring(reason))
+end
+aLeaguePicturesFileWithoutAColorIsNamed()

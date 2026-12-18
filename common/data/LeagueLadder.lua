@@ -37,6 +37,14 @@ function LeagueLadder:getLeagueForRating(rating)
   return league
 end
 
+---@param rating number? a player's rating, nil for a player without one
+---@return string? # the name of the rating's league, nil without a rating
+function LeagueLadder:getLeagueName(rating)
+  if rating then
+    return self:getLeagueForRating(rating).name
+  end
+end
+
 ---@return LeagueRange[] # the ranges the ladder was built from, lowest first, as plain data to send
 function LeagueLadder:getRanges()
   local ranges = {}

@@ -647,6 +647,15 @@ function NetClient:sendPlayerSettings(player)
   self.tcpClient:sendRequest(ClientMessages.sendPlayerSettings(ServerMessages.toServerMenuState(player)))
 end
 
+---@param rating number? a player's rating, nil for a player without one
+---@return string? # the name of the rating's league, nil without a rating or without the league ladder the server sends at login
+function NetClient:getLeagueName(rating)
+  if self.leagueLadder then
+    return self.leagueLadder:getLeagueName(rating)
+  end
+  return nil
+end
+
 -- the settings of a local player that the server and the other clients in the room need to hear about
 local PLAYER_SETTINGS_SIGNALS = {
   "characterIdChanged", "selectedCharacterIdChanged", "stageIdChanged", "selectedStageIdChanged", "panelIdChanged",

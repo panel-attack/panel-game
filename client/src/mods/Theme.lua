@@ -47,8 +47,12 @@ local flags = {
 ---@field colors table<string, number[]> color palette where each value is an RGBA array of four numbers (0-1 range)
 ---@field menuImages table<string, love.Texture> the menu images loadMenuImage loaded by path, each loaded once until the theme
 ---loads its graphics again
+---@field leaguesWithoutPictures table<string, true> the names of the leagues loadLeaguePicture found no picture for, until the
+---theme loads its graphics again
 ---@field uiStyleFiles table<string, UIStyleFile> the UI style files the theme read by name, each the first time an element asked
 ---for it while the theme was current, see Theme:getUIStyleFile
+---@field leaguePictureLayouts table<string, LeaguePictureLayout>? the theme's own league picture layouts by league name, read the
+--- first time one is asked for, see Theme:getLeaguePictureLayout
 Theme =
   class(
 ---@param self Theme
@@ -59,6 +63,7 @@ Theme =
     self.version = Theme.THEME_VERSIONS.original
     self.images = {}
     self.menuImages = {}
+    self.leaguesWithoutPictures = {}
     self.fontMaps = {}
     self.sounds = {}
     self.musics = {}
@@ -945,6 +950,7 @@ function Theme:deinitializeGraphics()
 
   self.fontMaps = nil
   self.menuImages = {}
+  self.leaguesWithoutPictures = {}
 end
 
 function Theme:graphics_init(full)
@@ -1242,6 +1248,85 @@ function Theme:addUIStyleFileProblems(problems)
   end
 end
 
+Theme.LEAGUE_PICTURES_FILE = "menu/leagues/leagues.json"
+
+-- Where the circle of a league's picture is, and the colors of a text written over it, such as a player's rating: shades of the
+-- picture's own colors, so the text matches the picture
+---@class LeaguePictureLayout
+---@field circleMiddle number[] the middle of the picture's circle: how far across and down the picture it is, as fractions of the
+--- picture's width and height
+---@field textColors ShimmerColors the colors of a text written over the circle
+
+-- Adds to the problems each way the theme's league pictures file isn't a circleMiddle and textColors by league name
+---@param problems string[]
+function Theme:addLeaguePicturesFileProblems(problems)
+  local filePath = self.path .. "/" .. Theme.LEAGUE_PICTURES_FILE
+  if not fileUtils.exists(filePath) then
+    return
+  end
+  local layouts = fileUtils.readJsonFile(filePath)
+  if type(layouts) ~= "table" then
+    problems[#problems + 1] = filePath .. " needs each league picture's circleMiddle and textColors by league name"
+    return
+  end
+  local leagueNames = tableUtils.getKeys(layouts)
+  table.sort(leagueNames)
+  for _, leagueName in ipairs(leagueNames) do
+    local layout = layouts[leagueName]
+    local colors = type(layout) == "table" and layout.textColors
+    if type(colors) ~= "table" or not tableUtils.isNumbers(layout.circleMiddle, 2) or not tableUtils.isNumbers(colors.top, 3)
+       or not tableUtils.isNumbers(colors.bottom, 3) or not tableUtils.isNumbers(colors.outline, 3) then
+      problems[#problems + 1] = filePath .. " needs for " .. tostring(leagueName) .. " a circleMiddle of two fractions, how far " ..
+        "across and down the picture its circle's middle is, and textColors whose top, bottom and outline are each three numbers " ..
+        "from 0 to 1"
+    end
+  end
+end
+
+---@param themePath string
+---@return table<string, LeaguePictureLayout> # the layouts of the league pictures file in the theme's folder, none without one
+local function readLeaguePictureLayouts(themePath)
+  local filePath = themePath .. "/" .. Theme.LEAGUE_PICTURES_FILE
+  if not fileUtils.exists(filePath) then
+    return {}
+  end
+  return fileUtils.readJsonFile(filePath) or {}
+end
+
+---@type table<string, LeaguePictureLayout>?
+local defaultLeaguePictureLayouts
+
+-- Returns the picture of the named league in the theme's menu/leagues folder, the default theme's when the theme has none, nil
+-- for a league neither has one for, such as one a server's own ladder names
+---@param leagueName string
+---@return love.Texture?
+function Theme:loadLeaguePicture(leagueName)
+  local path = "leagues/" .. leagueName
+  if not self.menuImages[path] and not self.leaguesWithoutPictures[leagueName] then
+    local picture = self:load_theme_img("menu/" .. path)
+    if picture then
+      self.menuImages[path] = picture
+    else
+      self.leaguesWithoutPictures[leagueName] = true
+    end
+  end
+  return self.menuImages[path]
+end
+
+-- Returns the layout of the named league's picture: the theme's own, or else the default theme's, as a theme without its own
+-- league pictures draws the default theme's; nil for a league neither has one for
+---@param leagueName string
+---@return LeaguePictureLayout?
+function Theme:getLeaguePictureLayout(leagueName)
+  if not self.leaguePictureLayouts then
+    self.leaguePictureLayouts = readLeaguePictureLayouts(self.path)
+  end
+  if not defaultLeaguePictureLayouts then
+    defaultLeaguePictureLayouts = readLeaguePictureLayouts(Theme.defaultThemeDirectoryPath)
+  end
+  return self.leaguePictureLayouts[leagueName] or defaultLeaguePictureLayouts[leagueName]
+end
+
 -- Returns the named UI style file, which the theme reads the first time it is asked for: the theme's own, or else the default
 -- theme's, so a theme reads only the files of the elements drawn while it is current. Errors if the default theme has no file of
 -- the name, which is then a mistake in the code naming it.
@@ -1284,6 +1369,7 @@ function Theme:validate()
   self:addFontProblems(configData.fonts, problems)
   self:addTextColorProblems(configData.textColors, problems)
   self:addUIStyleFileProblems(problems)
+  self:addLeaguePicturesFileProblems(problems)
   if #problems > 0 then
     return false, table.concat(problems, "\n")
   end
