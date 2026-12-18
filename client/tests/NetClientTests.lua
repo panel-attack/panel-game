@@ -6,6 +6,9 @@ local ClientProtocol = require("common.network.ClientProtocol")
 local ServerProtocol = require("common.network.ServerProtocol")
 local ServerMessages = require("client.src.network.ServerMessages")
 local json = require("common.lib.dkjson")
+local OnlinePlayer = require("common.data.OnlinePlayer")
+local ModeRating = require("common.data.ModeRating")
+local GameModes = require("common.data.GameModes")
 
 -- A connected socket that delivers whatever is put in incoming on the next read and records what is sent
 local function fakeSocket()
@@ -317,3 +320,20 @@ local function testALoginResponseKeepsTheLeagueRanges()
 end
 
 testALoginResponseKeepsTheLeagueRanges()
+
+-- The lobby's players and the leaderboard's come back from the wire as online players, with their rating in each mode
+local function testTheServersPlayersComeBackAsOnlinePlayers()
+  local VS = GameModes.IDs.TWO_PLAYER_VS
+  local amy = OnlinePlayer(7, "Amy", {[VS] = ModeRating({rating = 1650, lastRankedGameDate = "2026-12-17"})})
+  local lobbyPlayers = {[7] = {publicId = 7, name = "Amy", state = "lobby", ratings = {[VS] = 1650}, player = amy:toMessage()}}
+  local lobby = ServerMessages.sanitizeMessage(json.decode(json.encode(ServerProtocol.lobbyStateV2(lobbyPlayers, {}).messageText)))
+  local lobbyAmy = lobby.content.players[7].player
+  assert(lobbyAmy.publicPlayerID == 7 and lobbyAmy:getRating(VS).rating == 1650, "the lobby's player is an online player")
+
+  local leaderboard = ServerMessages.sanitizeMessage(json.decode(json.encode(ServerProtocol.sendLeaderboard({}, {amy}).messageText)))
+  local rankedAmy = leaderboard.leaderboardReport[1]
+  assert(rankedAmy.name == "Amy" and rankedAmy:getRating(VS).lastRankedGameDate == "2026-12-17",
+         "the leaderboard's player is an online player")
+end
+
+testTheServersPlayersComeBackAsOnlinePlayers()

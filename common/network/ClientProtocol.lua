@@ -117,7 +117,7 @@ function ClientProtocol.requestLeaderboard(gameModeId)
   return {
     messageType = msgTypes.jsonMessage,
     messageText = leaderboardRequestMessage,
-    responseTypes = {"leaderboard_report"}
+    responseTypes = {"leaderboardReport"}
   }
 end
 

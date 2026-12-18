@@ -459,6 +459,38 @@ local function testTheHintBarFollowsTheLanguage()
   logger.trace("passed test testTheHintBarFollowsTheLanguage")
 end
 
+-- A leaderboard's line on a phone held upright fits a rank and a rating of four digits at their full size, their columns' widths,
+-- as a long leaderboard of every league reaches them, the name giving way to them, with the league's picture right of the rating
+local function testALeaderboardLineFitsALongRank()
+  local line = ui.LeaderboardMenuItem({rank = 9999, name = "AVeryLongPlayerName", rating = 9999,
+                                       leaguePicture = GAME.theme:loadLeaguePicture("Gold")})
+  line:setLayoutRule("floating", Layout.floatAt("leftTop", 0, 100))
+  line:setLayoutRule("sizing", {horizontal = Layout.fixed(340), vertical = Layout.fixed(Layout.TOUCH_TARGET_SIZE)})
+  GAME.uiRoot:addChild(line)
+  GAME.uiRoot:layOut()
+  local rank, rating, picture = line.rankLabel, line.ratingLabel, line.leaguePicture
+  local rankShownSize, ratingShownSize = rank.shownFontSize, rating.shownFontSize
+  local rankWidth, rankColumnWidth = rank.layoutRect.width, rank.parent.layoutRect.width
+  local ratingRight = rating:getScreenPos() + rating.layoutRect.width
+  local pictureLeft = picture:getScreenPos()
+  local pictureRight = pictureLeft + picture.layoutRect.width
+  local ratingNeededWidth = rating:getFont():getWidth("9999")
+  local ratingWidth = rating.layoutRect.width
+  local lineInnerRight = line:getScreenPos() + line.layoutRect.width - line.layoutRules.padding.right
+  local name = line.title
+  line:detach()
+  for _, label in ipairs({rank, rating}) do
+    assert(label.fontName == name.fontName and label.fontSize == name.fontSize and label.textColor == name.textColor,
+           "the rank and the rating are written as the name is")
+  end
+  assertEqual(rankShownSize, rank.fontSize, "The font size the rank 9999 is shown at")
+  assert(rankWidth <= rankColumnWidth, "the rank is " .. rankWidth .. " wide in its " .. rankColumnWidth .. " wide column")
+  assertEqual(ratingShownSize, rating.fontSize, "The font size the rating 9999 is shown at")
+  assert(ratingWidth >= ratingNeededWidth, "the rating is " .. ratingWidth .. " wide for its " .. ratingNeededWidth .. " wide text")
+  assert(pictureLeft >= ratingRight, "the league's picture starts at " .. pictureLeft .. ", left of the rating's end at " .. ratingRight)
+  assert(pictureRight <= lineInnerRight, "the picture ends at " .. pictureRight .. " in a line whose room ends at " .. lineInnerRight)
+end
+
 testARoundIconButtonShowsItsIconInsideIt()
 testTappingARoundIconButtonClicksIt()
 testTheTopBarAtHomeShowsTheGameName()
@@ -475,6 +507,7 @@ testTheHintBarNamesTheKeysTheKeyboardsConfigurationBinds()
 testTheHintBarNamesTheButtonsTheControllersConfigurationBinds()
 testTheHintBarHidesForAControllerWithoutAConfiguration()
 testTheHintBarsLastHintEndsShortOfItsRight()
+testALeaderboardLineFitsALongRank()
 testAHintsButtonIsAtLeastRound()
 testTheHintBarHidesForTouch()
 testTheHintBarIsDrawnForTheDeviceOnTheFrameItChanges()

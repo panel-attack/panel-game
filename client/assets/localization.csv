@@ -33,24 +33,12 @@ go_,,Go!,Commencer,Vai!,GO!,¡Adelante!,Los!,Via!,ไป !
 endless_modern,new difficulty style in endless / time attack,Modern,Moderne,Moderno,モダン,Moderno,Modern,Moderno,ทันสมัย
 join_community,,Join the community at %1,Rejoignez la communauté sur %1,Participe da comunidade em %1,コミュニティに参加しよう %1,Únete a nuestra comunidad en %1,Tritt unserer Community bei unter %1,Unisciti alla community su %1,เข้าร่วมกลุ่มได้ที่ %1
 lb_alone,,You are all alone in the lobby :(,Vous êtes seul dans le salon :(,Você está sozinho(a) no lobby :(,ぼっち　(´・ω・`),No hay nadie en la sala :(,Du bist ganz alleine in der Lobby :<,Sei tutto solo nella lobby :(,ในล็อบบี้ตอนนี้มีคุณคนเดียว :(
-lb_back,,Back to main menu,Revenir au menu principal,Voltar ao menu principal,メインメニューに戻る,Volver al menú principal,Zurück zum Hauptmenü,Torna al menù principale,กลับสู่เมนูหลัก
 lb_error_msg,,Error message received from the server:,Message d'erreur du serveur :,Mensagem de erro recebida do servidor:,サーバーから受信したエラーメッセージ：,Mensaje de error recibido del servidor:,Fehlernachricht vom Server erhalten:,Messaggio d'errore ricevuto dal server:,ข้อความแสดงข้อผิดพลาดที่ได้รับจากเซิร์ฟเวอร์:
-lb_header_board,,"Leaderboard
-  Rank  Rating   Player","Classement
-  Rang  Score   Joueur","Placar de Classificação
-  Rank  Classificação  Jogador","ランキング
- 順位 レート プレイヤー","Clasificación
-Posición Puntos Jugador","Rangliste
- Rang  Punkte  Spieler","Classifica
-  Posizione  Punteggio   Giocatore","ตารางคะแนน
-แรงค์ เรทติ้ง ผู้เล่น"
-lb_show_board,,Show Leaderboard,Afficher le classement,Mostrar Placar de Classificação,ランキングを表示,Mostrar clasificación,Rangliste anzeigen,Mostra la classifica,แสดงตารางคะแนน
 lb_login,,Logging in...,Connexion en cours...,Iniciando sessão...,ログインしています...,Iniciando sesión...,Anmeldung...,Accesso in corso...,กำลังเข้าสู่ระบบ
-lb_received,,(wants to play with you :o),(vous invite à jouer :o),(quer jogar com você :o),（対戦を申し込まれました！（・o・））,(quiere jugar contigo :o),(möchte mit dir spielen),(vuole giocare con te :o),(อยากเล่นกับคุณ :o)
-lb_request,,(request sent),(demande envoyée),(solicitação enviada),（対戦申請中）,(solicitud enviada),(Anfrage gesendet),(richiesta inviata),(ส่งคำขอแล้ว)
+lb_received,Online: badge of a player who challenged you to a match,Challenged you,Vous a défié,Desafiou você,ちょうせんがきた,Te ha retado,Hat dich herausgefordert,Ti ha sfidato,ท้าคุณแล้ว
+lb_request,"Online: badge of a player you challenged to a match, until they accept",Waiting on them,En attente,Aguardando,へんじまち,Esperando respuesta,Wartet auf Antwort,In attesa,รอคำตอบ
 lb_select_player,,Select a player name to ask for a match.,Sélectionnez un joueur avec qui jouer.,Selecione um nome de jogador para solicitar uma partida.,プレイヤー名を選択して対戦を申し込んで下さい。,Selecciona un jugador para enviarle solicitud de partida.,"Wähle einen Spieler aus, um ihn herauszufordern.",Seleziona il nome di un giocatore con cui giocare.,กดที่ชื่อผู้เล่น เพื่อขอเล่นด้วย
-lb_hide_board,,Hide Leaderboard,Cacher le classement,Ocultar Placar de Classificação,ランキングを非表示,Ocultar clasificación,Rangliste verbergen,Nascondi la classifica,ซ่อนตารางคะแนน
-lb_spectate,,spectate,regarder,assistir,観戦する,mirar a,zuschauen,Assisti,ดูคนอื่นเล่น
+lb_spectate,Online: heading over the rooms that can be watched,Spectate,Regarder,Assistir,観戦,Mirar,Zuschauen,Assisti,ดูคนอื่นเล่น
 lb_user_new,,"Welcome, new user: %1","Bienvenue, nouvel utilisateur : %1","Bem-vindo(a), novo(a) usuário(a): %1",ようこそ、新しいユーザー：%1,"Bienvenido, nuevo usuario: %1","Willkommen, neuer Spieler %1","Benvenuto, nuovo utente: %1",ยินดีต้อนรับ ผู้ใช้ใหม่: %1
 lb_user_update,,"Welcome, your username has been updated.
 
@@ -387,7 +375,6 @@ Bitte konfiguriere genügend Eingabemethoden und versuche es erneut.","Ci sono p
 Si prega di configurare sufficienti configurazioni di input e riprovare.","มีผู้เล่นในเครื่องมากกว่าการตั้งค่าปุ่มที่กำหนดไว้
 โปรดตั้งค่าปุ่มให้เพียงพอแล้วลองอีกครั้ง"
 translation_disclaimer,Disclaimer shown in language selection to inform about the quality / source of translation,,La traduction initiale est effectuée à l'aide d'outils et peut être de qualité médiocre. La traduction peut être améliorée par la communauté.,A tradução inicial é feita com ferramentas e pode não estar à altura dos padrões. A tradução está aberta a melhorias da comunidade.,初期翻訳はツールによって行われ、水準に達していない可能性があります。翻訳はコミュニティからの改善を受け入れています。,La traducción inicial se realizó con herramientas y puede ser de calidad inferior. La traducción está abierta a mejoras por parte de la comunidad.,Die erste Übersetzung von neuem Text wird mit Tools durchgeführt und kann fehlerhaft sein. Übersetzungen sind offen für Verbesserungsvorschläge aus der Community.,La traduzione iniziale viene eseguita con strumenti e potrebbe non essere di qualità ottimale. La traduzione è aperta a miglioramenti da parte della comunità.,การแปลเบื้องต้นทำโดยใช้เครื่องมือและอาจมีคุณภาพไม่ดีนัก ชุมชนสามารถช่วยปรับปรุงการแปลได้
-gm_time_attack,Name of the score attack game mode with time limit,Time Attack,Contre la montre,Contra o tempo,スコアアタック,Contrarreloj,Time Attack,A Tempo,จับเวลา
 game_abort,Message displayed to spectators and opponents when a player aborts an online game,Game aborted by %1,Partie abandonnée par %1,Partida cancelada por %1,%1がゲームを中断しました,Partida cancelada por %1,%1 hat das Spiel abgebrochen,Partita interrotta da %1,%1 ยกเลิกเกม
 pause_skip_puzzle,Label for the pause menu button in puzzle sessions that moves the current puzzle to the end of the session,Skip for now,Passer pour l'instant,Pular por enquanto,後回しにする,Saltar por ahora,Vorerst überspringen,Salta per ora,ข้ามไปก่อน
 puzzle_set_name_novice_garbage_chains,,Garbage Chains,Chaînes de déchets,Correntes de Lixo,ガーベッジチェイン,Cadenas de Escombros,Müllketten,Catene di Spazzatura,เชนขยะ
@@ -439,6 +426,27 @@ menu_online,Main menu: playing over the internet,Online,En ligne,Online,オン�
 menu_replays,Main menu: saved games,Replays,Replays,Replays,リプレイ,Repeticiones,Replays,Replay,รีเพลย์
 menu_settings,Main menu: settings,Settings,Paramètres,Configurações,せってい,Ajustes,Einstellungen,Impostazioni,การตั้งค่า
 menu_settings_sub,Main menu: under Settings,"Controls, Display, Audio and more","Commandes, affichage, audio et plus","Controles, tela, áudio e mais",そうさ、がめん、サウンドなど,"Controles, pantalla, audio y más","Steuerung, Anzeige, Audio und mehr","Comandi, schermo, audio e altro",การควบคุม หน้าจอ เสียง และอื่นๆ
+lb_players,Online: the tab of the players and rooms in the lobby,Players,Joueurs,Jogadores,プレイヤー,Jugadores,Spieler,Giocatori,ผู้เล่น
+lb_leaderboard,Online: the tab of the ranked players' ratings,Leaderboard,Classement,Placar,ランキング,Clasificación,Rangliste,Classifica,กระดานผู้นำ
+lb_challenge,Online: what picking a mode does in a player's challenge card while neither of you challenged the other to it,Challenge,Défier,Desafiar,ちょうせん,Retar,Herausfordern,Sfida,ท้าดวล
+lb_accept,Online: what picking a mode does in a player's challenge card while they challenged you to it,Accept,Accepter,Aceitar,うける,Aceptar,Annehmen,Accetta,ตอบรับ
+lb_cancel,Online: what picking a mode does in a player's challenge card while you challenged them to it,Cancel,Annuler,Cancelar,とりけす,Cancelar,Abbrechen,Annulla,ยกเลิก
+lb_challenged_you,Online: under a mode in a player's challenge card; %1 is their name,%1 challenged you,%1 vous a défié,%1 desafiou você,%1からちょうせんされた,%1 te ha retado,%1 hat dich herausgefordert,%1 ti ha sfidato,%1 ท้าคุณ
+lb_waiting_for,Online: under a mode you challenged a player to in their challenge card; %1 is their name,Waiting for %1 to accept,En attente de la réponse de %1,Aguardando %1 aceitar,%1のへんじをまっています,Esperando a que %1 acepte,"Warte, bis %1 annimmt",In attesa che %1 accetti,รอ %1 ตอบรับ
+lb_challenge_note,Online: under the modes in a player's challenge card; %1 is their name,%1 gets a notification when you challenge. The match starts once you have both picked the same mode.,%1 reçoit une notification quand vous le défiez. La partie commence dès que vous avez tous les deux choisi le même mode.,%1 recebe uma notificação quando você desafia. A partida começa quando vocês dois escolherem o mesmo modo.,ちょうせんすると%1にしらせがとどきます。ふたりがおなじモードをえらぶとしあいがはじまります。,%1 recibe un aviso cuando le retas. La partida empieza cuando los dos hayáis elegido el mismo modo.,"%1 wird benachrichtigt, wenn du herausforderst. Das Spiel beginnt, sobald ihr beide denselben Modus gewählt habt.",%1 riceve una notifica quando lo sfidi. La partita inizia quando avete scelto entrambi la stessa modalità.,%1 จะได้รับการแจ้งเตือนเมื่อคุณท้า การแข่งขันจะเริ่มเมื่อทั้งคู่เลือกโหมดเดียวกัน
+lb_leaderboard_loading,Online: over the leaderboard until the server sends it,Loading the leaderboard...,Chargement du classement...,Carregando o placar...,ランキングをよみこみ中...,Cargando la clasificación...,Rangliste wird geladen...,Caricamento della classifica...,กำลังโหลดกระดานผู้นำ...
+lb_league,"Online: the leaderboard's row picking the league whose players it shows",League,Ligue,Liga,リーグ,Liga,Liga,Lega,ลีก
+lb_all_leagues,"Online: the choice of the leaderboard's league row showing every league's players",All leagues,Toutes les ligues,Todas as ligas,すべてのリーグ,Todas las ligas,Alle Ligen,Tutte le leghe,ทุกลีก
+lb_last_ranked_game,"Online: the leaderboard's row picking how long ago a player's last ranked game can be for them to show",Last ranked game,Dernière partie classée,Última partida ranqueada,最後のランク戦,Última partida clasificatoria,Letztes Ranglistenspiel,Ultima partita classificata,เกมจัดอันดับล่าสุด
+lb_last_days,"Online: a choice of the leaderboard's last ranked game row, showing the players of a ranked game in the last %1 days",Last %1 days,%1 derniers jours,Últimos %1 dias,過去%1日,Últimos %1 días,Letzte %1 Tage,Ultimi %1 giorni,%1 วันล่าสุด
+lb_last_year,"Online: a choice of the leaderboard's last ranked game row, showing the players of a ranked game in the last year",Last year,Dernière année,Último ano,過去1年,Último año,Letztes Jahr,Ultimo anno,1 ปีล่าสุด
+lb_any_time,"Online: a choice of the leaderboard's last ranked game row, showing every ranked player",Any time,Toutes les dates,Qualquer data,すべて,Cualquier fecha,Jederzeit,Sempre,ทุกช่วงเวลา
+lb_rank,Online: the leaderboard's column of each player's place,RANK,RANG,POSIÇÃO,じゅんい,PUESTO,PLATZ,POSIZIONE,อันดับ
+lb_player,Online: the leaderboard's column of each player's name,PLAYER,JOUEUR,JOGADOR,プレイヤー,JUGADOR,SPIELER,GIOCATORE,ผู้เล่น
+lb_rating,Online: the leaderboard's column of each player's rating,RATING,CLASSEMENT,CLASSIFICAÇÃO,レート,CLASIFICACIÓN,WERTUNG,PUNTEGGIO,เรทติ้ง
+lb_room_playing,Online: under a room whose players are in a game,Playing,En jeu,Jogando,プレイ中,Jugando,Im Spiel,In gioco,กำลังเล่น
+lb_room_character_select,Online: under a room whose players are choosing their characters,Choosing characters,Choix des personnages,Escolhendo personagens,キャラクターせんたく中,Eligiendo personajes,Charakterwahl,Scelta dei personaggi,กำลังเลือกตัวละคร
+lb_room_paused,Online: under a room whose game is paused,Paused,En pause,Pausado,ポーズ中,En pausa,Pausiert,In pausa,หยุดชั่วคราว
 menu_challenge,Single Player: challenge mode,Challenge,Défi,Desafio,チャレンジ,Desafío,Herausforderung,Sfida,ท้าทาย
 menu_missions,Single Player: puzzles and other boards with a goal,Missions,Missions,Missões,ミッション,Misiones,Missionen,Missioni,ภารกิจ
 menu_endless,Single Player: endless mode,Endless,Infini,Infinito,エンドレス,Infinito,Endlos,Infinito,ไม่มีที่สิ้นสุด

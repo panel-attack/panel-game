@@ -73,6 +73,8 @@ The elements drawn from a UI style file, and the states each can be in:
 | `TrainingPatternPicture.json` | The well on Training's card behind the picked pattern's garbage, which the character's garbage art draws over | none |
 | `BackingPanel.json` | The dark panel under text that sits on the menu background: System info's lines and the input configuration's section headings | none |
 | `MenuPageRowsArea.json` | The room holding a menu screen's card over its rows | `default`, `table` (the card heads a table whose lines are the rows, such as the online leaderboard's: the plate under the card and the rows) |
+| `LeaderboardHeader.json` | The bar naming the columns of the online leaderboard's table, pinned over its lines on the table's plate | none |
+| `LeaderboardMenuItem.json` | A line of the online leaderboard's table, on the table's plate | `default`, `shaded` (every other line), `own` (the player's own line), `selected`, `pressed` |
 | `TabsMenuItemFrame.json` | The selection's frame over a row of tabs, such as the online screen's, drawn over the picked tab too while the selection is on the row | none |
 | `MenuButtonGroup.json` | The well a menu row's group of choices sits on | none |
 | `MenuButtonGroupChoice.json` | One choice of a menu row's group | `default`, `pressed`, `picked` (it is the group's chosen one), `pickedPressed`, as a button's |

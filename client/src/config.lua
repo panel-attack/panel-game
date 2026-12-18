@@ -55,6 +55,7 @@ require("client.src.globals")
 ---@field windowX number?
 ---@field windowY number?
 ---@field discordCommunityShown boolean
+---@field leaderboardActiveDays integer the online leaderboard shows the players of a ranked game in the last this many days, every player when 0
 config = {
     -- The last used engine version
     version                       = consts.ENGINE_VERSION,
@@ -138,6 +139,7 @@ config = {
     windowX                       = nil,
     windowY                       = nil,
     discordCommunityShown         = false,
+    leaderboardActiveDays         = 90,
   }
 
   -- writes to the "conf.json" file
@@ -301,6 +303,9 @@ config = {
           end
           if type(read_data.enableMenuMusic) == "boolean" then
             configTable.enableMenuMusic = read_data.enableMenuMusic
+          end
+          if type(read_data.leaderboardActiveDays) == "number" then
+            configTable.leaderboardActiveDays = read_data.leaderboardActiveDays
           end
           if type(read_data.discordCommunityShown) == "boolean" then
             configTable.discordCommunityShown = read_data.discordCommunityShown

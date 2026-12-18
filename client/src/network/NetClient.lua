@@ -16,6 +16,7 @@ local GameCatchUpScene = require("client.src.scenes.GameCatchUpScene")
 local GameBaseScene = require("client.src.scenes.GameBaseScene")
 local LoginRoutine = require("client.src.network.LoginRoutine")
 local LeagueLadder = require("common.data.LeagueLadder")
+local OnlineLeaderboard = require("client.src.network.OnlineLeaderboard")
 local MessageTransition = require("client.src.scenes.Transitions.MessageTransition")
 local LevelData = require("common.data.LevelData")
 local GameModes = require("common.data.GameModes")
@@ -29,10 +30,23 @@ local LOGOUT_TIMEOUT_SECONDS = 0.5
 -- Most functions of NetClient are private as they only should get triggered via incoming server messages
 --  that get automatically processed via NetClient:update
 
+-- A player of the lobby as the client keeps them, their online player rebuilt from the message the server sent
+---@class LobbyPlayer
+---@field publicId PublicPlayerID
+---@field name string
+---@field state PlayerState
+---@field roomNumber roomNumber?
+---@field player OnlinePlayer
+
+-- The lobby's players and rooms as the client keeps them from the server's update
+---@class LobbyState
+---@field players table<PublicPlayerID, LobbyPlayer>
+---@field rooms table<roomNumber, LobbyRoomV2>
+
 -- Empties the lobby data and tells the lobby, so it stops showing players and rooms until the server sends them again
 local function resetLobbyData(self)
   ---@class PersonalizedLobbyDataV2
-  ---@field players table<PublicPlayerID, LobbyPlayerV2>
+  ---@field players table<PublicPlayerID, LobbyPlayer>
   ---@field outgoingChallenges table<PublicPlayerID, table<GameModeID, boolean>>
   ---@field incomingChallenges table<PublicPlayerID, table<GameModeID, boolean>>
   ---@field rooms table<roomNumber, LobbyRoomV2>
@@ -46,7 +60,7 @@ local function resetLobbyData(self)
 end
 
 ---@param self NetClient
----@param lobbyStateV2Message { content: LobbyStateV2 }
+---@param lobbyStateV2Message { content: LobbyState }
 local function updateLobbyStateV2(self, lobbyStateV2Message)
   local lobbyStateV2 = lobbyStateV2Message.content
   if lobbyStateV2.players then
@@ -458,7 +472,6 @@ end
 
 ---@class NetClient : Signal
 ---@field tcpClient TcpClient
----@field leaderboard table
 ---@field pendingResponses table
 ---@field state NetClientStates
 ---@field lobbyListeners table<string, MessageListener>
@@ -475,7 +488,6 @@ end
 ---@overload fun(): NetClient
 local NetClient = class(function(self)
   self.tcpClient = TcpClient()
-  self.leaderboard = nil
   self.pendingResponses = {}
   self.state = states.OFFLINE
   self.serverTimeDelta = 0
@@ -656,6 +668,15 @@ function NetClient:getLeagueName(rating)
   return nil
 end
 
+-- Makes the player's style modern and tells the server, as the server's games are played modern
+---@param player Player
+function NetClient:useModernStyle(player)
+  if player.settings.style ~= GameModes.Styles.MODERN then
+    player:setStyle(GameModes.Styles.MODERN)
+    self:sendPlayerSettings(player)
+  end
+end
+
 -- the settings of a local player that the server and the other clients in the room need to hear about
 local PLAYER_SETTINGS_SIGNALS = {
   "characterIdChanged", "selectedCharacterIdChanged", "stageIdChanged", "selectedStageIdChanged", "panelIdChanged",
@@ -793,8 +814,8 @@ function NetClient:update()
         GAME.theme:playCancelSfx()
         self.pendingResponses.leaderboardUpdate = nil
       elseif status == "received" then
-        self.leaderboard = value.leaderboard_report
-        self:emitSignal("leaderboardUpdate", self.leaderboard)
+        self:emitSignal("leaderboardUpdate", OnlineLeaderboard(value.leaderboardReport, self.leagueLadder,
+                                                                  GAME.localPlayer.publicId))
         self.pendingResponses.leaderboardUpdate = nil
       end
     end

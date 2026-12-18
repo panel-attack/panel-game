@@ -1,0 +1,10 @@
+{
+  "drawables": [
+    {
+      "children": [
+        {"type": "SlicedImage", "filePath": "menu/TableHeader", "slice": [12, 12, 12, 12], "tint": [0.031, 0.039, 0.11],
+         "alpha": 0.55}
+      ]
+    }
+  ]
+}

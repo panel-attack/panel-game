@@ -1,6 +1,5 @@
 local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
-local touchHandler = require("client.src.ui.touchHandler")
 local logger = require("common.lib.logger")
 
 local function box(width, height)
@@ -101,53 +100,6 @@ local function testScrollContainerMovesItsContent()
   logger.trace("passed test testScrollContainerMovesItsContent")
 end
 
-local function testScrollMenuStacksItsChildrenBelowItsPadding()
-  local menu = ui.ScrollMenu({childGap = 6, padding = 10, layoutRules = {sizing = Layout.fixedSize(100, 100)}})
-  local first, second = box(80, 20), box(80, 20)
-  menu:addChild(first)
-  menu:addChild(second)
-  menu:layOut()
-  assert(screenY(first) == 10 and screenY(second) == 36, "children at " .. screenY(first) .. " and " .. screenY(second))
-  logger.trace("passed test testScrollMenuStacksItsChildrenBelowItsPadding")
-end
-
-local function testScrollMenuScrollsToTheSelectedChild()
-  local menu = ui.ScrollMenu({childGap = 0, padding = 0, layoutRules = {sizing = Layout.fixedSize(100, 50)}})
-  local children = {}
-  for i = 1, 4 do
-    local label = ui.Label.createBody({text = "x", translate = false})
-    children[i] = ui.TextButton({label = label, layoutRules = {sizing = Layout.fixedSize(80, 20)}})
-    menu:addChild(children[i])
-  end
-  menu:layOut()
-  menu:select(children[4])
-  local bottom = screenY(children[4]) + children[4].layoutRect.height
-  assert(near(bottom, 50), "last child ends at " .. bottom)
-  logger.trace("passed test testScrollMenuScrollsToTheSelectedChild")
-end
-
-local function testATouchOnAScrollMenuChildPartlyInViewSelectsItWithoutScrolling()
-  local menu = ui.ScrollMenu({
-    childGap = 0,
-    padding = 0,
-    layoutRules = {sizing = Layout.fixedSize(100, 50), floating = Layout.floatAt("leftTop", 500, 500)}
-  })
-  for _ = 1, 4 do
-    local label = ui.Label.createBody({text = "x", translate = false})
-    menu:addChild(ui.TextButton({label = label, layoutRules = {sizing = Layout.fixedSize(80, 20)}}))
-  end
-  GAME.uiRoot:addChild(menu)
-  GAME.uiRoot:layOut()
-  -- the third child reaches from 40 to 60, 10 past the menu's end
-  touchHandler:touch(510, 545)
-  local scrolledByTheTouch = menu.scrollY
-  touchHandler:release(0, 0)
-  menu:detach()
-  assert(menu.selectedIndex == 3, "selected child " .. tostring(menu.selectedIndex))
-  assert(scrolledByTheTouch == 0, "the touch scrolled the menu to " .. scrolledByTheTouch)
-  logger.trace("passed test testATouchOnAScrollMenuChildPartlyInViewSelectsItWithoutScrolling")
-end
-
 local function menuItems(count)
   local items = {}
   for i = 1, count do
@@ -196,8 +148,5 @@ testAChildMovedToTheFrontOfAStackPanelIsLaidOutFirst()
 testButtonGroupPlacesItsButtonsInARow()
 testGridPlacesAnElementInItsCells()
 testScrollContainerMovesItsContent()
-testScrollMenuStacksItsChildrenBelowItsPadding()
-testScrollMenuScrollsToTheSelectedChild()
-testATouchOnAScrollMenuChildPartlyInViewSelectsItWithoutScrolling()
 testMenuStacksItsItems()
 testMenuScrollsTheSelectedItemIntoView()

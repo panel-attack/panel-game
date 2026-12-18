@@ -1,0 +1,31 @@
+{
+  "drawables": [
+    {"id": "LineFrame", "templateOnly": true, "type": "SlicedImage", "filePath": "menu/SelectionFrame", "slice": [38, 38, 38, 38],
+     "inset": -18},
+    {"id": "LineLeftGear", "templateOnly": true, "ref": "UIStyles/ButtonMenuItem.json#Gear",
+     "overrides": {"parentAnchor": [0, 0.5], "position": {"x": 10, "y": 0}}},
+    {"id": "LineRightGear", "templateOnly": true, "ref": "UIStyles/ButtonMenuItem.json#Gear",
+     "overrides": {"parentAnchor": [1, 0.5], "position": {"x": -10, "y": 0}}},
+    {
+      "states": {
+        "shaded": [
+          {"type": "Rectangle", "color": [1, 1, 1], "alpha": 0.05}
+        ],
+        "own": [
+          {"type": "Rectangle", "color": [1, 0.8, 0.2], "alpha": 0.14}
+        ],
+        "selected": [
+          {"ref": "LineFrame"},
+          {"ref": "LineLeftGear"},
+          {"ref": "LineRightGear"}
+        ],
+        "pressed": [
+          {"ref": "LineFrame"},
+          {"type": "Rectangle", "cornerRadius": 14, "color": [1, 1, 1], "alpha": 0.15},
+          {"ref": "LineLeftGear"},
+          {"ref": "LineRightGear"}
+        ]
+      }
+    }
+  ]
+}

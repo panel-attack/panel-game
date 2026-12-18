@@ -56,8 +56,6 @@ local ui = {
   GridCursor = import("./GridCursor"),
   ---@source HintBar.lua
   HintBar = import("./HintBar"),
-  ---@source IconTextButton.lua
-  IconTextButton = import("./IconTextButton"),
   ---@source ImageButton.lua
   ImageButton = import("./ImageButton"),
   ---@source ImageContainer.lua
@@ -68,14 +66,14 @@ local ui = {
   KeyBindingMenuItem = import("./KeyBindingMenuItem"),
   ---@source Label.lua
   Label = import("./Label"),
+  ---@source LeaderboardHeader.lua
+  LeaderboardHeader = import("./LeaderboardHeader"),
+  ---@source LeaderboardMenuItem.lua
+  LeaderboardMenuItem = import("./LeaderboardMenuItem"),
   ---@source LeagueRatingCaption.lua
   LeagueRatingCaption = import("./LeagueRatingCaption"),
-  ---@source Leaderboard.lua
-  Leaderboard = import("./Leaderboard"),
   ---@source LevelSlider.lua
   LevelSlider = import("./LevelSlider"),
-  ---@source LobbyChallengeButton.lua
-  LobbyChallengeButton = import("./LobbyChallengeButton"),
   ---@source Menu.lua
   Menu = import("./Menu"),
   ---@source MenuButtonGroup.lua
@@ -122,8 +120,6 @@ local ui = {
   ScreenBar = import("./ScreenBar"),
   ---@source ScrollContainer.lua
   ScrollContainer = import("./ScrollContainer"),
-  ---@source ScrollMenu.lua
-  ScrollMenu = import("./ScrollMenu"),
   ---@source ScrollText.lua
   ScrollText = import("./ScrollText"),
   ---@source SettingRows.lua
