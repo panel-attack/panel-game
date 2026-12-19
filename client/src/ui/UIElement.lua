@@ -50,7 +50,7 @@ local LAYOUT_RULE_KEYS = {
 ---@field areaToScrollIntoView LayoutRect? the area the next layout scrolls into view, asked for while the layout was out of date
 ---@field isPressed boolean whether a touch is holding the element down
 ---@field uiStyle string? set on a class whose elements draw with a UI style file: the file's name without its extension, see UIStyle
----@field loadedUIStyle UIStyle? the element's own UI style, from its first update
+---@field loadedUIStyle UIStyle? the element's own UI style, from its first update or layout, whichever is first
 ---@field scrollCueStyles table<string, UIStyle>? per side of an element that clips, the ScrollCue style drawn there while its
 --- content continues past that side, from its first update
 ---@field [any] any
@@ -271,8 +271,21 @@ local function reportOverflows(overflows)
   end
 end
 
+-- Loads the UI style files of the shown elements no update has reached, such as one added or shown after its parent's update
+---@param element UiElement
+local function loadUIStylesOfShown(element)
+  if element.isVisible then
+    if element.uiStyle and not element.loadedUIStyle then
+      element:updateUIStyle(0)
+    end
+    for _, child in ipairs(element.children) do
+      loadUIStylesOfShown(child)
+    end
+  end
+end
+
 -- Lays out the tree under this root if anything in it changed since its last layout, reporting the flows its children
--- don't fit
+-- don't fit, and leaves every shown element of it ready to be drawn
 function UIElement:layOut()
   assert(not self.parent, "only the root of a tree is laid out")
   assert(not self.isBeingLaidOut, "a layout of the tree started while it was being laid out")
@@ -283,6 +296,7 @@ function UIElement:layOut()
     reportOverflows(overflows)
     markLaidOut(self)
   end
+  loadUIStylesOfShown(self)
 end
 
 -- Returns whether the rects of the element's tree are the ones a layout placed for the tree as it is now
@@ -669,7 +683,7 @@ end
 function UIElement:drawUIStyle()
   -- not an assert, which would join its message on every draw
   if not self.loadedUIStyle then
-    error("A " .. self.uiStyle .. " element is drawn before its first update, which loads its UI style file")
+    error("A " .. self.uiStyle .. " element is drawn before its first update and layout, which load its UI style file")
   end
   self.loadedUIStyle:draw()
 end

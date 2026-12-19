@@ -566,15 +566,39 @@ local function testElementDrawsItsFileOverItsLayoutRect()
   assertPixel(pixels, 30, 18, {0, 0, 0}, "Past the rect's last pixel")
 end
 
--- Drawing only draws, so an element drawn before the update that loads its file is drawn out of order
-local function testElementDrawnBeforeItsFirstUpdateErrors()
-  local root, element = rootWithACenteredTestElement()
-  root:layOut()
+-- Drawing only draws, so an element drawn before the update or layout that loads its file is drawn out of order
+local function testElementDrawnBeforeItsFirstUpdateAndLayoutErrors()
+  local _, element = rootWithACenteredTestElement()
 
   local drawn, message = pcall(element.drawSelf, element)
 
-  assertEqual(drawn, false, "Drawing an element before its first update should fail")
-  assert(tostring(message):find("before its first update", 1, true), "The error should say why, it is: " .. tostring(message))
+  assertEqual(drawn, false, "Drawing an element before its first update and layout should fail")
+  assert(tostring(message):find("before its first update and layout", 1, true), "The error should say why, it is: " .. tostring(message))
+end
+
+-- An element added once its parent had its update, as by an element updated later, is drawn the same frame, as the layout in between
+-- loads its file
+local function testAnElementAddedAfterTheUpdateIsDrawnTheSameFrame()
+  local root = UIElement({layoutRules = {sizing = Layout.fixedSize(40, 24)}})
+  root:update(0)
+  root:addChild(TestElement({layoutRules = {sizing = Layout.fixedSize(20, 12), floating = Layout.floatAt("centerCenter", 0, 0)}}))
+  root:layOut()
+
+  root:draw()
+end
+
+-- An element hidden for every update so far is drawn the same frame it is shown after the update
+local function testAnElementShownAfterTheUpdateIsDrawnTheSameFrame()
+  local root, element = rootWithACenteredTestElement()
+  element:setVisibility(false)
+  root:update(0)
+  root:layOut()
+  root:update(0)
+
+  element:setVisibility(true)
+  root:layOut()
+
+  root:draw()
 end
 
 -- Updating an element runs its file's tracks, so they move only while the element is updated
@@ -922,7 +946,9 @@ local function runTestsThatDrawNothing()
   testElementIsInTheDefaultStateUnlessItsClassDecides()
   withTestThemes(testElementLoadsItsFileInItsFirstUpdate)
   withTestThemes(testElementLoadsTheNewThemesFileInItsUpdate)
-  withTestThemes(testElementDrawnBeforeItsFirstUpdateErrors)
+  withTestThemes(testElementDrawnBeforeItsFirstUpdateAndLayoutErrors)
+  withTestThemes(testAnElementAddedAfterTheUpdateIsDrawnTheSameFrame)
+  withTestThemes(testAnElementShownAfterTheUpdateIsDrawnTheSameFrame)
   testButtonIsPressedWhileATouchHoldsIt()
   testMenuItemIsPressedWhileATouchHoldsIt()
   testMenuItemThatWarnsIsInTheWarningStates()

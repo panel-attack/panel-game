@@ -520,6 +520,39 @@ local function testAChangeCuttingIntoATransitionRunsItsCallback()
   end
 end
 
+-- An element whose scene offers to open something from the element's second update on
+local OfferChanger = class(function(self, options)
+  self.scene = options.scene
+  self.updateCount = 0
+end, UiElement)
+
+function OfferChanger:updateSelf(dt)
+  self.updateCount = self.updateCount + 1
+  if self.updateCount == 2 then
+    self.scene.offersOpen = true
+    self.scene:tellHintsChanged()
+  end
+end
+
+-- A hint the scene's ui adds while the stack updates is drawn the same frame, though the hint bar had its update already
+local function testAHintAddedByTheScenesUiUpdateIsDrawnTheSameFrame()
+  local scene = namedScene("Offering")
+  function scene:getHintActions()
+    return self.offersOpen and {"back", "open"} or {"back"}
+  end
+  scene.uiRoot:addChild(OfferChanger({scene = scene}))
+  local navigationStack = NavigationStack({})
+  navigationStack:push(scene)
+  local screen = TestScreen.put(navigationStack)
+  navigationStack:update(1 / 60)
+
+  navigationStack:update(1 / 60)
+  screen:layOut()
+
+  assert(navigationStack.hintBar.hints[2].action == "open", "the scene's new action is named")
+  navigationStack:draw()
+end
+
 local function testDrawingASceneBeforeItsLayoutIsAnError()
   local scene = Scene({})
   TestScreen.put(scene.uiRoot)
@@ -565,4 +598,5 @@ testASceneAPressTookOffTheStackIsNotUpdated()
 testAChangeCuttingIntoATransitionRunsItsCallback()
 testAScenePutOnWithATransitionIsEnteredOnceItIsShown()
 testDrawingASceneBeforeItsLayoutIsAnError()
+testAHintAddedByTheScenesUiUpdateIsDrawnTheSameFrame()
 testTheStackFindsScenesByTheirExactClass()
