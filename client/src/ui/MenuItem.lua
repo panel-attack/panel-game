@@ -304,6 +304,12 @@ function MenuItem:getCurrentDrawState()
   return "default"
 end
 
+-- Returns what the hint bar names in place of the page's actions while the row keeps the presses to itself, nil while it doesn't
+---@return HintAction[]?
+function MenuItem:getOwnHintActions()
+  return nil
+end
+
 ---@return UiElement? # the item's part that it focuses, nil for a row that takes its presses itself
 function MenuItem:getControl()
   return self.control

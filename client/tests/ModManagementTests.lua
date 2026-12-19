@@ -168,7 +168,7 @@ local function testSwap1OnAModsRowOpensItsStatusPicker()
 
     pressKey(scene, "Swap1")
     pressKey(scene, picker.selectedIndex > 1 and "Up" or "Down")
-    local highlighted = picker.values[picker.popup.highlightedIndex]
+    local highlighted = picker.values[picker.popup.list.highlightedIndex]
     pressKey(scene, "Swap1")
 
     assert(#calls == 1 and calls[1].name == "status", "the pick asked for " .. #calls .. " changes")

@@ -285,6 +285,18 @@ function touchHandler:touch(x, y)
   end
 end
 
+-- Returns whether a finger or the mouse is down on the element or anything in it, which must stay in the ui tree for the drag, scroll or
+-- tap to finish
+---@param element UiElement
+---@return boolean
+function touchHandler:isTouching(element)
+  local touched = self.touchedElement
+  while touched and touched ~= element do
+    touched = touched.parent
+  end
+  return touched ~= nil
+end
+
 -- Moves the touch: the element taking drags gets it, and a touch that moved far enough becomes a drag of a parent that
 -- takes drags, or scrolls an element that can scroll. Nothing moves once the touched element can no longer be touched.
 ---@param x number

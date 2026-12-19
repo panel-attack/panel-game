@@ -20,6 +20,7 @@ local SceneRecorder = require("client.tests.SceneRecorder")
 local TrackRecorder = require("client.tests.TrackRecorder")
 local TestUtils = require("common.tests.TestUtils")
 local Layout = require("client.src.ui.Layout")
+local touchHandler = require("client.src.ui.touchHandler")
 local consts = require("common.engine.consts")
 local json = require("common.lib.dkjson")
 local logger = require("common.lib.logger")
@@ -1071,6 +1072,33 @@ local function testAControllerPressLeavesTheField()
   logger.trace("passed test testAControllerPressLeavesTheField")
 end
 
+-- A count that changes while a slider is dragged doesn't end the drag: the rows are worked out again once the finger is off
+local function testADragOnASliderGoesOnWhileTheCountChanges()
+  withReplaysFolder(function()
+    writeReplays(DAY_FOLDER, {["v049-2026-11-15-18-00-00-vs.json"] = json.encode(versusReplayData(0))})
+    openBrowser()
+    openRowTitled(loc("rp_search"))
+    searchField():stopEditing()
+    openRowTitled(loc("rp_add_filter"))
+    openRowTitled(loc("rp_filter_length"))
+    local bar = shownPage().menu.menuItems[1].slider.bar
+    local x, y = bar:getScreenPos()
+    local width, middleY = bar.layoutRect.width, y + bar.layoutRect.height / 2
+    touchHandler:touch(x, middleY)
+    for _, fraction in ipairs({0.25, 0.5, 0.75}) do
+      touchHandler:drag(x + width * fraction, middleY)
+      finishReading(lastOpenedBrowser --[[@as ReplayBrowserScene]])
+    end
+    touchHandler:release(x + width * 0.75, middleY)
+    finishReading(lastOpenedBrowser --[[@as ReplayBrowserScene]])
+
+    assertEqual(shownPage().menu.menuItems[1].slider.value, 450, "The seconds the slider was dragged to, three quarters of 10:00")
+    assertEqual(rowTitles()[3], loc("rp_add"), "The last row")
+    assert(not shownPage().shownRows[3].isSetBack, "the range can be added once the finger is off")
+  end)
+  logger.trace("passed test testADragOnASliderGoesOnWhileTheCountChanges")
+end
+
 -- A replay in a folder of a year but of no day is listed on the day its name says, and one without a date by itself, which has no
 -- dates to search by
 local function testAReplayOutsideTheDaysFoldersIsListed()
@@ -1115,6 +1143,13 @@ local function testARangesBoundsMoveEachOtherAlong()
     shownPage().menu.menuItems[2].slider:setValue(20, true)
     finishReading(lastOpenedBrowser --[[@as ReplayBrowserScene]])
     assertEqual(shownPage().menu.menuItems[1].slider.value, 20, "The least, moved down to the most")
+    shownPage().menu.menuItems[1].slider:setValue(600, true)
+    shownPage().menu.menuItems[1].slider:setValue(30, true)
+    finishReading(lastOpenedBrowser --[[@as ReplayBrowserScene]])
+    assertEqual(shownPage().menu.menuItems[2].slider.value, 600, "The most, moved along to its end, Any")
+    assertEqual((lastOpenedBrowser:getShownMenu() --[[@as ReplayRangeEditor]]).query.filter.maxLengthSeconds, nil, "The most at Any")
+    shownPage().menu.menuItems[2].slider:setValue(20, true)
+    finishReading(lastOpenedBrowser --[[@as ReplayBrowserScene]])
     shownPage().menu:setSelectedIndex(1)
     TestInput.dispatchToScene(GAME.navigationStack:getActiveScene(), UIKeyPress.SELECT)
     settle()
@@ -1331,6 +1366,7 @@ testTheBrowserReadsItsReplaysOnlyWhileOnTheStack()
 testTheCardFitsAnyScreen()
 testADayShowsSeveralRowsUnderTheCard()
 testAControllerPressLeavesTheField()
+testADragOnASliderGoesOnWhileTheCountChanges()
 testAReplayOutsideTheDaysFoldersIsListed()
 testARangesBoundsMoveEachOtherAlong()
 testTheCardMovesToTheResultsOnceItsReplayIsFilteredOut()

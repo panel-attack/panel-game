@@ -57,6 +57,7 @@ The elements drawn from a UI style file, and the states each can be in:
 | File | Element | States |
 |---|---|---|
 | `ButtonMenuItem.json` | A row of a menu that is a button, such as the main menu's | `default`, `selected` (the menu's selection is on the row), `pressed` (a touch or click is holding the row down), and `warning`, `warningSelected` and `warningPressed`, each the state before it while the row warns that running it can't do what it does yet, such as the input configuration's back row while a configuration is incomplete; `own` (the player's own row, such as theirs in the online lobby) and `setBack` (the row can't take part in what is happening) |
+| `PillMenuItem.json` | A small rounded button in a row of them that wraps, such as a filter a replay search uses | `default`, `selected` (the menu's selection is on the row and on the button), `pressed`, `setBack` |
 | `ButtonGroupMenuItem.json` | A row of a menu that sets a value by picking one of a group of choices | `default`, `selected`, `pressed` |
 | `SliderMenuItem.json` | A row of a menu that sets a value with a slider | `default`, `selected`, `pressed` |
 | `SwitchMenuItem.json` | A row of a menu that switches something on or off | `default`, `selected`, `pressed` |
@@ -71,7 +72,7 @@ The elements drawn from a UI style file, and the states each can be in:
 | `MenuCardTile.json` | The tile behind one number of a menu screen's card, its caption over its value | none |
 | `ChallengeStagePip.json` | One stage of a Challenge run on an opened difficulty's card | `won`, `current` (the stage the run is on), `ahead` |
 | `TrainingPatternPicture.json` | The well on Training's card behind the picked pattern's garbage, which the character's garbage art draws over | none |
-| `ReplayCardPlayerDetails.json` | The fill behind one player on the replay browser's card, their name over their details | none |
+| `ReplayCardPlayerDetails.json` | The fill behind one player on the replay browser's card: their character's icon, their name and their details in a line | none |
 | `ReplayWonChip.json` | The chip at the right of the player who won on the replay browser's card | none |
 | `BackingPanel.json` | The dark panel under text that sits on the menu background: System info's lines and the input configuration's section headings | none |
 | `MenuPageRowsArea.json` | The room holding a menu screen's card over its rows | `default`, `table` (the card heads a table whose lines are the rows, such as the online leaderboard's: the plate under the card and the rows) |

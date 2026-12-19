@@ -538,7 +538,66 @@ local function testAChildTooWideForItsGrandparentIsReportedOnceAtTheRoot()
   logger.trace("passed test testAChildTooWideForItsGrandparentIsReportedOnceAtTheRoot")
 end
 
+-- The child that doesn't fit starts a line under the highest child of the line before, the gap between lines as between children
+local function testAWrappingRowGoesOnInALineBelow()
+  local root = node({sizing = {horizontal = fixed(120)}, padding = Layout.padding(10), childGap = 4, wraps = true},
+                    {box(40, 10), box(56, 20), box(30, 10), box(90, 10)})
+  local after = box(10, 10)
+  local column = node({layoutDirection = "topToBottom"}, {root, after})
+  local overflows = LayoutSolver.solve(column)
+  assertRect(root.children[1], 10, 10, 40, 10, "first of the first line")
+  assertRect(root.children[2], 54, 10, 56, 20, "one that just fits the first line")
+  assertRect(root.children[3], 10, 34, 30, 10, "first of the second line")
+  assertRect(root.children[4], 10, 48, 90, 10, "the third line")
+  assertRect(root, 0, 0, 120, 68, "the row, as high as its lines")
+  assertRect(after, 0, 68, 10, 10, "what comes after the row")
+  assert(#overflows == 0, "every child fits")
+  logger.trace("passed test testAWrappingRowGoesOnInALineBelow")
+end
+
+local function testAWrappingRowAlignsItsLinesAndGrowsChildrenToThem()
+  local tall = node({sizing = {horizontal = fixed(20), vertical = GROW}})
+  local root = node({sizing = Layout.fixedSize(100, 100), childAlignment = Layout.CENTER, wraps = true},
+                    {box(40, 20), box(40, 40), tall, box(40, 20)})
+  LayoutSolver.solve(root)
+  assertRect(root.children[1], 0, 30, 40, 20, "centered in its line's height")
+  assertRect(root.children[2], 40, 20, 40, 40, "the highest of the line")
+  assertRect(tall, 80, 20, 20, 40, "as high as its line")
+  assertRect(root.children[4], 30, 60, 40, 20, "centered along the second line")
+  logger.trace("passed test testAWrappingRowAlignsItsLinesAndGrowsChildrenToThem")
+end
+
+local function testAWrappingRowIsNoNarrowerThanItsWidestChild()
+  local row = node({wraps = true}, {box(40, 10), box(60, 10)})
+  local text = textNode({}, 5, 20, 10)
+  local root = node({sizing = {horizontal = fixed(30)}}, {node({wraps = true}, {text}), row})
+  local overflows = LayoutSolver.solve(root)
+  assertRect(row, 20, 0, 60, 20, "the row, shrunk to its widest child")
+  assertRect(text, 0, 0, 20, 50, "text shrunk to the line it is in")
+  assert(#overflows == 1 and overflows[1].node == root, "only the root overflows")
+  logger.trace("passed test testAWrappingRowIsNoNarrowerThanItsWidestChild")
+end
+
+local function testAWrappingRowIsAsWideAsItsChildrenWhereTheyFit()
+  local row = node({childGap = 4, wraps = true}, {box(40, 10), box(60, 10)})
+  LayoutSolver.solve(node({sizing = {horizontal = fixed(200)}}, {row}))
+  assertRect(row, 0, 0, 104, 10, "the row on one line")
+  logger.trace("passed test testAWrappingRowIsAsWideAsItsChildrenWhereTheyFit")
+end
+
+local function testLinesTooHighForAWrappingRowAreReported()
+  local root = node({sizing = Layout.fixedSize(50, 30), wraps = true}, {box(40, 20), box(40, 20)})
+  local overflows = LayoutSolver.solve(root)
+  assert(#overflows == 1 and overflows[1].axis == LayoutSolver.Y_AXIS and overflows[1].excess == 10, "the lines are 10 too high")
+  logger.trace("passed test testLinesTooHighForAWrappingRowAreReported")
+end
+
 testRowFitsTheSumOfItsChildrenPlusGapsAndPadding()
+testAWrappingRowGoesOnInALineBelow()
+testAWrappingRowAlignsItsLinesAndGrowsChildrenToThem()
+testAWrappingRowIsNoNarrowerThanItsWidestChild()
+testAWrappingRowIsAsWideAsItsChildrenWhereTheyFit()
+testLinesTooHighForAWrappingRowAreReported()
 testColumnFitsItsWidestChild()
 testFitTakesTheNaturalWidthOfContent()
 testFitIsCappedByItsMax()

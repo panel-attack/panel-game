@@ -12,6 +12,7 @@ local BAR_HEIGHT = 10
 -- the room between the amount and the track
 local AMOUNT_GAP = 18
 local AMOUNT_FONT_SIZE = 18
+local TOUCH_MARGIN = 12
 
 -- Draws the track of a menu slider from its theme's UI style file.
 ---@class MenuSliderBar : UiElement
@@ -76,6 +77,7 @@ local MenuSlider = class(
 ---@param options SliderControlOptions
 function(self, options)
   self:setLayoutRule("sizing", {horizontal = Layout.FIT, vertical = Layout.FIT})
+  self.touchMargin = TOUCH_MARGIN
   self:setLayoutRule("childGap", AMOUNT_GAP)
   self:setLayoutRule("childAlignment", Layout.CENTER_VERTICALLY)
   self.amount = Label({text = self.formatValue(self.value), translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = AMOUNT_FONT_SIZE,

@@ -31,14 +31,10 @@ PopupPickerIndicator.uiStyle = "PopupPickerIndicator"
 ---@class PopupPickerPopup : UiElement
 ---@field picker PopupPicker the picker it is open for
 ---@field list PopupPickerList the choices
----@field highlightedIndex integer the choice a select picks, drawn picked
----@field placedOnWidth number? the width of the screen the list was last placed on
----@field placedOnHeight number? the height of the screen the list was last placed on
 local PopupPickerPopup = class(
 ---@param self PopupPickerPopup
 function(self, options)
   self.picker = options.picker
-  self.highlightedIndex = 1
   self.list = PopupPickerList({buttons = options.choices})
   self:setLayoutRule("sizing", LAYER_SIZING)
   self:setLayoutRule("floating", Layout.floatAt("leftTop"))
@@ -46,22 +42,12 @@ function(self, options)
 end, UiElement)
 PopupPickerPopup.TYPE = "PopupPickerPopup"
 
--- Places the list again once its screen's size changed, as the window's resize does, so it stays beside the picker and on
--- screen; the placing waits for the layout of the new size
+-- Keeps the list beside the picker and on screen as the window's resize lays the screen out again
 ---@param dt number
 function PopupPickerPopup:updateSelf(dt)
-  local screen = self.parent
-  if screen and (screen.layoutRect.width ~= self.placedOnWidth or screen.layoutRect.height ~= self.placedOnHeight) then
-    self.picker:placeList(screen)
+  if self.parent then
+    self.picker:placeList(self.parent)
   end
-end
-
--- Draws the choice at the index picked and the others not, scrolling it into view
----@param index integer
-function PopupPickerPopup:highlight(index)
-  self.highlightedIndex = index
-  self.list:showPicked(index)
-  self.picker:onHighlight(self.picker.values[index])
 end
 
 -- Up and down move the highlight, a select picks the highlighted choice and a back closes the picker; it uses every press,
@@ -71,7 +57,7 @@ end
 ---@return boolean
 function PopupPickerPopup:handlePress(inputSource, dt)
   if inputSource:isPressed(UIKeyPress.SELECT) then
-    self.picker:pick(self.highlightedIndex)
+    self.picker:pick(self.list.highlightedIndex)
   elseif inputSource:isPressed(UIKeyPress.BACK) then
     self.picker:playCancelSfx()
     self.picker:close()
@@ -83,12 +69,11 @@ function PopupPickerPopup:handlePress(inputSource, dt)
   return true
 end
 
--- Moves the highlight to the choice above or below, staying on the first and last
+-- Moves the highlight to the choice above or below, telling the picker when it moved
 ---@param offset integer -1 for up, 1 for down
 function PopupPickerPopup:moveHighlight(offset)
-  local index = util.bound(1, self.highlightedIndex + offset, #self.list.buttons)
-  if index ~= self.highlightedIndex then
-    self:highlight(index)
+  if self.list:moveHighlight(offset) then
+    self.picker:reportHighlight()
     self.picker:playMoveSfx()
   end
 end
@@ -232,7 +217,11 @@ end
 ---@param screen UiElement
 function PopupPicker:placeList(screen)
   self.popup.list:placeBeside(self, screen, math.max(self.layoutRect.width, self:measureListWidth()))
-  self.popup.placedOnWidth, self.popup.placedOnHeight = screen.layoutRect.width, screen.layoutRect.height
+end
+
+-- Tells onHighlight the value of the choice the list highlights
+function PopupPicker:reportHighlight()
+  self:onHighlight(self.values[self.popup.list.highlightedIndex])
 end
 
 -- Opens the list over the picker's screen with the picked choice highlighted, giving it the source's presses from the element
@@ -245,7 +234,8 @@ function PopupPicker:open(inputSource)
   local screen = self:getSceneRoot()
   self.isOpen = true
   self:placeList(screen)
-  self.popup:highlight(self.selectedIndex)
+  self.popup.list:highlight(self.selectedIndex)
+  self:reportHighlight()
   screen:addChild(self.popup)
   screen:getFocusedElement(inputSource):focusChild(self.popup, inputSource)
   self:playValidationSfx()

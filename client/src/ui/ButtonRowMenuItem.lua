@@ -19,8 +19,7 @@ local WRAPPING_PADDING = {left = 0, right = 0, top = 8, bottom = 8}
 ---@class ButtonRowMenuItemOptions : UiElementOptions
 ---@field buttons ButtonMenuItem[] the buttons, side by side in their order, best made with ButtonMenuItem.createForButtonRow
 ---@field wraps boolean? whether each button is as wide as its title, in lines that wrap at the row's width, rather than all side
---- by side and as wide as each other; the buttons of a row that wraps are as high as each other, see createWrapping
----@field onButtonSelected fun(index: integer)? called with the index of the button the row's selection moves to
+--- by side and as wide as each other, see createWrapping
 
 -- Lays out a row of a menu as a few buttons side by side, as wide as each other, with a selection of its own among them that
 -- left and right move. The selected button is drawn selected while the menu's selection is on the row, and takes its presses.
@@ -29,8 +28,7 @@ local WRAPPING_PADDING = {left = 0, right = 0, top = 8, bottom = 8}
 ---@field buttons ButtonMenuItem[] the buttons, side by side in their order
 ---@field selectedButtonIndex integer the index of the button the row's selection is on
 ---@field cancel fun()? what a back on a question's cancel answer does, see createForQuestion
----@field wraps boolean whether the buttons are in lines that wrap
----@field onButtonSelected fun(index: integer)?
+---@field onButtonSelected fun(index: integer)? called with the index of the button the row's selection moves to
 ---@overload fun(options: ButtonRowMenuItemOptions): ButtonRowMenuItem
 local ButtonRowMenuItem = class(
 ---@param self ButtonRowMenuItem
@@ -39,24 +37,15 @@ function(self, options)
   assert(options.buttons and #options.buttons > 0, "A button row needs buttons")
   self.buttons = options.buttons
   self.selectedButtonIndex = 1
-  self.wraps = options.wraps == true
-  self.onButtonSelected = options.onButtonSelected
   self:setLayoutRule("childGap", BUTTON_GAP)
-  if self.wraps then
-    self:setLayoutRule("padding", WRAPPING_PADDING)
-    for _, button in ipairs(self.buttons) do
-      button:setLayoutRule("floating", Layout.floatAt("leftTop"))
-      self:addChild(button)
-    end
-    return
-  end
   for _, button in ipairs(self.buttons) do
-    button:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = button.layoutRules.sizing.vertical})
-    -- every button measures as the widest title, so the layout starts them alike and grows or shrinks them alike
-    button.measureContentWidth = function()
-      return self:measureWidestTitle()
-    end
     self:addChild(button)
+  end
+  if options.wraps then
+    self:setLayoutRule("wraps", true)
+    self:setLayoutRule("padding", WRAPPING_PADDING)
+  else
+    self:makeButtonsEquallyWide()
   end
 end, MenuItem)
 
@@ -91,7 +80,7 @@ end
 
 -- Returns a row of the buttons, each as wide as its title, in lines that wrap at the row's width, with the selection on the button
 -- at the index
----@param buttons ButtonMenuItem[] as high as each other, as pills are (see PillMenuItem)
+---@param buttons ButtonMenuItem[] best pills (see PillMenuItem)
 ---@param selectedIndex integer
 ---@param onButtonSelected fun(index: integer)? called with the index of the button the row's selection moves to
 ---@return ButtonRowMenuItem
@@ -102,42 +91,15 @@ function ButtonRowMenuItem.createWrapping(buttons, selectedIndex, onButtonSelect
   return row
 end
 
--- Returns the widest button of a row that wraps, the narrowest the row is
----@return number natural
----@return number smallest
-function ButtonRowMenuItem:measureContentWidth()
-  if not self.wraps then
-    return 0, 0
-  end
-  local widest = 0
+-- Shares the row's width among the buttons: each measures as the widest title, so the layout starts them alike and grows or shrinks
+-- them alike
+function ButtonRowMenuItem:makeButtonsEquallyWide()
   for _, button in ipairs(self.buttons) do
-    widest = math.max(widest, button.layoutRect.width)
-  end
-  return widest, widest
-end
-
--- Places the buttons of a row that wraps in lines as wide as the row, starting a line where the next button doesn't fit, and
--- returns how high the lines are; the layout reads the buttons' offsets only after this pass
----@param width number the row's width inside its padding
----@return number? # nil for a row that doesn't wrap
-function ButtonRowMenuItem:measureContentHeight(width)
-  if not self.wraps then
-    return nil
-  end
-  local padding = self.layoutRules.padding
-  local gap = self.layoutRules.childGap
-  local lineHeight = self.buttons[1].layoutRules.sizing.vertical.min
-  local x, y = 0, 0
-  for _, button in ipairs(self.buttons) do
-    local buttonWidth = button.layoutRect.width
-    if x > 0 and x + buttonWidth > width then
-      x, y = 0, y + lineHeight + gap
+    button:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = button.layoutRules.sizing.vertical})
+    button.measureContentWidth = function()
+      return self:measureWidestTitle()
     end
-    local offset = button.layoutRules.floating.offset
-    offset.x, offset.y = padding.left + x, padding.top + y
-    x = x + buttonWidth + gap
   end
-  return y + lineHeight
 end
 
 -- Moves a question's answers to the cancel answer, the first, and cancels when the selection is already there

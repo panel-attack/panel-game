@@ -25,15 +25,22 @@ function ReplayRangeEditor:getRowsHeading()
   return count
 end
 
--- Sets the least or the most, nil for no bound, moving the other along when it is past it
+-- Sets the least or the most, moving the other along when it is past it; at its slider's end each is no bound
 ---@param key string the kind's minKey or maxKey
----@param value number?
+---@param value number
 function ReplayRangeEditor:setBound(key, value)
+  local kind = self.kind
   self.query:change(function(filter)
     filter[key] = value
-    local least, most = filter[self.kind.minKey], filter[self.kind.maxKey]
+    local least, most = filter[kind.minKey], filter[kind.maxKey]
     if least and most and least > most then
-      filter[self.kind.minKey], filter[self.kind.maxKey] = value, value
+      filter[kind.minKey], filter[kind.maxKey] = value, value
+    end
+    if filter[kind.minKey] == kind.range.min then
+      filter[kind.minKey] = nil
+    end
+    if filter[kind.maxKey] == kind.range.max then
+      filter[kind.maxKey] = nil
     end
   end)
 end
@@ -55,20 +62,10 @@ function ReplayRangeEditor:getSliderRow(title, key, noBoundValue)
     local row = ui.SettingRows.createSliderRow(title, slider, function()
       return self.query.filter[key] or noBoundValue
     end, function(value)
-      if value == noBoundValue then
-        self:setBound(key, nil)
-      else
-        self:setBound(key, value)
-      end
+      self:setBound(key, value)
+    end, function()
+      self:finish()
     end)
-    local createItem = row.createItem
-    row.createItem = function(options)
-      local item = createItem(options)
-      item.activate = function()
-        self:finish()
-      end
-      return item
-    end
     row.translate = true
     row.selectHintAction = "done"
     return row --[[@as ReplayBrowserRow]]

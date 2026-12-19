@@ -11,6 +11,7 @@ local MenuButtonGroupChoice = require(PATH .. ".MenuButtonGroupChoice")
 local MenuSectionHeading = require(PATH .. ".MenuSectionHeading")
 local Layout = require(PATH .. ".Layout")
 local HintBar = require(PATH .. ".HintBar")
+local touchHandler = require(PATH .. ".touchHandler")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local class = require("common.lib.class")
 local tableUtils = require("common.lib.tableUtils")
@@ -202,6 +203,7 @@ end
 ---@field shownRows MenuRow[] the rows the menu shows
 ---@field headings MenuSectionHeading[] the headings in the rows' flow
 ---@field onBack fun()?
+---@field isRefreshHeld boolean whether the rows are shown again once the touch on them ends
 ---@field onHintsChanged fun()? called when what the page offers may have changed, so the hint bar names it again
 ---@overload fun(options: MenuPageOptions): MenuPage
 local MenuPage = class(
@@ -220,6 +222,7 @@ function(self, options)
   self.tabSelectedIndices = {}
   self.shownRows = NO_ROWS
   self.headings = {}
+  self.isRefreshHeld = false
   self:setLayoutRule("layoutDirection", "topToBottom")
   self:setLayoutRule("sizing", GROWING_SIZING)
   self:setLayoutRule("padding", PAGE_PADDING)
@@ -348,11 +351,9 @@ function MenuPage:getHintActions()
   local menu, rows = self:getFocusedMenu()
   if menu then
     local selectedItem = menu.menuItems[menu.selectedIndex]
-    if selectedItem and selectedItem.getTypingHintActions then
-      local typingHintActions = selectedItem:getTypingHintActions()
-      if typingHintActions then
-        return typingHintActions
-      end
+    local ownHintActions = selectedItem and selectedItem:getOwnHintActions()
+    if ownHintActions then
+      return ownHintActions
     end
     local selectedRow = rows[menu.selectedIndex]
     if isOpening(selectedRow, selectedItem) then
@@ -775,11 +776,20 @@ function MenuPage:findItem(row)
 end
 
 -- Shows the rows again, worked out again when they are a function, staying on the selected row, for rows or a language that
--- changed; a page of content has none
+-- changed; a page of content has none. While a touch is on the rows it waits for the touch to end, as it makes each row's item again
 function MenuPage:refresh()
-  if self.menu then
+  self.isRefreshHeld = self.menu ~= nil and touchHandler:isTouching(self.body)
+  if self.menu and not self.isRefreshHeld then
     local selectedIndex = self.menu.selectedIndex
     self:showRows(self.shownRows[selectedIndex], selectedIndex)
+  end
+end
+
+-- Shows the rows again once the touch that held the refresh back is over
+---@param dt number
+function MenuPage:updateSelf(dt)
+  if self.isRefreshHeld then
+    self:refresh()
   end
 end
 

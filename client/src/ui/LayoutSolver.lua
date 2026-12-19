@@ -55,6 +55,8 @@
 ---@field childGap number? between the children in the flow
 ---@field childAlignment LayoutChildAlignment?
 ---@field layoutDirection ("leftToRight"|"topToBottom")? how the children in the flow are placed, leftToRight if nil
+---@field wraps boolean? whether a leftToRight flow goes on in a line below, childGap apart, where the next child doesn't fit; its
+--- children don't grow horizontally, and one growing vertically is as high as its line
 ---@field clip LayoutClip?
 ---@field floating LayoutFloating?
 
@@ -64,6 +66,12 @@
 ---@field axis LayoutAxis the axis they stick out along
 ---@field excess number how far past its padding they reach
 ---@field floatingChild table? the floating child that sticks out of the node, nil when the node's flow does
+
+-- One of the lines a flow that wraps is in
+---@class LayoutLine
+---@field children table[]
+---@field width number with the gaps between its children
+---@field height number its highest child's
 
 ---@class LayoutRect
 ---@field x number
@@ -174,6 +182,12 @@ local function isAlongFlow(rules, axis)
 end
 
 ---@param rules LayoutRules
+---@return boolean # whether the rules lay their children out in lines from left to right
+local function isWrapping(rules)
+  return rules.wraps == true and isAlongFlow(rules, X_AXIS)
+end
+
+---@param rules LayoutRules
 ---@param axis LayoutAxis
 ---@return boolean # whether the rules clip, and so scroll, their children along the axis
 local function clips(rules, axis)
@@ -211,6 +225,50 @@ local function prepare(node)
   end
 end
 
+-- Puts the children of a flow that wraps in lines no wider than the room, now that the widths are known. A child wider than the room
+-- shrinks to it, down to its smallest size.
+---@param node UiElement
+---@param room number the width inside the node's padding
+local function breakIntoLines(node, room)
+  local gap = node.layoutState.rules.childGap or 0
+  local lines = {}
+  local line
+  local excess = 0
+  for _, child in ipairs(node.children) do
+    if isInFlow(child) then
+      local rect = child.layoutRect
+      rect.width = math.min(rect.width, math.max(room, child.layoutState.smallestWidth))
+      excess = math.max(excess, rect.width - room)
+      if line and line.width + gap + rect.width <= room + FLOAT_TOLERANCE then
+        line.width = line.width + gap + rect.width
+      else
+        line = {children = {}, width = rect.width, height = 0}
+        lines[#lines + 1] = line
+      end
+      line.children[#line.children + 1] = child
+    end
+  end
+  node.layoutState.lines = lines
+  if excess > FLOAT_TOLERANCE then
+    overflows[#overflows + 1] = {node = node, axis = X_AXIS, excess = excess}
+  end
+end
+
+-- Makes each line of a flow that wraps as high as its highest child
+---@param node UiElement
+---@return number # the height of the lines with the gaps between them
+local function fitLineHeights(node)
+  local lines = node.layoutState.lines
+  local height = (node.layoutState.rules.childGap or 0) * math.max(0, #lines - 1)
+  for _, line in ipairs(lines) do
+    for _, child in ipairs(line.children) do
+      line.height = math.max(line.height, child.layoutRect.height)
+    end
+    height = height + line.height
+  end
+  return height
+end
+
 -- Pass 1 and the first half of pass 4: sizes every node to fit its content, innermost first,
 -- and works out the smallest size it can shrink to
 ---@param node UiElement
@@ -224,6 +282,10 @@ local function fitSize(node, axis)
   local state = node.layoutState
   local rules = state.rules
   local sizingAxis = getSizingAlong(rules, axis)
+  local linesHeight
+  if axis == Y_AXIS and isWrapping(rules) then
+    linesHeight = fitLineHeights(node)
+  end
   local size, smallestSize
   if sizingAxis.type == "fixed" then
     size = clamp(0, sizingAxis)
@@ -231,12 +293,13 @@ local function fitSize(node, axis)
   else
     local paddingStart, paddingEnd = getPaddingAlong(rules, axis)
     local along = isAlongFlow(rules, axis)
-    local childrenSize, childrenSmallest, count = 0, 0, 0
+    local childrenSize, childrenSmallest, widestSmallest, count = 0, 0, 0, 0
     for _, child in ipairs(children) do
       if isInFlow(child) then
         count = count + 1
         local childSize = child.layoutRect[axis.size]
         local childSmallest = child.layoutState[axis.smallest]
+        widestSmallest = math.max(widestSmallest, childSmallest)
         if along then
           childrenSize = childrenSize + childSize
           childrenSmallest = childrenSmallest + childSmallest
@@ -250,6 +313,11 @@ local function fitSize(node, axis)
       local gaps = (rules.childGap or 0) * (count - 1)
       childrenSize = childrenSize + gaps
       childrenSmallest = childrenSmallest + gaps
+    end
+    if linesHeight then
+      childrenSize, childrenSmallest = linesHeight, linesHeight
+    elseif isWrapping(rules) then
+      childrenSmallest = widestSmallest
     end
     local contentSize, contentSmallest = 0, 0
     if axis == X_AXIS and node.measureContentWidth then
@@ -397,6 +465,27 @@ local function floatingTarget(node, child)
   return node
 end
 
+-- Makes the children of a flow that wraps that grow vertically as high as their lines, reporting the node as overflowing when the
+-- lines are higher than the room
+---@param node UiElement
+---@param room number the height inside the node's padding
+local function growInLines(node, room)
+  local rules = node.layoutState.rules
+  local lines = node.layoutState.lines
+  local excess = (rules.childGap or 0) * math.max(0, #lines - 1) - room
+  for _, line in ipairs(lines) do
+    excess = excess + line.height
+    for _, child in ipairs(line.children) do
+      if grows(child, Y_AXIS) then
+        child.layoutRect.height = clamp(line.height, getSizingAlong(child.layoutState.rules, Y_AXIS))
+      end
+    end
+  end
+  if excess > FLOAT_TOLERANCE and not clips(rules, Y_AXIS) then
+    overflows[#overflows + 1] = {node = node, axis = Y_AXIS, excess = excess}
+  end
+end
+
 -- Pass 2 and the second half of pass 4: hands each node's space to its children, from the root inward
 ---@param node UiElement
 ---@param axis LayoutAxis
@@ -406,7 +495,13 @@ local function growAndShrink(node, axis)
   local paddingStart, paddingEnd = getPaddingAlong(rules, axis)
   local inner = node.layoutRect[axis.size] - paddingStart - paddingEnd
 
-  if isAlongFlow(rules, axis) then
+  if isWrapping(rules) then
+    if axis == X_AXIS then
+      breakIntoLines(node, inner)
+    else
+      growInLines(node, inner)
+    end
+  elseif isAlongFlow(rules, axis) then
     local used, count = 0, 0
     for _, child in ipairs(children) do
       if isInFlow(child) then
@@ -422,9 +517,7 @@ local function growAndShrink(node, axis)
     elseif inner < used and not clips(rules, axis) then
       shrinkAlong(node, axis, used - inner)
     end
-  end
-
-  if not isAlongFlow(rules, axis) then
+  else
     local excess = 0
     for _, child in ipairs(children) do
       local rect = child.layoutRect
@@ -497,10 +590,42 @@ local function setPosition(node, child, axis, position)
   child.layoutRect[axis.position] = position
 end
 
+-- Places the children of a flow that wraps: each line's along it, aligned in the width, and the lines under each other, aligned in
+-- the height
+---@param node UiElement
+local function placeLines(node)
+  local rules, lines = node.layoutState.rules, node.layoutState.lines
+  local alignment = rules.childAlignment or NO_RULES
+  local shareX = ALIGN_SHARES[alignment.x] or 0
+  local shareY = ALIGN_SHARES[alignment.y] or 0
+  local gap = rules.childGap or 0
+  local left, right = getPaddingAlong(rules, X_AXIS)
+  local top, bottom = getPaddingAlong(rules, Y_AXIS)
+  local innerWidth = node.layoutRect.width - left - right
+  local linesHeight = -gap
+  for _, line in ipairs(lines) do
+    linesHeight = linesHeight + line.height + gap
+  end
+  local y = top + math.max(0, node.layoutRect.height - top - bottom - linesHeight) * shareY
+  for _, line in ipairs(lines) do
+    local x = left + math.max(0, innerWidth - line.width) * shareX
+    for _, child in ipairs(line.children) do
+      setPosition(node, child, X_AXIS, x)
+      setPosition(node, child, Y_AXIS, y + (line.height - child.layoutRect.height) * shareY)
+      x = x + child.layoutRect.width + gap
+    end
+    y = y + line.height + gap
+  end
+end
+
 -- Pass 5: places the children in the flow
 ---@param node UiElement
 local function placeFlowChildren(node)
   local rules = node.layoutState.rules
+  if isWrapping(rules) then
+    placeLines(node)
+    return
+  end
   local children = node.children
   local alignment = rules.childAlignment or NO_RULES
   for axisIndex = 1, 2 do

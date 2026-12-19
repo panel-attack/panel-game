@@ -263,6 +263,11 @@ end
 -- Names the buttons again in the new language too, as an unbound one is named by a translated text
 function HintBar:refreshLocalization()
   UIElement.refreshLocalization(self)
+  for _, hint in pairs(self.hintsByAction) do
+    if not hint.parent then
+      hint:refreshLocalization()
+    end
+  end
   self.shownLanguageCode = Localization:get_language()
   self:forgetShownButtons()
 end

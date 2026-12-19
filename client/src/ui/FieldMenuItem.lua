@@ -106,7 +106,7 @@ end
 
 -- Returns what the hint bar names while the field is typed into, nil while it isn't
 ---@return HintAction[]?
-function FieldMenuItem:getTypingHintActions()
+function FieldMenuItem:getOwnHintActions()
   return self.field.isEditing and self.typingHintActions or nil
 end
 

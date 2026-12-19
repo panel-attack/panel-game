@@ -11,7 +11,7 @@ local InputSource = require("client.src.input.InputSource")
 -- the keys of Clay's element declaration, the only rules an element has
 local LAYOUT_RULE_KEYS = {
   id = true, sizing = true, padding = true, childGap = true, childAlignment = true, layoutDirection = true, clip = true,
-  floating = true,
+  floating = true, wraps = true,
 }
 
 ---@class UiElement
@@ -28,6 +28,7 @@ local LAYOUT_RULE_KEYS = {
 ---@field onHold function? called each frame a touch stays on the element
 ---@field onScroll fun(self: UiElement, dx: number, dy: number)? takes the mouse wheel's movement over the element, in
 --- notches, in place of scrolling it
+---@field touchMargin number? how far past its sides the element is touched too, for one drawn past them or too small for a finger
 ---@field focusedChild table<InputSource, UiElement> per input source, the next element down its focus chain
 ---@field focusedFrom table<InputSource, UiElement> per input source that has this element on its focus chain, the element that focused it
 ---@field focusesOnTouch boolean? true on a part of a screen the presses move between, such as a page's rows, that a touch or the
@@ -767,7 +768,9 @@ end
 ---@return boolean
 function UIElement:inBounds(x, y)
   local screenX, screenY = self:getScreenPos()
-  return x > screenX and x < screenX + self.layoutRect.width and y > screenY and y < screenY + self.layoutRect.height
+  local margin = self.touchMargin or 0
+  return x > screenX - margin and x < screenX + self.layoutRect.width + margin
+    and y > screenY - margin and y < screenY + self.layoutRect.height + margin
 end
 
 ---Uses what the input source pressed this frame, if this element has a use for it, on top of activate and back.

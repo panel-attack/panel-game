@@ -67,8 +67,9 @@ end
 ---@param range SliderControlOptions the slider's min, max, tickAmount, onlyChangeOnRelease and formatValue
 ---@param getAmount fun(): number the amount the slider shows
 ---@param setAmount fun(amount: number)
+---@param onActivate fun()? what a select or a tap on the row does, nothing when nil
 ---@return MenuRow
-function SettingRows.createSliderRow(title, range, getAmount, setAmount)
+function SettingRows.createSliderRow(title, range, getAmount, setAmount, onActivate)
   return {title = title, createItem = function(options)
     ---@cast options SliderMenuItemOptions
     options.slider = MenuSlider({min = range.min, max = range.max, tickAmount = range.tickAmount,
@@ -77,6 +78,7 @@ function SettingRows.createSliderRow(title, range, getAmount, setAmount)
                                  onValueChange = function(slider)
                                    setAmount(slider.value)
                                  end})
+    options.onActivate = onActivate
     return SliderMenuItem(options)
   end}
 end

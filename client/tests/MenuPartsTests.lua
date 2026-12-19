@@ -486,6 +486,26 @@ local function testTheHintBarFollowsTheLanguage()
   logger.trace("passed test testTheHintBarFollowsTheLanguage")
 end
 
+-- A hint of an action no longer named is written in the language picked since when the action is named again
+local function testAHintKeptFromBeforeFollowsTheLanguage()
+  local stack, bar = backAndOpenHints()
+  local languageCode = Localization:get_language()
+  withLastDevice("keyboard", nil, function()
+    withPlaced(stack, 1280, 48, function()
+      bar:update(0)
+      bar:setActions({"back"})
+      GAME:setLanguage("JP")
+      bar:update(0)
+      bar:setActions({"back", "open"})
+      local label = bar.hints[2].label
+      local isInLanguage = label.drawable:getFont() == label:getFont()
+      GAME:setLanguage(languageCode)
+      assert(isInLanguage, "the open hint's name is written in the font of the language picked")
+    end)
+  end)
+  logger.trace("passed test testAHintKeptFromBeforeFollowsTheLanguage")
+end
+
 -- A leaderboard's line on a phone held upright fits a rank and a rating of four digits at their full size, their columns' widths,
 -- as a long leaderboard of every league reaches them, the name giving way to them, with the league's picture right of the rating
 local function testALeaderboardLineFitsALongRank()
@@ -541,3 +561,4 @@ testTheHintBarHidesForTouch()
 testTheHintBarIsDrawnForTheDeviceOnTheFrameItChanges()
 testTheTabHintNamesBothWays()
 testTheHintBarFollowsTheLanguage()
+testAHintKeptFromBeforeFollowsTheLanguage()

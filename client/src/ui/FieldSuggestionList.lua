@@ -2,7 +2,6 @@ local PATH = (...):gsub('%.[^%.]+$', '')
 local PopupPickerList = require(PATH .. ".PopupPickerList")
 local MenuButtonGroupChoice = require(PATH .. ".MenuButtonGroupChoice")
 local class = require("common.lib.class")
-local util = require("common.lib.util")
 
 ---@class FieldSuggestion
 ---@field text string already translated
@@ -14,16 +13,11 @@ local util = require("common.lib.util")
 -- made the field keeps it to give it the suggestions for each text.
 ---@class FieldSuggestionList : PopupPickerList
 ---@field suggestions FieldSuggestion[]
----@field highlightedIndex integer the suggestion a return picks
----@field placedFor number[] where the row it is under was and how big its screen was when it was placed, so it is placed again
---- only when they change
 ---@overload fun(options: PopupPickerListOptions): FieldSuggestionList
 local FieldSuggestionList = class(
 ---@param self FieldSuggestionList
 function(self)
   self.suggestions = {}
-  self.highlightedIndex = 1
-  self.placedFor = {}
 end, PopupPickerList)
 
 FieldSuggestionList.TYPE = "FieldSuggestionList"
@@ -50,27 +44,12 @@ function FieldSuggestionList:setSuggestions(suggestions)
     buttons[i]:setLayoutRule("sizing", PopupPickerList.CHOICE_SIZING)
   end
   self:setButtons(buttons)
-  self.highlightedIndex = 1
-  self:showPicked(1)
-  self.placedFor = {}
+  self:highlight(1)
 end
 
 ---@return boolean # whether there is anything to suggest
 function FieldSuggestionList:hasSuggestions()
   return #self.suggestions > 0
-end
-
--- Moves the highlight to the suggestion above or below, staying on the first and last
----@param offset integer -1 for up, 1 for down
----@return boolean # whether it moved
-function FieldSuggestionList:moveHighlight(offset)
-  local index = util.bound(1, self.highlightedIndex + offset, #self.suggestions)
-  if index == self.highlightedIndex then
-    return false
-  end
-  self.highlightedIndex = index
-  self:showPicked(index)
-  return true
 end
 
 -- Picks the suggestion at the index, closing the list
@@ -121,16 +100,8 @@ function FieldSuggestionList:showUnder(row)
   if self.parent ~= screen then
     self:detach()
     screen:addChild(self)
-    self.placedFor = {}
   end
-  local x, y = row:getPositionRelativeToElement(screen)
-  local placedFor = self.placedFor
-  if placedFor[1] ~= x or placedFor[2] ~= y or placedFor[3] ~= row.layoutRect.width or placedFor[4] ~= row.layoutRect.height
-     or placedFor[5] ~= screen.layoutRect.width or placedFor[6] ~= screen.layoutRect.height then
-    self:placeBeside(row, screen, row.layoutRect.width)
-    placedFor[1], placedFor[2], placedFor[3], placedFor[4] = x, y, row.layoutRect.width, row.layoutRect.height
-    placedFor[5], placedFor[6] = screen.layoutRect.width, screen.layoutRect.height
-  end
+  self:placeBeside(row, screen, row.layoutRect.width)
 end
 
 -- Takes the list off its screen

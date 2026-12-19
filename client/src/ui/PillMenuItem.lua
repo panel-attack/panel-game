@@ -22,7 +22,6 @@ end, ButtonMenuItem)
 
 PillMenuItem.TYPE = "PillMenuItem"
 PillMenuItem.uiStyle = "PillMenuItem"
-PillMenuItem.HEIGHT = HEIGHT
 
 -- Returns a pill of the already translated title, running the action when selected or tapped
 ---@param title string

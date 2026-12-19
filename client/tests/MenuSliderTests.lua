@@ -66,6 +66,16 @@ local function aTouchOnTheTrackSetsItsValue()
   assertEqual(slider:getValueForPos(barX - 40), 0, "The value left of the track")
 end
 
+-- A touch on the knob at the track's right end, which reaches past the track, is on the slider, as one a little over or under is
+local function aTouchOnTheKnobPastTheTracksEndIsOnTheSlider()
+  local row = layOutVolumeRow(100)
+  local slider = row.slider --[[@as MenuSlider]]
+  local barX, barY = slider.bar:getScreenPos()
+  assert(slider:inBounds(barX + 130 + 8, barY + 5), "the knob's right half is touched")
+  assert(slider:inBounds(barX + 65, barY + 5 - 20), "the track is touched from a little over it")
+  assert(not slider:inBounds(barX - 120, barY + 5), "the row's title is not")
+end
+
 -- The amount is written in the subtitle color, and in the normal text color while the selection is on the row
 local function theAmountBrightensWhileTheRowIsSelected()
   local row = layOutVolumeRow(50)
@@ -96,5 +106,6 @@ end
 aSliderRowHasItsAmountThenItsTrackRight()
 aSlidersFillReachesItsValue()
 aTouchOnTheTrackSetsItsValue()
+aTouchOnTheKnobPastTheTracksEndIsOnTheSlider()
 theAmountBrightensWhileTheRowIsSelected()
 aNarrowRowShrinksTheTrackBeforeTheTitle()
