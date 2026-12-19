@@ -89,7 +89,7 @@ TestUtils.BLACK = {0, 0, 0}
 function TestUtils.pixelsDrawnBy(width, height, draw)
   local canvas = love.graphics.newCanvas(width, height, {dpiscale = 1})
   love.graphics.push("all")
-  love.graphics.setCanvas(canvas)
+  love.graphics.setCanvas({canvas, stencil = true})
   love.graphics.clear(0, 0, 0, 1)
   draw()
   love.graphics.pop()
