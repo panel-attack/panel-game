@@ -1,4 +1,5 @@
 local class = require("common.lib.class")
+local ReplayLibrary = require("client.src.ReplayLibrary")
 local ReplayListMenu = require("client.src.scenes.replayBrowser.ReplayListMenu")
 local ReplaySearchMenu = require("client.src.scenes.replayBrowser.ReplaySearchMenu")
 local ReplayTextFormatter = require("client.src.ReplayTextFormatter")
@@ -8,8 +9,8 @@ local ReplayTextFormatter = require("client.src.ReplayTextFormatter")
 ---@field day ReplayDateGroup
 ---@field folderName string? the folder of their day its replays are in, nil for the menu of the whole day
 
--- A day of an engine version's replays, or those that don't say when: a row searching them, the folders they are in, then those right
--- in the day's folder; or one of those folders
+-- A day of an engine version's replays, or those that don't say when: a row searching the day, the folders the replays are in, then
+-- those right in the day's folder; or one of those folders
 ---@class ReplayDayMenu : ReplayListMenu
 ---@field files ReplayVersionFiles
 ---@field day ReplayDateGroup
@@ -67,9 +68,12 @@ end
 
 ---@return ReplayBrowserRow[]
 function ReplayDayMenu:createRows()
-  local rows = {self:getOpeningRow("search", loc("rp_search"), function()
-    return ReplaySearchMenu.createForDates(self.browser, self.files, self.day)
-  end)}
+  local rows = {}
+  if not self.day:isUnknown() then
+    rows[1] = self:getSearchRow(function()
+      return ReplaySearchMenu.createForDates(self.browser, self.files, self.day)
+    end)
+  end
   if not self.folderName then
     for _, name in ipairs(self.files:getDayFolderNames(self.day)) do
       rows[#rows + 1] = self:getOpeningRow(getDayFolderRowKey(name), ReplayTextFormatter.getDayFolderTitle(name), function()
@@ -95,7 +99,7 @@ function ReplayDayMenu:getRowTowards(entry)
   if self.folderName then
     return nil
   end
-  local name = entry:getFolder():sub(#self.files.path + 2):match("^%d%d%d%d/%d%d/%d%d/(.+)$")
+  local name = ReplayLibrary.getDayFolder(entry:getFolder():sub(#self.files.path + 2))
   return name and self.rowCache[getDayFolderRowKey(name)]
 end
 

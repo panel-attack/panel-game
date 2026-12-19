@@ -62,7 +62,7 @@ end
 ---@param replay ReplayV3
 ---@return ReplayEntry
 local function entryOf(replay)
-  return ReplayEntry.createFromReplay("test.json", replay, 3, replay.metadata.timestamp ~= nil)
+  return ReplayEntry.createFromReplay("test.json", replay)
 end
 
 -- Runs the test as the player of the name, putting the player's name back afterwards

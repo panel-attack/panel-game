@@ -162,15 +162,7 @@ function ReplaySearchMenu:createRows()
     rows[i].heading = nil
   end
   if #rows < firstReplayIndex then
-    local none = self:getCachedRow("none", function()
-      return {}
-    end)
-    local titleKey = "rp_no_matches"
-    if self.query:isSearching() then
-      titleKey = "rp_finding"
-    end
-    none.title = loc(titleKey)
-    rows[firstReplayIndex] = none
+    rows[firstReplayIndex] = self:getEmptyRow("rp_no_matches", self.query:isSearching())
   end
   rows[firstReplayIndex].heading = ReplayTextFormatter.formatMatchCount(#self:getEntries())
   return rows

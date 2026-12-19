@@ -2,6 +2,7 @@ local LegacyGameModes = require("common.compatibility.LegacyGameModes")
 local consts = require("common.engine.consts")
 local class = require("common.lib.class")
 require("common.lib.timezones")
+local utf8 = require("common.lib.utf8Additions")
 local ReplayPlayer = require("common.compatibility.ReplayV2Player")
 local LevelPresets = require("common.data.LevelPresets")
 local LevelData = require("common.data.LevelData")
@@ -273,10 +274,11 @@ function ReplayV2.createFromLegacyReplay(legacyReplay, timestamp, winnerIndex)
   if v1r.duration then
     replay:setDuration(v1r.duration)
   else
+    local p1Frames = utf8.len(replay.players[1].settings.inputs)
     if #replay.players == 1 then
-      replay:setDuration(string.len(replay.players[1].settings.inputs))
+      replay:setDuration(p1Frames)
     elseif #replay.players == 2 then
-      replay:setDuration(math.min(string.len(replay.players[1].settings.inputs), string.len(replay.players[2].settings.inputs)))
+      replay:setDuration(math.min(p1Frames, utf8.len(replay.players[2].settings.inputs)))
     end
   end
 

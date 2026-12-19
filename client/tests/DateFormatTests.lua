@@ -91,9 +91,32 @@ local function testALocalDateIsTheUtcTimeInThePlayersTimeZone()
   logger.trace("passed test testALocalDateIsTheUtcTimeInThePlayersTimeZone")
 end
 
+-- Returns how far the player's time zone is ahead of UTC at the time
+---@param time integer
+---@return number seconds
+local function getOffset(time)
+  local utcDate = os.date("!*t", time) --[[@as osdate]]
+  local localDate = os.date("*t", time) --[[@as osdate]]
+  localDate.isdst = false
+  return os.difftime(os.time(localDate), os.time(utcDate))
+end
+
+-- A UTC time turns into a local time that turns back into it, in the hours around a change of daylight saving time too
+local function testEachLocalTimeOfAYearTurnsBackIntoItsUtcTime()
+  local start = os.time({year = 2026, month = 1, day = 1, hour = 0, min = 30})
+  for hour = 0, 365 * 24 do
+    local time = start + hour * 3600
+    local utcTime = time - getOffset(time)
+    local localTime = fromUTC(utcTime)
+    assertEqual(localTime - getOffset(localTime), utcTime)
+  end
+  logger.trace("passed test testEachLocalTimeOfAYearTurnsBackIntoItsUtcTime")
+end
+
 logger.info("running DateFormatTests")
 testEnglishDatesUseNamesAndATwelveHourClock()
 testEnglishDaysWithTheirYearWriteTheDayAsAnOrdinal()
 testOtherLanguagesOrderTheDateTheirWayWithATwentyFourHourClock()
 testEveryLanguageNamesEveryMonth()
 testALocalDateIsTheUtcTimeInThePlayersTimeZone()
+testEachLocalTimeOfAYearTurnsBackIntoItsUtcTime()

@@ -3,9 +3,7 @@ local DateFormat = require("client.src.DateFormat")
 local fileUtils = require("client.src.FileUtils")
 local logger = require("common.lib.logger")
 local ReplayEntry = require("client.src.ReplayEntry")
-local ReplayFilter = require("client.src.ReplayFilter")
 local ReplayList = require("client.src.ReplayList")
-local ReplaySearch = require("client.src.ReplaySearch")
 
 local THREAD_PATH = "client/src/ReplayLibraryThread.lua"
 local BASE_PATH = "replays"
@@ -116,23 +114,28 @@ local function findDayKey(entry)
   return getDayKeyOfTime(timestamp)
 end
 
----@type table<string, integer> # the day in the player's time zone of each hour in UTC a replay file's name was saved in
-local dayKeysOfHours = {}
+---@type table<string, integer> # the day in the player's time zone of each quarter of an hour in UTC a replay file's name was saved in
+local dayKeysOfQuarterHours = {}
 
 -- Returns the key of the day in the player's time zone the replay file's name says it was saved on, nil for a name not saying;
--- worked out once for each hour, as it takes several of the system's date functions
+-- worked out once for each quarter of an hour, as it takes several of the system's date functions and no time zone's midnight
+-- falls inside one
 ---@param fileName string
 ---@return integer?
 function ReplayLibrary.getFileDayKey(fileName)
-  local hourKey = ReplayEntry.getFileAgeKey(fileName):sub(1, #"2026-12-08-03")
-  local dayKey = dayKeysOfHours[hourKey]
+  local hour, minute = ReplayEntry.getFileAgeKey(fileName):match("^(%d%d%d%d%-%d%d%-%d%d%-%d%d)%-(%d%d)")
+  if not hour then
+    return nil
+  end
+  local quarterHourKey = hour .. "-" .. math.floor(tonumber(minute) / 15)
+  local dayKey = dayKeysOfQuarterHours[quarterHourKey]
   if not dayKey then
     local timestamp = ReplayEntry.getFileTimestamp(fileName)
     if not timestamp then
       return nil
     end
     dayKey = getDayKeyOfTime(timestamp)
-    dayKeysOfHours[hourKey] = dayKey
+    dayKeysOfQuarterHours[quarterHourKey] = dayKey
   end
   return dayKey
 end
@@ -224,19 +227,27 @@ function ReplayLibrary:listNamesNow(path)
   return self.namedFiles[path] --[[@as ReplayNamedFile[] ]]
 end
 
+-- Returns the folder a file is in past the folders of its year, month and day, "" for none, or nil for a file that isn't in a year's
+---@param folder string the path of the file's folder under an engine version's
+---@return string?
+function ReplayLibrary.getDayFolder(folder)
+  local rest = (folder .. "/"):match("^%d%d%d%d/(.*)$")
+  if not rest then
+    return nil
+  end
+  local pastMonth = rest:match("^%d%d/(.*)$") or rest
+  local pastDay = pastMonth:match("^%d%d/(.*)$") or pastMonth
+  return pastDay:sub(1, -2)
+end
+
 -- Keeps the replay files found in the folder and its folders
 ---@param path string
 ---@param records {directory: string, filename: string}[]
 function ReplayLibrary:setNamedFiles(path, records)
   local files = {}
   for i, record in ipairs(records) do
-    local underPath = record.directory:sub(#path + 2)
-    local dayFolder = underPath:match("^%d%d%d%d/%d%d/%d%d/(.+)$")
-    if not dayFolder and underPath:match("^%d%d%d%d/%d%d/%d%d$") then
-      dayFolder = ""
-    end
     files[i] = {path = record.directory .. "/" .. record.filename, name = record.filename,
-                dayKey = ReplayLibrary.getFileDayKey(record.filename), dayFolder = dayFolder}
+                dayKey = ReplayLibrary.getFileDayKey(record.filename), dayFolder = ReplayLibrary.getDayFolder(record.directory:sub(#path + 2))}
   end
   local ageKeys = {}
   for _, file in ipairs(files) do
@@ -492,15 +503,6 @@ end
 function ReplayLibrary:getFolder(path)
   self.folders[path] = self.folders[path] or ReplayList()
   return self.folders[path]
-end
-
--- Returns the replays read so far that match every part of the filter, oldest first
----@param parts ReplayFilterParts
----@return ReplayEntry[]
-function ReplayLibrary:find(parts)
-  local search = ReplaySearch(self, ReplayFilter(parts))
-  search:continueSearching()
-  return search:getSortedEntries()
 end
 
 -- Reads the entry's whole replay from its file, or nothing and why not

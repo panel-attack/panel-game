@@ -176,6 +176,15 @@ local function testDropShowsDetailsBeforePlaying()
   assert(scene.saveReplay == false, "Watching should not save or overwrite the replay")
 end
 
+-- A dropped replay saved before replays kept their time says no date, rather than the moment it was dropped
+local function testADroppedReplayWithoutATimeHasNoDate()
+  resetNavigation()
+  local contents = love.filesystem.read("common/tests/engine/replays/v047-2023-02-13-02-07-36-Spd3-Dif1-endless.json")
+  assert(handleReplayFileDrop(droppedFile(contents)))
+  local browser = finishTransition() --[[@as ReplayBrowserScene]]
+  assert(browser.page.shownRows[1].entry:getTimestamp() == nil, "the replay doesn't say when it was played")
+end
+
 local function testPlaybackRefusesDropsWithoutReadingTheFile()
   resetNavigation()
   assert(handleReplayFileDrop(droppedFile(json.encode(makeReplayData()))))
@@ -540,6 +549,7 @@ local function runTests()
   testUnavailableStatesDoNotReadTheFile()
   ReleaseBuild.run(testIncompatibleVersionUsesExistingWarning)
   testLegacyReplayFiles()
+  testADroppedReplayWithoutATimeHasNoDate()
   testBrowserUsesSharedLoading()
   testLoadingDoesNotCreateMatch()
   testBrowserPropagatesPlaybackFailure()

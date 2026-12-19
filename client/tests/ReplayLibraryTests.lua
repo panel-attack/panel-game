@@ -125,6 +125,16 @@ local function namesOf(entries)
   return table.concat(names, ",")
 end
 
+-- Returns the library's replays read so far that match every part of the filter, oldest first
+---@param library ReplayLibrary
+---@param parts ReplayFilterParts
+---@return ReplayEntry[]
+local function find(library, parts)
+  local search = ReplaySearch(library, ReplayFilter(parts))
+  search:continueSearching()
+  return search:getSortedEntries()
+end
+
 ---@param library ReplayLibrary
 ---@param path string under the test's replays folder
 ---@return ReplayEntry
@@ -140,8 +150,6 @@ local function testAnEntryHoldsWhatItsFileSays()
   assertEqual(entry:getProblem(), nil, "A readable replay's problem")
   assertEqual(entry:getFolder(), BASE .. "/v050/2026/12/14", "The folder")
   assertEqual(entry:getFileName(), "match.json", "The file's name")
-  assertEqual(entry:getReplayVersion(), 3, "The replay format version")
-  assertEqual(entry:getEngineVersion(), data.engineVersion, "The engine version")
   assertEqual(entry:getMode(), "VS", "The mode")
   assertEqual(entry:getTimestamp(), LATE_DECEMBER_14_UTC, "The time as saved")
   assertEqual(entry:isRanked(), true, "Ranked")
@@ -161,8 +169,8 @@ local function testAnEntryHoldsWhatItsFileSays()
   logger.trace("passed test testAnEntryHoldsWhatItsFileSays")
 end
 
-local ENTRY_GETTERS = {"getProblem", "getReplayVersion", "getEngineVersion", "getMode", "getTimestamp", "isRanked", "getDurationFrames",
-                       "getWinnerStackIndex", "getStageId", "canBeViewed", "getPlayerCount"}
+local ENTRY_GETTERS = {"getProblem", "getMode", "getTimestamp", "isRanked", "getDurationFrames",
+                       "getStageId", "canBeViewed", "getPlayerCount"}
 local PLAYER_GETTERS = {"getPlayerName", "getPlayerPublicId", "getPlayerCharacterId", "getPlayerLevel", "getPlayerDifficulty",
                         "getPlayerStartingSpeed", "getPlayerWins", "getPlayerScore", "getPlayerActionsPerMinute",
                         "getPlayerGarbagePerMinute", "isPlayerWinner"}
@@ -211,8 +219,8 @@ local function testEachOlderFormatIsReadInFull()
   })
   local library = loadLibrary()
   assertEntry(entryAt(library, "legacyVersus.json"), {
-    getReplayVersion = 1, getEngineVersion = "046", getMode = "VS", isRanked = false, getDurationFrames = 3394,
-    getWinnerStackIndex = 2, getStageId = "endaris_umineko_victima_propiciatoria", canBeViewed = false, getPlayerCount = 2,
+    getMode = "VS", isRanked = false, getDurationFrames = 3394,
+    getStageId = "endaris_umineko_victima_propiciatoria", canBeViewed = false, getPlayerCount = 2,
   }, {
     {getPlayerName = "Endaris", getPlayerCharacterId = "endaris_umineko_characters_beatrice_hd", getPlayerLevel = 10,
      getPlayerStartingSpeed = 32, getPlayerWins = 0, getPlayerScore = 1725, isPlayerWinner = false,
@@ -222,14 +230,14 @@ local function testEachOlderFormatIsReadInFull()
      getPlayerActionsPerMinute = (114 + 232) / (3394 / 3600), getPlayerGarbagePerMinute = 23 / (3394 / 3600)},
   }, "A format 1 versus replay")
   assertEntry(entryAt(library, "legacyEndless.json"), {
-    getReplayVersion = 1, getEngineVersion = "047", getMode = "endless", isRanked = false, getDurationFrames = 4347,
+    getMode = "endless", isRanked = false, getDurationFrames = 4347,
     getStageId = "GianaGSTD03", canBeViewed = false, getPlayerCount = 1,
   }, {
     {getPlayerName = "Player 1", getPlayerDifficulty = 1, getPlayerStartingSpeed = 1, getPlayerWins = 0, getPlayerScore = 486,
      isPlayerWinner = false, getPlayerActionsPerMinute = 0, getPlayerGarbagePerMinute = 3.5 / (4347 / 3600)},
   }, "A format 1 endless replay")
   assertEntry(entryAt(library, "legacyWithoutStats.json"), {
-    getReplayVersion = 1, getEngineVersion = "046", getMode = "VS", isRanked = false, getDurationFrames = 10244,
+    getMode = "VS", isRanked = false, getDurationFrames = 10244,
     getStageId = consts.RANDOM_STAGE_SPECIAL_VALUE, canBeViewed = false, getPlayerCount = 2,
   }, {
     {getPlayerName = "Hekato", getPlayerCharacterId = "pa_characters_Feena", getPlayerLevel = 8, getPlayerStartingSpeed = 29,
@@ -238,8 +246,8 @@ local function testEachOlderFormatIsReadInFull()
      getPlayerWins = 0, isPlayerWinner = false},
   }, "A format 1 replay from before stats were saved")
   assertEntry(entryAt(library, "version2.json"), {
-    getReplayVersion = 2, getEngineVersion = "047", getMode = "VS", getTimestamp = 1729688249, isRanked = true,
-    getDurationFrames = 653, getWinnerStackIndex = 1, getStageId = "endaris_umineko_dir", canBeViewed = false, getPlayerCount = 2,
+    getMode = "VS", getTimestamp = 1729688249, isRanked = true,
+    getDurationFrames = 653, getStageId = "endaris_umineko_dir", canBeViewed = false, getPlayerCount = 2,
   }, {
     {getPlayerName = "Shogundaris", getPlayerPublicId = 11, getPlayerCharacterId = "Kurtupo_AprilFools_2021_Character1",
      getPlayerLevel = 10, getPlayerStartingSpeed = 32, getPlayerWins = 4, getPlayerScore = 65, isPlayerWinner = true,
@@ -287,7 +295,7 @@ local function testAnEntryThroughAChannelIsRestored()
   data.metadata.stageId = nil
   local replay = ReplayEntry.readReplay(data) --[[@as ReplayV3]]
   local channel = love.thread.newChannel()
-  channel:push({entries = {ReplayEntry.createFromReplay("a folder/b.json", replay, 3, true)}})
+  channel:push({entries = {ReplayEntry.createFromReplay("a folder/b.json", replay)}})
   local copy = ReplayEntry.restore(channel:pop().entries[1])
   assertEqual(copy:getPath(), "a folder/b.json", "The path")
   assertEqual(copy:getPlayerName(2), "Bob", "The second player's name")
@@ -325,13 +333,67 @@ local function testALengthNotSavedIsCountedFromTheInputs()
   data.stacks[1].inputs = "A10(BB)C5"
   data.stacks[2].inputs = "AAAABBBBBBBBBBBBBBBB"
   local replay = ReplayEntry.readReplay(data) --[[@as ReplayV3]]
-  assertEqual(ReplayEntry.createFromReplay(BASE .. "/a.json", replay, 3, true):getDurationFrames(), 20,
+  assertEqual(ReplayEntry.createFromReplay(BASE .. "/a.json", replay):getDurationFrames(), 20,
               "The longest inputs, those not compressed")
   data.stacks[2].inputs = "A3"
   replay = ReplayEntry.readReplay(data) --[[@as ReplayV3]]
-  assertEqual(ReplayEntry.createFromReplay(BASE .. "/a.json", replay, 3, true):getDurationFrames(), 17,
+  assertEqual(ReplayEntry.createFromReplay(BASE .. "/a.json", replay):getDurationFrames(), 17,
               "The longest inputs, compressed")
   logger.trace("passed test testALengthNotSavedIsCountedFromTheInputs")
+end
+
+-- A touch input is a character of two bytes, which counts once, compressed or not, in the first format too
+local function testALengthNotSavedCountsTouchInputsOnce()
+  local data = makeVersusReplayData()
+  data.metadata.duration = nil
+  data.stacks[1].inputs = "Ā600"
+  data.stacks[2].inputs = ""
+  assertEqual(ReplayEntry.createFromData(BASE .. "/a.json", data):getDurationFrames(), 600, "A touch held for 600 frames, compressed")
+  data.stacks[1].inputs = string.rep("Ā", 600)
+  assertEqual(ReplayEntry.createFromData(BASE .. "/a.json", data):getDurationFrames(), 600, "One not compressed")
+  local legacy = readFixture("v047-2023-02-13-02-07-36-Spd3-Dif1-endless.json")
+  legacy.endless.duration = nil
+  legacy.endless.in_buf = "Ā600"
+  assertEqual(ReplayEntry.createFromData(BASE .. "/a.json", legacy):getDurationFrames(), 600, "One of the first format")
+  logger.trace("passed test testALengthNotSavedCountsTouchInputsOnce")
+end
+
+-- A time no date can be made of is left out, as one that isn't a number is, so the library still lists the replay
+local function testATimeWithoutADateIsLeftOut()
+  local library = ReplayLibrary(BASE, "Alice")
+  for i, timestamp in ipairs({1e18, -1e18, "nan"}) do
+    local entry = ReplayEntry.createFromData(BASE .. "/" .. i .. ".json", makeVersusReplayData({timestamp = timestamp}))
+    library:addEntry(entry)
+    assertEqual(entry:getProblem(), nil, "The problem of a replay at " .. timestamp)
+    assertEqual(entry:getTimestamp(), nil, "Its time")
+  end
+  assertEqual(library:getEntryCount(), 3, "The replays listed")
+  logger.trace("passed test testATimeWithoutADateIsLeftOut")
+end
+
+-- In a time zone half an hour off, as India's, midnight falls inside an hour in UTC, so files named in one can be of two days
+local function testAFilesDayTurnsInsideAnHourInAHalfHourTimeZone()
+  local toLocalDate = DateFormat.toLocalDate
+  ---@diagnostic disable-next-line: duplicate-set-field
+  DateFormat.toLocalDate = function(timestamp)
+    return os.date("*t", timestamp + 5.5 * 3600) --[[@as osdate]]
+  end
+  local before = ReplayLibrary.getFileDayKey("v049-2019-07-03-18-05-00-vs.json")
+  local after = ReplayLibrary.getFileDayKey("v049-2019-07-03-18-40-00-vs.json")
+  DateFormat.toLocalDate = toLocalDate
+  assertEqual(before, 20190703, "The day of 23:35")
+  assertEqual(after, 20190704, "The day of 00:10")
+  logger.trace("passed test testAFilesDayTurnsInsideAnHourInAHalfHourTimeZone")
+end
+
+-- A replay's similar ones are against the same opponents in each mode played by two
+local function testSimilarToATwoPlayerTimeAttackIsAgainstTheSameOpponent()
+  local entry = ReplayEntry.createFromData(BASE .. "/a.json", makeVersusReplayData({gameModeName = "2p_timeattack"}))
+  local filter = ReplayFilter.createSimilar(entry, "Alice")
+  assertEqual(filter.mode, "2p_timeattack", "The mode")
+  assertEqual(#(filter.players or {}), 1, "The players")
+  assertEqual(filter.players[1].name, "Bob", "The opponent")
+  logger.trace("passed test testSimilarToATwoPlayerTimeAttackIsAgainstTheSameOpponent")
 end
 
 -- A list that grows between reads of it stays oldest first: the replays added since are merged in among the ones sorted before
@@ -339,7 +401,7 @@ local function testAGrowingListStaysOldestFirst()
   local library = ReplayLibrary(BASE, "Alice")
   local function add(name, minutes)
     local replay = ReplayEntry.readReplay(makeEndlessReplayData(LATE_DECEMBER_14_UTC + minutes * 60, 30)) --[[@as ReplayV3]]
-    library:addEntry(ReplayEntry.createFromReplay(BASE .. "/" .. name, replay, 3, true))
+    library:addEntry(ReplayEntry.createFromReplay(BASE .. "/" .. name, replay))
   end
   local list = library:getFolder(BASE)
   add("e.json", 50)
@@ -360,7 +422,7 @@ local function testASearchOutOfTimeGoesOnNextUpdate()
   local library = ReplayLibrary(BASE, "Alice")
   local function add(index)
     local replay = ReplayEntry.readReplay(makeEndlessReplayData(LATE_DECEMBER_14_UTC + index * 60, 30)) --[[@as ReplayV3]]
-    library:addEntry(ReplayEntry.createFromReplay(BASE .. "/" .. index .. ".json", replay, 3, true))
+    library:addEntry(ReplayEntry.createFromReplay(BASE .. "/" .. index .. ".json", replay))
   end
   for index = 600, 1, -1 do
     add(index)
@@ -408,8 +470,8 @@ local function testAFolderAskedForIsReadFirst()
   assertEqual(library.entries[3]:getFolder(), BASE .. "/v049", "The folder asked for is read before the walk's other replays")
   assertEqual(#library.entries, 5, "Every replay file once walked, the text file left out")
   assert(entryAt(library, "v049/broken.json"):getProblem(), "an unreadable file has a problem")
-  assertEqual(#library:find({}), 4, "find leaves unreadable files out")
-  assertEqual(#library:find({folder = BASE .. "/v050"}), 3, "find by folder, its folders included")
+  assertEqual(#find(library, {}), 4, "find leaves unreadable files out")
+  assertEqual(#find(library, {folder = BASE .. "/v050"}), 3, "find by folder, its folders included")
   removeReplays()
   logger.trace("passed test testAFolderAskedForIsReadFirst")
 end
@@ -464,21 +526,21 @@ local function testFindMatchesEveryPartOfTheFilter()
     ["v050/endless.json"] = json.encode(makeEndlessReplayData(day - 3 * SECONDS_PER_DAY, 600)),
   })
   local library = loadLibrary()
-  assertEqual(namesOf(library:find({})), "endless.json,carol.json,bob.json", "Every replay, oldest first")
-  assertEqual(namesOf(library:find({mode = "VS"})), "carol.json,bob.json", "By mode")
-  assertEqual(namesOf(library:find({players = {{name = "Bob", publicId = 22}}})), "bob.json", "By player")
-  assertEqual(namesOf(library:find({minLengthSeconds = 120})), "endless.json", "At least two minutes long")
-  assertEqual(namesOf(library:find({maxLengthSeconds = 60})), "carol.json,bob.json", "At most a minute long")
-  assertEqual(namesOf(library:find({minActionsPerMinute = 200})), "carol.json", "By Alice's actions a minute")
-  assertEqual(namesOf(library:find({maxActionsPerMinute = 100, mode = "VS"})), "", "Bob's actions don't count")
-  assertEqual(namesOf(library:find({minGarbagePerMinute = 50})), "carol.json", "By Alice's garbage a minute")
+  assertEqual(namesOf(find(library, {})), "endless.json,carol.json,bob.json", "Every replay, oldest first")
+  assertEqual(namesOf(find(library, {mode = "VS"})), "carol.json,bob.json", "By mode")
+  assertEqual(namesOf(find(library, {players = {{name = "Bob", publicId = 22}}})), "bob.json", "By player")
+  assertEqual(namesOf(find(library, {minLengthSeconds = 120})), "endless.json", "At least two minutes long")
+  assertEqual(namesOf(find(library, {maxLengthSeconds = 60})), "carol.json,bob.json", "At most a minute long")
+  assertEqual(namesOf(find(library, {minActionsPerMinute = 200})), "carol.json", "By Alice's actions a minute")
+  assertEqual(namesOf(find(library, {maxActionsPerMinute = 100, mode = "VS"})), "", "Bob's actions don't count")
+  assertEqual(namesOf(find(library, {minGarbagePerMinute = 50})), "carol.json", "By Alice's garbage a minute")
   local yesterday = DateFormat.toLocalDate(day - SECONDS_PER_DAY)
   local yesterdayKey = ReplayLibrary.getDayKey(yesterday.year, yesterday.month, yesterday.day)
-  assertEqual(namesOf(library:find({fromDay = yesterdayKey})), "carol.json,bob.json", "From a day on")
-  assertEqual(namesOf(library:find({toDay = yesterdayKey})), "endless.json,carol.json", "Up to a day")
-  assertEqual(namesOf(library:find({fromDay = yesterdayKey, toDay = yesterdayKey, mode = "VS"})), "carol.json", "Several parts")
-  assertEqual(namesOf(library:find({level = 5})), "endless.json", "By Alice's level")
-  assertEqual(namesOf(library:find({level = 10})), "", "Bob's level doesn't count")
+  assertEqual(namesOf(find(library, {fromDay = yesterdayKey})), "carol.json,bob.json", "From a day on")
+  assertEqual(namesOf(find(library, {toDay = yesterdayKey})), "endless.json,carol.json", "Up to a day")
+  assertEqual(namesOf(find(library, {fromDay = yesterdayKey, toDay = yesterdayKey, mode = "VS"})), "carol.json", "Several parts")
+  assertEqual(namesOf(find(library, {level = 5})), "endless.json", "By Alice's level")
+  assertEqual(namesOf(find(library, {level = 10})), "", "Bob's level doesn't count")
   local all = ReplaySearch(library, ReplayFilter({}))
   all:continueSearching()
   assertEqual(#all.counts:getDayKeys(), 3, "The days replays were played on")
@@ -505,11 +567,11 @@ local function testAFilterFindsItsPlayersByPublicIdInEitherSlot()
   })
   local library = loadLibrary()
   local bob, alice = {name = "Bob", publicId = 22}, {name = "Alice", publicId = 11}
-  assertEqual(namesOf(library:find({players = {bob}})), "1.json,2.json", "Bob by his id, under his other name too")
-  assertEqual(namesOf(library:find({players = {alice}})), "1.json,3.json", "The player in either slot")
-  assertEqual(namesOf(library:find({players = {{name = "dAVE"}}})), "3.json", "A player without an id by name, in any case")
-  assertEqual(namesOf(library:find({players = {alice, bob}})), "1.json", "Both players")
-  assertEqual(namesOf(library:find({players = {alice, {name = "Erin"}}})), "", "Both, which no game has")
+  assertEqual(namesOf(find(library, {players = {bob}})), "1.json,2.json", "Bob by his id, under his other name too")
+  assertEqual(namesOf(find(library, {players = {alice}})), "1.json,3.json", "The player in either slot")
+  assertEqual(namesOf(find(library, {players = {{name = "dAVE"}}})), "3.json", "A player without an id by name, in any case")
+  assertEqual(namesOf(find(library, {players = {alice, bob}})), "1.json", "Both players")
+  assertEqual(namesOf(find(library, {players = {alice, {name = "Erin"}}})), "", "Both, which no game has")
   removeReplays()
   logger.trace("passed test testAFilterFindsItsPlayersByPublicIdInEitherSlot")
 end
@@ -679,6 +741,10 @@ testAnOddFileDoesntStopTheReading()
 testAnEntryThroughAChannelIsRestored()
 testTheNewestReplaysComeFirst()
 testALengthNotSavedIsCountedFromTheInputs()
+testALengthNotSavedCountsTouchInputsOnce()
+testATimeWithoutADateIsLeftOut()
+testAFilesDayTurnsInsideAnHourInAHalfHourTimeZone()
+testSimilarToATwoPlayerTimeAttackIsAgainstTheSameOpponent()
 testAGrowingListStaysOldestFirst()
 testASearchOutOfTimeGoesOnNextUpdate()
 testAFolderAskedForIsReadFirst()

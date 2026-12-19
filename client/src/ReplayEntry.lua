@@ -1,5 +1,6 @@
 local ReplayV3 = require("common.data.ReplayV3")
 local fileUtils = require("client.src.FileUtils")
+local utf8 = require("common.lib.utf8Additions")
 
 local hasTableNew, newTable = pcall(require, "table.new")
 if not hasTableNew then
@@ -17,10 +18,9 @@ local DURATION = 6
 local WINNER_STACK_INDEX = 7
 local STAGE_ID = 8
 local ENGINE_VERSION = 9
-local REPLAY_VERSION = 10
-local HAS_BROKEN_GARBAGE = 11
-local PLAYER_COUNT = 12
-local FIELD_COUNT = 12
+local HAS_BROKEN_GARBAGE = 10
+local PLAYER_COUNT = 11
+local FIELD_COUNT = 11
 
 local NAME = 0
 local PUBLIC_ID = 1
@@ -60,11 +60,35 @@ local function keepString(value)
   return type(value) == "string" and value or nil
 end
 
+-- Returns the time when it is a number a date can be made of
+---@param value any
+---@return number?
+local function keepTimestamp(value)
+  local timestamp = tonumber(value)
+  local isNumber = timestamp ~= nil and timestamp == timestamp
+  return isNumber and os.date("*t", timestamp) and timestamp or nil
+end
+
 -- Returns the mode the replay was played in as its metadata names it, versus for a replay of two players that doesn't say
 ---@param metadata ReplayMetadata
 ---@return string?
 local function getModeOf(metadata)
   return keepString(metadata.gameModeName) or (#metadata.stacks > 1 and "VS" or nil)
+end
+
+local LEAST_CONTINUING_BYTE = 0x80
+local MOST_CONTINUING_BYTE = 0xBF
+
+-- Returns the index after the character starting at the index, which takes two bytes for a touch input
+---@param inputs string
+---@param index integer
+---@return integer
+local function findNextCharacter(inputs, index)
+  repeat
+    index = index + 1
+    local byte = inputs:byte(index)
+  until not byte or byte < LEAST_CONTINUING_BYTE or byte > MOST_CONTINUING_BYTE
+  return index
 end
 
 local OPEN_PARENTHESIS = string.byte("(")
@@ -85,19 +109,20 @@ local function countInputFrames(inputs)
     if byte == OPEN_PARENTHESIS then
       local closing = inputs:find(")", index + 1, true)
       if not closing then
-        return length
+        return utf8.len(inputs) or length
       end
       frames = frames + closing - index - 1
       index = closing + 1
     else
-      local countEnd = index + 1
+      local countStart = findNextCharacter(inputs, index)
+      local countEnd = countStart
       while countEnd <= length and inputs:byte(countEnd) >= ZERO and inputs:byte(countEnd) <= NINE do
         countEnd = countEnd + 1
       end
-      if countEnd == index + 1 or byte == CLOSE_PARENTHESIS then
-        return length
+      if countEnd == countStart or byte == CLOSE_PARENTHESIS then
+        return utf8.len(inputs) or length
       end
-      frames = frames + tonumber(inputs:sub(index + 1, countEnd - 1))
+      frames = frames + tonumber(inputs:sub(countStart, countEnd - 1))
       index = countEnd
     end
   end
@@ -176,24 +201,19 @@ end
 -- Returns the entry of the replay in the file at the path
 ---@param path string
 ---@param replay ReplayV3 the replay, upgraded to the current format
----@param replayVersion integer the format version the file was saved in
----@param saysWhenItStarted boolean false for a file of the first format saved before replays kept their time
 ---@return ReplayEntry
-function ReplayEntry.createFromReplay(path, replay, replayVersion, saysWhenItStarted)
+function ReplayEntry.createFromReplay(path, replay)
   local metadata = replay.metadata
   local players = metadata.stacks or {}
   local entry = newTable(FIELD_COUNT + #players * PLAYER_FIELD_COUNT, 0)
   entry[PATH] = path
-  if saysWhenItStarted then
-    entry[TIMESTAMP] = tonumber(metadata.timestamp)
-  end
+  entry[TIMESTAMP] = keepTimestamp(metadata.timestamp)
   entry[MODE] = getModeOf(metadata)
   entry[RANKED] = metadata.ranked == true
   entry[DURATION] = getDurationOf(replay)
   entry[WINNER_STACK_INDEX] = tonumber(metadata.winnerIndex)
   entry[STAGE_ID] = keepString(metadata.stageId)
   entry[ENGINE_VERSION] = replay.engineVersion
-  entry[REPLAY_VERSION] = replayVersion
   entry[HAS_BROKEN_GARBAGE] = ReplayV3.hasBrokenGarbage(replay)
   entry[PLAYER_COUNT] = #players
   for i, player in ipairs(players) do
@@ -225,14 +245,20 @@ function ReplayEntry.createFromReplay(path, replay, replayVersion, saysWhenItSta
   return setmetatable(entry, ReplayEntry)
 end
 
--- Returns the replay in the data, upgraded to the current format and validated, or nothing and why not
+-- Returns the replay in the data, upgraded to the current format and validated, or nothing and why not. One saved before replays kept
+-- their time has none, where the upgrade gives it the time now.
 ---@param data table? a replay's data as its file holds it
 ---@return ReplayV3?
 ---@return string? error
 function ReplayEntry.readReplay(data)
   local success, replay = pcall(function()
+    ---@cast data table
+    local replayVersion = tonumber(data.replayVersion) or 1
     local replay = ReplayV3.createFromTable(data, true)
     ReplayV3.validate(replay)
+    if replayVersion < 3 and data.timestamp == nil then
+      replay.metadata.timestamp = nil
+    end
     return replay
   end)
   if not success then
@@ -246,13 +272,11 @@ end
 ---@param data table
 ---@return ReplayEntry
 function ReplayEntry.createFromData(path, data)
-  local replayVersion = tonumber(data.replayVersion) or 1
-  local saysWhenItStarted = replayVersion > 1 or data.timestamp ~= nil
   local replay, problem = ReplayEntry.readReplay(data)
   if not replay then
     return ReplayEntry.createUnreadable(path, problem or "not a replay")
   end
-  local success, entry = pcall(ReplayEntry.createFromReplay, path, replay, replayVersion, saysWhenItStarted)
+  local success, entry = pcall(ReplayEntry.createFromReplay, path, replay)
   if not success then
     return ReplayEntry.createUnreadable(path, tostring(entry))
   end
@@ -329,26 +353,9 @@ function ReplayEntry:getDurationFrames()
   return self[DURATION]
 end
 
--- Returns the stack index of the player who won, nil for a game nobody won
----@return integer?
-function ReplayEntry:getWinnerStackIndex()
-  return self[WINNER_STACK_INDEX]
-end
-
 ---@return string?
 function ReplayEntry:getStageId()
   return self[STAGE_ID]
-end
-
----@return string
-function ReplayEntry:getEngineVersion()
-  return self[ENGINE_VERSION]
-end
-
--- Returns the version of the format the file was saved in, 1 for files saved before formats had one
----@return integer
-function ReplayEntry:getReplayVersion()
-  return self[REPLAY_VERSION]
 end
 
 -- Returns whether this version of the game can watch the replay
@@ -408,12 +415,6 @@ end
 ---@return integer?
 function ReplayEntry:getPlayerWins(index)
   return self[getPlayerSlot(index, WINS)]
-end
-
----@param index integer
----@return integer?
-function ReplayEntry:getPlayerStackIndex(index)
-  return self[getPlayerSlot(index, STACK_INDEX)]
 end
 
 -- Returns the challenge difficulty a computer's player kept, nil for any other player

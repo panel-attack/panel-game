@@ -90,7 +90,7 @@ end
 ---@return ReplayEntry
 local function entryOf(data)
   local replay = ReplayV3.createFromTable(json.decode(json.encode(data)), true)
-  return ReplayEntry.createFromReplay("test.json", replay, 3, true)
+  return ReplayEntry.createFromReplay("test.json", replay)
 end
 
 -- Writes the replay files, each name to the contents, into the folder under the test's replays folder
@@ -872,11 +872,15 @@ local function testAMenuFillsInAsTheReplaysAreRead()
   withReplaysFolder(function()
     writeReplays(BASE, {["v049-2026-11-15-18-00-00-endless.json"] = json.encode(endlessReplayData(0))})
     local browser = ReplayBrowserScene({basePath = BASE})
+    -- takes nothing the thread read yet, however fast it is
+    browser.library.update = function()
+    end
     GAME.navigationStack:push(browser)
     settle()
     assertList(rowTitles(), {loc("rp_search"), loc("rp_go_to_latest"), "rp_show_results"})
     assertEqual(browser.menus[1].shownReadingHeading, browser:getReadingHeading(), "The heading while reading")
     assert(browser.menus[1].shownReadingHeading ~= nil, "a folder being read says so")
+    browser.library.update = nil
     finishReading(browser)
     assertList(rowTitles(), {loc("rp_search"), loc("rp_go_to_latest"), "rp_show_results",
                              ReplayTextFormatter.getTitle(entryOf(endlessReplayData(0)), true)})
@@ -960,7 +964,7 @@ local function testTheBrowserReadsItsReplaysOnlyWhileOnTheStack()
     browser = openBrowser()
     assertEqual(browser.library:getEntryCount(), 0, "The replays a new browser has before a folder of them is shown")
     openRowTitled("mine")
-    assertEqual(#browser.library:find({mode = "endless"}), 20, "The replays the browser read")
+    assertEqual(browser.library:getEntryCount(), 20, "The replays the browser read")
   end)
   logger.trace("passed test testTheBrowserReadsItsReplaysOnlyWhileOnTheStack")
 end
@@ -1065,6 +1069,28 @@ local function testAControllerPressLeavesTheField()
     assert(not searchField().isEditing, "the search opened with a controller doesn't start typing")
   end)
   logger.trace("passed test testAControllerPressLeavesTheField")
+end
+
+-- A replay in a folder of a year but of no day is listed on the day its name says, and one without a date by itself, which has no
+-- dates to search by
+local function testAReplayOutsideTheDaysFoldersIsListed()
+  withReplaysFolder(function()
+    local undated = endlessReplayData(0)
+    undated.metadata.timestamp = nil
+    writeReplays(BASE .. "/v049/2026/Favorites", {["v049-2026-11-15-18-00-00-vs.json"] = json.encode(versusReplayData(0)),
+                                                  ["best.json"] = json.encode(undated)})
+    openBrowser()
+    openRowTitled("v049")
+    assertList(rowTitles(), {loc("rp_search"), loc("rp_unknown_date"), "2026"})
+    openRows({"2026", NOVEMBER, NOVEMBER_15, "Favorites"})
+    assertEqual(#rowTitles(), 2, "The search and the replay")
+    for _ = 1, 4 do
+      back()
+    end
+    openRowTitled(loc("rp_unknown_date"))
+    assertList(rowTitles(), {"Favorites"})
+  end)
+  logger.trace("passed test testAReplayOutsideTheDaysFoldersIsListed")
 end
 
 -- Each bound of a range moves the other along when set past it, and a select on a slider moves on to Add
@@ -1305,6 +1331,7 @@ testTheBrowserReadsItsReplaysOnlyWhileOnTheStack()
 testTheCardFitsAnyScreen()
 testADayShowsSeveralRowsUnderTheCard()
 testAControllerPressLeavesTheField()
+testAReplayOutsideTheDaysFoldersIsListed()
 testARangesBoundsMoveEachOtherAlong()
 testTheCardMovesToTheResultsOnceItsReplayIsFilteredOut()
 testASearchFindingNothingSaysSo()

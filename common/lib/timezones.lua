@@ -39,9 +39,10 @@ function to_UTC(time_to_convert)
   return time_to_convert + -1 * currentTimeZoneOffset
 end
 
--- Returns the local time of a time to_UTC converted, with the offset of its own date so it keeps its daylight saving time
+-- Returns the local time of a time to_UTC converted, with the offset of its own date so it keeps its daylight saving time. A UTC time
+-- can fall on the other side of a change of it, so the offset is the one at the local time the first offset gives.
 ---@param utcTime integer
 ---@return integer
 function fromUTC(utcTime)
-  return utcTime + get_timezone_offset(utcTime)
+  return utcTime + get_timezone_offset(utcTime + get_timezone_offset(utcTime))
 end

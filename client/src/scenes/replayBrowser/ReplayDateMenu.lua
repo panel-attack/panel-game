@@ -47,7 +47,7 @@ end
 
 ---@return ReplayBrowserRow[]
 function ReplayDateMenu:createRows()
-  local rows = {self:getOpeningRow("search", loc("rp_search"), function()
+  local rows = {self:getSearchRow(function()
     return ReplaySearchMenu.createForDates(self.browser, self.files, self.group)
   end)}
   for _, group in ipairs(self.files:getDateGroups(self.group:getLevelWithin(), self.group)) do

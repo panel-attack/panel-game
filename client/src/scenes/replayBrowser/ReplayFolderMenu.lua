@@ -57,7 +57,7 @@ end
 -- The rows above the folder's own: the one searching it
 ---@return ReplayBrowserRow[]
 function ReplayFolderMenu:createRowsAboveFolders()
-  return {self:getOpeningRow("search", loc("rp_search"), function()
+  return {self:getSearchRow(function()
     return ReplaySearchMenu(self.browser, {filter = {folder = self.path}})
   end)}
 end

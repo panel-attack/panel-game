@@ -86,11 +86,7 @@ function ReplayMenu:createPageRows()
   self.shownChangeCount = self:getChangeCount()
   local rows = self:createRows()
   if #rows == 0 then
-    local titleKey = "rp_none"
-    if self.library:isReading() then
-      titleKey = "rp_finding"
-    end
-    rows[1] = {title = loc(titleKey)}
+    rows[1] = self:getEmptyRow("rp_none", self.library:isReading())
   end
   return rows
 end
@@ -205,6 +201,28 @@ function ReplayMenu:getOpeningRow(key, title, createMenu)
     end}
   end)
   row.title = title
+  return row
+end
+
+-- Returns the row opening a search of what the menu shows
+---@param createMenu fun(): ReplayMenu
+---@return ReplayBrowserRow
+function ReplayMenu:getSearchRow(createMenu)
+  return self:getOpeningRow("search", loc("rp_search"), createMenu)
+end
+
+-- Returns the row in place of the replays while there are none
+---@param titleKey string localization key of what it says once they are all read
+---@param isFinding boolean whether there may still be some
+---@return ReplayBrowserRow
+function ReplayMenu:getEmptyRow(titleKey, isFinding)
+  local row = self:getCachedRow("empty", function()
+    return {}
+  end)
+  if isFinding then
+    titleKey = "rp_finding"
+  end
+  row.title = loc(titleKey)
   return row
 end
 

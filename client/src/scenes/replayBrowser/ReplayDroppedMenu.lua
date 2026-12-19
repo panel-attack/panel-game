@@ -17,7 +17,7 @@ local ReplayDroppedMenu = class(
 ---@param options ReplayDroppedMenuOptions
 function(self, browser, options)
   self.replay = options.replay
-  self.entries = {ReplayEntry.createFromReplay(options.fileName, options.replay, options.replay.replayVersion, true)}
+  self.entries = {ReplayEntry.createFromReplay(options.fileName, options.replay)}
 end, ReplayListMenu)
 
 ---@return string
