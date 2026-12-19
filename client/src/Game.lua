@@ -158,12 +158,16 @@ function Game:load()
   inputManager:load()
 
   self.navigationStack = NavigationStack({})
-  self.navigationStack:push(BootScene({setupRoutine = self.setupRoutine}))
 
   -- Add navigation stack to root UI, with the notifications drawn over every scene
   self.uiRoot:addChild(self.navigationStack)
   self.uiRoot:addChild(self.notificationCenter)
   self.globalCanvas = love.graphics.newCanvas(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT, {dpiscale=GAME:newCanvasSnappedScale()})
+end
+
+-- Opens the scene that loads the mods and then shows the title screen or main menu, over them what a player sees on a first run
+function Game:openBootScene()
+  self.navigationStack:push(BootScene({setupRoutine = self.setupRoutine}))
 end
 
 local function detectHardwareProblems()

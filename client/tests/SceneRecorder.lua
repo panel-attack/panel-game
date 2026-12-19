@@ -19,6 +19,24 @@ local NO_NAMES_BELOW = {}
 ---@field configWrites integer how many times the config was saved
 ---@field stack NavigationStack? the navigation stack of runOnStack
 
+-- Puts the navigation stack in the game's ui, under the notifications
+---@param stack NavigationStack
+local function addToGameUi(stack)
+  GAME.uiRoot:addChild(stack)
+  GAME.uiRoot:moveChild(stack, 1)
+end
+
+-- Makes the navigation stack the game's, in its ui too, so a test updates and draws no scenes but its own
+---@param stack NavigationStack
+---@return NavigationStack # the game's navigation stack until now
+function SceneRecorder.swapGameStack(stack)
+  local swappedOut = GAME.navigationStack
+  swappedOut:detach()
+  GAME.navigationStack = stack
+  addToGameUi(stack)
+  return swappedOut
+end
+
 -- Runs the test with the navigation stack, the theme's menu sounds and the config file stubbed, putting the real ones back
 -- however it ends
 ---@param navigationStack table the stack GAME.navigationStack is during the test
@@ -99,6 +117,8 @@ function SceneRecorder.runOnStack(firstScene, testFunction, width, height)
     width, height = canvasWidth, canvasHeight
   end
   GAME:setCanvasSize(width, height)
+  local gameStack = GAME.navigationStack
+  gameStack:detach()
   local stack = NavigationStack({})
   local screen = UIElement({layoutRules = {sizing = Layout.fixedSize(width, height), floating = Layout.floatAt("leftTop")}})
   screen:addChild(stack)
@@ -112,6 +132,7 @@ function SceneRecorder.runOnStack(firstScene, testFunction, width, height)
   end)
   touchHandler:release(0, 0)
   screen:detach()
+  addToGameUi(gameStack)
   GAME:setCanvasSize(canvasWidth, canvasHeight)
   if not ok then
     error(err, 0)

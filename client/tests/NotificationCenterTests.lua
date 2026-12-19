@@ -1,4 +1,6 @@
 local class = require("common.lib.class")
+local NavigationStack = require("client.src.NavigationStack")
+local SceneRecorder = require("client.tests.SceneRecorder")
 local NotificationCenter = require("client.src.ui.NotificationCenter")
 local Notification = require("client.src.ui.Notification")
 local consts = require("common.engine.consts")
@@ -350,18 +352,18 @@ local OtherScene = class(function(self) end, Scene)
 OtherScene.name = "OtherScene"
 
 local function testNotificationsLastAcrossSceneChanges()
-  local stack = GAME.navigationStack
-  local scenes, transition = {unpack(stack.scenes)}, stack.transition
+  local stack = NavigationStack({})
+  local gameStack = SceneRecorder.swapGameStack(stack)
+  stack:push(OtherScene({}))
   withGameNotification(function(center, notification)
     local clock = center.clock
     stack:push(OtherScene({}))
     GAME.uiRoot:update(FRAME)
-    stack.scenes, stack.transition = scenes, transition
-    stack:attachDrawableRoots()
 
     assert(center.parent == GAME.uiRoot and notification.parent == center, "a notification should still be shown after the scene changed")
     assert(center.clock > clock, "updating uiRoot should run the notifications on through the scene change")
   end)
+  SceneRecorder.swapGameStack(gameStack)
 end
 
 testNotificationsLastAcrossSceneChanges()
@@ -394,6 +396,8 @@ end
 testNotificationsNeverTakeInput()
 
 local function testAScreenshotFrameDrawsUiRootWithoutTheNotifications()
+  local gameStack = SceneRecorder.swapGameStack(NavigationStack({}))
+  GAME.navigationStack:push(OtherScene({}))
   withGameNotification(function(center, notification)
     local draws = 0
     notification.draw = function()
@@ -412,6 +416,7 @@ local function testAScreenshotFrameDrawsUiRootWithoutTheNotifications()
     assert(skippedDraws == 0, "the frame a screenshot is taken at should draw uiRoot without the notifications")
     assert(draws == 1, "drawing uiRoot should draw the notifications again on the frame after")
   end)
+  SceneRecorder.swapGameStack(gameStack)
 end
 
 testAScreenshotFrameDrawsUiRootWithoutTheNotifications()

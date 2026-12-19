@@ -1,6 +1,7 @@
 local Scene = require("client.src.scenes.Scene")
 local NavigationStack = require("client.src.NavigationStack")
 local DebugSettings = require("client.src.debug.DebugSettings")
+local SceneRecorder = require("client.tests.SceneRecorder")
 local consts = require("common.engine.consts")
 local logger = require("common.lib.logger")
 local class = require("common.lib.class")
@@ -22,12 +23,8 @@ end
 -- debug setting back after
 ---@param test fun(scene: Scene)
 local function withSceneOnStack(test)
-  local navigationStack = GAME.navigationStack
   local isCanvasSizedToWindow = DebugSettings.doesCanvasMatchWindow()
-  navigationStack:detach()
-  GAME.navigationStack = NavigationStack({})
-  GAME.uiRoot:addChild(GAME.navigationStack)
-  GAME.uiRoot:moveChild(GAME.navigationStack, 1)
+  local gameStack = SceneRecorder.swapGameStack(NavigationStack({}))
   local ok, err = pcall(function()
     local scene = EmptyScene({})
     GAME.navigationStack:push(scene)
@@ -35,10 +32,7 @@ local function withSceneOnStack(test)
     test(scene)
   end)
   DebugSettings.set("canvasMatchesWindow", isCanvasSizedToWindow)
-  GAME.navigationStack:detach()
-  GAME.navigationStack = navigationStack
-  GAME.uiRoot:addChild(navigationStack)
-  GAME.uiRoot:moveChild(navigationStack, 1)
+  SceneRecorder.swapGameStack(gameStack)
   GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   GAME.isCanvasSizedToWindow = false
   assert(ok, err)

@@ -1,3 +1,4 @@
+local SystemInfo = require("client.src.SystemInfo")
 local SystemInfoScene = require("client.src.scenes.SystemInfoScene")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local TestInput = require("client.tests.TestInput")
@@ -13,6 +14,15 @@ local TestScreen = require("client.tests.TestScreen")
 
 local assertEqual = TestUtils.assertEqual
 
+local ENTRIES = {
+  {name = "Operating System", value = "Test OS"},
+  {name = "Graphics Card", value = "A graphics card with a name too long for one line at full size"},
+  {name = "Save Data Directory Path", value = "/home/player/.local/share/love/Panel Attack/a folder/another folder", breaksAfter = "/\\"}
+}
+for i = #ENTRIES + 1, 11 do
+  ENTRIES[i] = {name = "Value " .. i, value = tostring(i)}
+end
+
 -- Lays the scene out at the size, as a canvas of that shape does
 ---@param scene SystemInfoScene
 ---@param width number
@@ -25,7 +35,7 @@ end
 -- System info shows its entries on a panel under a top bar, both in a menu's column, over the menu background, and names itself
 -- System info
 local function testTheInformationIsAPanelUnderATopBarInTheColumn()
-  local scene = SystemInfoScene()
+  local scene = SystemInfoScene({entries = ENTRIES})
   layOutAt(scene, consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   local barX, barY = scene.page.topBar:getScreenPos()
   local panelX, panelY = scene.infoPanel:getScreenPos()
@@ -39,7 +49,7 @@ local function testTheInformationIsAPanelUnderATopBarInTheColumn()
   local entryX, entryY = first:getScreenPos()
   assert(entryX == panelX + 22 and entryY == panelY + 18, "the entries start 22 and 18 inside the panel")
   assertEqual(first.children[1].text, "Operating System", "The first entry's name")
-  assertEqual(first.children[2].text, love.system.getOS(), "The first entry's value")
+  assertEqual(first.children[2].text, "Test OS", "The first entry's value")
   assertEqual(scene:getTitle(), loc("menu_system_info"), "The scene's title")
   assert(scene.showsMenuBackground, "System info shows the menu background")
   logger.trace("passed test testTheInformationIsAPanelUnderATopBarInTheColumn")
@@ -48,7 +58,7 @@ end
 -- On a phone the panel takes the screen's width less 12 each side, a value too long for it is written smaller, and the save
 -- folder's path keeps its size and wraps after its slashes
 local function testOnAPhoneThePanelFitsTheScreenAndLongValuesFit()
-  local scene = SystemInfoScene()
+  local scene = SystemInfoScene({entries = ENTRIES})
   layOutAt(scene, 390, 844)
   local panelX = scene.infoPanel:getScreenPos()
   assertEqual(panelX, 12, "The panel's left, 12 in from the screen's")
@@ -62,7 +72,7 @@ local function testOnAPhoneThePanelFitsTheScreenAndLongValuesFit()
            or value.shownFontSize == ui.Label.SMALLEST_FONT_SIZE,
            "the value " .. value.text .. " should fit the panel or be at the smallest size")
   end
-  local path = scene.entries[7].children[2]
+  local path = scene.entries[3].children[2]
   assertEqual(path.shownFontSize, 17, "The save folder path's size")
   local brokenPath = path:breakShownText(path.layoutRect.width - path.paddingLeft - path.paddingRight)
   local lines = 0
@@ -76,7 +86,7 @@ end
 
 -- On a screen too short for the panel, as when the save folder's path wraps onto more lines, the panel scrolls inside the page
 local function testAPanelTooTallForTheScreenScrolls()
-  local scene = SystemInfoScene()
+  local scene = SystemInfoScene({entries = ENTRIES})
   layOutAt(scene, consts.CANVAS_WIDTH, 400)
   local _, panelTop = scene.infoPanel:getScreenPos()
   local _, mostScroll = scene.infoScroller:getMaxScroll()
@@ -89,7 +99,7 @@ end
 
 -- Back, from the keys or the top bar's arrow, goes back to Settings
 local function testBackFromTheKeysOrTheArrowLeaves()
-  local scene = SystemInfoScene()
+  local scene = SystemInfoScene({entries = ENTRIES})
   local stack = GAME.navigationStack
   local pops = 0
   -- rawset so the language server doesn't take the fake's pop as a signature of the real one
@@ -106,13 +116,13 @@ end
 
 -- Characters, stages and panel sets each show how many are installed, how many are on and how many are shown in the selection
 local function testEachModTypeCountsItsInstalledEnabledAndVisibleMods()
-  local scene = SystemInfoScene()
+  local entries = SystemInfo.getEntries()
   local loaders = {Characters = CharacterLoader, Stages = StageLoader, ["Panel Sets"] = PanelLoader}
   for i, typeName in ipairs({"Characters", "Stages", "Panel Sets"}) do
-    local entry = scene.entries[7 + i]
+    local entry = entries[7 + i]
     local ids, enabled, visible = loaders[typeName].tree:listModsByStatus()
-    assertEqual(entry.children[1].text, typeName .. " [Total/Enabled/Visible]", "The name of entry " .. 7 + i)
-    assertEqual(entry.children[2].text, #ids .. "/" .. tableUtils.length(enabled) .. "/" .. #visible, "The " .. typeName .. " counts")
+    assertEqual(entry.name, typeName .. " [Total/Enabled/Visible]", "The name of entry " .. 7 + i)
+    assertEqual(entry.value, #ids .. "/" .. tableUtils.length(enabled) .. "/" .. #visible, "The " .. typeName .. " counts")
   end
   logger.trace("passed test testEachModTypeCountsItsInstalledEnabledAndVisibleMods")
 end

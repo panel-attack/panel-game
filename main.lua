@@ -64,6 +64,7 @@ function love.load(args, rawArgs)
   GAME:updateCanvasPositionAndScale(newPixelWidth, newPixelHeight)
 
   GAME:load()
+  GAME:openBootScene()
   if not PROFILE_MEMORY then
     prof.enable(DebugSettings.getProfileFrameTimes())
     prof.setDurationFilter(DebugSettings.getProfileThreshold() / 1000)

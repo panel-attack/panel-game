@@ -3,6 +3,7 @@ local MenuButtonGroupChoice = require("client.src.ui.MenuButtonGroupChoice")
 local ButtonGroupMenuItem = require("client.src.ui.ButtonGroupMenuItem")
 local TabsMenuItem = require("client.src.ui.TabsMenuItem")
 local Layout = require("client.src.ui.Layout")
+local LayoutSolver = require("client.src.ui.LayoutSolver")
 local Theme = require("client.src.mods.Theme")
 local TestUtils = require("common.tests.TestUtils")
 
@@ -148,8 +149,9 @@ local function aChoiceWithAnImageHasItOverItsName()
   assertEqual(iconY, 6, "The image's distance from the choice's top")
   assertEqual(nameY, iconY + 24 + 2, "The name's distance from the choice's top")
   assertEqual(choice.layoutRect.height, nameY + choice.label.layoutRect.height + 6, "The choice's height")
-  assertEqual(iconX, (choice.layoutRect.width - 24) / 2, "The image's distance from the choice's left")
-  assertEqual(nameX, (choice.layoutRect.width - choice.label.layoutRect.width) / 2, "The name's distance from the choice's left")
+  assertEqual(iconX, LayoutSolver.toEvenPoints((choice.layoutRect.width - 24) / 2), "The image's distance from the choice's left")
+  assertEqual(nameX, LayoutSolver.toEvenPoints((choice.layoutRect.width - choice.label.layoutRect.width) / 2),
+              "The name's distance from the choice's left")
   assertEqual(choice.icon.color, Theme.getTextColor(Theme.TEXT_COLOR_NAMES.PICKED), "The picked choice's image color")
 end
 

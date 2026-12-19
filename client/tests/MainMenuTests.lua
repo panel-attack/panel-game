@@ -590,7 +590,7 @@ local function testProfileListsTheServersWithAnOnlineIdOnComingBack()
       SetUserIdMenuScene.getServers = function()
         return {consts.SERVER_LOCATION, "other.example"}
       end
-      stack:push(SystemInfoScene())
+      stack:push(SystemInfoScene({entries = {}}))
       stack:pop()
       local rows = profile.page.shownRows
       assertEqual(#rows, 3, "Profile's rows: Name and an online ID for each server")

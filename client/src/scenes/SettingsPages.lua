@@ -5,6 +5,7 @@ local SoundController = require("client.src.music.SoundController")
 local RendererSetting = require("client.src.graphics.RendererSetting")
 local SetNameMenuScene = require("client.src.scenes.SetNameMenuScene")
 local SetUserIdMenuScene = require("client.src.scenes.SetUserIdMenuScene")
+local SystemInfo = require("client.src.SystemInfo")
 local SystemInfoScene = require("client.src.scenes.SystemInfoScene")
 local MenuScene = require("client.src.scenes.MenuScene")
 local DebugSettings = require("client.src.debug.DebugSettings")
@@ -369,7 +370,7 @@ function SettingsPages.createAboutScene(owner)
     end}
   end
   rows[#rows + 1] = {title = "menu_system_info", subtitle = "menu_system_info_sub", opens = function()
-    return SystemInfoScene()
+    return SystemInfoScene({entries = SystemInfo.getEntries()})
   end}
   return MenuScene(owner, {title = "op_about", textSizes = PAGE_TEXT_SIZES, rows = rows})
 end

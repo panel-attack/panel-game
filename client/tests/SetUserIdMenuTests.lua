@@ -18,9 +18,8 @@ local serverIp = "setUserIdMenuTests"
 -- Runs the test with the user id menu opened from the main menu's Settings > Profile, on a navigation stack of its own
 ---@param test fun(menu: SetUserIdMenuScene, mainMenu: MainMenuScene)
 local function withUserIdMenu(test)
-  local navigationStack = GAME.navigationStack
+  local gameStack = SceneRecorder.swapGameStack(NavigationStack({}))
   local selectedInputField = inputFieldManager.selectedInputField
-  GAME.navigationStack = NavigationStack({})
   local ok, err = pcall(function()
     local mainMenu = MainMenuScene()
     GAME.navigationStack:push(mainMenu)
@@ -32,7 +31,7 @@ local function withUserIdMenu(test)
     GAME.navigationStack:updateSelf(1 / 60)
     test(menu, mainMenu)
   end)
-  GAME.navigationStack = navigationStack
+  SceneRecorder.swapGameStack(gameStack)
   inputFieldManager.selectedInputField = selectedInputField
   love.keyboard.setTextInput(false)
   love.filesystem.remove("servers/" .. serverIp .. "/user_id.txt")
