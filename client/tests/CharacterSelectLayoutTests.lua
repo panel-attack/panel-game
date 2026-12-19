@@ -326,6 +326,31 @@ local function testTheLongestNameFitsThePlayersIcon()
   logger.trace("passed test testTheLongestNameFitsThePlayersIcon")
 end
 
+-- A theme's player number image of any size is fitted into the same box, so it never moves or widens what is beside it
+local function testAThemesPlayerNumberImageOfAnySizeTakesTheSameRoom()
+  local images = GAME.theme.images
+  local builtInImages = images.IMG_players
+  local builtInToggleX
+  withScene(GameModes.IDs.ONE_PLAYER_ENDLESS, EndlessGameScene, EndlessMenuScene, function(scene)
+    builtInToggleX = scene.ui.styleSelection.selectors[scene.players[1]]:getScreenPos()
+  end)
+  for _, size in ipairs({{16, 8}, {36, 28}, {7, 14}}) do
+    local image = love.graphics.newImage(love.image.newImageData(size[1], size[2]))
+    images.IMG_players = {image, image}
+    withScene(GameModes.IDs.ONE_PLAYER_ENDLESS, EndlessGameScene, EndlessMenuScene, function(scene)
+      local icon = playerElement(scene.ui.styleSelection, scene.players[1]).playerNumberIcon
+      local name = "an image " .. size[1] .. " x " .. size[2]
+      assert(icon.layoutRect.width == 18 and icon.layoutRect.height == 14, name .. " has a box 18 x 14, not "
+             .. icon.layoutRect.width .. " x " .. icon.layoutRect.height)
+      assert(icon.imageWidth * icon.scale <= 18.01 and icon.imageHeight * icon.scale <= 14.01, name .. " fits its box")
+      local toggleX = scene.ui.styleSelection.selectors[scene.players[1]]:getScreenPos()
+      assert(toggleX == builtInToggleX, name .. " leaves the toggle at " .. builtInToggleX .. ", not " .. toggleX)
+    end)
+  end
+  images.IMG_players = builtInImages
+  logger.trace("passed test testAThemesPlayerNumberImageOfAnySizeTakesTheSameRoom")
+end
+
 logger.info("running CharacterSelectLayoutTests")
 testEndlessCentersTheStyleToggleInItsBox()
 testTimeAttackCentersTheStyleToggleInItsBox()
@@ -341,3 +366,4 @@ testTheRankedNoteWrapsAtFullSize()
 testLongInfoTextsShrinkToTheirRoom()
 testTheChangeInputButtonFitsTwoPlayersInEveryLanguage()
 testTheLongestNameFitsThePlayersIcon()
+testAThemesPlayerNumberImageOfAnySizeTakesTheSameRoom()

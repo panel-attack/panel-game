@@ -102,8 +102,7 @@ function PlayerInputDeviceSlot:createPlayerNumberImage()
 
   self.playerImage = ImageContainer({
     image = playerIcon,
-    layoutRules = {floating = Layout.floatAt("centerTop", 0, 14)},
-    scale = 2
+    layoutRules = {sizing = Layout.fixedSize(18, 14), floating = Layout.floatAt("centerTop", 0, 14)}
   })
   self:addChild(self.playerImage)
 end

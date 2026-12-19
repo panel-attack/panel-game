@@ -154,8 +154,10 @@ p2_select_screen_cursor2
 
 #### Character Selection Player Indicator 
 
-In multiplayer, various selection submenus have a marker to show which player the setting belongs to.  
-The image used for this is called p1 or p2 respectively for each player number.
+Various selection submenus have a marker to show which player the setting belongs to.  
+The image used for this is called p1 or p2 respectively for each player number.  
+Recommended size: 36x28px (2x resolution)  
+An image of another size is scaled to fit the same space, keeping its aspect ratio. Leave no transparent border around the number, as it makes the number smaller.
 
 #### Button Overlays
 

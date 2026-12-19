@@ -31,6 +31,7 @@ local SLIDER_WRAPPER_RULES = {sizing = {horizontal = Layout.GROW, vertical = Lay
 -- a row of a player's number icon and selector, centered on each other
 local SELECTION_ROW_RULES = {childAlignment = Layout.CENTER_VERTICALLY}
 local SPACER_RULES = {sizing = Layout.fixedSize(8, 8)}
+local PLAYER_NUMBER_ICON_SIZING = Layout.fixedSize(18, 14)
 -- a line of the records box: its label 10 from the left, its value 10 from the right and 4 below the line
 local RECORD_LINE_RULES = {sizing = {horizontal = Layout.GROW}, padding = {left = 10, right = 10, bottom = 4}}
 local RECORD_LINE_SPACE_RULES = {sizing = {horizontal = Layout.GROW}}
@@ -174,8 +175,7 @@ function CharacterSelectScene:createPlayerIcon(player)
   local playerIndex = tableUtils.indexOf(self.players, player)
   local playerNumberIcon = ui.ImageContainer({
     image = themes[config.theme].images.IMG_players[playerIndex],
-    layoutRules = {floating = Layout.floatAt("leftBottom", 2, -2)},
-    scale = 3
+    layoutRules = {sizing = Layout.fixedSize(27, 21), floating = Layout.floatAt("leftBottom", 2, -2)}
   })
   playerIcon:addChild(playerNumberIcon)
 
@@ -271,7 +271,7 @@ function CharacterSelectScene:createStageCarousel(player, width)
   local playerIndex = tableUtils.indexOf(self.players, player)
   local playerNumberIcon = ui.ImageContainer({
     image = themes[config.theme].images.IMG_players[playerIndex],
-    scale = 2,
+    layoutRules = {sizing = PLAYER_NUMBER_ICON_SIZING}
   })
 
   if #self.players > 1 then
@@ -653,8 +653,7 @@ function CharacterSelectScene:createPanelCarousel(player)
   local playerIndex = tableUtils.indexOf(self.players, player)
   local playerNumberIcon = ui.ImageContainer({
     image = themes[config.theme].images.IMG_players[playerIndex],
-    layoutRules = {floating = Layout.floatAt("leftCenter", 2)},
-    scale = 2
+    layoutRules = {sizing = PLAYER_NUMBER_ICON_SIZING, floating = Layout.floatAt("leftCenter", 2)}
   })
 
   panelCarousel.playerNumberIcon = playerNumberIcon
@@ -718,8 +717,7 @@ function CharacterSelectScene:createLevelSlider(player, imageWidth)
   local playerIndex = tableUtils.indexOf(self.players, player)
   local playerNumberIcon = ui.ImageContainer({
     image = themes[config.theme].images.IMG_players[playerIndex],
-    layoutRules = {floating = Layout.floatAt("leftCenter", 2)},
-    scale = 2
+    layoutRules = {sizing = PLAYER_NUMBER_ICON_SIZING, floating = Layout.floatAt("leftCenter", 2)}
   })
 
   uiElement.playerNumberIcon = playerNumberIcon
@@ -737,7 +735,7 @@ function CharacterSelectScene:createRankedSelection(player, width)
   local playerIndex = tableUtils.indexOf(self.players, player)
   local playerNumberIcon = ui.ImageContainer({
     image = themes[config.theme].images.IMG_players[playerIndex],
-    scale = 2
+    layoutRules = {sizing = PLAYER_NUMBER_ICON_SIZING}
   })
 
   local rankedSelector = ui.BoolSelector({startValue = player.settings.wantsRanked, isEnabled = player.isLocal})
@@ -773,7 +771,7 @@ function CharacterSelectScene:createStyleSelection(player, width)
   local playerIndex = tableUtils.indexOf(self.players, player)
   local playerNumberIcon = ui.ImageContainer({
     image = themes[config.theme].images.IMG_players[playerIndex],
-    scale = 2
+    layoutRules = {sizing = PLAYER_NUMBER_ICON_SIZING}
   })
 
   local styleSelector = ui.BoolSelector({
