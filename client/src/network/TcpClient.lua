@@ -91,16 +91,13 @@ function TcpClient:readSocket()
     data = partialData
   end
   if data and data:len() > 0 then
-    -- append data to our unprocessed data so far
     self.data = self.data .. data
     self.lastReceiveTime = love.timer.getTime()
   end
   if error == "closed" then
     logger.warn("the connection was closed while trying to stream data")
-    -- technically we might want to discard our current data but it should already recover on its own
     return false
   end
-  -- When done, return true, so we know things went okay
   return true
 end
 
@@ -113,6 +110,31 @@ function TcpClient:resetNetwork()
   end
   self.socket = nil
   self.outgoingMessageQueue:clear()
+end
+
+-- Sends the messages still queued, tells the server nothing more follows and waits for it to close the connection, at
+-- most timeoutSeconds in all, before closing the socket. Closing a socket with data from the server still unread resets
+-- the connection, which can drop what was sent last.
+---@param timeoutSeconds number
+function TcpClient:closeGracefully(timeoutSeconds)
+  if self:isConnected() then
+    local deadline = love.timer.getTime() + timeoutSeconds
+    local function secondsLeft()
+      return math.max(0, deadline - love.timer.getTime())
+    end
+    -- the socket's block timeout is 0 while connected, which ends every call at once whatever its total timeout; with no
+    -- block timeout the total timeouts below are what end the calls
+    self.socket:settimeout(nil)
+    self.socket:settimeout(secondsLeft(), "t")
+    while self.outgoingMessageQueue:len() > 0 and secondsLeft() > 0 and self:sendQueuedMessages() do
+      self.socket:settimeout(secondsLeft(), "t")
+    end
+    self.socket:shutdown("send")
+    self.socket:settimeout(secondsLeft(), "t")
+    -- returns once the server closes the connection or the time is up
+    self.socket:receive("*a")
+  end
+  self:resetNetwork()
 end
 
 ---@return boolean # if the connection is still considered open
@@ -173,7 +195,6 @@ function TcpClient:updateNetwork(dt)
       data = self.receiveNetworkQueue:popIfReady()
     end
   else
-    -- In non-delayed mode, try to send any queued messages
     if self:isConnected() then
       self:sendQueuedMessages()
     end
@@ -235,7 +256,7 @@ function TcpClient:queueMessage(type, data)
     logger.trace("Queuing JSON: " .. dump(data))
     local current_message = json.decode(data)
     if not current_message then
-      error(loc("nt_msg_err", (data or "nil")))
+      error("Network error, the server's message could not be decoded: " .. tostring(data))
     end
     self.receivedMessageQueue:push(ServerMessages.sanitizeMessage(current_message))
   end
@@ -250,8 +271,6 @@ end
 -- Returns false if the connection is broken.
 function TcpClient:processIncomingMessages()
   if not self:readSocket() then
-    -- Something went wrong while receiving data.
-    -- Bail out and return.
     return false
   end
   if self:serverWentSilent() then
@@ -266,7 +285,6 @@ function TcpClient:processIncomingMessages()
       ---@cast message -nil
       ---@cast remaining -nil
       if self.delayedProcessing then
-        -- in stoner mode, don't directly send the message but add it to a timed queue with a delay instead
         local lagSeconds = (math.random() * (receiveMaxLag - receiveMinLag)) + receiveMinLag
         self.receiveNetworkQueue:push({type, message}, lagSeconds)
       else
@@ -277,7 +295,6 @@ function TcpClient:processIncomingMessages()
       break
     end
   end
-  -- Return true when finished successfully.
   return true
 end
 

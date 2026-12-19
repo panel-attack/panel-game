@@ -43,7 +43,6 @@ function ChallengeModePlayerStack:onChainEnded(chainGarbage)
   if self:canPlaySfx() then
     local sfxFanfare = #chainGarbage.linkTimes + 1
     if sfxFanfare == 0 then
-      --do nothing
     elseif sfxFanfare >= 6 then
       SoundController:playSfx(themes[config.theme].sounds.fanfare3)
     elseif sfxFanfare >= 5 then

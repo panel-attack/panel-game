@@ -1,0 +1,12 @@
+{
+  "drawables": [
+    {
+      "id": "Root",
+      "states": {
+        "selected": [
+          {"id": "Missing", "filePath": "noSuchImage"}
+        ]
+      }
+    }
+  ]
+}

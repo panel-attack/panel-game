@@ -38,8 +38,8 @@ local GameOverConditions = { NEGATIVE_HEALTH = 1, TIME_OUT = 2, NO_MOVES_LEFT = 
 
 local OnePlayerVsSelf = {
   style = Styles.MODERN,
-  gameScene = "VsSelfGame",
-  richPresenceLabel = "1p vs self", -- loc("mm_1_vs"),
+  gameScene = "VsSelfGameScene",
+  richPresenceLabel = "1p vs self",
 
   -- already known match properties
   playerCount = 1,
@@ -52,8 +52,8 @@ local OnePlayerVsSelf = {
 
 local OnePlayerTimeAttack = {
   style = Styles.CHOOSE,
-  gameScene = "TimeAttackGame",
-  richPresenceLabel = "Time Attack", -- loc("mm_1_time"),
+  gameScene = "TimeAttackGameScene",
+  richPresenceLabel = "Time Attack",
 
   -- already known match properties
   playerCount = 1,
@@ -67,8 +67,8 @@ local OnePlayerTimeAttack = {
 
 local OnePlayerEndless = {
   style = Styles.CHOOSE,
-  gameScene = "EndlessGame",
-  richPresenceLabel = "Endless", -- loc("mm_1_endless"),
+  gameScene = "EndlessGameScene",
+  richPresenceLabel = "Endless",
   name = "endless",
   -- already known match properties
   playerCount = 1,
@@ -81,8 +81,8 @@ local OnePlayerEndless = {
 
 local OnePlayerTraining = {
   style = Styles.MODERN,
-  gameScene = "GameBase",
-  richPresenceLabel = "Training", -- loc("mm_1_training"),
+  gameScene = "GameBaseScene",
+  richPresenceLabel = "Training",
 
   -- already known match properties
   playerCount = 1,
@@ -96,8 +96,8 @@ local OnePlayerTraining = {
 local OnePlayerPuzzle = {
   -- flags for battleRoom to evaluate and in some cases offer UI for
   style = Styles.MODERN,
-  richPresenceLabel = "Puzzle", -- loc("mm_1_puzzle"),
-  gameScene = "PuzzleGame",
+  richPresenceLabel = "Puzzle",
+  gameScene = "PuzzleGameScene",
 
   -- already known match properties
   playerCount = 1,
@@ -112,8 +112,8 @@ local OnePlayerPuzzle = {
 
 local OnePlayerChallenge = {
   style = Styles.MODERN,
-  gameScene = "Game1pChallenge",
-  richPresenceLabel = "Challenge Mode", -- loc("mm_1_challenge_mode"),
+  gameScene = "Game1pChallengeScene",
+  richPresenceLabel = "Challenge Mode",
 
   -- already known match properties
   playerCount = 1,
@@ -126,8 +126,8 @@ local OnePlayerChallenge = {
 
 local TwoPlayerVersus = {
   style = Styles.MODERN,
-  gameScene = "GameBase",
-  richPresenceLabel = "2p versus", -- loc("mm_2_vs"),
+  gameScene = "GameBaseScene",
+  richPresenceLabel = "2p versus",
 
   -- already known match properties
   playerCount = 2,

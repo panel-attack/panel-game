@@ -1,5 +1,6 @@
 {
-"version": 3,
+"version": 4,
+"id": "Panel Attack Modern",
 "matchtypeLabel_Scale": 1,
 "matchtypeLabel_Pos": [640, 60],
 "timeLabel_Scale": 1,
@@ -55,5 +56,22 @@
 "bg_select_screen_speed_y": 0,
 "bg_readme_is_tiled": false,
 "bg_readme_speed_x": 0,
-"bg_readme_speed_y": 0
+"bg_readme_speed_y": 0,
+"fonts": {
+  "heading": "fonts/Sora-Bold.ttf",
+  "body": "fonts/Figtree-Regular.ttf",
+  "strong": "fonts/Figtree-SemiBold.ttf"
+},
+"textColors": {
+  "normal": [1, 1, 1],
+  "dimmed": [0.7, 0.7, 0.8],
+  "highlighted": [1, 1, 0.3],
+  "accent": [1, 0.8, 0.2],
+  "objective": [0.9, 0.7, 0.1],
+  "complete": [0.4, 0.9, 0.4],
+  "selected": [0.9647, 0.7804, 0.3686],
+  "subtitle": [0.7216, 0.7529, 0.8784],
+  "keyBinding": [0.102, 0.1255, 0.2745],
+  "picked": [0.1412, 0.0941, 0.2824]
+}
 }

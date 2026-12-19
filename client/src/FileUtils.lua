@@ -6,6 +6,8 @@ local json = require("common.lib.dkjson")
 local PREFIX_OF_IGNORED_DIRECTORIES = "__"
 -- how much of an undecodable file is logged, enough to recognise it without copying a large file into the log
 local LOGGED_CONTENT_LENGTH = 200
+-- how many times its file size a sound may decode to before loadSoundData stops decoding it
+local MAX_DECODED_TO_FILE_SIZE_RATIO = 500
 
 -- Collection of functions for file operations
 local fileUtils = {}
@@ -63,21 +65,48 @@ function fileUtils.getFilteredDirectoryItems(path, fileType)
   return results
 end
 
--- recursively goes down all folders and returns all non folder files as a tuple of directory and filename
+-- Returns the names of the folder's folders and of its files with the extension, filtered as getFilteredDirectoryItems does; only
+-- the other items are looked up, so a folder of many such files lists quickly
 ---@param path string
----@return {directory: string, filename: string}[]
-function fileUtils.getFilteredFilesRecursive(path)
-  local results = {}
-
-  for _, filename in ipairs(fileUtils.getFilteredDirectoryItems(path, "file")) do
-    results[#results+1] = {directory=path, filename=filename}
-  end
-  for _, subDirectory in ipairs(fileUtils.getFilteredDirectoryItems(path, "directory")) do
-    for _, record in ipairs(fileUtils.getFilteredFilesRecursive(path .. "/" .. subDirectory)) do
-      results[#results+1] = {directory=record.directory, filename=record.filename}
+---@param extension string such as ".json"
+---@return string[] folders
+---@return string[] files
+function fileUtils.getFoldersAndFiles(path, extension)
+  local folders, files = {}, {}
+  for _, name in ipairs(fileUtils.getFilteredDirectoryItems(path)) do
+    if name:sub(-#extension) == extension then
+      files[#files + 1] = name
+    else
+      local info = love.filesystem.getInfo(path .. "/" .. name)
+      if info and info.type == "directory" then
+        folders[#folders + 1] = name
+      end
     end
   end
+  return folders, files
+end
 
+-- Returns every file in the folder and in its folders, filtered as getFilteredDirectoryItems does, each as the folder it is in and
+-- its name; given an extension, only the files with it, found as getFoldersAndFiles finds them so a folder of many lists quickly
+---@param path string
+---@param extension string?
+---@return {directory: string, filename: string}[]
+function fileUtils.getFilteredFilesRecursive(path, extension)
+  local folders, files
+  if extension then
+    folders, files = fileUtils.getFoldersAndFiles(path, extension)
+  else
+    folders, files = fileUtils.getFilteredDirectoryItems(path, "directory"), fileUtils.getFilteredDirectoryItems(path, "file")
+  end
+  local results = {}
+  for _, filename in ipairs(files) do
+    results[#results + 1] = {directory = path, filename = filename}
+  end
+  for _, folder in ipairs(folders) do
+    for _, record in ipairs(fileUtils.getFilteredFilesRecursive(path .. "/" .. folder, extension)) do
+      results[#results + 1] = record
+    end
+  end
   return results
 end
 
@@ -148,6 +177,7 @@ end
 ---@param file love.File
 ---@return table? # nil if the file could not be read or deserialization failed
 ---@return ("read"|"decode")? failure
+---@return string? decodeError why the text isn't JSON, for a failure to decode
 function fileUtils.readJsonFromFile(file)
   local filename = file:getFilename()
   if not file:isOpen() then
@@ -171,7 +201,7 @@ function fileUtils.readJsonFromFile(file)
   local value, _, errorMsg = json.decode(fileContent)
   if errorMsg then
     logger.error("Error reading " .. filename .. ":\n" .. errorMsg .. ":\n" .. fileContent:sub(1, LOGGED_CONTENT_LENGTH))
-    return nil, "decode"
+    return nil, "decode", errorMsg
   end
   ---@cast value table
   return value
@@ -181,6 +211,7 @@ end
 ---@param path string
 ---@return table?
 ---@return ("read"|"decode")? failure
+---@return string? decodeError why the text isn't JSON, for a failure to decode
 function fileUtils.readJsonFile(path)
   if not fileUtils.exists(path) then
     logger.debug("No file at specified path " .. path)
@@ -220,8 +251,8 @@ function fileUtils.loadSoundData(path, exactFilename)
     local chunks = {}
     local channelCount = decoder:getChannelCount()
     local chunk = decoder:decode()
-    -- basically limiting decoding to files that were encoded to more than 0.2% of their real size (I think...a conservative limit anyway)
-    local chunkLimit = math.ceil(info.size / buffersize) * 500
+    -- far beyond what audio compression reaches, so only a broken file hits the limit
+    local chunkLimit = math.ceil(info.size / buffersize) * MAX_DECODED_TO_FILE_SIZE_RATIO
     local totalSampleCount = 0
     while chunk and #chunks <= chunkLimit do
       totalSampleCount = totalSampleCount + chunk:getSampleCount()
@@ -306,7 +337,7 @@ end
 ---@param replay ReplayV3
 function fileUtils.saveReplay(replay)
   local folder, fileName = replayLocation(replay)
-  GAME.lastReplayPath = folder
+  GAME.lastReplayPath = folder .. "/" .. fileName
   fileUtils.writeJson(folder, fileName, replay, replay.keyOrder)
 end
 
@@ -324,7 +355,6 @@ function fileUtils.getMatchingFiles(files, pattern, validExtensions, separator)
     if not startIndex then
       return false
     elseif startIndex > 1 then
-      -- this means the name is prefixed with something else
       return false
     else
       local goodExtension
@@ -339,13 +369,9 @@ function fileUtils.getMatchingFiles(files, pattern, validExtensions, separator)
       if not goodExtension then
         return false
       else
-        -- now check for actual exact matching:
-        -- first cut off the matching part
         local middlePart = file:sub(stringLen + 1)
-        -- and then the extension
         middlePart = middlePart:sub(1, - goodExtension:len() - 1)
         if middlePart:len() == 0 then
-          -- this is just the exact pattern + file extension
           return true
         else
           local sepLen = separator:len()
@@ -416,14 +442,12 @@ local function prettifyJson(jsonString)
       if char == '{' then
         table.insert(result, char)
         indentLevel = indentLevel + 1
-        -- Always add newline after opening brace
         table.insert(result, '\n' .. getIndentation())
         i = i + 1
         goto continue
       elseif char == '[' then
         table.insert(result, char)
         indentLevel = indentLevel + 1
-        -- Always add newline after opening bracket
         table.insert(result, '\n' .. getIndentation())
         i = i + 1
         goto continue
@@ -438,7 +462,6 @@ local function prettifyJson(jsonString)
         i = i + 1
         goto continue
       elseif char == ':' then
-        -- Look ahead to see if next non-whitespace is '['
         local j = i + 1
         local nextNonSpace = nil
         while j <= len do
@@ -451,10 +474,8 @@ local function prettifyJson(jsonString)
         end
         
         if nextNonSpace == '[' then
-          -- For arrays, put colon, newline, then indentation
           table.insert(result, ':\n' .. getIndentation())
         else
-          -- For other values, just colon and space
           table.insert(result, ': ')
         end
         i = i + 1

@@ -1,16 +1,6 @@
 local class = require("common.lib.class")
 local FileUtils = require("client.src.FileUtils")
 
----@param filename1 string
----@param filename2 string
----@return string # the filename that won the collision
-local function resolveCollision(filename1, filename2)
-  -- TODO: establish a consistent priority by something more coherent than string sort?
-  -- e.g. going by extension, preferring lossless over lossy, better compression over worse
-  -- could also prefer leading 0 over non-leading etc.
-  return filename1
-end
-
 ---@return string[]
 local function indexMatchingFiles(matchingFiles, pattern, separator)
   table.sort(matchingFiles)
@@ -27,11 +17,9 @@ local function indexMatchingFiles(matchingFiles, pattern, separator)
       index = tonumber(cut)
     end
     ---@cast index integer
+    -- of files sharing an index, such as name2.png and name02.jpg, the first in sort order wins
     if not indexed[index] then
       indexed[index] = filename
-    else
-      -- oh no, we have a collision
-      indexed[index] = resolveCollision(indexed[index], filename)
     end
   end
 

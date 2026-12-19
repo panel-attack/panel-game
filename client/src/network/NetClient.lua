@@ -7,25 +7,46 @@ local tableUtils = require("common.lib.tableUtils")
 local NetworkProtocol = require("common.network.NetworkProtocol")
 local logger = require("common.lib.logger")
 local Signal = require("common.lib.signal")
-local CharacterSelect2p = require("client.src.scenes.CharacterSelect2p")
+local CharacterSelect2pScene = require("client.src.scenes.CharacterSelect2pScene")
+local EndlessMenuScene = require("client.src.scenes.EndlessMenuScene")
+local TimeAttackMenuScene = require("client.src.scenes.TimeAttackMenuScene")
+local CharacterSelectVsSelfScene = require("client.src.scenes.CharacterSelectVsSelfScene")
 local SoundController = require("client.src.music.SoundController")
-local GameCatchUp = require("client.src.scenes.GameCatchUp")
-local GameBase = require("client.src.scenes.GameBase")
+local GameCatchUpScene = require("client.src.scenes.GameCatchUpScene")
+local GameBaseScene = require("client.src.scenes.GameBaseScene")
 local LoginRoutine = require("client.src.network.LoginRoutine")
+local LeagueLadder = require("common.data.LeagueLadder")
+local OnlineLeaderboard = require("client.src.network.OnlineLeaderboard")
 local MessageTransition = require("client.src.scenes.Transitions.MessageTransition")
 local LevelData = require("common.data.LevelData")
 local GameModes = require("common.data.GameModes")
+local LobbyScene = require("client.src.scenes.LobbyScene")
 
 ---@enum NetClientStates
 local states = { OFFLINE = 1, LOGIN = 2, ONLINE = 3, ROOM = 4, INGAME = 5, LEAVING_ROOM = 6 }
+-- the longest logging out waits for the logout to be sent and the server to close the connection
+local LOGOUT_TIMEOUT_SECONDS = 0.5
 
 -- Most functions of NetClient are private as they only should get triggered via incoming server messages
 --  that get automatically processed via NetClient:update
 
+-- A player of the lobby as the client keeps them, their online player rebuilt from the message the server sent
+---@class LobbyPlayer
+---@field publicId PublicPlayerID
+---@field name string
+---@field state PlayerState
+---@field roomNumber roomNumber?
+---@field player OnlinePlayer
+
+-- The lobby's players and rooms as the client keeps them from the server's update
+---@class LobbyState
+---@field players table<PublicPlayerID, LobbyPlayer>
+---@field rooms table<roomNumber, LobbyRoomV2>
+
 -- Empties the lobby data and tells the lobby, so it stops showing players and rooms until the server sends them again
 local function resetLobbyData(self)
   ---@class PersonalizedLobbyDataV2
-  ---@field players table<PublicPlayerID, LobbyPlayerV2>
+  ---@field players table<PublicPlayerID, LobbyPlayer>
   ---@field outgoingChallenges table<PublicPlayerID, table<GameModeID, boolean>>
   ---@field incomingChallenges table<PublicPlayerID, table<GameModeID, boolean>>
   ---@field rooms table<roomNumber, LobbyRoomV2>
@@ -39,7 +60,7 @@ local function resetLobbyData(self)
 end
 
 ---@param self NetClient
----@param lobbyStateV2Message { content: LobbyStateV2 }
+---@param lobbyStateV2Message { content: LobbyState }
 local function updateLobbyStateV2(self, lobbyStateV2Message)
   local lobbyStateV2 = lobbyStateV2Message.content
   if lobbyStateV2.players then
@@ -84,23 +105,26 @@ end
 local function getSceneFromRoom(room)
   -- this is so hacky oh my god
   if room.mode.name == "VS" or room.mode.name == "2p_timeattack" then
-    return CharacterSelect2p({battleRoom = room})
+    return CharacterSelect2pScene({battleRoom = room})
   elseif room.mode.name == "endless" then
-    return require("client.src.scenes.EndlessMenu")({battleRoom = room})
+    return EndlessMenuScene({battleRoom = room})
   elseif room.mode.name == "timeattack" then
-    return require("client.src.scenes.TimeAttackMenu")({battleRoom = room})
+    return TimeAttackMenuScene({battleRoom = room})
   elseif room.mode.name == "vsSelf" then
-    return require("client.src.scenes.CharacterSelectVsSelf")({battleRoom = room})
+    return CharacterSelectVsSelfScene({battleRoom = room})
   end
 end
 
--- starts a 2p vs online match
-local function start2pVsOnlineMatch(self, createRoomMessage)
+-- Opens the room the server made: a match with another player, which calls for the player's attention with the window and the
+-- notification sound, or a single player mode the player asked for, which opens quietly
+local function openCreatedRoom(self, createRoomMessage)
   resetLobbyData(self)
-  GAME.battleRoom = BattleRoom.createFromServerMessage(createRoomMessage)
+  GAME.battleRoom = BattleRoom.createFromServerMessage(createRoomMessage, self.leagueLadder)
   self.room = GAME.battleRoom
-  love.window.requestAttention()
-  SoundController:playSfx(themes[config.theme].sounds.notification)
+  if #self.room.players > 1 then
+    love.window.requestAttention()
+    SoundController:playSfx(themes[config.theme].sounds.notification)
+  end
   GAME.navigationStack:push(getSceneFromRoom(self.room))
   self.state = states.ROOM
 end
@@ -122,14 +146,11 @@ local function processGameResultMessage(self, message)
     roomPlayer:setWinCount(messagePlayer.winCount)
 
     if messagePlayer.ratingInfo then
-      local ratingInfo = messagePlayer.ratingInfo
-      roomPlayer:setRating(ratingInfo.placement_match_progress or ratingInfo.new)
-      roomPlayer:setLeague(ratingInfo.league)
+      roomPlayer:setRatingInfo(messagePlayer.ratingInfo, self.leagueLadder)
     end
   end
 
   self.room:updateWinrates()
-  self.room:updateExpectedWinrates()
   self:setState(states.ROOM)
 end
 
@@ -147,10 +168,9 @@ local function processLeaveRoomMessage(self, message)
       room.match:abort()
     end
 
-    -- and then shutdown the room, which deinits the match
     room:shutdown()
 
-    GAME.navigationStack:popToName("Lobby")
+    GAME.navigationStack:popToLowest(LobbyScene)
 
     if message.reason and message.reason ~= "" then
       -- the server sends a reason for leaveRoom only if a player (not a spectator) in the room leaves/crashes/disconnects
@@ -234,10 +254,7 @@ local function processMatchStartMessage(self, message)
               end
             end
           end
-          -- generally I don't think it's a good idea to try and rematch the other diverging settings here
-          -- everyone is loaded and ready which can only happen after character/panel data was already exchanged
-          -- if they diverge it's because the chosen mod is missing on the other client
-          -- generally I think server should only send physics relevant data with match_start
+          -- other settings are not matched to the server's: they can only differ when a chosen mod is missing on this client
         end
       end
     end
@@ -280,11 +297,9 @@ end
 local function processMenuStateMessage(player, message)
   local menuState = message.menu_state
   if menuState.playerNumber then
-    -- only update if playernumber matches the player's
     if menuState.playerNumber == player.playerNumber then
       player:updateSettings(menuState)
     else
-      -- this update is for someone else
     end
   else
     player:updateSettings(menuState)
@@ -320,16 +335,17 @@ local function spectate2pVsOnlineMatch(self, spectateRequestGrantedMessage)
   -- a grant that arrives after the request timed out still made the server count the client as a spectator, so it is taken too
   self.pendingResponses.spectateResponse = nil
   resetLobbyData(self)
-  GAME.battleRoom = BattleRoom.createFromServerMessage(spectateRequestGrantedMessage)
+  GAME.battleRoom = BattleRoom.createFromServerMessage(spectateRequestGrantedMessage, self.leagueLadder)
   self.room = GAME.battleRoom
   if GAME.battleRoom.match then
     self.state = states.INGAME
-    local vsScene = GameBase({match = GAME.battleRoom.match})
+    local vsScene = GameBaseScene({match = GAME.battleRoom.match})
     vsScene:load()
-    local catchUp = GameCatchUp(vsScene)
-    -- need to push character select, otherwise the pop on match end will return to lobby
-    -- directly add to the stack so it isn't getting displayed
-    GAME.navigationStack.scenes[#GAME.navigationStack.scenes+1] = getSceneFromRoom(self.room)
+    GAME.battleRoom.matchScene = vsScene
+    local catchUp = GameCatchUpScene(vsScene)
+    -- character select goes under the match, so the pop on match end returns to it and not to the lobby; both pushes are
+    -- done at once, so it isn't shown
+    GAME.navigationStack:push(getSceneFromRoom(self.room))
     GAME.navigationStack:push(catchUp)
   else
     self.state = states.ROOM
@@ -352,10 +368,10 @@ local function handleGameAbort(self, gameAbortMessage)
     -- and return the room to character select the way the callback would have
     self.room:endMatch()
     self.state = states.ROOM
-    if not gameAbortMessage.source or gameAbortMessage.source ~= GAME.localPlayer.name then
-      -- only pop if the local player is not the source of the abort
+    if gameAbortMessage.source ~= GAME.localPlayer.name then
+      -- only pop if the local player is not the source of the abort, whom the server always names
       -- otherwise this might obscure the network error
-      local infoMessage = loc("game_abort", gameAbortMessage.source or loc("unknown_player"))
+      local infoMessage = loc("game_abort", gameAbortMessage.source)
       if gameAbortMessage.reason and gameAbortMessage.reason == "latency_error" then
         infoMessage = infoMessage .. ": " .. loc("ss_latency_error")
       end
@@ -382,11 +398,10 @@ local function createListener(self, messageType, callback)
 end
 
 local function createListeners(self)
-  -- messageListener holds *all* available listeners
   local messageListeners = {}
   messageListeners[OPPONENT_INPUT] = createListener(self, OPPONENT_INPUT, processInputMessage)
   messageListeners[SECOND_OPPONENT_INPUT] = createListener(self, SECOND_OPPONENT_INPUT, processInputMessage)
-  messageListeners.create_room = createListener(self, "create_room", start2pVsOnlineMatch)
+  messageListeners.create_room = createListener(self, "create_room", openCreatedRoom)
   messageListeners.lobbyStateV2 = createListener(self, "lobbyStateV2", updateLobbyStateV2)
   messageListeners.challengeUpdate = createListener(self, "challengeUpdate", processChallengeUpdate)
   messageListeners.spectate_request_granted = createListener(self, "spectate_request_granted", spectate2pVsOnlineMatch)
@@ -460,7 +475,6 @@ end
 
 ---@class NetClient : Signal
 ---@field tcpClient TcpClient
----@field leaderboard table
 ---@field pendingResponses table
 ---@field state NetClientStates
 ---@field lobbyListeners table<string, MessageListener>
@@ -473,10 +487,10 @@ end
 ---@field serverTimeDelta integer in seconds
 ---@field pings table<PublicPlayerID, PingSummary>? each player's ping in the latest ping update, nil until one arrives
 ---@field hasSentErrorReport boolean if this run already sent the server an error report
+---@field leagueLadder LeagueLadder? the leagues the server ranks by, nil for a server that sent none at login
 ---@overload fun(): NetClient
 local NetClient = class(function(self)
   self.tcpClient = TcpClient()
-  self.leaderboard = nil
   self.pendingResponses = {}
   self.state = states.OFFLINE
   self.serverTimeDelta = 0
@@ -484,7 +498,6 @@ local NetClient = class(function(self)
 
   local messageListeners = createListeners(self)
 
-  -- all listeners running while online but not in a room/match
   self.lobbyListeners = {
     lobbyStateV2 = messageListeners.lobbyStateV2,
     create_room = messageListeners.create_room,
@@ -493,7 +506,6 @@ local NetClient = class(function(self)
     pingUpdate = messageListeners.pingUpdate,
   }
 
-  -- all listeners running while in a room but not in a match
   self.roomListeners = {
     ranked_match_approved = messageListeners.ranked_match_approved,
     leave_room = messageListeners.leave_room,
@@ -503,7 +515,6 @@ local NetClient = class(function(self)
     pingUpdate = messageListeners.pingUpdate,
   }
 
-  -- all listeners running while in a match
   self.matchListeners = {
     [OPPONENT_INPUT] = messageListeners[OPPONENT_INPUT],
     [SECOND_OPPONENT_INPUT] = messageListeners[SECOND_OPPONENT_INPUT],
@@ -651,6 +662,24 @@ function NetClient:sendPlayerSettings(player)
   self.tcpClient:sendRequest(ClientMessages.sendPlayerSettings(ServerMessages.toServerMenuState(player)))
 end
 
+---@param rating number? a player's rating, nil for a player without one
+---@return string? # the name of the rating's league, nil without a rating or without the league ladder the server sends at login
+function NetClient:getLeagueName(rating)
+  if self.leagueLadder then
+    return self.leagueLadder:getLeagueName(rating)
+  end
+  return nil
+end
+
+-- Makes the player's style modern and tells the server, as the server's games are played modern
+---@param player Player
+function NetClient:useModernStyle(player)
+  if player.settings.style ~= GameModes.Styles.MODERN then
+    player:setStyle(GameModes.Styles.MODERN)
+    self:sendPlayerSettings(player)
+  end
+end
+
 -- the settings of a local player that the server and the other clients in the room need to hear about
 local PLAYER_SETTINGS_SIGNALS = {
   "characterIdChanged", "selectedCharacterIdChanged", "stageIdChanged", "selectedStageIdChanged", "panelIdChanged",
@@ -703,6 +732,12 @@ function NetClient:sendErrorReport(errorData, server, port)
   self:setState(states.OFFLINE)
 end
 
+-- Returns whether the client is logging in to the server, connected but not yet given a lobby
+---@return boolean
+function NetClient:isLoggingIn()
+  return self.state == states.LOGIN
+end
+
 function NetClient:isConnected()
   return self.tcpClient:isConnected()
 end
@@ -716,11 +751,9 @@ end
 
 function NetClient:logout()
   self.tcpClient:sendRequest(ClientMessages.logout())
-  -- we want to give the message a chance to actually be sent to the network before we free the socket
-  -- otherwise the socket might get cleared before that and the server will only disconnect the player after a delay (which means they still get shown in lobby for ~10s)
-  -- it would be more reliable to only actually reset the socket after a server confirmation so there is no delay (however small)
-  --  but then we'd have the same problem on the server (how does the server know the client received logout?) so it's actually not nearly as simple as this
-  love.timer.sleep(0.05)
+  -- the server closes the connection when it reads the logout, which ends the wait right away; without the logout it
+  -- would keep showing the player in the lobby until it noticed the connection was gone
+  self.tcpClient:closeGracefully(LOGOUT_TIMEOUT_SECONDS)
   self:disconnect(true)
 end
 
@@ -753,6 +786,11 @@ function NetClient:update()
         self.loginTime = love.timer.getTime()
         local t = os.time()
         self.serverTimeDelta = os.difftime(t, result.serverTime)
+        if result.leagueRanges then
+          self.leagueLadder = LeagueLadder(result.leagueRanges)
+        else
+          self.leagueLadder = nil
+        end
         local date = os.date("*t")
         if date.isdst then
           self.serverTimeDelta = self.serverTimeDelta - 3600
@@ -779,8 +817,8 @@ function NetClient:update()
         GAME.theme:playCancelSfx()
         self.pendingResponses.leaderboardUpdate = nil
       elseif status == "received" then
-        self.leaderboard = value.leaderboard_report
-        self:emitSignal("leaderboardUpdate", self.leaderboard)
+        self:emitSignal("leaderboardUpdate", OnlineLeaderboard(value.leaderboardReport, self.leagueLadder,
+                                                                  GAME.localPlayer.publicId))
         self.pendingResponses.leaderboardUpdate = nil
       end
     end

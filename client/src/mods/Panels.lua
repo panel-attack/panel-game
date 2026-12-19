@@ -316,7 +316,6 @@ function Panels:load()
       filterMin,
       filterMag
     )
-    --GraphicsUtil.readbackTexture(self.sheets[color]):encode("png", self.path .. "/panel-" .. color .. ".png")
     self.batches[color] = love.graphics.newSpriteBatch(self.sheets[color], 100, "stream")
   end
 end
@@ -344,10 +343,11 @@ end
 --]]
 ------------------------------------------
 
+-- how many frames a flashing panel stays on, and then off
+local FLASH_FRAMES = 2
+
 local function shouldFlashForFrame(frame)
-  local flashFrames = 1
-  flashFrames = 2 -- add config
-  return frame % (flashFrames * 2) < flashFrames
+  return frame % (FLASH_FRAMES * 2) < FLASH_FRAMES
 end
 
 -- frames to use for bounce animation
@@ -382,8 +382,6 @@ local oldDrawImplementation = function(panelSet, panel, x, y, danger_col, col, d
           end
         elseif panel.y_offset == -1 then
           draw_frame = 1
-          -- hardcoded reference to panel 1
-          -- GraphicsUtil.drawGfxScaled(panels[self.panels_dir].images.classic[panel.color][1], draw_x, draw_y, 0, 16 / p_w, 16 / p_h)
         end
       end
     end
@@ -477,19 +475,17 @@ function Panels:getDrawProps(panel, x, y, dangerCol, dangerTimer, stopTime)
         animationName = "face"
         conf = self.sheetConfig.face
         local faceTime = (panel.frameTimes.FACE - panel.timer)
-        -- nonlooping animation that is counting up
         if faceTime < conf.totalFrames then
           -- starting at the beginning of the timer
           -- floor and +1 because the timer starts at 0 (could instead also +1 the timer and ceil)
           frame = floor(faceTime / conf.durationPerFrame) + 1
         else
-          -- and then sticking to the final frame for the remainder
           frame = conf.frames
         end
       else
         animationName = "flash"
         conf = self.sheetConfig.flash
-        -- matched panels flash until they counted down to panel.frameConstants.FACE
+        -- matched panels flash until they counted down to panel.frameTimes.FACE
         -- so to find out which frame of flash we're on, add face and subtract the timer
         local flashTime = panel.frameTimes.FLASH + panel.frameTimes.FACE - panel.timer
         frame = floor((flashTime % conf.totalFrames) / conf.durationPerFrame) + 1
@@ -505,7 +501,6 @@ function Panels:getDrawProps(panel, x, y, dangerCol, dangerTimer, stopTime)
       x = x + panel.timer * 4
     end
   elseif panel.state == "popped" then
-    -- draw nothing
     return
   elseif panel.state == "landing" then
     animationName = "landing"
@@ -525,14 +520,6 @@ function Panels:getDrawProps(panel, x, y, dangerCol, dangerTimer, stopTime)
       frame = 1
     end
     -- hover is too short to reasonably animate (as short as 3 frames)
-    -- if conf.frames == 1 then
-    --   frame = 1
-    -- else
-    --   -- we don't really know if this started with hover or garbage hover time
-    --   -- so gotta do it this way
-    --   frame = ceil(panel.timer / conf.durationPerFrame)
-    --   frame = math.abs(frame - conf.frames) + 1
-    -- end
   elseif panel.state == "falling" then
     if panel.fell_from_garbage and self.sheetConfig.garbageBounce then
       animationName = "garbageBounce"
@@ -551,7 +538,6 @@ function Panels:getDrawProps(panel, x, y, dangerCol, dangerTimer, stopTime)
     -- popping runs at the end of its timer, not at the start
     -- 6 is the hard limit for when it starts to run because it is the lowest preset value for pop time
     if panel.timer > 6 or self.sheetConfig.popping.frames == 1 then
-      -- before that, popping will keep rendering the final face frame
       conf = self.sheetConfig.face
       frame = conf.frames
     else
@@ -578,7 +564,6 @@ function Panels:getDrawProps(panel, x, y, dangerCol, dangerTimer, stopTime)
   -- but with level 10 (FLASH % 4 == 2), it fails on every single flash
 
     local oldFrame = oldDrawImplementation(self, panel, x, y, dangerCol, panel.column, dangerTimer)
-    -- only assert if the default anim defines that frame
     if DEFAULT_PANEL_ANIM[animationName].frames[frame] then
       assert(DEFAULT_PANEL_ANIM[animationName].frames[frame] == oldFrame)
     else
@@ -605,7 +590,6 @@ function Panels:addToDraw(panel, x, y, stackScale, danger, dangerTimer, stopTime
 
     if conf then
       self.quad:setViewport((frame - 1) * self.size, (conf.row - 1) * self.size, self.size, self.size, self.sheets[panel.color]:getDimensions())
-      -- scale / 3 because for the current standard size of 16
       batch:add(self.quad, x * stackScale, y * stackScale, 0, self.scale * stackScale)
     end
   end
@@ -628,7 +612,6 @@ end
 -- draws the first frame of a panel's state and color in the specified size at the passed location
 function Panels:drawPanelFrame(color, state, x, y, size)
   local sheetConfig = self.sheetConfig[state]
-  -- always draw the first frame
   self.quad:setViewport(0, (sheetConfig.row - 1) * self.size, self.size, self.size, self.sheets[color]:getDimensions())
   local scale = (size or self.size) / self.size
   GraphicsUtil.drawQuad(self.sheets[color], self.quad, x, y, 0, scale)

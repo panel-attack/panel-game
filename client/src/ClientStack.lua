@@ -247,26 +247,6 @@ function ClientStack:setupForRenderIndex(renderIndex)
   self:assignAssets(GAME.theme:getIngameAssetPack(renderIndex))
 end
 
--- Calculates the horizontal position for centering a stack around a given coordinate
----@param centerCoordinate number The X coordinate to center around
----@return number The calculated outer edge position for horizontal centering
-function ClientStack:calculateHorizontallyCenteredPosition(centerCoordinate)
-  local centerX = centerCoordinate
-  local stackWidth = self:canvasWidth()
-  local innerStackXMovement = 100
-  local outerStackXMovement = stackWidth + innerStackXMovement
-
-  -- Calculate normal renderIndex 1 position (no offset)
-  local normalRenderIndex1X = centerX - outerStackXMovement
-  
-  -- Desired centered position
-  local stackWidthUnscaled = self.baseWidth + self.panelOriginXOffset
-  local desiredCenterX = (consts.CANVAS_WIDTH - stackWidthUnscaled * self.gfxScale) / 2
-  
-  -- Calculate and use centering offset instead of provided xOffset
-  return centerX - (outerStackXMovement) + (desiredCenterX - normalRenderIndex1X)
-end
-
 -- Positions the stack draw position for the given player
 function ClientStack:moveForRenderIndex(renderIndex)
   self:setupForRenderIndex(renderIndex)
@@ -287,10 +267,10 @@ end
 
 -- Positions the stack centered on screen (for puzzle mode)
 function ClientStack:moveToCenterPosition()
-  local centerX = (GAME.globalCanvas:getWidth() / 2)
-  local outerNonScaled = self:calculateHorizontallyCenteredPosition(centerX)
-  
-  self:moveToPosition(outerNonScaled, self.baseWidth + self.panelOriginXOffset)
+  local stackWidthUnscaled = self.baseWidth + self.panelOriginXOffset
+  local centeredX = (consts.CANVAS_WIDTH - stackWidthUnscaled * self.gfxScale) / 2
+
+  self:moveToPosition(centeredX, self.baseWidth + self.panelOriginXOffset)
 end
 
 ---@param x integer in screen coordinates
@@ -327,9 +307,7 @@ function ClientStack:resetDrawArea()
 end
 
 function ClientStack:drawCharacter()
-  -- Update portrait fade if needed
   if self.engine.do_countdown then
-    -- self.portraitFade starts at 0 (no fade)
     if self.engine.clock and self.engine.clock > 0 then
       local desiredFade = config.portrait_darkness / 100
       local startFrame = 50
@@ -342,7 +320,7 @@ function ClientStack:drawCharacter()
       end
     end
   else
-    self.portraitFade = config.portrait_darkness / 100 -- Set to desired fade if there's no countdown
+    self.portraitFade = config.portrait_darkness / 100
   end
 
   self.character:drawPortrait(self.renderIndex, self.panelOriginXOffset, self.panelOriginYOffset, self.portraitFade, self.gfxScale)
@@ -425,7 +403,6 @@ function ClientStack:drawAbsoluteMultibar(stop_time, shake_time, pre_stop_time)
     local shakeHeight = (shake_time / multiBarFrameCount) * multiBarMaxHeight
     self:drawBar(self.assets.multibar.shake, self.multi_shakeQuad, barPos, shakeHeight, bottomOffset, 0, themes[config.theme].multibar_Scale)
   else
-    -- stop/prestop are only drawn if greater than shake
     if stop_time > 0 then
       stopHeight = math.min(stop_time, multiBarFrameCount - self.engine.health) / multiBarFrameCount * multiBarMaxHeight
       self:drawBar(self.assets.multibar.stop, self.multi_stopQuad, barPos, stopHeight, bottomOffset, 0, themes[config.theme].multibar_Scale)
@@ -465,7 +442,6 @@ end
 
 function ClientStack.attackSoundInfoForMatch(isChainLink, chainSize, comboSize, metalCount)
   if metalCount > 0 then
-    -- override SFX with shock sound
     return {type = consts.ATTACK_TYPE.shock, size = metalCount}
   elseif isChainLink then
     return {type = consts.ATTACK_TYPE.chain, size = chainSize}

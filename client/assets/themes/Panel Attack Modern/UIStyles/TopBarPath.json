@@ -1,0 +1,10 @@
+{
+  "drawables": [
+    {
+      "children": [
+        {"id": "PathFill", "type": "Rectangle", "cornerRadius": 23, "color": [0.078, 0.102, 0.22], "alpha": 0.85},
+        {"ref": "UIStyles/RoundIconButton.json#Ring"}
+      ]
+    }
+  ]
+}

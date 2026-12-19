@@ -1,61 +1,104 @@
 local class = require("common.lib.class")
 local Scene = require("client.src.scenes.Scene")
 local ui = require("client.src.ui")
+local Layout = require("client.src.ui.Layout")
 local ModLoader = require("client.src.mods.ModLoader")
-local inputs = require("client.src.inputManager")
-local system = require("client.src.system")
+local Theme = require("client.src.mods.Theme")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 local SCROLL_STEP = 14
+local SCREEN_PADDING = 24
+local WARNING_BUTTON_GAP = 24
+local CONTINUE_BUTTON_WIDTH = 160
 
+-- Lists the mods and files that failed to validate with every problem of each, over a Continue button that leaves it
+---@class ModValidationScene : Scene
+---@field warningLabel Label the mods and their problems
+---@field scrollContainer ScrollContainer scrolls the warning when it is longer than the screen
+---@field continueButton TextButton leaves the warning
 local ModValidationScene = class(
 function(self, sceneParams)
-  self.scrollContainer = ui.ScrollContainer({hFill = true, vFill = true, scrollOrientation = "vertical"})
-  local text = "\n"
-  for mod, reason in pairs(ModLoader.invalidMods) do
-    text = text .. "Failed to validate mod " .. mod.id .. " at path " .. mod.path .. " for the following reason:\n" .. reason .. "\n"
-  end
+  local page = ui.UiElement({layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW},
+                                            padding = Layout.padding(SCREEN_PADDING), childGap = WARNING_BUTTON_GAP,
+                                            layoutDirection = "topToBottom", childAlignment = Layout.CENTER_HORIZONTALLY}})
+  self.scrollContainer = ui.ScrollContainer({
+    scrollOrientation = "vertical",
+    layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}}
+  })
+  local text = self.describeInvalidMods(ModLoader.invalidMods) .. "\nWhat is mentioned above has been left out"
+  self.warningLabel = ui.Label({text = text, translate = false, wraps = true, breaksAfter = "/",
+                                fontName = Theme.FONT_NAMES.STRONG, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
+  self.scrollContainer:addChild(self.warningLabel)
+  page:addChild(self.scrollContainer)
 
-  text = text .. "\n\nThe mentioned mods have been disabled"
-  if system.isMobileOS() then
-    text = text .. "\nPress the Back button to continue"
-  else
-    text = text .. "\nPress Escape to continue"
-  end
-
-  local modWarningLabel = ui.Label({text = text, translate = false, x = 10})
-  self.scrollContainer:addChild(modWarningLabel)
-  self.uiRoot:addChild(self.scrollContainer)
-
-  self.offset = 0
+  self.continueButton = ui.TextButton({
+    label = ui.Label({text = "Continue", translate = false, fontName = Theme.FONT_NAMES.STRONG,
+                      textColorName = Theme.TEXT_COLOR_NAMES.NORMAL}),
+    layoutRules = {sizing = {horizontal = Layout.fit(CONTINUE_BUTTON_WIDTH), vertical = Layout.fit(Layout.TOUCH_TARGET_SIZE)}},
+    onClick = function()
+      self:playValidationSfx()
+      GAME.navigationStack:pop()
+    end
+  })
+  page:addChild(self.continueButton)
+  self.uiRoot:addChild(page)
 end,
 Scene)
 
 ModValidationScene.name = "ModValidationScene"
 
-function ModValidationScene:updateSelf(dt)
-  if inputs:isPressedWithRepeat("MenuUp", .25, 0.03) then
-    self:playMoveSfx()
-    self.offset = self.offset + SCROLL_STEP
+-- Returns the text listing each invalid mod, in the order of their paths, with each line of why it is invalid as a problem of its own
+-- under it and a blank line between mods
+---@param invalidMods table<Mod|Panels|Theme|table, string> why each mod or file can't be used, a line for each problem
+---@return string
+function ModValidationScene.describeInvalidMods(invalidMods)
+  local mods = {}
+  for mod in pairs(invalidMods) do
+    mods[#mods + 1] = mod
   end
-  if inputs:isPressedWithRepeat("MenuDown", .25, 0.03) then
-    self:playMoveSfx()
-    self.offset = self.offset - SCROLL_STEP
+  table.sort(mods, function(a, b)
+    return a.path < b.path
+  end)
+  local text = ""
+  for i, mod in ipairs(mods) do
+    if i > 1 then
+      text = text .. "\n"
+    end
+    local kind = "mod"
+    if mod.isFile then
+      kind = "file"
+    end
+    text = text .. "Failed to validate " .. kind .. " " .. mod.id .. " at path " .. mod.path .. ":\n"
+    for problem in invalidMods[mod]:gmatch("[^\n]+") do
+      text = text .. "- " .. problem .. "\n"
+    end
   end
-  if inputs.isDown.MenuLeft then
-    self:playMoveSfx()
-    self.offset = self.offset + self.scrollContainer.height - SCROLL_STEP
-  end
-  if inputs.isDown.MenuRight then
-    self:playMoveSfx()
-    self.offset = self.offset - self.scrollContainer.height + SCROLL_STEP
-  end
-  if inputs.isDown["MenuEsc"] then
-    self:playValidationSfx()
-    GAME.navigationStack:pop()
-  end
+  return text
+end
 
-  self.scrollContainer:setScrollOffset(self.offset)
-  self.offset = self.scrollContainer.scrollOffset
+-- Up and down scroll the list by a step, left and right by a page, and select presses Continue
+---@param inputSource InputSource
+---@param dt number
+---@return boolean
+function ModValidationScene:handlePress(inputSource, dt)
+  if inputSource:isPressedOrRepeating(UIKeyPress.UP, .25, 0.03) then
+    self:playMoveSfx()
+    self.scrollContainer:scrollBy(0, SCROLL_STEP)
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.DOWN, .25, 0.03) then
+    self:playMoveSfx()
+    self.scrollContainer:scrollBy(0, -SCROLL_STEP)
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.SCROLL_PAGE_UP) then
+    self:playMoveSfx()
+    self.scrollContainer:scrollBy(0, self.scrollContainer.layoutRect.height - SCROLL_STEP)
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.SCROLL_PAGE_DOWN) then
+    self:playMoveSfx()
+    self.scrollContainer:scrollBy(0, SCROLL_STEP - self.scrollContainer.layoutRect.height)
+  elseif inputSource:isPressed(UIKeyPress.SELECT) then
+    self.continueButton:onClick()
+  else
+    return false
+  end
+  return true
 end
 
 function ModValidationScene:drawSelf()

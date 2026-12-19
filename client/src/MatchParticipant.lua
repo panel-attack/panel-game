@@ -23,7 +23,6 @@ local ModController = require("client.src.mods.ModController")
 ---@field wins integer number of wins gained within the room
 ---@field modifiedWins integer number of wins to be added to wins for display
 ---@field winrate number percentage of wins relative to matches played in the room (without ties I think)
----@field expectedWinrate number percentage of wins the participant is expected to get based on ladder ratings
 ---@field settings ParticipantSettings
 ---@field hasLoaded boolean if all assets needed for this participant have been loaded
 ---@field ready boolean if the participant is ready to start the game (wants to and actually is)
@@ -50,7 +49,6 @@ function(self)
   Signal.turnIntoEmitter(self)
   self:createSignal("winsChanged")
   self:createSignal("winrateChanged")
-  self:createSignal("expectedWinrateChanged")
   self:createSignal("panelIdChanged")
   self:createSignal("stageIdChanged")
   self:createSignal("selectedStageIdChanged")
@@ -66,7 +64,6 @@ function MatchParticipant:reset()
   self.wins = 0
   self.modifiedWins = 0
   self.winrate = 0
-  self.expectedWinrate = 0
   self.settings.wantsReady = false
   self.ready = false
   self.hasLoaded = false
@@ -89,11 +86,6 @@ end
 function MatchParticipant:setWinrate(winrate)
   self.winrate = winrate
   self:emitSignal("winrateChanged", winrate)
-end
-
-function MatchParticipant:setExpectedWinrate(expectedWinrate)
-  self.expectedWinrate = expectedWinrate
-  self:emitSignal("expectedWinrateChanged", expectedWinrate)
 end
 
 function MatchParticipant:setStage(stageId)
@@ -189,7 +181,6 @@ function MatchParticipant:setPanels(panelId)
     if panels[panelId] then
       self.settings.panelId = panelId
     else
-      -- default back to config panels always
       self.settings.panelId = config.panels
     end
     -- panels are always loaded so no loading is necessary
@@ -236,7 +227,6 @@ function MatchParticipant:onMatchEnded(match)
    if self.human then
     self:setWantsReady(false)
    end
-  -- Skip refresh if character and stage are locked (e.g., in puzzle mode)
   if not self.settings.lockCharacterAndStage then
     self:refreshCharacter()
     self:refreshStage()

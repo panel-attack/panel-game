@@ -4,6 +4,8 @@ The best place to coordinate contributions is through the issue tracker and the 
 
 If you have an idea, please reach out in the #pa-development channel of the discord or on github to make sure others agree and coordinate.  
 
+Whether you write changes or review them, run `sh tools/setup.sh` once in your clone: commit messages then start from `.gitmessage`, and git refuses a commit that breaks the rules `tools/lint` checks, drops a section of the message, or adds a comment nobody judged.
+
 Please follow the following code guidelines when contributing:
 
 - Keep the code maintainable and clean
@@ -18,10 +20,82 @@ Additionally we ask that you avoid use of LuaJIT's ffi module. LuaJIT is disable
 
 Finally, some more guidelines apply for code that runs in the gameplay loop:
 
+- Keep it deterministic  
+The engine runs frame by frame for rollback netcode, so gameplay code must give the same result on every machine and when replayed
 - Be mindful of performance  
 In particular avoid the use of shortlived tables to not overwhelm the garbage collector
 - Gameplay graphics have to be able to derive their state from the game state at any time and cannot rely on being updated  
 This is to ensure that graphics remain functional and consistent with rollback and rewind
+
+## Design guidelines
+
+### One way of doing things
+
+Before adding a helper, constant, field, callback or mechanism, find the one the code already has for that job and use or extend it. A second way of doing something beside an existing one is a bug, and so is a change that adds two ways at once, such as two press handlers, two ways of defining layout rules or two ways of scrolling. If the existing way is wrong, fix it rather than adding another.
+
+### Failures are loud
+
+- A state our own code should never reach is a bug: let it error, with `assert` or `error` saying what was wrong. Don't add a fallback value, a default branch, an option or a special case that carries on.
+- Use `pcall` only where a failure comes from outside our code and is then reported: a mod's or theme's files, the user's files, the network. Never wrap our own code in `pcall` to keep going.
+- A mod or theme may leave out what the default one provides, and the default's is used. Anything it does give that is wrong, such as a file it names that is missing, an unknown key or a bad value, is shown to the user the way a broken mod is, never silently replaced.
+
+### Small decoupled classes, no global state
+
+- Each class has one main purpose; prefer several small classes over one large one. Functions are small, do one thing and don't nest deeply.
+- A class gets what it needs from whoever owns it (constructor arguments, its scene, its parent element), not from a global. Don't add reads of `GAME` or other globals, or module-level state that tracks instances so a global function can act on them all; the owner of each instance calls it instead, as the owner of a UI tree lays it out.
+- UI elements change state, lay out and draw at set times, given in the class docs of `client/src/ui/UIElement.lua`.
+
+### Classes, requires and logging
+
+- Anything with instances is a `class(init, parent)`: the constructor is the first argument and the parent class, if any, the second. Don't hand-make a metatable with a `.new` function; a named alternative constructor such as `InputBudget.standard()` calls the class. Plain module tables are for stateless helpers.
+- Every `require` goes at the top of the file, assigned to a local; never inside a function, mid-file or inline.
+- Log with `logger` from `common.lib.logger`, never `print`.
+- Code that breaks these rules exists; fix it in code you are changing rather than copying it.
+
+### Naming
+
+- A name tells the reader what a value holds or what a function does without reading its body; a function's name is the action and what it acts on.
+- A function's name starts with a verb or a question word, never a noun or an adjective (`title`, `sizing`, `pressed`), so a call alone tells whether it answers or acts. The first word promises:
+  - `get`, `find`, `count`, `list`: returns a value and changes nothing a caller can see; filling a cache doesn't count
+  - `is`, `has`, `can`, `should`, `does`: returns a boolean
+  - `set`: stores the value given; `show`, `hide`: changes what is visible now; `start`: begins something that ends later, such as a transition
+  - `on`: runs when the named event happens; `to`: returns the value converted; `create`, `new`: returns a new object
+  - any other verb: does what the verb says to what the rest of the name says
+- The verb names everything a caller sees happen, not one step of it: a function that saves a config isn't `nameFolderFontInConfig`, and one that starts a transition isn't `showTopScene`.
+- A function's comment says what each argument does and how the arguments affect each other, such as which one is ignored when another is given and when a callback runs.
+- Function names are camelCase with no `_`, except Lua's metamethods such as `__index`.
+- `sh tools/setup.sh` makes git check the names of the functions each commit adds, and refuse the commit when one breaks these rules; pull requests get a warning for each.
+- A boolean, and a function returning one, reads as a yes/no question: `isPressed`, `isOnScreen`, `shouldDispatchInputs`.
+- Name things by what they mean, not by how they were computed or where they came from. Put units and coordinate spaces in the name when they matter: `secondsHeld`.
+- Use the words the project, or the API it follows, already uses, such as Clay's terms in layout and "touch" for touch and mouse input; never invent a synonym.
+- Use American spelling: center, color, behavior.
+
+### Documentation
+
+- Document each fact once, in the file that owns it, usually its class docs; other docs point there. `docs/Understanding the Codebase.md` only points to where each part is documented.
+- Document the contract and the intent: what a class is for, what a function does and what its callers must know. Leave out defaults a reader would assume, implementation details that may change, and how the code happens to be used today.
+- The docs for modders in `docs/` describe only what is released and supported; leave out features and formats that aren't ready for mods to rely on.
+
+### Comments
+
+A comment says what no name, test or commit message can, and stays true after the commit that adds it. Four kinds are worth writing:
+
+- A file header: what the file is for, and how to run it when no runner finds it.
+- A class doc: a short overview of what the class is for, in three lines or fewer.
+- A function doc: what the function does and what its callers must know, such as side effects, the order calls must come in and what it returns at the edges, in three lines or fewer. A test's doc says the behavior the test holds.
+- Why code that looks wrong is right because of something outside the game: LÖVE, a library, a platform or the server's protocol.
+
+Anything else goes:
+
+- What a value holds, or why the game's own code looks odd, goes in a name: rename the field, local or function, or split the code until it reads.
+- Why the change was made, or what the code did before, goes in the commit message. A behavior a test checks needs no comment.
+- A workaround for a bug: fix the bug, or file an issue.
+- Code left off for a developer to switch on: delete it, or make it a debug setting.
+- The next line or an annotation again in prose, labels such as `Note:`, line numbers and other details the next refactor breaks, commented-out code, and anything wrong or incomplete.
+
+`-- after the mode's own elements, so the pause menu draws over them` above `self:createPauseMenu()` says why the line moved, which matters only until it is committed, and a test checks the order; it goes.
+
+After `sh tools/setup.sh`, git lists each comment a commit adds, other than short class and function docs. Delete each one, or keep it with the command git prints and the reason it is necessary.
 
 ## Pull requests
 
@@ -99,12 +173,13 @@ end
 
 - Use `""` for strings and `''` to escape quotation marks
 - Constants should be `ALL_CAPS_WITH_UNDERSCORES_BETWEEN_WORDS`
-- Class names start with a capital like `BattleRoom`
+- Class names are nouns starting with a capital, with acronyms in capitals, like `BattleRoom` or `UIKeyPress`
 - All other names use `camelCase`
 - Class functions taking `self` as an argument should use `:` notation
 - You should set your editor to use 2 spaces of identation. (not tabs)
 - Avoid lines longer than 140 characters
 - All control flow like `if` and functions should be on multiple lines, not condensed into a single line. Putting it all on a single line can make it harder to follow the flow.
+- An assignment uses at most one `and` or `or`. `x = a and b or c` and `x = not a or b or c` make the reader work out which operator binds first and what each value falls back to; write an `if`, or name the parts with locals. The checks `sh tools/setup.sh` installs refuse a commit that adds one.
 
 For those using VSCode we recommend using this [styling extension](https://marketplace.visualstudio.com/items?itemName=Koihik.vscode-lua-format) with the configuration file in the repository named VsCodeStyleConfig.lua-format
 

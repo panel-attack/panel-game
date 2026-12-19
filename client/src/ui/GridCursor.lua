@@ -1,8 +1,10 @@
 local PATH = (...):gsub('%.[^%.]+$', '')
 local UiElement = require(PATH .. ".UIElement")
+local Layout = require(PATH .. ".Layout")
 local class = require("common.lib.class")
 local consts = require("common.engine.consts")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 -- create a new cursor that can navigate on the specified grid
 -- grid: the target grid that is navigated on
@@ -11,8 +13,8 @@ local GraphicsUtil = require("client.src.graphics.graphics_util")
 -- selectedGridPos: the starting position for the cursor on the grid
 local GridCursor = class(function(self, options)
   self.target = options.grid
-  self.hAlign = "top"
-  self.vAlign = "left"
+  -- at the grid's top left, taking no room, drawing itself at the selected element's place in the grid
+  self:setLayoutRule("floating", Layout.OUT_OF_FLOW)
   self.translateSubGrids = options.translateSubGrids or false
 
   self.player = options.player
@@ -38,6 +40,13 @@ local GridCursor = class(function(self, options)
 end, UiElement)
 
 GridCursor.directions = {up = {x = 0, y = -1}, down = {x = 0, y = 1}, left = {x = -1, y = 0}, right = {x = 1, y = 0}}
+-- a list, so two directions pressed on one frame always resolve the same way
+local DIRECTION_PRESSES = {
+  {press = UIKeyPress.UP, direction = GridCursor.directions.up},
+  {press = UIKeyPress.DOWN, direction = GridCursor.directions.down},
+  {press = UIKeyPress.LEFT, direction = GridCursor.directions.left},
+  {press = UIKeyPress.RIGHT, direction = GridCursor.directions.right},
+}
 
 function GridCursor:setTarget(grid, startPosition, activeArea)
   if self.target then
@@ -50,6 +59,30 @@ function GridCursor:setTarget(grid, startPosition, activeArea)
     self.activeArea = activeArea or {x1 = 1, y1 = 1, x2 = self.target.gridWidth, y2 = self.target.gridHeight}
     self.imageScale = self.target.unitSize / self.imageHeight
     self.target:addChild(self)
+  end
+  self:focusCellContent()
+end
+
+-- Focuses what is in the selected cell, if it takes focus
+---@param inputSource InputSource
+function GridCursor:onFocus(inputSource)
+  local content = self.target and self:getElementAt(self.selectedGridPos.y, self.selectedGridPos.x).content
+  -- an empty cell's content is no element
+  if content and content.focusChild then
+    self:focusChild(content, inputSource)
+  elseif self.focusedChild[inputSource] then
+    self.focusedChild[inputSource]:resignFocus(inputSource)
+  end
+end
+
+---Focuses the content of the cell the cursor is on for every input source that has the cursor on its focus chain. The
+---cursor does this when it moves; whatever else changes what is under it has to call this.
+function GridCursor:focusCellContent()
+  local content = self.target and self:getElementAt(self.selectedGridPos.y, self.selectedGridPos.x).content
+  for inputSource in pairs(self.focusedFrom) do
+    if self.focusedChild[inputSource] ~= content then
+      self:onFocus(inputSource)
+    end
   end
 end
 
@@ -64,6 +97,7 @@ function GridCursor:updatePosition(x, y, silent)
       self:playCancelSfx()
     end
   end
+  self:focusCellContent()
   self:onMove(moved)
 end
 
@@ -90,12 +124,11 @@ function GridCursor:move(direction)
   if direction.x ~= 0 then
     local newX = wrap(self.activeArea.x1, self.selectedGridPos.x + direction.x, self.activeArea.x2)
     nextGridElement = self:getElementAt(self.selectedGridPos.y, newX)
-    -- look for a different UiElement until we wrapped back to our position before the move
-    while (not nextGridElement.onSelect and not acceptPlaceholders) or (selectedGridElement == nextGridElement and newX ~= self.selectedGridPos.x) do
+    while (not nextGridElement:isSelectable() and not acceptPlaceholders) or (selectedGridElement == nextGridElement and newX ~= self.selectedGridPos.x) do
       newX = wrap(self.activeArea.x1, newX + direction.x, self.activeArea.x2)
       nextGridElement = self:getElementAt(self.selectedGridPos.y, newX)
       if self.selectedGridPos.x == newX then
-        -- if we get here that means we're looping in an empty column
+        -- if we get here that means we're looping in an empty row
         -- accept placeholders so the cursor can get back into legal area
         acceptPlaceholders = true
         newX = wrap(self.activeArea.x1, newX + direction.x, self.activeArea.x2)
@@ -103,17 +136,15 @@ function GridCursor:move(direction)
       end
     end
     if nextGridElement == selectedGridElement then
-      -- this must be the only UiElement in this column, abort here
       self:updatePosition(self.selectedGridPos.x, self.selectedGridPos.y, false)
     else
-      -- new UiElement was found!
       self:updatePosition(newX, self.selectedGridPos.y, false)
     end
   else
     local newY = wrap(self.activeArea.y1, self.selectedGridPos.y + direction.y, self.activeArea.y2)
     nextGridElement = self:getElementAt(newY,self.selectedGridPos.x)
     -- look for a different UiElement until we wrapped back to our position before the move
-    while (not nextGridElement.onSelect and not acceptPlaceholders) or (selectedGridElement == nextGridElement and newY ~= self.selectedGridPos.y) do
+    while (not nextGridElement:isSelectable() and not acceptPlaceholders) or (selectedGridElement == nextGridElement and newY ~= self.selectedGridPos.y) do
       newY = wrap(self.activeArea.y1, newY + direction.y, self.activeArea.y2)
       nextGridElement = self:getElementAt(newY,self.selectedGridPos.x)
       if self.selectedGridPos.y == newY then
@@ -126,7 +157,6 @@ function GridCursor:move(direction)
       end
     end
     if nextGridElement == selectedGridElement then
-      -- this must be the only UiElement in this row, abort here
       self:updatePosition(self.selectedGridPos.x, self.selectedGridPos.y, false)
     else
       -- new UiElement was found!
@@ -143,8 +173,14 @@ function GridCursor:setRapidBlinking(rapid)
   self.rapidBlinking = rapid
 end
 
+---@return boolean # if the cursor's player plays by touch, which acts on what it touches and needs no cursor
+function GridCursor:isPlayerUsingTouch()
+  local inputConfiguration = self.player.inputConfiguration
+  return inputConfiguration ~= nil and inputConfiguration.deviceType == "touch"
+end
+
 function GridCursor:drawSelf()
-  if self.target then
+  if self.target and not self:isPlayerUsingTouch() then
     self.drawClock = self.drawClock + 1
     local cursorFrame
     local drawThisFrame
@@ -164,53 +200,36 @@ function GridCursor:drawSelf()
       x = (element.gridOriginX - 1) * self.target.unitSize
       y = (element.gridOriginY - 1) * self.target.unitSize
     else
-      -- we're in a subgrid!
       x = (topLevelElement.gridOriginX + element.gridOriginX - 2) * self.target.unitSize
       y = (topLevelElement.gridOriginY + element.gridOriginY - 2) * self.target.unitSize
     end
     if drawThisFrame then
       GraphicsUtil.drawQuad(image, self.quads.left, x, y, 0, self.imageScale, self.imageScale)
-      GraphicsUtil.drawQuad(image, self.quads.right, x + element.width + self.target.unitMargin * 2 - self.imageWidth * self.imageScale / 2, y, 0, self.imageScale, self.imageScale)
+      GraphicsUtil.drawQuad(image, self.quads.right, x + element.layoutRect.width + self.target.unitMargin * 2 - self.imageWidth * self.imageScale / 2, y, 0, self.imageScale, self.imageScale)
     end
   end
 end
 
+---A direction nothing below used moves the cursor. A select nothing below used does nothing on a cell with content, and
+---a back is left to the back action the cursor's scene gives it.
 ---@param inputSource InputSource
 ---@param dt number
-function GridCursor:receiveInputsSelf(inputSource, dt)
-  local inputs = inputSource:getInputs()
-  if self.target then
-    if inputs.isDown.Swap2 then
-      self:escapeCallback()
-    elseif inputs:isPressedWithRepeat("Left", consts.KEY_DELAY, consts.KEY_REPEAT_PERIOD) then
-      self:move(GridCursor.directions.left)
-    elseif inputs:isPressedWithRepeat("Right", consts.KEY_DELAY, consts.KEY_REPEAT_PERIOD) then
-      self:move(GridCursor.directions.right)
-    elseif inputs:isPressedWithRepeat("Up", consts.KEY_DELAY, consts.KEY_REPEAT_PERIOD) then
-      self:move(GridCursor.directions.up)
-    elseif inputs:isPressedWithRepeat("Down", consts.KEY_DELAY, consts.KEY_REPEAT_PERIOD) then
-      self:move(GridCursor.directions.down)
-    elseif inputs.isDown.Swap1 or inputs.isDown.Start then
-      local element = self:getElementAt(self.selectedGridPos.y, self.selectedGridPos.x)
-      if element.onSelect then
-        element:onSelect(self, inputSource)
-      else
-        self:playCancelSfx()
-      end
-    elseif inputs.isDown.Raise1 then
-      if self.raise1Callback then
-        self:raise1Callback()
-      end
-    elseif inputs.isDown.Raise2 then
-      if self.raise2Callback then
-        self:raise2Callback()
-      end
+---@return boolean
+function GridCursor:handlePress(inputSource, dt)
+  if not self.target then
+    return false
+  end
+  for _, directionPress in ipairs(DIRECTION_PRESSES) do
+    if inputSource:isPressedOrRepeating(directionPress.press) then
+      self:move(directionPress.direction)
+      return true
     end
   end
-end
-
-function GridCursor:escapeCallback()
-  error("Need to implement a callback for escape")
+  if self.focusedChild[inputSource] and inputSource:isPressed(UIKeyPress.SELECT) then
+    self:playCancelSfx()
+    return true
+  end
+  return false
 end
 
 function GridCursor:onDetach()

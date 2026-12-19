@@ -23,7 +23,9 @@ end
 ---@param test fun()
 local function withJoystick(joystick, test)
   local isDown, isPressed, isUp = input.allKeys.isDown, input.allKeys.isPressed, input.allKeys.isUp
+  local lastDeviceType, lastConfigurationIndex = input.lastDeviceType, input.lastConfigurationIndex
   input.allKeys.isDown, input.allKeys.isPressed, input.allKeys.isUp = {}, {}, {}
+  input.lastDeviceType = "keyboard"
 
   local ok, err = pcall(test)
 
@@ -31,6 +33,7 @@ local function withJoystick(joystick, test)
     joystickManager:unregisterJoystick(joystick)
   end
   input.allKeys.isDown, input.allKeys.isPressed, input.allKeys.isUp = isDown, isPressed, isUp
+  input.lastDeviceType, input.lastConfigurationIndex = lastDeviceType, lastConfigurationIndex
   assert(ok, err)
 end
 
@@ -42,6 +45,7 @@ local function testAxisInputFromAnUnregisteredJoystickPressesItsDirection()
     assert(joystickManager:isRegistered(joystick), "axis input should register a joystick that was never added")
     local key = joystickManager:getJoystickButtonName(joystick, "+x1")
     assert(input.allKeys.isDown[key], "pushing axis 1 to 1 should press " .. key)
+    assert(input.lastDeviceType == "controller", "pushing a stick should make a controller the device used last")
   end)
 end
 
@@ -58,6 +62,7 @@ local function testDPadOfAnUnregisteredJoystickPressesItsDirection()
     assert(joystickManager:isRegistered(joystick), "reading the dpad should register a joystick that was never added")
     local key = joystickManager:getJoystickButtonName(joystick, "up1")
     assert(input.allKeys.isDown[key], "a hat held up should press " .. key)
+    assert(input.lastDeviceType == "controller", "holding a hat should make a controller the device used last")
   end)
   joystickModule["getJoysticks"] = getJoysticks
   assert(ok, err)

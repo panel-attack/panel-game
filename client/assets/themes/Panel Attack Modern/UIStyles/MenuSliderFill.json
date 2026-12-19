@@ -1,0 +1,11 @@
+{
+  "drawables": [
+    {
+      "children": [
+        {"ref": "UIStyles/MenuSwitch.json#Fill"},
+        {"ref": "UIStyles/MenuSwitch.json#Knob",
+         "overrides": {"position": {"x": 0, "y": 0}, "parentAnchor": [1, 0.5], "anchor": "center"}}
+      ]
+    }
+  ]
+}

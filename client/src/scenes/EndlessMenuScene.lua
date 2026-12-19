@@ -1,0 +1,154 @@
+local CharacterSelectScene = require("client.src.scenes.CharacterSelectScene")
+local class = require("common.lib.class")
+local GameModes = require("common.data.GameModes")
+local LevelPresets = require("common.data.LevelPresets")
+local ui = require("client.src.ui")
+local Layout = require("client.src.ui.Layout")
+
+-- Scene for the endless game setup menu
+---@class EndlessMenuScene : CharacterSelectScene
+local EndlessMenuScene = class(
+  function(self, sceneParams)
+    self.gameMode = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_ENDLESS)
+    self.gameScene = "EndlessGameScene"
+  end,
+  CharacterSelectScene
+)
+
+EndlessMenuScene.name = "EndlessMenuScene"
+
+function EndlessMenuScene:customLoad(sceneParams)
+  self:loadUserInterface()
+end
+
+function EndlessMenuScene:loadUserInterface()
+  local player = self.battleRoom.players[1]
+
+  local unitSize = 100
+  self.ui.grid = ui.Grid({
+    unitSize = unitSize, gridWidth = 9, gridHeight = 6, unitMargin = 8
+  })
+  self.uiRoot:addChild(self.ui.grid)
+
+  self.ui.characterIcons[1] = self:createPlayerIcon(player)
+  self.ui.grid:createElementAt(1, 1, 1, 1, "selectedCharacter", self.ui.characterIcons[1])
+
+  self.ui.recordBox = self:createRecordsBox("Last Score")
+  self.ui.recordBox:setVisibility(player.settings.style == GameModes.Styles.CLASSIC)
+  self:refresh()
+  local recordCell = self.ui.grid:createElementAt(2, 1, 2, 1, "recordBox", self.ui.recordBox, nil, true)
+  recordCell:setLayoutRule("childAlignment", Layout.CENTER_VERTICALLY)
+
+  self.ui.panelSelection = ui.MultiPlayerSelectionWrapper({alignment = "top", layoutRules = Layout.COLUMN_SELECTION_RULES})
+  self.ui.panelSelection:setTitle("panels")
+  local panelCarousel = self:createPanelCarousel(player)
+  self.ui.panelSelection:addElement(panelCarousel, player)
+  self.ui.grid:createElementAt(1, 2, 2, 1, "panelSelection", self.ui.panelSelection, nil, true)
+
+  local stageCarousel = self:createStageCarousel(player, self.ui.grid.unitSize * 2 - self.ui.grid.unitMargin * 2)
+  self.ui.stageSelection = ui.MultiPlayerSelectionWrapper({
+    alignment = "left",
+    layoutRules = {sizing = {vertical = Layout.GROW}},
+  })
+  self.ui.stageSelection:setTitle("stage")
+  self.ui.stageSelection:addElement(stageCarousel, player)
+  local stageCell = self.ui.grid:createElementAt(3, 2, 2, 1, "stageSelection", self.ui.stageSelection, nil, true)
+  stageCell:setLayoutRule("childAlignment", Layout.CENTER_HORIZONTALLY)
+
+  self.ui.styleSelection = ui.MultiPlayerSelectionWrapper({alignment = "left", layoutRules = Layout.ROW_SELECTION_RULES})
+  self.ui.styleSelection:setTitle("endless_modern")
+  local styleContainer, styleSelector = self:createStyleSelection(player, unitSize)
+  self.ui.styleSelection:addElement(styleContainer, player, styleContainer.styleSelector)
+
+  local styleCell = self.ui.grid:createElementAt(5, 2, 1, 1, "styleSelection", self.ui.styleSelection, nil, true)
+  styleCell:setLayoutRule("childAlignment", Layout.CENTER_HORIZONTALLY)
+
+  self.ui.speedSelection = ui.MultiPlayerSelectionWrapper({alignment = "top", layoutRules = Layout.COLUMN_SELECTION_RULES})
+  self.ui.speedSelection:setTitle("speed")
+  local speedSlider = self:createSpeedSlider(player)
+  self.ui.speedSelection:addElement(speedSlider, player, speedSlider.speedSlider)
+
+  self.ui.difficultySelection = ui.MultiPlayerSelectionWrapper({alignment = "top", layoutRules = Layout.COLUMN_SELECTION_RULES})
+  self.ui.difficultySelection:setTitle("difficulty")
+
+  local difficultyCarousel = self:createDifficultyCarousel(player, LevelPresets.getClassicEndless)
+  self.ui.difficultySelection:addElement(difficultyCarousel, player)
+
+  self.ui.levelSelection = ui.MultiPlayerSelectionWrapper({alignment = "top", layoutRules = Layout.COLUMN_SELECTION_RULES})
+  self.ui.levelSelection:setTitle("level")
+  local levelSlider = self:createLevelSlider(player, 20)
+  self.ui.levelSelection:addElement(levelSlider, player, levelSlider.levelSlider)
+
+  styleSelector.onValueChange = function(boolSelector, value)
+    self:playValidationSfx()
+    if value and player.settings.style ~= GameModes.Styles.MODERN then
+      -- Set levelData for modern style - this will trigger levelDataChanged signal which updates UI
+      player:setLevelData(LevelPresets.getModern(player.settings.level))
+    elseif value == false and player.settings.style ~= GameModes.Styles.CLASSIC then
+      -- Set levelData for classic endless style - this will trigger levelDataChanged signal which updates UI
+      player:setLevelData(LevelPresets.getClassicEndless(player.settings.difficulty))
+    end
+  end
+
+  self.ui.readyButton = self:createReadyButton()
+  self.ui.grid:createElementAt(9, 2, 1, 1, "readyButton", self.ui.readyButton)
+
+  local characterButtons = self:getCharacterButtons()
+  local characterGridWidth, characterGridHeight = 9, 3
+  self.ui.characterGrid = self:createCharacterGrid(characterButtons, self.ui.grid, characterGridWidth, characterGridHeight)
+  self.ui.grid:createElementAt(1, 3, characterGridWidth, characterGridHeight, "characterSelection", self.ui.characterGrid, true)
+
+  self.ui.pageIndicator = self:createPageIndicator(self.ui.characterGrid)
+  local pageIndicatorCell = self.ui.grid:createElementAt(5, 6, 1, 1, "pageIndicator", self.ui.pageIndicator)
+  pageIndicatorCell:setLayoutRule("childAlignment", Layout.CENTER_HORIZONTALLY)
+
+  self.ui.pageTurnButtons = self:createPageTurnButtons(self.ui.characterGrid)
+
+  self.ui.changeInputButton = self:createChangeInputButton()
+  self.ui.grid:createElementAt(8, 6, 1, 1, "changeInputButton", self.ui.changeInputButton)
+
+  self.ui.leaveButton = self:createLeaveButton()
+  self.ui.grid:createElementAt(9, 6, 1, 1, "leaveButton", self.ui.leaveButton)
+
+  self.ui.cursors[1] = self:createCursor(self.ui.grid, player)
+
+  player:connectSignal("styleChanged", self, self.onStyleChanged)
+  self:onStyleChanged(player.settings.style, player)
+end
+
+function EndlessMenuScene:onStyleChanged(style, player)
+  if style == GameModes.Styles.MODERN then
+    self.ui.grid:removeElementsIn(6, 2, 3, 1)
+    self.ui.grid:createElementAt(6, 2, 3, 1, "levelSelection", self.ui.levelSelection, nil, true)
+    self.ui.recordBox:setVisibility(false)
+  else
+    self.ui.grid:removeElementsIn(6, 2, 3, 1)
+    self.ui.grid:createElementAt(6, 2, 2, 1, "speedSelection", self.ui.speedSelection, nil, true)
+    self.ui.grid:createElementAt(8, 2, 1, 1, "difficultySelection", self.ui.difficultySelection, nil, true)
+    self.ui.recordBox:setVisibility(true)
+  end
+  -- the cells under the cursor may have been replaced
+  self.ui.cursors[1]:focusCellContent()
+end
+
+function EndlessMenuScene:initializeFromLocalPlayerSettings(player)
+  if player.settings.style == GameModes.Styles.MODERN then
+    player:setLevelData(LevelPresets.getModern(player.settings.level))
+  else
+    player:setLevelData(LevelPresets.getClassicEndless(player.settings.difficulty))
+  end
+end
+
+function EndlessMenuScene:refresh()
+  if self.battleRoom then
+    local difficulty = self.battleRoom.players[1].settings.difficulty
+    self.lastScore = GAME.scores:lastEndlessForLevel(difficulty)
+    self.record = GAME.scores:recordEndlessForLevel(difficulty)
+    if self.ui.recordBox then
+      self.ui.recordBox:setLastResult(self.lastScore)
+      self.ui.recordBox:setRecord(self.record)
+    end
+  end
+end
+
+return EndlessMenuScene

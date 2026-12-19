@@ -34,7 +34,6 @@ local Health = class(
 )
 
 function Health:run()
-  -- Increment rise speed if needed
   if self.clock > 0 and self.clock % (15 * 60) == 0 then
     self.currentRiseSpeed = math.min(self.currentRiseSpeed + 1, 99)
   end
@@ -76,11 +75,9 @@ function Health:receiveGarbage(frameToReceive, garbage)
         self.lastWasFourCombo = false
         countGarbage = false
       else
-        -- First four combo
         self.lastWasFourCombo = true
       end
     else
-      -- non four combo
       self.lastWasFourCombo = false
     end
 

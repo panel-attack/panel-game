@@ -5,10 +5,13 @@ local fileUtils = require("client.src.FileUtils")
 local levelPresets = require("common.data.LevelPresets")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local ImageContainer = require("client.src.ui.ImageContainer")
+local Layout = require("client.src.ui.Layout")
 local Music = require("client.src.music.Music")
 local tableUtils = require("common.lib.tableUtils")
 local SoundController = require("client.src.music.SoundController")
 local UpdatingImage = require("client.src.graphics.UpdatingImage")
+local ModLoader = require("client.src.mods.ModLoader")
+local UIStyle = require("client.src.ui.UIStyle")
 
 local MAX_SUPPORTED_PLAYERS = 2
 
@@ -29,56 +32,60 @@ local flags = {
 -- Represents the current styles and images to apply to the game UI
 ---@class Theme
 ---@field path string
----@field name string
+---@field name string the theme's folder name
+---@field id string the theme's id, which the game looks it up by: the one its config names, or its folder name for a config of a
+---version before ownId
 ---@field version ThemeVersion
 ---@field images table
 ---@field fontMaps table<string, PixelFontMap | PixelFontMap[]>
 ---@field sounds table<string, (love.Source | table | nil)>
 ---@field musics table<string, Music>
----@field font table
----@field main_menu_screen_pos number[]
----@field main_menu_y_max number
----@field main_menu_max_height number
+---@field fontFiles table<ThemeFontName, string> the theme's own font files by font name, relative to its folder
+---@field fontPathsByLanguage table<string, table<ThemeFontName, {fontPath: string, fallbackPaths: string[]}>> see getFontPathWithFallbacks
+---@field textColors table<ThemeTextColorName, number[]> the theme's own text colors by name, each red, green and blue from 0 to 1
 ---@field defaultStage Stage
 ---@field colors table<string, number[]> color palette where each value is an RGBA array of four numbers (0-1 range)
+---@field menuImages table<string, love.Texture> the menu images loadMenuImage loaded by path, each loaded once until the theme
+---loads its graphics again
+---@field leaguesWithoutPictures table<string, true> the names of the leagues loadLeaguePicture found no picture for, until the
+---theme loads its graphics again
+---@field uiStyleFiles table<string, UIStyleFile> the UI style files the theme read by name, each the first time an element asked
+---for it while the theme was current, see Theme:getUIStyleFile
+---@field leaguePictureLayouts table<string, LeaguePictureLayout>? the theme's own league picture layouts by league name, read the
+--- first time one is asked for, see Theme:getLeaguePictureLayout
 Theme =
   class(
 ---@param self Theme
   function(self, fullPath, foldername)
     self.path = fullPath
     self.name = foldername
+    self.id = foldername
     self.version = Theme.THEME_VERSIONS.original
-    self.images = {} -- theme images
+    self.images = {}
+    self.menuImages = {}
+    self.leaguesWithoutPictures = {}
     self.fontMaps = {}
-    self.sounds = {} -- theme sfx
-    self.musics = {} -- theme music
-    self.font = {} -- font
-    self.font.size = 12
+    self.sounds = {}
+    self.musics = {}
+    self.fontFiles = {}
+    self.fontPathsByLanguage = {}
+    self.textColors = {}
 
-    self.main_menu_screen_pos = {0, 0} -- the top center position of most menus
-    self.main_menu_y_max = 0
-    self.main_menu_max_height = 0
+    self.uiStyleFiles = {}
 
     self.colors = {
-      menuDefaultBackgroundColor = {1, 1, 1, 0.15},
-      menuDefaultBorderColor = {1, 1, 1, 0.15},
-      menuSelectedBackgroundColor = {0.6, 0.6, 1, 0.15},
-      menuSelectedBorderColor = {0.6, 0.6, 1, 0.15},
       activeBackgroundColor = {0.2, 0.3, 0.4, 0.9},
-      darkTransparentBackgroundColor = {0, 0, 0, 0.75},
-      highlightTextColor = {1, 1, 0.3, 1},
+      darkTransparentBackgroundColor = {0, 0, 0, 0.65},
       inputSlotDefaultBackgroundColor = {0.2, 0.2, 0.2, 0.9},
       inputSlotDefaultBorderColor = {0.4, 0.4, 0.4, 0.9},
       inputSlotSelectedBackgroundColor = {0.2, 0.2, 0.34, 1.0},
       inputSlotSelectedBorderColor = {0.5, 0.5, 0.8, 1.0},
-      incompleteConfigBackgroundColor = {0.918, 0.251, 0.275, 1.0},
-      configCorrectBackgroundColor = {0.3, .3, .3, 0.7}
     }
   end
 )
 
 ---@enum ThemeVersion
-Theme.THEME_VERSIONS = { original = 1, two = 2, fixedOffsets = 3, current = 3}
+Theme.THEME_VERSIONS = { original = 1, two = 2, fixedOffsets = 3, ownId = 4, current = 4}
 
 Theme.TYPE = "theme"
 -- name of the top level save directory for mods of this type
@@ -132,7 +139,6 @@ function Theme:configurableKeys()
   result["multibar_is_absolute"] = "boolean"
   result["multibar_LeftoverTime_Pos"] = "table"
   result["multibar_LeftoverTime_Decimals"] = "number"
-  result["font_size"] = "number"
   result["bg_title_speed_x"] = "number"
   result["bg_title_speed_y"] = "number"
   result["bg_main_speed_x"] = "number"
@@ -154,49 +160,49 @@ function Theme:loadVersion1DefaultValues()
   -- Version 1 values
   -- All of the default values below are legacy "version 1" values, the modern values are are loaded from the default theme config file
   -- Old themes inherit these values if they do not specify a version.
-  self.matchtypeLabel_Pos = {-40, -30} -- the position of the "match type" label
-  self.matchtypeLabel_Scale = 3 -- the scale size of the "match type" lavel
-  self.timeLabel_Pos = {-4, 2} -- the position of the timer label
-  self.timeLabel_Scale = 2 -- the scale size of the timer label
+  self.matchtypeLabel_Pos = {-40, -30}
+  self.matchtypeLabel_Scale = 3
+  self.timeLabel_Pos = {-4, 2}
+  self.timeLabel_Scale = 2
   self.time_Pos = {26, 26} -- the position of the timer
   self.time_Scale = 2 -- the scale size of the timer
-  self.name_Pos = {20, -30} -- the position of the name
-  self.name_Font_Size = 12 -- the font size of the name
-  self.moveLabel_Pos = {468, 170} -- the position of the move label
-  self.moveLabel_Scale = 2 -- the scale size of the move label
+  self.name_Pos = {20, -30}
+  self.name_Font_Size = 12
+  self.moveLabel_Pos = {468, 170}
+  self.moveLabel_Scale = 2
   self.move_Pos = {40, 34} -- the position of the move
   self.move_Scale = 1 -- the scale size of the move
-  self.scoreLabel_Pos = {104, 25} -- the position of the score label
-  self.scoreLabel_Scale = 2 -- the scale size of the score label
+  self.scoreLabel_Pos = {104, 25}
+  self.scoreLabel_Scale = 2
   self.score_Pos = {116, 32} -- the position of the score
   self.score_Scale = 1.5 -- the scale size of the score
-  self.speedLabel_Pos = {106, 42} -- the position of the speed label
-  self.speedLabel_Scale = 2 -- the scale size of the speed label
+  self.speedLabel_Pos = {106, 42}
+  self.speedLabel_Scale = 2
   self.speed_Pos = {116, 48} -- the position of the speed
   self.speed_Scale = 1.35 -- the scale size of the speed
-  self.levelLabel_Pos = {104, 58} -- the position of the level label
-  self.levelLabel_Scale = 2 -- the scale size of the level label
+  self.levelLabel_Pos = {104, 58}
+  self.levelLabel_Scale = 2
   self.level_Pos = {112, 66} -- the position of the level
   self.level_Scale = 1 -- the scale size of the level
-  self.winLabel_Pos = {10, 190} -- the position of the win label
-  self.winLabel_Scale = 2 -- the scale size of the win label
-  self.win_Pos = {40, 220} -- the position of the win counter
-  self.win_Scale = 2 -- the scale size of the win counter
-  self.ratingLabel_Pos = {5, 140} -- the position of the rating label
-  self.ratingLabel_Scale = 2 -- the scale size of the rating label
-  self.rating_Pos = {38, 160} -- the position of the rating value
-  self.rating_Scale = 1 -- the scale size of the rating value
-  self.spectators_Pos = {547, 460} -- the position of the spectator list
-  self.healthbar_frame_Pos = {-17, -4} -- the position of the healthbar frame
-  self.healthbar_frame_Scale = 3 -- the scale size of the healthbar frame
+  self.winLabel_Pos = {10, 190}
+  self.winLabel_Scale = 2
+  self.win_Pos = {40, 220}
+  self.win_Scale = 2
+  self.ratingLabel_Pos = {5, 140}
+  self.ratingLabel_Scale = 2
+  self.rating_Pos = {38, 160}
+  self.rating_Scale = 1
+  self.spectators_Pos = {547, 460}
+  self.healthbar_frame_Pos = {-17, -4}
+  self.healthbar_frame_Scale = 3
   self.healthbar_Pos = {-13, 148} -- the position of the healthbar
   self.healthbar_Scale = 1 -- the scale size of the healthbar
-  self.healthbar_Rotate = 0 -- the rotation of the healthbar
-  self.multibar_Pos = {-13, 96} -- the position of the multibar
-  self.multibar_Scale = 1 -- the scale size of the multibar
-  self.multibar_is_absolute = false -- if the multibar should render in absolute scale
-  self.bg_title_is_tiled = false -- if the image should tile (default is stretch)
-  self.bg_title_speed_x = 0 -- speed the various backgrounds move at
+  self.healthbar_Rotate = 0
+  self.multibar_Pos = {-13, 96}
+  self.multibar_Scale = 1
+  self.multibar_is_absolute = false
+  self.bg_title_is_tiled = false
+  self.bg_title_speed_x = 0
   self.bg_title_speed_y = 0
   self.bg_main_is_tiled = false -- if the image should tile (default is stretch)
   self.bg_main_speed_x = 0
@@ -212,28 +218,28 @@ end
 function Theme:loadVersion2DefaultValues()
   -- Version 2 values
   -- All of the default values below are legacy "version 2" values, the modern values are are loaded from the default theme config file
-  self.timeLabel_Pos = {-4, 2} -- the position of the timer label
+  self.timeLabel_Pos = {-4, 2}
   self.time_Pos = {26, 26} -- the position of the timer
-  self.name_Pos = {20, -30} -- the position of the name
-  self.name_Font_Size = 12 -- the font size of the name
-  self.scoreLabel_Pos = {104, 25} -- the position of the score label
+  self.name_Pos = {20, -30}
+  self.name_Font_Size = 12
+  self.scoreLabel_Pos = {104, 25}
   self.score_Pos = {116, 34} -- the position of the score
-  self.speedLabel_Pos = {104, 42} -- the position of the speed label
+  self.speedLabel_Pos = {104, 42}
   self.speed_Pos = {116, 50} -- the position of the speed
-  self.levelLabel_Scale = 1 -- the scale size of the level label
-  self.levelLabel_Pos = {105, 58} -- the position of the level label
+  self.levelLabel_Scale = 1
+  self.levelLabel_Pos = {105, 58}
   self.level_Pos = {112, 66} -- the position of the level
   self.level_Scale = 1 -- the scale size of the level
-  self.ratingLabel_Pos = {0, 140} -- the position of the rating label
-  self.rating_Pos = {38, 162} -- the position of the rating value
-  self.spectators_Pos = {547, 460} -- the position of the spectator list
-  self.winLabel_Pos = {10, 190} -- the position of the win label
-  self.win_Pos = {40, 212} -- the position of the win counter
-  self.moveLabel_Scale = 1 -- the scale size of the move label
-  self.moveLabel_Pos = {468, 170} -- the position of the move label
+  self.ratingLabel_Pos = {0, 140}
+  self.rating_Pos = {38, 162}
+  self.spectators_Pos = {547, 460}
+  self.winLabel_Pos = {10, 190}
+  self.win_Pos = {40, 212}
+  self.moveLabel_Scale = 1
+  self.moveLabel_Pos = {468, 170}
   self.move_Scale = 1 -- the scale size of the move
   self.move_Pos = {40, 34} -- the position of the move
-  self.healthbar_frame_Pos = {-17, -4} -- the position of the healthbar frame
+  self.healthbar_frame_Pos = {-17, -4}
 end
 
 function Theme:loadVersion3DefaultValues()
@@ -327,20 +333,280 @@ function Theme:load_theme_img(name, useBackup, expectedWidth, expectedHeight)
   return img
 end
 
-function Theme:loadFont()
-  for key, value in pairs(fileUtils.getFilteredDirectoryItems(self.path)) do
-    if value:lower():match(".*%.ttf") or value:lower():match(".*%.otf") then -- Any .ttf file
-      self.font.path = self.path .. "/" .. value
-      break
+-- Returns the names in alphabetical order separated by commas, for naming in an error all the names of a kind themes have
+---@param names table<string, string> such as Theme.TEXT_COLOR_NAMES
+---@return string
+local function joinNamesAlphabetically(names)
+  local sortedNames = {}
+  for _, name in pairs(names) do
+    sortedNames[#sortedNames + 1] = name
+  end
+  table.sort(sortedNames)
+  return table.concat(sortedNames, ", ")
+end
+
+-- The fonts a theme names in its config for text to be written in
+---@enum ThemeFontName
+Theme.FONT_NAMES = {
+  HEADING = "heading",
+  BODY = "body",
+  STRONG = "strong",
+}
+
+-- Adds to the problems each way the fonts of the theme's config aren't files the theme has by the name of a font themes have
+---@param configFonts any the fonts of the theme's config
+---@param problems string[]
+function Theme:addFontProblems(configFonts, problems)
+  if configFonts == nil then
+    return
+  end
+  local configPath = self.path .. "/config.json"
+  if type(configFonts) ~= "table" then
+    problems[#problems + 1] = configPath .. " needs its fonts as the file of each font by name"
+    return
+  end
+  local fontNames = tableUtils.getKeys(configFonts)
+  table.sort(fontNames)
+  for _, fontName in ipairs(fontNames) do
+    local file = configFonts[fontName]
+    if not tableUtils.contains(Theme.FONT_NAMES, fontName) then
+      problems[#problems + 1] = configPath .. " names a font " .. tostring(fontName) .. ", which themes don't have. Their fonts are: "
+        .. joinNamesAlphabetically(Theme.FONT_NAMES)
+    elseif type(file) ~= "string" or not fileUtils.exists(self.path .. "/" .. file) then
+      problems[#problems + 1] = configPath .. " names the file " .. tostring(file) .. " for its " .. fontName ..
+        " font, which the theme doesn't have"
     end
   end
+end
 
+-- the default theme's config, read when first needed for the fonts and text colors a theme has none of its own of
+---@type table?
+local defaultThemeConfig
+
+-- Returns the default theme's config. The game ships the default theme and validated it at boot, so it errors if the config can't
+-- be read.
+---@return table
+local function getDefaultThemeConfig()
+  if not defaultThemeConfig then
+    local configPath = Theme.defaultThemeDirectoryPath .. "/config.json"
+    defaultThemeConfig = fileUtils.readJsonFile(configPath)
+    if not defaultThemeConfig then
+      error("The default theme's config " .. configPath .. " can't be read")
+    end
+  end
+  return defaultThemeConfig
+end
+
+-- Returns the font file of the font name: the theme's own if it has one, else the default theme's
+---@param fontName ThemeFontName
+---@return string
+function Theme:getFontPath(fontName)
+  local file = self.fontFiles[fontName]
+  if file then
+    return self.path .. "/" .. file
+  end
+  local defaultThemeFontFiles = getDefaultThemeConfig().fonts
+  file = defaultThemeFontFiles and defaultThemeFontFiles[fontName]
+  if not file then
+    error("Themes have no font " .. tostring(fontName) .. ", their fonts are: " .. joinNamesAlphabetically(Theme.FONT_NAMES))
+  end
+  return Theme.defaultThemeDirectoryPath .. "/" .. file
+end
+
+-- Returns the font file the font name is written with in the language, and the files the letters it lacks come from.
+-- A language whose script needs its own font is written with that, then the named font, then the other scripts' fonts.
+-- Worked out once per language and font name, so the fallback list is the same table each time.
+---@param fontName ThemeFontName
+---@param language string
+---@return string fontPath
+---@return string[] fallbackPaths
+function Theme:getFontPathWithFallbacks(fontName, language)
+  local byFontName = self.fontPathsByLanguage[language]
+  if not byFontName then
+    byFontName = {}
+    self.fontPathsByLanguage[language] = byFontName
+  end
+  local paths = byFontName[fontName]
+  if not paths then
+    local namedFontPath = self:getFontPath(fontName)
+    local languageFont = Localization.languageCodeToFontData[language]
+    local fontPath = languageFont and languageFont.fontPath or namedFontPath
+    local fallbackPaths = {}
+    if fontPath ~= namedFontPath then
+      fallbackPaths[1] = namedFontPath
+    end
+    for _, code in ipairs(tableUtils.getKeys(Localization.languageCodeToFontData)) do
+      local scriptFontPath = Localization.languageCodeToFontData[code].fontPath
+      if scriptFontPath and scriptFontPath ~= fontPath then
+        fallbackPaths[#fallbackPaths + 1] = scriptFontPath
+      end
+    end
+    paths = {fontPath = fontPath, fallbackPaths = fallbackPaths}
+    byFontName[fontName] = paths
+  end
+  return paths.fontPath, paths.fallbackPaths
+end
+
+-- Makes the theme's body font in the current language the global font, which text that doesn't choose a font is written in,
+-- at the language's size
+---@param dpiScale number? the canvas scale fonts are drawn at, the current one if not given
+function Theme:applyGlobalFont(dpiScale)
+  local language = Localization:get_language()
+  local fontPath, fallbackPaths = self:getFontPathWithFallbacks(Theme.FONT_NAMES.BODY, language)
+  GraphicsUtil.setGlobalFont(fontPath, fallbackPaths, Localization.languageCodeToFontData[language].fontSize, dpiScale)
+end
+
+-- Returns the font of the font name at the size for the current language, with the letters it lacks, such as a name in
+-- another script, taken from the other fonts
+---@param fontName ThemeFontName
+---@param size integer
+---@return love.Font
+function Theme:getFont(fontName, size)
+  local fontPath, fallbackPaths = self:getFontPathWithFallbacks(fontName, Localization:get_language())
+  return GraphicsUtil.getFontWithFallbacks(fontPath, fallbackPaths, size)
+end
+
+-- The text colors a theme gives in its config, named by the role of the text written in them
+---@enum ThemeTextColorName
+Theme.TEXT_COLOR_NAMES = {
+  NORMAL = "normal",
+  DIMMED = "dimmed",
+  HIGHLIGHTED = "highlighted",
+  ACCENT = "accent",
+  OBJECTIVE = "objective",
+  COMPLETE = "complete",
+  -- the title, and the icon, of the menu row the selection is on
+  SELECTED = "selected",
+  SUBTITLE = "subtitle",
+  -- the key a key binding row binds, written on its light pill
+  KEY_BINDING = "keyBinding",
+  -- the name of a button group's picked choice, written on its fill
+  PICKED = "picked",
+}
+
+-- Adds to the problems each way the textColors of the theme's config aren't three numbers by the name of a text color themes have
+---@param configTextColors any the textColors of the theme's config
+---@param problems string[]
+function Theme:addTextColorProblems(configTextColors, problems)
+  if configTextColors == nil then
+    return
+  end
+  local configPath = self.path .. "/config.json"
+  if type(configTextColors) ~= "table" then
+    problems[#problems + 1] = configPath .. " needs its textColors as the red, green and blue of each text color by name"
+    return
+  end
+  local names = tableUtils.getKeys(configTextColors)
+  table.sort(names)
+  for _, name in ipairs(names) do
+    if not tableUtils.contains(Theme.TEXT_COLOR_NAMES, name) then
+      problems[#problems + 1] = configPath .. " gives a text color " .. tostring(name) ..
+        ", which themes don't have. Their text colors are: " .. joinNamesAlphabetically(Theme.TEXT_COLOR_NAMES)
+    elseif not tableUtils.isNumbers(configTextColors[name], 3) then
+      problems[#problems + 1] = configPath .. " needs three numbers from 0 to 1 for its " .. name ..
+        " text color: its red, green and blue"
+    end
+  end
+end
+
+-- Returns the default theme's text color of the name
+---@param name ThemeTextColorName
+---@return number[]
+local function getDefaultThemeTextColor(name)
+  if not tableUtils.contains(Theme.TEXT_COLOR_NAMES, name) then
+    error("Themes have no text color " .. tostring(name) .. ", their text colors are: " .. joinNamesAlphabetically(Theme.TEXT_COLOR_NAMES))
+  end
+  local defaultThemeTextColors = getDefaultThemeConfig().textColors
+  local color = defaultThemeTextColors and defaultThemeTextColors[name]
+  if not tableUtils.isNumbers(color, 3) then
+    error("The default theme needs three numbers for its " .. name .. " text color")
+  end
+  return color
+end
+
+-- The current theme's text colors by name. A label keeps the table of its color, so the theme that becomes current
+-- writes its colors into these same tables, see applyTextColors, and the labels made before it are drawn in them.
+---@type table<ThemeTextColorName, number[]>
+local currentTextColors = {}
+
+-- Returns the current theme's text color of the name, which is the default theme's until a theme is current. It is the
+-- same table every time, taking the color of each theme that becomes current.
+---@param name ThemeTextColorName one of Theme.TEXT_COLOR_NAMES
+---@return number[] color its red, green and blue from 0 to 1
+function Theme.getTextColor(name)
+  local color = currentTextColors[name]
+  if not color then
+    local defaultColor = getDefaultThemeTextColor(name)
+    color = {defaultColor[1], defaultColor[2], defaultColor[3]}
+    currentTextColors[name] = color
+  end
+  return color
+end
+
+-- Makes the theme's text colors the current ones: its own, and the default theme's for those it has none of. For the
+-- theme that becomes the current theme.
+function Theme:applyTextColors()
+  for _, name in pairs(Theme.TEXT_COLOR_NAMES) do
+    local themeColor = self.textColors[name] or getDefaultThemeTextColor(name)
+    local color = Theme.getTextColor(name)
+    color[1], color[2], color[3] = themeColor[1], themeColor[2], themeColor[3]
+  end
+end
+
+-- Returns the first font file in the theme's folder by name, nil when it has none
+---@return string? file the file's name in the theme's folder
+function Theme:findFolderFontFile()
+  local fontFiles = {}
+  for _, file in ipairs(fileUtils.getFilteredDirectoryItems(self.path, "file")) do
+    local lowerCaseFile = file:lower()
+    if lowerCaseFile:match("%.ttf$") or lowerCaseFile:match("%.otf$") then
+      fontFiles[#fontFiles + 1] = file
+    end
+  end
+  table.sort(fontFiles)
+  return fontFiles[1]
+end
+
+-- Saves the first font file in the theme's folder to its config as each of its fonts when the config names none, leaving out
+-- the font_size that sized it, so the theme's maker can change each font there
+---@param configData table the theme's config as read from its file
+function Theme:saveFolderFontInConfig(configData)
+  if configData.fonts ~= nil then
+    return
+  end
+  local file = self:findFolderFontFile()
+  if not file then
+    return
+  end
+  local fonts = {}
+  for _, fontName in pairs(Theme.FONT_NAMES) do
+    fonts[fontName] = file
+  end
+  configData.fonts = fonts
+  configData.font_size = nil
+  self.fontFiles = fonts
+  self.fontPathsByLanguage = {}
+  fileUtils.writeJson(self.path, "config.json", configData, {indent = true, pretty = true})
+  logger.info("The theme " .. self.name .. " is written in the font file " .. file .. " in its folder, now named in its config's fonts")
+end
+
+-- Returns the theme's image of the path in its menu folder, or else the default theme's, such as "icons/endless"
+---@param path string the image's path in the menu folder without its extension
+---@return love.Texture
+function Theme:loadMenuImage(path)
+  local image = self.menuImages[path]
+  if not image then
+    image = self:load_theme_img("menu/" .. path)
+    if not image then
+      error("No theme has the menu image " .. path .. " in its menu folder")
+    end
+    self.menuImages[path] = image
+  end
+  return image
 end
 
 function Theme:loadMenuGraphics()
   self.images.bg_main = UpdatingImage(self:load_theme_img("background/main"), self.bg_main_is_tiled, self.bg_main_speed_x, self.bg_main_speed_y, consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
-
-  self:loadFont()
 
   local titleImage = self:load_theme_img("background/title", false)
   if titleImage then
@@ -389,13 +655,11 @@ end
 local function loadInputPromptIcons(theme)
   local icons = {}
 
-  -- Load basic device types
   icons.controller = theme:load_theme_img("input/controller")
   icons.keyboard = theme:load_theme_img("input/keyboard")
   icons.touch = theme:load_theme_img("input/touch")
   icons.mouse = theme:load_theme_img("input/mouse")
 
-  -- Load specific controller variants
   icons.controller_variants = {}
   icons.controller_variants.generic = theme:load_theme_img("input/controller_generic")
   icons.controller_variants.playstation1 = theme:load_theme_img("input/controller_playstation1")
@@ -408,11 +672,9 @@ local function loadInputPromptIcons(theme)
   icons.controller_variants.xboxseries = theme:load_theme_img("input/controller_xboxseries")
   icons.controller_variants.switch_pro = theme:load_theme_img("input/controller_switch_pro")
 
-  -- Load add controller icon
   icons.controller_add = theme:load_theme_img("input/controller_add")
   icons.controller_error = theme:load_theme_img("input/error")
 
-  -- Load device number overlays
   icons.device_numbers = {}
   for i = 0, 9 do
     icons.device_numbers[i] = theme:load_theme_img("input/device_number_" .. i)
@@ -433,7 +695,7 @@ function Theme:loadSelectionGraphics()
   self.images.IMG_levels_unfocus = {}
   self.images.IMG_levels[1] = self:load_theme_img("level/level1")
   self.images.IMG_levels_unfocus[1] = nil -- meaningless by design
-  for i = 2, levelPresets.modernPresetCount do --which should equal the number of levels in the game
+  for i = 2, levelPresets.modernPresetCount do
     self.images.IMG_levels[i] = self:load_theme_img("level/level" .. i .. "")
     self.images.IMG_levels_unfocus[i] = self:load_theme_img("level/level" .. i .. "unfocus")
   end
@@ -460,12 +722,6 @@ function Theme:loadSelectionGraphics()
   loadInputPromptIcons(self)
   loadGridCursors(self)
 
-  self.images.IMG_checkBox = {}
-  self.images.IMG_checkBox[true] = self:load_theme_img("checkbox_checked")
-  self.images.IMG_checkBox[false] = self:load_theme_img("checkbox_unchecked")
-  self.images.fight = self:load_theme_img("fight")
-  self.images.stopWatch = self:load_theme_img("stopwatch")
-  self.images.endless = self:load_theme_img("endless")
 end
 
 -- the size the stack frame is drawn at on the 1x canvas, the wall is drawn as wide as the stack's panels
@@ -479,26 +735,19 @@ function Theme:loadIngameGraphics()
   if bgOverlay then
     self.images.bg_overlay = ImageContainer({
       image = bgOverlay,
-      hAlign = "center",
-      vAlign = "center",
-      width = consts.CANVAS_WIDTH,
-      height = consts.CANVAS_HEIGHT
+      layoutRules = {sizing = Layout.fixedSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)}
     })
   end
 
   if fgOverlay then
     self.images.fg_overlay = ImageContainer({
       image = fgOverlay,
-      hAlign = "center",
-      vAlign = "center",
-      width = consts.CANVAS_WIDTH,
-      height = consts.CANVAS_HEIGHT
+      layoutRules = {sizing = Layout.fixedSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)}
     })
   end
 
   self.images.pause = self:load_theme_img("pause")
 
-  --play field frames, plus the wall at the bottom.
   self.images.frames = {}
   self.images.walls = {}
   for i = 1, MAX_SUPPORTED_PLAYERS do
@@ -584,19 +833,15 @@ function Theme:loadCards()
   -- mystery combo
   self.images.IMG_cards[false][0] = self:load_theme_img("combo/combo00", nil, CARD_SIZE, CARD_SIZE)
 
-  -- Chain card loading
-  -- load as many chain cards as there are available until 99
-  -- we assume if the theme provided any chains, they want to control all of them so don't load backups
+  -- chain cards 2 to 13 fall back to the default theme's
+  -- above 13, a theme with its own chain folder shows only its own cards, and loading stops at the first missing one
   local hasChainCards = fileUtils.exists(self.path .. "/chain")
   local wantsBackupChainCards = not hasChainCards
   for i = 2, 13 do
-    -- with backup from default theme
     self.images.IMG_cards[true][i] = self:load_theme_img("chain/chain" .. tostring(math.floor(i / 10)) .. tostring(i % 10) .. "", nil, CARD_SIZE, CARD_SIZE)
   end
-  -- load as many more chain cards as there are available until 9999, we will stop upon the first missing card
   self.chainCardLimit = 9999
   for i = 14, self.chainCardLimit do
-    -- without backup from default theme
     self.images.IMG_cards[true][i] = self:load_theme_img("chain/chain" .. tostring(math.floor(i / 10)) .. tostring(i % 10) .. "", wantsBackupChainCards, CARD_SIZE, CARD_SIZE)
     if self.images.IMG_cards[true][i] == nil then
       self.chainCardLimit = i - 1
@@ -666,21 +911,18 @@ end
 -- releases all quads loaded on the same back into the quad pool
 -- currently not in use but could routinely be done for theme switching in the future
 function Theme:deinitializeGraphics()
-  -- deinit cursor quads for recycling
   for i = 1, #self.images.cursor do
     for j = 1, #self.images.cursor[i].touchQuads do
       GraphicsUtil:releaseQuad(self.images.cursor[i].touchQuads[j])
     end
   end
 
-  -- deinit level atlas for recycling
   for i = 1, #self.images.levelNumberAtlas do
     for j = 1, #self.images.levelNumberAtlas[i].quads do
       GraphicsUtil:releaseQuad(self.images.levelNumberAtlas[i].quads[j])
     end
   end
 
-  -- deinit pixel font quads for recycling
   for index, fontMap in pairs(self.fontMaps) do
     if index == "numbers" then
       -- numbers have 1 more level of nesting so make a union of that and set it to fontMap
@@ -701,11 +943,16 @@ function Theme:deinitializeGraphics()
   end
 
   self.fontMaps = nil
+  self.menuImages = {}
+  self.leaguesWithoutPictures = {}
 end
 
 function Theme:graphics_init(full)
   self.images = {}
+  self.menuImages = {}
   self.fontMaps = {}
+  -- a theme that loads its graphics again reads its UI style files again, so one loaded less once it isn't current drops them
+  self.uiStyleFiles = {}
 
   self:loadMenuGraphics()
 
@@ -810,7 +1057,6 @@ function Theme:saveVerboseConfig()
   local jsonData = fileUtils.readJsonFile(jsonPath)
   assert(jsonData)
 
-  -- Save off any configurable data that may have changed / upgraded
   local configurableKeys = self:configurableKeys()
   for key, _ in pairs(configurableKeys) do
     jsonData[key] = self[key]
@@ -823,7 +1069,6 @@ end
 function Theme.json_init(self)
   self:loadDefaultConfig()
 
-  -- Then override with custom theme
   local customData = fileUtils.readJsonFile(self.path .. "/config.json")
   assert(customData)
   local version = self:versionForJSONVersion(customData.version)
@@ -833,6 +1078,7 @@ function Theme.json_init(self)
     self:loadVersion2DefaultValues()
   end
   self:applyJSONData(customData)
+  self:saveFolderFontInConfig(customData)
 
   self:upgradeAndSaveVerboseConfig()
 end
@@ -855,10 +1101,9 @@ function Theme:applyJSONData(read_data)
   end
 
   -- Handle non standard mappings
-  if self.font_size then
-    self.font.size = self.font_size
-    self.font_size = nil
-  end
+  self.fontFiles = read_data.fonts or {}
+  self.fontPathsByLanguage = {}
+  self.textColors = read_data.textColors or {}
   self.version = self:versionForJSONVersion(read_data.version)
 end
 
@@ -873,23 +1118,6 @@ end
 ---@return boolean
 function Theme:hasTitleScreen()
   return self.images.bg_title ~= nil or self:hasScene(Theme.TITLE_SCENE_FILE)
-end
-
-function Theme:final_init()
-  local menuYPadding = 10
-  self.centerMenusVertically = true
-  if self:hasTitleScreen() then
-    menuYPadding = 100
-    self.main_menu_screen_pos = {532, menuYPadding}
-    self.main_menu_y_max = consts.CANVAS_HEIGHT - menuYPadding
-  else
-    self.main_menu_screen_pos = {532, 249}
-    self.main_menu_y_max = consts.CANVAS_HEIGHT - menuYPadding
-    self.centerMenusVertically = false
-  end
-  self.main_menu_max_height = (self.main_menu_y_max - self.main_menu_screen_pos[2])
-  self.main_menu_y_center = self.main_menu_screen_pos[2] + (self.main_menu_max_height / 2)
-
 end
 
 function Theme:offsetsAreFixed()
@@ -928,8 +1156,8 @@ function Theme:loadDefaultStage()
     end
     defaultStage:preload()
     defaultStage:load(true)
-  elseif self.path ~= consts.DEFAULT_THEME_DIRECTORY then
-    defaultStage = themes[consts.DEFAULT_THEME_DIRECTORY]:loadDefaultStage()
+  elseif self.id ~= consts.DEFAULT_THEME_ID then
+    defaultStage = themes[consts.DEFAULT_THEME_ID]:loadDefaultStage()
   else
     error("No default stage available")
   end
@@ -944,7 +1172,6 @@ function Theme:load()
   self:json_init()
   self:graphics_init(true)
   self:sound_init(true)
-  self:final_init()
   self:defaultModInit()
   self.fullyLoaded = true
   logger.debug("loaded theme " .. self.name)
@@ -955,33 +1182,242 @@ function Theme:preload()
   self:json_init()
   self:graphics_init(false)
   self:sound_init(false)
-  self:final_init()
   self.fullyLoaded = false
   logger.debug("preloaded theme " .. self.name)
 end
 
--- initializes a theme
-function theme_init()
-  -- only one theme at a time for now, but we may decide to allow different themes in the future
-  themes = {}
-  themeIds = {}
-  for _, dirName in ipairs(fileUtils.getFilteredDirectoryItems("themes", "directory")) do
-    if tableUtils.contains(fileUtils.getFilteredDirectoryItems("themes/" .. dirName, "file"), "config.json") then
-      themeIds[#themeIds + 1] = dirName
-      themes[dirName] = Theme("themes/" .. dirName, dirName)
+-- Returns the names, without extension, of the UI style files in the theme folder's UI styles folder, sorted
+---@param themePath string
+---@return string[]
+local function uiStyleFileNamesIn(themePath)
+  local names = {}
+  for _, fileName in ipairs(fileUtils.getFilteredDirectoryItems(themePath .. "/" .. UIStyle.FOLDER, "file")) do
+    local name = fileName:match("^(.+)%.json$")
+    if name then
+      names[#names + 1] = name
     end
   end
+  table.sort(names)
+  return names
+end
 
-  -- add the default theme
-  themeIds[#themeIds+1] = consts.DEFAULT_THEME_DIRECTORY
-  -- sort by name because the default name was added in only later
+-- Returns the path of the named UI style file in the theme folder
+---@param themePath string
+---@param name string the file's name without its extension
+---@return string
+local function uiStyleFilePath(themePath, name)
+  return themePath .. "/" .. UIStyle.FOLDER .. "/" .. name .. ".json"
+end
+
+-- Returns the folders the theme's own UI style files are read from: the theme's, and then the default theme's, which has each
+-- image and ref the theme doesn't
+---@param theme Theme
+---@return string[]
+local function ownUIStyleRootFolders(theme)
+  local rootFolders = {theme.path .. "/"}
+  if theme.path ~= Theme.defaultThemeDirectoryPath then
+    rootFolders[2] = Theme.defaultThemeDirectoryPath .. "/"
+  end
+  return rootFolders
+end
+
+-- Validates the theme's own UI style files without loading their images, see UIStyle.validateFile: each file of the default
+-- theme's UI styles folder that the theme has too. Adds to the problems each thing wrong in those files, and each
+-- file of a name the default theme has no file of, which is no element's.
+---@param problems string[]
+function Theme:addUIStyleFileProblems(problems)
+  local isElementsFile = {}
+  for _, name in ipairs(uiStyleFileNamesIn(Theme.defaultThemeDirectoryPath)) do
+    isElementsFile[name] = true
+    local filePath = uiStyleFilePath(self.path, name)
+    if fileUtils.exists(filePath) then
+      UIStyle.validateFile(ownUIStyleRootFolders(self), filePath, problems)
+    end
+  end
+  for _, name in ipairs(uiStyleFileNamesIn(self.path)) do
+    if not isElementsFile[name] then
+      problems[#problems + 1] = "The UI style file " .. uiStyleFilePath(self.path, name) .. " has a name the default theme has no " ..
+        "file of, so no element draws it"
+    end
+  end
+end
+
+Theme.LEAGUE_PICTURES_FILE = "menu/leagues/leagues.json"
+
+-- Where the circle of a league's picture is, and the colors of a text written over it, such as a player's rating: shades of the
+-- picture's own colors, so the text matches the picture
+---@class LeaguePictureLayout
+---@field circleMiddle number[] the middle of the picture's circle: how far across and down the picture it is, as fractions of the
+--- picture's width and height
+---@field textColors ShimmerColors the colors of a text written over the circle
+
+-- Adds to the problems each way the theme's league pictures file isn't a circleMiddle and textColors by league name
+---@param problems string[]
+function Theme:addLeaguePicturesFileProblems(problems)
+  local filePath = self.path .. "/" .. Theme.LEAGUE_PICTURES_FILE
+  if not fileUtils.exists(filePath) then
+    return
+  end
+  local layouts = fileUtils.readJsonFile(filePath)
+  if type(layouts) ~= "table" then
+    problems[#problems + 1] = filePath .. " needs each league picture's circleMiddle and textColors by league name"
+    return
+  end
+  local leagueNames = tableUtils.getKeys(layouts)
+  table.sort(leagueNames)
+  for _, leagueName in ipairs(leagueNames) do
+    local layout = layouts[leagueName]
+    local colors = type(layout) == "table" and layout.textColors
+    if type(colors) ~= "table" or not tableUtils.isNumbers(layout.circleMiddle, 2) or not tableUtils.isNumbers(colors.top, 3)
+       or not tableUtils.isNumbers(colors.bottom, 3) or not tableUtils.isNumbers(colors.outline, 3) then
+      problems[#problems + 1] = filePath .. " needs for " .. tostring(leagueName) .. " a circleMiddle of two fractions, how far " ..
+        "across and down the picture its circle's middle is, and textColors whose top, bottom and outline are each three numbers " ..
+        "from 0 to 1"
+    end
+  end
+end
+
+---@param themePath string
+---@return table<string, LeaguePictureLayout> # the layouts of the league pictures file in the theme's folder, none without one
+local function readLeaguePictureLayouts(themePath)
+  local filePath = themePath .. "/" .. Theme.LEAGUE_PICTURES_FILE
+  if not fileUtils.exists(filePath) then
+    return {}
+  end
+  return fileUtils.readJsonFile(filePath) or {}
+end
+
+---@type table<string, LeaguePictureLayout>?
+local defaultLeaguePictureLayouts
+
+-- Returns the picture of the named league in the theme's menu/leagues folder, the default theme's when the theme has none, nil
+-- for a league neither has one for, such as one a server's own ladder names
+---@param leagueName string
+---@return love.Texture?
+function Theme:loadLeaguePicture(leagueName)
+  local path = "leagues/" .. leagueName
+  if not self.menuImages[path] and not self.leaguesWithoutPictures[leagueName] then
+    local picture = self:load_theme_img("menu/" .. path)
+    if picture then
+      self.menuImages[path] = picture
+    else
+      self.leaguesWithoutPictures[leagueName] = true
+    end
+  end
+  return self.menuImages[path]
+end
+
+-- Returns the layout of the named league's picture: the theme's own, or else the default theme's, as a theme without its own
+-- league pictures draws the default theme's; nil for a league neither has one for
+---@param leagueName string
+---@return LeaguePictureLayout?
+function Theme:getLeaguePictureLayout(leagueName)
+  if not self.leaguePictureLayouts then
+    self.leaguePictureLayouts = readLeaguePictureLayouts(self.path)
+  end
+  if not defaultLeaguePictureLayouts then
+    defaultLeaguePictureLayouts = readLeaguePictureLayouts(Theme.defaultThemeDirectoryPath)
+  end
+  return self.leaguePictureLayouts[leagueName] or defaultLeaguePictureLayouts[leagueName]
+end
+
+-- Returns the named UI style file, which the theme reads the first time it is asked for: the theme's own, or else the default
+-- theme's, so a theme reads only the files of the elements drawn while it is current. Errors if the default theme has no file of
+-- the name, which is then a mistake in the code naming it.
+---@param name string the file's name without its extension
+---@return UIStyleFile
+function Theme:getUIStyleFile(name)
+  if self.uiStyleFiles[name] then
+    return self.uiStyleFiles[name]
+  end
+  local defaultFilePath = uiStyleFilePath(Theme.defaultThemeDirectoryPath, name)
+  if not fileUtils.exists(defaultFilePath) then
+    error("No UI style file " .. name .. ".json in " .. Theme.defaultThemeDirectoryPath .. "/" .. UIStyle.FOLDER)
+  end
+  local ownFilePath = uiStyleFilePath(self.path, name)
+  if fileUtils.exists(ownFilePath) then
+    self.uiStyleFiles[name] = UIStyle.readFile(ownUIStyleRootFolders(self), ownFilePath)
+  else
+    self.uiStyleFiles[name] = UIStyle.readFile({Theme.defaultThemeDirectoryPath .. "/"}, defaultFilePath)
+  end
+  return self.uiStyleFiles[name]
+end
+
+-- Reads the theme's id from its config and validates its fonts, text colors and UI style files. Returns whether the theme can be used, and if
+-- not, why: each of its problems on its own line.
+---@return boolean valid
+---@return string? reason
+function Theme:validate()
+  local configPath = self.path .. "/config.json"
+  local configData = fileUtils.readJsonFile(configPath)
+  if not configData then
+    return false, configPath .. " could not be read"
+  end
+  if self:versionForJSONVersion(configData.version) >= Theme.THEME_VERSIONS.ownId then
+    if type(configData.id) ~= "string" then
+      return false, configPath .. " is of version " .. configData.version .. ", so it needs an id"
+    end
+    self.id = configData.id
+  end
+  local problems = {}
+  self:addFontProblems(configData.fonts, problems)
+  self:addTextColorProblems(configData.textColors, problems)
+  self:addUIStyleFileProblems(problems)
+  self:addLeaguePicturesFileProblems(problems)
+  if #problems > 0 then
+    return false, table.concat(problems, "\n")
+  end
+  return true
+end
+
+-- Returns the themes that can be used by id: the default theme and each valid theme in the themes folder, except one with the
+-- default theme's id, which is an old copy of it. Also returns each theme of the folder that can't be used with why, which is a
+-- theme that doesn't validate or has the id of a theme in a folder named before its own. Errors if the default theme doesn't
+-- validate, since the game ships it.
+---@return table<string, Theme> themesById
+---@return table<Theme, string> invalidThemes
+function Theme.findValidThemes()
+  local defaultTheme = Theme(Theme.defaultThemeDirectoryPath, consts.DEFAULT_THEME_DIRECTORY)
+  local defaultThemeIsValid, reason = defaultTheme:validate()
+  if not defaultThemeIsValid then
+    error("The default theme can't be used: " .. tostring(reason))
+  end
+  local themesById = {[defaultTheme.id] = defaultTheme}
+  local invalidThemes = {}
+  local folderNames = fileUtils.getFilteredDirectoryItems(Theme.themeDirectoryPath, "directory")
+  table.sort(folderNames)
+  for _, folderName in ipairs(folderNames) do
+    local path = Theme.themeDirectoryPath .. folderName
+    if fileUtils.exists(path .. "/config.json") then
+      local theme = Theme(path, folderName)
+      local isValid, whyInvalid = theme:validate()
+      if not isValid then
+        invalidThemes[theme] = whyInvalid
+      elseif theme.id ~= defaultTheme.id then
+        if themesById[theme.id] then
+          invalidThemes[theme] = "It has the id " .. theme.id .. " of the theme at " .. themesById[theme.id].path
+        else
+          themesById[theme.id] = theme
+        end
+      end
+    end
+  end
+  return themesById, invalidThemes
+end
+
+-- Finds the themes that can be used, lists the rest for the player as invalid mods, and loads the theme the config names, or the
+-- default theme if none of them has its id
+function theme_init()
+  local invalidThemes
+  themes, invalidThemes = Theme.findValidThemes()
+  ModLoader.setInvalidMods(Theme, invalidThemes)
+  themeIds = tableUtils.getKeys(themes)
   table.sort(themeIds)
-  themes[consts.DEFAULT_THEME_DIRECTORY] = Theme(Theme.defaultThemeDirectoryPath, consts.DEFAULT_THEME_DIRECTORY)
+  if not themes[config.theme] then
+    config.theme = consts.DEFAULT_THEME_ID
+  end
 
   themes[config.theme]:load()
-  if themes[config.theme].font.path then
-    GraphicsUtil.setGlobalFont(themes[config.theme].font.path, themes[config.theme].font.size)
-  end
 end
 
 -- The menu sounds. Menus play them through UiElement and Scene, which keep a scene that is not on screen silent; play
@@ -1152,7 +1588,6 @@ function Theme:getSpecificInputIcon(deviceType, controllerImageVariant)
     end
   end
 
-  -- Fallback to basic device type
   return self.images.inputPrompts[deviceType]
 end
 
@@ -1218,24 +1653,6 @@ function Theme:getTimePixelFont()
   return self.fontMaps.time
 end
 
----@param checked boolean
----@return love.Texture
-function Theme:getCheckboxImage(checked)
-  return self.images.IMG_checkBox[checked]
-end
-
-function Theme:getFightImage()
-  return self.images.fight
-end
-
-function Theme:getStopwatchImage()
-  return self.images.stopWatch
-end
-
-function Theme:getEndlessImage()
-  return self.images.endless
-end
-
 ---@param index integer
 ---@return IngameAssetPack
 function Theme:getIngameAssetPack(index)
@@ -1270,7 +1687,6 @@ function Theme:reload()
   self:deinitializeGraphics()
   self:json_init()
   self:graphics_init(true)
-  self:final_init()
 
   local activeScene = GAME.navigationStack:getActiveScene()
   if activeScene and activeScene.match then

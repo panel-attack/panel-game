@@ -1,0 +1,23 @@
+{
+  "drawables": [
+    {
+      "children": [
+        {"type": "SlicedImage", "filePath": "menu/SelectionFrameRim", "slice": [38, 38, 38, 38], "inset": -18},
+        {"ref": "UIStyles/ButtonMenuItem.json#PlacedSparkle1"},
+        {"ref": "UIStyles/ButtonMenuItem.json#PlacedSparkle2"},
+        {"ref": "UIStyles/ButtonMenuItem.json#PlacedSparkle3"},
+        {"ref": "UIStyles/ButtonMenuItem.json#PlacedSparkle4"},
+        {"ref": "UIStyles/ButtonMenuItem.json#PlacedSparkle5"},
+        {"ref": "UIStyles/ButtonMenuItem.json#PlacedSparkle6"},
+        {"ref": "UIStyles/ButtonMenuItem.json#PlacedSparkle7"},
+        {"ref": "UIStyles/ButtonMenuItem.json#PlacedSparkle8"},
+        {"ref": "UIStyles/ButtonMenuItem.json#PlacedSparkle9"},
+        {"ref": "UIStyles/ButtonMenuItem.json#PlacedSparkle10"},
+        {"ref": "UIStyles/ButtonMenuItem.json#PlacedSparkle11"},
+        {"ref": "UIStyles/ButtonMenuItem.json#PlacedSparkle12"},
+        {"ref": "UIStyles/ButtonMenuItem.json#Gear", "overrides": {"parentAnchor": [0, 0.5], "position": {"x": 10, "y": 0}}},
+        {"ref": "UIStyles/ButtonMenuItem.json#Gear", "overrides": {"parentAnchor": [1, 0.5], "position": {"x": -10, "y": 0}}}
+      ]
+    }
+  ]
+}

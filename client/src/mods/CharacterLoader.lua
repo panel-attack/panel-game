@@ -53,7 +53,6 @@ end
 ---@return string
 function CharacterLoader.resolveCharacterSelection(characterId)
   if not characterId or not characters[characterId] then
-    -- resolve via random selection
     characterId = tableUtils.getRandomElement(visibleCharacters)
   end
 

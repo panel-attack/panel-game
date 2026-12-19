@@ -26,24 +26,38 @@ on the class itself as luaLS only then correctly infers the return from the cons
 local ui = {
   ---@source ArrowButton.lua
   ArrowButton = import("./ArrowButton"),
+  ---@source BackingPanel.lua
+  BackingPanel = import("./BackingPanel"),
   ---@source BoolSelector.lua
   BoolSelector = import("./BoolSelector"),
   ---@source Button.lua
   Button = import("./Button"),
   ---@source ButtonGroup.lua
   ButtonGroup = import("./ButtonGroup"),
+  ---@source ButtonGroupMenuItem.lua
+  ButtonGroupMenuItem = import("./ButtonGroupMenuItem"),
+  ---@source ButtonMenuItem.lua
+  ButtonMenuItem = import("./ButtonMenuItem"),
+  ---@source ButtonRowMenuItem.lua
+  ButtonRowMenuItem = import("./ButtonRowMenuItem"),
   ---@source Carousel.lua
   Carousel = import("./Carousel"),
   ---@source ChangeInputButton.lua
   ChangeInputButton = import("./ChangeInputButton"),
+  ---@source ConfirmOverlay.lua
+  ConfirmOverlay = import("./ConfirmOverlay"),
   ---@source ConnectionWarning.lua
   ConnectionWarning = import("./ConnectionWarning"),
+  ---@source FieldMenuItem.lua
+  FieldMenuItem = import("./FieldMenuItem"),
+  ---@source FieldSuggestionList.lua
+  FieldSuggestionList = import("./FieldSuggestionList"),
   ---@source Grid.lua
   Grid = import("./Grid"),
   ---@source GridCursor.lua
   GridCursor = import("./GridCursor"),
-  ---@source IconTextButton.lua
-  IconTextButton = import("./IconTextButton"),
+  ---@source HintBar.lua
+  HintBar = import("./HintBar"),
   ---@source ImageButton.lua
   ImageButton = import("./ImageButton"),
   ---@source ImageContainer.lua
@@ -54,32 +68,68 @@ local ui = {
   KeyBindingMenuItem = import("./KeyBindingMenuItem"),
   ---@source Label.lua
   Label = import("./Label"),
-  ---@source Leaderboard.lua
-  Leaderboard = import("./Leaderboard"),
+  ---@source LeaderboardHeader.lua
+  LeaderboardHeader = import("./LeaderboardHeader"),
+  ---@source LeaderboardMenuItem.lua
+  LeaderboardMenuItem = import("./LeaderboardMenuItem"),
+  ---@source LeagueRatingCaption.lua
+  LeagueRatingCaption = import("./LeagueRatingCaption"),
   ---@source LevelSlider.lua
   LevelSlider = import("./LevelSlider"),
-  ---@source Line.lua
-  Line = import("./Line"),
-  ---@source LobbyChallengeButton.lua
-  LobbyChallengeButton = import("./LobbyChallengeButton"),
   ---@source Menu.lua
   Menu = import("./Menu"),
+  ---@source MenuButtonGroup.lua
+  MenuButtonGroup = import("./MenuButtonGroup"),
+  ---@source MenuButtonGroupChoice.lua
+  MenuButtonGroupChoice = import("./MenuButtonGroupChoice"),
+  ---@source MenuButtonGroupDivider.lua
+  MenuButtonGroupDivider = import("./MenuButtonGroupDivider"),
+  ---@source MenuCard.lua
+  MenuCard = import("./MenuCard"),
+  ---@source MenuCardTile.lua
+  MenuCardTile = import("./MenuCardTile"),
   ---@source MenuItem.lua
   MenuItem = import("./MenuItem"),
+  ---@source MenuItemBadge.lua
+  MenuItemBadge = import("./MenuItemBadge"),
+  ---@source MenuItemCheck.lua
+  MenuItemCheck = import("./MenuItemCheck"),
+  ---@source MenuPage.lua
+  MenuPage = import("./MenuPage"),
+  ---@source MenuSectionHeading.lua
+  MenuSectionHeading = import("./MenuSectionHeading"),
+  ---@source MenuSlider.lua
+  MenuSlider = import("./MenuSlider"),
+  ---@source MenuSwitch.lua
+  MenuSwitch = import("./MenuSwitch"),
+  ---@source ModMenuItem.lua
+  ModMenuItem = import("./ModMenuItem"),
   ---@source MultiPlayerSelectionWrapper.lua
   MultiPlayerSelectionWrapper = import("./MultiPlayerSelectionWrapper"),
   ---@source PagedUniGrid.lua
   PagedUniGrid = import("./PagedUniGrid"),
   ---@source PanelCarousel.lua
   PanelCarousel = import("./PanelCarousel"),
+  ---@source PillMenuItem.lua
+  PillMenuItem = import("./PillMenuItem"),
   ---@source PixelFontLabel.lua
   PixelFontLabel = import("./PixelFontLabel"),
+  ---@source PopupPicker.lua
+  PopupPicker = import("./PopupPicker"),
+  ---@source PopupPickerMenuItem.lua
+  PopupPickerMenuItem = import("./PopupPickerMenuItem"),
+  ---@source PopupPickerList.lua
+  PopupPickerList = import("./PopupPickerList"),
+  ---@source RoundIconButton.lua
+  RoundIconButton = import("./RoundIconButton"),
+  ---@source ScreenBar.lua
+  ScreenBar = import("./ScreenBar"),
   ---@source ScrollContainer.lua
   ScrollContainer = import("./ScrollContainer"),
-  ---@source ScrollMenu.lua
-  ScrollMenu = import("./ScrollMenu"),
   ---@source ScrollText.lua
   ScrollText = import("./ScrollText"),
+  ---@source SettingRows.lua
+  SettingRows = import("./SettingRows"),
   ---@source Slider.lua
   Slider = import("./Slider"),
   ---@source SliderMenuItem.lua
@@ -90,10 +140,14 @@ local ui = {
   StackPanel = import("./StackPanel"),
   ---@source StageCarousel.lua
   StageCarousel = import("./StageCarousel"),
-  ---@source Stepper.lua
-  Stepper = import("./Stepper"),
+  ---@source SwitchMenuItem.lua
+  SwitchMenuItem = import("./SwitchMenuItem"),
+  ---@source TabsMenuItem.lua
+  TabsMenuItem = import("./TabsMenuItem"),
   ---@source TextButton.lua
   TextButton = import("./TextButton"),
+  ---@source TopBar.lua
+  TopBar = import("./TopBar"),
   ---@source UiElement.lua
   UiElement = import("./UIElement"),
   ---@source ValueLabel.lua

@@ -1,6 +1,7 @@
 {
   "drawables": [
     {
+      "filePath": "test_image",
       "alpha": 0,
       "animationTracks": [
         {

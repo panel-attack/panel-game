@@ -1,0 +1,10 @@
+{
+  "drawables": [
+    {
+      "children": [
+        {"ref": "UIStyles/MenuButtonGroup.json#Well", "overrides": {"alpha": 1}},
+        {"ref": "UIStyles/MenuButtonGroup.json#Rim"}
+      ]
+    }
+  ]
+}

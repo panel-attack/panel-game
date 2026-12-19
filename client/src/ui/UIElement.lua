@@ -1,125 +1,423 @@
 local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local DebugSettings = require("client.src.debug.DebugSettings")
+local LayoutSolver = require("client.src.ui.LayoutSolver")
+local Layout = require("client.src.ui.Layout")
+local UIStyle = require("client.src.ui.UIStyle")
 local logger = require("common.lib.logger")
+local UIKeyPress = require("client.src.input.UIKeyPress")
+local InputSource = require("client.src.input.InputSource")
+
+-- the keys of Clay's element declaration, the only rules an element has
+local LAYOUT_RULE_KEYS = {
+  id = true, sizing = true, padding = true, childGap = true, childAlignment = true, layoutDirection = true, clip = true,
+  floating = true, wraps = true,
+}
 
 ---@class UiElement
----@field x number relative x offset to the parent element (canvas if no parent)
----@field y number relative y offset to the parent element (canvas if no parent)
----@field width number width of the element for the sake of resizing children and touch hitboxes
----@field height number height of the element for the sake of resizing children and touch hitboxes
----@field hAlign ("left" | "center" | "right") determines the horizontal alignment relative to the parent
----@field vAlign ("top" | "center" | "bottom") determines the vertical alignment relative to the parent
----@field hFill boolean if the element's width should fill out the entire parent's width
----@field vFill boolean if the element's height should fill out the entire parent's height
 ---@field isVisible boolean the element's own switch for being drawn, updated and touched; it stays true while a parent is
 --- hidden, such as the root of a scene the navigation stack does not draw, so ask isOnScreen whether the element is shown
----@field isEnabled boolean if the element is currently eligible for touch interaction
+---@field isEnabled boolean if the element currently takes touches and presses
 ---@field parent UiElement the element's parent it is getting position relative to via its properties
+---@field debugName string? the name layout warnings give the element in place of its type, a scene's name on its root
 ---@field children UiElement[] the element's children that get positioned relative to it
 ---@field id integer unique identifier of the element
----@field onTouch function? touch callback for when the element is being touched
----@field onDrag function? touch callback for when the mouse touching the element is dragged across the screen
----@field onRelease function? touch callback for when the mouse touching the element is released
----@field onHold function? touch callback for when a touch is held on the element for a longer duration
----@field isFocusable boolean true if selecting this element focuses it (see setFocusable)
----@field focusedChild table<InputSource, UiElement> per input source, the element this one has handed its inputs to
----@field focusCallbacks table<InputSource, function?> per input source, what to run when the focused child gives its focus back
----@field focusedBy table<InputSource, true> the input sources that currently have this element focused
----@field yielded table<InputSource, true> the input sources this element has given focus back for, until the focusing parent takes it
+---@field onTouch function? called when a touch lands on the element, for an element a touch drags or holds
+---@field onDrag function? called while the touch on the element moves
+---@field onRelease function? called when the touch on the element ends, wherever it ends
+---@field onHold function? called each frame a touch stays on the element
+---@field onScroll fun(self: UiElement, dx: number, dy: number)? takes the mouse wheel's movement over the element, in
+--- notches, in place of scrolling it
+---@field touchMargin number? how far past its sides the element is touched too, for one drawn past them or too small for a finger
+---@field focusedChild table<InputSource, UiElement> per input source, the next element down its focus chain
+---@field focusedFrom table<InputSource, UiElement> per input source that has this element on its focus chain, the element that focused it
+---@field focusesOnTouch boolean? true on a part of a screen the presses move between, such as a page's rows, that a touch or the
+--- wheel landing in gives the presses to, see UIElement:takePresses
+---@field isFocusRoot boolean? true on a scene's root, where every focus chain starts and which so has the focus of a source that has focused nothing
+---@field activate (fun(self: UiElement, inputSource: InputSource, secondsHeld: number?))? what a select, a click or a tap on this element does; a click or a tap comes from the touch player's source, or else the any-player source, with how long it was held
+---@field back (fun(self: UiElement, inputSource: InputSource))? what a back does while this element is on the input source's focus chain
+---@field layoutRect LayoutRect where the last layout placed the element, x and y measured from the parent, and the only size it has
+---@field layoutState table the layout solver's working data
+---@field layoutDirty boolean true from a change to the element or a child until its tree is next laid out
+---@field isBeingLaidOut boolean? true on a root while the layout solver runs on its tree
+---@field resizePending boolean true from the element being added until a layout runs its onResize
+---@field layoutRules LayoutRules the element's LayoutRules: how it is sized and placed and how it places its children.
+--- It is in its parent's flow unless the rules say it floats. The table and the tables in it are never changed, so
+--- many elements can share them; setLayoutRule replaces the table with a changed copy.
+---@field scrollX number how far the children in the flow are drawn and touched from where the layout placed them, 0 or
+--- negative to scroll them left; only an element whose rules clip horizontally scrolls
+---@field scrollY number the same vertically, negative to scroll them up
+---@field childToScrollIntoView UiElement? the child the next layout scrolls into view, asked for while the layout was out of date
+---@field areaToScrollIntoView LayoutRect? the area the next layout scrolls into view, asked for while the layout was out of date
+---@field isPressed boolean whether a touch is holding the element down
+---@field uiStyle string? set on a class whose elements draw with a UI style file: the file's name without its extension, see UIStyle
+---@field loadedUIStyle UIStyle? the element's own UI style, from its first update or layout, whichever is first
+---@field scrollCueStyles table<string, UIStyle>? per side of an element that clips, the ScrollCue style drawn there while its
+--- content continues past that side, from its first update
 ---@field [any] any
 
 ---@class UiElementOptions
----@field x number? relative x offset to the parent element (canvas if no parent)
----@field y number? relative y offset to the parent element (canvas if no parent)
----@field width number? width of the element for the sake of resizing children and touch hitboxes
----@field height number? height of the element for the sake of resizing children and touch hitboxes
----@field hAlign ("left" | "center" | "right")? determines the horizontal alignment relative to the parent
----@field vAlign ("top" | "center" | "bottom")? determines the vertical alignment relative to the parent
----@field hFill boolean? if the element's width should fill out the entire parent's width
----@field vFill boolean? if the element's height should fill out the entire parent's height
 ---@field isVisible boolean? if the element is currently visible for rendering (also disables touch interaction)
 ---@field isEnabled boolean? if the element is currently eligible for touch interaction
+---@field layoutRules LayoutRules? the element's own LayoutRules: how it is sized and placed and how it places its children
 
 local uniqueId = 0
+local NO_PADDING = {}
+-- the states an element is drawn in unless its class has more
+local DRAW_STATES = {"default"}
+-- the sides an element that clips can have content past, which are the states of its ScrollCue style
+local SCROLL_CUE_SIDES = {"top", "bottom", "left", "right"}
+-- how far in from its side the cue on a side reaches
+local SCROLL_CUE_DEPTH = 36
+-- how far past its sides an element that clips along only one axis draws its children along the other, past any screen
+local UNCLIPPED_REACH = 10000
 
--- base class for all UI elements
--- takes in a options table for setting default values
--- all valid base options are defined in the constructor
+-- The base class of every UI element: the layout solver places and sizes it in layoutRect, and it acts on the presses
+-- its focus brings it in handlePress, activate and back. The rules every element follows are in docs/Understanding
+-- the Codebase.md, under UI elements.
 ---@class UiElement
 ---@overload fun(options: UiElementOptions): UiElement
 local UIElement = class(
   ---@param self UiElement
   function(self, options)
-    -- local position relative to parent (or global pos if parent is nil)
-    self.x = options.x or 0
-    self.y = options.y or 0
-
-    -- ui dimensions
-    self.width = options.width or 0
-    self.height = options.height or 0
-
-    -- how to align the element inside the parent element
-    self.hAlign = options.hAlign or "left"
-    self.vAlign = options.vAlign or "top"
-
-    -- how the size is determined relative to the parent element
-    -- hFill true sets the width to the size of the parent
-    self.hFill = options.hFill or false
-    -- vFill true sets the height to the size of the parent
-    self.vFill = options.vFill or false
-
-    -- whether the ui element is visible
     self.isVisible = options.isVisible or options.isVisible == nil and true
-    -- whether the ui element recieves events
     self.isEnabled = options.isEnabled or options.isEnabled == nil and true
 
-    -- the parent element, position is relative to it
     self.parent = options.parent
-    -- list of children elements
     self.children = options.children or {}
 
-    self.isFocusable = false
     self.focusedChild = {}
-    self.focusCallbacks = {}
-    self.focusedBy = {}
-    self.yielded = {}
+    self.focusedFrom = {}
 
     self.id = uniqueId
     uniqueId = uniqueId + 1
+
+    self.layoutRules = options.layoutRules or {}
+    for key in pairs(self.layoutRules) do
+      assert(LAYOUT_RULE_KEYS[key], "no layout rule is called " .. tostring(key))
+    end
+    self.layoutRect = {x = 0, y = 0, width = 0, height = 0}
+    self.layoutState = {}
+    self.resizePending = false
+    self.scrollX = 0
+    self.scrollY = 0
+    self:markLayoutDirty()
+
+    self.isPressed = false
   end
 )
 
 UIElement.TYPE = "UIElement"
 
-function UIElement:addChild(uiElement)
-  if uiElement.parent ~= self then
-    self.children[#self.children + 1] = uiElement
-    uiElement.parent = self
-    uiElement:resize()
+---@param element UiElement
+---@return string # the element's type and its ancestors', from the root, a scene's root by the scene's name, and the first text
+--- in it, to find it by
+local function describeElement(element)
+  local types = {}
+  local ancestor = element
+  while ancestor do
+    table.insert(types, 1, ancestor.debugName or ancestor.TYPE or "?")
+    ancestor = ancestor.parent
+  end
+  local description = table.concat(types, " > ")
+  local pending = {element}
+  while #pending > 0 do
+    local next = table.remove(pending, 1)
+    if next.shownText and next.shownText ~= "" then
+      return description .. " with \"" .. next.shownText .. "\""
+    end
+    for _, child in ipairs(next.children) do
+      pending[#pending + 1] = child
+    end
+  end
+  return description
+end
+
+-- Notes that the element's tree needs laying out again, from the element up to its root
+function UIElement:markLayoutDirty()
+  assert(not self:getRoot().isBeingLaidOut, "the layout changed while it was being laid out")
+  local element = self
+  while element and not element.layoutDirty do
+    element.layoutDirty = true
+    element = element.parent
   end
 end
 
-function UIElement:resize()
-  if self.hFill and self.parent then
-    self.width = self.parent.width
+-- Adds the child after the element's other children, in its flow unless its rules say it floats. An element is in one tree at
+-- a time, so one that has a parent is detached first.
+---@param uiElement UiElement
+function UIElement:addChild(uiElement)
+  if uiElement.parent then
+    error(describeElement(uiElement) .. " already has a parent, " .. describeElement(uiElement.parent)
+          .. "; detach it before adding it again", 2)
   end
+  self.children[#self.children + 1] = uiElement
+  uiElement.parent = self
+  uiElement.resizePending = true
+  uiElement.layoutDirty = false
+  uiElement:markLayoutDirty()
+end
 
-  if self.vFill and self.parent then
-    self.height = self.parent.height
-  end
-
-  self:onResize()
-
-  if self.hFill or self.vFill then
-    for _, child in ipairs(self.children) do
-      child:resize()
+-- Moves a child to the index in the children, which is its place in the flow
+---@param uiElement UiElement
+---@param index integer
+function UIElement:moveChild(uiElement, index)
+  for i, child in ipairs(self.children) do
+    if child == uiElement then
+      table.remove(self.children, i)
+      break
     end
+  end
+  table.insert(self.children, index, uiElement)
+  self:markLayoutDirty()
+end
+
+-- Sets one of the element's LayoutRules, by its key in Clay's element declaration, when the value is a different one.
+-- The element's rules table is never changed: it is replaced by a copy with the rule set, so the elements sharing the
+-- old table, like the ones a layout file's rules were given to, keep theirs. The value is kept, never changed, too.
+---@param key string
+---@param value any
+function UIElement:setLayoutRule(key, value)
+  assert(LAYOUT_RULE_KEYS[key], "no layout rule is called " .. tostring(key))
+  if self.layoutRules[key] ~= value then
+    local rules = shallowcpy(self.layoutRules)
+    rules[key] = value
+    self.layoutRules = rules
+    self:markLayoutDirty()
+  end
+end
+
+---@param sizing LayoutSizing?
+---@param size number
+---@return boolean # whether the sizing fixes the size along its axis
+local function isFixedAt(sizing, size)
+  return sizing ~= nil and sizing.type == "fixed" and sizing.min == size and sizing.max == size
+end
+
+-- Gives the element a fixed size, leaving its rules as they are when they already fix it at that size
+---@param width number
+---@param height number
+function UIElement:setFixedSize(width, height)
+  local sizing = self.layoutRules.sizing
+  if not sizing or not isFixedAt(sizing.horizontal, width) or not isFixedAt(sizing.vertical, height) then
+    self:setLayoutRule("sizing", Layout.fixedSize(width, height))
   end
 end
 
 -- overridable function to define extra behaviour to the element itself on resize
 function UIElement:onResize()
+end
+
+-- Called by the layout solver with the element's final size, once every rect is placed; runs onResize when the element
+-- was added or its size changed, and keeps the scroll of an element that clips within its new content
+---@param width number
+---@param height number
+function UIElement:onLayoutSized(width, height)
+  if self.resizePending or width ~= self.sizedWidth or height ~= self.sizedHeight then
+    self.sizedWidth, self.sizedHeight = width, height
+    self.resizePending = false
+    if self.loadedUIStyle then
+      self.loadedUIStyle:resize(width, height)
+    end
+    self:resizeScrollCues()
+    self:onResize()
+  end
+  if self.layoutRules.clip then
+    local child = self.childToScrollIntoView
+    local area = self.areaToScrollIntoView
+    if child and child.parent == self then
+      self:scrollChildIntoView(child)
+    elseif area then
+      self:scrollAreaIntoView(area.x, area.y, area.width, area.height)
+    else
+      self:setScroll(self.scrollX, self.scrollY)
+    end
+  end
+end
+
+---@return UiElement # the element at the top of this element's tree
+function UIElement:getRoot()
+  local root = self
+  while root.parent do
+    root = root.parent
+  end
+  return root
+end
+
+-- Clears the dirty marks of the element's tree
+---@param element UiElement
+local function markLaidOut(element)
+  element.layoutDirty = false
+  for _, child in ipairs(element.children) do
+    markLaidOut(child)
+  end
+end
+
+local warnedOverflowingNodes = setmetatable({}, {__mode = "k"})
+
+-- Stops a debug build at a flow whose children stick out of it, and warns once about each such flow in a player's build
+---@param overflows LayoutOverflow[]
+local function reportOverflows(overflows)
+  for _, overflow in ipairs(overflows) do
+    local what = overflow.floatingChild and ("its floating child " .. describeElement(overflow.floatingChild) .. " is")
+                 or "its children are"
+    local message = "Layout overflow: " .. describeElement(overflow.node) .. ": " .. what .. " " .. math.ceil(overflow.excess)
+                    .. " too " .. (overflow.axis == LayoutSolver.X_AXIS and "wide" or "tall") .. " to fit"
+    if DEBUG_ENABLED then
+      error(message)
+    elseif not warnedOverflowingNodes[overflow.node] then
+      warnedOverflowingNodes[overflow.node] = true
+      logger.warn(message)
+    end
+  end
+end
+
+-- Loads the UI style files of the shown elements no update has reached, such as one added or shown after its parent's update
+---@param element UiElement
+local function loadUIStylesOfShown(element)
+  if element.isVisible then
+    if element.uiStyle and not element.loadedUIStyle then
+      element:updateUIStyle(0)
+    end
+    for _, child in ipairs(element.children) do
+      loadUIStylesOfShown(child)
+    end
+  end
+end
+
+-- Lays out the tree under this root if anything in it changed since its last layout, reporting the flows its children
+-- don't fit, and leaves every shown element of it ready to be drawn
+function UIElement:layOut()
+  assert(not self.parent, "only the root of a tree is laid out")
+  assert(not self.isBeingLaidOut, "a layout of the tree started while it was being laid out")
+  if self.layoutDirty then
+    self.isBeingLaidOut = true
+    local overflows = LayoutSolver.solve(self)
+    self.isBeingLaidOut = false
+    reportOverflows(overflows)
+    markLaidOut(self)
+  end
+  loadUIStylesOfShown(self)
+end
+
+-- Returns whether the rects of the element's tree are the ones a layout placed for the tree as it is now
+---@return boolean
+function UIElement:hasCurrentLayout()
+  local root = self:getRoot()
+  return not root.layoutDirty or root.isBeingLaidOut == true
+end
+
+-- Returns how far the element can scroll along each axis: how far the children in its flow and its padding after them
+-- reach past its rect along the axes it clips
+---@return number maxX
+---@return number maxY
+function UIElement:getMaxScroll()
+  local clip = self.layoutRules.clip
+  if not clip then
+    return 0, 0
+  end
+  local reachX = 0
+  local reachY = 0
+  for _, child in ipairs(self.children) do
+    if child.layoutRules.floating == nil then
+      local childRect = child.layoutRect
+      reachX = math.max(reachX, childRect.x + childRect.width)
+      reachY = math.max(reachY, childRect.y + childRect.height)
+    end
+  end
+  local padding = self.layoutRules.padding or NO_PADDING
+  local rect = self.layoutRect
+  local maxX = clip.horizontal and math.max(0, reachX + (padding.right or 0) - rect.width) or 0
+  local maxY = clip.vertical and math.max(0, reachY + (padding.bottom or 0) - rect.height) or 0
+  return maxX, maxY
+end
+
+-- Scrolls the children in the flow to the offsets, 0 or negative, along the axes the element clips, rounded onto the
+-- pixel grid and no further than the content reaches. While the layout is out of date the next one bounds the far end.
+---@param x number
+---@param y number
+function UIElement:setScroll(x, y)
+  self.childToScrollIntoView = nil
+  self.areaToScrollIntoView = nil
+  local clip = self.layoutRules.clip
+  x = clip and clip.horizontal and math.min(0, LayoutSolver.toEvenPoints(x)) or 0
+  y = clip and clip.vertical and math.min(0, LayoutSolver.toEvenPoints(y)) or 0
+  if self:hasCurrentLayout() then
+    local maxX, maxY = self:getMaxScroll()
+    x = math.max(x, -maxX)
+    y = math.max(y, -maxY)
+  end
+  if x ~= self.scrollX or y ~= self.scrollY then
+    self.scrollX = x
+    self.scrollY = y
+    self:onScrollChanged()
+  end
+end
+
+-- Scrolls by the distances from where the element is scrolled to now, positive to reveal what is left or above
+---@param dx number
+---@param dy number
+function UIElement:scrollBy(dx, dy)
+  self:setScroll(self.scrollX + dx, self.scrollY + dy)
+end
+
+-- Returns the scroll that shows the stretch from start to start + size in a view of viewSize, changed by as little as it takes,
+-- clear of the scroll cue's depth on each side where room allows; at either end of the content the scroll stops at the end,
+-- where no cue is drawn
+---@param scroll number
+---@param start number
+---@param size number
+---@param viewSize number
+---@return number
+local function scrollToShow(scroll, start, size, viewSize)
+  local cueRoom = math.max(0, math.min(SCROLL_CUE_DEPTH, (viewSize - size) / 2))
+  if start + size + scroll > viewSize - cueRoom then
+    scroll = viewSize - cueRoom - start - size
+  end
+  if start + scroll < cueRoom then
+    scroll = cueRoom - start
+  end
+  return scroll
+end
+
+-- Scrolls just far enough that the area, measured like the layout rects of the children in the flow, is inside the
+-- element and clear of its scroll cues; the next layout does it when the layout is out of date
+---@param x number
+---@param y number
+---@param width number
+---@param height number
+function UIElement:scrollAreaIntoView(x, y, width, height)
+  if not self:hasCurrentLayout() then
+    self.childToScrollIntoView = nil
+    self.areaToScrollIntoView = {x = x, y = y, width = width, height = height}
+    return
+  end
+  local rect = self.layoutRect
+  self:setScroll(scrollToShow(self.scrollX, x, width, rect.width), scrollToShow(self.scrollY, y, height, rect.height))
+end
+
+-- Scrolls just far enough that the child in the flow is inside the element; the next layout does it when the layout is
+-- out of date, as for a child just added
+---@param child UiElement
+function UIElement:scrollChildIntoView(child)
+  if self:hasCurrentLayout() then
+    local rect = child.layoutRect
+    self:scrollAreaIntoView(rect.x, rect.y, rect.width, rect.height)
+  else
+    self.childToScrollIntoView = child
+    self.areaToScrollIntoView = nil
+  end
+end
+
+-- overridable function to react to the scroll having changed
+function UIElement:onScrollChanged()
+end
+
+-- Returns how far the children in the flow of an element that clips are drawn and touched from where the layout placed them
+---@return number x
+---@return number y
+function UIElement:getFlowOffset()
+  return self.scrollX, self.scrollY
 end
 
 function UIElement:detach()
@@ -128,7 +426,10 @@ function UIElement:detach()
       if child.id == self.id then
         table.remove(self.parent.children, i)
         self:onDetach()
+        self.parent:markLayoutDirty()
         self.parent = nil
+        -- not drawn on its own, so laid out only when added again or asked to
+        self.layoutDirty = true
         break
       end
     end
@@ -139,24 +440,45 @@ end
 function UIElement:onDetach()
 end
 
+-- The element's position on screen, from the layout rects of the element and its parents and how far the parents scrolled
+---@return number x
+---@return number y
 function UIElement:getScreenPos()
   local x, y = 0, 0
-  local xOffset, yOffset = 0, 0
-  if self.parent then
-    x, y = self.parent:getScreenPos()
-    xOffset, yOffset = GraphicsUtil.getAlignmentOffset(self.parent, self)
+  local element = self
+  while element do
+    x = x + element.layoutRect.x
+    y = y + element.layoutRect.y
+    local parent = element.parent
+    if parent and parent.layoutRules.clip and element.layoutRules.floating == nil then
+      local offsetX, offsetY = parent:getFlowOffset()
+      x = x + offsetX
+      y = y + offsetY
+    end
+    element = parent
   end
-
-  return x + self.x + xOffset, y + self.y + yOffset
+  return x, y
 end
 
----@return UiElement # the element at the top of this element's tree
-function UIElement:getRoot()
-  local root = self
-  while root.parent do
-    root = root.parent
+-- Returns the root of the scene the element is in, or the top of its tree when it is in none. A list opened over the element goes
+-- there, as it covers the screen and leaves it with the scene, while the element's own parents may clip the list.
+---@return UiElement
+function UIElement:getSceneRoot()
+  local element = self --[[@as UiElement]]
+  while element.parent and not element.isFocusRoot do
+    element = element.parent
   end
-  return root
+  return element
+end
+
+-- Returns the element's left and top on screen measured from the other element's
+---@param other UiElement
+---@return number x
+---@return number y
+function UIElement:getPositionRelativeToElement(other)
+  local x, y = self:getScreenPos()
+  local otherX, otherY = other:getScreenPos()
+  return x - otherX, y - otherY
 end
 
 -- Returns whether the element is shown right now: it and every parent up to its root are visible. The navigation stack
@@ -193,6 +515,26 @@ function UIElement:playCancelSfx()
   end
 end
 
+-- Sets whether a touch is holding the element down
+---@param isPressed boolean
+function UIElement:setPressed(isPressed)
+  self.isPressed = isPressed
+end
+
+-- Returns every state the element can be drawn in. A class with more states than the default one overrides this.
+---@return string[]
+function UIElement:getAllDrawStates()
+  return DRAW_STATES
+end
+
+-- Returns the state the element is drawn in, one of getAllDrawStates.
+-- A class with more states overrides this to pick one from what the element knows, such as isPressed. Nothing sets the state,
+-- so whatever changes those facts never has to restore a state another fact asked for.
+---@return string
+function UIElement:getCurrentDrawState()
+  return "default"
+end
+
 -- passes a retranslation request through the tree to reach all Labels
 function UIElement:refreshLocalization()
   for _, uiElement in ipairs(self.children) do
@@ -202,8 +544,109 @@ end
 
 function UIElement:update(dt)
   if self.isVisible then
+    self:updateUIStyle(dt)
+    self:updateScrollCues(dt)
     self:updateSelf(dt)
     self:updateChildren(dt)
+  end
+end
+
+-- Runs the tracks of the UI style file the element's class names, puts it in the state the element is in and loads the file for
+-- the current theme if it isn't yet
+---@param dt number seconds since the last update
+function UIElement:updateUIStyle(dt)
+  if self.uiStyle then
+    if not self.loadedUIStyle then
+      self.loadedUIStyle = UIStyle(self.uiStyle, self:getAllDrawStates())
+    end
+    self.loadedUIStyle:update(dt, self.layoutRect.width, self.layoutRect.height, self:getCurrentDrawState())
+  end
+end
+
+-- Returns whether the children in the flow of an element that clips reach past the side where it is scrolled to
+---@param side "top"|"bottom"|"left"|"right"
+---@return boolean
+function UIElement:hasContentPast(side)
+  local clip = self.layoutRules.clip
+  if not clip then
+    return false
+  end
+  if side == "top" or side == "bottom" then
+    if not clip.vertical then
+      return false
+    end
+    local _, maxY = self:getMaxScroll()
+    return side == "top" and self.scrollY < 0 or side == "bottom" and -self.scrollY < maxY
+  end
+  if not clip.horizontal then
+    return false
+  end
+  local maxX = self:getMaxScroll()
+  return side == "left" and self.scrollX < 0 or side == "right" and -self.scrollX < maxX
+end
+
+-- Returns where the strip the cue on the side is drawn over starts in the element, and its size
+---@param side "top"|"bottom"|"left"|"right"
+---@return number x
+---@return number y
+---@return number width
+---@return number height
+function UIElement:getScrollCueRect(side)
+  local width, height = self.layoutRect.width, self.layoutRect.height
+  local depth = math.min(SCROLL_CUE_DEPTH, side == "top" and height / 2 or side == "bottom" and height / 2 or width / 2)
+  if side == "top" then
+    return 0, 0, width, depth
+  elseif side == "bottom" then
+    return 0, height - depth, width, depth
+  elseif side == "left" then
+    return 0, 0, depth, height
+  end
+  return width - depth, 0, depth, height
+end
+
+-- Runs the tracks of the cues of an element that clips and fits them to its sides, loading the ScrollCue style for each side
+-- the first time
+---@param dt number seconds since the last update
+function UIElement:updateScrollCues(dt)
+  if not self.layoutRules.clip then
+    return
+  end
+  self.scrollCueStyles = self.scrollCueStyles or {}
+  for _, side in ipairs(SCROLL_CUE_SIDES) do
+    local style = self.scrollCueStyles[side]
+    if not style then
+      style = UIStyle("ScrollCue", SCROLL_CUE_SIDES)
+      self.scrollCueStyles[side] = style
+    end
+    local _, _, width, height = self:getScrollCueRect(side)
+    style:update(dt, width, height, side)
+  end
+end
+
+-- Gives the cue on each side the size of its strip of the element's new layout rect, once the cues are loaded
+function UIElement:resizeScrollCues()
+  if not self.scrollCueStyles then
+    return
+  end
+  for side, style in pairs(self.scrollCueStyles) do
+    local _, _, width, height = self:getScrollCueRect(side)
+    style:resize(width, height)
+  end
+end
+
+-- Draws the cue on each side the content continues past, over the children in the flow
+function UIElement:drawScrollCues()
+  if not self.scrollCueStyles then
+    return
+  end
+  for _, side in ipairs(SCROLL_CUE_SIDES) do
+    if self:hasContentPast(side) then
+      local x, y = self:getScrollCueRect(side)
+      love.graphics.push("transform")
+      love.graphics.translate(x, y)
+      self.scrollCueStyles[side]:draw()
+      love.graphics.pop()
+    end
   end
 end
 
@@ -218,39 +661,76 @@ function UIElement:updateChildren(dt)
   end
 end
 
+-- Outlines the element while element borders are shown
 function UIElement:drawDebugOutline()
   if DebugSettings.showUIElementBorders() then
     GraphicsUtil.setColor(0, 0, 1, 1)
-    GraphicsUtil.drawRectangle("line", self.x, self.y, self.width, self.height)
+    GraphicsUtil.drawRectangle("line", 0, 0, self.layoutRect.width, self.layoutRect.height)
     GraphicsUtil.setColor(1, 1, 1, 1)
   end
 end
 
+-- Draws the element and its children moved to its layout rect, which is measured from its parent's
 function UIElement:draw()
   if self.isVisible then
+    local rect = self.layoutRect
+    love.graphics.push("transform")
+    love.graphics.translate(rect.x, rect.y)
     self:drawDebugOutline()
     self:drawSelf()
-    -- if DEBUG_ENABLED then
-    --   GraphicsUtil.drawRectangle("line", self.x, self.y, self.width, self.height, 1, 1, 1, 0.5)
-    -- end
-    love.graphics.push("transform")
-    love.graphics.translate(self.x, self.y)
     self:drawChildren()
     love.graphics.pop()
   end
 end
 
--- UiElements can override this method to do custom drawing
--- implementation is optional
+-- Draws the element at its layout rect, whose top left is 0, 0: its UI style file if its class names one.
+-- UiElements can override this method to do custom drawing instead
 function UIElement:drawSelf()
+  if self.uiStyle then
+    self:drawUIStyle()
+  end
 end
 
+-- Draws the UI style file the element's class names over its layout rect, as the element's last update left it
+function UIElement:drawUIStyle()
+  -- not an assert, which would join its message on every draw
+  if not self.loadedUIStyle then
+    error("A " .. self.uiStyle .. " element is drawn before its first update and layout, which load its UI style file")
+  end
+  self.loadedUIStyle:draw()
+end
+
+-- Draws the children; an element that clips draws the children in its flow scrolled inside its rect with a cue on each side
+-- they continue past, and its floating children on top
 function UIElement:drawChildren()
-  for _, uiElement in ipairs(self.children) do
-    if uiElement.isVisible then
-      GraphicsUtil.applyAlignment(self, uiElement)
+  local clip = self.layoutRules.clip
+  if clip then
+    -- along an axis it doesn't clip, what reaches past its sides, such as a selected row's frame, is drawn whole
+    local left = clip.horizontal and 0 or -UNCLIPPED_REACH
+    local top = clip.vertical and 0 or -UNCLIPPED_REACH
+    local width = clip.horizontal and self.layoutRect.width or self.layoutRect.width + 2 * UNCLIPPED_REACH
+    local height = clip.vertical and self.layoutRect.height or self.layoutRect.height + 2 * UNCLIPPED_REACH
+    GraphicsUtil.clipStack:pushRectangle(left, top, width, height)
+    love.graphics.push("transform")
+    love.graphics.translate(self:getFlowOffset())
+    self:drawChildrenInFlow(true)
+    love.graphics.pop()
+    self:drawScrollCues()
+    GraphicsUtil.clipStack:pop()
+    self:drawChildrenInFlow(false)
+  else
+    for _, uiElement in ipairs(self.children) do
       uiElement:draw()
-      GraphicsUtil.resetAlignment()
+    end
+  end
+end
+
+-- Draws the children that are in the flow, or the ones that float
+---@param inFlow boolean
+function UIElement:drawChildrenInFlow(inFlow)
+  for _, uiElement in ipairs(self.children) do
+    if (uiElement.layoutRules.floating == nil) == inFlow then
+      uiElement:draw()
     end
   end
 end
@@ -264,6 +744,14 @@ function UIElement:setVisibility(isVisible)
   self:onVisibilityChanged()
 end
 
+-- Hides the element and makes it float, so it takes no room in its parent's flow, or shows it in the flow again. Only for an
+-- element that doesn't float otherwise, as showing it clears its floating rule.
+---@param isHidden boolean
+function UIElement:setHiddenAndFloating(isHidden)
+  self:setVisibility(not isHidden)
+  self:setLayoutRule("floating", isHidden and Layout.OUT_OF_FLOW or nil)
+end
+
 function UIElement:onVisibilityChanged()
 end
 
@@ -274,157 +762,182 @@ function UIElement:setEnabled(isEnabled)
   end
 end
 
+-- Returns whether a touch at the point is on the element: inside its rect
+---@param x number
+---@param y number
+---@return boolean
 function UIElement:inBounds(x, y)
   local screenX, screenY = self:getScreenPos()
-  return x > screenX and x < screenX + self.width and y > screenY and y < screenY + self.height
+  local margin = self.touchMargin or 0
+  return x > screenX - margin and x < screenX + self.layoutRect.width + margin
+    and y > screenY - margin and y < screenY + self.layoutRect.height + margin
 end
 
-function UIElement:isTouchable()
-  return self.onTouch
-  or self.onHold
-  or self.onDrag
-  or self.onRelease
-end
-
----Returns the foremost visible, enabled element containing the given screen-space coordinates.
----@param x number screen x coordinate of the touch
----@param y number screen y coordinate of the touch
----@return UiElement? element the coordinates intersect, or nil when none match
-function UIElement:getTouchedElement(x, y)
-  if self.isVisible and self.isEnabled and self:inBounds(x, y) then
-    local touchedElement
-    -- Check children in reverse order (last drawn = first touched)
-    for i = #self.children, 1, -1 do
-      touchedElement = self.children[i]:getTouchedElement(x, y)
-      if touchedElement then
-        return touchedElement
-      end
-    end
-
-    if self:isTouchable() then
-      return self
-    end
-  end
-end
-
----Passes one input source's presses for this frame to the element it focused, or else handles them itself
+---Uses what the input source pressed this frame, if this element has a use for it, on top of activate and back.
+---UiElements override this for the presses that are theirs: a menu its up and down, a slider its left and right.
 ---@param inputSource InputSource
----@param dt number
-function UIElement:receiveInputs(inputSource, dt)
-  if self.focusedChild[inputSource] then
-    self:receiveInputsChild(inputSource, dt)
-  else
-    self:receiveInputsSelf(inputSource, dt)
-  end
+---@param dt number seconds since the last frame
+---@return boolean # true if it used a press, which then goes no further up the focus chain
+function UIElement:handlePress(inputSource, dt)
+  return false
 end
 
--- UiElements can override this method to interpret inputs while no child is focused
--- implementation is optional
----@param inputSource InputSource
----@param dt number
-function UIElement:receiveInputsSelf(inputSource, dt)
-end
-
----Forwards the inputs to the element focused for this input source and takes back focus if it yielded
----@param inputSource InputSource
----@param dt number
-function UIElement:receiveInputsChild(inputSource, dt)
-  local child = self.focusedChild[inputSource]
-  child:receiveInputs(inputSource, dt)
-  if child.yielded[inputSource] then
-    self:unfocusChild(inputSource)
-  end
-end
-
----Sets whether selecting this element focuses it, so it receives the selecting input source's inputs until it yields,
----rather than only running its onSelect
----@param isFocusable boolean
-function UIElement:setFocusable(isFocusable)
-  self.isFocusable = isFocusable
-end
-
----@return boolean # if this element interprets inputs itself rather than ignoring them
-function UIElement:handlesInputs()
-  return self.receiveInputsSelf ~= UIElement.receiveInputsSelf
-end
-
----Hands this input source's inputs to child until it yields
----@param child UiElement
----@param inputSource InputSource
----@param onYield function? called once the child gives its focus back
-function UIElement:focusChild(child, inputSource, onYield)
-  local previous = self.focusedChild[inputSource]
-  if previous then
-    previous.focusedBy[inputSource] = nil
-    previous:onUnfocus(inputSource)
-  end
-  self.focusedChild[inputSource] = child
-  self.focusCallbacks[inputSource] = onYield
-  child.focusedBy[inputSource] = true
-  child.yielded[inputSource] = nil
-  child:onFocus(inputSource)
-end
-
----Hands this input source's inputs to child, and gives this element's own focus back once the child yields
----@param child UiElement
----@param inputSource InputSource
----@param onYield function? called once the child gives its focus back, before this element gives its own back
-function UIElement:forwardFocus(child, inputSource, onYield)
-  self:focusChild(child, inputSource, function()
-    -- a release from outside has already taken this element's focus, so there is nothing to give back
-    if self:hasFocus(inputSource) then
-      if onYield then
-        onYield()
-      end
-      self:yieldFocus(inputSource)
-    end
-  end)
-end
-
--- UiElements can override this method to react to gaining focus for an input source, such as passing it on with forwardFocus
+---Called when the element gets the input source's focus. Elements with a selection override it to focus what they
+---have selected.
 ---@param inputSource InputSource
 function UIElement:onFocus(inputSource)
 end
 
----Called when this element loses focus for an input source; releases whatever this element focused in turn
+---Called when the element loses the input source's focus
 ---@param inputSource InputSource
-function UIElement:onUnfocus(inputSource)
-  self:unfocusChild(inputSource)
+function UIElement:onFocusLost(inputSource)
 end
 
----Takes focus back from the child focused for this input source, running its yield callback
+-- Offers the element what the input source pressed this frame: handlePress first, then a select to activate and a back
+-- to back
+---@param element UiElement
 ---@param inputSource InputSource
-function UIElement:unfocusChild(inputSource)
-  local child = self.focusedChild[inputSource]
-  if not child then
+---@param dt number
+---@return boolean # true if the element used a press
+local function offerPresses(element, inputSource, dt)
+  if element:handlePress(inputSource, dt) then
+    return true
+  end
+  if element.activate and inputSource:isPressed(UIKeyPress.SELECT) then
+    element:activate(inputSource)
+    return true
+  end
+  if element.back and inputSource:isPressed(UIKeyPress.BACK) then
+    element:back(inputSource)
+    return true
+  end
+  return false
+end
+
+---Returns the element at the end of the input source's focus chain from this element, the one its presses go to first;
+---a disabled element ends the chain above it
+---@param inputSource InputSource
+---@return UiElement
+function UIElement:getFocusedElement(inputSource)
+  local deepest = self
+  local child = deepest.focusedChild[inputSource]
+  while child and child.isEnabled do
+    deepest = child
+    child = deepest.focusedChild[inputSource]
+  end
+  return deepest
+end
+
+---Gives what the input source pressed this frame to the element with its focus, at the end of the focus chain that
+---starts at this element, and from there back up the chain until one uses it. A disabled element ends the chain above it.
+---Scenes call this on their root once a frame for each of their input sources, and nothing else starts presses.
+---@param inputSource InputSource
+---@param dt number seconds since the last frame
+function UIElement:dispatchPresses(inputSource, dt)
+  if not self.isEnabled then
     return
   end
-  child.focusedBy[inputSource] = nil
-  child.yielded[inputSource] = nil
-  local onYield = self.focusCallbacks[inputSource]
-  self.focusedChild[inputSource] = nil
-  self.focusCallbacks[inputSource] = nil
-  child:onUnfocus(inputSource)
-  if onYield then
-    onYield()
+  local element = self:getFocusedElement(inputSource)
+  while element do
+    -- the element's focuser is read first, as using the press may resign its focus
+    local focuser = element ~= self and element.focusedFrom[inputSource] or nil
+    if offerPresses(element, inputSource, dt) then
+      return
+    end
+    element = focuser
   end
 end
 
----Gives focus back to whichever element focused this one for the input source, which takes it once this input pass returns to it.
----Only call this while receiving inputs; to release focus from outside an input pass, call unfocusChild on the parent.
+-- Takes the input source's focus from everything below the element, the deepest first
+---@param element UiElement
 ---@param inputSource InputSource
-function UIElement:yieldFocus(inputSource)
-  self.focusedBy[inputSource] = nil
-  self.yielded[inputSource] = true
+local function popFocusBelow(element, inputSource)
+  local popped = {}
+  local child = element.focusedChild[inputSource]
+  while child do
+    element.focusedChild[inputSource] = nil
+    child.focusedFrom[inputSource] = nil
+    popped[#popped + 1] = child
+    element, child = child, child.focusedChild[inputSource]
+  end
+  for i = #popped, 1, -1 do
+    popped[i]:onFocusLost(inputSource)
+  end
 end
 
----@param inputSource InputSource? checks for any input source if omitted
----@return boolean
-function UIElement:hasFocus(inputSource)
-  if inputSource then
-    return self.focusedBy[inputSource] == true
+---Takes the input source's focus from everything below this element and gives it to child. Nothing happens if child is
+---already the deepest element with the focus.
+---@param child UiElement
+---@param inputSource InputSource
+function UIElement:focusChild(child, inputSource)
+  assert(child, "focusChild needs a child; resignFocus gives the focus back")
+  if self.focusedChild[inputSource] == child and not child.focusedChild[inputSource] then
+    return
   end
-  return next(self.focusedBy) ~= nil
+  popFocusBelow(self, inputSource)
+  self.focusedChild[inputSource] = child
+  child.focusedFrom[inputSource] = self
+  child:onFocus(inputSource)
+  self:onChildFocused(child, inputSource)
+end
+
+---Called when the element gives the input source's focus to a child, for an element that shows which of its parts has the
+---presses
+---@param child UiElement
+---@param inputSource InputSource
+function UIElement:onChildFocused(child, inputSource)
+end
+
+---Gives the input source's focus back to the element that focused this one; nothing on an element nothing focused
+---@param inputSource InputSource
+function UIElement:resignFocus(inputSource)
+  local focuser = self.focusedFrom[inputSource]
+  if focuser then
+    popFocusBelow(focuser, inputSource)
+  end
+end
+
+---Gives the element the presses of every input source whose focus chain reaches its closest parent on one, as a touch on a
+---part of a screen does, for the sources it doesn't have already
+function UIElement:takePresses()
+  local holder = self.parent
+  while holder and next(holder.focusedFrom) == nil and not holder.isFocusRoot do
+    holder = holder.parent
+  end
+  if not holder then
+    return
+  end
+  local inputSources = {}
+  for inputSource in pairs(holder.isFocusRoot and holder.focusedChild or holder.focusedFrom) do
+    if self.focusedFrom[inputSource] ~= holder then
+      inputSources[#inputSources + 1] = inputSource
+    end
+  end
+  for _, inputSource in ipairs(inputSources) do
+    holder:focusChild(self, inputSource)
+  end
+end
+
+---Gives the element, shown over the screen, the any-player source's presses from the element the screen gives them to, such as
+---its page, rather than from deeper down, where a row the screen rebuilds under the element would take them back
+---@param screen UiElement the root of the scene the element shows over
+function UIElement:takePressesOver(screen)
+  local focuser = screen.focusedChild[InputSource.anyPlayer] or screen
+  focuser:focusChild(self, InputSource.anyPlayer)
+end
+
+---Gives the presses back to the elements they came from, each passing them on to what it has selected
+function UIElement:givePressesBack()
+  for inputSource, focuser in pairs(self.focusedFrom) do
+    self:resignFocus(inputSource)
+    focuser:onFocus(inputSource)
+  end
+end
+
+---@param inputSource InputSource
+---@return boolean # true if the input source's presses go to this element first
+function UIElement:hasFocus(inputSource)
+  return self.focusedChild[inputSource] == nil and (self.focusedFrom[inputSource] ~= nil or self.isFocusRoot == true)
 end
 
 ---Returns a formatted tree of this element and all children with class name, TYPE, and root position

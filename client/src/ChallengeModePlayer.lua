@@ -25,7 +25,6 @@ MatchParticipant)
 ChallengeModePlayer.TYPE = "ChallengeModePlayer"
 
 local function characterForStageNumber(stageNumber)
-  -- Get all other characters than the player character
   local otherCharacters = {}
   for _, currentCharacter in ipairs(visibleCharacters) do
     if currentCharacter ~= config.character and characters[currentCharacter]:isBundle() == false then
@@ -33,7 +32,6 @@ local function characterForStageNumber(stageNumber)
     end
   end
 
-  -- If we couldn't find any characters, try sub characters as a last resort
   if #otherCharacters == 0 then
     for _, currentCharacter in ipairs(visibleCharacters) do
       if characters[currentCharacter]:isBundle() == true then
@@ -85,8 +83,6 @@ function ChallengeModePlayer.createFromReplayMetadata(stackMetadata)
   player:setPanels(stackMetadata.panelId)
   player.settings.difficulty = stackMetadata.challengeModeDifficulty
   player.settings.level = stackMetadata.stageIndex
-
-  -- see if things like attackEngineSettings and healthSettings need to be loaded on the ChallengeModePlayer too - I think not
 
   return player
 end

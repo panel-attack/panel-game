@@ -24,9 +24,11 @@ Lots of legacy values were used, scaling was broken etc. Exists only for backwar
 Version: 2  
 Mostly worked, but had some positioning bugs and various offsets were in different coordinates and scales. Exists only for backward compatibility.  
 Version: 3  
-The current version. All on screen graphics that are associated with a player are positioned relative to the players stack in absolute screen coordinates.  
+All on screen graphics that are associated with a player are positioned relative to the players stack in absolute screen coordinates.  
 All non player screen elements are positioned in absolute screen coordinates relative to the top left.  
-All example values in this document assume theme version 3. Please do not create themes using older versions as they may no longer be supported in the future!
+Version: 4  
+The current version. Positions are as in version 3, and the config names the theme's id in "id", which has to be a string. The game stores the id of the theme the player picked, so a theme keeps it however its folder is renamed, and two themes can't have the same id. A theme of an older version has its folder name as its id. A theme of version 4 without an id can't be used, and the game lists it at startup with the reason.  
+All example values in this document assume theme version 4. Please do not create themes using older versions as they may no longer be supported in the future!
 
 -----------------------------------------------------------
 
@@ -152,8 +154,10 @@ p2_select_screen_cursor2
 
 #### Character Selection Player Indicator 
 
-In multiplayer, various selection submenus have a marker to show which player the setting belongs to.  
-The image used for this is called p1 or p2 respectively for each player number.
+Various selection submenus have a marker to show which player the setting belongs to.  
+The image used for this is called p1 or p2 respectively for each player number.  
+Recommended size: 36x28px (2x resolution)  
+An image of another size is scaled to fit the same space, keeping its aspect ratio. Leave no transparent border around the number, as it makes the number smaller.
 
 #### Button Overlays
 
@@ -171,6 +175,16 @@ Additionally it used ingame during the countdown.
 
 `hint`: Icon displayed on puzzle menu buttons when the puzzle has a solution/hint available. Overlaid on the right side of the button.
 `complete`: Icon displayed on puzzle menu buttons when the puzzle has been completed. Overlaid on the right side of the button, positioned to the left of the hint icon if both are present.
+
+#### League pictures
+
+The online lobby shows each player's league as the picture of the league's name in `menu/leagues`, such as `menu/leagues/Gold`, with their rating shimmering over the picture's circle. `menu/leagues/leagues.json` gives, for each league by name, the middle of the picture's circle as fractions of the picture's width and height (`circleMiddle`) and the colors of the rating (`textColors`), each a red, green and blue from 0 to 1: its letters shade from the `top` color down to the `bottom` color inside a line of the `outline` color, with a shine sweeping across them. Taking them from the picture's own colors, a light tint, its main color and its darkest shade, makes the rating go with the picture:
+
+```json
+{"Gold": {"circleMiddle": [0.5, 0.573], "textColors": {"top": [1, 0.961, 0.761], "bottom": [0.949, 0.761, 0.227], "outline": [0.29, 0.184, 0]}}}
+```
+
+A theme that draws its own league pictures gives its own `leagues.json`; a league it leaves out uses the default theme's.
 
 #### Level display
 
@@ -513,14 +527,62 @@ If `main` exists but `select_screen` does not, `main` will play in character sel
 
 ## Miscellaneous assets
 
-### Font
+### Fonts
 
-You may provide a font by simply dropping a .ttf or .otf font file in the theme folder.  
+A theme has three named fonts that text can be written in:
 
-#### config
+- `heading`: titles
+- `body`: running text, and all text that doesn't choose a font
+- `strong`: text that stands out, such as the label of a menu row
 
-The font's size can be changed in the config.json file with the parameter font_size.  
-The value given should be a whole number.
+Name the font files in config.json with `fonts`, each path written from the theme folder:
+
+```json
+"fonts": {
+  "heading": "fonts/Sora-Bold.ttf",
+  "body": "fonts/Figtree-Regular.ttf",
+  "strong": "fonts/Figtree-SemiBold.ttf"
+}
+```
+
+A font you leave out is the default theme's.  
+A theme whose config.json names no `fonts` and that has a .ttf or .otf file directly in its folder is written in the first such file by name in all three fonts. The game saves that file to config.json as each font the first time it loads the theme, leaving out `font_size`, which is ignored, so you can change each font there.  
+A language with its own script, such as Japanese or Thai, is written in that language's font instead, and letters a font lacks are taken from the other fonts.
+
+### Text colors
+
+A theme gives the colors text is written in, each named by the role of the text:
+
+- `normal`: ordinary text
+- `dimmed`: text that matters less than the text around it, such as the heading over a value or the name of a mod that is off
+- `highlighted`: a message that should catch the eye, such as the one for a new controller
+- `accent`: the heading of a puzzle's goals, and the line over a menu card's heading naming what kind of thing it shows
+- `objective`: a puzzle goal that isn't met yet
+- `complete`: a puzzle goal that is met
+- `selected`: the title of the menu row the selection is on, and its icon
+- `subtitle`: the line under a menu row's title, and text that goes with a heading and matters less than it, such as the menus above a menu screen's heading and a menu card's description
+- `keyBinding`: the key a key binding row binds, written on its light pill
+- `picked`: the name of a button group's picked choice, and the value of a highlighted badge, written on their fill
+
+Give them in config.json with `textColors`, each as its red, green and blue from 0 to 1:
+
+```json
+"textColors": {
+  "normal": [1, 1, 1],
+  "dimmed": [0.7, 0.7, 0.8],
+  "highlighted": [1, 1, 0.3],
+  "accent": [1, 0.8, 0.2],
+  "objective": [0.9, 0.7, 0.1],
+  "complete": [0.4, 0.9, 0.4],
+  "selected": [0.9647, 0.7804, 0.3686],
+  "subtitle": [0.7216, 0.7529, 0.8784],
+  "keyBinding": [0.102, 0.1255, 0.2745],
+  "picked": [0.1412, 0.0941, 0.2824]
+}
+```
+
+A color you leave out is the default theme's.  
+Only text in menus and boxes is written in these colors so far: numbers drawn from sprite fonts and a few screens that draw their text directly are not.
 
 ### Character selection filters
 

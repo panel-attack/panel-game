@@ -38,6 +38,13 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 ---@field winners MatchParticipant[]
 ---@field panelSource PanelSource
 ---@field gameMode GameMode
+---@field stackSettings table<MatchParticipant, StackSettings>? settings human players' stacks play with instead of their own
+
+-- Settings a human player's stack is created with, each one in place of the player's own
+---@class StackSettings
+---@field level integer? the modern level the stack shows, matching levelData
+---@field levelData LevelData?
+---@field inputMethod InputMethod?
 
 --- The ClientMatch is a way to create a match that will run with graphics and sounds on a client.
 ---@class ClientMatch : Signal
@@ -65,9 +72,13 @@ end)
 
 local countdownEnd = consts.COUNTDOWN_START + consts.COUNTDOWN_LENGTH
 
+ClientMatch.PAUSE_TITLE_Y = 260
+ClientMatch.PAUSE_SUBTITLE_Y = 290
+
 ---@param battleRoom BattleRoom
-function ClientMatch.createFromBattleRoom(battleRoom)
-  local clientMatch = ClientMatch.createFromGameMode(battleRoom.players, battleRoom.mode, battleRoom:createPanelSource(), battleRoom.ranked, battleRoom.preferredStageId)
+---@param stackSettings table<MatchParticipant, StackSettings>?
+function ClientMatch.createFromBattleRoom(battleRoom, stackSettings)
+  local clientMatch = ClientMatch.createFromGameMode(battleRoom.players, battleRoom.mode, battleRoom:createPanelSource(), battleRoom.ranked, battleRoom.preferredStageId, stackSettings)
 
   clientMatch.supportsPause = not battleRoom.online or (#battleRoom.players == 1 and battleRoom.players[1].isLocal)
 
@@ -75,11 +86,13 @@ function ClientMatch.createFromBattleRoom(battleRoom)
 end
 
 ---@param gameMode GameMode
+---@param stackSettings table<MatchParticipant, StackSettings>?
 ---@return ClientMatch
-function ClientMatch.createFromGameMode(players, gameMode, panelSource, ranked, stageId)
+function ClientMatch.createFromGameMode(players, gameMode, panelSource, ranked, stageId, stackSettings)
   local clientMatch = ClientMatch(players, ranked)
   clientMatch:setStage(stageId)
   clientMatch.gameMode = gameMode
+  clientMatch.stackSettings = stackSettings
   clientMatch.stackInteraction = gameMode.stackInteraction
   clientMatch.matchRules = gameMode.matchRules
   clientMatch.panelSource = panelSource
@@ -96,8 +109,6 @@ end
 function ClientMatch.createFromReplay(replay, players)
   local engine = Match.createFromReplay(replay)
 
-  -- we only need to reconstruct the players from the metadata
-  -- unless we already got them passed in
   players = players or {}
 
   for _, stackMetadata in ipairs(replay.metadata.stacks) do
@@ -128,11 +139,9 @@ function ClientMatch.createFromReplay(replay, players)
 
   clientMatch.players = players
 
-  -- and assign their stacks from the engine
   for i, player in ipairs(clientMatch.players) do
     local clientStack = player:createClientStack(clientMatch.engine.stacks[i])
     if replay.metadata.completed then
-      -- watching a finished replay
       clientStack:setMaxRunsPerFrame(1)
     elseif not clientMatch:hasLocalPlayer() and player.human then
       ---@cast clientStack PlayerStack
@@ -152,17 +161,18 @@ function ClientMatch:setupFromGameMode()
   self.stacks = {}
 
   for i, player in ipairs(self.players) do
+    local stackSettings = self.stackSettings and self.stackSettings[player]
     local engineStack
-    local clientStack
     if player.human then
-      engineStack = self.engine:createStackWithSettings(player.settings.levelData, player.isLocal, player.settings.inputMethod)
+      local levelData = stackSettings and stackSettings.levelData or player.settings.levelData
+      local inputMethod = stackSettings and stackSettings.inputMethod or player.settings.inputMethod
+      engineStack = self.engine:createStackWithSettings(levelData, player.isLocal, inputMethod)
     else
       ---@cast player ChallengeModePlayer
       engineStack = self.engine:createSimulatedStackWithSettings(player.settings.attackEngineSettings, player.settings.healthSettings)
     end
 
-    clientStack = player:createClientStack(engineStack)
-    self.stacks[i] = clientStack
+    self.stacks[i] = player:createClientStack(engineStack, stackSettings)
   end
 
   if self.stackInteraction == GameModes.StackInteractions.ATTACK_ENGINE then
@@ -209,10 +219,7 @@ function ClientMatch:run()
   end
 
   for _, stack in ipairs(self.stacks) do
-    -- if stack.cpu then
-    --   stack.cpu:run(stack)
-    -- end
-    if stack.is_local and stack.send_controls and not stack:game_ended() --[[and not stack.cpu]] then
+    if stack.is_local and stack.send_controls and not stack:game_ended() then
       ---@cast stack PlayerStack
       stack:send_controls()
     end
@@ -243,7 +250,6 @@ function ClientMatch:handleMatchEnd()
   self.ended = true
   -- this prepares everything about the replay except the save location
   self:finalizeReplay()
-  -- execute callbacks
   self:emitSignal("matchEnded", self)
 end
 
@@ -374,8 +380,13 @@ function ClientMatch:setCountdown(doCountdown)
   self.engine:setCountdown(doCountdown)
 end
 
+-- A match rewound from its end runs again, and is decided anew when it reaches an end
 function ClientMatch:rewindToFrame(frame)
   self.engine:rewindToFrame(frame)
+  if self.ended and not self.engine:hasEnded() then
+    self.ended = false
+    self.winners = nil
+  end
 end
 
 ---@return ReplayV3?
@@ -467,7 +478,6 @@ end
 
 function ClientMatch:playTimeLimitDepletingSfx()
   if self.engine.timeLimit then
-    -- have to account for countdown
     if self.engine.clock >= self.panicTickStartTime then
       local tickIndex = math.ceil((self.engine.clock - self.panicTickStartTime) / 60)
       if self.panicTicksPlayed[tickIndex] == false then
@@ -524,10 +534,8 @@ function ClientMatch:drawMatchLabel(drawable, themePositionOffset, scale)
   local y = self:matchelementOriginY() + themePositionOffset[2]
 
   if themes[config.theme]:offsetsAreFixed() then
-    -- align in center
     x = x - math.floor(drawable:getWidth() * 0.5 * scale)
   else 
-    -- align left, no adjustment
   end
   GraphicsUtil.draw(drawable, x, y, 0, scale, scale)
 end
@@ -539,7 +547,6 @@ function ClientMatch:drawMatchTime(timeString, themePositionOffset, scale)
 end
 
 function ClientMatch:drawTimer()
-  -- Draw the timer for time attack
   local frames = 0
   local stack = self.stacks[1]
   if stack ~= nil and stack.engine.stopWatch ~= nil and tonumber(stack.engine.stopWatch) ~= nil then
@@ -571,7 +578,6 @@ function ClientMatch:drawMatchType()
 end
 
 function ClientMatch:drawCommunityMessage()
-  -- Draw the community message
   if not DebugSettings.showStackDebugInfo() then
     GraphicsUtil.printf(join_community_msg or "", 0, 668, consts.CANVAS_WIDTH, "center")
   end
@@ -607,7 +613,6 @@ function ClientMatch:render()
 
     if self:hasLocalPlayer() then
       if tableUtils.trueForAny(self.stacks, isRollbackActive) then
-        -- let the player know that rollback is active
         local iconSize = 60
         local icon_width, icon_height = themes[config.theme].images.IMG_bug:getDimensions()
         local x = 5
@@ -616,7 +621,6 @@ function ClientMatch:render()
       end
     else
       if tableUtils.trueForAny(self.stacks, function(stack) return stack.engine.framesBehind > MAX_LAG * 0.75 end) then
-        -- let the spectator know the game is about to die
         local iconSize = 60
         local icon_width, icon_height = themes[config.theme].images.IMG_bug:getDimensions()
         local x = (consts.CANVAS_WIDTH / 2) - (iconSize / 2)
@@ -630,13 +634,6 @@ function ClientMatch:render()
     local padding = 14
     local drawX = 500
     local drawY = -4
-
-    -- drawY = drawY + padding
-    -- GraphicsUtil.printf("Time Spent Running " .. self.timeSpentRunning * 1000, drawX, drawY)
-
-    -- drawY = drawY + padding
-    -- local totalTime = love.timer.getTime() - self.createTime
-    -- GraphicsUtil.printf("Total Time " .. totalTime * 1000, drawX, drawY)
 
     drawY = drawY + padding
     local totalTime = love.timer.getTime() - self.engine.createTime
@@ -663,7 +660,6 @@ function ClientMatch:render()
 
     self:renderAttacksAndEffects()
 
-    -- Draw VS HUD
     if self.stackInteraction == GameModes.StackInteractions.VERSUS or self.replay.metadata.gameModeName == "VS" then
       if tableUtils.trueForAll(self.players, MatchParticipant.isHuman) or self.ranked then
         self:drawMatchType()
@@ -688,8 +684,7 @@ end
 function ClientMatch:draw_pause(title, subtitle)
   if not self.renderDuringPause then
     local image = themes[config.theme].images.pause
-    local scale = consts.CANVAS_WIDTH / math.max(image:getWidth(), image:getHeight()) -- keep image ratio
-    -- adjust coordinates to be centered
+    local scale = consts.CANVAS_WIDTH / math.max(image:getWidth(), image:getHeight())
     local x = consts.CANVAS_WIDTH / 2
     local y = consts.CANVAS_HEIGHT / 2
     local xOffset = math.floor(image:getWidth() * 0.5)
@@ -697,9 +692,8 @@ function ClientMatch:draw_pause(title, subtitle)
 
     GraphicsUtil.draw(image, x, y, 0, scale, scale, xOffset, yOffset)
   end
-  local y = 260
-  GraphicsUtil.printf(loc(title), 0, y, consts.CANVAS_WIDTH, "center", nil, 1, 10)
-  GraphicsUtil.printf(loc(subtitle), 0, y + 30, consts.CANVAS_WIDTH, "center", nil, 1)
+  GraphicsUtil.printf(loc(title), 0, ClientMatch.PAUSE_TITLE_Y, consts.CANVAS_WIDTH, "center", nil, 1, 10)
+  GraphicsUtil.printf(loc(subtitle), 0, ClientMatch.PAUSE_SUBTITLE_Y, consts.CANVAS_WIDTH, "center", nil, 1)
 end
 
 function ClientMatch:getWinners()
@@ -718,6 +712,18 @@ function ClientMatch:getWinners()
     return self.winners
   else
     return self.winners
+  end
+end
+
+-- Returns the player who won the match alone, nil while it runs and when it was aborted, drawn or won by several
+---@return MatchParticipant?
+function ClientMatch:getSoleWinner()
+  if self.engine.aborted then
+    return nil
+  end
+  local winners = self:getWinners()
+  if winners and #winners == 1 then
+    return winners[1]
   end
 end
 

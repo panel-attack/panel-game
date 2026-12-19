@@ -1,5 +1,6 @@
 local InputDeviceOverlay = require("client.src.scenes.components.InputDeviceOverlay")
 local Player = require("client.src.Player")
+local UIElement = require("client.src.ui.UIElement")
 local consts = require("common.engine.consts")
 local input = require("client.src.inputManager")
 
@@ -29,6 +30,8 @@ local function withOneAssignedPlayer(test)
   player.playerNumber = 1
   player:restrictInputs(configurations[1])
   local overlay = InputDeviceOverlay({players = {player}})
+  -- the overlay takes the focus from the element it is on
+  UIElement({}):addChild(overlay)
 
   local ok, err = pcall(test, overlay, player)
 
@@ -111,3 +114,78 @@ local function aDeviceNoPlayerHasOnlyReopensTheOverlayWhenAsked()
 end
 
 aDeviceNoPlayerHasOnlyReopensTheOverlayWhenAsked()
+
+-- On a phone the overlay covers the whole screen, its title, player slots and leave button centered across it
+local function onAPhoneTheOverlayCoversTheScreenWithItsContentCentered()
+  withOneAssignedPlayer(function(overlay)
+    local screen = overlay.parent
+    screen:setFixedSize(390, 844)
+    overlay:setVisibility(true)
+    screen:layOut()
+
+    assert(overlay.layoutRect.width == 390 and overlay.layoutRect.height == 844, "the overlay covers the screen, is " ..
+           overlay.layoutRect.width .. "x" .. overlay.layoutRect.height)
+    for name, element in pairs({title = overlay.titleLabel, slots = overlay.slotsContainer, leave = overlay.backButton}) do
+      local x, y = element:getScreenPos()
+      local centerX = x + element.layoutRect.width / 2
+      assert(math.abs(centerX - 195) <= 1, "the " .. name .. " is centered across the screen, its center at " .. centerX)
+      assert(y >= 0 and y + element.layoutRect.height <= 844, "the " .. name .. " is on the screen")
+    end
+  end)
+end
+
+onAPhoneTheOverlayCoversTheScreenWithItsContentCentered()
+
+-- Opens the overlay with the assignments released and holds the player's device key until the overlay assigns it
+---@param overlay InputDeviceOverlay
+local function assignByHoldingTheAssignedKey(overlay)
+  overlay:openWithAssignmentsReleased()
+  pressKey(ASSIGNED_KEY)
+  local heldSeconds = 0
+  while not overlay.players[1]:hasInputConfiguration() do
+    assert(heldSeconds < 1, "holding the key assigns its device")
+    input:update(consts.FRAME_RATE)
+    overlay:updateSelf(consts.FRAME_RATE)
+    heldSeconds = heldSeconds + consts.FRAME_RATE
+  end
+end
+
+-- a stick resting past its threshold or a second controller's button reads as held, and must not keep the overlay open
+local function aHeldKeyOfNoAssignedDeviceDoesNotKeepTheOverlayOpen()
+  withOneAssignedPlayer(function(overlay, player)
+    assignByHoldingTheAssignedKey(overlay)
+    input:keyReleased(ASSIGNED_KEY)
+    input:keyPressed(UNASSIGNED_KEY)
+
+    for _ = 1, 60 do
+      input:update(consts.FRAME_RATE)
+      overlay:updateSelf(consts.FRAME_RATE)
+    end
+
+    assert(not overlay:isActive(), "every player has a device, so the overlay closes")
+    assert(player.inputConfiguration == input.inputConfigurations[1])
+  end)
+end
+
+aHeldKeyOfNoAssignedDeviceDoesNotKeepTheOverlayOpen()
+
+-- the hold that picked a device must not also act on the scene below, such as selecting the character under the cursor
+local function theKeyHeldToPickADeviceIsIgnoredAfterTheOverlayCloses()
+  withOneAssignedPlayer(function(overlay, player)
+    assignByHoldingTheAssignedKey(overlay)
+
+    for _ = 1, 60 do
+      input:update(consts.FRAME_RATE)
+      overlay:updateSelf(consts.FRAME_RATE)
+    end
+
+    assert(not overlay:isActive(), "every player has a device, so the overlay closes")
+    assert(not player.inputConfiguration.isPressed[BOUND_KEY_NAME], "the key held to pick the device is ignored until released")
+    input:keyReleased(ASSIGNED_KEY)
+    input:update(consts.FRAME_RATE)
+    pressKey(ASSIGNED_KEY)
+    assert(player.inputConfiguration.isDown[BOUND_KEY_NAME], "a new press of the key reaches the player")
+  end)
+end
+
+theKeyHeldToPickADeviceIsIgnoredAfterTheOverlayCloses()

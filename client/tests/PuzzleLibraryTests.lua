@@ -6,6 +6,7 @@ local Scores = require("client.src.scores")
 local class = require("common.lib.class")
 local consts = require("common.engine.consts")
 local logger = require("common.lib.logger")
+local json = require("common.lib.dkjson")
 local util = require("common.lib.util")
 
 local PuzzleLibraryTests = class(function() end)
@@ -153,10 +154,129 @@ function PuzzleLibraryTests.testShippedGoalListPuzzlesKeepBetasOldUUIDsAheadOfTh
   assert(found == 5, "found " .. found .. " of the 5 puzzles beta gave Old UUIDs")
 end
 
+-- A puzzle a file of the player's has that can't be loaded is kept with why by the file's path, for the mod validation screen
+function PuzzleLibraryTests.testAHiddenPuzzleIsKeptByItsFile()
+  local folder = "puzzleLibraryTestsHidden"
+  local path = folder .. "/broken.json"
+  love.filesystem.createDirectory(folder)
+  love.filesystem.write(path, json.encode({
+    Version = 4,
+    ["Puzzle Sets"] = {{["Set Name"] = "Broken", Puzzles = {
+      {["Puzzle Type"] = {"Empty Board"}, StartTiming = "Immediately", Moves = 1, Stack = "011010"},
+      {["Puzzle Type"] = {"Empty Board"}, StartTiming = "Immediately", Moves = 1, Stack = "1=1212"}
+    }}}
+  }))
+
+  local puzzleLibrary = PuzzleLibrary()
+  local ok, puzzleSet = pcall(puzzleLibrary.puzzleSetFromPath, puzzleLibrary, folder)
+
+  love.filesystem.remove(path)
+  love.filesystem.remove(folder)
+  assert(ok, puzzleSet)
+  assert(#puzzleSet.puzzleSets[1].puzzles == 1, "the valid puzzle should still load")
+  local reason = puzzleLibrary.problemsByFile[path]
+  assert(reason and reason:find("Hiding puzzle 2 of set Broken", 1, true) and reason:find("invalid garbage notation", 1, true),
+         "the hidden puzzle should be kept with why by its file, got " .. tostring(reason))
+end
+
+-- A puzzle file in the old format, a list of stacks and swap limits by set name, keeps the puzzles it hides with why too
+function PuzzleLibraryTests.testAHiddenPuzzleOfAnOldFormatFileIsKeptByItsFile()
+  local folder = "puzzleLibraryTestsHiddenOld"
+  local path = folder .. "/old.json"
+  love.filesystem.createDirectory(folder)
+  love.filesystem.write(path, json.encode({Old = {{"011010", 1}, {"1=1212", 1}}}))
+
+  local puzzleLibrary = PuzzleLibrary()
+  local ok, puzzleSet = pcall(puzzleLibrary.puzzleSetFromPath, puzzleLibrary, folder)
+
+  love.filesystem.remove(path)
+  love.filesystem.remove(folder)
+  assert(ok, puzzleSet)
+  assert(#puzzleSet.puzzleSets[1].puzzles == 1, "the valid puzzle should still load")
+  local reason = puzzleLibrary.problemsByFile[path]
+  assert(reason and reason:find("invalid garbage notation", 1, true),
+         "the hidden puzzle should be kept with why by its file, got " .. tostring(reason))
+end
+
+-- A puzzle file that can't be read doesn't stop the others loading, which boot does, and is kept with why
+function PuzzleLibraryTests.testAPuzzleFileThatCannotBeReadIsKeptByItsPath()
+  local folder = "puzzleLibraryTestsUnreadable"
+  local reasonsByFile = {
+    [folder .. "/cutOff.json"] = {text = "{\"Version\": 4, ", reason = "isn't valid JSON"},
+    [folder .. "/noSets.json"] = {text = json.encode({Version = 4}), reason = "it has no Puzzle Sets list"},
+    [folder .. "/noStack.json"] = {
+      text = json.encode({Version = 2, ["Puzzle Sets"] = {{["Set Name"] = "No Stack", Puzzles = {{["Puzzle Type"] = "moves", Moves = 1}}}}}),
+      reason = "it couldn't be read"
+    },
+  }
+  local wholePath = folder .. "/whole.json"
+  love.filesystem.createDirectory(folder)
+  for path, brokenFile in pairs(reasonsByFile) do
+    love.filesystem.write(path, brokenFile.text)
+  end
+  love.filesystem.write(wholePath, json.encode({
+    Version = 4,
+    ["Puzzle Sets"] = {{["Set Name"] = "Whole", Puzzles = {
+      {["Puzzle Type"] = {"Empty Board"}, StartTiming = "Immediately", Moves = 1, Stack = "011010"}
+    }}}
+  }))
+
+  local puzzleLibrary = PuzzleLibrary()
+  local ok, puzzleSet = pcall(puzzleLibrary.puzzleSetFromPath, puzzleLibrary, folder)
+
+  for path, _ in pairs(reasonsByFile) do
+    love.filesystem.remove(path)
+  end
+  love.filesystem.remove(wholePath)
+  love.filesystem.remove(folder)
+  assert(ok, puzzleSet)
+  assert(#puzzleSet.puzzleSets == 1 and puzzleSet.puzzleSets[1].setName == "Whole", "the readable file should still load")
+  for path, brokenFile in pairs(reasonsByFile) do
+    local reason = puzzleLibrary.problemsByFile[path]
+    assert(reason and reason:find(brokenFile.reason, 1, true),
+           path .. " should be kept with \"" .. brokenFile.reason .. "\", got " .. tostring(reason))
+  end
+end
+
+-- A set left out for an unsupported property of a set inside it is the one the problem names as hidden
+function PuzzleLibraryTests.testASetHiddenForItsInnerSetNamesBoth()
+  local folder = "puzzleLibraryTestsNestedSet"
+  local path = folder .. "/nested.json"
+  love.filesystem.createDirectory(folder)
+  love.filesystem.write(path, json.encode({
+    Version = 4,
+    ["Puzzle Sets"] = {{["Set Name"] = "Outer", ["Puzzle Sets"] = {{["Set Name"] = "Inner", Unknown = 1}}}}
+  }))
+
+  local puzzleLibrary = PuzzleLibrary()
+  local ok, puzzleSet = pcall(puzzleLibrary.puzzleSetFromPath, puzzleLibrary, folder)
+
+  love.filesystem.remove(path)
+  love.filesystem.remove(folder)
+  assert(ok, puzzleSet)
+  local reason = puzzleLibrary.problemsByFile[path]
+  assert(reason and reason:find("Hiding set Outer because set Inner has the unsupported property Unknown", 1, true),
+         "the problem should name the hidden set and the set with the property, got " .. tostring(reason))
+end
+
+-- The puzzle files the game ships load whole, as reading a file leaves out what it can't load
+function PuzzleLibraryTests.testShippedPuzzleFilesHaveNoProblems()
+  local puzzleLibrary = PuzzleLibrary()
+  puzzleLibrary:puzzleSetFromPath(consts.PUZZLES_LOAD_DIRECTORY)
+  for path, problems in pairs(puzzleLibrary.problemsByFile) do
+    error(path .. " has problems:\n" .. problems)
+  end
+end
+
 -- Run the tests
 PuzzleLibraryTests.testCurrentTrainingPuzzleIndicesFilteringAndHistogram()
 PuzzleLibraryTests.testAWinUnderAnOldUUIDStillCounts()
 PuzzleLibraryTests.testEveryShippedGoalListPuzzleCarriesItsChainPuzzleRecords()
 PuzzleLibraryTests.testShippedGoalListPuzzlesKeepBetasOldUUIDsAheadOfTheirChainUUID()
+PuzzleLibraryTests.testAHiddenPuzzleIsKeptByItsFile()
+PuzzleLibraryTests.testAHiddenPuzzleOfAnOldFormatFileIsKeptByItsFile()
+PuzzleLibraryTests.testAPuzzleFileThatCannotBeReadIsKeptByItsPath()
+PuzzleLibraryTests.testASetHiddenForItsInnerSetNamesBoth()
+PuzzleLibraryTests.testShippedPuzzleFilesHaveNoProblems()
 
 return PuzzleLibraryTests

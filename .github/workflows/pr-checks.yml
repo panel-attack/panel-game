@@ -1,6 +1,6 @@
 name: PR Checks
 
-# Both jobs are required checks on beta, so they run on every pull request and pass straight away when it changes nothing
+# The diagnostics and test jobs are required checks on beta, so they run on every pull request and pass straight away when it changes nothing
 # they check. A path filter on the trigger would leave them never reporting, and the pull request blocked.
 on:
   pull_request:
@@ -27,6 +27,7 @@ env:
     ^VsCodeStyleConfig\.lua-format$
     ^\.luarc\.json$
     ^build\.sh$
+    ^tools/
     ^\.github/workflows/(canary-release|create-love-archive)\.yml$
 
 jobs:
@@ -69,17 +70,26 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.changes.outputs.diagnostics == 'true'
 
+      - name: Install lua-language-server
+        if: steps.changes.outputs.diagnostics == 'true'
+        env:
+          VERSION: 3.15.0
+          SHA256: 4877b874c52fb7587707898da9026cc3a6c854d9bbab115ef49ac4e6a1b88007
+        run: |
+          archive="$RUNNER_TEMP/lua-language-server.tar.gz"
+          curl -fL "https://github.com/LuaLS/lua-language-server/releases/download/$VERSION/lua-language-server-$VERSION-linux-x64.tar.gz" \
+            -o "$archive"
+          echo "$SHA256  $archive" | sha256sum --check
+          mkdir "$RUNNER_TEMP/lua-language-server"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/lua-language-server"
+
       - name: Type Check and Lint
         id: typecheck
         if: steps.changes.outputs.diagnostics == 'true'
-        uses: mrcjkb/lua-typecheck-action@v0
-        with:
-          directories: .
-          configpath: .luarc.json
-          checklevel: Information
+        run: |
+          "$RUNNER_TEMP/lua-language-server/bin/lua-language-server" --check "$GITHUB_WORKSPACE" --checklevel=Information \
+            --check_format=json --check_out_path="$GITHUB_WORKSPACE/check.json" --logpath="$RUNNER_TEMP/lua-language-server-log"
         continue-on-error: true
-        env:
-          NO_COLOR: 1
 
       - name: Publish diagnostics annotations
         if: steps.typecheck.outcome == 'failure'
@@ -174,6 +184,31 @@ jobs:
 
           PYTHON
           exit 1
+
+  # Warns on each line a pull request adds that breaks a rule tools/lint checks, such as function names, the checks the
+  # pre-commit hook from tools/setup.sh runs; it never fails the pull request, as contributors without the hook only
+  # get told
+  lint:
+    name: Lint
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install LuaJIT
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y luajit
+
+      - name: Test the checks
+        run: luajit tools/lint/FunctionNameLintTests.lua && luajit tools/lint/LogicChainLintTests.lua
+
+      - name: Warn about new code that breaks the lint rules
+        run: |
+          git diff -U0 -M --diff-filter=AMR "origin/$GITHUB_BASE_REF...HEAD" -- '*.lua' \
+            | luajit tools/lint/lintChanges.lua --github
 
   love2d-tests:
     name: Test Suite

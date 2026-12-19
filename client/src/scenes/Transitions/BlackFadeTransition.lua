@@ -1,9 +1,14 @@
 local class = require("common.lib.class")
 local Transition = require("client.src.scenes.Transitions.Transition")
-local consts = require("common.engine.consts")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 
-local BlackFadeTransition = class(function(transition, startTime, duration, easing)
+-- Fades the old scene out to black over the first half and the new one in from black over the second
+---@class BlackFadeTransition : Transition
+---@field easing fun(progress: number): number how dark the screen is at each point of a half
+---@overload fun(startTime: number, duration: number, easing: fun(progress: number): number): BlackFadeTransition
+local BlackFadeTransition = class(
+---@param transition BlackFadeTransition
+function(transition, startTime, duration, easing)
   transition.easing = easing
 end,
 Transition)
@@ -16,8 +21,9 @@ function BlackFadeTransition:draw()
     alpha = self.easing(self.progress * 2 - (self.progress - 0.5) * 4)
   end
   self:getDrawnScene():draw()
+  local width, height = GAME.globalCanvas:getDimensions()
   GraphicsUtil.setColor(0, 0, 0, alpha)
-  GraphicsUtil.drawRectangle("fill", 0, 0, consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  GraphicsUtil.drawRectangle("fill", 0, 0, width, height)
   GraphicsUtil.setColor(1, 1, 1, 1)
 end
 

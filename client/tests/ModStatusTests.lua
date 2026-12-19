@@ -6,6 +6,7 @@ local Character = require("client.src.mods.Character")
 local Stage = require("client.src.mods.Stage")
 local StageLoader = require("client.src.mods.StageLoader")
 local StageCarousel = require("client.src.ui.StageCarousel")
+local Theme = require("client.src.mods.Theme")
 local tableUtils = require("common.lib.tableUtils")
 
 -- saves in these tests go to this folder of the save directory so they never touch the player's settings
@@ -178,6 +179,16 @@ local function testMovingAModUpSavesTheFolderOrder()
   assert(tree.settings:getStatus("characters", "Pack") == "shown", "the new entry records the folder's status")
 end
 
+-- a drag drops a mod several places away, which moves it there and leaves the mods it passed in their order
+local function testMovingAModSeveralPlacesShiftsTheModsItPasses()
+  local tree = buildFolderTree()
+
+  local moved = tree:moveWithinFolderAndSave(tree:getNodeByKey("Pack/Brock"), 2)
+
+  assert(moved, "brock can move to the end")
+  assertIds(tree.settings:getEntries("characters")["Pack"].order, {"Leaders", "Misty", "Brock"}, "the pack's order")
+end
+
 local function testMovingTheFirstModUpIsRefused()
   local tree = buildFolderTree()
 
@@ -190,7 +201,7 @@ local function testThemeListsNoLongerFilterTheSelection()
   local visibleBefore = shallowcpy(visibleCharacters)
   love.filesystem.createDirectory(themeFolder)
   love.filesystem.write(themeFolder .. "/characters.txt", visibleCharacters[1])
-  themes[themeFolder] = {path = themeFolder}
+  themes[themeFolder] = Theme(themeFolder, themeFolder)
   config.theme = themeFolder
 
   local success, err = pcall(CharacterLoader.refreshCharacters)
@@ -278,6 +289,7 @@ run(testHidingTheLastShownModIsRefused)
 run(testTurningOffTheLastSubModOfAnEnabledBundleIsRefused)
 run(testTurningOffTheFolderOfABundleAndItsSubModsIsAllowed)
 run(testMovingAModUpSavesTheFolderOrder)
+run(testMovingAModSeveralPlacesShiftsTheModsItPasses)
 run(testMovingTheFirstModUpIsRefused)
 testThemeListsNoLongerFilterTheSelection()
 testHidingACharacterTakesItOutOfRandom()

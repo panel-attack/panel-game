@@ -1,9 +1,13 @@
 local class = require("common.lib.class")
 local UiElement = require("client.src.ui.UIElement")
+local Layout = require("client.src.ui.Layout")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
-local consts = require("common.engine.consts")
+local InputSource = require("client.src.input.InputSource")
+local HintBar = require("client.src.ui.HintBar")
 
--- Full-screen semi-transparent overlay that holds a centered UI element
+local SCREEN_EDGE_ROOM = 12
+
+-- Semi-transparent overlay covering its parent, the screen it is put on, that holds a centered UI element
 -- Closes on click outside content area
 ---@class OverlayContainer : UiElement
 ---@field content UiElement? The centered content element
@@ -16,18 +20,20 @@ local OverlayContainer = class(
     self.onClose = options.onClose
     self.active = false
 
-    self.width = consts.CANVAS_WIDTH
-    self.height = consts.CANVAS_HEIGHT
+    self:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = Layout.GROW})
+    self:setLayoutRule("childAlignment", Layout.CENTER)
     self:setVisibility(false)
 
     if self.content then
       self:addChild(self.content)
-      self.content.hAlign = "center"
-      self.content.vAlign = "center"
+      self:centerContent()
     end
   end,
   UiElement, "OverlayContainer"
 )
+
+OverlayContainer.CONTENT_ROOM = {left = SCREEN_EDGE_ROOM, right = SCREEN_EDGE_ROOM, top = SCREEN_EDGE_ROOM,
+                                 bottom = SCREEN_EDGE_ROOM + HintBar.HEIGHT}
 
 -- Opens the overlay
 function OverlayContainer:open()
@@ -49,6 +55,23 @@ function OverlayContainer:close()
   end
 end
 
+-- Puts the overlay over the screen, open, with the presses on the element in it
+---@param screen UiElement the root of the scene it shows over
+---@param focusedElement UiElement the element of the overlay that takes the presses
+function OverlayContainer:showOver(screen, focusedElement)
+  screen:addChild(self)
+  self:open()
+  self:takePressesOver(screen)
+  self:focusChild(focusedElement, InputSource.anyPlayer)
+end
+
+-- Takes the overlay off its screen without telling onClose, giving the presses back
+function OverlayContainer:dismiss()
+  self:givePressesBack()
+  self.active = false
+  self:detach()
+end
+
 -- Checks if the overlay is currently active
 ---@return boolean
 function OverlayContainer:isActive()
@@ -65,8 +88,17 @@ function OverlayContainer:setContent(content)
   self.content = content
   if self.content then
     self:addChild(self.content)
-    self.content.hAlign = "center"
-    self.content.vAlign = "center"
+    self:centerContent()
+  end
+end
+
+-- Places the content at the overlay's center: the overlay's flow centers it, and content that floats is pinned there,
+-- keeping the offset its own floating rule gave it
+function OverlayContainer:centerContent()
+  local floating = self.content.layoutRules.floating
+  if floating then
+    local offset = floating.offset
+    self.content:setLayoutRule("floating", Layout.floatAt("centerCenter", offset and offset.x, offset and offset.y))
   end
 end
 
@@ -76,8 +108,9 @@ function OverlayContainer:drawSelf()
     return
   end
 
-  GraphicsUtil.setColor(0, 0, 0, 0.75)
-  GraphicsUtil.drawRectangle("fill", 0, 0, self.width, self.height)
+  local dimColor = GAME.theme.colors.darkTransparentBackgroundColor
+  GraphicsUtil.setColor(dimColor[1], dimColor[2], dimColor[3], dimColor[4])
+  GraphicsUtil.drawRectangle("fill", 0, 0, self.layoutRect.width, self.layoutRect.height)
   GraphicsUtil.setColor(1, 1, 1, 1)
 end
 
@@ -90,8 +123,9 @@ function OverlayContainer:onTouch(x, y)
 
   if self.content then
     local contentX, contentY = self.content:getScreenPos()
-    local inContentBounds = x >= contentX and x < contentX + self.content.width and
-                           y >= contentY and y < contentY + self.content.height
+    local contentRect = self.content.layoutRect
+    local inContentBounds = x >= contentX and x < contentX + contentRect.width and
+                           y >= contentY and y < contentY + contentRect.height
 
     if not inContentBounds then
       self:close()
@@ -107,17 +141,6 @@ end
 function OverlayContainer:onRelease()
   if self.active then
     return true
-  end
-end
-
--- Input handler - closes overlay on ESC key
-function OverlayContainer:receiveInputsSelf(inputSource, dt)
-  if not self.active then
-    return
-  end
-
-  if inputSource:getInputs().isDown["MenuEsc"] then
-    self:close()
   end
 end
 

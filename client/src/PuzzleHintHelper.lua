@@ -33,12 +33,10 @@ function PuzzleHintHelper:parseSolution()
   local decompressedInputs = InputCompression.decompressInputString2(self.puzzle.solution)
   self.solutionInputs = {}
   
-  -- Convert input string to array of individual characters
   for i = 1, #decompressedInputs do
     self.solutionInputs[i] = string.sub(decompressedInputs, i, i)
   end
   
-  -- Extract swap positions from solution
   self:extractSwapPositions()
 end
 
@@ -85,10 +83,9 @@ function PuzzleHintHelper:isPlayerInSync()
     return false
   end
   
-  -- Check if all player swaps match solution swaps up to current position
   for i = 1, #playerSwapPositions do
     if i > #self.solutionSwapPositions then
-      return false -- player has made more swaps than solution
+      return false
     end
     
     local playerPos = playerSwapPositions[i]
@@ -111,7 +108,7 @@ function PuzzleHintHelper:getNextHint()
 
   local nextSwapIndex = #self.playerSwapPositions + 1
   if nextSwapIndex > #self.solutionSwapPositions then
-    return nil -- no more swaps in solution
+    return nil
   end
   
   return self.solutionSwapPositions[nextSwapIndex]

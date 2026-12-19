@@ -1,0 +1,35 @@
+{
+  "drawables": [
+    {
+      "id": "Back",
+      "filePath": "test_image",
+      "position": {"x": 4, "y": 6},
+      "tint": [1, 0, 0]
+    },
+    {
+      "id": "BackOverlap",
+      "filePath": "second_image",
+      "position": {"x": 30, "y": 20},
+      "tint": [0, 0, 1]
+    },
+    {
+      "id": "Shape",
+      "type": "Rectangle",
+      "size": {"width": 100, "height": 100},
+      "color": [0, 1, 0],
+      "alpha": 0.5
+    },
+    {
+      "id": "Front",
+      "filePath": "test_image",
+      "position": {"x": 70, "y": 10},
+      "tint": [1, 1, 0]
+    },
+    {
+      "id": "FrontOverlap",
+      "filePath": "second_image",
+      "position": {"x": 90, "y": 40},
+      "tint": [1, 0, 1]
+    }
+  ]
+}

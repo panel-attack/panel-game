@@ -1,79 +1,52 @@
 local PATH = (...):gsub('%.[^%.]+$', '')
 local UiElement = require(PATH .. ".UIElement")
 local class = require("common.lib.class")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 -- technically this value should be derived from the font size set for the label
 local SCROLL_STEP = 14
+local VERTICAL_CLIP = {vertical = true}
 
+-- Text that scrolls up and down inside its rect, by the keys and as every element that clips does. The label is in its flow.
+---@class ScrollText : UiElement
+---@field label Label
 local ScrollText = class(function(self, options)
   assert(options.label, "ScrollText needs a self.label for display!")
 
   self.label = options.label
   self:addChild(self.label)
-
-  self:setFocusable(true)
+  self:setLayoutRule("clip", VERTICAL_CLIP)
 end,
 UiElement)
 
-function ScrollText:receiveInputsSelf(inputSource, dt)
-  local inputs = inputSource:getInputs()
-  if inputs:isPressedWithRepeat("MenuUp", .25, 0.03) then
-    self:playMoveSfx()
-    if self.label.height > self.height - (SCROLL_STEP + 1) then
-      self.label.y = math.min((SCROLL_STEP + 1), self.label.y + SCROLL_STEP)
-    end
-  end
-  if inputs:isPressedWithRepeat("MenuDown", .25, 0.03) then
-    self:playMoveSfx()
-    if self.label.height > self.height - (SCROLL_STEP + 1) then
-      self.label.y = math.max(self.label.y - SCROLL_STEP, (self.height - (SCROLL_STEP + 1)) - self.label.height)
-    end
-  end
-  if inputs.isDown.MenuLeft then
-    self:playMoveSfx()
-    if self.label.height > self.height - (SCROLL_STEP + 1) then
-      self.label.y = math.min((SCROLL_STEP + 1), self.label.y + (self.height - (SCROLL_STEP + 1)))
-    end
-  end
-  if inputs.isDown.MenuRight then
-    self:playMoveSfx()
-    if self.label.height > self.height - (SCROLL_STEP + 1) then
-      self.label.y = math.max(self.label.y - (self.height - (SCROLL_STEP + 1)), (self.height - (SCROLL_STEP + 1)) - self.label.height)
-    end
-  end
-  if inputs.isDown["MenuEsc"] then
-    self:playCancelSfx()
-    self:onBack(inputSource)
-  end
-end
-
-function ScrollText:onTouch(x, y)
-  self.swiping = true
-  self.initialTouchY = y
-  self.originalY = self.label.y
-end
-
-function ScrollText:onDrag(x, y)
-  local yOffset = y - self.initialTouchY
-  if yOffset > 0 then
-    self.label.y = math.min((SCROLL_STEP + 1), self.originalY + yOffset)
-  else
-    self.label.y = math.max(self.originalY + yOffset, (self.height - (SCROLL_STEP + 1)) - self.label.height)
-  end
-end
-
-function ScrollText:onRelease(x, y)
-  self:onDrag(x, y)
-  self.swiping = false
-end
-
--- this should/may be overwritten by the parent
+---Up and down scroll by a line, left and right by a page
 ---@param inputSource InputSource
-function ScrollText:onBack(inputSource)
-  if self.onBackCallback then
-    self.onBackCallback()
+---@param dt number
+---@return boolean
+function ScrollText:handlePress(inputSource, dt)
+  local pageStep = self.layoutRect.height - SCROLL_STEP
+  local scroll
+  if inputSource:isPressedOrRepeating(UIKeyPress.UP, .25, 0.03) then
+    scroll = SCROLL_STEP
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.DOWN, .25, 0.03) then
+    scroll = -SCROLL_STEP
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.SCROLL_PAGE_UP) then
+    scroll = pageStep
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.SCROLL_PAGE_DOWN) then
+    scroll = -pageStep
+  else
+    return false
   end
-  self:yieldFocus(inputSource)
+  self:playMoveSfx()
+  self:scrollBy(0, scroll)
+  return true
+end
+
+---Leaves the text
+---@param inputSource InputSource
+function ScrollText:back(inputSource)
+  self:playCancelSfx()
+  self:resignFocus(inputSource)
 end
 
 return ScrollText

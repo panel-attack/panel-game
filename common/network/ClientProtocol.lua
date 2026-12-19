@@ -1,6 +1,7 @@
 local NetworkProtocol = require("common.network.NetworkProtocol")
 local msgTypes = NetworkProtocol.clientMessageTypes
 local consts = require("common.engine.consts")
+local GameModes = require("common.data.GameModes")
 
 local ClientProtocol = {}
 
@@ -116,7 +117,7 @@ function ClientProtocol.requestLeaderboard(gameModeId)
   return {
     messageType = msgTypes.jsonMessage,
     messageText = leaderboardRequestMessage,
-    responseTypes = {"leaderboard_report"}
+    responseTypes = {"leaderboardReport"}
   }
 end
 
@@ -160,7 +161,7 @@ end
 
 ---@param gameMode GameMode
 function ClientProtocol.sendRoomRequest(gameMode)
-  local gameModeData = gameMode:getGameModeJSONData()
+  local gameModeData = GameModes.getJSONData(gameMode)
   local roomRequestMessage = {
     recipient = "server",
     type = "roomRequest",

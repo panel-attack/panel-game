@@ -89,7 +89,6 @@ function ServerQueue.pop_next_with(self, ...)
       still_empty = false
       for j = 1, select("#", ...) do
         if msg[select(j, ...)] ~= nil then
-          --print("POP "..select(j, ...))
           self:remove(i)
           return msg
         end

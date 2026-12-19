@@ -1,6 +1,6 @@
 local class = require("common.lib.class")
-local tableUtils = require("common.lib.tableUtils")
 local UiElement = require("client.src.ui.UIElement")
+local Layout = require("client.src.ui.Layout")
 local Label = require("client.src.ui.Label")
 local TextButton = require("client.src.ui.TextButton")
 local StackPanel = require("client.src.ui.StackPanel")
@@ -9,7 +9,7 @@ local inputManager = require("client.src.inputManager")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local consts = require("common.engine.consts")
 local logger = require("common.lib.logger")
-local InputSource = require("client.src.input.InputSource")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 local HOLD_THRESHOLD = 0.25
 local AUTO_CLOSE_DELAY = 0.25
@@ -64,8 +64,8 @@ function(self, options)
   self.touchTargetSlot = nil
   self.autoCloseTimer = 0
   self.escapeHoldTime = 0
-  self.width = consts.CANVAS_WIDTH
-  self.height = consts.CANVAS_HEIGHT
+  self:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = Layout.GROW})
+  self:setLayoutRule("floating", Layout.floatAt("leftTop"))
   self:setVisibility(false)
 
   self:buildUi()
@@ -89,42 +89,36 @@ end
 
 -- Builds the main UI elements for the overlay
 function InputDeviceOverlay:buildUi()
-  -- Title
-  self.titleLabel = Label({
+  self.titleLabel = Label.createBody({
     text = "hold_button_device",
-    hAlign = "center",
-    vAlign = "top",
-    y = 60,
+    layoutRules = {floating = Layout.floatAt("centerTop", 0, 60)},
     fontSize = GraphicsUtil.fontSize + 4
   })
   self:addChild(self.titleLabel)
 
-  -- Subtitle
-  self.subtitleLabel = Label({
+  self.subtitleLabel = Label.createBody({
     text = "or_touch_player_slot",
-    hAlign = "center",
-    vAlign = "top",
-    y = 100,
+    layoutRules = {floating = Layout.floatAt("centerTop", 0, 100)},
     fontSize = GraphicsUtil.fontSize
   })
   self:addChild(self.subtitleLabel)
 
-  -- Player slots container
   self.slotsContainer = StackPanel({
     alignment = "left",
-    hAlign = "center",
-    vAlign = "center",
-    height = PLAYER_SLOT_SIZE
+    layoutRules = {
+      sizing = {vertical = Layout.fixed(PLAYER_SLOT_SIZE)},
+      floating = Layout.floatAt("centerCenter")
+    }
   })
   self:addChild(self.slotsContainer)
 
   self.backButton = TextButton({
-    label = Label({
+    label = Label.createBody({
       text = "leave"
     }),
-    hAlign = "center",
-    vAlign = "bottom",
-    y = -10,
+    layoutRules = {
+      floating = Layout.floatAt("centerBottom", 0, -10)
+    },
     onClick = function()
       self:onBackPressed()
     end
@@ -161,25 +155,20 @@ end
 function InputDeviceOverlay:buildPlayerSlots()
   self.playerSlots = {}
   while #self.slotsContainer.children > 0 do
-    self.slotsContainer:remove(self.slotsContainer.children[1])
+    self.slotsContainer.children[1]:detach()
   end
 
   local players = self:getLocalPlayers()
   for i, player in ipairs(players) do
     local slot = PlayerInputDeviceSlot({playerNumber = i, parentOverlay = self})
     self.playerSlots[i] = slot
-    self.slotsContainer:addElement(slot)
+    self.slotsContainer:addChild(slot)
 
-    -- Add spacing after each slot except the last
     if i < #players then
-      local spacer = UiElement({
-        width = 20,
-        height = PLAYER_SLOT_SIZE
-      })
-      self.slotsContainer:addElement(spacer)
+      local spacer = UiElement({layoutRules = {sizing = Layout.fixedSize(20, PLAYER_SLOT_SIZE)}})
+      self.slotsContainer:addChild(spacer)
     end
 
-    -- Check if player is already assigned
     local assignedInputConfig = player.inputConfiguration
     if assignedInputConfig then
       slot:setAssignedDevice(assignedInputConfig)
@@ -231,7 +220,6 @@ function InputDeviceOverlay:assignDevice(inputConfig, targetPlayer)
   self:playValidationSfx()
   self:updatePlayerSlots()
 
-  -- Trigger pop animation on the slot that was just assigned
   for i, player in ipairs(self.players) do
     if player == targetPlayer and self.playerSlots[i] then
       self.playerSlots[i]:triggerPopAnimation()
@@ -279,7 +267,7 @@ function InputDeviceOverlay:processConfigHold(config, dt)
     state.holdTime = 0
   end
 
-  -- Update visual feedback on all slots
+  -- the next open slot shows the hold progress, and holding to join resets the hold to leave
   local progress = math.min(state.holdTime / self.holdThreshold, 1)
   for i, slot in ipairs(self.playerSlots) do
     if not slot.assignedDevice and progress > 0 then
@@ -302,10 +290,6 @@ end
 ---@param dt number Delta time in seconds
 function InputDeviceOverlay:updateTouchHold(dt)
   local touchDescriptor = self:getTouchDescriptor()
-  if not touchDescriptor then
-    return
-  end
-
   local holding = self:isMouseHolding()
   if holding then
     self:processTouchHold(dt, touchDescriptor)
@@ -343,7 +327,6 @@ end
 ---@param dt number Delta time in seconds
 ---@param touchConfig InputConfiguration Touch input configuration
 function InputDeviceOverlay:processTouchHold(dt, touchConfig)
-  -- Don't allow claiming another slot if touch is already assigned
   if self:isTouchAlreadyAssigned(touchConfig) then
     self:clearTouchTarget()
     return
@@ -404,40 +387,17 @@ function InputDeviceOverlay:clearTouchTarget()
     self.touchTargetSlot:setHoldProgress(0, nil)
     self.touchTargetSlot = nil
   end
-  -- Clear touch device state
-  local touchConfig = self:getTouchDescriptor()
-  if touchConfig then
-    local state = self.deviceState[touchConfig.id]
-    if state then
-      state.holdTime = 0
-      state.confirmTriggered = false
-    end
+  local state = self.deviceState[self:getTouchDescriptor().id]
+  if state then
+    state.holdTime = 0
+    state.confirmTriggered = false
   end
 end
 
----@return InputConfiguration? touchInputConfig Touch input configuration or nil if not found
+-- Returns the touch configuration, which is always assignable
+---@return InputConfiguration touchInputConfig
 function InputDeviceOverlay:getTouchDescriptor()
-  for _, config in ipairs(inputManager:getAssignableDevices()) do
-    if config.deviceType == "touch" then
-      return config
-    end
-  end
-  return nil
-end
-
--- Checks if any button is currently being pressed on any device
----@return boolean # True if any device has active input
-function InputDeviceOverlay:isAnyButtonCurrentlyPressed()
-  -- Check if mouse is being held (for touch)
-  if self:isMouseHolding() then
-    return true
-  end
-
-  if tableUtils.length(inputManager.allKeys.isPressed) > 0 then
-    return true
-  end
-
-  return false
+  return inputManager.getTouchInputConfiguration()
 end
 
 ---@param dt number Delta time in seconds
@@ -448,18 +408,15 @@ function InputDeviceOverlay:updateSelf(dt)
     end
   end
 
-  for _, config in ipairs(inputManager:getAssignableDevices()) do
-    if config.deviceType ~= "touch" then
+  for _, config in ipairs(inputManager.inputConfigurations) do
+    if not config:isEmpty() then
       self:processConfigHold(config, dt)
     end
   end
 
   self:updateTouchHold(dt)
 
-  self:receiveInputs(InputSource.anyPlayer, dt)
-
-  -- Handle auto-close timer
-  if self.autoCloseTimer > 0 and not self:isAnyButtonCurrentlyPressed() then
+  if self.autoCloseTimer > 0 then
     self.autoCloseTimer = self.autoCloseTimer - dt
     if self.autoCloseTimer <= 0 then
       self:close()
@@ -473,7 +430,6 @@ function InputDeviceOverlay:openInputDeviceOverlayIfNeeded()
   end
 
   if #self.players == 0 then
-    -- no local players
     return
   end
 
@@ -509,7 +465,7 @@ function InputDeviceOverlay:drawSelf()
 
   local bgColor = GAME.theme.colors.darkTransparentBackgroundColor
   GraphicsUtil.setColor(bgColor[1], bgColor[2], bgColor[3], bgColor[4])
-  GraphicsUtil.drawRectangle("fill", 0, 0, self.width, self.height)
+  GraphicsUtil.drawRectangle("fill", 0, 0, self.layoutRect.width, self.layoutRect.height)
   GraphicsUtil.setColor(1, 1, 1, 1)
 end
 
@@ -519,6 +475,7 @@ function InputDeviceOverlay:open()
   self.autoCloseTimer = 0
   self.active = true
   self:setVisibility(true)
+  self:takePressesOver(self.parent)
 
   self:buildPlayerSlots()
 end
@@ -532,6 +489,8 @@ function InputDeviceOverlay:close()
   self:setVisibility(false)
   self:clearTouchTarget()
   self.autoCloseTimer = 0
+  self:givePressesBack()
+  inputManager:ignoreHeldKeysUntilReleased()
 
   if self.onClose then
     self.onClose()
@@ -566,11 +525,14 @@ function InputDeviceOverlay:onRelease()
   end
 end
 
-function InputDeviceOverlay:receiveInputsSelf(inputSource, dt)
-  local input = inputSource:getInputs()
-  if input.isDown["MenuEsc"] then
+---Holding back for the hold threshold cancels the overlay. While it is open no press goes past it.
+---@param inputSource InputSource
+---@param dt number
+---@return boolean
+function InputDeviceOverlay:handlePress(inputSource, dt)
+  if inputSource:isPressed(UIKeyPress.BACK) then
     self.escapeHoldTime = self.escapeHoldTime + dt
-  elseif input.isPressed["MenuEsc"] and self.escapeHoldTime > 0 then
+  elseif inputSource:isHeld(UIKeyPress.BACK) and self.escapeHoldTime > 0 then
     self.escapeHoldTime = self.escapeHoldTime + dt
     if self.escapeHoldTime >= self.holdThreshold then
       self:onBackPressed()
@@ -579,6 +541,7 @@ function InputDeviceOverlay:receiveInputsSelf(inputSource, dt)
   else
     self.escapeHoldTime = 0
   end
+  return true
 end
 
 return InputDeviceOverlay

@@ -2,14 +2,39 @@ local Panel = require("common.engine.Panel")
 local Puzzle = require("common.engine.Puzzle")
 local class = require("common.lib.class")
 local logger = require("common.lib.logger")
-local consts = require("common.engine.consts")
 local ui = require("client.src.ui")
 local TouchInputDetector = require("client.src.TouchInputDetector")
-local GameBase = require("client.src.scenes.GameBase")
+local GameBaseScene = require("client.src.scenes.GameBaseScene")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local PuzzleEditorStackOverlay = require("client.src.ui.PuzzleEditorStackOverlay")
+local Layout = require("client.src.ui.Layout")
 
----@class PuzzleEditorScene : GameBase
+-- Places a palette button at its offset from the palette's top left
+---@param button UiElement
+---@param x number
+---@param y number
+local function placePaletteButton(button, x, y)
+  button:setLayoutRule("floating", Layout.floatAt("leftTop", x, y))
+end
+
+-- room between a palette button's edge and its image, where the picked tool's fill shows
+local PALETTE_IMAGE_PADDING = 4
+local COLORLESS_PANEL_COLOR = 9
+
+-- Returns a palette button that shows the image inside its padding and runs the action when pressed
+---@param image love.Texture
+---@param size number the button's width and height
+---@param onClick fun()
+---@return ImageButton
+local function createPaletteImageButton(image, size, onClick)
+  return ui.ImageButton({
+    image = image,
+    layoutRules = {sizing = Layout.fixedSize(size, size), padding = Layout.padding(PALETTE_IMAGE_PADDING)},
+    onClick = onClick,
+  })
+end
+
+---@class PuzzleEditorScene : GameBaseScene
 ---@field puzzleSet PuzzleSet
 ---@field puzzleIndex integer
 ---@field originalPuzzle Puzzle
@@ -46,7 +71,7 @@ local PuzzleEditorScene = class(
     self.isEditing = true
     self.hasUnsavedChanges = false
   end,
-  GameBase
+  GameBaseScene
 )
 
 PuzzleEditorScene.name = "PuzzleEditorScene"
@@ -57,7 +82,6 @@ function PuzzleEditorScene:customLoad()
   if self.match.stacks[1] then
     self.match.stacks[1].engine.do_countdown = true
 
-    -- Initialize cursor position from puzzle if set
     if self.originalPuzzle.cursorStartLeft then
       self.match.stacks[1].engine.cur_row = self.originalPuzzle.cursorStartLeft.row
       self.match.stacks[1].engine.cur_col = self.originalPuzzle.cursorStartLeft.column
@@ -74,36 +98,34 @@ function PuzzleEditorScene:customLoad()
 end
 
 function PuzzleEditorScene:createUI()
+  -- the editor panel sits 20 down, the game view panel beside it is empty
   self.rootPanel = ui.StackPanel({
     alignment = "left",
-    hAlign = "center",
-    vAlign = "center",
-    width = consts.CANVAS_WIDTH,
-    height = consts.CANVAS_HEIGHT
+    layoutRules = {
+      sizing = {horizontal = Layout.GROW, vertical = Layout.GROW},
+      padding = {top = 20},
+      floating = Layout.floatAt("centerCenter")
+    }
   })
 
   self.gameViewPanel = ui.UiElement({
-    width = consts.CANVAS_WIDTH - 320,
-    height = consts.CANVAS_HEIGHT
+    layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}}
   })
 
   self.puzzleGrid = self:createPuzzleGrid()
 
   self.editorPanel = ui.StackPanel({
     alignment = "top",
-    width = 300,
-    height = consts.CANVAS_HEIGHT,
-    x = 20,
-    y = 20
+    layoutRules = {sizing = {horizontal = Layout.fixed(300)}}
   })
 
   local controls = self:createEditorControls()
   for _, control in ipairs(controls) do
-    self.editorPanel:addElement(control)
+    self.editorPanel:addChild(control)
   end
 
-  self.rootPanel:addElement(self.gameViewPanel)
-  self.rootPanel:addElement(self.editorPanel)
+  self.rootPanel:addChild(self.gameViewPanel)
+  self.rootPanel:addChild(self.editorPanel)
 
   self.uiRoot:addChild(self.puzzleGrid)
   self.uiRoot:addChild(self.rootPanel)
@@ -116,17 +138,15 @@ function PuzzleEditorScene:createPuzzleGrid()
   local scaledOriginX = stack.panelOriginX * stack.gfxScale
   local scaledOriginY = stack.panelOriginY * stack.gfxScale
 
-  -- Create single overlay for all touch interactions and drawing
   local stackOverlay = PuzzleEditorStackOverlay({
-    x = scaledOriginX,
-    y = scaledOriginY,
-    width = stack.engine.width * panelSize,
-    height = stack.engine.height * panelSize,
+    layoutRules = {
+      sizing = Layout.fixedSize(stack.engine.width * panelSize, stack.engine.height * panelSize),
+      floating = Layout.floatAt("leftTop", scaledOriginX, scaledOriginY)
+    },
     stack = stack,
     puzzleEditor = self
   })
 
-  -- Store reference for access by other methods
   self.puzzleStackOverlay = stackOverlay
 
   return stackOverlay
@@ -136,16 +156,14 @@ function PuzzleEditorScene:createPaletteButtons()
   local colors = Panel.extendedRegularColorsArray()
   table.insert(colors, 1, 0)  -- empty
   table.insert(colors, 8)     -- shock
-  table.insert(colors, 9)     -- colorless
+  table.insert(colors, COLORLESS_PANEL_COLOR)
 
   local palettePanel = ui.UiElement({
-    width = 280,
-    height = 300
+    layoutRules = {sizing = Layout.fixedSize(280, 300)}
   })
 
   self.paletteButtons = {}
 
-  -- Arrange buttons in a 3x3 grid with one extra
   local buttonSize = 40
   local spacing = 10
   local buttonsPerRow = 3
@@ -158,18 +176,16 @@ function PuzzleEditorScene:createPaletteButtons()
     local y = row * (buttonSize + spacing)
 
     local button = self:createPanelButtonSmall(color, buttonSize)
-    button.x = x
-    button.y = y
+    placePaletteButton(button, x, y)
 
     if i == 1 then
-      button.backgroundColor = {.5, .5, 1, .7}
+      button:setPicked(true)
     end
 
     self.paletteButtons[i] = {button = button, color = color}
     palettePanel:addChild(button)
   end
 
-  -- Add cursor button after the colorless button
   local cursorIndex = #colors + 1
   local row = math.floor((cursorIndex - 1) / buttonsPerRow)
   local col = (cursorIndex - 1) % buttonsPerRow
@@ -178,13 +194,11 @@ function PuzzleEditorScene:createPaletteButtons()
   local y = row * (buttonSize + spacing)
 
   local cursorButton = self:createCursorButton(buttonSize)
-  cursorButton.x = x
-  cursorButton.y = y
+  placePaletteButton(cursorButton, x, y)
 
   self.paletteButtons[cursorIndex] = {button = cursorButton, color = "cursor"}
   palettePanel:addChild(cursorButton)
 
-  -- Add garbage button
   local garbageIndex = cursorIndex + 1
   row = math.floor((garbageIndex - 1) / buttonsPerRow)
   col = (garbageIndex - 1) % buttonsPerRow
@@ -193,13 +207,11 @@ function PuzzleEditorScene:createPaletteButtons()
   y = row * (buttonSize + spacing)
 
   local garbageButton = self:createGarbageButton(buttonSize)
-  garbageButton.x = x
-  garbageButton.y = y
+  placePaletteButton(garbageButton, x, y)
 
   self.paletteButtons[garbageIndex] = {button = garbageButton, color = "garbage"}
   palettePanel:addChild(garbageButton)
 
-  -- Add shock garbage button
   local shockGarbageIndex = garbageIndex + 1
   row = math.floor((shockGarbageIndex - 1) / buttonsPerRow)
   col = (shockGarbageIndex - 1) % buttonsPerRow
@@ -208,8 +220,7 @@ function PuzzleEditorScene:createPaletteButtons()
   y = row * (buttonSize + spacing)
 
   local shockGarbageButton = self:createShockGarbageButton(buttonSize)
-  shockGarbageButton.x = x
-  shockGarbageButton.y = y
+  placePaletteButton(shockGarbageButton, x, y)
 
   self.paletteButtons[shockGarbageIndex] = {button = shockGarbageButton, color = "shock_garbage"}
   palettePanel:addChild(shockGarbageButton)
@@ -219,28 +230,27 @@ end
 
 function PuzzleEditorScene:updatePaletteSelection()
   for _, paletteButton in ipairs(self.paletteButtons) do
-    if (paletteButton.color == self.selectedPanelType and not self.cursorMode and not self.garbageMode and not self.shockGarbageMode) or
-       (paletteButton.color == "cursor" and self.cursorMode) or
-       (paletteButton.color == "garbage" and self.garbageMode) or
-       (paletteButton.color == "shock_garbage" and self.shockGarbageMode) then
-      paletteButton.button.backgroundColor = {.5, .5, 1, .7}
-    else
-      paletteButton.button.backgroundColor = {.3, .3, .3, .7}
-    end
+    local isPicked =
+      (paletteButton.color == self.selectedPanelType and not self.cursorMode and not self.garbageMode and not self.shockGarbageMode) or
+      (paletteButton.color == "cursor" and self.cursorMode) or
+      (paletteButton.color == "garbage" and self.garbageMode) or
+      (paletteButton.color == "shock_garbage" and self.shockGarbageMode)
+    paletteButton.button:setPicked(isPicked)
   end
 end
 
 function PuzzleEditorScene:createEditorControls()
   local controls = {}
 
-  controls[#controls + 1] = ui.Label({
+  local titleRow = ui.UiElement({layoutRules = {sizing = {horizontal = Layout.GROW}, childAlignment = Layout.CENTER_HORIZONTALLY}})
+  titleRow:addChild(ui.Label.createBody({
     text = "Panel Editor",
     fontSize = 16,
-    hAlign = "center",
     translate = false
-  })
+  }))
+  controls[#controls + 1] = titleRow
 
-  controls[#controls + 1] = ui.Label({
+  controls[#controls + 1] = ui.Label.createBody({
     text = "Panel Type:",
     fontSize = 12,
     translate = false
@@ -250,27 +260,24 @@ function PuzzleEditorScene:createEditorControls()
   controls[#controls + 1] = self.palettePanel
 
   controls[#controls + 1] = ui.TextButton({
-    label = ui.Label({text = "pz_editor_clear_solution"}),
-    width = 100,
-    height = 25,
+    label = ui.Label.createBody({text = "pz_editor_clear_solution"}),
+    layoutRules = {sizing = Layout.fixedSize(100, 25)},
     onClick = function() self:clearSolution() end
   })
 
   controls[#controls + 1] = ui.TextButton({
-    label = ui.Label({text = "pz_editor_save_puzzle"}),
-    width = 100,
-    height = 25,
+    label = ui.Label.createBody({text = "pz_editor_save_puzzle"}),
+    layoutRules = {sizing = Layout.fixedSize(100, 25)},
     onClick = function() self:savePuzzle() end
   })
 
   controls[#controls + 1] = ui.TextButton({
-    label = ui.Label({text = "pz_editor_exit"}),
-    width = 100,
-    height = 25,
+    label = ui.Label.createBody({text = "pz_editor_exit"}),
+    layoutRules = {sizing = Layout.fixedSize(100, 25)},
     onClick = function() self:exitEditor() end
   })
 
-  self.statusLabel = ui.Label({
+  self.statusLabel = ui.Label.createBody({
     text = "Saved",
     fontSize = 10,
     translate = false
@@ -284,99 +291,64 @@ function PuzzleEditorScene:createPanelButton(color)
   return self:createPanelButtonSmall(color, 60)
 end
 
+-- Picks the panel color the palette places, leaving the cursor and garbage modes
+---@param color integer
+function PuzzleEditorScene:selectPanelType(color)
+  self.selectedPanelType = color
+  self.cursorMode = false
+  self.garbageMode = false
+  self.shockGarbageMode = false
+  self:updatePaletteSelection()
+  self:playValidationSfx()
+end
+
 function PuzzleEditorScene:createPanelButtonSmall(color, size)
+  local onClick = function()
+    self:selectPanelType(color)
+  end
   if color == 0 then
     -- Empty panel - use a text button
     return ui.TextButton({
-      label = ui.Label({
+      label = ui.Label.createBody({
         text = "Empty",
         fontSize = size > 50 and 12 or 8,
         translate = false
       }),
-      width = size,
-      height = size,
-      onClick = function()
-        self.selectedPanelType = color
-        self.cursorMode = false
-        self.garbageMode = false
-        self.shockGarbageMode = false
-        self:updatePaletteSelection()
-        self:playValidationSfx()
-      end
-    })
-  elseif color == 9 then
-    -- Colorless panel - use the actual panel image
-    local stack = self.match.stacks[1]
-    local panelsData = panels[stack.panels_dir]
-
-    return ui.ImageButton({
-      image = panelsData.greyPanel,
-      width = size,
-      height = size,
-      onClick = function()
-        self.selectedPanelType = color
-        self.cursorMode = false
-        self.garbageMode = false
-        self.shockGarbageMode = false
-        self:updatePaletteSelection()
-        self:playValidationSfx()
-      end
-    })
-  else
-    -- Regular colored panels (1-8) - use the actual panel image
-    local stack = self.match.stacks[1]
-    local panelsData = panels[stack.panels_dir]
-    local panelImage = panelsData.displayIcons[color]
-
-    return ui.ImageButton({
-      image = panelImage,
-      width = size,
-      height = size,
-      onClick = function()
-        self.selectedPanelType = color
-        self.cursorMode = false
-        self.garbageMode = false
-        self.shockGarbageMode = false
-        self:updatePaletteSelection()
-        self:playValidationSfx()
-      end
+      layoutRules = {sizing = Layout.fixedSize(size, size)},
+      onClick = onClick
     })
   end
+  local panelsData = panels[self.match.stacks[1].panels_dir]
+  local panelImage = panelsData.displayIcons[color]
+  if color == COLORLESS_PANEL_COLOR then
+    panelImage = panelsData.greyPanel
+  end
+  return createPaletteImageButton(panelImage, size, onClick)
 end
 
 function PuzzleEditorScene:createCursorButton(size)
   local cursorImage = GAME.theme.images.cursor[1].image
 
-  return ui.ImageButton({
-    image = cursorImage,
-    width = size,
-    height = size,
-    onClick = function()
-      self.cursorMode = true
-      self.garbageMode = false
-      self.shockGarbageMode = false
-      self:updatePaletteSelection()
-      self:playValidationSfx()
-    end
-  })
+  return createPaletteImageButton(cursorImage, size, function()
+    self.cursorMode = true
+    self.garbageMode = false
+    self.shockGarbageMode = false
+    self:updatePaletteSelection()
+    self:playValidationSfx()
+  end)
 end
 
 function PuzzleEditorScene:createGarbageButton(size)
   local stack = self.match.stacks[1]
   local garbageImage = stack.character.images.pop
 
-  return ui.ImageButton({
-    image = garbageImage,
-    width = size,
-    height = size,
-    onClick = function()
-      self.garbageMode = true
-      self.shockGarbageMode = false
-      self.cursorMode = false
-      self:updatePaletteSelection()
-      self:playValidationSfx()
-    end
-  })
+  return createPaletteImageButton(garbageImage, size, function()
+    self.garbageMode = true
+    self.shockGarbageMode = false
+    self.cursorMode = false
+    self:updatePaletteSelection()
+    self:playValidationSfx()
+  end)
 end
 
 function PuzzleEditorScene:createShockGarbageButton(size)
@@ -414,18 +386,13 @@ function PuzzleEditorScene:createShockGarbageButton(size)
     filterMag
   )
 
-  return ui.ImageButton({
-    image = garbageImage,
-    width = size,
-    height = size,
-    onClick = function()
-      self.shockGarbageMode = true
-      self.garbageMode = false
-      self.cursorMode = false
-      self:updatePaletteSelection()
-      self:playValidationSfx()
-    end
-  })
+  return createPaletteImageButton(garbageImage, size, function()
+    self.shockGarbageMode = true
+    self.garbageMode = false
+    self.cursorMode = false
+    self:updatePaletteSelection()
+    self:playValidationSfx()
+  end)
 end
 
 function PuzzleEditorScene:getColorName(color)
@@ -439,7 +406,7 @@ function PuzzleEditorScene:getColorName(color)
     [6] = "Inv Tri",
     [7] = "Squares",
     [8] = "Shock",
-    [9] = "Colorless"
+    [COLORLESS_PANEL_COLOR] = "Colorless"
   }
   return names[color] or "Unknown"
 end
@@ -451,7 +418,6 @@ function PuzzleEditorScene:startDrag(row, column)
     self.garbageDragCurrent = {row = row, column = column}
     logger.debug("Started garbage drag at row=" .. row .. ", column=" .. column)
   else
-    -- For normal panel editing, just place the panel immediately
     self:editPanel(row, column, self.selectedPanelType)
   end
 end
@@ -460,7 +426,6 @@ function PuzzleEditorScene:updateDrag(row, column)
   if self.isDraggingGarbage then
     self.garbageDragCurrent = {row = row, column = column}
   else
-    -- For normal panel editing, continue painting panels
     self:editPanel(row, column, self.selectedPanelType)
   end
 end
@@ -483,14 +448,12 @@ function PuzzleEditorScene:clearGarbageBlock(row, column)
   local stack = self.match.stacks[1]
   local panel = stack.engine.panels[row][column]
 
-  -- If this panel is not garbage, nothing to clear
   if not panel.isGarbage then
     return
   end
 
   local garbageId = panel.garbageId
 
-  -- Find and clear all panels with the same garbage ID
   for r = 1, stack.engine.height do
     for c = 1, stack.engine.width do
       local p = stack.engine.panels[r][c]
@@ -515,7 +478,6 @@ function PuzzleEditorScene:placeGarbageBlock()
   local endRow = self.garbageDragCurrent.row
   local endCol = self.garbageDragCurrent.column
 
-  -- Calculate garbage dimensions and position
   local minRow = math.min(startRow, endRow)
   local maxRow = math.max(startRow, endRow)
   local minCol = math.min(startCol, endCol)
@@ -526,7 +488,6 @@ function PuzzleEditorScene:placeGarbageBlock()
 
   -- Shock garbage is limited to 1 panel high
   if self.shockGarbageMode and height > 1 then
-    -- Keep only the start row for shock garbage
     maxRow = startRow
     minRow = startRow
     height = 1
@@ -537,7 +498,6 @@ function PuzzleEditorScene:placeGarbageBlock()
     width = 6
   end
 
-  -- Ensure we don't exceed board boundaries
   if maxCol > stack.engine.width then
     local excess = maxCol - stack.engine.width
     minCol = minCol - excess
@@ -559,7 +519,6 @@ function PuzzleEditorScene:placeGarbageBlock()
     height = maxRow - minRow + 1
   end
 
-  -- Clear any intersecting garbage blocks
   local clearedGarbageIds = {}
   for row = minRow, maxRow do
     for col = minCol, maxCol do
@@ -573,7 +532,6 @@ function PuzzleEditorScene:placeGarbageBlock()
     end
   end
 
-  -- Create garbage block
   self.garbageIdCounter = self.garbageIdCounter + 1
   local garbageId = self.garbageIdCounter
 
@@ -584,7 +542,7 @@ function PuzzleEditorScene:placeGarbageBlock()
         panel:clear(true, false)
         panel.isGarbage = true
         panel.metal = self.shockGarbageMode
-        panel.color = 9 -- colorless
+        panel.color = COLORLESS_PANEL_COLOR
         panel.garbageId = garbageId
         panel.x_offset = col - minCol
         panel.y_offset = row - minRow
@@ -613,11 +571,8 @@ function PuzzleEditorScene:editPanel(row, column, newColor)
   end
 
   if self.cursorMode then
-    -- Handle cursor position setting
     if column >= 1 and column <= 5 then
-      -- Set cursor start position
       self.originalPuzzle.cursorStartLeft = {row = row, column = column}
-      -- Update the live stack cursor position
       stack.engine.cur_row = row
       stack.engine.cur_col = column
       logger.debug("Cursor start position set to row=" .. row .. ", column=" .. column)
@@ -635,7 +590,6 @@ function PuzzleEditorScene:editPanel(row, column, newColor)
       self.statusLabel:setText("* Unsaved changes")
     end
 
-    -- Stay in cursor mode until user selects a different tool
     return
   end
 
@@ -652,12 +606,10 @@ function PuzzleEditorScene:editPanel(row, column, newColor)
       self.statusLabel:setText("* Unsaved changes")
     end
 
-    -- If we're overwriting a garbage panel, clear the entire garbage block
     if panel.isGarbage then
       self:clearGarbageBlock(row, column)
     end
 
-    -- Properly clear all panel state before setting new color
     panel:clear(true, false)
     panel.color = newColor
     panel.stateChanged = true
@@ -720,10 +672,8 @@ function PuzzleEditorScene:promptSave()
 end
 
 function PuzzleEditorScene:clearSolution()
-  -- Clear the solution from the original puzzle
   self.originalPuzzle.solution = nil
 
-  -- Mark as having unsaved changes
   if not self.hasUnsavedChanges then
     self.hasUnsavedChanges = true
     self.statusLabel:setText("* Unsaved changes")

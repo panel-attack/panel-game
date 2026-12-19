@@ -1,0 +1,18 @@
+{
+  "drawables": [
+    {
+      "id": "Root",
+      "children": [
+        {"id": "Frame", "type": "Rectangle", "inset": -2, "color": [0, 0, 1]},
+        {
+          "id": "Pin",
+          "type": "Rectangle",
+          "parentAnchor": [1, 0.5],
+          "anchor": "center",
+          "size": {"width": 4, "height": 4},
+          "color": [1, 0, 0]
+        }
+      ]
+    }
+  ]
+}

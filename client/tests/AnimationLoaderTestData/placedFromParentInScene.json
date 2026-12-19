@@ -1,0 +1,30 @@
+{
+  "drawables": [
+    {
+      "id": "Panel",
+      "position": {"x": 20, "y": 10},
+      "size": {"width": 160, "height": 120},
+      "children": [
+        {
+          "id": "Frame",
+          "type": "SlicedImage",
+          "filePath": "sliced_image",
+          "slice": [2, 2, 2, 2],
+          "inset": -4
+        },
+        {
+          "id": "Back",
+          "filePath": "test_image",
+          "tint": [1, 0, 0]
+        },
+        {
+          "id": "Pinned",
+          "filePath": "second_image",
+          "parentAnchor": [1, 1],
+          "anchor": "bottomRight",
+          "tint": [1, 1, 0]
+        }
+      ]
+    }
+  ]
+}

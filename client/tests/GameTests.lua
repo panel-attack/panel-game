@@ -1,4 +1,8 @@
 local Game = require("client.src.Game")
+local NavigationStack = require("client.src.NavigationStack")
+local Scene = require("client.src.scenes.Scene")
+local InputConfigMenuScene = require("client.src.scenes.InputConfigMenuScene")
+local class = require("common.lib.class")
 
 -- Returns a stand-in updater running versionString of a release stream that has installedVersionStrings on disk
 -- and lists availableVersionStrings on the server, recording every version it is asked to remove
@@ -68,6 +72,49 @@ end
 
 testCleanupKeepsVersionsTheServerStillLists()
 
+-- A saved language the game doesn't know, such as one a newer build wrote, starts the game in the language it was in, in that
+-- language's font, before the themes load
+local function testAnUnknownLanguageBeforeTheThemesLoadKeepsTheLanguage()
+  local theme, languageCode = GAME.theme, Localization:get_language()
+  GAME.theme = nil
+  local ok, err = pcall(GAME.setLanguage, GAME, "ZH")
+  local languageAfter = Localization:get_language()
+  GAME.theme = theme
+  GAME:setLanguage(languageCode)
+  assert(ok, err)
+  assert(languageAfter == languageCode, "the language became " .. tostring(languageAfter))
+end
+testAnUnknownLanguageBeforeTheThemesLoadKeepsTheLanguage()
+
+local HomeScene = class(function(self) end, Scene)
+HomeScene.name = "HomeScene"
+
+-- A second controller that isn't set up, plugged in while the controls screen is open, keeps the one controls screen
+local function testTwoNewControllersOpenOneControlsScreen()
+  local discordCommunityShown, languageCode = config.discordCommunityShown, config.language_code
+  config.discordCommunityShown, config.language_code = true, "EN"
+  local home = HomeScene({})
+  local game = {
+    input = {onJoystickAdded = function() return true end},
+    navigationStack = NavigationStack({}),
+    hasOngoingMatch = function() return false end,
+  }
+  game.navigationStack:push(home)
+
+  local ok, err = pcall(function()
+    Game.onJoystickAdded(game, {})
+    Game.onJoystickAdded(game, {})
+  end)
+  config.discordCommunityShown, config.language_code = discordCommunityShown, languageCode
+
+  assert(ok, err)
+  local scenes = game.navigationStack.scenes
+  assert(#scenes == 2, "one controls screen should open, but the stack holds " .. #scenes .. " scenes")
+  assert(getmetatable(scenes[2]) == InputConfigMenuScene, "the controls screen is on top")
+end
+
+testTwoNewControllersOpenOneControlsScreen()
+
 -- The updater numbers a version by reading the UTC time in its file name as local time,
 -- so the same build gets a different number in every timezone
 local function testReleaseVersionNameIsTheBuildTimeInTheFileName()
@@ -89,3 +136,128 @@ local function testReleaseVersionNameWithoutAnUpdaterIsUnknown()
 end
 
 testReleaseVersionNameWithoutAnUpdaterIsUnknown()
+
+-- On a screen too short for all its rows the debug menu stays inside the overlay's padding and scrolls the rows
+local function testTheDebugMenuScrollsOnAShortScreen()
+  local Layout = require("client.src.ui.Layout")
+  local SHORT_HEIGHT = 300
+  local overlay = GAME.debugOverlay
+  local menu = overlay.content
+  local sizing = GAME.uiRoot.layoutRules.sizing
+  GAME.uiRoot:setLayoutRule("sizing", Layout.fixedSize(GAME.uiRoot.layoutRect.width, SHORT_HEIGHT))
+  overlay:open()
+  local ok, err = pcall(function()
+    GAME.uiRoot:layOut()
+    local rowsHeight = 0
+    for _, item in ipairs(menu.menuItems) do
+      rowsHeight = rowsHeight + item.layoutRect.height
+    end
+    assert(rowsHeight > SHORT_HEIGHT, "the debug menu's rows should not fit the short screen, but they take " .. rowsHeight)
+    assert(menu.layoutRect.height <= SHORT_HEIGHT - 40, "the debug menu should fit inside the overlay's padding, but is " .. menu.layoutRect.height .. " tall")
+  end)
+  overlay:close()
+  GAME.uiRoot:setLayoutRule("sizing", sizing)
+  GAME.uiRoot:layOut()
+  assert(ok, err)
+end
+
+testTheDebugMenuScrollsOnAShortScreen()
+
+-- Runs the test on a system standing in for this one: under LÖVE 12 or 11, on the operating system with the graphics card's vendor
+---@param isLove12 boolean
+---@param os string
+---@param vendor string
+---@param test function
+local function onSystem(isLove12, os, vendor, test)
+  local system = require("client.src.system")
+  local meetsLoveVersionRequirement, getOS, getRendererInfo = system.meetsLoveVersionRequirement, love.system.getOS, love.graphics.getRendererInfo
+  system.meetsLoveVersionRequirement = function(major, minor)
+    return isLove12 or major < 12
+  end
+  love.system.getOS = function()
+    return os
+  end
+  love.graphics.getRendererInfo = function()
+    return "OpenGL", "4.1", vendor, "Card"
+  end
+  local ok, err = pcall(test)
+  system.meetsLoveVersionRequirement, love.system.getOS, love.graphics.getRendererInfo = meetsLoveVersionRequirement, getOS, getRendererInfo
+  assert(ok, err)
+end
+
+-- Returns whether a game run by an updater of the version would call it outdated
+---@param major integer
+---@param minor integer
+---@return boolean
+local function isUpdaterOutdated(major, minor)
+  local game = {updater = {version = {major = major, minor = minor}}}
+  return Game.isUpdaterOutdated(game)
+end
+
+local function testUnderLove12AnUpdaterBefore2IsOutdated()
+  onSystem(true, "OS X", "Apple", function()
+    assert(isUpdaterOutdated(1, 9), "updater 1.9 can't run games on LÖVE 12")
+    assert(not isUpdaterOutdated(2, 0), "updater 2.0 runs games on LÖVE 12")
+  end)
+end
+
+testUnderLove12AnUpdaterBefore2IsOutdated()
+
+local function testUnderLove11AnUpdaterBefore1Point2IsOutdatedOnlyOnWindowsWithAnAMDCard()
+  onSystem(false, "Windows", "AMD", function()
+    assert(isUpdaterOutdated(1, 1), "updater 1.1 lacks the startup fix for Windows with an AMD card")
+    assert(not isUpdaterOutdated(1, 2), "updater 1.2 has the startup fix")
+  end)
+  onSystem(false, "Windows", "ATI Technologies Inc.", function()
+    assert(isUpdaterOutdated(1, 1), "an ATI card is an AMD card")
+  end)
+  onSystem(false, "Windows", "NVIDIA Corporation", function()
+    assert(not isUpdaterOutdated(1, 1), "other cards don't need the startup fix")
+  end)
+  onSystem(false, "OS X", "AMD", function()
+    assert(not isUpdaterOutdated(1, 1), "other systems don't need the startup fix")
+  end)
+end
+
+testUnderLove11AnUpdaterBefore1Point2IsOutdatedOnlyOnWindowsWithAnAMDCard()
+
+local function testWithoutAnUpdaterNoUpdaterIsOutdated()
+  local game = {}
+  assert(not Game.isUpdaterOutdated(game), "a game run without the updater has no updater to call outdated")
+end
+
+testWithoutAnUpdaterNoUpdaterIsOutdated()
+
+-- A window shrunk to a sliver, as one saved at 87x1 points crashed the game at boot making a canvas 0 high
+local function testTheCanvasFollowingTheWindowKeepsBothAtLeast320Square()
+  local DebugSettings = require("client.src.debug.DebugSettings")
+  local consts = require("common.engine.consts")
+  local isCanvasFollowingWindow = DebugSettings.doesCanvasMatchWindow()
+  local getMode, updateMode = love.window.getMode, love.window.updateMode
+  local minimumSizes = {}
+  love.window.getMode = function()
+    return 87, 1, {}
+  end
+  love.window.updateMode = function(width, height, flags)
+    minimumSizes[#minimumSizes + 1] = flags.minwidth .. "x" .. flags.minheight
+    return true
+  end
+  local ok, err = pcall(function()
+    DebugSettings.set("canvasMatchesWindow", true)
+    GAME:resizeCanvasForDebugSetting()
+    local canvasWidth, canvasHeight = GAME:getCanvasSize()
+    assert(canvasWidth == 320 and canvasHeight == 320, "the canvas should be 320x320, but is " .. canvasWidth .. "x" .. canvasHeight)
+    assert(minimumSizes[1] == "320x320", "the window should not shrink below 320x320, but its minimum is " .. tostring(minimumSizes[1]))
+
+    DebugSettings.set("canvasMatchesWindow", false)
+    GAME:resizeCanvasForDebugSetting()
+    assert(minimumSizes[2] == "1x1", "turned off, the window should shrink to any size again, but its minimum is " .. tostring(minimumSizes[2]))
+  end)
+  love.window.getMode, love.window.updateMode = getMode, updateMode
+  DebugSettings.set("canvasMatchesWindow", isCanvasFollowingWindow)
+  GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  GAME.isCanvasSizedToWindow = false
+  assert(ok, err)
+end
+
+testTheCanvasFollowingTheWindowKeepsBothAtLeast320Square()

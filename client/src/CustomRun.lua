@@ -1,4 +1,3 @@
-local manualGc = require("client.lib.batteries.manual_gc")
 local prof = require("common.lib.zoneProfiler")
 
 local CustomRun = {}
@@ -10,7 +9,6 @@ CustomRun.runMetrics.updateDuration = 0
 CustomRun.runMetrics.graphDuration = 0
 CustomRun.runMetrics.drawDuration = 0
 CustomRun.runMetrics.presentDuration = 0
-CustomRun.runMetrics.gcDuration = 0
 CustomRun.runMetrics.sleepDuration = 0
 CustomRun.runMetrics.updateMemAlloc = 0
 CustomRun.runMetrics.graphMemAlloc = 0
@@ -40,25 +38,6 @@ function CustomRun.sleep()
 
   local idleTime = targetTime - currentTime
 
-  -- Why manual collection below is commented out:
-  -- The game has been getting so good at keeping memory allocations low that it is mainly introducing a ton of extra work with finished cycles all the time
-  -- in comparison the automatic garbage collector would run not nearly as much and not even finish cycles because there is not enough garbage
-
-  -- actively collecting garbage is very CPU intensive
-  -- only do it while a match is on-going
-  -- and only while not profiling for memory allocations
-  -- if not PROFILE_MEMORY and GAME and GAME.battleRoom and GAME.battleRoom.match and GAME.focused and not GAME.battleRoom.match.isPaused then
-  --   prof.push("manual gc")
-  --   manualGc(0.001)
-  --   currentTime = love.timer.getTime()
-  --   CustomRun.runMetrics.gcDuration = currentTime - originalTime
-  --   originalTime = currentTime
-  --   idleTime = targetTime - currentTime
-  --   prof.pop("manual gc")
-  -- else
-    CustomRun.runMetrics.gcDuration = 0
-  -- end
-
   -- Sleep any remaining amount of time to fill up the frametime to 1/60 of a second
   -- don't sleep the entire remaining idle time though:
   -- calling sleep means to the OS "sleep for AT LEAST"
@@ -68,7 +47,7 @@ function CustomRun.sleep()
   -- SDL3 has ns precision sleep so always specify our sleep as 1ms shorter to increase our odds of not oversleeping
   if idleTime > 0.001 then
     local sleepTime = idleTime - 0.001
-    prof.push("sleep")--, sleepTime * 1000 .. "ms")
+    prof.push("sleep")
     love.timer.sleep(sleepTime)
     prof.pop("sleep")
   end
@@ -111,7 +90,6 @@ function CustomRun.innerRun()
   mem = collectgarbage("count")
   prof.push("frame")
 
-  -- Update dt, as we'll be passing it to update
   if love.timer then
     dt = love.timer.step()
     CustomRun.runMetrics.dt = dt
@@ -119,7 +97,6 @@ function CustomRun.innerRun()
     leftover_time = (leftover_time - CustomRun.FRAME_RATE + dt) % maxLeftOverTime
   end
 
-  -- Call update and draw
   if love.update then
     local preUpdateTime = love.timer.getTime()
     prof.push("update")
@@ -206,7 +183,6 @@ function CustomRun.run()
 
   dt = 0
 
-  -- Main loop time.
   return function()
     if love.runInternal then
       local result = love.runInternal()

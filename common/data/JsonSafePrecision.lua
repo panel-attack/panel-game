@@ -12,7 +12,6 @@ local JsonSafePrecision = {}
 ---@param value number The original floating-point value
 ---@return number The value rounded to JSON-safe precision
 function JsonSafePrecision.toSafePrecision(value)
-  -- If it's an integer, check if it's within safe range
   if math.floor(value) == value then
     assert(math.abs(value) <= (2^53), "Integer too large for safe JSON representation: " .. value)
     return value

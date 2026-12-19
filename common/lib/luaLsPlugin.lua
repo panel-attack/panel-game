@@ -53,7 +53,6 @@ local import = function(path, fileUri)
 
     for _, component in ipairs(components) do
         if (component == ".") then
-            -- Skip
         elseif (component == "..") then
             table.remove(pathStack, #pathStack)
         else

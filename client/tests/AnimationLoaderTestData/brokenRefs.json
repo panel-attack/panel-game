@@ -1,0 +1,12 @@
+{
+  "drawables": [
+    {
+      "id": "Holder",
+      "children": [
+        {"ref": "NoSuchId"},
+        {"ref": "Kept", "tint": [1, 0, 0]},
+        {"id": "Kept"}
+      ]
+    }
+  ]
+}

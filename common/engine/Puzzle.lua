@@ -114,7 +114,7 @@ end
 ---@param puzzle Puzzle
 ---@return string
 function Puzzle.getV1UUID(puzzle)
-  local nilString = tostring(nil) -- (puzzle.startTiming == Puzzle.START_TIMINGS.countdown) and tostring(true) or tostring(false)
+  local nilString = tostring(nil)
   local hashString = puzzle.stack .. puzzle.puzzleType .. tostring(false) .. tostring(puzzle.moves) .. nilString .. nilString
   return hashAndEncode(hashString)
 end
@@ -404,7 +404,6 @@ function Puzzle:fillMissingPanelsInPuzzleString(width, height)
   local puzzleString = self.stack
   local boardSizeInPanels = width * height
   if self:hasGoal(Puzzle.GOAL_KINDS.clear) then
-    -- first fill up the currently started row
     local fillUpLength = (puzzleString:len() % width)
     if fillUpLength > 0 then
       puzzleString = string.rep("0", width - fillUpLength) .. puzzleString
@@ -457,6 +456,17 @@ function Puzzle:goalProblems()
   return problems
 end
 
+-- Returns the board row, counted from the bottom, and column of a character of a stack string, which fills the board from its
+-- bottom right however long the string is
+---@param index integer the character's position in the stack string
+---@param stackLength integer
+---@return integer row
+---@return integer column
+local function boardRowAndColumn(index, stackLength)
+  local panelsAfter = stackLength - index
+  return math.floor(panelsAfter / 6) + 1, 6 - panelsAfter % 6
+end
+
 ---@return boolean isValid
 ---@return string problems
 function Puzzle:validate()
@@ -484,13 +494,16 @@ function Puzzle:validate()
   local illegalCharacters = {}
   local pendingGarbageStart = nil
   local pendingGarbageStartIndex = 0
+  local hasGarbageOutsideABlock = false
   for i = 1, #self.stack do
     local char = string.sub(self.stack, i, i)
     if not tableUtils.contains(Puzzle.LEGAL_CHARACTERS, char)
       and not tableUtils.contains(illegalCharacters, char) then
       table.insert(illegalCharacters, char)
     end
-    if char == "[" or char == "{" then
+    if not pendingGarbageStart and (char == "=" or char == "]" or char == "}") then
+      hasGarbageOutsideABlock = true
+    elseif char == "[" or char == "{" then
       if not pendingGarbageStart then
         pendingGarbageStart = char
         pendingGarbageStartIndex = i
@@ -498,27 +511,31 @@ function Puzzle:validate()
         errMessage = errMessage ..
         "\nPuzzlestring contains invalid garbage notation, make sure you close garbage before you open another."
       end
-    elseif char == "]" and pendingGarbageStart ~= "[" and pendingGarbageStart
-      or char == "}" and pendingGarbageStart ~= "{" and pendingGarbageStart then
+    elseif char == "]" and pendingGarbageStart ~= "["
+      or char == "}" and pendingGarbageStart ~= "{" then
         errMessage = errMessage ..
         "\nPuzzlestring contains invalid garbage notation, make sure to not mix the symbols for opening/closing regular and shock garbage in your puzzle."
     elseif char == "]" and pendingGarbageStart == "["
       or char == "}" and pendingGarbageStart == "{" then
-        if (i + 1 - pendingGarbageStartIndex) - 6 > 0 then-- more than 6 panels in the garbage -> chain garbage
-          if ((i + 1 - pendingGarbageStartIndex) % 6 > 0 -- length of the garbage is not valid (needs to be divisable by 6)
-            or (i % 6 > 0)) then -- end position of the garbage is not valid (needs to be at the end of a row)
+        -- the garbage has to be a rectangle on the board, which is filled from the stack's bottom right
+        local startRow, startColumn = boardRowAndColumn(pendingGarbageStartIndex, #self.stack)
+        local endRow, endColumn = boardRowAndColumn(i, #self.stack)
+        if i + 1 - pendingGarbageStartIndex > 6 then -- chain garbage
+          if startColumn ~= 1 or endColumn ~= 6 then
             errMessage = errMessage ..
             "\nPuzzlestring contains invalid garbage notation, make sure to enter a valid length for chain type garbage, creating garbage that is  possible to encounter in the game."
           end
-        else -- combo garbage
-          if math.floor((i - 1) / 6) ~= math.floor(pendingGarbageStartIndex / 6) then
-            errMessage = errMessage ..
-            "\nPuzzlestring contains invalid garbage notation, make sure that your combo garbage does not extend over the scope of a single row."
-          end
+        elseif startRow ~= endRow then -- combo garbage
+          errMessage = errMessage ..
+          "\nPuzzlestring contains invalid garbage notation, make sure that your combo garbage does not extend over the scope of a single row."
         end
-        -- garbage has been properly closed - most likely
         pendingGarbageStart = nil
     end
+  end
+
+  if hasGarbageOutsideABlock or pendingGarbageStart then
+    errMessage = errMessage ..
+    "\nPuzzlestring contains invalid garbage notation, make sure every garbage block opens with [ or { and closes with ] or }."
   end
 
   if #illegalCharacters > 0 then
@@ -595,7 +612,6 @@ function Puzzle.toPuzzleString(panels)
       -- but we need to go in our order of traversal, therefore...
       -- top left anchor point
       if panel.x_offset == 0 and panel.y_offset == panel.height - 1 then
-        -- garbage start
         if panel.metal then
           return "{"
         else
@@ -603,14 +619,12 @@ function Puzzle.toPuzzleString(panels)
         end
       -- bottom right anchor point
       elseif panel.x_offset == panel.width - 1 and panel.y_offset == panel.height - effectiveHeight then
-        -- garbage end
         if panel.metal then
           return "}"
         else
           return "]"
         end
       else
-        -- garbage body
         return "="
       end
     else

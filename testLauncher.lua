@@ -8,6 +8,7 @@
 --     love ./testLauncher.lua debug PuzzleSetIteratorTests
 --     love ./testLauncher.lua PuzzleSetIteratorTests
 --     love ./testLauncher.lua debug
+DEBUG_ENABLED = true
 if arg[2] == "debug" then
   require("client.src.developer")
 end
@@ -38,6 +39,35 @@ require("client.src.globals")
 local system = require("client.src.system")
 local Game = require("client.src.Game")
 local fileUtils = require("client.src.FileUtils")
+local DebugSettings = require("client.src.debug.DebugSettings")
+local Localization = require("client.src.localization")
+
+---@class TestLauncherSettings
+---@field debug DebugConfig
+---@field languageCode string?
+
+---@type TestLauncherSettings
+local profileSettings = {debug = config.debug, languageCode = config.language_code}
+local writeConfFile = write_conf_file
+
+-- Puts the settings in the config, and lays the canvas out and writes texts by them, in a game already running, as when
+-- panelAttackControl runs the tests, or the one love.load makes
+---@param settings TestLauncherSettings
+local function applySettings(settings)
+  config.debug = settings.debug
+  config.language_code = settings.languageCode
+  DebugSettings.init()
+  if GAME then
+    GAME:resizeCanvasForDebugSetting()
+    GAME:setLanguage(Localization:getCurrentLanguageCode())
+  end
+end
+
+-- the tests run in English on the default debug settings whatever the profile saved, as a language or a setting like
+-- canvasMatchesWindow changes what they find, and never write the profile's conf.json; _G, as panelAttackControl runs
+-- this file with globals of its own
+_G.write_conf_file = function() end
+applySettings({debug = DebugSettings.getDefaultConfigValues(), languageCode = "EN"})
 
 function love.load()
   -- this is necessary setup of globals while non-client tests still depend on client components
@@ -57,14 +87,23 @@ end
 
 local allTests = {
   "common.tests.lib.JsonPrecisionTests",
+  "common.tests.lib.JitSetupTests",
+  "client.tests.AnimatorTests",
   "client.tests.AnimationLoaderTests",
   "client.tests.UpdatingImageTests",
   "client.tests.GameBaseStageBackgroundTests",
   "client.tests.NavigationStackTests",
+  "client.tests.SceneNameTests",
   "client.tests.SceneAnimationTests",
   "client.tests.TitleScreenTests",
   "client.tests.LanguageSelectSetupTests",
+  "client.tests.DiscordCommunitySetupTests",
   "client.tests.MainMenuTests",
+  "client.tests.SystemInfoTests",
+  "client.tests.MenuBackgroundTests",
+  "client.tests.SettingsPagesTests",
+  "client.tests.SettingRowsTests",
+  "client.tests.InputConfigMenuTests",
   "client.tests.TransitionTests",
   "client.tests.TextureAtlasTests",
   "client.tests.AnimationBakerTests",
@@ -93,10 +132,14 @@ local allTests = {
   "common.tests.lib.utf8AdditionsTests",
   "common.tests.lib.playerNameTests",
   "common.tests.lib.utilTests",
+  "common.tests.lib.TimeTests",
   "common.tests.network.NetworkProtocolTests",
   "common.tests.network.TouchDataEncodingTests",
   "common.tests.network.PingStatsTests",
   "common.tests.data.InputCompressionTests",
+  "common.tests.data.GameModesTests",
+  "common.tests.data.LeagueLadderTests",
+  "common.tests.data.OnlinePlayerTests",
   "server.tests.LoginTests",
   "server.tests.LeaderboardTests",
   "server.tests.RoomTests",
@@ -109,32 +152,58 @@ local allTests = {
   "client.tests.SaveTests",
   "client.tests.GraphicsUtilTests",
   "client.tests.RendererSettingTests",
+  "client.tests.RendererFallbackSetupTests",
   "client.tests.ReplayFileDropTests",
+  "client.tests.DateFormatTests",
+  "client.tests.ReplayDateGroupTests",
+  "client.tests.ReplayLibraryTests",
+  "client.tests.ReplayTextFormatterTests",
+  "client.tests.ReplayBrowserTests",
+  "client.tests.ReplayGameTests",
+  "client.tests.SetUserIdMenuTests",
+  "client.tests.SoundTestSceneTests",
+  "client.tests.SceneMusicTests",
+  "client.tests.CanvasSizeTests",
   "client.tests.ModLoaderTests",
   "client.tests.ModControllerTests",
   "client.tests.ModSettingsTests",
   "client.tests.ModFolderTreeTests",
   "client.tests.ModStatusTests",
+  "client.tests.CarouselTests",
   "client.tests.ModManagementTests",
   "client.tests.PanelStatusTests",
   "client.tests.PanelLoaderTests",
   "client.tests.QueueTests",
   "client.tests.PlayerStackRollbackTests",
+  "client.tests.CharacterSelectLayoutTests",
   "client.tests.AnalyticsTests",
   "client.tests.PuzzleSetTests",
   "client.tests.PuzzleSetIteratorTests",
   "client.tests.PuzzleLibraryTests",
   "client.tests.PuzzleMenuTests",
+  "client.tests.PuzzleGameTests",
   "client.tests.PuzzleEditorSceneTests",
+  "client.tests.PuzzleEditorStackOverlayTests",
   "client.tests.LocalizationTests",
   "client.tests.ScoresTests",
   "client.tests.ChallengeRunTests",
   "client.tests.ChallengeModeSaveTests",
   "client.tests.ChallengeModeTests",
   "client.tests.ChallengeModeMenuTests",
+  "client.tests.ChallengeModeRecapSceneTests",
   "client.tests.ChallengeModePlayerStackSoundTests",
   "client.tests.MenuTests",
+  "client.tests.ButtonGroupTests",
+  "client.tests.ButtonMenuItemTests",
+  "client.tests.MenuCardTests",
+  "client.tests.MenuPageTests",
+  "client.tests.MenuPartsTests",
+  "client.tests.MenuSceneTests",
+  "client.tests.TrainingMenuTests",
   "client.tests.GameBaseLeaveWarningTests",
+  "client.tests.GameWatchedMatchTests",
+  "client.tests.GameOverContinueTests",
+  "client.tests.GamePausePressTests",
   "client.tests.graphics_PuzzleHierarchyDisplayTests",
   "client.tests.graphics_PuzzleGoalDisplayTests",
   "client.tests.ServerQueueTests",
@@ -142,6 +211,7 @@ local allTests = {
   "client.tests.SoundControllerTests",
   "client.tests.TcpClientTests",
   "client.tests.ThemeTests",
+  "client.tests.ModValidationSceneTests",
   "client.tests.ImageFilterTests",
   "client.tests.CanvasScaleTests",
   "client.tests.GameScaleTests",
@@ -150,12 +220,13 @@ local allTests = {
   "client.tests.InputConfigurationTests",
   "client.tests.InputDeviceOverlayTests",
   "client.tests.JoystickInputTests",
-  "client.tests.DiscreteImageSliderTests",
   "client.tests.ImageContainerTests",
   "client.tests.ScrollContainerTests",
+  "client.tests.TouchHandlerTests",
   "client.tests.InputFieldTests",
   "client.tests.PlayerSettingsTests",
   "client.tests.CharacterSelectSoundTests",
+  "client.tests.CharacterSelectSpectatorTests",
   "client.tests.SetNameMenuTests",
   "client.tests.BattleRoomLifecycleTests",
   "client.tests.NetClientTests",
@@ -165,9 +236,24 @@ local allTests = {
   "client.tests.GameTests",
   "client.tests.ConnectionWarningTests",
   "client.tests.LobbyTests",
+  "client.tests.OnlineLeaderboardTests",
   "client.tests.InputSourceTests",
   "client.tests.UIElementFocusTests",
+  "client.tests.ClipTests",
+  "client.tests.LayoutSolverTests",
+  "client.tests.MenuSwitchTests",
+  "client.tests.ModMenuItemTests",
+  "client.tests.MenuSliderTests",
+  "client.tests.MenuButtonGroupTests",
+  "client.tests.PopupPickerTests",
+  "client.tests.KeyBindingMenuItemTests",
+  "client.tests.ButtonRowMenuItemTests",
+  "client.tests.FieldMenuItemTests",
+  "client.tests.LabelTests",
+  "client.tests.UIElementLayoutTests",
+  "client.tests.ContainerLayoutTests",
   "client.tests.UIElementOnScreenTests",
+  "client.tests.UIStyleTests",
 }
 
 -- Check for specific test name argument
@@ -209,7 +295,6 @@ function love.update(dt)
       success, err = pcall(require, tests[updateCount])
     end
     if not success then
-      -- Check if the error is due to missing file
       if err and string.find(err, "module.*not found") then
         logger.error("Test file does not exist: " .. tests[updateCount] .. " - " .. tostring(err))
         logger.error("Make sure the test file exists at the correct path and is properly named")
@@ -234,8 +319,9 @@ function love.draw()
 end
 
 function love.quit()
+  applySettings(profileSettings)
+  _G.write_conf_file = writeConfFile
   logger.info("Tests completed in " .. love.timer.getTime() - t .. "s seconds")
-  --require("jit.p").stop()
   love.filesystem.write("test.log", tostring(logger.messageBuffer))
   
   if testsFailed then

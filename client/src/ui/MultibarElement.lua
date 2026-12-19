@@ -2,7 +2,6 @@ local PATH = (...):gsub('%.[^%.]+$', '')
 local UIElement = require(PATH .. ".UIElement")
 local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
-local consts = require("common.engine.consts")
 
 ---@class MultibarElementOptions : UiElementOptions
 ---@field stack ClientStack The client stack to get multibar data from
@@ -37,17 +36,14 @@ local MultibarElement = class(
   function(self, options)
     self.stack = options.stack
     
-    -- Store position offsets
     self.framePos = options.framePos
     self.barPos = options.barPos
     self.overtimePos = options.overtimePos
     
-    -- Store scale values
     self.frameScale = options.frameScale
     self.barScale = options.barScale
     self.overtimeDecimals = options.overtimeDecimals
     
-    -- Get assets from stack
     self.frameAsset = self.stack.assets.multibar.frameAbsolute
     self.healthAsset = self.stack.assets.multibar.health
     self.shakeAsset = self.stack.assets.multibar.shake
@@ -65,14 +61,6 @@ local MultibarElement = class(
     self.multiBarFrameCount = self.stack.multiBarFrameCount
     self.multiBarMaxHeight = 589 * (self.stack.gfxScale / 3) * self.barScale
     self.leftoverTimeDecimals = self.overtimeDecimals
-    
-    -- Might need to autosize the width and height better later
-    if not options.width then
-      options.width = 100
-    end
-    if not options.height then
-      options.height = self.multiBarMaxHeight + 50
-    end
   end,
   UIElement
 )
@@ -95,10 +83,8 @@ function MultibarElement:drawBar(image, quad, relativeBarPos, height, yOffset, r
     quadY = imageHeight - height
   end
   
-  local elementX = self.x or 0
-  local elementY = self.y or 0
-  local x = elementX + relativeBarPos[1]
-  local y = elementY + relativeBarPos[2]
+  local x = relativeBarPos[1]
+  local y = relativeBarPos[2]
   
   quad:setViewport(0, quadY, imageWidth, imageHeight - quadY)
   
@@ -110,10 +96,8 @@ end
 ---@param relativePos {[1]: number, [2]: number} Position relative to the element
 ---@param scale number Scale factor
 function MultibarElement:drawLabel(drawable, relativePos, scale)
-  local elementX = self.x or 0
-  local elementY = self.y or 0
-  local x = elementX + relativePos[1]
-  local y = elementY + relativePos[2]
+  local x = relativePos[1]
+  local y = relativePos[2]
   GraphicsUtil.draw(drawable, x, y, 0, scale, scale)
 end
 
@@ -122,16 +106,15 @@ end
 ---@param relativePos {[1]: number, [2]: number} Position relative to the element
 ---@param fontSize number Font size
 function MultibarElement:drawString(text, relativePos, fontSize)
-  local elementX = self.x or 0
-  local elementY = self.y or 0
-  local x = elementX + relativePos[1]
-  local y = elementY + relativePos[2]
+  local x = relativePos[1]
+  local y = relativePos[2]
   
   if fontSize == nil then
     fontSize = GraphicsUtil.fontSize
   end
   local fontDelta = fontSize - GraphicsUtil.fontSize
-  local limit = consts.CANVAS_WIDTH - x
+  local screenX = self:getScreenPos()
+  local limit = self:getRoot().layoutRect.width - (screenX + x)
   local alignment = "left"
   
   GraphicsUtil.printf(text, x, y, limit, alignment, nil, nil, fontDelta)
@@ -146,12 +129,10 @@ function MultibarElement:drawMultibar(stop_time, shake_time, pre_stop_time)
   local relativeBarPos = self.barPos
   local relativeOvertimePos = self.overtimePos
   
-  -- Draw frame
   self:drawLabel(self.frameAsset, relativeFramePos, self.frameScale * (self.stack.gfxScale / 3))
 
   local bottomOffset = 0
 
-  -- Draw health bar
   local healthHeight = (self.stack.engine.health / self.multiBarFrameCount) * self.multiBarMaxHeight
   healthHeight = math.min(healthHeight, self.multiBarMaxHeight)
   self:drawBar(self.healthAsset, self.healthQuad, relativeBarPos, healthHeight, 0, 0, self.barScale)

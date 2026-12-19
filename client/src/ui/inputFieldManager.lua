@@ -16,12 +16,18 @@ function inputFieldManager.update()
     inputFieldManager.selectedInputField:onBackspace()
   end
   
-  if input.allKeys:isPressedWithRepeat("Left") then
+  if input.allKeys:isPressedWithRepeat("left") then
     inputFieldManager.selectedInputField:onMoveCursor(-1)
   end
   
-  if input.allKeys:isPressedWithRepeat("Right") then
+  if input.allKeys:isPressedWithRepeat("right") then
     inputFieldManager.selectedInputField:onMoveCursor(1)
+  end
+
+  if input.allKeys.isDown["return"] then
+    inputFieldManager.selectedInputField:confirm()
+  elseif input.allKeys.isDown["escape"] then
+    inputFieldManager.selectedInputField:cancel()
   end
 end
 

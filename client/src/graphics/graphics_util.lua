@@ -1,16 +1,40 @@
+local utf8 = require("common.lib.utf8Additions")
 local consts = require("common.engine.consts")
 local logger = require("common.lib.logger")
 local FileUtils = require("client.src.FileUtils")
 local system = require("client.src.system")
+local ClipStack = require("client.src.graphics.ClipStack")
 
 -- Utility methods for drawing
 local GraphicsUtil = {
+  -- the global font's file, nil for LÖVE's own font, and the files of the letters it lacks, see setGlobalFont
   fontFile = nil,
+  ---@type string[]
+  fontFallbackPaths = {},
   fontSize = 12,
   fontDpiScale = 1,
+  -- LÖVE's own font by size, the global font before one is set
+  ---@type table<integer, love.Font>
   fontCache = {},
+  -- the fonts made from a font file, by file and size
+  ---@type table<string, love.Font>
+  fileFontCache = {},
+  -- each font file's contents, read once for all its sizes
+  ---@type table<string, love.FileData>
+  fontFileData = {},
+  -- the fonts with fallbacks: by font file, then by fallback list, then by size
+  ---@type table<string, table<string[], table<integer, love.Font>>>
+  fallbackFontCache = {},
+  -- what each font getFontWithFallbacks made reads its characters' shapes from, for getGlyphInk
+  ---@type table<love.Font, {fontPaths: (string|false)[], size: integer, inkByCharacter: table<string, number[]>}>
+  fontGlyphSources = setmetatable({}, {__mode = "k"}),
+  -- the rasterizers getGlyphInk measures characters with, by font file, size and canvas scale
+  ---@type table<string, love.Rasterizer>
+  rasterizerCache = {},
   ---@type love.Quad[]
-  quadPool = {}
+  quadPool = {},
+  -- the clips limiting what is drawn; push a shape before drawing inside it and pop it after
+  clipStack = ClipStack()
 }
 
 -- a local table to quickly crosscheck whether a quad is in the quadpool or not by using the quad as the index
@@ -91,51 +115,51 @@ function GraphicsUtil.combinedFilter(textures)
   return "nearest"
 end
 
--- A one pixel transparent image, standing in for an image file that is there but cannot be loaded
+-- A one pixel transparent image, standing in for an image that isn't loaded, such as an image file that is there but cannot be
+-- loaded
 ---@return love.Texture
-local function newTransparentImage()
+function GraphicsUtil.newTransparentImage()
   return love.graphics.newImage(love.image.newImageData(1, 1))
 end
 
-function GraphicsUtil.privateLoadImageWithExtensionAndScale(pathAndName, extension, scale, expectedWidth, expectedHeight)
-  local scaleSuffixString = "@" .. scale .. "x"
-  if scale == 1 then
-    scaleSuffixString = ""
-  end
-
-  local fileName = pathAndName .. scaleSuffixString .. extension
-
-  if FileUtils.exists(fileName) then
-    local result = GraphicsUtil.privateLoadImage(fileName)
-    if result then
-      assert(result:getDPIScale() == scale, "The image " .. pathAndName .. " wasn't created with the scale: " .. scale .. " did you make sure the width and height are divisible by the scale?")
-      GraphicsUtil.setFilterForExpectedSize(result, expectedWidth, expectedHeight)
-      return result
+local supportedScales = {3, 2, 1}
+-- Returns the file an image is in: the first supported extension and scale there is a file of the image's path and name in, with
+-- that scale
+---@param pathAndName string the image's path and name, without its scale or extension
+---@return string? fileName nil if there is no file of the image
+---@return integer? scale
+function GraphicsUtil.findImageFile(pathAndName)
+  for _, extension in ipairs(FileUtils.SUPPORTED_IMAGE_FORMATS) do
+    for _, scale in ipairs(supportedScales) do
+      local scaleSuffix = scale == 1 and "" or "@" .. scale .. "x"
+      local fileName = pathAndName .. scaleSuffix .. extension
+      if FileUtils.exists(fileName) then
+        return fileName, scale
+      end
     end
-
-    logger.error("Error loading image: " .. fileName .. " Check it is valid and try resaving it in an image editor. If you are not the owner please get them to update it or download the latest version.")
-    return newTransparentImage()
   end
-
   return nil
 end
 
-local supportedScales = {3, 2, 1}
 ---@param pathAndName string
 ---@param expectedWidth number? the width the art is drawn at on the 1x canvas
 ---@param expectedHeight number? the height the art is drawn at on the 1x canvas
 ---@return love.Texture?
 function GraphicsUtil.loadImageFromSupportedExtensions(pathAndName, expectedWidth, expectedHeight)
-  for _, extension in ipairs(FileUtils.SUPPORTED_IMAGE_FORMATS) do
-    for _, scale in ipairs(supportedScales) do
-      local image = GraphicsUtil.privateLoadImageWithExtensionAndScale(pathAndName, extension, scale, expectedWidth, expectedHeight)
-      if image then
-        return image
-      end
-    end
+  local fileName, scale = GraphicsUtil.findImageFile(pathAndName)
+  if not fileName then
+    return nil
   end
 
-  return nil
+  local result = GraphicsUtil.privateLoadImage(fileName)
+  if result then
+    assert(result:getDPIScale() == scale, "The image " .. pathAndName .. " wasn't created with the scale: " .. scale .. " did you make sure the width and height are divisible by the scale?")
+    GraphicsUtil.setFilterForExpectedSize(result, expectedWidth, expectedHeight)
+    return result
+  end
+
+  logger.error("Error loading image: " .. fileName .. " Check it is valid and try resaving it in an image editor. If you are not the owner please get them to update it or download the latest version.")
+  return GraphicsUtil.newTransparentImage()
 end
 
 -- Draws an image, texture or canvas at the given spot
@@ -183,7 +207,6 @@ function GraphicsUtil.drawPixelFont(str, fontMap, x, y, xScale, yScale, align, c
         characterX = x + ((characterIndex-#str)*characterDistanceScaled)
       end
 
-      -- Render it at the proper digit location
       GraphicsUtil.drawQuad(fontMap.atlas, fontMap.charToQuad[character], characterX, y, 0, xScale, yScale)
 
     end
@@ -244,6 +267,26 @@ function GraphicsUtil.drawQuad(image, quad, x, y, rotation, xScale, yScale, xOff
   love.graphics.draw(image, quad, x, y, rotation, xScale, yScale, xOffset, yOffset)
 end
 
+-- Returns the least scale a background made for the 1280x720 canvas is drawn at to cover the canvas, whatever its shape
+---@return number
+function GraphicsUtil.getCoveringScale()
+  local canvasWidth, canvasHeight = GAME:getCanvasSize()
+  return math.max(canvasWidth / consts.CANVAS_WIDTH, canvasHeight / consts.CANVAS_HEIGHT)
+end
+
+-- Draws a background made for the 1280x720 canvas covering the canvas, whatever its shape: scaled as one piece by the least
+-- scale that covers it, never stretched, centered so what doesn't fit is cropped evenly from both sides
+---@param background {draw: fun(self)}
+function GraphicsUtil.drawBackgroundCovering(background)
+  local canvasWidth, canvasHeight = GAME:getCanvasSize()
+  local scale = GraphicsUtil.getCoveringScale()
+  love.graphics.push()
+  love.graphics.translate((canvasWidth - consts.CANVAS_WIDTH * scale) / 2, (canvasHeight - consts.CANVAS_HEIGHT * scale) / 2)
+  love.graphics.scale(scale)
+  background:draw()
+  love.graphics.pop()
+end
+
 -- Draws a rectangle at the given coordinates
 function GraphicsUtil.drawRectangle(mode, x, y, w, h, r, g, b, a, rx, ry)
   a = a or 1
@@ -263,35 +306,177 @@ function GraphicsUtil.drawStraightLine(x1, y1, x2, y2, r, g, b, a)
   GraphicsUtil.setColor(1, 1, 1, 1)
 end
 
-local function privateMakeFont(fontPath, size, dpiScale)
-  local f
-  local hinting = "normal"
-  if fontPath then
-    f = love.graphics.newFont(fontPath, size, hinting, dpiScale)
-  else
-    f = love.graphics.newFont(size, hinting, dpiScale)
-  end
+local FONT_HINTING = "normal"
 
-  return f
+-- Returns the font file's contents, read once for all its sizes
+---@param fontPath string
+---@return love.FileData
+local function getFontFileData(fontPath)
+  local fileData = GraphicsUtil.fontFileData[fontPath]
+  if not fileData then
+    fileData = love.filesystem.newFileData(fontPath)
+    GraphicsUtil.fontFileData[fontPath] = fileData
+  end
+  return fileData
 end
 
--- Creates a new font based on the current font and a delta
+local function privateMakeFont(fontPath, size, dpiScale)
+  if fontPath then
+    return love.graphics.newFont(getFontFileData(fontPath), size, FONT_HINTING, dpiScale)
+  end
+  return love.graphics.newFont(size, FONT_HINTING, dpiScale)
+end
+
+-- Returns the rasterizer of the font file at the size and canvas scale, the shapes privateMakeFont's font draws
+---@param fontPath string|false false for LÖVE's own font
+---@param size integer
+---@param dpiScale number
+---@return love.Rasterizer
+local function getRasterizer(fontPath, size, dpiScale)
+  local key = tostring(fontPath) .. ":" .. size .. ":" .. dpiScale
+  local rasterizer = GraphicsUtil.rasterizerCache[key]
+  if not rasterizer then
+    if fontPath then
+      rasterizer = love.font.newRasterizer(getFontFileData(fontPath), size, FONT_HINTING, dpiScale)
+    else
+      rasterizer = love.font.newRasterizer(size, FONT_HINTING, dpiScale)
+    end
+    GraphicsUtil.rasterizerCache[key] = rasterizer
+  end
+  return rasterizer
+end
+
+-- Returns the global font at the size
+---@param fontSize integer
+---@return love.Font
 function GraphicsUtil.getGlobalFontWithSize(fontSize)
+  if GraphicsUtil.fontFile then
+    return GraphicsUtil.getFontWithFallbacks(GraphicsUtil.fontFile, GraphicsUtil.fontFallbackPaths, fontSize)
+  end
   local f = GraphicsUtil.fontCache[fontSize]
   if not f or f:getDPIScale() ~= GraphicsUtil.fontDpiScale then
-    f = privateMakeFont(GraphicsUtil.fontFile, fontSize, GraphicsUtil.fontDpiScale)
+    f = privateMakeFont(nil, fontSize, GraphicsUtil.fontDpiScale)
     GraphicsUtil.fontCache[fontSize] = f
   end
   return f
 end
 
-function GraphicsUtil.setGlobalFont(filepath, size, dpiScale)
+-- Returns the font file at the size, made once per file, size and canvas scale
+---@param fontPath string
+---@param fontSize integer
+---@return love.Font
+local function getFileFont(fontPath, fontSize)
+  local key = fontPath .. ":" .. fontSize
+  local f = GraphicsUtil.fileFontCache[key]
+  if not f or f:getDPIScale() ~= GraphicsUtil.fontDpiScale then
+    f = privateMakeFont(fontPath, fontSize, GraphicsUtil.fontDpiScale)
+    GraphicsUtil.fileFontCache[key] = f
+  end
+  return f
+end
+
+-- Returns the font file at the size, with the letters it lacks drawn from the fallback files, in order, and then from
+-- LÖVE's own font. Made once per file, fallback list, size and canvas scale: pass the same fallback list table each time.
+---@param fontPath string
+---@param fallbackPaths string[]
+---@param fontSize integer
+---@return love.Font
+function GraphicsUtil.getFontWithFallbacks(fontPath, fallbackPaths, fontSize)
+  local byFallbacks = GraphicsUtil.fallbackFontCache[fontPath]
+  if not byFallbacks then
+    byFallbacks = {}
+    GraphicsUtil.fallbackFontCache[fontPath] = byFallbacks
+  end
+  local bySize = byFallbacks[fallbackPaths]
+  if not bySize then
+    bySize = {}
+    byFallbacks[fallbackPaths] = bySize
+  end
+  local f = bySize[fontSize]
+  if not f or f:getDPIScale() ~= GraphicsUtil.fontDpiScale then
+    f = privateMakeFont(fontPath, fontSize, GraphicsUtil.fontDpiScale)
+    local fallbacks = {}
+    for i, fallbackPath in ipairs(fallbackPaths) do
+      fallbacks[i] = getFileFont(fallbackPath, fontSize)
+    end
+    fallbacks[#fallbacks + 1] = privateMakeFont(nil, fontSize, GraphicsUtil.fontDpiScale)
+    f:setFallbacks(unpack(fallbacks))
+    bySize[fontSize] = f
+    ---@type (string|false)[]
+    local fontPaths = {fontPath}
+    for i, fallbackPath in ipairs(fallbackPaths) do
+      fontPaths[i + 1] = fallbackPath
+    end
+    fontPaths[#fontPaths + 1] = false
+    GraphicsUtil.fontGlyphSources[f] = {fontPaths = fontPaths, size = fontSize, inkByCharacter = {}}
+  end
+  return f
+end
+
+-- Returns where a character's ink starts and ends right of where the font starts drawing it, and below the top of its line,
+-- in the font's units, read from the first of the font's files that has the character; a character without ink, such as a
+-- space, spans its width on its baseline
+---@param font love.Font made by getFontWithFallbacks
+---@param character string one character
+---@return number left
+---@return number right
+---@return number top
+---@return number bottom
+function GraphicsUtil.getGlyphInk(font, character)
+  local source = GraphicsUtil.fontGlyphSources[font]
+  local ink = source.inkByCharacter[character]
+  if not ink then
+    local baseline = font:getBaseline()
+    ink = {0, font:getWidth(character), baseline, baseline}
+    local dpiScale = font:getDPIScale()
+    for _, fontPath in ipairs(source.fontPaths) do
+      local rasterizer = getRasterizer(fontPath, source.size, dpiScale)
+      if rasterizer:hasGlyphs(character) then
+        local glyph = rasterizer:getGlyphData(character)
+        if glyph:getWidth() > 0 then
+          local bearingX, bearingY = glyph:getBearing()
+          local top = baseline - bearingY / dpiScale
+          ink = {bearingX / dpiScale, (bearingX + glyph:getWidth()) / dpiScale, top, top + glyph:getHeight() / dpiScale}
+        end
+        break
+      end
+    end
+    source.inkByCharacter[character] = ink
+  end
+  return ink[1], ink[2], ink[3], ink[4]
+end
+
+-- Returns the middle of the ink of a line of text from where the font starts drawing it, in the font's units: the middle of
+-- the letters' shapes rather than of the room the font gives them
+---@param font love.Font made by getFontWithFallbacks
+---@param text string one line, not empty
+---@return number x
+---@return number y
+function GraphicsUtil.getTextInkCenter(font, text)
+  local left = GraphicsUtil.getGlyphInk(font, utf8.char(utf8.codepoint(text, 1)))
+  local lastStart = utf8.offset(text, -1)
+  local _, lastRight = GraphicsUtil.getGlyphInk(font, text:sub(lastStart))
+  local right = font:getWidth(text:sub(1, lastStart - 1)) + lastRight
+  local top, bottom = math.huge, -math.huge
+  for _, codepoint in utf8.codes(text) do
+    local _, _, characterTop, characterBottom = GraphicsUtil.getGlyphInk(font, utf8.char(codepoint))
+    top, bottom = math.min(top, characterTop), math.max(bottom, characterBottom)
+  end
+  return (left + right) / 2, (top + bottom) / 2
+end
+
+-- Sets the global font, which text that doesn't choose a font is written in: the font file at the size, with the letters it
+-- lacks drawn from the fallback files, see getFontWithFallbacks
+---@param fontPath string? nil for LÖVE's own font
+---@param fallbackPaths string[] the same table each time for the same font
+---@param size integer
+---@param dpiScale number? the canvas scale fonts are drawn at, the current one if not given
+function GraphicsUtil.setGlobalFont(fontPath, fallbackPaths, size, dpiScale)
   GraphicsUtil.setFontDpiScale(dpiScale)
-  GraphicsUtil.fontCache = {}
-  GraphicsUtil.fontFile = filepath
+  GraphicsUtil.fontFile = fontPath
+  GraphicsUtil.fontFallbackPaths = fallbackPaths
   GraphicsUtil.fontSize = size
-  local createdFont = GraphicsUtil.getGlobalFontWithSize(size)
-  love.graphics.setFont(createdFont)
+  love.graphics.setFont(GraphicsUtil.getGlobalFontWithSize(size))
 end
 
 function GraphicsUtil.setFontDpiScale(dpiScale)
@@ -362,7 +547,6 @@ end
 local _r, _g, _b, _a
 function GraphicsUtil.setColor(r, g, b, a)
   a = a or 1
-  -- only do it if this color isn't the same as the previous one...
   if _r~=r or _g~=g or _b~=b or _a~=a then
       _r,_g,_b,_a = r,g,b,a
       love.graphics.setColor(r, g, b, a)
@@ -375,58 +559,6 @@ end
 ---@return boolean
 function GraphicsUtil.isDefaultBlendMode(blendMode, alphaMode)
   return blendMode == "alpha" and alphaMode == "alphamultiply"
-end
-
--- temporary work around to drawing clearer text until we use better fonts
--- draws multiple copies of the same text slightly offset from each other
--- to simultate thickness
--- also draw in 2 stages, first for a drop shadow and second for the main text
--- text: Drawable text object
--- x: The position to draw the object (x-axis).
--- y: The position to draw the object (y-axis).
--- ox: Origin offset (x-axis).
--- oy: Origin offset (y-axis).
-function GraphicsUtil.drawClearText(text, x, y, ox, oy)
-  GraphicsUtil.setColor(0, 0, 0, 1)
-  GraphicsUtil.draw(text, x + 1, y + 1, 0, 1, 1, ox, oy)
-
-  GraphicsUtil.setColor(1, 1, 1, 1)
-  GraphicsUtil.draw(text, x + 0, y + 0, 0, 1, 1, ox, oy)
-end
-
-function GraphicsUtil.getAlignmentOffset(parentElement, childElement)
-  local xOffset, yOffset
-  if childElement.hAlign == "center" then
-    xOffset = parentElement.width / 2 - childElement.width / 2
-  elseif childElement.hAlign == "right" then
-    xOffset = parentElement.width - childElement.width
-  else -- if hAlign == "left" then
-    -- default
-    xOffset = 0
-  end
-
-  if childElement.vAlign == "center" then
-    yOffset = parentElement.height / 2 - childElement.height / 2
-  elseif childElement.vAlign == "bottom" then
-    yOffset = parentElement.height - childElement.height
-  else --if uiElement.vAlign == "top" then
-    -- default
-    yOffset = 0
-  end
-
-  return math.round(xOffset), math.round(yOffset)
-end
-
--- sets the translation for a childElement inside of a parentElement so that
--- x=0, y=0 aligns the childElement inside the parentElement according to the settings
-function GraphicsUtil.applyAlignment(parentElement, childElement)
-  love.graphics.push("transform")
-  love.graphics.translate(GraphicsUtil.getAlignmentOffset(parentElement, childElement))
-end
-
--- resets the translation of the last alignment adjustment
-function GraphicsUtil.resetAlignment()
-  love.graphics.pop()
 end
 
 -- Copies a texture's pixels from the GPU into a new ImageData at the texture's pixel size
@@ -478,7 +610,6 @@ function GraphicsUtil.renderToTexture(width, height, drawFunc, dpiscale, filterM
 
   canvas:renderTo(drawFunc)
 
-  -- Restore graphics state
   love.graphics.pop()
 
   if not system.meetsLoveVersionRequirement(12, 0) then
@@ -489,7 +620,6 @@ function GraphicsUtil.renderToTexture(width, height, drawFunc, dpiscale, filterM
 
     local image = love.graphics.newImage(imageData, {dpiscale = dpiscale})
 
-    -- Preserve filter settings on the image
     if filterMin and filterMag then
       image:setFilter(filterMin, filterMag)
     end

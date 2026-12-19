@@ -41,7 +41,6 @@ function ModLoader.update()
   if not ModLoader.loading_mod and ModLoader.loading_queue:len() > 0 then
     local mod = ModLoader.loading_queue:pop()
     logger.debug("Preparing to load mod " .. mod.id)
-    -- if the load was cancelled, just abort here
     if ModLoader.cancellationList[mod] then
       logger.debug("Mod " .. mod.id .. " was in the cancellation list and has been cancelled")
       ModLoader.cancellationList[mod] = nil
@@ -95,7 +94,6 @@ function ModLoader.cancelLoad(mod)
       ModLoader.cancellationList[mod] = true
     else
       logger.debug("Mod is not in the process of being loaded")
-      -- the mod is currently not even queued to be loaded so there should be no cancel
     end
   else
     logger.debug("ModLoader is either not busy or mod " .. mod.id .. " is already on the cancellationList")
@@ -142,17 +140,15 @@ function ModLoader.fillModIdList(modType, modsById)
   local modIds = {}
 
   for modId, mod in pairs(modsById) do
-    -- bundle mod, needs to be filtered out if invalid
     if mod:isBundle() then
       if ModLoader.validateBundle(modsById, mod) then
         modIds[#modIds + 1] = modId
         logger.debug(mod.id .. " (bundle) has been added to the " .. modType.TYPE .. " list!")
       else
-        invalid[#invalid + 1] = modId -- mod is invalid
+        invalid[#invalid + 1] = modId
         logger.warn(mod.id .. " (bundle) is being ignored since it's invalid!")
       end
     else
-      -- non-bundle mod
       modIds[#modIds + 1] = modId
       logger.debug(mod.id .. " has been added to the " .. modType.TYPE .. " list!")
     end
@@ -185,7 +181,6 @@ function ModLoader.loadAllMods(modType)
 
   -- load bundled assets first so they are not ignored in favor of user mods
   ModLoader.addModTypeFromDirectoryRecursively("client/assets/default_data/" .. modType.SAVE_DIR, modType, all)
-  -- load user mods
   ModLoader.addModTypeFromDirectoryRecursively(modType.SAVE_DIR, modType, all)
 
   return all
@@ -245,18 +240,19 @@ end
 ---@param node ModFolderNode
 ---@param status ModStatus
 ---@return boolean changed
+---@return string? refusal the localization key of why the change was refused
 function ModLoader.setModStatusAndRefresh(loader, node, status)
-  local changed = loader.tree:setStatusAndSave(node, status)
+  local changed, refusal = loader.tree:setStatusAndSave(node, status)
   if changed then
     loader.refresh()
   end
-  return changed
+  return changed, refusal
 end
 
 -- Moves one of the loader's folders or mods within its folder and rebuilds its globals, see ModFolderTree:moveWithinFolderAndSave
 ---@param loader ModTypeLoader
 ---@param node ModFolderNode
----@param offset integer
+---@param offset integer places to move, negative to move up
 ---@return boolean moved
 function ModLoader.moveModInDisplayOrder(loader, node, offset)
   local moved = loader.tree:moveWithinFolderAndSave(node, offset)
@@ -288,9 +284,21 @@ function ModLoader.removeInvalid(unfiltered)
   return invalid
 end
 
+-- Replaces the files of the kind listed in ModLoader.invalidMods, each named by its path, for files of the player's that
+-- aren't mods but can't be used either, such as a broken attack file
+---@param fileKind string what the files are, such as "training"
+---@param invalidFiles table<string, string> why each file can't be used, by its path
+function ModLoader.setInvalidFiles(fileKind, invalidFiles)
+  local invalid = {}
+  for path, reason in pairs(invalidFiles) do
+    invalid[{TYPE = fileKind, id = path:match("[^/]*$"), path = path, isFile = true}] = reason
+  end
+  ModLoader.setInvalidMods({TYPE = fileKind}, invalid)
+end
+
 -- Replaces the mods of the type listed in ModLoader.invalidMods, which the player is shown at boot
 ---@param modType any the class table of the mod type
----@param invalid table<Mod|Panels, string> the reason each mod could not be used
+---@param invalid table<Mod|Panels|Theme, string> the reason each mod could not be used
 function ModLoader.setInvalidMods(modType, invalid)
   for mod, _ in pairs(ModLoader.invalidMods) do
     if mod.TYPE == modType.TYPE then

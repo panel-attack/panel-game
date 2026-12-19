@@ -1,6 +1,6 @@
 local class = require("common.lib.class")
 local UiElement = require("client.src.ui.UIElement")
-local consts = require("common.engine.consts")
+local Layout = require("client.src.ui.Layout")
 
 -- A transition, or more specifically a scene transition represents an object that handles going from one scene to the next
 -- For the duration of handover, the transition is responsible for handling both update and draw calls on the scenes
@@ -22,7 +22,10 @@ local Transition = class(function(transition, startTime, duration)
   -- these are set by the navigationStack
   transition.oldScene = nil
   transition.newScene = nil
-  transition.uiRoot = UiElement({x = 0, y = 0, width = consts.CANVAS_WIDTH, height = consts.CANVAS_HEIGHT})
+  -- a child of the navigation stack while the transition runs, floating over the roots of its two scenes
+  transition.uiRoot = UiElement({
+    layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}, floating = Layout.floatAt("leftTop")}
+  })
 
 end)
 
@@ -39,7 +42,6 @@ function Transition:update(dt)
 end
 
 function Transition:updateScenes(dt)
-  -- error("A transition should probably implement an updateScenes function")
 end
 
 function Transition:draw()

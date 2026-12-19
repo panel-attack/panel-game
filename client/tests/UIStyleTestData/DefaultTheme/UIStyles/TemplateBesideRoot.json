@@ -1,0 +1,17 @@
+{
+  "drawables": [
+    {
+      "id": "Dot",
+      "templateOnly": true,
+      "type": "Circle",
+      "size": {"width": 4, "height": 4}
+    },
+    {
+      "id": "Root",
+      "children": [
+        {"id": "FirstDot", "ref": "Dot"},
+        {"id": "SecondDot", "ref": "Dot", "overrides": {"position": {"x": 6, "y": 0}}}
+      ]
+    }
+  ]
+}

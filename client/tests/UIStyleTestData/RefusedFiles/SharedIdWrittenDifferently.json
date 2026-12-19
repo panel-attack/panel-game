@@ -1,0 +1,15 @@
+{
+  "drawables": [
+    {
+      "id": "Root",
+      "states": {
+        "selected": [
+          {"id": "Shared", "type": "Rectangle", "color": [1, 0, 0]}
+        ],
+        "pressed": [
+          {"id": "Shared", "type": "Rectangle", "color": [0, 1, 0]}
+        ]
+      }
+    }
+  ]
+}

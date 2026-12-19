@@ -53,9 +53,6 @@ end
 ---@param previousRow string
 ---@return string newPanels
 function PanelGenerator:generatePanels(rowWidth, ncolors, previousRow)
-  -- logger.info("generating panels with seed: " .. PanelGenerator.rng:getSeed() ..
-  --              "\nbuffer: " .. previousPanels ..
-  --              "\ncolors: " .. ncolors)
 
   if not previousRow or previousRow == "" then
     previousRow = string.rep("0", rowWidth)
@@ -77,7 +74,7 @@ function PanelGenerator:generatePanels(rowWidth, ncolors, previousRow)
       color = self:random(1, ncolors)
 
       if color == belowColor then
-        -- can't have the same color as above
+        -- can't have the same color as the previous row in this column
         nogood = true
       elseif (previousTwoMatchOnThisRow and color == PanelGenerator.PANEL_COLOR_TO_NUMBER[string.sub(newPanels, -1, -1)]) then
         -- can't have three in a row
@@ -108,8 +105,6 @@ function PanelGenerator:generatePanels(rowWidth, ncolors, previousRow)
     end
     newPanels = newPanels .. tostring(color)
   end
-  -- logger.debug(result)
-  -- only return the new panels
   return newPanels
 end
 

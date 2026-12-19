@@ -2,16 +2,23 @@ local table = table
 
 local PATH = (...):gsub('%.[^%.]+$', '')
 local UIElement = require(PATH .. ".UIElement")
-local Label = require(PATH .. ".Label")
+local Layout = require(PATH .. ".Layout")
 local class = require("common.lib.class")
+local tableUtils = require("common.lib.tableUtils")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 local NAVIGATION_BUTTON_WIDTH = 30
+local BUTTON_VERTICAL_PADDING = 8
+local VERTICAL_CLIP = {vertical = true}
 
--- Menu is a collection of buttons that stack vertically and supports scrolling and keyboard navigation.
--- It requires the passed in menu items to have valid widths and adds padding between each. The height also must be passed in
--- and the width is the maximum of all buttons.
+-- A vertical stack of menu items 8 apart unless its childGap says otherwise, as tall as its items and as wide as the widest unless
+-- its sizing says otherwise. When the items don't all fit it scrolls them, cueing each side cut off, and keeps the selected one in
+-- view; elements such as section headings can sit between the items, and the selection skips them.
 ---@class Menu : UiElement
----@field equalItemWidths boolean true if every item is stretched to the widest so their boxes line up
+---@field scrollToSelected boolean true from a selection made while the layout was out of date until the next layout
+--- scrolls the selected item into view
+---@field wrapsAround boolean whether up on the first item selects the last and down on the last the first; when false
+--- those presses go on up the focus chain, to what is above or below the menu
 local Menu = class(
   function(self, options)
     ---@class Menu
@@ -19,28 +26,20 @@ local Menu = class(
     self.TYPE = "VerticalScrollingButtonMenu"
 
     self.selectedIndex = 1
-    self.yMin = self.y
-    self.totalHeight = 0
-    self.menuItemYOffsets = {}
-    self.allContentShowing = true
-    self.sizeToFit = options.height == 0
-    self.equalItemWidths = options.equalItemWidths or false
+    local widthSizing = self.layoutRules.sizing and self.layoutRules.sizing.horizontal
+    local heightSizing = self.layoutRules.sizing and self.layoutRules.sizing.vertical
+    self.wrapsAround = options.wrapsAround ~= false
     self.supportsBackButton = true
     if options.supportsBackButton ~= nil and options.supportsBackButton == false then
       self.supportsBackButton = false
     end
 
-    self.upIndicator = Label({text = "^", translate = false, isVisible = false, vAlign = "top", hAlign = "center", y = -14})
-    self.downIndicator = Label({text = "v", translate = false, isVisible = false, vAlign = "bottom", hAlign = "center"})
-    self:addChild(self.upIndicator)
-    self:addChild(self.downIndicator)
+    self:setLayoutRule("layoutDirection", "topToBottom")
+    self:setLayoutRule("childGap", self.layoutRules.childGap or BUTTON_VERTICAL_PADDING)
+    self:setLayoutRule("sizing", {horizontal = widthSizing or Layout.FIT, vertical = heightSizing or Layout.FIT})
+    self:setLayoutRule("clip", VERTICAL_CLIP)
 
-    -- bogus this should be passed in?
-    self.centerVertically = themes[config.theme].centerMenusVertically and not self.sizeToFit
-
-    self.yOffset = 0
-    self.firstActiveIndex = 1
-    self.lastActiveIndex = 1
+    self.scrollToSelected = false
     self:setMenuItems(options.menuItems)
   end,
   UIElement
@@ -48,113 +47,76 @@ local Menu = class(
 
 Menu.NAVIGATION_BUTTON_WIDTH = NAVIGATION_BUTTON_WIDTH
 Menu.BUTTON_HORIZONTAL_PADDING = 0
-Menu.BUTTON_VERTICAL_PADDING = 8
+Menu.BUTTON_VERTICAL_PADDING = BUTTON_VERTICAL_PADDING
 
-function Menu.createCenteredMenu(items, height, options)
-  options = options or {}
-  options.hAlign = "center"
-  options.vAlign = "center"
-  options.menuItems = items
-  options.height = height or themes[config.theme].main_menu_max_height
-
-  local menu = Menu(options)
-  return menu
-end
-
--- Sets the menu items for this menu
--- menuItems: a list of UIElement tuples of the form:
---   {{Label/Button, ButtonGroup/Stepper/Slider}, ...}
--- the actual self.menuItems list is formated slightly differently, consisting of a list of Labels or Buttons
--- each of which may have a ButtonGroup, Stepper, or Slider child element which controls the action for that item
-function Menu:setMenuItems(menuItems)
+-- Makes the items the menu's, in their order, with the selection on the one at the index
+---@param menuItems MenuItem[]
+---@param selectedIndex integer? the index of the item selected, the first when nil
+function Menu:setMenuItems(menuItems, selectedIndex)
   if self.menuItems then
+    -- an item the new ones keep would otherwise stay drawn selected
+    if self.menuItems[self.selectedIndex] then
+      self.menuItems[self.selectedIndex]:setSelected(false)
+    end
     for i, menuItem in ipairs(self.menuItems) do
       menuItem:detach()
     end
   end
-  
+
   self.menuItems = {}
-  
+
   for i, menuItem in ipairs(menuItems) do
     self:addChild(menuItem)
     self.menuItems[#self.menuItems + 1] = menuItem
   end
-  self:setSelectedIndex(1)
+  self:setSelectedIndex(selectedIndex or 1)
 end
 
-function Menu:layout()
-  self.upIndicator:setVisibility(false)
-  self.downIndicator:setVisibility(false)
-  self.allContentShowing = self.yOffset == 0
-  self.firstActiveIndex = nil
-  self.lastActiveIndex = nil
-  self.width = 0
-  self.totalHeight = 0
+-- Puts the element, such as a section heading, in the menu's flow right above the item; the selection skips it, and selecting
+-- the item scrolls it into view with the item
+---@param element UiElement
+---@param menuItem MenuItem
+function Menu:addElementAbove(element, menuItem)
+  self:addChild(element)
+  self:moveChild(element, tableUtils.indexOf(self.children, menuItem))
+end
 
-  if #self.menuItems == 0 then
+-- Returns the top of the elements in the flow right above the item that aren't items, such as its section heading, or the
+-- item's own top when there are none
+---@param menuItem MenuItem
+---@return number
+function Menu:getTopAbove(menuItem)
+  local top = menuItem.layoutRect.y
+  local index = tableUtils.indexOf(self.children, menuItem)
+  for i = index - 1, 1, -1 do
+    local child = self.children[i]
+    if child.layoutRules.floating ~= nil or tableUtils.indexOf(self.menuItems, child) then
+      break
+    end
+    top = child.layoutRect.y
+  end
+  return top
+end
+
+-- Scrolls just far enough that the selected item, and the elements right above it that aren't items, are wholly in view
+function Menu:scrollSelectedIntoView()
+  local item = self.menuItems[self.selectedIndex]
+  if not item then
     return
   end
+  local top = self:getTopAbove(item)
+  local rect = item.layoutRect
+  self:scrollAreaIntoView(rect.x, top, rect.width, rect.y + rect.height - top)
+end
 
-  -- If sizeToFit is enabled, recalculate height from content
-  if self.sizeToFit then
-    self.height = 0
-    for i, menuItem in ipairs(self.menuItems) do
-      self.height = self.height + menuItem.height
-      if i < #self.menuItems then
-        self.height = self.height + Menu.BUTTON_VERTICAL_PADDING
-      end
-    end
-  end
-
-  local currentY = 0
-  local totalMenuHeight = 0
-  local menuFull = false
-  for i, menuItem in ipairs(self.menuItems) do
-    self.menuItemYOffsets[i] = currentY
-    menuItem:setVisibility(false)
-    local realY = currentY - self.yOffset
-    if realY < 0 then
-      self.upIndicator:setVisibility(true)
-    end
-    if menuFull == false and realY >= 0 then
-      if realY + menuItem.height <= self.height then
-        if self.firstActiveIndex == nil then
-          self.firstActiveIndex = i
-        end
-        menuItem.x = Menu.BUTTON_HORIZONTAL_PADDING
-        menuItem.y = realY
-        menuItem:setVisibility(true)
-      else
-        self.allContentShowing = false
-        self.downIndicator:setVisibility(true)
-        menuFull = true
-      end
-    end
-    currentY = currentY + menuItem.height
-    if i < #self.menuItems then
-      currentY = currentY + Menu.BUTTON_VERTICAL_PADDING
-    end
-    if menuFull == false then
-      self.lastActiveIndex = i
-      totalMenuHeight = realY + menuItem.height
-    end
-    self.width = math.max(self.width, menuItem.width)
-    self.totalHeight = self.totalHeight + menuItem.height
-    if i < #self.menuItems then
-      self.totalHeight = self.totalHeight + Menu.BUTTON_VERTICAL_PADDING
-    end
-  end
-
-  if self.equalItemWidths then
-    for _, menuItem in ipairs(self.menuItems) do
-      menuItem:stretchTo(self.width)
-    end
-  end
-
-  if self.centerVertically then
-    self.y = self.yMin + (self.height / 2) - (totalMenuHeight / 2)
-  elseif not self.sizeToFit then
-    self.y = self.yMin
+-- Scrolls to an item selected since the last layout, once the layout placed it
+---@param width number
+---@param height number
+function Menu:onLayoutSized(width, height)
+  UIElement.onLayoutSized(self, width, height)
+  if self.scrollToSelected then
+    self.scrollToSelected = false
+    self:scrollSelectedIntoView()
   end
 end
 
@@ -165,10 +127,15 @@ function Menu:addMenuItem(index, menuItem)
   end
   table.insert(self.menuItems, index, menuItem)
   self:addChild(menuItem)
+  local nextItem = self.menuItems[index + 1]
+  if nextItem then
+    self:moveChild(menuItem, tableUtils.indexOf(self.children, nextItem))
+  end
   if needsIncreasedIndex then
     self:setSelectedIndex(self.selectedIndex + 1)
+  else
+    self:focusSelectedItem()
   end
-  self:layout()
 end
 
 function Menu:removeMenuItemAtIndex(index)
@@ -207,160 +174,161 @@ function Menu:removeMenuItem(menuItemId)
 
   if needsDecreasedIndex then
     self:setSelectedIndex(self.selectedIndex - 1)
+  else
+    self:focusSelectedItem()
   end
 
-  self:layout()
   return menuItem
 end
 
 -- Updates the selected index of the menu
--- Also updates the scroll state to show the button if off screen
+-- Also scrolls to show the button if off screen, in the next layout when the layout is out of date
 function Menu:setSelectedIndex(index)
   if index <= 0 then
-    index = 1 -- 1 index is the default if no items
+    index = 1
+  end
+  local item = self.menuItems[index]
+  if item and not item.isSelectable then
+    local selectableIndex = self:findSelectableIndex(index, 1, false)
+    if not selectableIndex then
+      selectableIndex = self:findSelectableIndex(index, -1, false)
+    end
+    index = selectableIndex or index
   end
 
   if #self.menuItems >= self.selectedIndex then
     self.menuItems[self.selectedIndex]:setSelected(false)
   end
-  if self.firstActiveIndex == nil then
-    -- first element that was added on an empty menu
-    self.yOffset = self.menuItemYOffsets[index]
-  elseif self.firstActiveIndex > index then
-    self.yOffset = self.menuItemYOffsets[index]
-  elseif self.lastActiveIndex < index then
-    local currentIndex = 1
-    local bottomOfDesiredIndex = self.menuItemYOffsets[index] + self.menuItems[index].height
-    while self.menuItemYOffsets[currentIndex] + self.height < bottomOfDesiredIndex do
-      currentIndex = currentIndex + 1
-      if currentIndex >= #self.menuItems then
-        break
-      end
-    end
-    self.yOffset = self.menuItemYOffsets[currentIndex]
-  end
   self.selectedIndex = index
   if #self.menuItems > 0 then
     self.menuItems[self.selectedIndex]:setSelected(true)
   end
-  self:layout()
-end
-
-function Menu:scrollUp()
-  self:setSelectedIndex(wrap(1, self.selectedIndex - 1, #self.menuItems))
-  self:playMoveSfx()
-end
-
-function Menu:scrollDown()
-  self:setSelectedIndex(wrap(1, self.selectedIndex + 1, #self.menuItems))
-  self:playMoveSfx()
-end
-
----@param inputSource InputSource
----@param dt number?
-function Menu:receiveInputs(inputSource, dt)
-  if not self.isEnabled then
-    return
+  if self:hasCurrentLayout() then
+    self:scrollSelectedIntoView()
+  else
+    self.scrollToSelected = true
   end
-  UIElement.receiveInputs(self, inputSource, dt)
+  self:focusSelectedItem()
 end
 
----@param inputSource InputSource
----@param dt number?
-function Menu:receiveInputsSelf(inputSource, dt)
-  local inputs = inputSource:getInputs()
-  local selectedElement = self.menuItems[self.selectedIndex]
+-- Focuses the selected item for every input source that has the menu on its focus chain
+function Menu:focusSelectedItem()
+  local item = self.menuItems[self.selectedIndex]
+  for inputSource in pairs(self.focusedFrom) do
+    local focused = self.focusedChild[inputSource]
+    if item and focused ~= item then
+      self:focusChild(item, inputSource)
+    elseif not item and focused then
+      focused:resignFocus(inputSource)
+    end
+  end
+end
 
-  if inputs.isDown["MenuEsc"] then
-    if self.supportsBackButton then
-      if self.selectedIndex ~= #self.menuItems then
-        self:setSelectedIndex(#self.menuItems)
-        self:playCancelSfx()
-      else
-        selectedElement:receiveInputs(inputSource, dt)
+-- Focuses the selected item
+---@param inputSource InputSource
+function Menu:onFocus(inputSource)
+  local item = self.menuItems[self.selectedIndex]
+  if item then
+    self:focusChild(item, inputSource)
+  end
+end
+
+-- Returns the index of the first item the selection can land on from the index on, going the step's way, nil when there is
+-- none before the menu's end
+---@param index integer
+---@param step integer 1 to look down, -1 to look up
+---@param wrapsAround boolean whether to go on from the other end
+---@return integer?
+function Menu:findSelectableIndex(index, step, wrapsAround)
+  local count = #self.menuItems
+  for _ = 1, count do
+    if index < 1 or index > count then
+      if not wrapsAround then
+        return nil
+      end
+      index = wrap(1, index, count)
+    end
+    if self.menuItems[index].isSelectable then
+      return index
+    end
+    index = index + step
+  end
+end
+
+-- Moves the selection up to the next item it can land on, from the first to the last when the menu wraps around
+---@return boolean # false when there is none above in a menu that doesn't wrap around, where the selection stays
+function Menu:selectPreviousItem()
+  local index = self:findSelectableIndex(self.selectedIndex - 1, -1, self.wrapsAround)
+  if not index then
+    return false
+  end
+  self:setSelectedIndex(index)
+  self:playMoveSfx()
+  return true
+end
+
+-- Moves the selection down to the next item it can land on, from the last to the first when the menu wraps around
+---@return boolean # false when there is none below in a menu that doesn't wrap around, where the selection stays
+function Menu:selectNextItem()
+  local index = self:findSelectableIndex(self.selectedIndex + 1, 1, self.wrapsAround)
+  if not index then
+    return false
+  end
+  self:setSelectedIndex(index)
+  self:playMoveSfx()
+  return true
+end
+
+-- Selects the item a touch landed in, scrolling it wholly into view when the menu's edge cut it off; an item the selection
+-- can't land on stays unselected
+---@param child UiElement
+function Menu:selectChild(child)
+  local index = tableUtils.indexOf(self.menuItems, child)
+  if index and index ~= self.selectedIndex and self.menuItems[index].isSelectable then
+    self:setSelectedIndex(index)
+  end
+end
+
+---Up and down move the selection, but not past the ends of a menu that doesn't wrap around. With a back button as its last
+---item, a back goes to that item and then activates it
+---@param inputSource InputSource
+---@param dt number
+---@return boolean
+function Menu:handlePress(inputSource, dt)
+  if inputSource:isPressedOrRepeating(UIKeyPress.UP) then
+    return self:selectPreviousItem()
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.DOWN) then
+    return self:selectNextItem()
+  elseif self.supportsBackButton and inputSource:isPressed(UIKeyPress.BACK) then
+    if self.selectedIndex ~= #self.menuItems then
+      self:setSelectedIndex(#self.menuItems)
+      self:playCancelSfx()
+    else
+      local selected = self.menuItems[self.selectedIndex]
+      local control = selected and (selected:getControl() or selected)
+      if control and control.activate then
+        control:activate(inputSource)
       end
     end
-  elseif inputs:isPressedWithRepeat("MenuUp") then
-    self:scrollUp()
-  elseif inputs:isPressedWithRepeat("MenuDown") then
-    self:scrollDown()
   else
-    if inputs.isDown["MenuSelect"] and selectedElement.isFocusable then
-      self:focusChild(selectedElement, inputSource)
-    else
-      selectedElement:receiveInputs(inputSource, dt)
-    end
+    return false
   end
-end
-
-function Menu:update(dt)
-
+  return true
 end
 
 function Menu:drawSelf()
 
 end
 
-function Menu:onTouch(x, y)
-  self.swiping = true
-  self.initialTouchX = x
-  self.initialTouchY = y
-  self.originalY = self.yOffset
-  local realTouchedElement = UIElement.getTouchedElement(self, x, y)
-  if realTouchedElement and realTouchedElement ~= self then
-    self.touchedChild = realTouchedElement
-    self.touchedChild:onTouch(x, y)
-  end
-end
-
-function Menu:onDrag(x, y)
-  if not self.touchedChild or not self.touchedChild.onDrag then
-    local yOffset = y - self.initialTouchY
-    if self.height < self.totalHeight then
-      if yOffset > 0 then
-        self.yOffset = math.max(self.originalY - yOffset, -50)-- - 2 * NAVIGATION_BUTTON_WIDTH)
-      else
-        self.yOffset = math.min(self.totalHeight - self.height + 50, self.originalY - yOffset)
-      end
-      self:layout()
-    end
-  else
-    self.touchedChild:onDrag(x, y)
-  end
-end
-
-function Menu:onRelease(x, y)
-  if not self.touchedChild or not self.touchedChild.onRelease then
-    self:onDrag(x, y)
-  else
-    if self.yOffset ~= self.originalY then
-      -- we dragged so trigger with the original touch coordinates
-      -- that way the button will only trigger its on-click if it still touches the start coords
-      self.touchedChild:onRelease(self.initialTouchX, self.initialTouchY)
-    else
-      self.touchedChild:onRelease(x, y)
-    end
-  end
-
-  self.swiping = false
-  self.touchedChild = nil
-end
-
--- overwrite the default callback to always return itself
--- while keeping a reference to the really touched element
-function Menu:getTouchedElement(x, y)
-  if self.isVisible and self.isEnabled and self:inBounds(x, y) then
-    if self.allContentShowing then
-      local touchedElement
-      for i = 1, #self.children do
-        touchedElement = self.children[i]:getTouchedElement(x, y)
-        if touchedElement then
-          return touchedElement
-        end
-      end
-    else
-      return self
-    end
+-- Moves the selection one item per wheel step, stopping at either end
+---@param dx number sideways wheel movement, which a menu ignores
+---@param dy number wheel movement, positive away from the player
+function Menu:onScroll(dx, dy)
+  local step = dy > 0 and -1 or 1
+  local index = self:findSelectableIndex(self.selectedIndex + step, step, false) or self.selectedIndex
+  if dy ~= 0 and index ~= self.selectedIndex then
+    self:setSelectedIndex(index)
+    self:playMoveSfx()
   end
 end
 
