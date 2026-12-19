@@ -160,12 +160,8 @@ function MenuItem:addIconAndTexts(options)
                       textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
   texts:addChild(self.title)
   if options.subtitle then
-    local wrapWidth = nil
-    if options.wrapsSubtitle then
-      wrapWidth = math.huge
-    end
     self.subtitle = Label({text = options.subtitle, translate = translateSubtitle, fontName = Theme.FONT_NAMES.STRONG,
-                           fontSize = textSizes.subtitle, shrinksToFit = not options.wrapsSubtitle, wrapWidth = wrapWidth,
+                           fontSize = textSizes.subtitle, shrinksToFit = not options.wrapsSubtitle, wraps = options.wrapsSubtitle,
                            textColorName = options.subtitleColorName or Theme.TEXT_COLOR_NAMES.SUBTITLE})
     texts:addChild(self.subtitle)
   end

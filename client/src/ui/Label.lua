@@ -79,6 +79,7 @@ end
 ---@field translate boolean? Whether the game looks for a localization for text or not
 ---@field replacements string[]? Additional strings to perform string format on a localized key with parts marked for replacement
 ---@field fontSize integer? The size of the font
+---@field wraps boolean? wraps the text at the width the layout gives the label
 ---@field wrapWidth number? wraps the text, the label being at most this wide with its padding: its sizing.horizontal.max
 ---@field textAlign ("left" | "center" | "right")? how the text's lines are aligned within the label, left if not given
 ---@field breaksAfter string? characters a wrapping line may also break after, such as the slashes of a path, which has no spaces
@@ -136,7 +137,7 @@ local Label = class(
       error("A label needs a textColorName, one of Theme.TEXT_COLOR_NAMES, or to be made by Label.createBody or Label.createDimmed")
     end
     self.textAlign = options.textAlign or "left"
-    self.wraps = options.wrapWidth ~= nil
+    self.wraps = options.wraps or options.wrapWidth ~= nil
     self.breaksAfter = options.breaksAfter
     self.shrinksToFit = options.shrinksToFit or false
     self.fontSize = options.fontSize or GraphicsUtil.fontSize

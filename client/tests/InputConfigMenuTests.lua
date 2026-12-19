@@ -128,6 +128,22 @@ local function testOnAPhoneTheColumnIsTheScreenLess12EachSide()
   logger.trace("passed test testOnAPhoneTheColumnIsTheScreenLess12EachSide")
 end
 
+-- The message about a controller that was just given a configuration stays in the column, on as many lines as it needs
+local function testTheNewControllerMessageFitsTheColumn()
+  for _, size in ipairs({{consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT}, {390, 844}}) do
+    local menu = InputConfigMenuScene()
+    menu.newInputsConfigured = true
+    menu:refreshUI()
+    TestScreen.put(menu.uiRoot, size[1], size[2])
+    menu:layOut()
+    local label = menu.newControllerLabel
+    assert(label.drawable:getWidth() <= menu.configurationRow.layoutRect.width,
+           "the message is as wide as the column at most on a canvas " .. size[1] .. " wide")
+    assert(label.lineCount > 1, "the message wraps on a canvas " .. size[1] .. " wide")
+  end
+  logger.trace("passed test testTheNewControllerMessageFitsTheColumn")
+end
+
 -- Down goes from the configuration row to the buttons and on through every key row, and up back; only the part the presses go
 -- to is drawn selected
 local function testUpAndDownMoveBetweenTheConfigurationRowTheButtonsAndTheKeys()
@@ -442,6 +458,7 @@ testAnIdleFrameKeepsTheConfigurationChoices()
 testDisconnectingAGamepadRenamesItsBindings()
 testTheKeyRowsScrollUnderABarHoldingTheTopBarTheConfigurationRowAndTheButtons()
 testOnAPhoneTheColumnIsTheScreenLess12EachSide()
+testTheNewControllerMessageFitsTheColumn()
 testUpAndDownMoveBetweenTheConfigurationRowTheButtonsAndTheKeys()
 testATapOnTheConfigurationRowSelectsIt()
 testSelectingAKeyRowScrollsItIntoView()

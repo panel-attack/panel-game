@@ -95,7 +95,7 @@ end
 ---@param options LabelOptions
 ---@return Label
 local function createWrappingAtCardWidth(options)
-  options.wrapWidth = math.huge
+  options.wraps = true
   local label = Label(options)
   label:setLayoutRule("sizing", {horizontal = Layout.GROW})
   return label

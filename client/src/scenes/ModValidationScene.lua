@@ -26,7 +26,7 @@ function(self, sceneParams)
     layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}}
   })
   local text = self.describeInvalidMods(ModLoader.invalidMods) .. "\nWhat is mentioned above has been left out"
-  self.warningLabel = ui.Label({text = text, translate = false, wrapWidth = math.huge, breaksAfter = "/",
+  self.warningLabel = ui.Label({text = text, translate = false, wraps = true, breaksAfter = "/",
                                 fontName = Theme.FONT_NAMES.STRONG, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
   self.scrollContainer:addChild(self.warningLabel)
   page:addChild(self.scrollContainer)

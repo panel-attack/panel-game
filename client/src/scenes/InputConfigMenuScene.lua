@@ -491,7 +491,9 @@ function InputConfigMenuScene:loadUI()
     text = "input_config_new_controller",
     fontName = Theme.FONT_NAMES.BODY,
     textColorName = Theme.TEXT_COLOR_NAMES.HIGHLIGHTED,
-    fontSize = NEW_CONTROLLER_FONT_SIZE
+    fontSize = NEW_CONTROLLER_FONT_SIZE,
+    textAlign = "center",
+    wraps = true
   })
   header:addChild(self.newControllerLabel)
   header:addChild(self:createConfigurationRow())
