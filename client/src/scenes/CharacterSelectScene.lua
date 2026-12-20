@@ -221,15 +221,13 @@ function CharacterSelectScene:createReadyButton()
   })
 
   -- assign player generic callback
-  readyButton.onClick = function(self, inputSource, holdTime)
-    local player
-    if inputSource and inputSource.player then
-      player = inputSource.player
-    else
-      player = GAME.localPlayer
+  readyButton.onClick = function(button, inputSource, holdTime)
+    local player = self.battleRoom:getActingPlayer(inputSource)
+    if not player then
+      return
     end
     player:setWantsReady(not player.settings.wantsReady)
-    self:playValidationSfx()
+    button:playValidationSfx()
   end
 
   return readyButton
@@ -424,12 +422,8 @@ function CharacterSelectScene:getCharacterButtons()
     local characterButton = characterButtons[i]
     characterButton.onClick = function(selfElement, inputSource, holdTime)
       local character = characters[selfElement.characterId]
-      local player
-      if inputSource and inputSource.player then
-        player = inputSource.player
-      elseif tableUtils.trueForAny(self.players, function(p) return p == GAME.localPlayer end) then
-         player = GAME.localPlayer
-      else
+      local player = self.battleRoom:getActingPlayer(inputSource)
+      if not player then
         return
       end
 
