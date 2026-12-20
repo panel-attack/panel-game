@@ -132,9 +132,13 @@ function Scene:layOut()
   self.uiRoot:getRoot():layOut()
 end
 
--- Draws the scene, whose ui the layout of its tree placed first
+-- Draws the scene, whose ui the layout of its tree placed first. Drawn before that, it stops a debug build and draws nothing in
+-- a player's build.
 function Scene:draw()
-  assert(not self.uiRoot.layoutDirty, "a scene is drawn before its ui is laid out")
+  if self.uiRoot.layoutDirty then
+    assert(not DEBUG_ENABLED, "a scene is drawn before its ui is laid out")
+    return
+  end
   self:drawBackground()
   self:drawSelf()
   self.uiRoot:draw()
