@@ -38,11 +38,26 @@ function StageLoader.loadBundleThumbnails()
     if not stage.images.thumbnail then
       if stage:isBundle() then
         stage.images.thumbnail = stage:createBundleThumbnail()
+        stage.hasMadeThumbnail = true
       else
         error("Can't find a thumbnail for stage " .. stage.id)
       end
     end
   end
+end
+
+-- Takes from the current theme again every image stages show of it: Random's tile, the images a stage leaves out, and the tiles
+-- made of their stages' thumbnails for the bundles without one
+function StageLoader.reloadThemeImages()
+  Stage.getRandom():graphics_init(false, false)
+  for _, stage in pairs(allStages) do
+    if stage.hasThemeImages then
+      stage:graphics_init(stage.fullyLoaded, false)
+    elseif stage.hasMadeThumbnail then
+      stage.images.thumbnail = nil
+    end
+  end
+  StageLoader.loadBundleThumbnails()
 end
 
 function StageLoader.resolveStageSelection(stageId)
