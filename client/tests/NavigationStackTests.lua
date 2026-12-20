@@ -7,6 +7,7 @@ local UiElement = require("client.src.ui.UIElement")
 local class = require("common.lib.class")
 local tableUtils = require("common.lib.tableUtils")
 local TestScreen = require("client.tests.TestScreen")
+local ReleaseBuild = require("client.tests.ReleaseBuild")
 
 -- Returns whether the stack's children are the scene's ui root and the hint bar over it alone
 ---@param navigationStack NavigationStack
@@ -562,6 +563,29 @@ local function testDrawingASceneBeforeItsLayoutIsAnError()
   scene:draw()
 end
 
+-- A player's build draws nothing of a scene or the hint bar over it before their first layout, and all of it after
+local function testAPlayersBuildDrawsNothingBeforeTheLayout()
+  local drawCount = 0
+  local scene = namedScene("Undrawn")
+  function scene:getHintActions()
+    return {"back"}
+  end
+  function scene:drawSelf()
+    drawCount = drawCount + 1
+  end
+  local navigationStack = NavigationStack({})
+  navigationStack:push(scene)
+  local screen = TestScreen.put(navigationStack)
+  assert(navigationStack.hintBar.isVisible, "the hint bar is shown over the scene")
+
+  screen:draw()
+  assert(drawCount == 0, "the scene is not drawn before its layout")
+
+  screen:layOut()
+  screen:draw()
+  assert(drawCount == 1, "the scene is drawn after its layout")
+end
+
 -- isTopScene and containsScene tell a scene's class apart from a subclass of it, as the stack's callers check for one screen
 local function testTheStackFindsScenesByTheirExactClass()
   local SubScene = class(function(self)
@@ -598,5 +622,6 @@ testASceneAPressTookOffTheStackIsNotUpdated()
 testAChangeCuttingIntoATransitionRunsItsCallback()
 testAScenePutOnWithATransitionIsEnteredOnceItIsShown()
 testDrawingASceneBeforeItsLayoutIsAnError()
+ReleaseBuild.run(testAPlayersBuildDrawsNothingBeforeTheLayout)
 testAHintAddedByTheScenesUiUpdateIsDrawnTheSameFrame()
 testTheStackFindsScenesByTheirExactClass()

@@ -3,6 +3,8 @@ local NavigationStack = require("client.src.NavigationStack")
 local Scene = require("client.src.scenes.Scene")
 local InputConfigMenuScene = require("client.src.scenes.InputConfigMenuScene")
 local class = require("common.lib.class")
+local TestScreen = require("client.tests.TestScreen")
+local UIElement = require("client.src.ui.UIElement")
 
 -- Returns a stand-in updater running versionString of a release stream that has installedVersionStrings on disk
 -- and lists availableVersionStrings on the server, recording every version it is asked to remove
@@ -261,3 +263,34 @@ local function testTheCanvasFollowingTheWindowKeepsBothAtLeast320Square()
 end
 
 testTheCanvasFollowingTheWindowKeepsBothAtLeast320Square()
+
+-- The updater starts the game inside its own frame on Windows with AMD graphics, so the game is drawn before its first update
+local function testTheBootSceneCanBeDrawnBeforeTheFirstUpdate()
+  local font = love.graphics.getFont()
+  local navigationStack = NavigationStack({})
+  local game = {navigationStack = navigationStack, uiRoot = TestScreen.put(navigationStack), setupRoutine = function() end}
+
+  Game.openBootScene(game)
+  game.uiRoot:draw()
+
+  love.graphics.setFont(font)
+  assert(navigationStack:getActiveScene().name == "BootScene", "the boot scene is shown")
+end
+
+testTheBootSceneCanBeDrawnBeforeTheFirstUpdate()
+
+-- The boot scene loads the game again once it has copied an old install's save folder
+local function testLoadingAgainReplacesTheNavigationStack()
+  local game = {uiRoot = UIElement({}), notificationCenter = UIElement({})}
+  Game.resetNavigationStack(game)
+  local firstStack = game.navigationStack
+
+  Game.resetNavigationStack(game)
+
+  assert(game.navigationStack ~= firstStack, "the game has a new navigation stack")
+  assert(#game.uiRoot.children == 2, "the first stack is off the screen, but the screen has " .. #game.uiRoot.children .. " children")
+  assert(game.uiRoot.children[1] == game.navigationStack, "the new stack is on the screen")
+  assert(game.uiRoot.children[2] == game.notificationCenter, "the notifications are drawn over it")
+end
+
+testLoadingAgainReplacesTheNavigationStack()

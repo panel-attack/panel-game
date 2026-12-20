@@ -691,11 +691,14 @@ function UIElement:drawSelf()
   end
 end
 
--- Draws the UI style file the element's class names over its layout rect, as the element's last update left it
+-- Draws the UI style file the element's class names over its layout rect, as the element's last update left it. Drawn before the
+-- first update or layout loads the file, it stops a debug build and draws nothing in a player's build.
 function UIElement:drawUIStyle()
-  -- not an assert, which would join its message on every draw
   if not self.loadedUIStyle then
-    error("A " .. self.uiStyle .. " element is drawn before its first update and layout, which load its UI style file")
+    if DEBUG_ENABLED then
+      error("A " .. self.uiStyle .. " element is drawn before its first update and layout, which load its UI style file")
+    end
+    return
   end
   self.loadedUIStyle:draw()
 end
