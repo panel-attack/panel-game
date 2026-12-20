@@ -227,6 +227,7 @@ local allTests = {
   "client.tests.PlayerSettingsTests",
   "client.tests.CharacterSelectSoundTests",
   "client.tests.CharacterSelectSpectatorTests",
+  "client.tests.CharacterSelectClickTests",
   "client.tests.SetNameMenuTests",
   "client.tests.BattleRoomLifecycleTests",
   "client.tests.NetClientTests",

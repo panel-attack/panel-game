@@ -469,6 +469,20 @@ function BattleRoom:getLocalHumanPlayers()
   return localPlayers
 end
 
+-- Returns who a press, click or tap in the room acts for: the player the input source belongs to, or for the any-player source
+-- the room's only local human player
+---@param inputSource InputSource
+---@return Player? # nil when the any-player source could be any of several local players, or the room has none
+function BattleRoom:getActingPlayer(inputSource)
+  if inputSource.player then
+    return inputSource.player
+  end
+  local localPlayers = self:getLocalHumanPlayers()
+  if #localPlayers == 1 then
+    return localPlayers[1]
+  end
+end
+
 -- Claims an input device for a specific player
 function BattleRoom:claimDeviceForPlayer(player, device)
   assert(player, "player is required")
