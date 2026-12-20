@@ -32,6 +32,7 @@ local logger = require("common.lib.logger")
 ---@field state PlayerState
 ---@field pingStats PingStats round trips measured on this player's connection, shared with it
 ---@field understandsPingUpdates boolean if the client said at login that it understands ping updates
+---@field understandsLogoutRequests boolean if the client said at login that it logs out when asked to
 ---@field releaseVersion string the name of the client's build it sent at login, such as "beta 2026-05-07_12-45-08"
 ---@overload fun(privatePlayerID: privateUserId, connection: Connection, name: string, publicId: integer): ServerPlayer
 local Player = class(
@@ -63,6 +64,7 @@ function(self, privatePlayerID, connection, name, publicId)
 
   self.pingStats = connection.pingStats
   self.understandsPingUpdates = false
+  self.understandsLogoutRequests = false
 
   Signal.turnIntoEmitter(self)
   self:createSignal("settingsUpdated")
