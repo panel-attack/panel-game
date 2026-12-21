@@ -655,7 +655,6 @@ end
 local function loadInputPromptIcons(theme)
   local icons = {}
 
-  icons.controller = theme:load_theme_img("input/controller")
   icons.keyboard = theme:load_theme_img("input/keyboard")
   icons.touch = theme:load_theme_img("input/touch")
   icons.mouse = theme:load_theme_img("input/mouse")
@@ -671,6 +670,9 @@ local function loadInputPromptIcons(theme)
   icons.controller_variants.xboxone = theme:load_theme_img("input/controller_xboxone")
   icons.controller_variants.xboxseries = theme:load_theme_img("input/controller_xboxseries")
   icons.controller_variants.switch_pro = theme:load_theme_img("input/controller_switch_pro")
+  icons.controller_variants.snes = theme:load_theme_img("input/controller_snes")
+  icons.controller_variants.n64 = theme:load_theme_img("input/controller_n64")
+  icons.controller_variants.gamecube = theme:load_theme_img("input/controller_gamecube")
 
   icons.controller_add = theme:load_theme_img("input/controller_add")
   icons.controller_error = theme:load_theme_img("input/error")
@@ -1573,6 +1575,7 @@ function Theme:getInputPromptIcon(deviceType)
   return self.images.inputPrompts[deviceType]
 end
 
+-- Returns the device's icon, which for a controller variant without one of its own is the generic controller's
 ---@param deviceType string "controller", "keyboard", "touch", or "mouse"
 ---@param controllerImageVariant string? specific controller image variant key
 ---@return love.Texture
@@ -1581,11 +1584,9 @@ function Theme:getSpecificInputIcon(deviceType, controllerImageVariant)
     loadInputPromptIcons(self)
   end
 
-  if deviceType == "controller" and controllerImageVariant and self.images.inputPrompts.controller_variants then
-    local specificIcon = self.images.inputPrompts.controller_variants[controllerImageVariant]
-    if specificIcon then
-      return specificIcon
-    end
+  if deviceType == "controller" then
+    local controllerIcons = self.images.inputPrompts.controller_variants
+    return controllerIcons[controllerImageVariant] or controllerIcons.generic
   end
 
   return self.images.inputPrompts[deviceType]

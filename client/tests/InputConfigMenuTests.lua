@@ -362,6 +362,28 @@ local function testEveryConfigurationChoiceFitsBesideTheRowsTitle()
   end)
 end
 
+-- Every configuration is offered while all of them are bound to a SNES, Nintendo 64 or GameCube controller
+local function testConfigurationsOfNintendoControllersAreOffered()
+  withSwap1OnAConnectedGamepad(function(gamepad)
+    withBindingsPutBack(function()
+      for _, controllerName in ipairs({"8BitDo SN30 Pro", "Nintendo 64 Controller", "Nintendo GameCube Controller"}) do
+        gamepad.getName = function() return controllerName end
+        for i, configuration in ipairs(input.inputConfigurations) do
+          bindOnlyUp(configuration, JOYSTICK_GUID .. ":1:" .. i)
+        end
+        local lastConfiguration = input.inputConfigurations[input.maxConfigurations]
+        bindOnlyUp(lastConfiguration, nil)
+        local menu = InputConfigMenuScene()
+
+        bindOnlyUp(lastConfiguration, JOYSTICK_GUID .. ":1:" .. input.maxConfigurations)
+        menu:refreshUI()
+
+        assertEqual(#menu.configurationGroup.buttons, input.maxConfigurations, "The choices once all are bound to a " .. controllerName)
+      end
+    end)
+  end)
+end
+
 -- A picked configuration emptied while an earlier one is the empty one offered is no longer offered, so the first is picked
 local function testAPickedConfigurationNoLongerOfferedLeavesTheFirstPicked()
   withBindingsPutBack(function()
@@ -465,6 +487,7 @@ testSelectingAKeyRowScrollsItIntoView()
 testRightOnTheConfigurationRowPicksTheNextConfiguration()
 testBackStaysWhileAConfigurationIsIncomplete()
 testEveryConfigurationChoiceFitsBesideTheRowsTitle()
+testConfigurationsOfNintendoControllersAreOffered()
 testAPickedConfigurationNoLongerOfferedLeavesTheFirstPicked()
 testAnotherConfigurationAmongTheSameChoicesIsPicked()
 testLeavingSavesBindingsNotYetSaved()
