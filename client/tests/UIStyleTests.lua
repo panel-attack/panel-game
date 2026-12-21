@@ -622,7 +622,7 @@ local function withRealDefaultTheme(selectedTheme, test)
   end
 end
 
--- Returns the states the UI style file has drawables for, after the default state every element has
+-- Returns the states the UI style file has drawables for, after the default state, in which one without states draws
 ---@param file UIStyleFile
 ---@return string[]
 local function statesOfFile(file)
@@ -685,7 +685,7 @@ local function testEveryElementCanBeInEachStateOfItsDefaultThemeFile()
     local kind = ui[kindName]
     if type(kind) == "table" and kind.uiStyle and kind.getAllDrawStates then
       local elementStates = kind.getAllDrawStates(kind)
-      for _, state in ipairs(statesOfFile(themes[config.theme]:getUIStyleFile(kind.uiStyle))) do
+      for _, state in ipairs(tableUtils.getKeys(themes[config.theme]:getUIStyleFile(kind.uiStyle).states)) do
         assert(tableUtils.contains(elementStates, state),
                kindName .. " is never in the state " .. state .. " that " .. kind.uiStyle .. ".json draws")
       end
