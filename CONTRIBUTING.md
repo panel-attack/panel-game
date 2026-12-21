@@ -99,7 +99,7 @@ After `sh tools/setup.sh`, git lists each comment a commit adds, other than shor
 
 ## Pull requests
 
-Pull requests should typically target the `beta` branch unless they are built on another branch or a hot fix for main only.
+Pull requests target `main`, unless they are built on another branch or are a spot fix for a release.
 
 Follow the directions in the PR template and fill it out.
 
@@ -107,6 +107,14 @@ Follow the directions in the PR template and fill it out.
 
 - **Be clear on feedback** Indicate if each change is **Required** (this has to change before merge), a **Suggestion** (take it or leave it), or **Follow-up** (worth fixing, fine in a later PR).
 - **Suggest the fix.** Give the author actionable steps on what they should do instead.
+
+## Branches and releases
+
+- `main` is where development happens.
+- `beta` holds what beta releases are built from. A beta release starts by merging `main` into `beta`.
+- `stable` holds what stable releases are built from. A stable release starts by merging `beta` into `stable`.
+
+A spot fix is one a release needs before the next of these merges. Cut its branch from the release branch that needs it, `beta` or `stable`, and target that branch. Fixes that go into `stable` are then merged into `beta`, and whatever goes into `beta` is merged into `main`, so no branch misses one.
 
 ## Monthly status update
 
