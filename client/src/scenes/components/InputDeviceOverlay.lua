@@ -2,7 +2,7 @@ local class = require("common.lib.class")
 local UiElement = require("client.src.ui.UIElement")
 local Layout = require("client.src.ui.Layout")
 local Label = require("client.src.ui.Label")
-local TextButton = require("client.src.ui.TextButton")
+local PillMenuItem = require("client.src.ui.PillMenuItem")
 local StackPanel = require("client.src.ui.StackPanel")
 local PlayerInputDeviceSlot = require("client.src.scenes.components.PlayerInputDeviceSlot")
 local inputManager = require("client.src.inputManager")
@@ -10,10 +10,16 @@ local GraphicsUtil = require("client.src.graphics.graphics_util")
 local consts = require("common.engine.consts")
 local logger = require("common.lib.logger")
 local UIKeyPress = require("client.src.input.UIKeyPress")
+local Theme = require("client.src.mods.Theme")
 
 local HOLD_THRESHOLD = 0.25
 local AUTO_CLOSE_DELAY = 0.25
 local PLAYER_SLOT_SIZE = 150
+local CARD_PADDING = 26
+local CARD_GAP = 18
+local LEAST_CARD_MARGIN = 12
+local MOST_CARD_WIDTH = 712
+local TEXT_SIZING = {horizontal = Layout.GROW, vertical = Layout.FIT}
 
 -- Modal overlay that blocks game start until all local players have assigned input devices using hold-to-confirm interaction
 ---@class InputDeviceOverlay : UiElement
@@ -30,7 +36,8 @@ local PLAYER_SLOT_SIZE = 150
 ---@field titleLabel Label Title text element
 ---@field subtitleLabel Label Subtitle text element
 ---@field slotsContainer StackPanel Container for player slots
----@field backButton TextButton Button to exit input configuration
+---@field backButton PillMenuItem Button to exit input configuration
+---@field card UiElement holds everything the overlay shows
 ---@field cancelHintLabel Label Hint text for escape key to cancel
 
 ---@class InputDeviceOverlayOptions
@@ -66,6 +73,8 @@ function(self, options)
   self.escapeHoldTime = 0
   self:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = Layout.GROW})
   self:setLayoutRule("floating", Layout.floatAt("leftTop"))
+  self:setLayoutRule("childAlignment", Layout.CENTER)
+  self:setLayoutRule("padding", Layout.padding(LEAST_CARD_MARGIN))
   self:setVisibility(false)
 
   self:buildUi()
@@ -89,41 +98,28 @@ end
 
 -- Builds the main UI elements for the overlay
 function InputDeviceOverlay:buildUi()
-  self.titleLabel = Label.createBody({
-    text = "hold_button_device",
-    layoutRules = {floating = Layout.floatAt("centerTop", 0, 60)},
-    fontSize = GraphicsUtil.fontSize + 4
-  })
-  self:addChild(self.titleLabel)
-
-  self.subtitleLabel = Label.createBody({
-    text = "or_touch_player_slot",
-    layoutRules = {floating = Layout.floatAt("centerTop", 0, 100)},
-    fontSize = GraphicsUtil.fontSize
-  })
-  self:addChild(self.subtitleLabel)
-
+  self.titleLabel = Label({text = "hold_button_device", fontName = Theme.FONT_NAMES.HEADING, fontSize = 28,
+                           textColorName = Theme.TEXT_COLOR_NAMES.NORMAL, wraps = true, textAlign = "center",
+                           layoutRules = {sizing = TEXT_SIZING}})
+  self.subtitleLabel = Label({text = "or_touch_player_slot", fontName = Theme.FONT_NAMES.STRONG, fontSize = 17,
+                              textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE, wraps = true, textAlign = "center",
+                              layoutRules = {sizing = TEXT_SIZING}})
   self.slotsContainer = StackPanel({
     alignment = "left",
-    layoutRules = {
-      sizing = {vertical = Layout.fixed(PLAYER_SLOT_SIZE)},
-      floating = Layout.floatAt("centerCenter")
-    }
+    layoutRules = {sizing = {vertical = Layout.fixed(PLAYER_SLOT_SIZE)}}
   })
-  self:addChild(self.slotsContainer)
-
-  self.backButton = TextButton({
-    label = Label.createBody({
-      text = "leave"
-    }),
-    layoutRules = {
-      floating = Layout.floatAt("centerBottom", 0, -10)
-    },
-    onClick = function()
-      self:onBackPressed()
-    end
-  })
-  self:addChild(self.backButton)
+  self.backButton = PillMenuItem.create(loc("leave"), function()
+    self:onBackPressed()
+  end)
+  self.card = UiElement({layoutRules = {
+    layoutDirection = "topToBottom", childAlignment = Layout.CENTER_HORIZONTALLY, childGap = CARD_GAP,
+    padding = Layout.padding(CARD_PADDING), sizing = {horizontal = Layout.grow(nil, MOST_CARD_WIDTH), vertical = Layout.FIT}
+  }})
+  self.card.uiStyle = "InputDeviceCard"
+  for _, element in ipairs({self.titleLabel, self.subtitleLabel, self.slotsContainer, self.backButton}) do
+    self.card:addChild(element)
+  end
+  self:addChild(self.card)
 end
 
 ---@return Player[] localHumanPlayers Array of local human players

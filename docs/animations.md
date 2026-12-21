@@ -94,6 +94,7 @@ The elements drawn from a UI style file, and the states each can be in:
 | `PopupPickerList.json` | The panel behind an open picker's list of choices | none |
 | `HintBar.json` | The bar along the screen's bottom, over every scene, naming the buttons that do what the scene shown offers | `default`, `hidden` (the player last used a device it names no buttons for, such as touch) |
 | `HintGlyph.json` | One key or controller button on the hint bar, its name on it | `keycap` (a key), `controllerButton` (a controller's button) |
+| `InputDeviceCard.json` | The card asking the players at this device to hold a button of what they play with | none |
 | `RoundIconButton.json` | A round button showing a menu icon, such as the top bar's back arrow for mouse and touch | as `Button.json`'s |
 | `ScreenBar.json` | A bar across the screen holding what stays put while a list scrolls behind it, such as the input configuration's buttons over its key rows | none |
 | `ScrollCue.json` | The cue drawn along a side of a list that has more past that side | `top`, `bottom`, `left`, `right` (the side more continues past) |

@@ -1,0 +1,10 @@
+{
+  "drawables": [
+    {
+      "children": [
+        {"id": "InputDeviceCardFill", "type": "Rectangle", "cornerRadius": 22, "color": [0.075, 0.09, 0.2]},
+        {"id": "InputDeviceCardEdge", "type": "Rectangle", "lineWidth": 2, "inset": 1, "cornerRadius": 21, "color": [1, 1, 1], "alpha": 0.25}
+      ]
+    }
+  ]
+}

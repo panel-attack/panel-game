@@ -8,6 +8,8 @@ local InputPromptRenderer = require("client.src.graphics.InputPromptRenderer")
 
 local PLAYER_SLOT_SIZE = 150
 local DEVICE_ICON_SIZE = 64
+local CORNER_RADIUS = 16
+local BORDER_WIDTH = 2
 
 -- Visual UI element representing one player's input device assignment status
 ---@class PlayerInputDeviceSlot : UiElement
@@ -78,7 +80,7 @@ function PlayerInputDeviceSlot:drawSlotBackground(slot)
   else
     setColorBetween(colors.inputSlotDefaultBackgroundColor, colors.inputSlotSelectedBackgroundColor, self.holdProgress or 0)
   end
-  GraphicsUtil.drawRectangle("fill", 0, 0, slot.layoutRect.width, slot.layoutRect.height)
+  love.graphics.rectangle("fill", 0, 0, slot.layoutRect.width, slot.layoutRect.height, CORNER_RADIUS, CORNER_RADIUS)
   GraphicsUtil.setColor(1, 1, 1, 1)
 end
 
@@ -91,7 +93,9 @@ function PlayerInputDeviceSlot:drawSlotBorder(slot)
     progress = 1
   end
   setColorBetween(colors.inputSlotDefaultBorderColor, colors.inputSlotSelectedBorderColor, progress)
-  GraphicsUtil.drawRectangle("line", 0, 0, slot.layoutRect.width, slot.layoutRect.height)
+  love.graphics.setLineWidth(BORDER_WIDTH)
+  love.graphics.rectangle("line", 1, 1, slot.layoutRect.width - 2, slot.layoutRect.height - 2, CORNER_RADIUS, CORNER_RADIUS)
+  love.graphics.setLineWidth(1)
   GraphicsUtil.setColor(1, 1, 1, 1)
 end
 
@@ -102,7 +106,7 @@ function PlayerInputDeviceSlot:createPlayerNumberImage()
 
   self.playerImage = ImageContainer({
     image = playerIcon,
-    layoutRules = {sizing = Layout.fixedSize(18, 14), floating = Layout.floatAt("centerTop", 0, 14)}
+    layoutRules = {sizing = Layout.fixedSize(27, 21), floating = Layout.floatAt("centerTop", 0, 14)}
   })
   self:addChild(self.playerImage)
 end
