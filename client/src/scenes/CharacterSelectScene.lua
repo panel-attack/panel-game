@@ -9,7 +9,9 @@ local ui = require("client.src.ui")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local Character = require("client.src.mods.Character")
 local LevelPresets = require("common.data.LevelPresets")
+local MatchSetup = require("client.src.MatchSetup")
 local InputDeviceOverlay = require("client.src.scenes.components.InputDeviceOverlay")
+local SuperSelectImage = require("client.src.scenes.characterSelect.SuperSelectImage")
 local Layout = require("client.src.ui.Layout")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 
@@ -92,7 +94,7 @@ function CharacterSelectScene:load()
   for _, player in ipairs(self.players) do
     if player:isHuman() then
       if player.isLocal then
-        self:initializeFromLocalPlayerSettings(player)
+        MatchSetup.getForMode(self.battleRoom.mode):startWithPlayersSettings(player)
       end
       player:connectSignal("levelDataChanged", self, self.onLevelDataChanged)
       self:onLevelDataChanged(player.settings.levelData, player)
@@ -100,33 +102,12 @@ function CharacterSelectScene:load()
   end
 end
 
+-- Shows the level or difficulty the player's level data is of
+---@param levelData LevelData
+---@param player Player
 function CharacterSelectScene:onLevelDataChanged(levelData, player)
-  local presetInfo = LevelPresets.getStyleAndPreset(levelData)
-
-  if not presetInfo then
-    -- Custom levelData, default to current settings
-    return
-  end
-
-  if presetInfo.style == GameModes.Styles.MODERN then
-    player:setStyle(GameModes.Styles.MODERN)
-    if presetInfo.level then
-      player:setLevel(presetInfo.level)
-    end
-  else
-    player:setStyle(GameModes.Styles.CLASSIC)
-    if presetInfo.difficulty then
-      player:setDifficulty(presetInfo.difficulty)
-    end
-  end
-
+  MatchSetup.showPresetOfLevelData(player, levelData)
   self:refresh()
-end
-
-function CharacterSelectScene:initializeFromLocalPlayerSettings(player)
-  player:setStyle(GameModes.Styles.MODERN)
-  player:setLevel(player.settings.level)
-  player:setLevelData(LevelPresets.getModern(player.settings.level))
 end
 
 -- The player outlives the scene, so its callbacks must not capture the scene's UI (see Signal.connectSignal).
@@ -332,20 +313,6 @@ function CharacterSelectScene:createChangeInputButton()
   })
 end
 
-local super_select_pixelcode = [[
-      uniform float percent;
-      vec4 effect( vec4 color, Image tex, vec2 texture_coords, vec2 screen_coords )
-      {
-          vec4 c = Texel(tex, texture_coords) * color;
-          if( texture_coords.x < percent )
-          {
-            return c;
-          }
-          float ret = (c.x+c.y+c.z)/3.0;
-          return vec4(ret, ret, ret, c.a);
-      }
-  ]]
-
 ---@return Button[] characterButtons
 function CharacterSelectScene:getCharacterButtons()
   local characterButtons = {}
@@ -428,23 +395,19 @@ function CharacterSelectScene:getCharacterButtons()
       end
 
       if character then
-        if character:canSuperSelect() and holdTime > consts.SUPER_SELECTION_START + consts.SUPER_SELECTION_DURATION then
-          -- super select
-          if character.panels and panels[character.panels] then
-            player:setPanels(character.panels)
-          end
-          if character.stage and stages[character.stage] then
-            player:setStage(character.stage)
-          end
+        if character:canSuperSelect() and SuperSelectImage.getHoldProgress(holdTime) >= 1 then
+          player:setCharacterWithStageAndPanels(character.id)
+        else
+          player:setCharacter(character.id)
         end
         if self:isOnScreen() then
           character:playSelectionSfx()
         end
       else
         self:playValidationSfx()
+        player:setCharacter(selfElement.characterId)
       end
 
-      player:setCharacter(selfElement.characterId)
       local cursor = tableUtils.first(self.ui.cursors, function(c) return c.player == player end)
       if cursor then
         cursor:updatePosition(9, 2, true)
@@ -459,52 +422,18 @@ function CharacterSelectScene:getCharacterButtons()
   return characterButtons
 end
 
-local function updateSuperSelectShader(image, timer)
-  if timer > consts.SUPER_SELECTION_START then
-    if image.isVisible == false then
-      image:setVisibility(true)
-    end
-    local progress = (timer - consts.SUPER_SELECTION_START) / consts.SUPER_SELECTION_DURATION
-    if progress <= 1 then
-      image.shader:send("percent", progress)
-    end
-  else
-    if image.isVisible then
-      image:setVisibility(false)
-    end
-    image.shader:send("percent", 0)
-  end
-end
-
 ---@param characterButton Button
 function CharacterSelectScene.applySuperSelectInteraction(characterButton)
-  local superSelectImage = ui.ImageContainer({
-    image = themes[config.theme].images.IMG_super,
-    layoutRules = CENTERED_IMAGE_RULES
-  })
-  superSelectImage.shader = love.graphics.newShader(super_select_pixelcode)
-  superSelectImage.drawSelf = function(self)
-    local x, y = self:getImageRect()
-    GraphicsUtil.setShader(self.shader)
-    GraphicsUtil.draw(self.image, x, y, 0, self.scale, self.scale)
-    GraphicsUtil.setShader()
-  end
-
-  characterButton.superSelectImage = superSelectImage
+  characterButton.superSelectImage = SuperSelectImage.create(CENTERED_IMAGE_RULES)
   characterButton:addChild(characterButton.superSelectImage)
-  superSelectImage:setVisibility(false)
-
-  characterButton.updateSuperSelectShader = updateSuperSelectShader
 
   -- touch interaction
-  -- by implementing onHold we can provide updates to the shader
   characterButton.onHold = function(self, timer)
-    self.updateSuperSelectShader(self.superSelectImage, timer)
+    self.superSelectImage:showHold(timer)
   end
 
-  -- the release of a touch resets the shader
   characterButton.onRelease = function(self)
-    self.updateSuperSelectShader(self.superSelectImage, 0)
+    self.superSelectImage:showHold(0)
   end
 
   -- keyboard / controller interaction
@@ -525,13 +454,13 @@ function CharacterSelectScene.applySuperSelectInteraction(characterButton)
       holdTimes[inputSource] = nil
       self:onClick(inputSource, holdTime)
     end
-    self.updateSuperSelectShader(self.superSelectImage, holdTimes[inputSource] or 0)
+    self.superSelectImage:showHold(holdTimes[inputSource] or 0)
     return true
   end
 
   characterButton.onFocusLost = function(self, inputSource)
     holdTimes[inputSource] = nil
-    self.updateSuperSelectShader(self.superSelectImage, 0)
+    self.superSelectImage:showHold(0)
   end
 end
 

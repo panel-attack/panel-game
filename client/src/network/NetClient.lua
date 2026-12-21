@@ -7,10 +7,7 @@ local tableUtils = require("common.lib.tableUtils")
 local NetworkProtocol = require("common.network.NetworkProtocol")
 local logger = require("common.lib.logger")
 local Signal = require("common.lib.signal")
-local CharacterSelect2pScene = require("client.src.scenes.CharacterSelect2pScene")
-local EndlessMenuScene = require("client.src.scenes.EndlessMenuScene")
-local TimeAttackMenuScene = require("client.src.scenes.TimeAttackMenuScene")
-local CharacterSelectVsSelfScene = require("client.src.scenes.CharacterSelectVsSelfScene")
+local MatchSetupScenes = require("client.src.scenes.MatchSetupScenes")
 local SoundController = require("client.src.music.SoundController")
 local GameCatchUpScene = require("client.src.scenes.GameCatchUpScene")
 local GameBaseScene = require("client.src.scenes.GameBaseScene")
@@ -101,20 +98,6 @@ local function processPingUpdate(self, message)
   self.pings = pings
 end
 
----@param room BattleRoom
-local function getSceneFromRoom(room)
-  -- this is so hacky oh my god
-  if room.mode.name == "VS" or room.mode.name == "2p_timeattack" then
-    return CharacterSelect2pScene({battleRoom = room})
-  elseif room.mode.name == "endless" then
-    return EndlessMenuScene({battleRoom = room})
-  elseif room.mode.name == "timeattack" then
-    return TimeAttackMenuScene({battleRoom = room})
-  elseif room.mode.name == "vsSelf" then
-    return CharacterSelectVsSelfScene({battleRoom = room})
-  end
-end
-
 -- Opens the room the server made: a match with another player, which calls for the player's attention with the window and the
 -- notification sound, or a single player mode the player asked for, which opens quietly
 local function openCreatedRoom(self, createRoomMessage)
@@ -125,7 +108,7 @@ local function openCreatedRoom(self, createRoomMessage)
     love.window.requestAttention()
     SoundController:playSfx(themes[config.theme].sounds.notification)
   end
-  GAME.navigationStack:push(getSceneFromRoom(self.room))
+  GAME.navigationStack:push(MatchSetupScenes.createForRoom(self.room))
   self.state = states.ROOM
 end
 
@@ -345,11 +328,11 @@ local function spectate2pVsOnlineMatch(self, spectateRequestGrantedMessage)
     local catchUp = GameCatchUpScene(vsScene)
     -- character select goes under the match, so the pop on match end returns to it and not to the lobby; both pushes are
     -- done at once, so it isn't shown
-    GAME.navigationStack:push(getSceneFromRoom(self.room))
+    GAME.navigationStack:push(MatchSetupScenes.createForRoom(self.room))
     GAME.navigationStack:push(catchUp)
   else
     self.state = states.ROOM
-    GAME.navigationStack:push(getSceneFromRoom(self.room))
+    GAME.navigationStack:push(MatchSetupScenes.createForRoom(self.room))
   end
 end
 

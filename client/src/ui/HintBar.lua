@@ -1,24 +1,24 @@
 local PATH = (...):gsub('%.[^%.]+$', '')
 local UIElement = require(PATH .. ".UIElement")
+local HintGlyph = require(PATH .. ".HintGlyph")
 local Label = require(PATH .. ".Label")
 local Layout = require(PATH .. ".Layout")
 local class = require("common.lib.class")
 local Theme = require("client.src.mods.Theme")
-local InputConfiguration = require("client.src.input.InputConfiguration")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 
 local HEIGHT = 48
 
----@alias HintAction ("back" | "open" | "done" | "tab" | "next" | "similar" | "typingConfirm" | "typingCancel" | "typingPick"
+---@alias HintAction ("back" | "leave" | "open" | "done" | "tab" | "next" | "similar" | "typingConfirm" | "typingCancel" | "typingPick"
 --- | "typingDone")
 
 local TYPING_RETURN_KEY = {typingKey = "return"}
 local TYPING_ESCAPE_KEY = {typingKey = "escape"}
 
-local ACTION_NAMES = {back = "back", open = "menu_open", done = "hint_done", tab = "menu_tab", next = "next_button",
+local ACTION_NAMES = {back = "back", leave = "hint_leave", open = "menu_open", done = "hint_done", tab = "menu_tab", next = "next_button",
                       similar = "hint_similar",
                       typingConfirm = "hint_confirm", typingCancel = "hint_cancel", typingPick = "hint_pick", typingDone = "hint_done"}
-local ACTION_PRESSES = {back = {UIKeyPress.BACK}, open = {UIKeyPress.SELECT}, done = {UIKeyPress.SELECT},
+local ACTION_PRESSES = {back = {UIKeyPress.BACK}, leave = {UIKeyPress.BACK}, open = {UIKeyPress.SELECT}, done = {UIKeyPress.SELECT},
                         tab = {UIKeyPress.PREVIOUS_PAGE, UIKeyPress.NEXT_PAGE}, next = {UIKeyPress.SELECT},
                         similar = {UIKeyPress.SHOW_SIMILAR_REPLAYS},
                         typingConfirm = {TYPING_RETURN_KEY}, typingCancel = {TYPING_ESCAPE_KEY}, typingPick = {TYPING_RETURN_KEY}, typingDone = {TYPING_ESCAPE_KEY}}
@@ -30,50 +30,7 @@ local BAR_PADDING = {left = 0, right = 36, top = 0, bottom = 0}
 local BAR_GAP = 24
 local HINT_GAP = 8
 local NAME_FONT_SIZE = 15
-local GLYPH_SIZING = {horizontal = Layout.fit(28), vertical = Layout.fixed(28)}
-local GLYPH_PADDING = {left = 7, right = 7, top = 0, bottom = 0}
-local GLYPH_FONT_SIZE = 14
-local GLYPH_DRAW_STATES = {"keycap", "controllerButton"}
 local BAR_DRAW_STATES = {"default", "hidden"}
-
--- A key or a controller's button drawn with its name on it, from its theme's UI style file.
----@class HintGlyph : UiElement
----@field label Label the name of the key or button
----@field isControllerButton boolean whether it is drawn as a controller's button rather than a key
----@overload fun(options: UiElementOptions): HintGlyph
-local HintGlyph = class(
----@param self HintGlyph
-function(self, options)
-  self.isControllerButton = false
-  self:setLayoutRule("sizing", GLYPH_SIZING)
-  self:setLayoutRule("padding", GLYPH_PADDING)
-  self:setLayoutRule("childAlignment", Layout.CENTER)
-  self.label = Label({text = "", translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = GLYPH_FONT_SIZE,
-                      textColorName = Theme.TEXT_COLOR_NAMES.KEY_BINDING})
-  self:addChild(self.label)
-end, UIElement)
-HintGlyph.TYPE = "HintGlyph"
-HintGlyph.uiStyle = "HintGlyph"
-
--- Shows the name, on a key or on a controller's button
----@param name string
----@param isControllerButton boolean
-function HintGlyph:showButton(name, isControllerButton)
-  self.isControllerButton = isControllerButton
-  self.label:setText(name, nil, false)
-  self.label:setTextColorName(isControllerButton and Theme.TEXT_COLOR_NAMES.NORMAL or Theme.TEXT_COLOR_NAMES.KEY_BINDING)
-end
-
----@return string[]
-function HintGlyph:getAllDrawStates()
-  return GLYPH_DRAW_STATES
-end
-
--- Returns the controller button state for a controller's button, the keycap state for a key
----@return string
-function HintGlyph:getCurrentDrawState()
-  return self.isControllerButton and "controllerButton" or "keycap"
-end
 
 ---@class HintBarHintOptions : UiElementOptions
 ---@field action HintAction
@@ -121,9 +78,8 @@ function Hint:showButtonsOf(configuration)
       self.glyphs[i]:showButton(KEY_CAPS[press.typingKey], false)
       self.shownBindings[i] = false
     elseif configuration then
-      local binding = configuration[press.keyName]
-      self.glyphs[i]:showButton(configuration:getButtonDisplayName(binding), InputConfiguration.parseBindingString(binding) ~= nil)
-      self.shownBindings[i] = binding or false
+      self.glyphs[i]:showPress(configuration, press)
+      self.shownBindings[i] = configuration[press.keyName] or false
     else
       self.glyphs[i]:showButton(KEY_CAPS[press.fallbackKeys[1]], false)
       self.shownBindings[i] = false

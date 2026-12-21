@@ -225,6 +225,8 @@ local allTests = {
   "client.tests.TouchHandlerTests",
   "client.tests.InputFieldTests",
   "client.tests.PlayerSettingsTests",
+  "client.tests.MatchSetupTests",
+  "client.tests.MatchSetupSceneTests",
   "client.tests.CharacterSelectSoundTests",
   "client.tests.CharacterSelectSpectatorTests",
   "client.tests.CharacterSelectClickTests",

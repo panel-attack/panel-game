@@ -1,0 +1,243 @@
+local class = require("common.lib.class")
+local ui = require("client.src.ui")
+local Layout = require("client.src.ui.Layout")
+local Theme = require("client.src.mods.Theme")
+local PickableMods = require("client.src.scenes.characterSelect.PickableMods")
+local PlayerStatusPicture = require("client.src.scenes.characterSelect.PlayerStatusPicture")
+local PlayerTexts = require("client.src.scenes.characterSelect.PlayerTexts")
+local PingLabel = require("client.src.scenes.characterSelect.PingLabel")
+
+local FULL_HEIGHT = 132
+local COMPACT_HEIGHT = 56
+local PADDING = {left = 14, right = 10, top = 6, bottom = 6}
+local PART_GAP = 12
+local LINE_SIZING = {horizontal = Layout.GROW, vertical = Layout.FIT}
+local STAGE_HEIGHT = 42
+local PANELS_HEIGHT = 48
+local LEVEL_SIZE = 22
+local STATS_FONT_SIZE = 13
+local READY_SHARE = 0.92
+local DRAW_STATES = {"default", "ready"}
+
+---@class OpponentCardOptions : UiElementOptions
+---@field player MatchParticipant
+---@field room BattleRoom
+---@field animator Animator
+---@field isCompact boolean whether it is one line, without the stage and the panels, to fit many
+---@field getText (fun(room: BattleRoom): string)? already translated text to show in place of the player's stats
+
+-- What a player set up elsewhere, such as online, plays with: their name, league and stats, character, stage, panels and level,
+-- and whether they are ready.
+---@class OpponentCard : UiElement
+---@field player MatchParticipant
+---@field options OpponentCardOptions
+---@field leagueArea UiElement holds the picture of the player's league
+---@field statsLabel Label
+---@field levelArea UiElement holds the picture of the player's level, or their classic speed and difficulty
+---@field pictureAreas table<PickableModKind, UiElement> holds the picture of each mod shown
+---@field characterSize number
+---@overload fun(options: OpponentCardOptions): OpponentCard
+local OpponentCard = class(
+---@param self OpponentCard
+---@param options OpponentCardOptions
+function(self, options)
+  self.options = options
+  self.player = options.player
+  self.pictureAreas = {}
+  self:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = Layout.fixed(self.getHeight(options.isCompact))})
+  self:setLayoutRule("layoutDirection", "topToBottom")
+  self:setLayoutRule("childAlignment", {x = "left", y = "center"})
+  self:setLayoutRule("childGap", 4)
+  self:setLayoutRule("padding", PADDING)
+  self:addChild(self:createMainLine())
+  if not options.isCompact then
+    self:addChild(self:createModLine())
+  end
+  self:showPick(PickableMods.character)
+  self:showStats()
+  self:connectToPlayer()
+end, ui.UiElement)
+OpponentCard.TYPE = "OpponentCard"
+OpponentCard.uiStyle = "OpponentCard"
+
+---@param isCompact boolean
+---@return number
+function OpponentCard.getHeight(isCompact)
+  return isCompact and COMPACT_HEIGHT or FULL_HEIGHT
+end
+
+---@param card OpponentCard
+local function showCharacter(card)
+  card:showPick(PickableMods.character)
+end
+
+---@param card OpponentCard
+local function showStage(card)
+  card:showPick(PickableMods.stage)
+end
+
+---@param card OpponentCard
+local function showPanels(card)
+  card:showPick(PickableMods.panels)
+end
+
+function OpponentCard:connectToPlayer()
+  local player = self.player
+  player:connectSignal(PickableMods.character.changedSignal, self, showCharacter)
+  if not self.options.isCompact then
+    player:connectSignal(PickableMods.stage.changedSignal, self, showStage)
+    player:connectSignal(PickableMods.panels.changedSignal, self, showPanels)
+  end
+  player:connectSignal("winsChanged", self, OpponentCard.showStats)
+  player:connectSignal("winrateChanged", self, OpponentCard.showStats)
+  if not player:isHuman() then
+    return
+  end
+  for _, signalName in ipairs({"levelChanged", "styleChanged", "difficultyChanged", "startingSpeedChanged"}) do
+    player:connectSignal(signalName, self, OpponentCard.showLevel)
+  end
+  player:connectSignal("ratingChanged", self, OpponentCard.showRating)
+  player:connectSignal("leagueChanged", self, OpponentCard.showRating)
+end
+
+---@param text string
+---@param fontSize integer
+---@param colorName ThemeTextColorName
+---@return Label
+local function createText(text, fontSize, colorName)
+  return ui.Label({text = text, translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = fontSize, textColorName = colorName,
+                   shrinksToFit = true})
+end
+
+---@return UiElement
+function OpponentCard:createMainLine()
+  local player, options = self.player, self.options
+  local isCompact = options.isCompact
+  local line = ui.UiElement({layoutRules = {sizing = LINE_SIZING, childGap = PART_GAP, childAlignment = Layout.CENTER_VERTICALLY}})
+  self.leagueArea = ui.UiElement({})
+  line:addChild(self.leagueArea)
+  local texts = ui.UiElement({layoutRules = {sizing = LINE_SIZING, layoutDirection = "topToBottom"}})
+  local nameSize = 21
+  if isCompact then
+    nameSize = 18
+  end
+  texts:addChild(createText(PlayerTexts.getName(player), nameSize, Theme.TEXT_COLOR_NAMES.NORMAL))
+  self.statsLabel = createText("", STATS_FONT_SIZE, Theme.TEXT_COLOR_NAMES.SUBTITLE)
+  texts:addChild(self.statsLabel)
+  line:addChild(texts)
+  local settings = ui.UiElement({layoutRules = {layoutDirection = "topToBottom", childGap = 3, childAlignment = {x = "right"}}})
+  self.levelArea = ui.UiElement({})
+  settings:addChild(self.levelArea)
+  if options.room.online then
+    settings:addChild(PingLabel({player = player --[[@as Player]], fontSize = STATS_FONT_SIZE}))
+  end
+  line:addChild(settings)
+  self.characterSize = 66
+  if isCompact then
+    self.characterSize = 44
+  end
+  local characterArea = ui.UiElement({layoutRules = {sizing = Layout.fixedSize(self.characterSize, self.characterSize)}})
+  self.pictureAreas[PickableMods.character] = ui.UiElement({})
+  characterArea:addChild(self.pictureAreas[PickableMods.character])
+  local images = themes[config.theme].images
+  local readyHeight = self.characterSize * READY_SHARE * images.IMG_ready:getHeight() / images.IMG_ready:getWidth()
+  characterArea:addChild(PlayerStatusPicture({player = player, animator = options.animator, readyHeight = readyHeight,
+                                              loadingHeight = self.characterSize * READY_SHARE,
+                                              layoutRules = {floating = Layout.floatAt("centerCenter")}}))
+  line:addChild(characterArea)
+  if player:isHuman() then
+    ---@cast player Player
+    self:showLevel()
+    self:showRating()
+  end
+  return line
+end
+
+---@return UiElement
+function OpponentCard:createModLine()
+  local line = ui.UiElement({layoutRules = {sizing = LINE_SIZING, childGap = PART_GAP, childAlignment = Layout.CENTER_VERTICALLY}})
+  for _, kind in ipairs({PickableMods.stage, PickableMods.panels}) do
+    self.pictureAreas[kind] = ui.UiElement({})
+    line:addChild(self.pictureAreas[kind])
+    self:showPick(kind)
+  end
+  return line
+end
+
+---@param area UiElement
+---@param element UiElement
+local function showOnly(area, element)
+  while #area.children > 0 do
+    area.children[1]:detach()
+  end
+  area:addChild(element)
+end
+
+-- Shows the player's pick, or nothing for the panels of a player who just joined online and hasn't told of them yet
+---@param kind PickableModKind
+function OpponentCard:showPick(kind)
+  local id = self.player.settings[kind.settingName]
+  if not kind.getMods()[id] then
+    return
+  end
+  local height = self.characterSize
+  if kind == PickableMods.stage then
+    height = STAGE_HEIGHT
+  elseif kind == PickableMods.panels then
+    height = PANELS_HEIGHT
+  end
+  showOnly(self.pictureAreas[kind], kind.createPicture(id, height))
+end
+
+function OpponentCard:showStats()
+  local options = self.options
+  local text
+  if options.getText then
+    text = options.getText(options.room)
+  else
+    text = PlayerTexts.getStatsText(self.player, options.room.online)
+  end
+  self.statsLabel:setText(text, nil, false)
+end
+
+function OpponentCard:showLevel()
+  local player = self.player --[[@as Player]]
+  local classicText = PlayerTexts.getClassicText(player)
+  if classicText then
+    showOnly(self.levelArea, createText(classicText, STATS_FONT_SIZE, Theme.TEXT_COLOR_NAMES.NORMAL))
+  else
+    showOnly(self.levelArea, ui.ImageContainer({image = themes[config.theme].images.IMG_levels[player.settings.level],
+                                                layoutRules = {sizing = Layout.fixedSize(LEVEL_SIZE, LEVEL_SIZE)}}))
+  end
+end
+
+-- Shows the rating in the stats and over the picture of its league, where the theme has one
+function OpponentCard:showRating()
+  self:showStats()
+  local league = self.player.league
+  local picture = league and GAME.theme:loadLeaguePicture(league.name)
+  self.leagueArea:setHiddenAndFloating(not picture)
+  if not picture then
+    return
+  end
+  ---@cast league League
+  local size, fontSize = 52, 13
+  if self.options.isCompact then
+    size, fontSize = 40, 10
+  end
+  local leaguePicture = ui.ImageContainer({image = picture, layoutRules = {sizing = Layout.fixedSize(size, size)}})
+  leaguePicture:addChild(ui.LeagueRatingCaption({rating = self.player.rating, leagueName = league.name, fontSize = fontSize}))
+  showOnly(self.leagueArea, leaguePicture)
+end
+
+---@return string[]
+function OpponentCard:getAllDrawStates()
+  return DRAW_STATES
+end
+
+---@return string
+function OpponentCard:getCurrentDrawState()
+  return self.player.hasLoaded and self.player.settings.wantsReady and "ready" or "default"
+end
+
+return OpponentCard

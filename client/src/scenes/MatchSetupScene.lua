@@ -1,0 +1,397 @@
+local class = require("common.lib.class")
+local tableUtils = require("common.lib.tableUtils")
+local Scene = require("client.src.scenes.Scene")
+local MatchSetup = require("client.src.MatchSetup")
+local ui = require("client.src.ui")
+local Layout = require("client.src.ui.Layout")
+local GraphicsUtil = require("client.src.graphics.graphics_util")
+local InputSource = require("client.src.input.InputSource")
+local UIKeyPress = require("client.src.input.UIKeyPress")
+local InputDeviceOverlay = require("client.src.scenes.components.InputDeviceOverlay")
+local HoldToLeave = require("client.src.scenes.characterSelect.HoldToLeave")
+local PlayerColumn = require("client.src.scenes.characterSelect.PlayerColumn")
+local OpponentsPanel = require("client.src.scenes.characterSelect.OpponentsPanel")
+local PlayerTexts = require("client.src.scenes.characterSelect.PlayerTexts")
+
+local COLUMN_MOST_WIDTH = 436
+local COLUMN_LEAST_WIDTH = 300
+local COLUMN_GAP = 40
+local GAP_OF_MORE_THAN_TWO_COLUMNS = 12
+local PORTRAIT_GAP = 20
+local SIDE_PADDING = 12
+local TOP_PADDING = 14
+local PORTRAIT_TOP_PADDING = 40
+local BAR_HEIGHT = 46
+local BAR_GAP = 12
+local ROOM_ABOVE_HINTS = 8
+local LEAST_PICKER_HEIGHT = 400
+
+---@class MatchSetupSceneParams
+---@field battleRoom BattleRoom
+
+-- Where the players of a room set up their next match: a column of rows for each local player, and one panel for everyone else.
+-- What there is to set comes from the mode's MatchSetup.
+---@class MatchSetupScene : Scene
+---@field battleRoom BattleRoom
+---@field setup MatchSetup
+---@field localPlayers Player[] the players at this device, in the order of their columns
+---@field otherPlayers MatchParticipant[]
+---@field columns PlayerColumn[]
+---@field opponentsPanel OpponentsPanel?
+---@field topBar TopBar
+---@field holdToLeave HoldToLeave
+---@field inputDeviceOverlay InputDeviceOverlay
+---@field namesBelow string[] the titles of the scenes below, as the navigation stack last gave them
+---@field canvasWidth number the size of the canvas the columns were made for
+---@field canvasHeight number
+---@overload fun(sceneParams: MatchSetupSceneParams): MatchSetupScene
+local MatchSetupScene = class(
+---@param self MatchSetupScene
+---@param sceneParams MatchSetupSceneParams
+function(self, sceneParams)
+  self.music = {"select_screen", "main"}
+  self.battleRoom = sceneParams.battleRoom
+  self.setup = MatchSetup.getForMode(self.battleRoom.mode)
+  self.namesBelow = {}
+  self:readPlayers()
+  self:startSettings()
+  self.uiRoot:setLayoutRule("layoutDirection", "topToBottom")
+  self.uiRoot:setLayoutRule("childAlignment", Layout.CENTER_HORIZONTALLY)
+  self.uiRoot:setLayoutRule("childGap", BAR_GAP)
+  self:buildColumns()
+  self.inputDeviceOverlay = InputDeviceOverlay({players = self.localPlayers, onCancel = function()
+    self:leave()
+  end, onClose = function()
+    self:focusColumns()
+    self:tellHintsChanged()
+  end})
+  self.uiRoot:addChild(self.inputDeviceOverlay)
+end, Scene)
+
+MatchSetupScene.name = "MatchSetupScene"
+
+-- Sorts out the players who set up here, each in the order of their numbers
+function MatchSetupScene:readPlayers()
+  local players = shallowcpy(self.battleRoom.players)
+  table.sort(players, function(a, b)
+    return a.playerNumber < b.playerNumber
+  end)
+  self.localPlayers, self.otherPlayers = {}, {}
+  for _, player in ipairs(players) do
+    if player.isLocal and player:isHuman() then
+      self.localPlayers[#self.localPlayers + 1] = player
+    else
+      self.otherPlayers[#self.otherPlayers + 1] = player
+    end
+  end
+end
+
+-- Starts each local player where they last left off, and shows for everyone the preset of the level data they have
+function MatchSetupScene:startSettings()
+  for _, player in ipairs(self.localPlayers) do
+    self.setup:startWithPlayersSettings(player)
+  end
+  for _, player in ipairs(self.battleRoom.players) do
+    if player:isHuman() then
+      ---@cast player Player
+      MatchSetup.showPresetOfLevelData(player, player.settings.levelData)
+      player:connectSignal("levelDataChanged", self, MatchSetupScene.onLevelDataChanged)
+    end
+  end
+end
+
+---@param levelData LevelData
+---@param player Player
+function MatchSetupScene:onLevelDataChanged(levelData, player)
+  MatchSetup.showPresetOfLevelData(player, levelData)
+end
+
+-- Makes the top bar, the columns and the panel for the canvas's size, in place of the ones made for another
+function MatchSetupScene:buildColumns()
+  for _, element in ipairs({self.topBar, self.lane}) do
+    element:detach()
+  end
+  self.columns = {}
+  self.opponentsPanel = nil
+  local width, height = GAME:getCanvasSize()
+  self.canvasWidth, self.canvasHeight = width, height
+  local isPortrait = height > width
+  local topPadding = TOP_PADDING
+  if isPortrait then
+    topPadding = PORTRAIT_TOP_PADDING
+  end
+  self.uiRoot:setLayoutRule("padding", {left = SIDE_PADDING, right = SIDE_PADDING, top = topPadding, bottom = 0})
+  local laneHeight = height - topPadding - BAR_HEIGHT - BAR_GAP - ui.HintBar.HEIGHT - ROOM_ABOVE_HINTS
+  local laneWidth
+  if isPortrait then
+    laneWidth = self:buildPortraitLane(width - 2 * SIDE_PADDING, laneHeight)
+  else
+    laneWidth = self:buildLandscapeLane(width - 2 * SIDE_PADDING, laneHeight)
+  end
+  self.topBar = ui.TopBar({layoutRules = {sizing = {horizontal = Layout.fixed(laneWidth), vertical = Layout.fixed(BAR_HEIGHT)}}})
+  self.uiRoot:addChild(self.topBar)
+  self.uiRoot:moveChild(self.topBar, 1)
+  self.uiRoot:addChild(self.lane)
+  self.uiRoot:moveChild(self.lane, 2)
+  self.holdToLeave = HoldToLeave({topBar = self.topBar, animator = self.animator, leave = function()
+    self:leave()
+  end})
+  self:showPath(self.namesBelow)
+  self:focusColumns()
+end
+
+-- Makes a lane wider than the most width scroll sideways, returning the width it takes
+---@param lane UiElement
+---@param width number
+---@param mostWidth number
+---@return number
+local function clipSidewaysAt(lane, width, mostWidth)
+  if width <= mostWidth then
+    return width
+  end
+  lane:setLayoutRule("sizing", {horizontal = Layout.fixed(mostWidth), vertical = Layout.FIT})
+  lane:setLayoutRule("clip", {horizontal = true})
+  return mostWidth
+end
+
+-- Puts the columns side by side, the panel of everyone else after them, returning the width they take. They scroll sideways where
+-- they don't all fit.
+---@param mostWidth number
+---@param height number
+---@return number
+function MatchSetupScene:buildLandscapeLane(mostWidth, height)
+  local count = #self.localPlayers
+  if #self.otherPlayers > 0 then
+    count = count + 1
+  end
+  local gap = COLUMN_GAP
+  if count > 2 then
+    gap = GAP_OF_MORE_THAN_TWO_COLUMNS
+  end
+  local columnWidth = self:getColumnWidth(mostWidth, count, gap)
+  local bodyHeight = height - PlayerColumn.HEADER_HEIGHT - PlayerColumn.ROW_GAP
+  self.lane = ui.UiElement({layoutRules = {childGap = gap}})
+  self:addColumns(columnWidth, bodyHeight, self.lane)
+  self:addOpponentsPanel(columnWidth, height)
+  return clipSidewaysAt(self.lane, count * (columnWidth + gap) - gap, mostWidth)
+end
+
+-- Puts the panel of everyone else under the columns, returning the width they take
+---@param mostWidth number
+---@param height number
+---@return number
+function MatchSetupScene:buildPortraitLane(mostWidth, height)
+  local columnWidth = self:getColumnWidth(mostWidth, math.max(1, #self.localPlayers), GAP_OF_MORE_THAN_TWO_COLUMNS)
+  self.lane = ui.UiElement({layoutRules = {layoutDirection = "topToBottom", childGap = PORTRAIT_GAP}})
+  local laneWidth, panelHeight = columnWidth, height
+  if #self.localPlayers > 0 then
+    local bodyHeight = height - PlayerColumn.HEADER_HEIGHT - PlayerColumn.ROW_GAP
+    if #self.otherPlayers > 0 then
+      local rowCount = #self.setup:listSettings(self.battleRoom, self.localPlayers[1])
+      local mostRowsHeight = bodyHeight - PORTRAIT_GAP - OpponentsPanel.getLeastHeight(self.battleRoom)
+      local rowsHeight = math.min(mostRowsHeight, math.max(LEAST_PICKER_HEIGHT, PlayerColumn.getRowsHeight(rowCount)))
+      panelHeight = bodyHeight - rowsHeight - PORTRAIT_GAP
+      bodyHeight = rowsHeight
+    end
+    local columnLane = ui.UiElement({layoutRules = {childGap = GAP_OF_MORE_THAN_TWO_COLUMNS}})
+    self:addColumns(columnWidth, bodyHeight, columnLane)
+    local width = #self.columns * (columnWidth + GAP_OF_MORE_THAN_TWO_COLUMNS) - GAP_OF_MORE_THAN_TWO_COLUMNS
+    laneWidth = clipSidewaysAt(columnLane, width, mostWidth)
+    self.lane:addChild(columnLane)
+  end
+  self:addOpponentsPanel(laneWidth, panelHeight)
+  return laneWidth
+end
+
+---@param mostWidth number
+---@param count integer
+---@param gap number
+---@return number
+function MatchSetupScene:getColumnWidth(mostWidth, count, gap)
+  local sharedWidth = math.floor((mostWidth - (count - 1) * gap) / count)
+  return math.max(COLUMN_LEAST_WIDTH, math.min(COLUMN_MOST_WIDTH, sharedWidth))
+end
+
+---@param width number
+---@param bodyHeight number
+---@param columnLane UiElement what the columns stand side by side in
+function MatchSetupScene:addColumns(width, bodyHeight, columnLane)
+  for i, player in ipairs(self.localPlayers) do
+    local number
+    if #self.localPlayers > 1 then
+      number = i
+    end
+    self.columns[i] = PlayerColumn({
+      player = player,
+      setup = self.setup,
+      room = self.battleRoom,
+      animator = self.animator,
+      width = width,
+      bodyHeight = bodyHeight,
+      number = number,
+      openInputDevices = function()
+        self:openInputDevices()
+      end,
+      startLeaving = function(leavingPlayer)
+        self:startLeaving(leavingPlayer)
+      end,
+      onHintsChanged = function()
+        self:onColumnChanged(player)
+      end,
+    })
+    columnLane:addChild(self.columns[i])
+  end
+end
+
+---@param width number
+---@param mostHeight number
+function MatchSetupScene:addOpponentsPanel(width, mostHeight)
+  if #self.otherPlayers == 0 then
+    return
+  end
+  self.opponentsPanel = OpponentsPanel({players = self.otherPlayers, room = self.battleRoom, setup = self.setup,
+                                        animator = self.animator, width = width, mostHeight = mostHeight})
+  self.lane:addChild(self.opponentsPanel)
+end
+
+-- Takes the prompt of the player's hold away once back does something else for them
+---@param player Player
+function MatchSetupScene:onColumnChanged(player)
+  if self.holdToLeave and self.holdToLeave.inputSource == player.inputSource then
+    self.holdToLeave:cancel()
+  end
+  self:tellHintsChanged()
+end
+
+-- Gives each local player's presses to their column
+function MatchSetupScene:focusColumns()
+  for _, column in ipairs(self.columns) do
+    self.uiRoot:focusChild(column, column.player.inputSource)
+  end
+end
+
+function MatchSetupScene:openInputDevices()
+  self.inputDeviceOverlay:openWithAssignmentsReleased()
+  self:tellHintsChanged()
+end
+
+---@param player Player
+function MatchSetupScene:startLeaving(player)
+  local name
+  if #self.localPlayers > 1 then
+    name = PlayerTexts.getName(player)
+  end
+  self.holdToLeave:start(player.inputSource, player.inputConfiguration, name)
+end
+
+-- Closes the room and goes back to the menu below, which the button still held doesn't leave too
+function MatchSetupScene:leave()
+  GAME.input:ignoreHeldKeysUntilReleased()
+  GAME.navigationStack:pop(nil, function()
+    self.battleRoom:shutdown()
+  end)
+end
+
+---@return string
+function MatchSetupScene:getTitle()
+  return loc(self.setup.title)
+end
+
+-- Leaves the scene below out of the crumb where it has the name of this one, such as Training's menu
+---@param namesBelow string[]
+---@return string[]
+function MatchSetupScene:getCrumb(namesBelow)
+  local crumb = Scene.getCrumb(self, namesBelow)
+  if crumb[#crumb] == self:getTitle() then
+    crumb[#crumb] = nil
+  end
+  return crumb
+end
+
+---@param namesBelow string[]
+function MatchSetupScene:showPath(namesBelow)
+  self.namesBelow = namesBelow
+  self.topBar:setPath(self:getCrumb(namesBelow), self:getHeading(namesBelow), true)
+end
+
+-- Each local player with a device of their own navigates their column; the any-player source is for the input device overlay and
+-- for a spectator to leave
+---@return InputSource[]
+function MatchSetupScene:getInputSources()
+  local inputSources = {InputSource.anyPlayer}
+  if not self.inputDeviceOverlay:isActive() then
+    for _, player in ipairs(self.localPlayers) do
+      if player.inputConfiguration and player.settings.inputMethod == "controller" then
+        inputSources[#inputSources + 1] = player.inputSource
+      end
+    end
+  end
+  return inputSources
+end
+
+-- Back of a spectator, who has no column to take it, starts leaving
+---@param inputSource InputSource
+---@return boolean
+function MatchSetupScene:handlePress(inputSource)
+  if #self.localPlayers == 0 and inputSource:isPressed(UIKeyPress.BACK) then
+    self.holdToLeave:start(inputSource, nil, nil)
+    return true
+  end
+  return false
+end
+
+---@return HintAction[]
+function MatchSetupScene:getHintActions()
+  if self.inputDeviceOverlay:isActive() then
+    return {}
+  elseif #self.columns == 0 then
+    return {"leave"}
+  end
+  local isLeaving = tableUtils.trueForAll(self.columns, PlayerColumn.isBackLeaving)
+  return {isLeaving and "leave" or "back", "open"}
+end
+
+function MatchSetupScene:refresh()
+  for _, column in ipairs(self.columns) do
+    column:refreshRecords()
+  end
+  if self.opponentsPanel then
+    self.opponentsPanel:refreshStats()
+  end
+  self.holdToLeave:cancel()
+end
+
+-- Makes everything again for a canvas of another size, each player's selection staying on its setting
+function MatchSetupScene:rebuildForCanvas()
+  local selectedSettings = tableUtils.map(self.columns, PlayerColumn.getSelectedSetting)
+  self:buildColumns()
+  for i, column in ipairs(self.columns) do
+    column:selectSetting(selectedSettings[i])
+  end
+  self:tellHintsChanged()
+end
+
+---@param dt number
+function MatchSetupScene:updateSelf(dt)
+  local width, height = GAME:getCanvasSize()
+  if width ~= self.canvasWidth or height ~= self.canvasHeight then
+    self:rebuildForCanvas()
+  end
+  local wasActive = self.inputDeviceOverlay:isActive()
+  self.inputDeviceOverlay:openInputDeviceOverlayIfNeeded()
+  self.inputDeviceOverlay:openIfUnassignedDeviceUsed()
+  if self.inputDeviceOverlay:isActive() then
+    self.holdToLeave:cancel()
+    if not wasActive then
+      self:tellHintsChanged()
+    end
+  else
+    self.holdToLeave:update(dt)
+  end
+end
+
+function MatchSetupScene:drawBackground()
+  GraphicsUtil.drawBackgroundCovering(themes[config.theme].images.bg_select_screen)
+end
+
+return MatchSetupScene

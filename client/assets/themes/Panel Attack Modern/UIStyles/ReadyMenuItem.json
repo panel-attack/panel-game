@@ -1,0 +1,43 @@
+{
+  "drawables": [
+    {"id": "ReadyFrame", "templateOnly": true, "type": "SlicedImage", "filePath": "menu/SelectionFrame", "slice": [38, 38, 38, 38],
+     "inset": -18},
+    {"id": "ReadyFill", "templateOnly": true, "type": "Rectangle", "inset": 1, "cornerRadius": 13, "color": [0.839, 0.659, 0.235]},
+    {"id": "ReadyPressedFill", "templateOnly": true, "type": "Rectangle", "cornerRadius": 14, "color": [1, 1, 1], "alpha": 0.15},
+    {"id": "ReadyLeftGear", "templateOnly": true, "ref": "UIStyles/ButtonMenuItem.json#Gear",
+     "overrides": {"parentAnchor": [0, 0.5], "position": {"x": 10, "y": 0}}},
+    {"id": "ReadyRightGear", "templateOnly": true, "ref": "UIStyles/ButtonMenuItem.json#Gear",
+     "overrides": {"parentAnchor": [1, 0.5], "position": {"x": -10, "y": 0}}},
+    {
+      "states": {
+        "default": [
+          {"type": "SlicedImage", "filePath": "menu/Row", "slice": [16, 16, 16, 16]}
+        ],
+        "selected": [
+          {"ref": "ReadyFrame"},
+          {"ref": "ReadyLeftGear"},
+          {"ref": "ReadyRightGear"}
+        ],
+        "pressed": [
+          {"ref": "ReadyFrame"},
+          {"ref": "ReadyPressedFill"},
+          {"ref": "ReadyLeftGear"},
+          {"ref": "ReadyRightGear"}
+        ],
+        "ready": [
+          {"ref": "ReadyFrame"},
+          {"ref": "ReadyFill"},
+          {"ref": "ReadyLeftGear"},
+          {"ref": "ReadyRightGear"}
+        ],
+        "readyPressed": [
+          {"ref": "ReadyFrame"},
+          {"ref": "ReadyFill"},
+          {"ref": "ReadyPressedFill"},
+          {"ref": "ReadyLeftGear"},
+          {"ref": "ReadyRightGear"}
+        ]
+      }
+    }
+  ]
+}

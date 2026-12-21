@@ -2,7 +2,7 @@ local Scene = require("client.src.scenes.Scene")
 local class = require("common.lib.class")
 local ChallengeMode = require("client.src.ChallengeMode")
 local ui = require("client.src.ui")
-local CharacterSelectChallengeScene = require("client.src.scenes.CharacterSelectChallengeScene")
+local MatchSetupScenes = require("client.src.scenes.MatchSetupScenes")
 local ChallengeDifficultyCard = require("client.src.scenes.components.ChallengeDifficultyCard")
 local MenuScene = require("client.src.scenes.MenuScene")
 local InputSource = require("client.src.input.InputSource")
@@ -47,7 +47,7 @@ function ChallengeModeMenuScene:goToCharacterSelect(difficulty, run)
   local stack = GAME.navigationStack
   GAME.battleRoom = ChallengeMode.create(difficulty, self.save, run)
   GAME.battleRoom.openedFromScene = stack.scenes[stack:findScene(self) - 1]
-  stack:replaceFrom(self, CharacterSelectChallengeScene({battleRoom = GAME.battleRoom}))
+  stack:replaceFrom(self, MatchSetupScenes.createForRoom(GAME.battleRoom))
 end
 
 ---@return string

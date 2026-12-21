@@ -67,7 +67,7 @@ The elements drawn from a UI style file, and the states each can be in:
 | `ModMenuItemChevron.json` | The arrow of a mod management folder row | `default` (the folder is closed), `expanded` (it is open) |
 | `MenuItemBadge.json` | The badge at a menu row's right with a short text in it: a box as high as the row for a value, such as a best score, or a pill as high as its text for a note | `default` (a box), `dashed` (a pill noting what the row is for, such as Developer's "Debug only" or a challenge sent), `highlighted` (a pill for something the player is asked to answer, such as a player who wants to play) |
 | `MenuItemCheck.json` | The check at a menu row's right marking it the picked one of the rows beside it, such as the language in use | none |
-| `TopBarPath.json` | The pill behind the names of the menus above the current one and its heading, at the top of a menu screen | none |
+| `TopBarPath.json` | The pill behind the names of the menus above the current one and its heading, at the top of a menu screen, and behind a prompt that names what holding a button does | none |
 | `MenuCard.json` | The panel pinned between a menu screen's top bar and its rows showing what the open menu is about, such as Training's pattern | none |
 | `MenuCardTile.json` | The tile behind one number of a menu screen's card, its caption over its value | none |
 | `ChallengeStagePip.json` | One stage of a Challenge run on an opened difficulty's card | `won`, `current` (the stage the run is on), `ahead` |
@@ -95,6 +95,9 @@ The elements drawn from a UI style file, and the states each can be in:
 | `HintBar.json` | The bar along the screen's bottom, over every scene, naming the buttons that do what the scene shown offers | `default`, `hidden` (the player last used a device it names no buttons for, such as touch) |
 | `HintGlyph.json` | One key or controller button on the hint bar, its name on it | `keycap` (a key), `controllerButton` (a controller's button) |
 | `InputDeviceCard.json` | The card asking the players at this device to hold a button of what they play with | none |
+| `ReadyMenuItem.json` | The row of a player's character select column that makes them ready | `default`, `selected`, `pressed`, `ready` (the player is ready), `readyPressed` (ready, and a touch or click is holding it down) |
+| `ModTile.json` | One character, stage or set of panels of a character select picker | `default`, `picked` (the player has it), `selected` (the selection is on it), `pressed` |
+| `OpponentCard.json` | One player on the character select's panel of everyone who sets up their match elsewhere | `default`, `ready` (the player is ready) |
 | `RoundIconButton.json` | A round button showing a menu icon, such as the top bar's back arrow for mouse and touch | as `Button.json`'s |
 | `ScreenBar.json` | A bar across the screen holding what stays put while a list scrolls behind it, such as the input configuration's buttons over its key rows | none |
 | `ScrollCue.json` | The cue drawn along a side of a list that has more past that side | `top`, `bottom`, `left`, `right` (the side more continues past) |

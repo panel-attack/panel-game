@@ -1,0 +1,280 @@
+local class = require("common.lib.class")
+local tableUtils = require("common.lib.tableUtils")
+local ui = require("client.src.ui")
+local Layout = require("client.src.ui.Layout")
+local Theme = require("client.src.mods.Theme")
+local UIKeyPress = require("client.src.input.UIKeyPress")
+local PopInElement = require("client.src.scenes.characterSelect.PopInElement")
+local HoldPrompt = require("client.src.scenes.characterSelect.HoldPrompt")
+local PickableMods = require("client.src.scenes.characterSelect.PickableMods")
+local ModTile = require("client.src.scenes.characterSelect.ModTile")
+
+local ROW_GAP = 8
+local HEADING_HEIGHT = 46
+local PROMPT_HEIGHT = 36
+local PROMPT_FONT_SIZE = 15
+local FOLDER_PICTURE_HEIGHT = 36
+local FOLDER_ROW_SIZING = {horizontal = Layout.GROW, vertical = Layout.fixed(56)}
+local FOLDER_ROW_PADDING = {left = 20, right = 20, top = 0, bottom = 0}
+local SELECTION_FRAME_REACH = 18
+local LIST_PADDING = {left = 0, right = 0, top = SELECTION_FRAME_REACH, bottom = SELECTION_FRAME_REACH}
+local FILLS = {horizontal = Layout.GROW, vertical = Layout.GROW}
+local LEAST_WIDTH_FOR_ALL_TILES = 360
+
+---@class ModPickerPageOptions : UiElementOptions
+---@field kind PickableModKind
+---@field folder PickableModFolder
+---@field isTop boolean whether the page is the picker's first, which offers random
+---@field player Player
+---@field width number
+---@field onPick fun(id: string, isSuperSelect: boolean)
+---@field onOpenFolder fun(folder: PickableModFolder)
+---@field onBack fun()
+
+-- One folder of the mods a player picks from: a row for each folder in it, then its mods as tiles.
+---@class ModPickerPage : PopInElement
+---@field options ModPickerPageOptions
+---@field menu Menu
+---@field tileLines ButtonRowMenuItem[] the lines of tiles, whose selections move sideways together
+---@field prompt HoldPrompt? says what holding the selected character does, nil for a folder without a super select
+---@field promptedTile ModTile? the tile the prompt was last written for
+---@overload fun(options: ModPickerPageOptions): ModPickerPage
+local ModPickerPage = class(
+---@param self ModPickerPage
+---@param options ModPickerPageOptions
+function(self, options)
+  self.options = options
+  self.tileLines = {}
+  self:setLayoutRule("sizing", FILLS)
+  self:setLayoutRule("layoutDirection", "topToBottom")
+  self:setLayoutRule("childAlignment", Layout.CENTER_HORIZONTALLY)
+  self:addChild(self:createHeading())
+  local items, selectedIndex = self:createItems()
+  self.menu = ui.Menu({menuItems = items, supportsBackButton = false,
+                       layoutRules = {sizing = FILLS, childGap = ROW_GAP, padding = LIST_PADDING}})
+  self:addChild(self.menu)
+  if self:hasSuperSelect() then
+    self.prompt = HoldPrompt({press = UIKeyPress.SELECT, text = "ss_super_select_both", height = PROMPT_HEIGHT,
+                              fontSize = PROMPT_FONT_SIZE})
+    self.prompt:showPlayer(options.player.inputConfiguration, nil)
+    self:addChild(self.prompt)
+  end
+  self.menu:setSelectedIndex(selectedIndex)
+  self:refreshPrompt()
+end, PopInElement)
+ModPickerPage.TYPE = "ModPickerPage"
+
+---@return UiElement
+function ModPickerPage:createHeading()
+  local options = self.options
+  local name, translate = options.kind.title, true
+  if not options.isTop then
+    name, translate = PickableMods.getFolderName(options.folder)
+  end
+  local heading = ui.UiElement({layoutRules = {
+    sizing = {horizontal = Layout.GROW, vertical = Layout.fixed(HEADING_HEIGHT)},
+    childAlignment = Layout.CENTER_VERTICALLY,
+    childGap = 12
+  }})
+  heading:addChild(ui.RoundIconButton({image = GAME.theme:loadMenuImage("icons/back"), onClick = function()
+    self:back()
+  end}))
+  heading:addChild(ui.Label({text = name, translate = translate, fontName = Theme.FONT_NAMES.HEADING, fontSize = 24, shrinksToFit = true,
+                             textColorName = Theme.TEXT_COLOR_NAMES.NORMAL}))
+  return heading
+end
+
+---@return string
+function ModPickerPage:getPickedId()
+  local options = self.options
+  return options.player.settings[options.kind.settingName]
+end
+
+---@param title string
+---@param translate boolean
+---@param subtitle string?
+---@param pictures UiElement[]
+---@param onClick fun()
+---@return ButtonMenuItem
+function ModPickerPage:createRow(title, translate, subtitle, pictures, onClick)
+  local row = ui.ButtonMenuItem({title = title, translate = translate, subtitle = subtitle, translateSubtitle = false, leastWidth = 0,
+                                 onClick = function(item)
+                                   item:playValidationSfx()
+                                   onClick()
+                                 end})
+  row:setLayoutRule("sizing", FOLDER_ROW_SIZING)
+  row:setLayoutRule("padding", FOLDER_ROW_PADDING)
+  row:setLayoutRule("childGap", 6)
+  for _, picture in ipairs(pictures) do
+    row:addChild(picture)
+  end
+  return row
+end
+
+---@param folder PickableModFolder
+---@return ButtonMenuItem
+function ModPickerPage:createFolderRow(folder)
+  local kind = self.options.kind
+  local pictures = {}
+  for i = 1, math.min(kind.picturesPerFolder, #folder.allIds) do
+    pictures[i] = kind.createPicture(folder.allIds[i], FOLDER_PICTURE_HEIGHT)
+  end
+  pictures[#pictures + 1] = ui.ImageContainer({image = GAME.theme:loadMenuImage("ArrowRight"),
+                                               layoutRules = {sizing = Layout.fixedSize(20, 20)}})
+  local name, translate = PickableMods.getFolderName(folder)
+  return self:createRow(name, translate, loc("mod_manage_mod_count", #folder.allIds), pictures, function()
+    self.options.onOpenFolder(folder)
+  end)
+end
+
+-- Returns the rows of the folders, random over them, then the lines of tiles, random first where there are no folders, and the
+-- index of the one with the player's pick
+---@return MenuItem[] items
+---@return integer selectedIndex
+function ModPickerPage:createItems()
+  local options = self.options
+  local pickedId = self:getPickedId()
+  local randomId
+  if options.isTop then
+    randomId = options.kind.randomId
+  end
+  local folders = options.folder.folders
+  local tileIds = shallowcpy(options.folder.modIds)
+  local items, selectedIndex = {}, 1
+  if randomId and #folders == 0 then
+    table.insert(tileIds, 1, randomId)
+  elseif randomId then
+    local name, translate = PickableMods.getName(options.kind, randomId)
+    items[1] = self:createRow(name, translate, nil, {options.kind.createPicture(randomId, FOLDER_PICTURE_HEIGHT)}, function()
+      options.onPick(randomId, false)
+    end)
+  end
+  for _, folder in ipairs(folders) do
+    items[#items + 1] = self:createFolderRow(folder)
+    if tableUtils.contains(folder.allIds, pickedId) then
+      selectedIndex = #items
+    end
+  end
+  local pickedLine = self:addTileLines(items, tileIds)
+  return items, pickedLine or selectedIndex
+end
+
+-- Adds the lines of tiles after the items, returning the index of the one with the player's pick
+---@param items MenuItem[]
+---@param ids string[]
+---@return integer?
+function ModPickerPage:addTileLines(items, ids)
+  local options = self.options
+  local pickedId = self:getPickedId()
+  local perLine = options.kind.tilesPerLine
+  if options.width < LEAST_WIDTH_FOR_ALL_TILES then
+    perLine = perLine - 1
+  end
+  local tileWidth = math.floor((options.width - (perLine - 1) * ROW_GAP) / perLine)
+  local pickedLine, pickedPlace
+  for first = 1, #ids, perLine do
+    local tiles = {}
+    for i = first, math.min(first + perLine - 1, #ids) do
+      tiles[#tiles + 1] = ModTile({kind = options.kind, modId = ids[i], width = tileWidth, isPicked = ids[i] == pickedId,
+                                   onPick = function(tile, isSuperSelect)
+                                     options.onPick(tile.modId, isSuperSelect)
+                                   end})
+      if ids[i] == pickedId then
+        pickedLine, pickedPlace = #items + 1, #tiles
+      end
+    end
+    local line = ui.ButtonRowMenuItem.createWrapping(tiles, 1, function(place)
+      self:selectPlaceInEveryLine(place)
+    end)
+    line:setLayoutRule("wraps", nil)
+    line:setLayoutRule("padding", nil)
+    self.tileLines[#self.tileLines + 1] = line
+    items[#items + 1] = line
+  end
+  if pickedPlace then
+    self:selectPlaceInEveryLine(pickedPlace)
+  end
+  return pickedLine
+end
+
+-- Moves the selection of every line of tiles to the place, or to its last tile for a shorter line, so up and down stay in a column
+---@param place integer
+function ModPickerPage:selectPlaceInEveryLine(place)
+  if self.isMovingLines then
+    return
+  end
+  self.isMovingLines = true
+  for _, line in ipairs(self.tileLines) do
+    local placeInLine = math.min(place, #line.buttons)
+    if line.selectedButtonIndex ~= placeInLine then
+      line:selectButton(placeInLine)
+    end
+  end
+  self.isMovingLines = false
+end
+
+---@return boolean
+function ModPickerPage:hasSuperSelect()
+  if self.options.kind ~= PickableMods.character then
+    return false
+  end
+  return tableUtils.trueForAny(self.options.folder.modIds, function(id)
+    return characters[id]:canSuperSelect()
+  end)
+end
+
+---@return ModTile? # the tile the selection is on, nil while it is on a folder's row
+function ModPickerPage:getSelectedTile()
+  local item = self.menu.menuItems[self.menu.selectedIndex]
+  if tableUtils.contains(self.tileLines, item) then
+    return item:getControl()
+  end
+end
+
+---@param character Character
+---@return string # localization key of what holding the character brings
+local function getSuperSelectText(character)
+  local hasStage = character.stage ~= nil and stages[character.stage] ~= nil
+  local hasPanels = character.panels ~= nil and panels[character.panels] ~= nil
+  if hasStage and hasPanels then
+    return "ss_super_select_both"
+  end
+  return hasStage and "ss_super_select_stage" or "ss_super_select_panels"
+end
+
+-- Shows what holding the selected character does and how far the hold has come, keeping the prompt's room for a character
+-- without a super select
+function ModPickerPage:refreshPrompt()
+  if not self.prompt then
+    return
+  end
+  local tile = self:getSelectedTile()
+  if tile ~= self.promptedTile then
+    self.promptedTile = tile
+    local canSuperSelect = tile ~= nil and tile.superSelectImage ~= nil
+    self.prompt:setVisibility(canSuperSelect)
+    if canSuperSelect then
+      ---@cast tile ModTile
+      self.prompt.label:setText(getSuperSelectText(characters[tile.modId]))
+    end
+  end
+  if tile then
+    self.prompt.progress = tile:getSuperSelectProgress()
+  end
+end
+
+function ModPickerPage:updateSelf()
+  self:refreshPrompt()
+end
+
+---@param inputSource InputSource
+function ModPickerPage:onFocus(inputSource)
+  self:focusChild(self.menu, inputSource)
+end
+
+function ModPickerPage:back()
+  self:playCancelSfx()
+  self.options.onBack()
+end
+
+return ModPickerPage

@@ -1,0 +1,367 @@
+local class = require("common.lib.class")
+local tableUtils = require("common.lib.tableUtils")
+local GameModes = require("common.data.GameModes")
+local ui = require("client.src.ui")
+local Layout = require("client.src.ui.Layout")
+local Theme = require("client.src.mods.Theme")
+local UIKeyPress = require("client.src.input.UIKeyPress")
+local InputPromptRenderer = require("client.src.graphics.InputPromptRenderer")
+local ReplayTextFormatter = require("client.src.ReplayTextFormatter")
+local PickableMods = require("client.src.scenes.characterSelect.PickableMods")
+local PopInElement = require("client.src.scenes.characterSelect.PopInElement")
+
+local ROW_HEIGHT = 56
+local ROW_SIZING = {horizontal = Layout.GROW, vertical = Layout.fixed(ROW_HEIGHT)}
+local ROW_PADDING = {left = 20, right = 20, top = 0, bottom = 0}
+local ROW_PART_GAP = 10
+local CHARACTER_PICTURE_HEIGHT = 48
+local PICTURE_HEIGHT = 44
+local NARROW_PICTURE_HEIGHT = 36
+local LEVEL_WIDTH = 23
+local NARROW_LEVEL_WIDTH = 17
+local CHOICES_HEIGHT = 40
+local DEVICE_PICTURE_SIZE = 40
+local NOTE_FONT_SIZE = 15
+local NOTE_PADDING_BESIDE_GEAR = {left = 0, right = 12, top = 0, bottom = 0}
+local READY_DRAW_STATES = {"default", "selected", "pressed", "ready", "readyPressed"}
+
+---@class PlayerSettingRowOptions
+---@field player Player whose setting it is
+---@field setup MatchSetup
+---@field room BattleRoom
+---@field animator Animator
+---@field isNarrow boolean whether the column is too narrow for pictures at their full size
+---@field openPicker fun(kind: PickableModKind)
+---@field openInputDevices fun()
+---@field toggleReady fun()
+
+-- Gives a row the size and the padding every row of a player's column has
+---@generic T : MenuItem
+---@param row T
+---@return T
+local function fitInColumn(row)
+  row:setLayoutRule("sizing", ROW_SIZING)
+  row:setLayoutRule("padding", ROW_PADDING)
+  row:setLayoutRule("childGap", ROW_PART_GAP)
+  return row
+end
+
+---@class ModRowOptions : ButtonMenuItemOptions
+---@field kind PickableModKind
+---@field player Player
+---@field animator Animator
+---@field pictureHeight number
+
+-- The row of a mod the player picks: its name and picture. Left and right step through the mods and a select opens the picker.
+---@class ModRow : ButtonMenuItem
+---@field kind PickableModKind
+---@field player Player
+---@field animator Animator
+---@field pictureHeight number
+---@field pictureArea PopInElement holds the picture, which pops when another mod is picked
+---@overload fun(options: ModRowOptions): ModRow
+local ModRow = class(
+---@param self ModRow
+---@param options ModRowOptions
+function(self, options)
+  self.kind = options.kind
+  self.player = options.player
+  self.animator = options.animator
+  self.pictureHeight = options.pictureHeight
+  self.pictureArea = PopInElement({})
+  self:addChild(self.pictureArea)
+  self:showPick()
+  self.player:connectSignal(self.kind.changedSignal, self, self.onPickChanged)
+end, ui.ButtonMenuItem)
+ModRow.TYPE = "ModRow"
+
+function ModRow:showPick()
+  local id = self.player.settings[self.kind.settingName]
+  local name, translate = PickableMods.getName(self.kind, id)
+  self.subtitle:setText(name, nil, translate)
+  if self.picture then
+    self.picture:detach()
+  end
+  self.picture = self.kind.createPicture(id, self.pictureHeight)
+  self.pictureArea:addChild(self.picture)
+end
+
+function ModRow:onPickChanged()
+  self:showPick()
+  self.pictureArea:popIn(self.animator)
+end
+
+---@param inputSource InputSource
+---@return boolean
+function ModRow:handlePress(inputSource)
+  local offset
+  if inputSource:isPressedOrRepeating(UIKeyPress.LEFT) then
+    offset = -1
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.RIGHT) then
+    offset = 1
+  else
+    return false
+  end
+  PickableMods.step(self.kind, self.player, offset)
+  self:playMoveSfx()
+  return true
+end
+
+---@param kind PickableModKind
+---@param options PlayerSettingRowOptions
+---@return ModRow
+local function createModRow(kind, options)
+  local pictureHeight = PICTURE_HEIGHT
+  if options.isNarrow then
+    pictureHeight = NARROW_PICTURE_HEIGHT
+  elseif kind == PickableMods.character then
+    pictureHeight = CHARACTER_PICTURE_HEIGHT
+  end
+  return ModRow({title = kind.title, subtitle = "", leastWidth = 0, kind = kind, player = options.player, animator = options.animator,
+                 pictureHeight = pictureHeight, onClick = function(row)
+                   row:playValidationSfx()
+                   options.openPicker(kind)
+                 end})
+end
+
+---@param options PlayerSettingRowOptions
+---@return SliderMenuItem
+local function createLevelRow(options)
+  local player = options.player
+  local levelWidth = LEVEL_WIDTH
+  if options.isNarrow then
+    levelWidth = NARROW_LEVEL_WIDTH
+  end
+  local slider = ui.LevelSlider({tickLength = levelWidth, value = player.settings.level, onValueChange = function(slider)
+    if slider.value ~= player.settings.level then
+      slider:playMoveSfx()
+      options.setup:setLevel(player, slider.value)
+    end
+  end})
+  player:connectSignal("levelChanged", slider, slider.setValue)
+  return ui.SliderMenuItem({title = "level", leastWidth = 0, slider = slider})
+end
+
+---@param options PlayerSettingRowOptions
+---@return SliderMenuItem
+local function createSpeedRow(options)
+  local player = options.player
+  local slider = ui.MenuSlider({min = 1, max = 99, value = player.settings.speed, onValueChange = function(slider)
+    if slider.value ~= player.settings.speed then
+      slider:playMoveSfx()
+      player:setSpeed(slider.value)
+    end
+  end})
+  player:connectSignal("startingSpeedChanged", slider, slider.setValue)
+  return ui.SliderMenuItem({title = "speed", leastWidth = 0, slider = slider})
+end
+
+---@param group MenuButtonGroup
+---@param value any
+local function showPickedValue(group, value)
+  group:setSelectedIndex(tableUtils.indexOf(group.values, value))
+end
+
+---@param title string localization key
+---@param names string[] localization keys of the choices
+---@param values any[]
+---@param value any the picked one
+---@param onChange fun(value: any)
+---@return ButtonGroupMenuItem
+local function createChoiceRow(title, names, values, value, onChange)
+  local choices = {}
+  for i, name in ipairs(names) do
+    choices[i] = ui.MenuButtonGroupChoice({text = name})
+  end
+  local group = ui.MenuButtonGroup({buttons = choices, values = values, selectedIndex = tableUtils.indexOf(values, value),
+                                    height = CHOICES_HEIGHT, onChange = function(group, newValue)
+                                      group:playMoveSfx()
+                                      onChange(newValue)
+                                    end})
+  return ui.ButtonGroupMenuItem({title = title, leastWidth = 0, buttonGroup = group})
+end
+
+---@param options PlayerSettingRowOptions
+---@return ButtonGroupMenuItem
+local function createStyleRow(options)
+  local player = options.player
+  local row = createChoiceRow("ss_style", {"ss_style_classic", "endless_modern"}, {GameModes.Styles.CLASSIC, GameModes.Styles.MODERN},
+                              player.settings.style, function(style)
+                                options.setup:setStyle(player, style)
+                              end)
+  player:connectSignal("styleChanged", row.buttonGroup, showPickedValue)
+  return row
+end
+
+---@param options PlayerSettingRowOptions
+---@return ButtonGroupMenuItem
+local function createDifficultyRow(options)
+  local player = options.player
+  local row = createChoiceRow("difficulty", ReplayTextFormatter.DIFFICULTY_NAMES, {1, 2, 3, 4}, player.settings.difficulty,
+                              function(difficulty)
+                                options.setup:setDifficulty(player, difficulty)
+                              end)
+  player:connectSignal("difficultyChanged", row.buttonGroup, showPickedValue)
+  return row
+end
+
+-- Says under the title whether the room's next match is ranked, which takes more than the player wanting it
+---@param row SwitchMenuItem
+---@param isRanked boolean
+local function showRankedStatus(row, isRanked)
+  if isRanked then
+    row.subtitle:setText("ss_ranked")
+  else
+    row.subtitle:setText("ss_casual")
+  end
+end
+
+---@param options PlayerSettingRowOptions
+---@return SwitchMenuItem
+local function createRankedRow(options)
+  local player, room = options.player, options.room
+  local switch = ui.MenuSwitch({startValue = player.settings.wantsRanked, onValueChange = function(_, value)
+    player:setWantsRanked(value)
+  end})
+  player:connectSignal("wantsRankedChanged", switch, switch.setValue)
+  local row = ui.SwitchMenuItem({title = "ss_ranked", subtitle = "ss_casual", leastWidth = 0, switch = switch})
+  showRankedStatus(row, room.ranked)
+  room:connectSignal("rankedStatusChanged", row, showRankedStatus)
+  return row
+end
+
+-- The picture of the player's input device with its number.
+---@class DevicePicture : UiElement
+---@field player Player
+local DevicePicture = class(function(self, options)
+  self.player = options.player
+  self:setLayoutRule("sizing", Layout.fixedSize(DEVICE_PICTURE_SIZE, DEVICE_PICTURE_SIZE))
+end, ui.UiElement)
+DevicePicture.TYPE = "DevicePicture"
+
+function DevicePicture:drawSelf()
+  local device = self.player.inputConfiguration
+  if device then
+    local middle = DEVICE_PICTURE_SIZE / 2
+    InputPromptRenderer.renderIconWithNumber(device.deviceType, middle, middle, DEVICE_PICTURE_SIZE, 1, device.controllerImageVariant,
+                                             device.deviceNumber)
+  end
+end
+
+---@param row ButtonMenuItem
+---@param device InputConfiguration?
+local function showDeviceName(row, device)
+  if device and device.deviceName then
+    row.subtitle:setText(device.deviceName, nil, false)
+  else
+    row.subtitle:setText("ss_no_input")
+  end
+end
+
+---@param options PlayerSettingRowOptions
+---@return ButtonMenuItem
+local function createInputRow(options)
+  local player = options.player
+  local row = ui.ButtonMenuItem({title = "ss_input", subtitle = "ss_no_input", leastWidth = 0, onClick = function(row)
+    row:playValidationSfx()
+    options.openInputDevices()
+  end})
+  row:addChild(DevicePicture({player = player}))
+  showDeviceName(row, player.inputConfiguration)
+  player:connectSignal("inputConfigurationChanged", row, showDeviceName)
+  return row
+end
+
+-- The row that makes the player ready, filled while they are, with a note on what the match is waiting for.
+---@class ReadyRow : ButtonMenuItem
+---@field isReady boolean
+---@field note Label
+---@overload fun(options: ButtonMenuItemOptions): ReadyRow
+local ReadyRow = class(
+---@param self ReadyRow
+function(self)
+  self.isReady = false
+  self.note = ui.Label({text = "", translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = NOTE_FONT_SIZE,
+                        textColorName = Theme.TEXT_COLOR_NAMES.PICKED, shrinksToFit = true,
+                        layoutRules = {padding = NOTE_PADDING_BESIDE_GEAR}})
+  self:addChild(self.note)
+end, ui.ButtonMenuItem)
+ReadyRow.TYPE = "ReadyRow"
+ReadyRow.uiStyle = "ReadyMenuItem"
+
+---@param isReady boolean
+function ReadyRow:showReady(isReady)
+  self.isReady = isReady
+  self:applySelectionColors()
+end
+
+---@param note string already translated
+function ReadyRow:showNote(note)
+  if note ~= self.note.text then
+    self.note:setText(note, nil, false)
+  end
+end
+
+---@return ThemeTextColorName
+function ReadyRow:getTextColorName()
+  if self.isReady then
+    return Theme.TEXT_COLOR_NAMES.PICKED
+  end
+  return ui.ButtonMenuItem.getTextColorName(self)
+end
+
+---@return string[]
+function ReadyRow:getAllDrawStates()
+  return READY_DRAW_STATES
+end
+
+---@return string
+function ReadyRow:getCurrentDrawState()
+  if self.isReady then
+    return self.isPressed and "readyPressed" or "ready"
+  elseif self.isPressed then
+    return "pressed"
+  end
+  return self.isSelected and "selected" or "default"
+end
+
+---@param options PlayerSettingRowOptions
+---@return ReadyRow
+local function createReadyRow(options)
+  return ReadyRow({title = "ready", leastWidth = 0, onClick = function()
+    options.toggleReady()
+  end})
+end
+
+---@type table<PlayerSettingName, fun(options: PlayerSettingRowOptions): MenuItem>
+local ROW_CREATORS = {
+  character = function(options)
+    return createModRow(PickableMods.character, options)
+  end,
+  stage = function(options)
+    return createModRow(PickableMods.stage, options)
+  end,
+  panels = function(options)
+    return createModRow(PickableMods.panels, options)
+  end,
+  style = createStyleRow,
+  speed = createSpeedRow,
+  difficulty = createDifficultyRow,
+  level = createLevelRow,
+  ranked = createRankedRow,
+  input = createInputRow,
+  ready = createReadyRow,
+}
+
+-- Makes the row of each setting a player picks before a match, which shows the setting as it changes, whoever changes it.
+---@class PlayerSettingRows
+local PlayerSettingRows = {HEIGHT = ROW_HEIGHT}
+
+---@param name PlayerSettingName
+---@param options PlayerSettingRowOptions
+---@return MenuItem
+function PlayerSettingRows.create(name, options)
+  return fitInColumn(ROW_CREATORS[name](options))
+end
+
+return PlayerSettingRows

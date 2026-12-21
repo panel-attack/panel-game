@@ -15,6 +15,7 @@ local DebugSettings = {}
 ---@field vsFramesBehind number
 ---@field showDebugServers boolean
 ---@field canvasMatchesWindow boolean
+---@field shouldUseColumnCharacterSelect boolean
 ---@field profileFrameTimes boolean
 ---@field profileThreshold number
 
@@ -92,6 +93,13 @@ local settingDefinitions = {
     type = "boolean",
     default = false,
     label = "Canvas Matches Window",
+    debugBuildOnly = false
+  },
+  {
+    key = "shouldUseColumnCharacterSelect",
+    type = "boolean",
+    default = false,
+    label = "New Character Select",
     debugBuildOnly = false
   },
   {
@@ -380,6 +388,12 @@ end
 ---@return boolean
 function DebugSettings.doesCanvasMatchWindow()
   return DebugSettings.get("canvasMatchesWindow") --[[@as boolean]]
+end
+
+-- Returns whether matches are set up on MatchSetupScene, a column per player, rather than on the older character select scenes
+---@return boolean
+function DebugSettings.shouldUseColumnCharacterSelect()
+  return DebugSettings.get("shouldUseColumnCharacterSelect") --[[@as boolean]]
 end
 
 -- Returns whether to profile frame times

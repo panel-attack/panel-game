@@ -131,14 +131,6 @@ function EndlessMenuScene:onStyleChanged(style, player)
   self.ui.cursors[1]:focusCellContent()
 end
 
-function EndlessMenuScene:initializeFromLocalPlayerSettings(player)
-  if player.settings.style == GameModes.Styles.MODERN then
-    player:setLevelData(LevelPresets.getModern(player.settings.level))
-  else
-    player:setLevelData(LevelPresets.getClassicEndless(player.settings.difficulty))
-  end
-end
-
 function EndlessMenuScene:refresh()
   if self.battleRoom then
     local difficulty = self.battleRoom.players[1].settings.difficulty

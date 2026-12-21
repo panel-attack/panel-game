@@ -21,6 +21,7 @@ local DIFFICULTY_NAMES = {"easy", "normal", "hard", "ss_ex_mode"}
 -- Writes what the replay browser shows of a replay: its row's line and score, its card's line and each player's name and details,
 -- with the length and the score only while the results are shown. Times are the player's own.
 local ReplayTextFormatter = {}
+ReplayTextFormatter.DIFFICULTY_NAMES = DIFFICULTY_NAMES
 
 ---@param characterId string?
 ---@return Character?

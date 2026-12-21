@@ -1,0 +1,493 @@
+local BattleRoom = require("client.src.BattleRoom")
+local ChallengeMode = require("client.src.ChallengeMode")
+local ChallengeModeSave = require("client.src.ChallengeModeSave")
+local Player = require("client.src.Player")
+local GameModes = require("common.data.GameModes")
+local LevelPresets = require("common.data.LevelPresets")
+local consts = require("common.engine.consts")
+local logger = require("common.lib.logger")
+local tableUtils = require("common.lib.tableUtils")
+local UIKeyPress = require("client.src.input.UIKeyPress")
+local InputSource = require("client.src.input.InputSource")
+local DebugSettings = require("client.src.debug.DebugSettings")
+local MatchSetupScene = require("client.src.scenes.MatchSetupScene")
+local MatchSetupScenes = require("client.src.scenes.MatchSetupScenes")
+local HoldToLeave = require("client.src.scenes.characterSelect.HoldToLeave")
+local PickableMods = require("client.src.scenes.characterSelect.PickableMods")
+local OpponentCard = require("client.src.scenes.characterSelect.OpponentCard")
+local Layout = require("client.src.ui.Layout")
+local TestInput = require("client.tests.TestInput")
+local TestScreen = require("client.tests.TestScreen")
+
+local FRAME = 1 / 60
+
+-- Returns a room of the mode with so many local players, each with a device of their own, and so many players elsewhere
+---@param modeId string
+---@param localCount integer
+---@param otherCount integer?
+---@return BattleRoom
+local function createRoom(modeId, localCount, otherCount)
+  otherCount = otherCount or 0
+  local room = BattleRoom(GameModes.getPreset(modeId), nil, otherCount > 0)
+  for i = 1, localCount + otherCount do
+    local player = Player("Player" .. i, i, i <= localCount)
+    player:setCharacter(visibleCharacters[1])
+    player:setStage(visibleStages[1])
+    player:setPanels(visiblePanels[1])
+    player.settings.inputMethod = "controller"
+    if player.isLocal then
+      player.inputConfiguration = TestInput.device()
+    end
+    room:addPlayer(player)
+  end
+  room.spectating = localCount == 0
+  return room
+end
+
+-- Shuts the room down without giving its players' devices back to the input manager, as they are the test's own
+---@param room BattleRoom
+local function closeRoom(room)
+  for _, player in ipairs(room.players) do
+    player.inputConfiguration = nil
+  end
+  room:shutdown()
+end
+
+---@param room BattleRoom
+---@return MatchSetupScene
+local function openScene(room)
+  return TestScreen.layOutScene(MatchSetupScene({battleRoom = room}))
+end
+
+-- Presses the button for a frame, or holds it for the seconds, as the player's device does
+---@param scene MatchSetupScene
+---@param player Player
+---@param press UIKeyPress
+---@param seconds number?
+local function pressButton(scene, player, press, seconds)
+  local device = player.inputConfiguration
+  ---@cast device InputConfiguration
+  device.isDown[press.keyName] = true
+  scene:dispatchPresses(FRAME)
+  scene:updateSelf(FRAME)
+  device.isDown[press.keyName] = nil
+  local held = 0
+  while held < (seconds or 0) do
+    held = held + FRAME
+    device.isPressed[press.keyName] = held
+    scene:dispatchPresses(FRAME)
+    scene:updateSelf(FRAME)
+  end
+  device.isPressed[press.keyName] = nil
+  scene:dispatchPresses(FRAME)
+  scene:updateSelf(FRAME)
+  scene:layOut()
+end
+
+-- Moves the selection of the player's column onto the row of the setting
+---@param column PlayerColumn
+---@param name PlayerSettingName
+local function selectRow(column, name)
+  column.menu:setSelectedIndex(tableUtils.indexOf(column.settingNames, name))
+end
+
+---@param element UiElement
+---@param name string
+local function assertIsOnCanvas(element, name)
+  local width, height = GAME:getCanvasSize()
+  local x, y = element:getScreenPos()
+  assert(x >= 0 and y >= 0 and x + element.layoutRect.width <= width and y + element.layoutRect.height <= height,
+         name .. " is off the canvas at " .. x .. ", " .. y .. " sized " .. element.layoutRect.width .. " x " .. element.layoutRect.height)
+end
+
+local function testEveryModeFitsTheCanvas()
+  local ids = GameModes.IDs
+  for _, size in ipairs({{consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT}, {390, 844}, {375, 667}}) do
+    GAME:setCanvasSize(size[1], size[2])
+    for _, case in ipairs({{ids.ONE_PLAYER_ENDLESS, 1}, {ids.ONE_PLAYER_TIME_ATTACK, 1}, {ids.ONE_PLAYER_VS_SELF, 1},
+                           {ids.ONE_PLAYER_TRAINING, 1}, {ids.TWO_PLAYER_VS, 1, 1}, {ids.TWO_PLAYER_VS, 1, 3}, {ids.TWO_PLAYER_VS, 2},
+                           {ids.TWO_PLAYER_VS, 1, 20}, {ids.TWO_PLAYER_VS, 0, 2}, {ids.TWO_PLAYER_TIME_ATTACK, 1, 1}}) do
+      local room = createRoom(case[1], case[2], case[3])
+      local scene = openScene(room)
+      local name = case[1] .. " with " .. case[2] .. " local and " .. (case[3] or 0) .. " others at " .. size[1]
+      assertIsOnCanvas(scene.lane, "everything of " .. name)
+      if scene.opponentsPanel then
+        assertIsOnCanvas(scene.opponentsPanel, "the panel of " .. name)
+        assert(scene.opponentsPanel.list.layoutRect.height >= OpponentCard.getHeight(true), "a card can be seen of " .. name)
+      end
+      for _, column in ipairs(scene.columns) do
+        column:openPicker(PickableMods.panels)
+        scene:layOut()
+      end
+      closeRoom(room)
+    end
+  end
+  GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  logger.trace("passed test testEveryModeFitsTheCanvas")
+end
+
+local function testFourLocalPlayersFitALandscapeCanvas()
+  local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 4)
+  local scene = openScene(room)
+  assert(#scene.columns == 4, "each local player has a column")
+  for _, column in ipairs(scene.columns) do
+    assertIsOnCanvas(column, "a column of four")
+    for _, kind in ipairs({PickableMods.character, PickableMods.stage, PickableMods.panels}) do
+      column:openPicker(kind)
+      scene:layOut()
+    end
+  end
+  closeRoom(room)
+  logger.trace("passed test testFourLocalPlayersFitALandscapeCanvas")
+end
+
+local function testAResizedCanvasMakesTheColumnsAgain()
+  local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
+  local scene = openScene(room)
+  local landscapeColumn = scene.columns[1]
+  selectRow(landscapeColumn, "stage")
+  landscapeColumn:openPicker(PickableMods.stage)
+  local toldCount = 0
+  scene:connectSignal("hintsChanged", scene, function()
+    toldCount = toldCount + 1
+  end)
+  GAME:setCanvasSize(390, 844)
+  scene.uiRoot.parent:setLayoutRule("sizing", Layout.fixedSize(390, 844))
+  scene:updateSelf(FRAME)
+  scene:layOut()
+  assert(#scene.columns == 1 and scene.columns[1] ~= landscapeColumn, "the column is made for the new size")
+  assert(scene.columns[1].settingNames[scene.columns[1].menu.selectedIndex] == "stage", "the selection stays on its row")
+  assert(toldCount > 0, "the hint bar is told that the picker closed")
+  assertIsOnCanvas(scene.columns[1], "the new column")
+  local _, columnY = scene.columns[1]:getScreenPos()
+  local _, panelY = scene.opponentsPanel:getScreenPos()
+  assert(panelY > columnY, "a portrait canvas has the opponent under the column")
+  GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  closeRoom(room)
+  logger.trace("passed test testAResizedCanvasMakesTheColumnsAgain")
+end
+
+local function testPickingAStageShowsItOnTheRow()
+  local room = createRoom(GameModes.IDs.ONE_PLAYER_VS_SELF, 1)
+  local scene = openScene(room)
+  local column, player = scene.columns[1], room.players[1]
+  selectRow(column, "stage")
+  pressButton(scene, player, UIKeyPress.SELECT)
+  assert(column.page ~= column.settingsPage, "a select on the row opens the picker")
+  pressButton(scene, player, UIKeyPress.BACK)
+  assert(column.page == column.settingsPage, "a back closes it")
+  assert(not scene.holdToLeave.isShown, "without starting to leave")
+
+  local stageId = visibleStages[1]
+  column:openPicker(PickableMods.stage)
+  column:pick(PickableMods.stage, stageId, false)
+  assert(player.settings.selectedStageId == stageId, "the stage is picked")
+  assert(column.rows.stage.subtitle.text == stages[stageId].display_name, "the row names it")
+  assert(column.page == column.settingsPage, "picking closes the picker")
+
+  pressButton(scene, player, UIKeyPress.LEFT)
+  assert(player.settings.selectedStageId == consts.RANDOM_STAGE_SPECIAL_VALUE, "random is before the first stage")
+  assert(column.rows.stage.subtitle.translate, "random is named in the player's language")
+  closeRoom(room)
+  logger.trace("passed test testPickingAStageShowsItOnTheRow")
+end
+
+-- Runs the test with the character picker open on the first character, which brings the stage and the panels
+---@param test fun(scene: MatchSetupScene, column: PlayerColumn, player: Player, character: Character)
+local function withSuperSelectPicker(test)
+  local room = createRoom(GameModes.IDs.ONE_PLAYER_VS_SELF, 1)
+  local character = characters[visibleCharacters[1]]
+  local stage, panelId = character.stage, character.panels
+  character.stage, character.panels = visibleStages[#visibleStages], visiblePanels[#visiblePanels]
+  local scene = openScene(room)
+  local player = room.players[1]
+  player:setStage(visibleStages[1])
+  player:setPanels(visiblePanels[1])
+  player:setCharacter(character.id)
+  scene.columns[1]:openPicker(PickableMods.character)
+  scene:layOut()
+  test(scene, scene.columns[1], player, character)
+  character.stage, character.panels = stage, panelId
+  closeRoom(room)
+end
+
+---@param column PlayerColumn
+---@param id string
+---@return ModTile
+local function openFolderOf(column, id)
+  while true do
+    local page = column.page --[[@as ModPickerPage]]
+    for _, line in ipairs(page.tileLines) do
+      for i, tile in ipairs(line.buttons) do
+        if tile.modId == id then
+          page.menu:setSelectedIndex(tableUtils.indexOf(page.menu.menuItems, line))
+          line:selectButton(i)
+          return tile --[[@as ModTile]]
+        end
+      end
+    end
+    local folder = tableUtils.first(page.options.folder.folders, function(inner)
+      return tableUtils.contains(inner.allIds, id)
+    end)
+    assert(folder, "a folder holds " .. id)
+    page.options.onOpenFolder(folder)
+  end
+end
+
+local function testHoldingACharacterPicksItsStageAndPanels()
+  withSuperSelectPicker(function(scene, column, player, character)
+    openFolderOf(column, character.id)
+    pressButton(scene, player, UIKeyPress.SELECT, consts.SUPER_SELECTION_START + consts.SUPER_SELECTION_DURATION + 0.1)
+    assert(player.settings.selectedCharacterId == character.id, "the character is picked")
+    assert(player.settings.selectedStageId == character.stage, "with its stage")
+    assert(player.settings.panelId == character.panels, "and its panels")
+    assert(column.page == column.settingsPage, "the picker closes")
+  end)
+  logger.trace("passed test testHoldingACharacterPicksItsStageAndPanels")
+end
+
+local function testAShortSelectPicksTheCharacterAlone()
+  withSuperSelectPicker(function(scene, column, player, character)
+    player:setCharacter(consts.RANDOM_CHARACTER_SPECIAL_VALUE)
+    openFolderOf(column, character.id)
+    pressButton(scene, player, UIKeyPress.SELECT, 0.2)
+    assert(player.settings.selectedCharacterId == character.id, "the character is picked")
+    assert(player.settings.selectedStageId == visibleStages[1], "the stage stays")
+    assert(player.settings.panelId == visiblePanels[1], "the panels stay")
+  end)
+  logger.trace("passed test testAShortSelectPicksTheCharacterAlone")
+end
+
+local function testOnlyACharacterThatBringsSomethingOffersTheHold()
+  withSuperSelectPicker(function(scene, column, _, character)
+    local tile = openFolderOf(column, character.id)
+    local page = column.page --[[@as ModPickerPage]]
+    page:updateSelf()
+    assert(tile.superSelectImage and page.prompt.isVisible, "a character with a stage says it can be held")
+    assert(page.prompt.label.text == "ss_super_select_both", "and what for")
+    character.stage, character.panels = nil, nil
+    page.promptedTile = nil
+  end)
+  for _, id in ipairs(visibleCharacters) do
+    if not characters[id]:canSuperSelect() then
+      local room = createRoom(GameModes.IDs.ONE_PLAYER_VS_SELF, 1)
+      local scene = openScene(room)
+      scene.columns[1]:openPicker(PickableMods.character)
+      local tile = openFolderOf(scene.columns[1], id)
+      local page = scene.columns[1].page --[[@as ModPickerPage]]
+      page:updateSelf()
+      assert(not tile.superSelectImage, id .. " has nothing to hold for")
+      assert(not page.prompt or not page.prompt.isVisible, "and the picker doesn't say it has")
+      closeRoom(room)
+      break
+    end
+  end
+  logger.trace("passed test testOnlyACharacterThatBringsSomethingOffersTheHold")
+end
+
+local function testReadyKeepsTheOtherRowsAsTheyAre()
+  local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 2)
+  local scene = openScene(room)
+  local player, column = room.players[1], scene.columns[1]
+  player:setLoaded(true)
+  selectRow(column, "ready")
+  pressButton(scene, player, UIKeyPress.SELECT)
+  assert(player.settings.wantsReady, "a select on Ready readies the player")
+  assert(not room.players[2].settings.wantsReady, "and nobody else")
+  assert(column.rows.ready.note.text == loc("ss_waiting_for", "Player2"), "the row says who the match waits for")
+  local stageId = player.settings.selectedStageId
+  pressButton(scene, player, UIKeyPress.UP)
+  pressButton(scene, player, UIKeyPress.RIGHT)
+  assert(player.settings.selectedStageId == stageId and column.menu.selectedIndex == #column.settingNames, "nothing else moves")
+
+  pressButton(scene, player, UIKeyPress.BACK)
+  assert(not player.settings.wantsReady, "a back takes ready back")
+  assert(not scene.holdToLeave.isShown, "and doesn't start to leave")
+  pressButton(scene, player, UIKeyPress.UP)
+  assert(column.menu.selectedIndex == #column.settingNames - 1, "the rows can be picked from again")
+  closeRoom(room)
+  logger.trace("passed test testReadyKeepsTheOtherRowsAsTheyAre")
+end
+
+local function testAHeldBackLeavesAndATapDoesNot()
+  local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 2)
+  local scene = openScene(room)
+  local leaveCount = 0
+  scene.leave = function()
+    leaveCount = leaveCount + 1
+  end
+  for _ = 1, 5 do
+    pressButton(scene, room.players[2], UIKeyPress.BACK, 0.2)
+  end
+  assert(leaveCount == 0, "taps don't leave")
+  assert(scene.holdToLeave.isShown, "they show how to")
+  pressButton(scene, room.players[2], UIKeyPress.BACK, HoldToLeave.HOLD_SECONDS + 0.3)
+  assert(leaveCount == 1, "a hold leaves once, not " .. leaveCount .. " times")
+  closeRoom(room)
+  logger.trace("passed test testAHeldBackLeavesAndATapDoesNot")
+end
+
+local function testAnotherPlayersTapDoesNotEndAHold()
+  local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 2)
+  local scene = openScene(room)
+  local leaveCount = 0
+  scene.leave = function()
+    leaveCount = leaveCount + 1
+  end
+  local first = room.players[1].inputConfiguration --[[@as InputConfiguration]]
+  first.isDown[UIKeyPress.BACK.keyName] = true
+  scene:dispatchPresses(FRAME)
+  first.isDown[UIKeyPress.BACK.keyName] = nil
+  first.isPressed[UIKeyPress.BACK.keyName] = FRAME
+  scene:updateSelf(FRAME)
+  pressButton(scene, room.players[2], UIKeyPress.BACK)
+  for _ = 1, math.ceil((HoldToLeave.HOLD_SECONDS + 0.3) / FRAME) do
+    scene:updateSelf(FRAME)
+  end
+  assert(leaveCount == 1, "the first player's hold leaves")
+  closeRoom(room)
+  logger.trace("passed test testAnotherPlayersTapDoesNotEndAHold")
+end
+
+local function testAMatchEndsAHold()
+  local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 0, 2)
+  local scene = openScene(room)
+  TestInput.dispatchToScene(scene, UIKeyPress.BACK)
+  assert(scene.holdToLeave.isShown, "a back starts leaving")
+  scene:refresh()
+  assert(not scene.holdToLeave.isShown, "the hold is gone once the players are back from a match")
+  closeRoom(room)
+  logger.trace("passed test testAMatchEndsAHold")
+end
+
+local function testASpectatorHoldsBackToLeave()
+  local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 0, 2)
+  local scene = openScene(room)
+  scene:showPath({"Online"})
+  assert(#scene.columns == 0 and #scene.opponentsPanel.cards == 2, "a spectator sees both players and has nothing to pick")
+  assert(scene:getHintActions()[1] == "leave", "the hint bar says how to leave")
+  TestInput.dispatchToScene(scene, UIKeyPress.BACK)
+  assert(scene.holdToLeave.isShown and scene.holdToLeave.inputSource == InputSource.anyPlayer, "a back starts leaving")
+  closeRoom(room)
+  logger.trace("passed test testASpectatorHoldsBackToLeave")
+end
+
+local function testAnOpponentsCardFollowsThem()
+  local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
+  local scene = openScene(room)
+  local opponent, card = room.players[2], scene.opponentsPanel.cards[1]
+  opponent:setLevelData(LevelPresets.getModern(9))
+  assert(card.levelArea.children[1].image == themes[config.theme].images.IMG_levels[9], "the level the server sent is shown")
+  opponent:setLevelData(LevelPresets.getClassic(3))
+  assert(card.levelArea.children[1].text:find(loc("hard"), 1, true), "classic is shown by its difficulty")
+  opponent:setCharacter(visibleCharacters[1])
+  assert(card.pictureAreas[PickableMods.character].children[1].image == characters[visibleCharacters[1]].images.icon,
+         "the character is shown")
+  opponent:setRating(1500)
+  opponent:setWinCount(3)
+  assert(card.statsLabel.text:find("1500", 1, true) and card.statsLabel.text:find(loc("ss_wins") .. " 3", 1, true),
+         "the rating and wins are shown: " .. card.statsLabel.text)
+  assert(card:getCurrentDrawState() == "default", "they aren't ready")
+  opponent:setLoaded(true)
+  opponent:setWantsReady(true)
+  assert(card:getCurrentDrawState() == "ready", "they are ready")
+  scene:layOut()
+  closeRoom(room)
+  logger.trace("passed test testAnOpponentsCardFollowsThem")
+end
+
+-- A player who just joined online has told nothing of their panels yet
+local function testAnOpponentsPanelsShowOnceTheyAreKnown()
+  local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
+  local opponent = room.players[2]
+  opponent.settings.panelId = ""
+  local scene = openScene(room)
+  local area = scene.opponentsPanel.cards[1].pictureAreas[PickableMods.panels]
+  assert(#area.children == 0, "nothing stands for the unknown panels")
+  opponent:setPanels(visiblePanels[1])
+  assert(#area.children == 1, "the panels show once they are known")
+  closeRoom(room)
+  logger.trace("passed test testAnOpponentsPanelsShowOnceTheyAreKnown")
+end
+
+local function testTheStyleChangesTheRowsAndTheRecords()
+  local room = createRoom(GameModes.IDs.ONE_PLAYER_ENDLESS, 1)
+  room.players[1]:setStyle(GameModes.Styles.MODERN)
+  local scene = openScene(room)
+  local column = scene.columns[1]
+  assert(#column.records.children == 0, "modern has no records")
+  selectRow(column, "style")
+  pressButton(scene, room.players[1], UIKeyPress.LEFT)
+  assert(table.concat(column.settingNames, " "):find("style speed difficulty", 1, true), "classic has a speed and a difficulty")
+  assert(#column.records.children == 2, "and records")
+  assert(column.settingNames[column.menu.selectedIndex] == "style", "the selection stays on the style")
+  pressButton(scene, room.players[1], UIKeyPress.RIGHT)
+  assert(table.concat(column.settingNames, " "):find("style level", 1, true), "modern has a level")
+  closeRoom(room)
+  logger.trace("passed test testTheStyleChangesTheRowsAndTheRecords")
+end
+
+local function testTheRowsScrollOnlyWhereTheyDoNotFit()
+  GAME:setCanvasSize(1100, 660)
+  local room = createRoom(GameModes.IDs.ONE_PLAYER_ENDLESS, 1)
+  local player = room.players[1]
+  player:setStyle(GameModes.Styles.MODERN)
+  local scene = openScene(room)
+  local menu = scene.columns[1].menu
+  assert(not menu.layoutRules.clip, "the rows of modern fit")
+  player:setStyle(GameModes.Styles.CLASSIC)
+  scene:layOut()
+  assert(menu.layoutRules.clip, "the rows of classic scroll")
+  player:setStyle(GameModes.Styles.MODERN)
+  scene:layOut()
+  assert(not menu.layoutRules.clip, "the rows of modern fit again")
+  GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  closeRoom(room)
+  logger.trace("passed test testTheRowsScrollOnlyWhereTheyDoNotFit")
+end
+
+local function testChallengeShowsTheChallenger()
+  local room = ChallengeMode.create(1, ChallengeModeSave("matchSetupSceneTests"))
+  local scene = openScene(room)
+  assert(#scene.columns == 1 and #scene.opponentsPanel.cards == 1, "the player has a column and the challenger a card")
+  assert(scene.opponentsPanel.cards[1].statsLabel.text == scene.setup.getOpponentText(room), "the card says the stage")
+  assert(not scene.columns[1].rows.level, "the difficulty sets the level")
+  room.run.stageIndex = 2
+  room:setStage(2)
+  scene:refresh()
+  assert(scene.opponentsPanel.cards[1].statsLabel.text == scene.setup.getOpponentText(room), "the card says the next stage")
+  room:shutdown()
+  logger.trace("passed test testChallengeShowsTheChallenger")
+end
+
+local function testTheSettingPicksTheScene()
+  local previous = DebugSettings.shouldUseColumnCharacterSelect()
+  local room = createRoom(GameModes.IDs.ONE_PLAYER_VS_SELF, 1)
+  DebugSettings.set("shouldUseColumnCharacterSelect", true)
+  local newName = MatchSetupScenes.createForRoom(room).name
+  DebugSettings.set("shouldUseColumnCharacterSelect", false)
+  local oldName = MatchSetupScenes.createForRoom(room).name
+  DebugSettings.set("shouldUseColumnCharacterSelect", previous)
+  closeRoom(room)
+  assert(newName == "MatchSetupScene" and oldName == "CharacterSelectVsSelfScene", "opened " .. newName .. " and " .. oldName)
+  logger.trace("passed test testTheSettingPicksTheScene")
+end
+
+testEveryModeFitsTheCanvas()
+testFourLocalPlayersFitALandscapeCanvas()
+testAResizedCanvasMakesTheColumnsAgain()
+testPickingAStageShowsItOnTheRow()
+testHoldingACharacterPicksItsStageAndPanels()
+testAShortSelectPicksTheCharacterAlone()
+testOnlyACharacterThatBringsSomethingOffersTheHold()
+testReadyKeepsTheOtherRowsAsTheyAre()
+testAHeldBackLeavesAndATapDoesNot()
+testAnotherPlayersTapDoesNotEndAHold()
+testAMatchEndsAHold()
+testASpectatorHoldsBackToLeave()
+testAnOpponentsCardFollowsThem()
+testAnOpponentsPanelsShowOnceTheyAreKnown()
+testTheStyleChangesTheRowsAndTheRecords()
+testTheRowsScrollOnlyWhereTheyDoNotFit()
+testChallengeShowsTheChallenger()
+testTheSettingPicksTheScene()

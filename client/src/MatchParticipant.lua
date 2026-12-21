@@ -125,6 +125,19 @@ function MatchParticipant:setCharacter(characterId)
   self:refreshCharacter()
 end
 
+-- Picks the character along with the stage and the panels it names, where they are installed
+---@param characterId string
+function MatchParticipant:setCharacterWithStageAndPanels(characterId)
+  local character = characters[characterId]
+  if character.panels and panels[character.panels] then
+    self:setPanels(character.panels)
+  end
+  if character.stage and stages[character.stage] then
+    self:setStage(character.stage)
+  end
+  self:setCharacter(characterId)
+end
+
 function MatchParticipant:refreshCharacter()
   local currentId = self.settings.characterId
   self.settings.characterId = CharacterLoader.resolveBundle(self.settings.selectedCharacterId)

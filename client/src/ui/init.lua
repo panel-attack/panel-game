@@ -58,6 +58,8 @@ local ui = {
   GridCursor = import("./GridCursor"),
   ---@source HintBar.lua
   HintBar = import("./HintBar"),
+  ---@source HintGlyph.lua
+  HintGlyph = import("./HintGlyph"),
   ---@source ImageButton.lua
   ImageButton = import("./ImageButton"),
   ---@source ImageContainer.lua
