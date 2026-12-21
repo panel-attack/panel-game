@@ -31,6 +31,7 @@ jobs:
           path: panel-attack.love
           # it's already a zip
           compression-level: 0
+          retention-days: 30
       - name: Add artifact link to PR check
         env:
           ARTIFACT_URL: ${{ steps.upload-artifact.outputs.artifact-url }}
