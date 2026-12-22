@@ -16,15 +16,15 @@ local function removeSaveFiles()
   love.filesystem.remove(ChallengeModeSave.path(SAVE_NAME))
 end
 
--- runs the test against a challenge of the difficulty, the easiest unless given one, saving to files nobody else uses,
+-- runs the test against a challenge of the difficulty saving to files nobody else uses,
 -- shutting the challenge down and removing the files afterwards even if the test fails
+---@param difficulty integer
 ---@param run ChallengeRun?
 ---@param test fun(challengeMode: ChallengeMode, save: ChallengeModeSave)
----@param difficulty integer?
-local function withChallenge(run, test, difficulty)
+local function withChallenge(difficulty, run, test)
   removeSaveFiles()
   local save = ChallengeModeSave.load(SAVE_NAME)
-  local challengeMode = ChallengeMode.create(difficulty or DIFFICULTY, save, run)
+  local challengeMode = ChallengeMode.create(difficulty, save, run)
   local ok, err = pcall(test, challengeMode, save)
   challengeMode:shutdown()
   removeSaveFiles()
@@ -56,7 +56,7 @@ local function runOnStage(stageIndex)
 end
 
 local function aStartedStageIsOnDiskAsALoss()
-  withChallenge(nil, function(challengeMode)
+  withChallenge(DIFFICULTY, nil, function(challengeMode)
     challengeMode:recordStageStart(fakeMatch({}, 0, 77))
 
     assert(challengeMode.run:getContinues() == 0, "the stage is not lost while it is played")
@@ -68,7 +68,7 @@ local function aStartedStageIsOnDiskAsALoss()
 end
 
 local function aWonStageIsSavedOnTheNextStage()
-  withChallenge(nil, function(challengeMode)
+  withChallenge(DIFFICULTY, nil, function(challengeMode)
     local match = fakeMatch({GAME.localPlayer}, 600, 77)
     challengeMode:recordStageStart(match)
 
@@ -82,7 +82,7 @@ local function aWonStageIsSavedOnTheNextStage()
 end
 
 local function aLostStageKeepsItsContinue()
-  withChallenge(nil, function(challengeMode)
+  withChallenge(DIFFICULTY, nil, function(challengeMode)
     local match = fakeMatch({challengeMode.player}, 600, 77)
     challengeMode:recordStageStart(match)
 
@@ -95,7 +95,7 @@ local function aLostStageKeepsItsContinue()
 end
 
 local function leavingAStageKeepsItsContinue()
-  withChallenge(nil, function(challengeMode)
+  withChallenge(DIFFICULTY, nil, function(challengeMode)
     local match = fakeMatch({}, 300, 77)
     challengeMode:recordStageStart(match)
 
@@ -109,14 +109,14 @@ local function leavingAStageKeepsItsContinue()
 end
 
 local function aContinuedRunStartsOnItsSavedStage()
-  withChallenge(runOnStage(3), function(challengeMode)
+  withChallenge(DIFFICULTY, runOnStage(3), function(challengeMode)
     assert(challengeMode.run.stageIndex == 3)
     assert(challengeMode.player.settings.level == 3, "the opponent is the one of the saved stage")
   end)
 end
 
 local function beatingTheLastStageRecordsTheRun()
-  withChallenge(runOnStage(STAGE_COUNT), function(challengeMode)
+  withChallenge(DIFFICULTY, runOnStage(STAGE_COUNT), function(challengeMode)
     local match = fakeMatch({GAME.localPlayer}, 600, 77)
     challengeMode:recordStageStart(match)
 
@@ -131,7 +131,7 @@ end
 
 -- whichever game scene the platform uses, leaving it during a stage warns that it counts as a loss
 local function itsGamesWarnBeforeLeaving()
-  withChallenge(nil, function(challengeMode)
+  withChallenge(DIFFICULTY, nil, function(challengeMode)
     assert(challengeMode.sceneParameters.leaveWarning == "challenge_leave_warning")
   end)
 end
@@ -140,7 +140,7 @@ end
 local function aChallengeLeavesTheEndlessSettingsAlone(endlessLevel)
   TestEndlessSettings.with(endlessLevel, function()
     local style = GAME.localPlayer.settings.style
-    withChallenge(nil, function(challengeMode)
+    withChallenge(DIFFICULTY, nil, function(challengeMode)
       TestEndlessSettings.assertSaved(endlessLevel, "once the challenge is made")
       TestScreen.layOutScene(CharacterSelectChallengeScene({battleRoom = challengeMode}))
       TestEndlessSettings.assertSaved(endlessLevel, "in its character select")
@@ -154,7 +154,7 @@ end
 
 local function aStageIsPlayedAtItsOwnLevel()
   TestEndlessSettings.with(nil, function()
-    withChallenge(nil, function(challengeMode)
+    withChallenge(DIFFICULTY, nil, function(challengeMode)
       local stack = ClientMatch.createFromBattleRoom(challengeMode).stacks[1] --[[@as PlayerStack]]
 
       local preset = LevelPresets.getStyleAndPreset(stack.engine.levelData)
@@ -167,7 +167,7 @@ end
 -- the sixth difficulty is played at level 10, which has more colors than the player's own level
 local function theCharacterSelectShowsTheStagesLevel()
   TestEndlessSettings.with(nil, function()
-    withChallenge(nil, function(challengeMode)
+    withChallenge(6, nil, function(challengeMode)
       local scene = TestScreen.layOutScene(CharacterSelectChallengeScene({battleRoom = challengeMode}))
 
       local levelImage = GAME.theme.images.IMG_levels[10]
@@ -178,7 +178,7 @@ local function theCharacterSelectShowsTheStagesLevel()
       assert(showsLevel, "the player's icon shows the stage's level")
       local panelCarousel = scene.ui.panelSelection.selectors[GAME.localPlayer]
       assert(panelCarousel.colorCount == LevelPresets.getModern(10).colors, "the panels shown are the stage's colors")
-    end, 6)
+    end)
   end)
 end
 

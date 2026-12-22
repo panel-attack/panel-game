@@ -106,7 +106,7 @@ end
 ---@param player MatchParticipant
 ---@return boolean # whether the player picks the level they play at, rather than the room setting it or a computer having none
 function CharacterSelectScene:isLevelPickedBy(player)
-  return player:isHuman() and self.battleRoom:getStackSettings(player).levelData == nil
+  return player:isHuman() and self.battleRoom.stackSettingOverrides[player] == nil
 end
 
 function CharacterSelectScene:onLevelDataChanged(levelData, player)
@@ -167,13 +167,10 @@ function CharacterSelectScene:createPlayerIcon(player)
 
   playerIcon:addChild(selectedCharacterIcon)
 
-  local level = self.battleRoom:getStackSettings(player).level
-  if not level and player.settings.style == GameModes.Styles.MODERN then
-    level = player.settings.level
-  end
-  if level then
+  local stackSettings = self.battleRoom:getStackSettings(player)
+  if stackSettings.style == GameModes.Styles.MODERN then
     local levelIcon = ui.ImageContainer({
-      image = themes[config.theme].images.IMG_levels[level],
+      image = themes[config.theme].images.IMG_levels[stackSettings.level],
       layoutRules = {floating = Layout.floatAt("rightBottom", -2, -2)}
     })
 
@@ -636,8 +633,7 @@ function CharacterSelectScene:createPanelCarousel(player)
     isEnabled = player.isLocal,
     layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}}
   })
-  local levelData = self.battleRoom:getStackSettings(player).levelData or player.settings.levelData
-  panelCarousel:setColorCount(levelData.colors)
+  panelCarousel:setColorCount(self.battleRoom:getStackSettings(player).levelData.colors)
   panelCarousel:loadPanels()
 
   panelCarousel.onPassengerUpdateCallback = function(carousel, selectedPassenger)

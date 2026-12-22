@@ -240,8 +240,12 @@ end
 function ChallengeMode:setStage(index)
   logger.debug("Setting stage to index " .. index)
   local stageSettings = self.stages[index]
-  self.stackSettings = {
-    [GAME.localPlayer] = {level = stageSettings.playerLevel, levelData = levelPresets.getModern(stageSettings.playerLevel)},
+  self.stackSettingOverrides = {
+    [GAME.localPlayer] = {
+      style = GameModes.Styles.MODERN,
+      level = stageSettings.playerLevel,
+      levelData = levelPresets.getModern(stageSettings.playerLevel),
+    },
   }
 
   self.player:setAttackEngineSettings(stageSettings.attackSettings)

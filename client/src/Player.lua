@@ -105,11 +105,20 @@ function Player:reset()
   self:unrestrictInputs()
 end
 
+---@return StackSettings
+function Player:getStackSettings()
+  return {
+    style = self.settings.style,
+    level = self.settings.level,
+    levelData = self.settings.levelData,
+    inputMethod = self.settings.inputMethod,
+  }
+end
+
 ---@param engineStack Stack
----@param stackSettings StackSettings? settings the stack plays with instead of the player's own
+---@param stackSettings StackSettings
 ---@return PlayerStack
 function Player:createClientStack(engineStack, stackSettings)
-  stackSettings = stackSettings or {}
   local args = {
     engine = engineStack,
     player_number = self.playerNumber,
@@ -118,11 +127,11 @@ function Player:createClientStack(engineStack, stackSettings)
     player = self,
   }
 
-  local presetInfo = LevelPresets.getStyleAndPreset(stackSettings.levelData or self.settings.levelData)
+  local presetInfo = LevelPresets.getStyleAndPreset(stackSettings.levelData)
   if presetInfo then
     if presetInfo.style == GameModes.Styles.MODERN then
       if presetInfo.level then
-        args.level = stackSettings.level or self.settings.level
+        args.level = stackSettings.level
       end
     else
       if presetInfo.difficulty then

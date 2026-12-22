@@ -2,6 +2,7 @@ local GameBaseScene = require("client.src.scenes.GameBaseScene")
 local class = require("common.lib.class")
 local InputCompression = require("common.data.InputCompression")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
+local GameModes = require("common.data.GameModes")
 local LevelPresets = require("common.data.LevelPresets")
 local consts = require("common.engine.consts")
 local PuzzleHierarchyDisplay = require("client.src.graphics.PuzzleHierarchyDisplay")
@@ -569,16 +570,17 @@ function PuzzleGameScene:playPuzzleSolution(solutionInputs)
 
   -- the solution is recorded as controller inputs, and a puzzle that isn't counted in moves at the level it was
   -- recorded at, so the playback stack plays with those whatever the player's own settings are
-  ---@type StackSettings
-  local stackSettings = {inputMethod = "controller"}
+  ---@type StackSettingOverrides
+  local overrides = {inputMethod = "controller"}
   if not isMovePuzzle then
-    stackSettings.level = Puzzle.SOLUTION_LEVEL
-    stackSettings.levelData = LevelPresets.getModern(Puzzle.SOLUTION_LEVEL)
+    overrides.style = GameModes.Styles.MODERN
+    overrides.level = Puzzle.SOLUTION_LEVEL
+    overrides.levelData = LevelPresets.getModern(Puzzle.SOLUTION_LEVEL)
   end
 
   self:resetPuzzle({
     sceneParameters = {queuedSolutionInputs = procat(solutionInputs)},
-    stackSettings = {[self.player] = stackSettings},
+    stackSettingOverrides = {[self.player] = overrides},
   })
 
   return true
