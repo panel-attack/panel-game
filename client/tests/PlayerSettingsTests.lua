@@ -170,3 +170,11 @@ end
 
 testTheStyleToggleIsSaved(GameModes.IDs.ONE_PLAYER_ENDLESS, EndlessMenuScene)
 testTheStyleToggleIsSaved(GameModes.IDs.ONE_PLAYER_TIME_ATTACK, TimeAttackMenuScene)
+
+local function testAModernReplayGivesItsPlayerTheLevelsData()
+  local player = Player.createFromReplayMetadata({name = "Rattles", publicId = 1, stackIndex = 1, wins = 0, level = 8})
+  local preset = LevelPresets.getStyleAndPreset(player.settings.levelData)
+  assert(preset and preset.level == 8, "the level data should be level 8's, not level " .. tostring(preset and preset.level) .. "'s")
+end
+
+testAModernReplayGivesItsPlayerTheLevelsData()

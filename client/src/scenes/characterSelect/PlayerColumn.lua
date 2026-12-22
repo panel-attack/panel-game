@@ -20,6 +20,7 @@ local NAME_FONT_SIZE = 20
 local STATS_FONT_SIZE = 13
 local READY_HEIGHT = 24
 local LOADING_HEIGHT = 40
+local ROOM_LEVEL_SIZE = 30
 local LEAST_WIDTH_FOR_FULL_SIZE = 360
 local SELECTION_FRAME_REACH = 18
 local CLIPPED_MENU_PADDING = {left = 0, right = 0, top = SELECTION_FRAME_REACH, bottom = SELECTION_FRAME_REACH}
@@ -47,6 +48,7 @@ local LINE_SIZING = {horizontal = Layout.GROW, vertical = Layout.FIT}
 ---@field options PlayerColumnOptions
 ---@field statsLabel Label
 ---@field winsBadge WinsBadge? nil in a mode that doesn't count wins
+---@field roomLevelArea UiElement holds the picture of the level the room sets, hidden where the player picks theirs
 ---@field records UiElement holds the last and best result at the picked settings
 ---@field body UiElement holds the page shown
 ---@field page PopInElement the rows or a picker's page
@@ -74,6 +76,7 @@ function(self, options)
   self:showReady()
   self:refreshStats()
   self:refreshRecords()
+  self:refreshRoomLevel()
   self:connectToPlayers()
 end, ui.UiElement)
 PlayerColumn.TYPE = "PlayerColumn"
@@ -134,6 +137,8 @@ function PlayerColumn:createHeader()
     header:addChild(PlayerStatusPicture({player = player, animator = options.animator, readyHeight = READY_HEIGHT,
                                          loadingHeight = LOADING_HEIGHT}))
   end
+  self.roomLevelArea = ui.UiElement({})
+  header:addChild(self.roomLevelArea)
   self.records = ui.UiElement({layoutRules = {sizing = {horizontal = Layout.FIT, vertical = Layout.GROW}, childGap = 8,
                                               padding = RECORDS_PADDING}})
   header:addChild(self.records)
@@ -162,6 +167,22 @@ function PlayerColumn:refreshRecords()
     self.records:addChild(ui.MenuItemBadge({value = tostring(records.best), caption = loc("ss_best_result")}))
   end
   self.records:setHiddenAndFloating(records == nil)
+end
+
+-- Shows the level the room sets for the player, such as a challenge's stage
+function PlayerColumn:refreshRoomLevel()
+  local room = self.options.room
+  local isSetByRoom = not room:isLevelPickedBy(self.player)
+  self.roomLevelArea:setHiddenAndFloating(not isSetByRoom)
+  if isSetByRoom then
+    while #self.roomLevelArea.children > 0 do
+      self.roomLevelArea.children[1]:detach()
+    end
+    self.roomLevelArea:addChild(ui.ImageContainer({
+      image = themes[config.theme].images.IMG_levels[room:getStackSettings(self.player).level],
+      layoutRules = {sizing = Layout.fixedSize(ROOM_LEVEL_SIZE, ROOM_LEVEL_SIZE)}
+    }))
+  end
 end
 
 ---@param name PlayerSettingName
@@ -211,6 +232,11 @@ function PlayerColumn:createSettingsPage()
   self.menu = ui.Menu({menuItems = self:listRows(), supportsBackButton = false, layoutRules = {sizing = FILLS, childGap = ROW_GAP}})
   self:clipRowsIfNeeded()
   self.menu:setSelectedIndex(#self.settingNames)
+  self.menu.onScroll = function(menu, dx, dy)
+    if not self.player.settings.wantsReady then
+      ui.Menu.onScroll(menu, dx, dy)
+    end
+  end
   local page = PopInElement({layoutRules = {sizing = FILLS}})
   page:addChild(self.menu)
   page.onFocus = function(_, inputSource)

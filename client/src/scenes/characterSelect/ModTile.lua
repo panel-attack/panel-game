@@ -9,10 +9,30 @@ local SuperSelectImage = require("client.src.scenes.characterSelect.SuperSelectI
 local DRAW_STATES = {"default", "picked", "selected", "pressed"}
 local NAME_FONT_SIZE = 12
 local NAME_HEIGHT = 14
-local NAME_SIDE_ROOM = 4
+local PADDING = {left = 4, right = 4, top = 6, bottom = 6}
+local PART_GAP = 4
 local FLAG_SIZE = 18
 local SUPER_BADGE_HEIGHT = 13
 local FILLS = {horizontal = Layout.GROW, vertical = Layout.GROW}
+
+-- Returns the mod's name on as many lines as fit the size, or shrunk onto one line when it needs more
+---@param kind PickableModKind
+---@param modId string
+---@param mostWidth number
+---@param mostHeight number
+---@return Label
+local function createTitle(kind, modId, mostWidth, mostHeight)
+  local name, translate = PickableMods.getName(kind, modId)
+  local options = {text = name, translate = translate, fontName = Theme.FONT_NAMES.STRONG, fontSize = NAME_FONT_SIZE, wraps = true,
+                   textAlign = "center", textColorName = Theme.TEXT_COLOR_NAMES.NORMAL,
+                   layoutRules = {sizing = {horizontal = Layout.fit(nil, mostWidth)}}}
+  local title = ui.Label(options)
+  if title:measureContentHeight(mostWidth) > mostHeight then
+    options.wraps, options.shrinksToFit = false, true
+    title = ui.Label(options)
+  end
+  return title
+end
 
 ---@class ModTileOptions : MenuItemOptions
 ---@field kind PickableModKind
@@ -42,17 +62,17 @@ function(self, options)
   self.isPicked = options.isPicked
   self.onPick = options.onPick
   self.secondsHeld = {}
-  self:setLayoutRule("sizing", Layout.fixedSize(options.width, self.getHeight(kind, options.width)))
+  local height = self.getHeight(kind, options.width)
+  self:setLayoutRule("sizing", Layout.fixedSize(options.width, height))
   self:setLayoutRule("layoutDirection", "topToBottom")
   self:setLayoutRule("childAlignment", Layout.CENTER)
-  self:setLayoutRule("childGap", 4)
-  self:setLayoutRule("padding", {left = NAME_SIDE_ROOM, right = NAME_SIDE_ROOM, top = 6, bottom = 6})
+  self:setLayoutRule("childGap", PART_GAP)
+  self:setLayoutRule("padding", PADDING)
   self.picture = kind.createPicture(options.modId, kind.getTilePictureHeight(options.width))
   self:addChild(self.picture)
-  local name, translate = PickableMods.getName(kind, options.modId)
-  self.title = ui.Label({text = name, translate = translate, fontName = Theme.FONT_NAMES.STRONG, fontSize = NAME_FONT_SIZE,
-                         wrapWidth = options.width - 2 * NAME_SIDE_ROOM, textAlign = "center",
-                         textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
+  local pictureHeight = self.picture.layoutRules.sizing.vertical.max
+  self.title = createTitle(kind, options.modId, options.width - PADDING.left - PADDING.right,
+                           height - PADDING.top - PADDING.bottom - PART_GAP - pictureHeight)
   self:addChild(self.title)
   if kind == PickableMods.character then
     self:addCharacterMarks(characters[options.modId])

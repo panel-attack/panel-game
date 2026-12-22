@@ -338,6 +338,42 @@ local function testAGameOverClockThatIsNotAWholeNumberIsDropped()
   end
 end
 
+-- Returns the ranked status the last message about it in the queue gave, and empties the queue
+---@param queue Queue
+---@return boolean?
+local function takeLastRankedStatus(queue)
+  local ranked
+  for i = queue.first, queue.last do
+    if queue[i].messageText.type == "rankedUpdate" then
+      ranked = queue[i].messageText.content.ranked
+    end
+  end
+  queue:clear()
+  return ranked
+end
+
+local function testTurningRankedOffIsTold()
+  local p1, p2 = ServerTesting.players[1], ServerTesting.players[2]
+  p1:updateSettings({level = 10, wants_ranked_match = false, wants_ready = false})
+  p2:updateSettings({level = 10, wants_ranked_match = true, wants_ready = false})
+  local leaderboard = {
+    getRating = function() return 1500 end,
+    getPlacementProgress = function() end,
+    getLeagueName = function() return "Gold" end,
+    rating_adjustment_approved = function() return true, {} end,
+  }
+  local room = Room(1, {p1, p2}, GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), leaderboard)
+  local queue = p2.connection.outgoingMessageQueue
+  queue:clear()
+  p1:updateSettings({wants_ranked_match = true})
+  assert(takeLastRankedStatus(queue) == true, "the room should be ranked once both players want it")
+  p1:updateSettings({wants_ranked_match = false})
+  assert(takeLastRankedStatus(queue) == false, "the room should tell that it is casual again")
+  room:close()
+  p1.connection.outgoingMessageQueue:clear()
+  queue:clear()
+end
+
 basicTest()
 replayWinnerTest()
 anonymousReplayTest()
@@ -349,4 +385,5 @@ testGamesEndingOnDifferentFramesAreLoggedAsADesync()
 testGamesEndingOnTheSameFrameAreNotADesync()
 testAClientThatSendsNoFrameIsNotADesync()
 testDisagreeingOutcomesAreLoggedAsADesyncWithTheirFrames()
+testTurningRankedOffIsTold()
 testAGameOverClockThatIsNotAWholeNumberIsDropped()

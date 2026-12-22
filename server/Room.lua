@@ -96,8 +96,8 @@ function Room:onPlayerSettingsUpdate(player)
     if self.leaderboard then
       if self.ranked or player.wants_ranked_match then
         logger.debug("about to check for rating_adjustment_approval for " .. player.name)
-        local ranked_match_approved, reasons = self:rating_adjustment_approved()
-        self:broadcastJson(ServerProtocol.updateRankedStatus(self.roomNumber, ranked_match_approved, reasons))
+        self.ranked, self.rankedReasons = self:rating_adjustment_approved()
+        self:broadcastJson(ServerProtocol.updateRankedStatus(self.roomNumber, self.ranked, self.rankedReasons))
       end
     end
 

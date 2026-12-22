@@ -31,7 +31,7 @@ end
 ---@field getMods fun(): table<string, table> every mod by id
 ---@field getVisibleIds fun(): string[] the mods offered, in the player's order
 ---@field getTree fun(): ModFolderTree
----@field createPicture fun(id: string, height: number): UiElement
+---@field createPicture fun(id: string, height: number): UiElement its height fixed: the given one, or half of it for panels
 ---@field getTilePictureHeight fun(tileWidth: number): number
 ---@field pick fun(player: Player, id: string)
 
@@ -114,7 +114,8 @@ PickableMods.panels = {
     return PanelLoader.tree
   end,
   createPicture = function(id, height)
-    local pictures = ui.UiElement({layoutRules = {childGap = PANEL_GAP}})
+    local pictures = ui.UiElement({layoutRules = {sizing = {horizontal = Layout.FIT, vertical = Layout.fixed(height / 2)},
+                                                  childGap = PANEL_GAP}})
     for _, color in ipairs(SHOWN_PANEL_COLORS) do
       pictures:addChild(createPicture(panels[id].displayIcons[color], height / 2, height / 2))
     end

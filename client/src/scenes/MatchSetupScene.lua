@@ -355,6 +355,7 @@ end
 function MatchSetupScene:refresh()
   for _, column in ipairs(self.columns) do
     column:refreshRecords()
+    column:refreshRoomLevel()
   end
   if self.opponentsPanel then
     self.opponentsPanel:refreshStats()

@@ -23,6 +23,7 @@ local CHOICES_HEIGHT = 40
 local DEVICE_PICTURE_SIZE = 40
 local NOTE_FONT_SIZE = 15
 local NOTE_PADDING_BESIDE_GEAR = {left = 0, right = 12, top = 0, bottom = 0}
+local LONGEST_REASON_ON_ROW = 40
 local READY_DRAW_STATES = {"default", "selected", "pressed", "ready", "readyPressed"}
 
 ---@class PlayerSettingRowOptions
@@ -156,64 +157,84 @@ local function createSpeedRow(options)
   return ui.SliderMenuItem({title = "speed", leastWidth = 0, slider = slider})
 end
 
----@param group MenuButtonGroup
+---@param control MenuButtonGroup | PopupPicker
 ---@param value any
-local function showPickedValue(group, value)
-  group:setSelectedIndex(tableUtils.indexOf(group.values, value))
-end
-
----@param title string localization key
----@param names string[] localization keys of the choices
----@param values any[]
----@param value any the picked one
----@param onChange fun(value: any)
----@return ButtonGroupMenuItem
-local function createChoiceRow(title, names, values, value, onChange)
-  local choices = {}
-  for i, name in ipairs(names) do
-    choices[i] = ui.MenuButtonGroupChoice({text = name})
-  end
-  local group = ui.MenuButtonGroup({buttons = choices, values = values, selectedIndex = tableUtils.indexOf(values, value),
-                                    height = CHOICES_HEIGHT, onChange = function(group, newValue)
-                                      group:playMoveSfx()
-                                      onChange(newValue)
-                                    end})
-  return ui.ButtonGroupMenuItem({title = title, leastWidth = 0, buttonGroup = group})
+local function showPickedValue(control, value)
+  control:setSelectedIndex(tableUtils.indexOf(control.values, value))
 end
 
 ---@param options PlayerSettingRowOptions
 ---@return ButtonGroupMenuItem
 local function createStyleRow(options)
   local player = options.player
-  local row = createChoiceRow("ss_style", {"ss_style_classic", "endless_modern"}, {GameModes.Styles.CLASSIC, GameModes.Styles.MODERN},
-                              player.settings.style, function(style)
-                                options.setup:setStyle(player, style)
-                              end)
-  player:connectSignal("styleChanged", row.buttonGroup, showPickedValue)
-  return row
+  local styles = {GameModes.Styles.CLASSIC, GameModes.Styles.MODERN}
+  local group = ui.MenuButtonGroup({
+    buttons = {ui.MenuButtonGroupChoice({text = "ss_style_classic"}), ui.MenuButtonGroupChoice({text = "endless_modern"})},
+    values = styles,
+    selectedIndex = tableUtils.indexOf(styles, player.settings.style),
+    height = CHOICES_HEIGHT,
+    onChange = function(group, style)
+      group:playMoveSfx()
+      options.setup:setStyle(player, style)
+    end
+  })
+  player:connectSignal("styleChanged", group, showPickedValue)
+  return ui.ButtonGroupMenuItem({title = "ss_style", leastWidth = 0, buttonGroup = group})
 end
 
 ---@param options PlayerSettingRowOptions
----@return ButtonGroupMenuItem
+---@return PopupPickerMenuItem
 local function createDifficultyRow(options)
   local player = options.player
-  local row = createChoiceRow("difficulty", LevelPresets.CLASSIC_DIFFICULTY_NAME_KEYS, {1, 2, 3, 4}, player.settings.difficulty,
-                              function(difficulty)
-                                options.setup:setDifficulty(player, difficulty)
-                              end)
-  player:connectSignal("difficultyChanged", row.buttonGroup, showPickedValue)
-  return row
+  local names, difficulties = {}, {}
+  for difficulty, name in ipairs(LevelPresets.CLASSIC_DIFFICULTY_NAME_KEYS) do
+    names[difficulty] = {text = name}
+    difficulties[difficulty] = difficulty
+  end
+  local picker = ui.PopupPicker({choices = names, values = difficulties, selectedIndex = player.settings.difficulty,
+                                 onChange = function(picker, difficulty)
+                                   picker:playMoveSfx()
+                                   options.setup:setDifficulty(player, difficulty)
+                                 end})
+  player:connectSignal("difficultyChanged", picker, showPickedValue)
+  return ui.PopupPickerMenuItem({title = "difficulty", leastWidth = 0, picker = picker})
 end
 
--- Says under the title whether the room's next match is ranked, which takes more than the player wanting it
----@param row SwitchMenuItem
----@param isRanked boolean
-local function showRankedStatus(row, isRanked)
-  if isRanked then
-    row.subtitle:setText("ss_ranked")
-  else
-    row.subtitle:setText("ss_casual")
+-- Returns the first reason short enough to read on the row and how many more there are, as the panel of opponents says them all
+---@param comments string? the server's reasons, one a line
+---@return string? # nil without a short enough reason
+local function summarizeReasons(comments)
+  local shortReason
+  local count = 0
+  for reason in (comments or ""):gmatch("[^\n]+") do
+    count = count + 1
+    if not shortReason and #reason <= LONGEST_REASON_ON_ROW then
+      shortReason = reason
+    end
   end
+  if shortReason and count > 1 then
+    return shortReason .. " (+" .. count - 1 .. ")"
+  end
+  return shortReason
+end
+
+-- Says under the title whether the room's next match is ranked, warning a player who wants it to be that it isn't, and why
+---@param row SwitchMenuItem
+---@param player Player
+---@param room BattleRoom
+local function showRankedStatus(row, player, room)
+  local text, color = loc("ss_casual"), Theme.getTextColor(Theme.TEXT_COLOR_NAMES.SUBTITLE)
+  if room.ranked then
+    text = loc("ss_ranked")
+  elseif player.settings.wantsRanked and room.rankedComments then
+    color = ui.ConnectionWarning.WARNING_COLOR
+    local reasons = summarizeReasons(room.rankedComments)
+    if reasons then
+      text = text .. ": " .. reasons
+    end
+  end
+  row.subtitle.textColor = color
+  row.subtitle:setText(text, nil, false)
 end
 
 ---@param options PlayerSettingRowOptions
@@ -225,8 +246,12 @@ local function createRankedRow(options)
   end})
   player:connectSignal("wantsRankedChanged", switch, switch.setValue)
   local row = ui.SwitchMenuItem({title = "ss_ranked", subtitle = "ss_casual", leastWidth = 0, switch = switch})
-  showRankedStatus(row, room.ranked)
-  room:connectSignal("rankedStatusChanged", row, showRankedStatus)
+  local function refresh(rankedRow)
+    showRankedStatus(rankedRow, player, room)
+  end
+  refresh(row)
+  room:connectSignal("rankedStatusChanged", row, refresh)
+  player:connectSignal("wantsRankedChanged", row, refresh)
   return row
 end
 

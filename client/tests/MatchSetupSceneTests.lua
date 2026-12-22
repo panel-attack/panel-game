@@ -181,13 +181,14 @@ local function testPickingAStageShowsItOnTheRow()
   assert(column.page == column.settingsPage, "a back closes it")
   assert(not scene.holdToLeave.isShown, "without starting to leave")
 
-  local stageId = visibleStages[1]
+  local stageId = visibleStages[#visibleStages]
   column:openPicker(PickableMods.stage)
   column:pick(PickableMods.stage, stageId, false)
   assert(player.settings.selectedStageId == stageId, "the stage is picked")
   assert(column.rows.stage.subtitle.text == stages[stageId].display_name, "the row names it")
   assert(column.page == column.settingsPage, "picking closes the picker")
 
+  player:setStage(visibleStages[1])
   pressButton(scene, player, UIKeyPress.LEFT)
   assert(player.settings.selectedStageId == consts.RANDOM_STAGE_SPECIAL_VALUE, "random is before the first stage")
   assert(column.rows.stage.subtitle.translate, "random is named in the player's language")
@@ -316,6 +317,7 @@ local function testReadyKeepsTheOtherRowsAsTheyAre()
   local stageId = player.settings.selectedStageId
   pressButton(scene, player, UIKeyPress.UP)
   pressButton(scene, player, UIKeyPress.RIGHT)
+  column.menu:onScroll(0, 1)
   assert(player.settings.selectedStageId == stageId and column.menu.selectedIndex == #column.settingNames, "nothing else moves")
 
   pressButton(scene, player, UIKeyPress.BACK)
@@ -495,15 +497,114 @@ local function testTheRowsScrollOnlyWhereTheyDoNotFit()
   logger.trace("passed test testTheRowsScrollOnlyWhereTheyDoNotFit")
 end
 
+local function testTheDifficultyIsPickedFromItsList()
+  local room = createRoom(GameModes.IDs.ONE_PLAYER_ENDLESS, 1)
+  local player = room.players[1]
+  player:setEndlessStyle(GameModes.Styles.CLASSIC)
+  local scene = openScene(room)
+  local column = scene.columns[1]
+  local picker = column.rows.difficulty.picker
+  selectRow(column, "difficulty")
+  pressButton(scene, player, UIKeyPress.SELECT)
+  assert(picker.isOpen, "a select opens the list of difficulties")
+  pressButton(scene, player, UIKeyPress.BACK, HoldToLeave.HOLD_SECONDS)
+  assert(not picker.isOpen and not scene.holdToLeave.inputSource, "back closes the list and doesn't start leaving")
+  local difficulty = player.settings.difficulty
+  pressButton(scene, player, UIKeyPress.RIGHT)
+  assert(player.settings.difficulty == difficulty + 1 and picker.value == difficulty + 1, "right steps to the next difficulty")
+  closeRoom(room)
+  logger.trace("passed test testTheDifficultyIsPickedFromItsList")
+end
+
+local function testTheRankedRowSaysWhyTheMatchIsCasual()
+  local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
+  local scene = openScene(room)
+  local subtitle = scene.columns[1].rows.ranked.subtitle
+  room.players[1]:setWantsRanked(true)
+  room:updateRankedStatus(false, "Levels don't match\nTouch input is not allowed")
+  assert(subtitle.text == loc("ss_casual") .. ": Levels don't match (+1)", "the row says " .. subtitle.text)
+  local longReason = "Neither player has finished enough placement matches against already ranked players"
+  room:updateRankedStatus(false, longReason .. "\nLevels don't match")
+  assert(subtitle.text == loc("ss_casual") .. ": Levels don't match (+1)", "the row says a reason that fits, not " .. subtitle.text)
+  room:updateRankedStatus(false, longReason)
+  assert(subtitle.text == loc("ss_casual"), "the row leaves a long reason to the panel, but says " .. subtitle.text)
+  room.players[1]:setWantsRanked(false)
+  assert(subtitle.text == loc("ss_casual"), "a player who wants a casual match needs no reason, but the row says " .. subtitle.text)
+  room.players[1]:setWantsRanked(true)
+  room:updateRankedStatus(true, "")
+  assert(subtitle.text == loc("ss_ranked"), "the row of a ranked match says " .. subtitle.text)
+  closeRoom(room)
+  logger.trace("passed test testTheRankedRowSaysWhyTheMatchIsCasual")
+end
+
+local function testAPhoneShowsTheWholeReasonForACasualMatch()
+  GAME:setCanvasSize(390, 844)
+  local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
+  local scene = openScene(room)
+  room:updateRankedStatus(false, "Neither player has finished enough placement matches against already ranked players")
+  scene:layOut()
+  local list, note = scene.opponentsPanel.list, scene.opponentsPanel.rankedNote
+  local bottom = note.layoutRect.y + note.layoutRect.height
+  closeRoom(room)
+  GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  assert(bottom <= list.layoutRect.height, "the reason ends at " .. bottom .. " in a list " .. list.layoutRect.height .. " high")
+  logger.trace("passed test testAPhoneShowsTheWholeReasonForACasualMatch")
+end
+
+local function testAClosedRoomLetsGoOfItsRankedRow()
+  local function openAndCloseRoom()
+    local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
+    openScene(room)
+    closeRoom(room)
+    return room.players[1]
+  end
+  local player = openAndCloseRoom()
+  collectgarbage("collect")
+  collectgarbage("collect")
+  local followerCount = 0
+  for _ in pairs(player.signalSubscriptions.wantsRankedChanged) do
+    followerCount = followerCount + 1
+  end
+  assert(followerCount == 0, followerCount .. " elements still follow the player's ranked setting")
+  logger.trace("passed test testAClosedRoomLetsGoOfItsRankedRow")
+end
+
+local function testALongNameFitsItsTile()
+  GAME:setCanvasSize(390, 844)
+  local room = createRoom(GameModes.IDs.ONE_PLAYER_VS_SELF, 1)
+  local scene = openScene(room)
+  local column = scene.columns[1]
+  for _, kind in ipairs({PickableMods.character, PickableMods.stage, PickableMods.panels}) do
+    local id = kind.getVisibleIds()[1]
+    local mod = kind.getMods()[id]
+    local name = mod.display_name
+    mod.display_name = ("A name with far more words than its tile has room for "):rep(3)
+    column:openPicker(kind)
+    openFolderOf(column, id)
+    scene:layOut()
+    column:showPage(column.settingsPage)
+    mod.display_name = name
+  end
+  closeRoom(room)
+  GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  logger.trace("passed test testALongNameFitsItsTile")
+end
+
 local function testChallengeShowsTheChallenger()
   local room = ChallengeMode.create(1, ChallengeModeSave("matchSetupSceneTests"))
   local scene = openScene(room)
   assert(#scene.columns == 1 and #scene.opponentsPanel.cards == 1, "the player has a column and the challenger a card")
   assert(scene.opponentsPanel.cards[1].statsLabel.text == scene.setup.getOpponentText(room), "the card says the stage")
   assert(not scene.columns[1].rows.level, "the difficulty sets the level")
-  room.run.stageIndex = 2
-  room:setStage(2)
+  local function assertShowsStagesLevel(index)
+    local picture = scene.columns[1].roomLevelArea.children[1]
+    assert(picture.image == themes[config.theme].images.IMG_levels[room.stages[index].playerLevel], "the level of stage " .. index .. " shows")
+  end
+  assertShowsStagesLevel(1)
+  room.run.stageIndex = #room.stages
+  room:setStage(#room.stages)
   scene:refresh()
+  assertShowsStagesLevel(#room.stages)
   assert(scene.opponentsPanel.cards[1].statsLabel.text == scene.setup.getOpponentText(room), "the card says the next stage")
   room:shutdown()
   logger.trace("passed test testChallengeShowsTheChallenger")
@@ -585,6 +686,11 @@ testTheWinsShowWhoIsAhead()
 testAnOpponentsPanelsShowOnceTheyAreKnown()
 testTheStyleChangesTheRowsAndTheRecords()
 testTheRowsScrollOnlyWhereTheyDoNotFit()
+testTheDifficultyIsPickedFromItsList()
+testTheRankedRowSaysWhyTheMatchIsCasual()
+testAPhoneShowsTheWholeReasonForACasualMatch()
+testAClosedRoomLetsGoOfItsRankedRow()
+testALongNameFitsItsTile()
 testChallengeShowsTheChallenger()
 testChallengeLeavesTheEndlessSettingsAlone(nil)
 testChallengeLeavesTheEndlessSettingsAlone(5)

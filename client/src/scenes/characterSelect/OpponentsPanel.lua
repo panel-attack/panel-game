@@ -13,8 +13,11 @@ local HEADING_HEIGHT = 20
 local HEADING_FONT_SIZE = 15
 local NOTE_HEIGHT = 20
 local NOTE_FONT_SIZE = 14
+local RANKED_NOTE_HEIGHT = 36
 local NOTE_SIZING = {horizontal = Layout.GROW, vertical = Layout.FIT}
 local WARNING_ICON_SIZE = 17
+local WARNING_HEIGHT = NOTE_HEIGHT + PART_GAP
+local HEIGHT_AROUND_LIST = PADDING.top + PADDING.bottom + HEADING_HEIGHT + PART_GAP
 
 ---@class OpponentsPanelOptions : UiElementOptions
 ---@field players MatchParticipant[]
@@ -32,6 +35,7 @@ local WARNING_ICON_SIZE = 17
 ---@field countLabel Label how many are ready
 ---@field cards OpponentCard[]
 ---@field list UiElement holds the cards and the ranked note, scrolling where they don't fit
+---@field mostListHeight number the list's most height while the warning is hidden
 ---@field warning UiElement? names the player whose connection makes rollback most likely, nil for an offline room
 ---@field warningLabel Label?
 ---@field slowestPlayer MatchParticipant? whom the warning names, nil while it is hidden
@@ -96,29 +100,31 @@ function OpponentsPanel:refreshReadyCount()
 end
 
 ---@param room BattleRoom
----@return number # the height of everything in a panel but its list
-local function getHeightAroundList(room)
-  local height = PADDING.top + PADDING.bottom + HEADING_HEIGHT + PART_GAP
+---@return number # the least height of a panel that shows a whole card
+function OpponentsPanel.getLeastHeight(room)
+  local height = HEIGHT_AROUND_LIST + OpponentCard.getHeight(true)
   if room.online then
-    height = height + NOTE_HEIGHT + PART_GAP
+    height = height + WARNING_HEIGHT
   end
   return height
 end
 
----@param room BattleRoom
----@return number # the least height of a panel that shows a whole card
-function OpponentsPanel.getLeastHeight(room)
-  return getHeightAroundList(room) + OpponentCard.getHeight(true)
-end
-
--- Adds a card for each player, one line each where whole cards would not all fit, and under them the ranked note
+-- Adds a card for each player, one line each where whole cards, the ranked note under them and the warning would not all fit
 function OpponentsPanel:addCards()
   local options = self.options
-  local mostHeight = options.mostHeight - getHeightAroundList(options.room)
-  local isCompact = #self.players * (OpponentCard.getHeight(false) + CARD_GAP) - CARD_GAP > mostHeight
+  self.mostListHeight = options.mostHeight - HEIGHT_AROUND_LIST
+  local showsRankedNote = options.room.online and options.setup.canBeRanked
+  local wholeHeight = #self.players * (OpponentCard.getHeight(false) + CARD_GAP) - CARD_GAP
+  if options.room.online then
+    wholeHeight = wholeHeight + WARNING_HEIGHT
+  end
+  if showsRankedNote then
+    wholeHeight = wholeHeight + CARD_GAP + RANKED_NOTE_HEIGHT
+  end
+  local isCompact = wholeHeight > self.mostListHeight
   self.list = ui.UiElement({layoutRules = {
-    sizing = {horizontal = Layout.GROW, vertical = Layout.fit(nil, mostHeight)}, layoutDirection = "topToBottom", childGap = CARD_GAP,
-    clip = {vertical = true}
+    sizing = {horizontal = Layout.GROW, vertical = Layout.fit(nil, self.mostListHeight)}, layoutDirection = "topToBottom",
+    childGap = CARD_GAP, clip = {vertical = true}
   }})
   self:addChild(self.list)
   self.cards = {}
@@ -127,7 +133,7 @@ function OpponentsPanel:addCards()
                                   countsWins = options.setup.countsWins, getText = options.setup.getOpponentText})
     self.list:addChild(self.cards[i])
   end
-  if options.room.online and options.setup.canBeRanked then
+  if showsRankedNote then
     self:addRankedNote()
   end
 end
@@ -166,9 +172,12 @@ function OpponentsPanel:refreshWarning()
   local slowest = self:findSlowestPlayer()
   if slowest ~= self.slowestPlayer then
     self.slowestPlayer = slowest
+    local mostListHeight = self.mostListHeight
     if slowest then
       self.warningLabel:setText(loc("ss_rollback_likely_with", PlayerTexts.getName(slowest)), nil, false)
+      mostListHeight = mostListHeight - WARNING_HEIGHT
     end
+    self.list:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = Layout.fit(nil, mostListHeight)})
   end
   self.warning:setHiddenAndFloating(slowest == nil)
 end
@@ -191,14 +200,14 @@ end
 ---@param isRanked boolean
 ---@param comments string? the server's reasons, one a line
 function OpponentsPanel:showRankedStatus(isRanked, comments)
-  local lines = {loc("ss_casual")}
+  local text = loc("ss_casual")
   if isRanked then
-    lines[1] = loc("ss_ranked")
+    text = loc("ss_ranked")
   end
   if comments and comments ~= "" then
-    lines[2] = comments
+    text = text .. ": " .. comments
   end
-  self.rankedNote:setText(table.concat(lines, "\n"), nil, false)
+  self.rankedNote:setText(text, nil, false)
 end
 
 return OpponentsPanel

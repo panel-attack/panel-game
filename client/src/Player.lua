@@ -327,6 +327,7 @@ function Player.createFromReplayMetadata(stackMetadata)
   if stackMetadata.level then
     player:setStyle(GameModes.Styles.MODERN)
     player:setLevel(stackMetadata.level)
+    player:setLevelData(LevelPresets.getModern(stackMetadata.level))
   else
     player:setStyle(GameModes.Styles.CLASSIC)
     player:setDifficulty(stackMetadata.difficulty)
