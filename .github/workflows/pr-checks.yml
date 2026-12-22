@@ -1,11 +1,12 @@
 name: PR Checks
 
-# The diagnostics and test jobs are required checks on beta, so they run on every pull request and pass straight away when it changes nothing
-# they check. A path filter on the trigger would leave them never reporting, and the pull request blocked.
+# The diagnostics and test jobs are required checks on main, beta and stable, so they run on every pull request and pass
+# straight away when it changes nothing they check. A path filter on the trigger would leave them never reporting, and the
+# pull request blocked.
 on:
   pull_request:
   push:
-    branches: [beta]
+    branches: [main, beta, stable]
 
 permissions:
   contents: read
@@ -28,7 +29,7 @@ env:
     ^\.luarc\.json$
     ^build\.sh$
     ^tools/
-    ^\.github/workflows/(canary-release|create-love-archive)\.yml$
+    ^\.github/workflows/create-love-archive\.yml$
 
 jobs:
   lua-diagnostics:
