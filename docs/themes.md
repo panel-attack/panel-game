@@ -1,6 +1,6 @@
 This README consists of 2 parts.  
 In part 1 some general thoughts on theme creation are discussed.  
-In part 2 you can find a list of the assets used for themes. It leaves out some images, such as the input device icons. Look into the default theme's folder for those, most of them can be replaced by an image with the same name and subdirectory in your theme.  
+In part 2 you can find a list of the assets used for themes.  
 
 # How to approach theme creation
 
