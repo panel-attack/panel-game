@@ -17,6 +17,9 @@ local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local MatchRules      = require("common.data.MatchRules")
 local LevelPresets = require("common.data.LevelPresets")
 local DebugSettings = require("client.src.debug.DebugSettings")
+local BackingPanel = require("client.src.ui.BackingPanel")
+local Layout = require("client.src.ui.Layout")
+local MenuCardTile = require("client.src.ui.MenuCardTile")
 ---@module "common.data.LevelData"
 
 local floor, min, max = math.floor, math.min, math.max
@@ -32,6 +35,7 @@ local floor, min, max = math.floor, math.min, math.max
 ---@field analytic table
 ---@field player Player
 ---@field swapHint {row: integer, column: integer, swapCount: integer}? the pair a puzzle hint asks a touch player to swap, until their next swap
+---@field difficultyPanel BackingPanel? the panel naming the classic difficulty, created when it is first drawn
 
 -- A client side stack that wraps an engine Stack
 -- engine functionality is masked by wrapping the relevant functions and fields Match interfaces with
@@ -1096,6 +1100,7 @@ function PlayerStack:drawSpeed()
 end
 
 local UNSCALED_LEVEL_WIDTH, UNSCALED_LEVEL_HEIGHT = 28, 26
+local DIFFICULTY_PANEL_WIDTH = 100
 
 -- Draws the level, or the name of the difficulty in its place for a stack played at a classic difficulty
 function PlayerStack:drawLevel()
@@ -1111,14 +1116,31 @@ function PlayerStack:drawLevel()
   end
 end
 
--- Draws the difficulty's heading and name centered on where the level's number would be
+-- Returns the panel naming the stack's difficulty, a tile of the menu's cards on the plate the menu puts under text over a picture
+---@return BackingPanel
+function PlayerStack:createDifficultyPanel()
+  local panel = BackingPanel({layoutRules = {sizing = {horizontal = Layout.fixed(DIFFICULTY_PANEL_WIDTH), vertical = Layout.FIT}}})
+  local name = loc(LevelPresets.CLASSIC_DIFFICULTY_NAME_KEYS[self.difficulty])
+  local tile = MenuCardTile({caption = "difficulty", value = name})
+  tile:setLayoutRule("childAlignment", Layout.CENTER_HORIZONTALLY)
+  panel:addChild(tile)
+  return panel
+end
+
+-- Draws the difficulty's panel centered on where the level's label and number would be
 function PlayerStack:drawDifficulty()
-  local limit = 400
-  local centerX = self:elementOriginXWithOffset(self.theme.level_Pos, false) + self.mirror_x * UNSCALED_LEVEL_WIDTH / 2 * self.theme.level_Scale
-  local headingY = self:elementOriginYWithOffset(self.theme.levelLabel_Pos, false)
-  local nameY = self:elementOriginYWithOffset(self.theme.level_Pos, false)
-  GraphicsUtil.printf(loc("difficulty"), centerX - limit / 2, headingY, limit, "center")
-  GraphicsUtil.printf(loc(LevelPresets.CLASSIC_DIFFICULTY_NAME_KEYS[self.difficulty]), centerX - limit / 2, nameY, limit, "center", nil, nil, 4)
+  self.difficultyPanel = self.difficultyPanel or self:createDifficultyPanel()
+  self.difficultyPanel:layOut()
+
+  local levelScale = self.theme.level_Scale
+  local centerX = self:elementOriginXWithOffset(self.theme.level_Pos, false) + self.mirror_x * UNSCALED_LEVEL_WIDTH / 2 * levelScale
+  local top = self:elementOriginYWithOffset(self.theme.levelLabel_Pos, false)
+  local bottom = self:elementOriginYWithOffset(self.theme.level_Pos, false) + UNSCALED_LEVEL_HEIGHT * levelScale
+  local rect = self.difficultyPanel.layoutRect
+  love.graphics.push("transform")
+  love.graphics.translate(math.round(centerX - rect.width / 2), math.round((top + bottom - rect.height) / 2))
+  self.difficultyPanel:draw()
+  love.graphics.pop()
 end
 
 function PlayerStack:drawAnalyticData()
