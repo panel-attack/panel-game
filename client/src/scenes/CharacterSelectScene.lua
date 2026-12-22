@@ -995,12 +995,13 @@ function CharacterSelectScene:createSpeedSlider(player, min)
 end
 
 function CharacterSelectScene:createDifficultyCarousel(player, getPresetFunc)
-  local passengers = {
-    { id = 1, uiElement = ui.Label.createBody({text = "easy", layoutRules = {floating = Layout.floatAt("centerCenter")}})},
-    { id = 2, uiElement = ui.Label.createBody({text = "normal", layoutRules = {floating = Layout.floatAt("centerCenter")}})},
-    { id = 3, uiElement = ui.Label.createBody({text = "hard", layoutRules = {floating = Layout.floatAt("centerCenter")}})},
-    { id = 4, uiElement = ui.Label.createBody({text = "ss_ex_mode", layoutRules = {floating = Layout.floatAt("centerCenter")}})},
-  }
+  local passengers = {}
+  for difficulty, name in ipairs(LevelPresets.CLASSIC_DIFFICULTY_NAME_KEYS) do
+    passengers[difficulty] = {
+      id = difficulty,
+      uiElement = ui.Label.createBody({text = name, layoutRules = {floating = Layout.floatAt("centerCenter")}})
+    }
+  end
   local difficultyCarousel = ui.Carousel({
     isEnabled = player.isLocal,
     layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}},
