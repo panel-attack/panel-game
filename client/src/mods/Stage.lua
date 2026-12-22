@@ -28,6 +28,8 @@ local randomStage = nil -- acts as the bundle stage for all theme stages
 ---@field music_style string defines the behaviour for music when switching between normal and danger
 ---@field music_volume number defines a multiplier to apply to the StageTrack
 ---@field images table<string, love.Texture> graphical assets of the stage
+---@field hasThemeImages boolean? whether some of its images are the current theme's, for those it leaves out
+---@field hasMadeThumbnail boolean? whether its thumbnail was made of its stages' thumbnails, for a bundle without one
 ---@field musics table<string, Music> music of the stage
 ---@field hasMusic boolean? if the stage has any music
 ---@field stageTrack StageTrack? the StageTrack constructed from the stage's music assets
@@ -147,9 +149,11 @@ Stage.ANIMATED_BACKGROUND_FILE = "background.json"
 -- initalizes stage graphics
 function Stage.graphics_init(self, full, yields)
   local stage_images = full and allImages or basic_images
+  self.hasThemeImages = false
   for _, image_name in ipairs(stage_images) do
     self.images[image_name] = GraphicsUtil.loadImageFromSupportedExtensions(self.path .. "/" .. image_name)
     if not self.images[image_name] and defaulted_images[image_name] and not self:isBundle() then
+      self.hasThemeImages = true
       self.images[image_name] = themes[config.theme].defaultStage.images[image_name]
       if not self.images[image_name] then
         error("Could not find default stage image")

@@ -149,7 +149,9 @@ function MainMenuScene:createSettingsScene()
       return SettingsPages.createGeneralScene(self, self.settingsState)
     end},
     {icon = "graphics", title = "op_graphics", subtitle = "menu_graphics_sub", opens = function()
-      return SettingsPages.createGraphicsScene(self)
+      return SettingsPages.createGraphicsScene(self, function(themeId)
+        self:switchTheme(themeId)
+      end)
     end},
     {icon = "audio", title = "op_audio", subtitle = "menu_audio_sub", opens = function()
       return SettingsPages.createAudioScene(self)
@@ -175,6 +177,25 @@ function MainMenuScene:createSettingsScene()
       return SettingsPages.createDeveloperScene(self)
     end},
   }})
+end
+
+-- Switches to the theme and puts a new main menu in place of this one, opening again the menus open above it, as a scene keeps
+-- the images of the theme it was made in
+---@param themeId string
+function MainMenuScene:switchTheme(themeId)
+  local stack = GAME.navigationStack
+  local openedRowIndices = {}
+  for i = stack:findScene(self), #stack.scenes - 1 do
+    openedRowIndices[#openedRowIndices + 1] = stack.scenes[i].page.menu.selectedIndex
+  end
+  GAME:switchTheme(themeId)
+  local mainMenu = MainMenuScene()
+  mainMenu.settingsState = self.settingsState
+  stack:replaceFrom(self, mainMenu)
+  for _, rowIndex in ipairs(openedRowIndices) do
+    local page = stack:getActiveScene().page
+    page:openRow(page.shownRows[rowIndex])
+  end
 end
 
 -- Returns Home's rows, with the debug servers after Online when the debug settings show them

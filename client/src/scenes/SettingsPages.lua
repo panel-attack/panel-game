@@ -163,21 +163,11 @@ function SettingsPages.createGeneralScene(owner, state)
   return MenuScene(owner, options)
 end
 
--- Switches to the theme with only its menu graphics loaded, which leaving Graphics completes, and has the open scenes and the
--- scene showing the setting follow it
----@param themeId string
----@param scene Scene
-local function switchTheme(themeId, scene)
-  GAME:switchTheme(themeId)
-  refreshOpenScenes()
-  scene:refresh()
-  GAME.navigationStack:applyMusic()
-end
-
----@param getScene fun(): MenuScene returns the Graphics page's scene, whose rows a picked scale or renderer changes, whose music
---- follows a switched theme and over which the renderer's warning shows
+---@param getScene fun(): MenuScene returns the Graphics page's scene, whose rows a picked scale or renderer changes and over
+--- which the renderer's warning shows
+---@param onThemePicked fun(themeId: string)
 ---@return MenuRow[]
-local function createGraphicsRows(getScene)
+local function createGraphicsRows(getScene, onThemePicked)
   local function showRowsAgain()
     getScene().page:refresh()
   end
@@ -188,9 +178,7 @@ local function createGraphicsRows(getScene)
   local rows = {
     ui.SettingRows.createPickerRow("op_theme", themeChoices, function()
       return config.theme
-    end, function(themeId)
-      switchTheme(themeId, getScene())
-    end),
+    end, onThemePicked),
     ui.SettingRows.createConfigPickerRow("op_scale", "gameScaleType", {
       {value = "auto", text = "op_scale_auto"}, {value = "fit", text = "op_scale_fit"}, {value = "fixed", text = "op_scale_fixed"},
     }, function()
@@ -240,19 +228,19 @@ local function createGraphicsRows(getScene)
 end
 
 -- Returns Graphics: the theme, the scale and the effects. Picking a scale or a renderer shows its rows again. Leaving it stops
--- showing a changed scale and fully loads the theme left picked.
+-- showing a changed scale.
 ---@param owner Scene the scene that opens Settings
+---@param onThemePicked fun(themeId: string) switches to the theme picked
 ---@return MenuScene
-function SettingsPages.createGraphicsScene(owner)
+function SettingsPages.createGraphicsScene(owner, onThemePicked)
   local scene
   local function getScene()
     return scene
   end
   scene = MenuScene(owner, {title = "op_graphics", textSizes = PAGE_TEXT_SIZES, rows = function()
-    return createGraphicsRows(getScene)
+    return createGraphicsRows(getScene, onThemePicked)
   end, onLeave = function()
     GAME.showGameScaleUntil = GAME.timer
-    GAME:loadCurrentThemeFully()
   end})
   return scene
 end
