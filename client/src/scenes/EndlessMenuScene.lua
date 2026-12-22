@@ -84,9 +84,11 @@ function EndlessMenuScene:loadUserInterface()
     if value and player.settings.style ~= GameModes.Styles.MODERN then
       -- Set levelData for modern style - this will trigger levelDataChanged signal which updates UI
       player:setLevelData(LevelPresets.getModern(player.settings.level))
+      player:setEndlessStyle(GameModes.Styles.MODERN)
     elseif value == false and player.settings.style ~= GameModes.Styles.CLASSIC then
       -- Set levelData for classic endless style - this will trigger levelDataChanged signal which updates UI
       player:setLevelData(LevelPresets.getClassicEndless(player.settings.difficulty))
+      player:setEndlessStyle(GameModes.Styles.CLASSIC)
     end
   end
 

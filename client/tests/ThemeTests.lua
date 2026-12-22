@@ -395,3 +395,13 @@ local function aLeaguePicturesFileWithoutAColorIsNamed()
   assert(not isValid and reason:find("Gold", 1, true), "a league without an outline color should be named, got: " .. tostring(reason))
 end
 aLeaguePicturesFileWithoutAColorIsNamed()
+
+-- A kind of controller without an icon of its own, or whose kind isn't known, has the generic controller's icon
+local function aControllerWithoutItsOwnIconHasTheGenericOne()
+  local genericIcon = defaultTheme:getSpecificInputIcon("controller", "generic")
+  assert(genericIcon ~= nil, "the default theme should have a generic controller icon")
+  assert(defaultTheme:getSpecificInputIcon("controller", "dreamcast") == genericIcon,
+         "a kind of controller without an icon should have the generic one")
+  assert(defaultTheme:getSpecificInputIcon("controller") == genericIcon, "a controller of no known kind should have the generic icon")
+end
+aControllerWithoutItsOwnIconHasTheGenericOne()

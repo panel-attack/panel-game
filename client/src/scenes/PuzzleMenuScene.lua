@@ -11,6 +11,7 @@ local InputDeviceOverlay = require("client.src.scenes.components.InputDeviceOver
 local PuzzleCard = require("client.src.scenes.components.PuzzleCard")
 local class = require("common.lib.class")
 local util = require("common.lib.util")
+local GameModes = require("common.data.GameModes")
 local LevelPresets = require("common.data.LevelPresets")
 local Stack = require("common.engine.Stack")
 local InputSource = require("client.src.input.InputSource")
@@ -64,8 +65,13 @@ function PuzzleMenuScene:startGame(puzzleSet, puzzleSetIterator)
   assert(player.inputConfiguration, "Player must have an input configuration assigned before starting puzzle game")
   write_conf_file()
 
-  GAME.localPlayer:setLevel(config.puzzle_level)
-  GAME.localPlayer:setLevelData(LevelPresets.getModern(config.puzzle_level))
+  self.battleRoom.stackSettingOverrides = {
+    [player] = {
+      style = GameModes.Styles.MODERN,
+      level = config.puzzle_level,
+      levelData = LevelPresets.getModern(config.puzzle_level),
+    },
+  }
 
   player.settings.lockCharacterAndStage = true
 
@@ -422,7 +428,7 @@ function PuzzleMenuScene:getDisplayStack(puzzle)
   }
   local engineStack = Stack(args)
 
-  local playerStack = GAME.localPlayer:createClientStack(engineStack)
+  local playerStack = GAME.localPlayer:createClientStack(engineStack, GAME.localPlayer:getStackSettings())
   playerStack:moveForRenderIndex(1)
   engineStack:starting_state()
 

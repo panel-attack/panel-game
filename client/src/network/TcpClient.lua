@@ -48,13 +48,15 @@ end)
 -- and drops one that hasn't answered within that time out, so a live connection never goes quiet this long.
 TcpClient.SERVER_SILENCE_LIMIT = 15
 
--- setup the network connection on the given IP and port
+-- Sets up the network connection on the given IP and port, with nothing left to read from the last one
 ---@param ip string
 ---@param port integer
 ---@return boolean success
 function TcpClient:connectToServer(ip, port)
   self.ip = ip
   self.port = port or 49569
+  self.data = ""
+  self.receivedMessageQueue:clear()
   self.socket = socket.tcp()
   self.socket:settimeout(7)
   local result, err = self.socket:connect(self.ip, self.port)

@@ -98,6 +98,13 @@ local function processPingUpdate(self, message)
   self.pings = pings
 end
 
+-- Logs out because the server asked for it, as the account is logging in on another computer
+---@param self NetClient
+local function processLogoutRequest(self)
+  self:logout()
+  self:emitSignal("loggedOutByServer")
+end
+
 -- Opens the room the server made: a match with another player, which calls for the player's attention with the window and the
 -- notification sound, or a single player mode the player asked for, which opens quietly
 local function openCreatedRoom(self, createRoomMessage)
@@ -372,6 +379,7 @@ local SECOND_OPPONENT_INPUT = NetworkProtocol.serverMessageTypes.secondOpponentI
 local MESSAGE_KEYS = {
   OPPONENT_INPUT, SECOND_OPPONENT_INPUT, "create_room", "lobbyStateV2", "challengeUpdate", "spectate_request_granted", "menu_state",
   "ranked_match_approved", "leave_room", "match_start", "taunt", "gameResult", "spectators", "gameAbort", "pingUpdate",
+  "logoutRequest",
 }
 
 local function createListener(self, messageType, callback)
@@ -397,6 +405,7 @@ local function createListeners(self)
   messageListeners.spectators = createListener(self, "spectators", processSpectatorListMessage)
   messageListeners.gameAbort = createListener(self, "gameAbort", handleGameAbort)
   messageListeners.pingUpdate = createListener(self, "pingUpdate", processPingUpdate)
+  messageListeners.logoutRequest = createListener(self, "logoutRequest", processLogoutRequest)
 
   return messageListeners
 end
@@ -487,6 +496,7 @@ local NetClient = class(function(self)
     challengeUpdate = messageListeners.challengeUpdate,
     spectate_request_granted = messageListeners.spectate_request_granted,
     pingUpdate = messageListeners.pingUpdate,
+    logoutRequest = messageListeners.logoutRequest,
   }
 
   self.roomListeners = {
@@ -496,6 +506,7 @@ local NetClient = class(function(self)
     spectators = messageListeners.spectators,
     gameResult = messageListeners.gameResult,
     pingUpdate = messageListeners.pingUpdate,
+    logoutRequest = messageListeners.logoutRequest,
   }
 
   self.matchListeners = {
@@ -509,12 +520,14 @@ local NetClient = class(function(self)
     gameResult = messageListeners.gameResult,
     gameAbort = messageListeners.gameAbort,
     pingUpdate = messageListeners.pingUpdate,
+    logoutRequest = messageListeners.logoutRequest,
   }
 
   -- all listeners running between asking the server to leave a room and the server confirming it
   self.leavingRoomListeners = {
     leave_room = messageListeners.leaveConfirmation,
     pingUpdate = messageListeners.pingUpdate,
+    logoutRequest = messageListeners.logoutRequest,
   }
 
   self.listenersByState = {
@@ -533,6 +546,7 @@ local NetClient = class(function(self)
   -- only fires for unintended disconnects
   self:createSignal("clientDisconnected")
   self:createSignal("loginFinished")
+  self:createSignal("loggedOutByServer")
 
   resetLobbyData(self)
 end)
@@ -725,9 +739,12 @@ function NetClient:isConnected()
   return self.tcpClient:isConnected()
 end
 
-function NetClient:login(ip, port)
+---@param ip string
+---@param port integer
+---@param isReconnect boolean? if the client logs in again by itself after losing its connection, rather than the player logging in
+function NetClient:login(ip, port, isReconnect)
   if not self:isConnected() then
-    self.loginRoutine = LoginRoutine(self.tcpClient, ip, port)
+    self.loginRoutine = LoginRoutine(self.tcpClient, ip, port, isReconnect)
     self:setState(states.LOGIN)
   end
 end

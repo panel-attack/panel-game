@@ -38,11 +38,19 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 ---@field winners MatchParticipant[]
 ---@field panelSource PanelSource
 ---@field gameMode GameMode
----@field stackSettings table<MatchParticipant, StackSettings>? settings human players' stacks play with instead of their own
+---@field stackSettings table<MatchParticipant, StackSettings> what each player's stack is created with, unless made from a replay
 
--- Settings a human player's stack is created with, each one in place of the player's own
+-- What a human player's stack is created with
 ---@class StackSettings
----@field level integer? the modern level the stack shows, matching levelData
+---@field style Styles
+---@field level integer the modern level the stack shows, matching levelData in the modern style
+---@field levelData LevelData
+---@field inputMethod InputMethod
+
+-- The stack settings a room or a match sets for a player, the others staying the player's own
+---@class StackSettingOverrides
+---@field style Styles?
+---@field level integer?
 ---@field levelData LevelData?
 ---@field inputMethod InputMethod?
 
@@ -75,20 +83,14 @@ local countdownEnd = consts.COUNTDOWN_START + consts.COUNTDOWN_LENGTH
 ClientMatch.PAUSE_TITLE_Y = 260
 ClientMatch.PAUSE_SUBTITLE_Y = 290
 
----@param battleRoom BattleRoom
----@param stackSettings table<MatchParticipant, StackSettings>?
-function ClientMatch.createFromBattleRoom(battleRoom, stackSettings)
-  local clientMatch = ClientMatch.createFromGameMode(battleRoom.players, battleRoom.mode, battleRoom:createPanelSource(), battleRoom.ranked, battleRoom.preferredStageId, stackSettings)
-
-  clientMatch.supportsPause = not battleRoom.online or (#battleRoom.players == 1 and battleRoom.players[1].isLocal)
-
-  return clientMatch
-end
-
+---@param players MatchParticipant[]
+---@param stackSettings table<MatchParticipant, StackSettings>
 ---@param gameMode GameMode
----@param stackSettings table<MatchParticipant, StackSettings>?
+---@param panelSource PanelSource
+---@param ranked boolean
+---@param stageId string?
 ---@return ClientMatch
-function ClientMatch.createFromGameMode(players, gameMode, panelSource, ranked, stageId, stackSettings)
+local function createWithStackSettings(players, stackSettings, gameMode, panelSource, ranked, stageId)
   local clientMatch = ClientMatch(players, ranked)
   clientMatch:setStage(stageId)
   clientMatch.gameMode = gameMode
@@ -101,6 +103,37 @@ function ClientMatch.createFromGameMode(players, gameMode, panelSource, ranked, 
   clientMatch:setupFromGameMode()
 
   return clientMatch
+end
+
+---@param battleRoom BattleRoom
+---@param matchOverrides table<MatchParticipant, StackSettingOverrides>? settings for this match alone, over the room's
+function ClientMatch.createFromBattleRoom(battleRoom, matchOverrides)
+  local stackSettings = {}
+  for _, player in ipairs(battleRoom.players) do
+    stackSettings[player] = battleRoom:getStackSettings(player, matchOverrides)
+  end
+  local clientMatch = createWithStackSettings(battleRoom.players, stackSettings, battleRoom.mode, battleRoom:createPanelSource(), battleRoom.ranked, battleRoom.preferredStageId)
+
+  if not battleRoom.online then
+    clientMatch.supportsPause = true
+  end
+
+  return clientMatch
+end
+
+-- Creates a match outside of a battle room, each player's stack playing with the player's own settings
+---@param players MatchParticipant[]
+---@param gameMode GameMode
+---@param panelSource PanelSource
+---@param ranked boolean
+---@param stageId string?
+---@return ClientMatch
+function ClientMatch.createFromGameMode(players, gameMode, panelSource, ranked, stageId)
+  local stackSettings = {}
+  for _, player in ipairs(players) do
+    stackSettings[player] = player:getStackSettings()
+  end
+  return createWithStackSettings(players, stackSettings, gameMode, panelSource, ranked, stageId)
 end
 
 ---@param replay ReplayV3
@@ -140,7 +173,7 @@ function ClientMatch.createFromReplay(replay, players)
   clientMatch.players = players
 
   for i, player in ipairs(clientMatch.players) do
-    local clientStack = player:createClientStack(clientMatch.engine.stacks[i])
+    local clientStack = player:createClientStack(clientMatch.engine.stacks[i], player:getStackSettings())
     if replay.metadata.completed then
       clientStack:setMaxRunsPerFrame(1)
     elseif not clientMatch:hasLocalPlayer() and player.human then
@@ -161,12 +194,10 @@ function ClientMatch:setupFromGameMode()
   self.stacks = {}
 
   for i, player in ipairs(self.players) do
-    local stackSettings = self.stackSettings and self.stackSettings[player]
+    local stackSettings = self.stackSettings[player]
     local engineStack
     if player.human then
-      local levelData = stackSettings and stackSettings.levelData or player.settings.levelData
-      local inputMethod = stackSettings and stackSettings.inputMethod or player.settings.inputMethod
-      engineStack = self.engine:createStackWithSettings(levelData, player.isLocal, inputMethod)
+      engineStack = self.engine:createStackWithSettings(stackSettings.levelData, player.isLocal, stackSettings.inputMethod)
     else
       ---@cast player ChallengeModePlayer
       engineStack = self.engine:createSimulatedStackWithSettings(player.settings.attackEngineSettings, player.settings.healthSettings)

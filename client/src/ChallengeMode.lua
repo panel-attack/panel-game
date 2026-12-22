@@ -28,7 +28,6 @@ local ChallengeMode = class(
     self.sceneParameters = {leaveWarning = "challenge_leave_warning"}
 
     self:addPlayer(GAME.localPlayer)
-    GAME.localPlayer:setStyle(GameModes.Styles.MODERN)
 
     self.player = ChallengeModePlayer(#self.players + 1)
     self.player.settings.difficulty = difficulty
@@ -240,10 +239,15 @@ end
 
 function ChallengeMode:setStage(index)
   logger.debug("Setting stage to index " .. index)
-  GAME.localPlayer:setLevel(self.stages[index].playerLevel)
-  GAME.localPlayer:setLevelData(levelPresets.getModern(GAME.localPlayer.settings.level))
-
   local stageSettings = self.stages[index]
+  self.stackSettingOverrides = {
+    [GAME.localPlayer] = {
+      style = GameModes.Styles.MODERN,
+      level = stageSettings.playerLevel,
+      levelData = levelPresets.getModern(stageSettings.playerLevel),
+    },
+  }
+
   self.player:setAttackEngineSettings(stageSettings.attackSettings)
   self.player.settings.healthSettings = stageSettings.healthSettings
   self.player.settings.level = index

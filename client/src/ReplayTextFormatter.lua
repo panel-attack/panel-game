@@ -1,4 +1,5 @@
 local DateFormat = require("client.src.DateFormat")
+local LevelPresets = require("common.data.LevelPresets")
 require("common.lib.util")
 
 local SEPARATOR = " · "
@@ -16,12 +17,10 @@ local MODE_BY_FOLDER_NAME = {["Time Attack"] = "timeattack", Endless = "endless"
                       Training = "training", ["Challenge Mode"] = "challenge"}
 local SETTINGS_MODES = {endless = true, timeattack = true, vsSelf = true}
 local SCORE_MODES = {endless = true, timeattack = true}
-local DIFFICULTY_NAMES = {"easy", "normal", "hard", "ss_ex_mode"}
 
 -- Writes what the replay browser shows of a replay: its row's line and score, its card's line and each player's name and details,
 -- with the length and the score only while the results are shown. Times are the player's own.
 local ReplayTextFormatter = {}
-ReplayTextFormatter.DIFFICULTY_NAMES = DIFFICULTY_NAMES
 
 ---@param characterId string?
 ---@return Character?
@@ -64,7 +63,7 @@ local function getSettingsName(entry, index)
   if level then
     return loc("rp_level", level)
   elseif difficulty then
-    return loc("rp_speed_difficulty", entry:getPlayerStartingSpeed(index) or 1, loc(DIFFICULTY_NAMES[difficulty] or "easy"))
+    return loc("rp_speed_difficulty", entry:getPlayerStartingSpeed(index) or 1, loc(LevelPresets.CLASSIC_DIFFICULTY_NAME_KEYS[difficulty] or "easy"))
   end
 end
 

@@ -7,7 +7,7 @@ This document explains how the Panel Attack GitHub PR checks work and how to ref
 - **Lua Language Server Diagnostics (`lua-diagnostics`)**: runs lua-language-server and fails on any diagnostic at information level or higher. `panelAttackControl diagnostics` runs the same check on your computer.
 - **Test Suite (`love2d-tests`)**: launches `testLauncher.lua` in headless mode using the cached Love AppImage and exports logs for review.
 
-The workflow runs on pull requests and on pushes to `beta`. Each job first checks which files changed: diagnostics run only if a changed file matches `DIAGNOSTICS_PATHS`, and tests are skipped when every changed file matches `TESTS_SKIP_PATHS`. A skipped job passes.
+The workflow runs on pull requests and on pushes to `main`, `beta` and `stable`. Each job first checks which files changed: diagnostics run only if a changed file matches `DIAGNOSTICS_PATHS`, and tests are skipped when every changed file matches `TESTS_SKIP_PATHS`. A skipped job passes.
 
 Each job publishes a concise failure summary to the GitHub Actions job summary while still failing the workflow so that GitHub blocks the PR when problems are detected.
 

@@ -195,8 +195,11 @@ end
 
 local function test1xMetalPanelsAreLinear()
   atCanvasScale(1.5, function()
+    local path = TEST_DIRECTORY .. "/smoothMetals"
+    love.filesystem.createDirectory(path)
+    writePng(path .. "/metalend0.png", 24, 48)
+    writePng(path .. "/garbageflash.png", 48)
     local panelSet = createSinglePanelSet("smoothMetals", 48)
-    -- the set has no metals of its own and gets the 24x48 1x defaults
     assert(filterOf(panelSet.images.metals.left) == "linear", "24x48 metal end should be linear, got " .. filterOf(panelSet.images.metals.left))
     assert(filterOf(panelSet.images.metals.flash) == "linear", "48x48 garbage flash should be linear, got " .. filterOf(panelSet.images.metals.flash))
   end)

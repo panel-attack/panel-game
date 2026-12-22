@@ -36,13 +36,20 @@ local function testEachModeOffersItsSettings()
     assertSettings(id, false, MODERN, "character stage panels style level input ready")
     assertSettings(id, false, CLASSIC, "character stage panels style speed difficulty input ready")
   end
-  assertSettings(ids.ONE_PLAYER_CHALLENGE, false, MODERN, "character stage panels input ready")
   logger.trace("passed test testEachModeOffersItsSettings")
+end
+
+local function testARoomThatSetsTheLevelOffersNone()
+  local room = ChallengeMode.create(1, ChallengeModeSave("matchSetupTests"))
+  local names = table.concat(MatchSetup.getForMode(room.mode):listSettings(room, GAME.localPlayer), " ")
+  room:shutdown()
+  assert(names == "character stage panels input ready", "a challenge offers " .. names)
+  logger.trace("passed test testARoomThatSetsTheLevelOffersNone")
 end
 
 local function testAClassicPlayerStartsOnTheModesOwnPreset()
   local player = Player("Player1", -1, true)
-  player:setStyle(CLASSIC)
+  player:setEndlessStyle(CLASSIC)
   player:setDifficulty(1)
 
   MatchSetup.getForMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_ENDLESS)):startWithPlayersSettings(player)
@@ -54,6 +61,9 @@ local function testAClassicPlayerStartsOnTheModesOwnPreset()
 
   MatchSetup.getForMode(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS)):startWithPlayersSettings(player)
   assert(player.settings.style == MODERN, "versus has no classic style")
+
+  MatchSetup.getForMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_ENDLESS)):startWithPlayersSettings(player)
+  assert(player.settings.style == CLASSIC, "the style picked for endless is back after versus")
   logger.trace("passed test testAClassicPlayerStartsOnTheModesOwnPreset")
 end
 
@@ -113,6 +123,7 @@ local function testChallengeNamesItsDifficultyAndStage()
 end
 
 testEachModeOffersItsSettings()
+testARoomThatSetsTheLevelOffersNone()
 testAClassicPlayerStartsOnTheModesOwnPreset()
 testChangingTheStyleGoesBackToTheLevelAndDifficultyPicked()
 testLevelDataShowsThePresetItIsOf()

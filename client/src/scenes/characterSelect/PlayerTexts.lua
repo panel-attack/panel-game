@@ -1,5 +1,5 @@
-local ReplayTextFormatter = require("client.src.ReplayTextFormatter")
 local GameModes = require("common.data.GameModes")
+local LevelPresets = require("common.data.LevelPresets")
 
 local SEPARATOR = "  ·  "
 
@@ -56,7 +56,7 @@ function PlayerTexts.getClassicText(player)
   if settings.style ~= GameModes.Styles.CLASSIC then
     return nil
   end
-  return loc("rp_speed_difficulty", settings.speed, loc(ReplayTextFormatter.DIFFICULTY_NAMES[settings.difficulty]))
+  return loc("rp_speed_difficulty", settings.speed, loc(LevelPresets.CLASSIC_DIFFICULTY_NAME_KEYS[settings.difficulty]))
 end
 
 -- Returns the player's name, or their number for one who hasn't picked a name

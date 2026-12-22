@@ -1,12 +1,12 @@
 local class = require("common.lib.class")
 local tableUtils = require("common.lib.tableUtils")
 local GameModes = require("common.data.GameModes")
+local LevelPresets = require("common.data.LevelPresets")
 local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
 local Theme = require("client.src.mods.Theme")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local InputPromptRenderer = require("client.src.graphics.InputPromptRenderer")
-local ReplayTextFormatter = require("client.src.ReplayTextFormatter")
 local PickableMods = require("client.src.scenes.characterSelect.PickableMods")
 local PopInElement = require("client.src.scenes.characterSelect.PopInElement")
 
@@ -197,7 +197,7 @@ end
 ---@return ButtonGroupMenuItem
 local function createDifficultyRow(options)
   local player = options.player
-  local row = createChoiceRow("difficulty", ReplayTextFormatter.DIFFICULTY_NAMES, {1, 2, 3, 4}, player.settings.difficulty,
+  local row = createChoiceRow("difficulty", LevelPresets.CLASSIC_DIFFICULTY_NAME_KEYS, {1, 2, 3, 4}, player.settings.difficulty,
                               function(difficulty)
                                 options.setup:setDifficulty(player, difficulty)
                               end)

@@ -12,7 +12,6 @@ local LevelPresets = require("common.data.LevelPresets")
 ---@field title string localization key of the mode's name
 ---@field getClassicLevelData (fun(difficulty: integer): LevelData)? the level data of a classic difficulty, nil for a mode that is
 --- always played with modern levels
----@field hasFixedLevel boolean? whether the mode picks the level rather than the player
 ---@field canBeRanked boolean? whether its online matches can be ranked
 ---@field countsWins boolean? whether its players' wins against each other are counted
 ---@field getRecords (fun(settings: PlayerSettings): MatchRecords?)? the player's results at the settings, nil for settings without any
@@ -28,7 +27,6 @@ local MatchSetup = class(
 function(self, options)
   self.title = options.title
   self.getClassicLevelData = options.getClassicLevelData
-  self.hasFixedLevel = options.hasFixedLevel == true
   self.canBeRanked = options.canBeRanked == true
   self.countsWins = options.countsWins == true
   self.getRecords = options.getRecords or function()
@@ -64,7 +62,7 @@ local SETUPS_BY_MODE_NAME = {
       return readScores("lastTimeAttack1PForLevel", "recordTimeAttack1PForLevel", "difficulty", settings)
     end
   end}),
-  challenge = MatchSetup({title = "menu_challenge", hasFixedLevel = true, getOpponentText = function(room)
+  challenge = MatchSetup({title = "menu_challenge", getOpponentText = function(room)
     ---@cast room ChallengeMode
     return room.difficultyName .. " · " .. loc("challenge_stage") .. " " .. loc("challenge_stage_of", room.run.stageIndex, #room.stages)
   end}),
@@ -88,7 +86,7 @@ function MatchSetup:listSettings(room, player)
   if self.getClassicLevelData and player.settings.style == GameModes.Styles.CLASSIC then
     names[#names + 1] = "speed"
     names[#names + 1] = "difficulty"
-  elseif not self.hasFixedLevel then
+  elseif room:isLevelPickedBy(player) then
     names[#names + 1] = "level"
   end
   if self.canBeRanked and room.online then
@@ -102,13 +100,14 @@ end
 -- Gives the local player the level data of the level or difficulty they last played at, in a style the mode has
 ---@param player Player
 function MatchSetup:startWithPlayersSettings(player)
-  if self.getClassicLevelData and player.settings.style == GameModes.Styles.CLASSIC then
-    self:setDifficulty(player, player.settings.difficulty)
+  if self.getClassicLevelData then
+    self:setStyle(player, player.settings.endlessStyle)
   else
     self:setLevel(player, player.settings.level)
   end
 end
 
+-- Switches the player of a mode with both styles to the level or difficulty they last played in the style
 ---@param player Player
 ---@param style Styles
 function MatchSetup:setStyle(player, style)
@@ -117,6 +116,7 @@ function MatchSetup:setStyle(player, style)
   else
     self:setLevel(player, player.settings.level)
   end
+  player:setEndlessStyle(style)
 end
 
 ---@param player Player

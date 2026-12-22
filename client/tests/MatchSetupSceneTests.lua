@@ -18,6 +18,7 @@ local OpponentCard = require("client.src.scenes.characterSelect.OpponentCard")
 local ModPickerPage = require("client.src.scenes.characterSelect.ModPickerPage")
 local Theme = require("client.src.mods.Theme")
 local Layout = require("client.src.ui.Layout")
+local TestEndlessSettings = require("client.tests.TestEndlessSettings")
 local TestInput = require("client.tests.TestInput")
 local TestScreen = require("client.tests.TestScreen")
 
@@ -508,6 +509,50 @@ local function testChallengeShowsTheChallenger()
   logger.trace("passed test testChallengeShowsTheChallenger")
 end
 
+---@param endlessLevel integer? nil for Classic
+local function testChallengeLeavesTheEndlessSettingsAlone(endlessLevel)
+  TestEndlessSettings.with(endlessLevel, function()
+    local style = GAME.localPlayer.settings.style
+    local room = ChallengeMode.create(6, ChallengeModeSave("matchSetupSceneTests"))
+    openScene(room)
+    TestEndlessSettings.assertSaved(endlessLevel, "in the setup of a challenge")
+    assert(GAME.localPlayer.settings.level == 5 and GAME.localPlayer.settings.style == style,
+           "the player keeps their own level and style")
+    room:shutdown()
+  end)
+  logger.trace("passed test testChallengeLeavesTheEndlessSettingsAlone")
+end
+
+-- Opens the setup of the mode for the game's local player, whose settings are saved, and leaves the mode after the test
+---@param modeId string
+---@param test fun(column: PlayerColumn)?
+local function openModeOfSavedPlayer(modeId, test)
+  local room = assert(BattleRoom.createLocalFromGameMode(GameModes.getPreset(modeId)))
+  local scene = openScene(room)
+  if test then
+    test(scene.columns[1])
+  end
+  room:shutdown()
+end
+
+local function testTheStylePickedForEndlessIsKept()
+  TestEndlessSettings.with(nil, function()
+    openModeOfSavedPlayer(GameModes.IDs.ONE_PLAYER_VS_SELF)
+    TestEndlessSettings.assertSaved(nil, "after Vs Yourself, which is played modern")
+    openModeOfSavedPlayer(GameModes.IDs.ONE_PLAYER_ENDLESS, function(column)
+      assert(column.rows.difficulty, "Endless opens in the classic style picked in it")
+      column.rows.style.buttonGroup.buttons[2]:onClick()
+      TestEndlessSettings.assertSaved(5, "once Modern is picked")
+    end)
+    openModeOfSavedPlayer(GameModes.IDs.ONE_PLAYER_TIME_ATTACK, function(column)
+      assert(column.rows.level, "Time Attack opens in the style picked in Endless")
+      column.rows.style.buttonGroup.buttons[1]:onClick()
+      TestEndlessSettings.assertSaved(nil, "once Classic is picked")
+    end)
+  end)
+  logger.trace("passed test testTheStylePickedForEndlessIsKept")
+end
+
 local function testTheSettingPicksTheScene()
   local previous = DebugSettings.shouldUseColumnCharacterSelect()
   local room = createRoom(GameModes.IDs.ONE_PLAYER_VS_SELF, 1)
@@ -541,4 +586,7 @@ testAnOpponentsPanelsShowOnceTheyAreKnown()
 testTheStyleChangesTheRowsAndTheRecords()
 testTheRowsScrollOnlyWhereTheyDoNotFit()
 testChallengeShowsTheChallenger()
+testChallengeLeavesTheEndlessSettingsAlone(nil)
+testChallengeLeavesTheEndlessSettingsAlone(5)
+testTheStylePickedForEndlessIsKept()
 testTheSettingPicksTheScene()

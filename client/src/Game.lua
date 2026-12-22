@@ -34,6 +34,7 @@ local prof = require("common.lib.zoneProfiler")
 local tableUtils = require("common.lib.tableUtils")
 local system = require("client.src.system")
 local ModController = require("client.src.mods.ModController")
+local Character = require("client.src.mods.Character")
 
 local RichPresence = require("client.lib.rich_presence.RichPresence")
 local DebugSettings = require("client.src.debug.DebugSettings")
@@ -320,15 +321,24 @@ function Game:initializeLocalPlayer()
   self.localPlayer:connectSignal("levelChanged", config, function(config, level) config.level = level end)
   self.localPlayer:connectSignal("wantsRankedChanged", config, function(config, wantsRanked) config.ranked = wantsRanked end)
 
+  self.localPlayer:connectSignal("endlessStyleChanged", config, function(config, style)
+    if style == GameModes.Styles.MODERN then
+      config.endless_level = config.level
+    else
+      config.endless_level = nil
+    end
+  end)
+
   self.localPlayer:connectSignal("levelDataChanged", config, function(config, levelData, player)
     local presetInfo = LevelPresets.getStyleAndPreset(levelData)
     if presetInfo then
       if presetInfo.style == GameModes.Styles.MODERN then
         config.level = presetInfo.level
-        config.endless_level = presetInfo.level
+        if config.endless_level then
+          config.endless_level = presetInfo.level
+        end
       else
         config.endless_difficulty = presetInfo.difficulty
-        config.endless_level = nil
       end
     end
   end)
@@ -816,7 +826,7 @@ function Game:refreshCanvasAndImagesForNewScale()
   previousCanvas:release()
   -- We need to reload all assets and fonts to get the new scaling info and filters
 
-  themes[config.theme]:graphics_init(true)
+  themes[config.theme]:graphics_init()
   stages_reload_graphics()
   -- frees the theme and stage images just replaced before the panel sheets are drawn
   collectgarbage("collect")
@@ -834,27 +844,22 @@ function Game:applyScaleSettings()
   self:handleResize(pixelWidth, pixelHeight, 10)
 end
 
--- Makes the theme the configured one the game is drawn in, stopping the old theme's music. Only its menu graphics are
--- loaded, so stepping through themes stays quick; loadCurrentThemeFully loads the rest.
+-- Loads the theme and makes it the configured one the game is drawn in, with the mods showing its pictures, and lets go of the
+-- old theme, stopping its music. The scenes open keep the old theme's images until they are made again.
 ---@param themeId string
 function Game:switchTheme(themeId)
-  themes[themeId]:preload()
+  local oldTheme = self.theme
+  themes[themeId]:load()
   config.theme = themeId
   self:setTheme(themes[themeId])
+  Character.getRandom():graphics_init(false, false)
+  StageLoader.reloadThemeImages()
   SoundController:stopMusic()
-end
-
--- Fully loads the configured theme if it isn't yet, and lets go of the other themes' full loads
-function Game:loadCurrentThemeFully()
-  if themes[config.theme].fullyLoaded then
-    return
+  if oldTheme ~= self.theme then
+    oldTheme:unload()
   end
-  themes[config.theme]:load()
-  for _, theme in pairs(themes) do
-    if theme.id ~= config.theme and theme.fullyLoaded then
-      theme:preload()
-    end
-  end
+  -- images take graphics memory the collector doesn't count, so the old theme's are freed now
+  collectgarbage("collect")
 end
 
 -- Transform from window coordinates to game coordinates

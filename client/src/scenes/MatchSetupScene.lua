@@ -86,14 +86,15 @@ function MatchSetupScene:readPlayers()
   end
 end
 
--- Starts each local player where they last left off, and shows for everyone the preset of the level data they have
+-- Starts each local player where they last left off, and shows for everyone the preset of the level data they have, save for a
+-- level the room sets
 function MatchSetupScene:startSettings()
-  for _, player in ipairs(self.localPlayers) do
-    self.setup:startWithPlayersSettings(player)
-  end
   for _, player in ipairs(self.battleRoom.players) do
-    if player:isHuman() then
+    if self.battleRoom:isLevelPickedBy(player) then
       ---@cast player Player
+      if player.isLocal then
+        self.setup:startWithPlayersSettings(player)
+      end
       MatchSetup.showPresetOfLevelData(player, player.settings.levelData)
       player:connectSignal("levelDataChanged", self, MatchSetupScene.onLevelDataChanged)
     end

@@ -250,9 +250,16 @@ function MatchParticipant:isHuman()
   return self.human
 end
 
+-- Returns the participant's own settings for its stack, none for a participant that isn't human
+---@return StackSettings
+function MatchParticipant:getStackSettings()
+  return {}
+end
+
 ---@param engineStack BaseStack
+---@param stackSettings StackSettings
 ---@return PlayerStack | ChallengeModePlayerStack
-function MatchParticipant:createClientStack(engineStack)
+function MatchParticipant:createClientStack(engineStack, stackSettings)
   error("Did not implement createClientStack")
 end
 

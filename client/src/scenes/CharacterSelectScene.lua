@@ -84,18 +84,21 @@ function CharacterSelectScene:load()
   self.ui.playerInfos = {}
   -- the grid each scene adds is centered on the canvas
   self.uiRoot:setLayoutRule("childAlignment", Layout.CENTER)
+
+  for _, player in ipairs(self.players) do
+    if player.isLocal and self.battleRoom:isLevelPickedBy(player) then
+      MatchSetup.getForMode(self.battleRoom.mode):startWithPlayersSettings(player)
+    end
+  end
   self:customLoad()
-  
+
   self:createInputDeviceOverlay()
 
   self:setChangeInputButtonVisibility(false)
   self:setChangeInputButtonVisibleIfNeeded()
 
   for _, player in ipairs(self.players) do
-    if player:isHuman() then
-      if player.isLocal then
-        MatchSetup.getForMode(self.battleRoom.mode):startWithPlayersSettings(player)
-      end
+    if self.battleRoom:isLevelPickedBy(player) then
       player:connectSignal("levelDataChanged", self, self.onLevelDataChanged)
       self:onLevelDataChanged(player.settings.levelData, player)
     end
@@ -139,9 +142,10 @@ function CharacterSelectScene:createPlayerIcon(player)
 
   playerIcon:addChild(selectedCharacterIcon)
 
-  if player.settings.style == GameModes.Styles.MODERN and player.settings.level then
+  local stackSettings = self.battleRoom:getStackSettings(player)
+  if stackSettings.style == GameModes.Styles.MODERN then
     local levelIcon = ui.ImageContainer({
-      image = themes[config.theme].images.IMG_levels[player.settings.level],
+      image = themes[config.theme].images.IMG_levels[stackSettings.level],
       layoutRules = {floating = Layout.floatAt("rightBottom", -2, -2)}
     })
 
@@ -552,7 +556,7 @@ function CharacterSelectScene:createPanelCarousel(player)
     isEnabled = player.isLocal,
     layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}}
   })
-  panelCarousel:setColorCount(player.settings.levelData.colors)
+  panelCarousel:setColorCount(self.battleRoom:getStackSettings(player).levelData.colors)
   panelCarousel:loadPanels()
 
   panelCarousel.onPassengerUpdateCallback = function(carousel, selectedPassenger)
@@ -914,12 +918,13 @@ function CharacterSelectScene:createSpeedSlider(player, min)
 end
 
 function CharacterSelectScene:createDifficultyCarousel(player, getPresetFunc)
-  local passengers = {
-    { id = 1, uiElement = ui.Label.createBody({text = "easy", layoutRules = {floating = Layout.floatAt("centerCenter")}})},
-    { id = 2, uiElement = ui.Label.createBody({text = "normal", layoutRules = {floating = Layout.floatAt("centerCenter")}})},
-    { id = 3, uiElement = ui.Label.createBody({text = "hard", layoutRules = {floating = Layout.floatAt("centerCenter")}})},
-    { id = 4, uiElement = ui.Label.createBody({text = "ss_ex_mode", layoutRules = {floating = Layout.floatAt("centerCenter")}})},
-  }
+  local passengers = {}
+  for difficulty, name in ipairs(LevelPresets.CLASSIC_DIFFICULTY_NAME_KEYS) do
+    passengers[difficulty] = {
+      id = difficulty,
+      uiElement = ui.Label.createBody({text = name, layoutRules = {floating = Layout.floatAt("centerCenter")}})
+    }
+  end
   local difficultyCarousel = ui.Carousel({
     isEnabled = player.isLocal,
     layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}},
