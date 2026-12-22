@@ -21,7 +21,9 @@ local ClientProtocol = {}
 ---@param wantsRanked boolean?
 ---@param saveReplaysPublicly ("not at all" | "anonymously" | "with my name")?
 ---@param releaseVersion string? the name of the running build, such as "beta 2026-05-07_12-45-08"
-function ClientProtocol.requestLogin(userId, name, level, inputMethod, panels, bundleCharacter, character, bundleStage, stage, wantsRanked, saveReplaysPublicly, releaseVersion)
+---@param shouldLogOutOtherClient boolean? if the server should ask a client already logged in to the account to log out
+function ClientProtocol.requestLogin(userId, name, level, inputMethod, panels, bundleCharacter, character, bundleStage, stage, wantsRanked,
+                                     saveReplaysPublicly, releaseVersion, shouldLogOutOtherClient)
   local loginRequestMessage =
   {
     login_request = true,
@@ -39,6 +41,8 @@ function ClientProtocol.requestLogin(userId, name, level, inputMethod, panels, b
     ranked = wantsRanked,
     save_replays_publicly = saveReplaysPublicly,
     understandsPingUpdates = true,
+    understandsLogoutRequests = true,
+    shouldLogOutOtherClient = shouldLogOutOtherClient,
   }
 
   return {
