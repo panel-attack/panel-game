@@ -26,7 +26,7 @@ local SELECTION_FRAME_REACH = 18
 local CLIPPED_MENU_PADDING = {left = 0, right = 0, top = SELECTION_FRAME_REACH, bottom = SELECTION_FRAME_REACH}
 local CLIPPED_MENU_CLIP = {vertical = true}
 local FILLS = {horizontal = Layout.GROW, vertical = Layout.GROW}
-local LEAST_WIDTH_FOR_STATUS_BESIDE_NAME = 360
+local LEAST_WIDTH_FOR_READY_BESIDE_NAME = 360
 local LINE_SIZING = {horizontal = Layout.GROW, vertical = Layout.FIT}
 
 ---@class PlayerColumnOptions : UiElementOptions
@@ -126,17 +126,16 @@ function PlayerColumn:createHeader()
   if options.room.online then
     line:addChild(PingLabel({player = player, fontSize = STATS_FONT_SIZE}))
   end
-  local isNarrow = options.width < LEAST_WIDTH_FOR_STATUS_BESIDE_NAME
-  if isNarrow then
-    line:addChild(PlayerStatusPicture({player = player, animator = options.animator, readyHeight = STATS_FONT_SIZE,
-                                       loadingHeight = STATS_FONT_SIZE}))
+  ---@type number?
+  local readyHeightBesideName = READY_HEIGHT
+  if options.width < LEAST_WIDTH_FOR_READY_BESIDE_NAME then
+    readyHeightBesideName = nil
+    line:addChild(PlayerStatusPicture({player = player, animator = options.animator, readyHeight = STATS_FONT_SIZE}))
   end
   texts:addChild(line)
   header:addChild(texts)
-  if not isNarrow then
-    header:addChild(PlayerStatusPicture({player = player, animator = options.animator, readyHeight = READY_HEIGHT,
-                                         loadingHeight = LOADING_HEIGHT}))
-  end
+  header:addChild(PlayerStatusPicture({player = player, animator = options.animator, readyHeight = readyHeightBesideName,
+                                       loadingHeight = LOADING_HEIGHT}))
   self.roomLevelArea = ui.UiElement({})
   header:addChild(self.roomLevelArea)
   self.records = ui.UiElement({layoutRules = {sizing = {horizontal = Layout.FIT, vertical = Layout.GROW}, childGap = 8,

@@ -144,6 +144,43 @@ local function testFourLocalPlayersFitALandscapeCanvas()
   logger.trace("passed test testFourLocalPlayersFitALandscapeCanvas")
 end
 
+---@param element UiElement
+---@param image love.Texture
+---@return ImageContainer?
+local function findShownPicture(element, image)
+  if not element.isVisible then
+    return nil
+  elseif element.image == image then
+    ---@cast element ImageContainer
+    return element
+  end
+  for _, child in ipairs(element.children) do
+    local picture = findShownPicture(child, image)
+    if picture then
+      return picture
+    end
+  end
+end
+
+local function testTheLoadingPictureIsAsLargeInANarrowColumn()
+  local function getLoadingPictureHeight(width, height, localCount)
+    GAME:setCanvasSize(width, height)
+    local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, localCount)
+    room.players[1]:setLoaded(false)
+    local scene = openScene(room)
+    local picture = findShownPicture(scene.columns[1], themes[config.theme].images.IMG_loading)
+    assert(picture, "a loading player shows the loading picture")
+    closeRoom(room)
+    return picture.layoutRect.height
+  end
+  local fullHeight = getLoadingPictureHeight(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT, 1)
+  local phoneHeight = getLoadingPictureHeight(375, 667, 1)
+  local fourPlayersHeight = getLoadingPictureHeight(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT, 4)
+  assert(phoneHeight == fullHeight, "a small phone's is " .. phoneHeight .. " high, not " .. fullHeight)
+  assert(fourPlayersHeight == fullHeight, "a column of four's is " .. fourPlayersHeight .. " high, not " .. fullHeight)
+  logger.trace("passed test testTheLoadingPictureIsAsLargeInANarrowColumn")
+end
+
 local function testAResizedCanvasMakesTheColumnsAgain()
   local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
   local scene = openScene(room)
@@ -669,6 +706,7 @@ end
 
 testEveryModeFitsTheCanvas()
 testFourLocalPlayersFitALandscapeCanvas()
+testTheLoadingPictureIsAsLargeInANarrowColumn()
 testAResizedCanvasMakesTheColumnsAgain()
 testPickingAStageShowsItOnTheRow()
 testHoldingACharacterPicksItsStageAndPanels()
