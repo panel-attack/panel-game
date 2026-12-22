@@ -1,3 +1,4 @@
+local GarbageQueue = require("common.engine.GarbageQueue")
 local GarbageQueueTestingUtils = require("common.tests.engine.GarbageQueueTestingUtils")
 local StackReplayTestingUtils = require("common.tests.engine.StackReplayTestingUtils")
 local tableUtils = require("common.lib.tableUtils")
@@ -28,3 +29,19 @@ local function testComboQueueing1()
 end
 
 testComboQueueing1()
+
+-- Garbage a rollback takes back while it is the only garbage on its way isn't due anymore.
+local function testRollbackForgetsWhenTakenBackGarbageIsDue()
+  local queue = GarbageQueue()
+  queue:push({width = 4, height = 1, isMetal = false, isChain = false, frameEarned = 0, rowEarned = 1, colEarned = 1})
+  local copy = {}
+  queue:saveIntoRollbackCopy(copy)
+  local sentAt = GARBAGE_TRANSIT_TIME + GARBAGE_TELEGRAPH_TIME + 1
+  queue:processStagedGarbageForClock(sentAt)
+  assertEqual(queue:getOldestFinishedTransitTime(), sentAt + GARBAGE_DELAY_LAND_TIME)
+
+  queue:restoreFromRollbackCopy(copy, sentAt, false)
+  assert(queue:getOldestFinishedTransitTime() == nil, "the garbage that was taken back is still due")
+end
+
+testRollbackForgetsWhenTakenBackGarbageIsDue()
