@@ -52,14 +52,13 @@ local function runUntilMatchStarts(battleRoom)
   return scene, transition
 end
 
--- Runs the test on a puzzle game started from the puzzle menu on the puzzle, for a player at the given level with a
--- controller configuration, on a navigation stack of its own; restores the player's level and the stack afterwards
+-- Runs the test on a puzzle game started from the puzzle menu on the puzzle at the given puzzle level, for a player with a
+-- controller configuration, on a navigation stack of its own; restores the stack afterwards
 ---@param puzzle Puzzle
 ---@param level integer
 ---@param test fun(game: PuzzleGameScene, player: Player, battleRoom: BattleRoom, transition: Transition?)
 local function withPuzzleGame(puzzle, level, test)
   local originalNavigationStack, originalBattleRoom = GAME.navigationStack, GAME.battleRoom
-  local previousLevel, previousLevelData = GAME.localPlayer.settings.level, GAME.localPlayer.settings.levelData
   local previousPuzzleLevel = config.puzzle_level
   local previousInputMethod = GAME.localPlayer.settings.inputMethod
   local previousLastUsedInputConfiguration = GAME.localPlayer.lastUsedInputConfiguration
@@ -87,22 +86,38 @@ local function withPuzzleGame(puzzle, level, test)
   battleRoom:shutdown()
   GAME.navigationStack, GAME.battleRoom = originalNavigationStack, originalBattleRoom
   config.puzzle_level = previousPuzzleLevel
-  GAME.localPlayer:setLevel(previousLevel)
-  GAME.localPlayer:setLevelData(previousLevelData)
   GAME.localPlayer:setInputMethod(previousInputMethod)
   GAME.localPlayer.lastUsedInputConfiguration = previousLastUsedInputConfiguration
   assert(ok, err)
 end
 
+-- The puzzle level is a setting of its own, apart from the level the player's other modes play at and the config saves
+local function testAPuzzlePlaysAtThePuzzleLevelAndLeavesThePlayersLevelAlone()
+  local savedLevel, savedEndlessLevel = config.level, config.endless_level
+  local level, levelData = GAME.localPlayer.settings.level, GAME.localPlayer.settings.levelData
+  local puzzleLevel = level % 10 + 1
+  withPuzzleGame(clearPuzzleWithSolution(), puzzleLevel, function(game, player)
+    local stack = game.playerStack
+    local preset = LevelPresets.getStyleAndPreset(stack.engine.levelData)
+    assert(preset and preset.level == puzzleLevel, "the stack plays at the puzzle level")
+    assert(stack.level == puzzleLevel, "the stack shows the puzzle level, not " .. tostring(stack.level))
+    assert(player.settings.level == level, "the player's level stays " .. level .. ", not " .. player.settings.level)
+    assert(player.settings.levelData == levelData, "the player's level data stays the same")
+    assert(config.level == savedLevel, "the saved level stays the same")
+    assert(config.endless_level == savedEndlessLevel, "the saved Endless level stays the same")
+  end)
+  logger.trace("passed test testAPuzzlePlaysAtThePuzzleLevelAndLeavesThePlayersLevelAlone")
+end
+
 local function testPlayingTheSolutionLeavesThePlayersSettingsAlone()
   withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom)
-    local levelData = player.settings.levelData
+    local level, levelData = player.settings.level, player.settings.levelData
 
     game:playPuzzleSolution(game:getCurrentPuzzle().solution)
 
     local playback = runUntilMatchStarts(battleRoom)
     assert(playback ~= game, "the solution plays in a match of its own")
-    assert(player.settings.level == 3, "the player's level stays 3, not " .. tostring(player.settings.level))
+    assert(player.settings.level == level, "the player's level stays " .. level .. ", not " .. player.settings.level)
     assert(player.settings.levelData == levelData, "the player's level data stays the same")
     assert(player.settings.inputMethod == "controller", "the player's input method stays the same")
     local stack = playback.playerStack
@@ -116,7 +131,7 @@ local function testPlayingTheSolutionLeavesThePlayersSettingsAlone()
   logger.trace("passed test testPlayingTheSolutionLeavesThePlayersSettingsAlone")
 end
 
-local function testResettingAfterThePlaybackPlaysThePuzzleAtThePlayersLevel()
+local function testResettingAfterThePlaybackPlaysThePuzzleAtThePuzzleLevel()
   withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom)
     game:playPuzzleSolution(game:getCurrentPuzzle().solution)
     local playback = runUntilMatchStarts(battleRoom)
@@ -128,9 +143,9 @@ local function testResettingAfterThePlaybackPlaysThePuzzleAtThePlayersLevel()
     assert(#replay.queuedInputs == 0, "the player plays the puzzle themselves")
     assert(not replay.hintUsed, "no hint is used yet")
     local preset = LevelPresets.getStyleAndPreset(replay.playerStack.engine.levelData)
-    assert(preset and preset.level == 3, "the stack plays at the player's level")
+    assert(preset and preset.level == 3, "the stack plays at the puzzle level")
   end)
-  logger.trace("passed test testResettingAfterThePlaybackPlaysThePuzzleAtThePlayersLevel")
+  logger.trace("passed test testResettingAfterThePlaybackPlaysThePuzzleAtThePuzzleLevel")
 end
 
 local function testRestartingKeepsTheInputConfigurationThePlayerHolds()
@@ -247,8 +262,9 @@ end
 
 logger.info("running PuzzleGameTests")
 testRestartingKeepsTheInputConfigurationThePlayerHolds()
+testAPuzzlePlaysAtThePuzzleLevelAndLeavesThePlayersLevelAlone()
 testPlayingTheSolutionLeavesThePlayersSettingsAlone()
-testResettingAfterThePlaybackPlaysThePuzzleAtThePlayersLevel()
+testResettingAfterThePlaybackPlaysThePuzzleAtThePuzzleLevel()
 testThePauseMenuDrawsOverThePuzzleGoals()
 testPausingHidesTheGoalAndHelpBoxes()
 testAPuzzleWithoutHelpHidesItsHelpBox()

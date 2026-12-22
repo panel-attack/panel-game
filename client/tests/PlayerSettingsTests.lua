@@ -3,6 +3,11 @@ local GameModes = require("common.data.GameModes")
 local LevelPresets = require("common.data.LevelPresets")
 local CharacterSelectScene = require("client.src.scenes.CharacterSelectScene")
 local BattleRoom = require("client.src.BattleRoom")
+local CharacterSelectVsSelfScene = require("client.src.scenes.CharacterSelectVsSelfScene")
+local EndlessMenuScene = require("client.src.scenes.EndlessMenuScene")
+local TimeAttackMenuScene = require("client.src.scenes.TimeAttackMenuScene")
+local TestEndlessSettings = require("client.tests.TestEndlessSettings")
+local TestScreen = require("client.tests.TestScreen")
 
 local function testDifficultyCarouselShouldNotMutatePlayerOnCreation()
 
@@ -104,3 +109,64 @@ local function testVsSelfChangesEndlessClassicSettingsToModern()
 end
 
 testVsSelfChangesEndlessClassicSettingsToModern()
+
+-- Opens the scene as its mode's menu does, runs the test and leaves the mode
+---@param gameModeId string
+---@param sceneClass table
+---@param test fun(scene: CharacterSelectScene)?
+local function openMode(gameModeId, sceneClass, test)
+  local battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(gameModeId))
+  assert(battleRoom, "the battle room is set up")
+  local scene = TestScreen.layOutScene(sceneClass({battleRoom = battleRoom}))
+  if test then
+    test(scene)
+  end
+  battleRoom:shutdown()
+end
+
+---@param style Styles
+---@return fun(scene: CharacterSelectScene)
+local function assertOpensIn(style)
+  return function(scene)
+    local settings = scene.players[1].settings
+    local preset = LevelPresets.getStyleAndPreset(settings.levelData)
+    assert(settings.style == style and preset and preset.style == style, scene.name .. " opens in the style picked in it")
+    assert((scene.ui.levelSelection.parent ~= nil) == (style == GameModes.Styles.MODERN),
+           scene.name .. " shows the selections of its style")
+  end
+end
+
+---@param endlessLevel integer? nil for Classic
+---@param style Styles
+local function testVsSelfLeavesTheEndlessStyleAlone(endlessLevel, style)
+  TestEndlessSettings.with(endlessLevel, function()
+    openMode(GameModes.IDs.ONE_PLAYER_VS_SELF, CharacterSelectVsSelfScene, function(scene)
+      assert(scene.players[1].settings.style == GameModes.Styles.MODERN, "Vs Self is played modern")
+    end)
+    TestEndlessSettings.assertSaved(endlessLevel, "after Vs Self")
+    openMode(GameModes.IDs.ONE_PLAYER_ENDLESS, EndlessMenuScene, assertOpensIn(style))
+    openMode(GameModes.IDs.ONE_PLAYER_VS_SELF, CharacterSelectVsSelfScene)
+    openMode(GameModes.IDs.ONE_PLAYER_TIME_ATTACK, TimeAttackMenuScene, assertOpensIn(style))
+    TestEndlessSettings.assertSaved(endlessLevel, "after Endless and Time Attack")
+  end)
+end
+
+testVsSelfLeavesTheEndlessStyleAlone(nil, GameModes.Styles.CLASSIC)
+testVsSelfLeavesTheEndlessStyleAlone(5, GameModes.Styles.MODERN)
+
+---@param gameModeId string
+---@param sceneClass table
+local function testTheStyleToggleIsSaved(gameModeId, sceneClass)
+  TestEndlessSettings.with(nil, function()
+    openMode(gameModeId, sceneClass, function(scene)
+      local styleSelector = scene.ui.styleSelection.selectors[scene.players[1]]
+      styleSelector:setValue(true)
+      TestEndlessSettings.assertSaved(5, "once Modern is picked")
+      styleSelector:setValue(false)
+      TestEndlessSettings.assertSaved(nil, "once Classic is picked")
+    end)
+  end)
+end
+
+testTheStyleToggleIsSaved(GameModes.IDs.ONE_PLAYER_ENDLESS, EndlessMenuScene)
+testTheStyleToggleIsSaved(GameModes.IDs.ONE_PLAYER_TIME_ATTACK, TimeAttackMenuScene)

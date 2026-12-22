@@ -20,7 +20,8 @@ local StackBehaviours = require("common.data.StackBehaviours")
 ---@field difficulty integer
 ---@field speed integer
 ---@field levelData LevelData
----@field style Styles
+---@field style Styles the style of the mode the player is in
+---@field endlessStyle Styles the style the player picked for Endless and Time Attack
 ---@field wantsRanked boolean
 ---@field inputMethod InputMethod
 
@@ -58,6 +59,7 @@ function(self, name, publicId, isLocal)
   ---@type LevelData
   settings.levelData = LevelPresets.getModern(1)
   settings.style = GameModes.Styles.MODERN
+  settings.endlessStyle = GameModes.Styles.MODERN
   settings.characterId = ""
   settings.stageId = ""
   settings.panelId = ""
@@ -82,6 +84,7 @@ function(self, name, publicId, isLocal)
   -- they can register a callback with each signal via Signal.connectSignal
   -- there are a few more signals in MatchParticipant (which is why we don't have to explicitly declare us as emitting Signals again)
   self:createSignal("styleChanged")
+  self:createSignal("endlessStyleChanged")
   self:createSignal("difficultyChanged")
   self:createSignal("startingSpeedChanged")
   self:createSignal("levelChanged")
@@ -102,11 +105,20 @@ function Player:reset()
   self:unrestrictInputs()
 end
 
+---@return StackSettings
+function Player:getStackSettings()
+  return {
+    style = self.settings.style,
+    level = self.settings.level,
+    levelData = self.settings.levelData,
+    inputMethod = self.settings.inputMethod,
+  }
+end
+
 ---@param engineStack Stack
----@param stackSettings StackSettings? settings the stack plays with instead of the player's own
+---@param stackSettings StackSettings
 ---@return PlayerStack
 function Player:createClientStack(engineStack, stackSettings)
-  stackSettings = stackSettings or {}
   local args = {
     engine = engineStack,
     player_number = self.playerNumber,
@@ -115,11 +127,11 @@ function Player:createClientStack(engineStack, stackSettings)
     player = self,
   }
 
-  local presetInfo = LevelPresets.getStyleAndPreset(stackSettings.levelData or self.settings.levelData)
+  local presetInfo = LevelPresets.getStyleAndPreset(stackSettings.levelData)
   if presetInfo then
     if presetInfo.style == GameModes.Styles.MODERN then
       if presetInfo.level then
-        args.level = stackSettings.level or self.settings.level
+        args.level = stackSettings.level
       end
     else
       if presetInfo.difficulty then
@@ -193,6 +205,15 @@ function Player:setStyle(style)
   if style ~= self.settings.style then
     self.settings.style = style
     self:emitSignal("styleChanged", style)
+  end
+end
+
+-- Sets the style the player picked for Endless and Time Attack, which the other modes leave alone
+---@param style Styles
+function Player:setEndlessStyle(style)
+  if style ~= self.settings.endlessStyle then
+    self.settings.endlessStyle = style
+    self:emitSignal("endlessStyleChanged", style)
   end
 end
 
@@ -285,11 +306,12 @@ function Player.createLocalPlayerFromConfig()
   player:setWantsRanked(config.ranked)
   player:setInputMethod(config.inputMethod)
   if config.endless_level then
-    player:setStyle(GameModes.Styles.MODERN)
+    player:setEndlessStyle(GameModes.Styles.MODERN)
   else
-    player:setStyle(GameModes.Styles.CLASSIC)
+    player:setEndlessStyle(GameModes.Styles.CLASSIC)
     player:setSpeed(config.endless_speed)
   end
+  player:setStyle(player.settings.endlessStyle)
 
   return player
 end

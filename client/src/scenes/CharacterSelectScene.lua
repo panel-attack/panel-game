@@ -82,22 +82,31 @@ function CharacterSelectScene:load()
   self.ui.playerInfos = {}
   -- the grid each scene adds is centered on the canvas
   self.uiRoot:setLayoutRule("childAlignment", Layout.CENTER)
+
+  for _, player in ipairs(self.players) do
+    if player.isLocal and self:isLevelPickedBy(player) then
+      self:initializeFromLocalPlayerSettings(player)
+    end
+  end
   self:customLoad()
-  
+
   self:createInputDeviceOverlay()
 
   self:setChangeInputButtonVisibility(false)
   self:setChangeInputButtonVisibleIfNeeded()
 
   for _, player in ipairs(self.players) do
-    if player:isHuman() then
-      if player.isLocal then
-        self:initializeFromLocalPlayerSettings(player)
-      end
+    if self:isLevelPickedBy(player) then
       player:connectSignal("levelDataChanged", self, self.onLevelDataChanged)
       self:onLevelDataChanged(player.settings.levelData, player)
     end
   end
+end
+
+---@param player MatchParticipant
+---@return boolean # whether the player picks the level they play at, rather than the room setting it or a computer having none
+function CharacterSelectScene:isLevelPickedBy(player)
+  return player:isHuman() and self.battleRoom.stackSettingOverrides[player] == nil
 end
 
 function CharacterSelectScene:onLevelDataChanged(levelData, player)
@@ -158,9 +167,10 @@ function CharacterSelectScene:createPlayerIcon(player)
 
   playerIcon:addChild(selectedCharacterIcon)
 
-  if player.settings.style == GameModes.Styles.MODERN and player.settings.level then
+  local stackSettings = self.battleRoom:getStackSettings(player)
+  if stackSettings.style == GameModes.Styles.MODERN then
     local levelIcon = ui.ImageContainer({
-      image = themes[config.theme].images.IMG_levels[player.settings.level],
+      image = themes[config.theme].images.IMG_levels[stackSettings.level],
       layoutRules = {floating = Layout.floatAt("rightBottom", -2, -2)}
     })
 
@@ -623,7 +633,7 @@ function CharacterSelectScene:createPanelCarousel(player)
     isEnabled = player.isLocal,
     layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}}
   })
-  panelCarousel:setColorCount(player.settings.levelData.colors)
+  panelCarousel:setColorCount(self.battleRoom:getStackSettings(player).levelData.colors)
   panelCarousel:loadPanels()
 
   panelCarousel.onPassengerUpdateCallback = function(carousel, selectedPassenger)
