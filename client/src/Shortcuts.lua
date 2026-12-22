@@ -4,6 +4,33 @@ local inputFieldManager = require("client.src.ui.inputFieldManager")
 local FileUtils = require("client.src.FileUtils")
 local logger = require("common.lib.logger")
 local PanelLoader = require("client.src.mods.PanelLoader")
+local BugReportScene = require("client.src.scenes.BugReportScene")
+local BugReport = require("client.src.BugReport")
+
+local BUG_REPORT_HOLD_SECONDS = 3
+local bugReportOpenedByHold = {}
+local frameBeforeStartWentDown = {}
+
+---@param index integer the input configuration's
+local function releaseFrameBeforeStartWentDown(index)
+  if frameBeforeStartWentDown[index] then
+    frameBeforeStartWentDown[index]:release()
+    frameBeforeStartWentDown[index] = nil
+  end
+end
+
+-- Copies the frame when a configuration's Start goes down, before any scene sees the press, as a match pauses on Start and hides
+-- its boards. Releases the copy when Start is let go.
+---@param index integer the input configuration's
+---@param inputConfiguration InputConfiguration
+local function keepFrameBeforeStartWentDown(index, inputConfiguration)
+  if inputConfiguration.isDown["Start"] then
+    releaseFrameBeforeStartWentDown(index)
+    frameBeforeStartWentDown[index] = BugReport.copyFrame(GAME.globalCanvas)
+  elseif not inputConfiguration.isPressed["Start"] then
+    releaseFrameBeforeStartWentDown(index)
+  end
+end
 
 local function runSystemCommands()
   if input.allKeys.isDown["d"] then
@@ -112,7 +139,41 @@ local function modifyWinCounts(functionIndex)
   end
 end
 
+-- Whether the scene runs a match a scene over it would end: that stops the match, which the other player's game only waits
+-- for so long
+---@param scene Scene
+---@return boolean
+local function isPlayingMatchThatCannotPause(scene)
+  local match = scene.match
+  return match ~= nil and not match.ended and not match.supportsPause and match:hasLocalPlayer()
+end
+
+-- Opens a bug report about the scene the player is in once a configuration has held Up and Start long enough, once per hold;
+-- in a match that can't pause, only once it has ended
+local function openBugReportOnHold()
+  for i, inputConfiguration in ipairs(input.inputConfigurations) do
+    keepFrameBeforeStartWentDown(i, inputConfiguration)
+    local upSeconds = inputConfiguration.isPressed["Up"] or 0
+    local startSeconds = inputConfiguration.isPressed["Start"] or 0
+    local heldSeconds = math.min(upSeconds, startSeconds)
+    if heldSeconds < BUG_REPORT_HOLD_SECONDS then
+      bugReportOpenedByHold[i] = nil
+    elseif not bugReportOpenedByHold[i] then
+      local activeScene = GAME.navigationStack:getActiveScene()
+      if activeScene and not isPlayingMatchThatCannotPause(activeScene) then
+        bugReportOpenedByHold[i] = true
+        if not GAME.navigationStack:containsScene(BugReportScene) then
+          GAME.navigationStack:push(BugReportScene({reportedScene = activeScene, frame = frameBeforeStartWentDown[i]}))
+        end
+        releaseFrameBeforeStartWentDown(i)
+      end
+    end
+  end
+end
+
 function handleShortcuts()
+  openBugReportOnHold()
+
   if input.allKeys.isDown["f2"] or input.allKeys.isDown["printscreen"] then
     takeScreenshot()
   end

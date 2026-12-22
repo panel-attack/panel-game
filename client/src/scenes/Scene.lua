@@ -26,6 +26,7 @@ local Signal = require("common.lib.signal")
 ---@field page MenuPage? the page of a scene that shows one, whose top bar the navigation stack names the scenes below on
 ---@field hintRoomOnRight number? how far the hints stay from the screen's right edge, clear of something the scene shows beside
 --- them; the hint bar's own room when nil
+---@field showsSecrets boolean? true for a scene that shows what logs the player in, which a bug report then takes no screenshot of
 ---@overload fun(sceneParams: table): Scene
 local Scene = class(
 ---@param self Scene

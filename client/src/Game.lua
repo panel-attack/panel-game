@@ -76,6 +76,7 @@ end
 ---@field config UserConfig
 ---@field puzzleSets table<string, PuzzleSet>
 ---@field lastReplayPath string? the file the last replay was saved to
+---@field lastFinishedMatchReplay ReplayV3? the replay of the match that ended last, played or watched, which a bug report sends along
 ---@field crashTrace string?
 ---@field theme Theme
 ---@field focused boolean
@@ -582,25 +583,9 @@ function Game:isUpdaterOutdated()
 end
 
 function Game.errorData(errorString, traceBack)
-  local systemInfo = system.getOsInfo()
-  local loveVersion = system.loveVersionString()
-  local username = config.name or "Unknown"
-  local buildVersion = GAME:releaseVersionName()
-
-  local name, version, vendor, device = love.graphics.getRendererInfo()
-  local rendererInfo = name .. ";" .. version .. ";" .. vendor .. ";" .. device
-
-  local errorData = {
-      stack = traceBack,
-      name = username,
-      error = errorString,
-      engine_version = consts.ENGINE_VERSION,
-      release_version = buildVersion,
-      operating_system = systemInfo,
-      love_version = loveVersion,
-      rendererInfo = rendererInfo,
-      theme = config.theme
-    }
+  local errorData = system.getReportInfo()
+  errorData.stack = traceBack
+  errorData.error = errorString
 
   return errorData
 end

@@ -6,6 +6,8 @@ local UIKeyPress = require("client.src.input.UIKeyPress")
 local inputManager = require("client.src.inputManager")
 
 local FIELD_SIZING = {horizontal = Layout.grow(180), vertical = Layout.fit(40)}
+local WRAPPING_FIELD_SIZING = {horizontal = Layout.grow(180), vertical = Layout.fit(150)}
+local TITLE_SIZING_BESIDE_WRAPPING_FIELD = {horizontal = Layout.FIT}
 
 ---@class FieldMenuItemOptions : MenuItemOptions
 ---@field title string localization key of the row's title, or the text itself when translate is false
@@ -45,7 +47,12 @@ function(self, options)
   self:addIconAndTexts(options)
   self.field.typingAreas = {self, self.suggestionList}
   self.field:detach()
-  self.field:setLayoutRule("sizing", FIELD_SIZING)
+  if self.field.wrapsText then
+    self.title.parent:setLayoutRule("sizing", TITLE_SIZING_BESIDE_WRAPPING_FIELD)
+    self.field:setLayoutRule("sizing", WRAPPING_FIELD_SIZING)
+  else
+    self.field:setLayoutRule("sizing", FIELD_SIZING)
+  end
   self:addControl(self.field)
 end, MenuItem)
 

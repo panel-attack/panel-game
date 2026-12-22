@@ -347,7 +347,7 @@ local function testSettingsHoldsThePagesAndTheOtherScreens()
     withMainMenu(function(stack)
       openRow(stack, "menu_settings")
       assertEqual(titlesOf(shownPage(stack).shownRows), "op_general,op_graphics,op_audio,op_language,menu_controls,menu_profile," ..
-                  "menu_mods,op_about,menu_developer", "Settings' rows")
+                  "menu_mods,op_help,menu_developer", "Settings' rows")
     end)
   end)
   logger.trace("passed test testSettingsHoldsThePagesAndTheOtherScreens")
@@ -618,8 +618,8 @@ local function testModsOpensModManagement()
   logger.trace("passed test testModsOpensModManagement")
 end
 
--- About lists the guides, each opening its webpage, then System info, opening its screen
-local function testAboutListsTheGuidesAndSystemInfo()
+-- Help lists the guides, each opening its webpage, then System info and Report a bug, opening their screens
+local function testHelpListsTheGuidesSystemInfoAndReportingABug()
   withDebugRows(false, function()
     local openURL = love.system.openURL
     local opened
@@ -628,30 +628,36 @@ local function testAboutListsTheGuidesAndSystemInfo()
     end
     local ok, err = pcall(withMainMenu, function(stack)
       openRow(stack, "menu_settings")
-      local rows = pageRowsOf(stack, "op_about")
+      local rows = pageRowsOf(stack, "op_help")
       assertEqual(titlesOf(rows), "menu_guide_themes,mod_manage_characters,mod_manage_stages,menu_guide_panels,menu_guide_puzzles," ..
-                  "menu_guide_attack_files,op_about_installing_mods,menu_system_info", "About's rows")
+                  "menu_guide_attack_files,op_about_installing_mods,menu_system_info,op_report_bug", "Help's rows")
       press(stack, UIKeyPress.BACK)
-      local characters = selectPageRow(stack, "op_about", "mod_manage_characters")
-      local about = stack:getActiveScene()
+      local characters = selectPageRow(stack, "op_help", "mod_manage_characters")
+      local help = stack:getActiveScene()
       assertEqual(characters.subtitle.text, "menu_guide_sub", "The line under a guide")
       press(stack, UIKeyPress.SELECT)
       assertEqual(opened, "https://github.com/panel-attack/panel-game/blob/beta/docs/characters.md", "The guide's webpage")
-      assert(stack:getActiveScene() == about, "a guide opens no scene")
-      local menu = about.page.menu
-      while menu.selectedIndex < #rows do
+      assert(stack:getActiveScene() == help, "a guide opens no scene")
+      local menu = help.page.menu
+      while menu.selectedIndex < #rows - 1 do
         press(stack, UIKeyPress.DOWN)
       end
       press(stack, UIKeyPress.SELECT)
       local systemInfo = stack:getActiveScene()
       assertEqual(systemInfo.name, "SystemInfoScene", "The scene System info opens")
-      assertEqual(systemInfo.page.topBar.crumb.text, loc("menu_settings") .. "  ›  " .. loc("op_about") .. "  ›",
+      assertEqual(systemInfo.page.topBar.crumb.text, loc("menu_settings") .. "  ›  " .. loc("op_help") .. "  ›",
                   "System info's crumb, the menus it was opened from")
+      press(stack, UIKeyPress.BACK)
+      press(stack, UIKeyPress.DOWN)
+      press(stack, UIKeyPress.SELECT)
+      local bugReport = stack:getActiveScene()
+      assertEqual(bugReport.name, "BugReportScene", "The scene Report a bug opens")
+      assert(bugReport.draft.reportedScene == help, "the report is of the menu it was opened from")
     end)
     love.system.openURL = openURL
     assert(ok, err)
   end)
-  logger.trace("passed test testAboutListsTheGuidesAndSystemInfo")
+  logger.trace("passed test testHelpListsTheGuidesSystemInfoAndReportingABug")
 end
 
 -- The scale row shows the slider for a fixed scale under it on the Graphics page, where it is
@@ -986,7 +992,7 @@ testLanguageIsPickedOnItsPage()
 testProfileEditsTheNameAndEachOnlineId()
 testProfileListsTheServersWithAnOnlineIdOnComingBack()
 testModsOpensModManagement()
-testAboutListsTheGuidesAndSystemInfo()
+testHelpListsTheGuidesSystemInfoAndReportingABug()
 testFixedScaleShowsItsSliderOnlyWhenPicked()
 testLeavingGraphicsStopsShowingTheScale()
 testSwitchingTheThemeShowsItsBackground()

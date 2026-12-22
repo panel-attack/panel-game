@@ -605,6 +605,7 @@ end
 
 ---@param match ClientMatch
 function GameBaseScene:genericOnMatchEnded(match)
+  GAME.lastFinishedMatchReplay = match.replay
   self:setupGameOver()
   -- matches always sort players to have locals in front so if 1 isn't local, none is
   if match.players[1].isLocal then

@@ -366,6 +366,20 @@ function ServerProtocol.denyLogin(reason, banDuration)
   }
 end
 
+-- Whether the server stored the bug report the client sent
+---@param saved boolean
+---@return {messageType: table, messageText: ServerMessage}
+function ServerProtocol.sendBugReportResult(saved)
+  return {
+    messageType = msgTypes.jsonMessage,
+    messageText = {
+      sender = "server",
+      type = "bugReportResult",
+      content = {saved = saved},
+    },
+  }
+end
+
 local gameResultTemplate = {
   sender = "room",
   senderId = nil,
