@@ -191,6 +191,7 @@ local allTests = {
   "client.tests.ChallengeModeTests",
   "client.tests.ChallengeModeMenuTests",
   "client.tests.ChallengeModeRecapSceneTests",
+  "client.tests.DifficultyPanelTests",
   "client.tests.ChallengeModePlayerStackSoundTests",
   "client.tests.MenuTests",
   "client.tests.ButtonGroupTests",

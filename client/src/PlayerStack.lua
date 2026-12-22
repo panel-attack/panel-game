@@ -1121,8 +1121,8 @@ end
 function PlayerStack:createDifficultyPanel()
   local panel = BackingPanel({layoutRules = {sizing = {horizontal = Layout.fixed(DIFFICULTY_PANEL_WIDTH), vertical = Layout.FIT}}})
   local name = loc(LevelPresets.CLASSIC_DIFFICULTY_NAME_KEYS[self.difficulty])
-  local tile = MenuCardTile({caption = "difficulty", value = name})
-  tile:setLayoutRule("childAlignment", Layout.CENTER_HORIZONTALLY)
+  local tile = MenuCardTile({caption = "difficulty", value = name, centersText = true})
+  tile:setLayoutRule("padding", MenuCardTile.NARROW_PADDING)
   panel:addChild(tile)
   return panel
 end
