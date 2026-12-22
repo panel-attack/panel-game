@@ -806,7 +806,6 @@ function Theme:loadMultibar()
 
   self.images.IMG_healthbar = self:load_theme_img("healthbar")
 
-  self.images.IMG_multibar_frame = self:load_theme_img("multibar_frame")
   self.images.IMG_multibar_prestop_bar = self:load_theme_img("multibar_prestop_bar")
   self.images.IMG_multibar_stop_bar = self:load_theme_img("multibar_stop_bar")
   self.images.IMG_multibar_shake_bar = self:load_theme_img("multibar_shake_bar")
