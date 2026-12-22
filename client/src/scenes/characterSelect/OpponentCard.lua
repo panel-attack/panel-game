@@ -6,6 +6,7 @@ local PickableMods = require("client.src.scenes.characterSelect.PickableMods")
 local PlayerStatusPicture = require("client.src.scenes.characterSelect.PlayerStatusPicture")
 local PlayerTexts = require("client.src.scenes.characterSelect.PlayerTexts")
 local PingLabel = require("client.src.scenes.characterSelect.PingLabel")
+local WinsBadge = require("client.src.scenes.characterSelect.WinsBadge")
 
 local FULL_HEIGHT = 132
 local COMPACT_HEIGHT = 56
@@ -13,9 +14,11 @@ local PADDING = {left = 14, right = 10, top = 6, bottom = 6}
 local PART_GAP = 12
 local LINE_SIZING = {horizontal = Layout.GROW, vertical = Layout.FIT}
 local STAGE_HEIGHT = 42
-local PANELS_HEIGHT = 48
+local PANELS_HEIGHT = 42
+local MOD_LINE_GAP = 8
 local LEVEL_SIZE = 22
 local STATS_FONT_SIZE = 13
+local THREE_DIGIT_PING_WIDTH = 46
 local READY_SHARE = 0.92
 local DRAW_STATES = {"default", "ready"}
 
@@ -24,6 +27,7 @@ local DRAW_STATES = {"default", "ready"}
 ---@field room BattleRoom
 ---@field animator Animator
 ---@field isCompact boolean whether it is one line, without the stage and the panels, to fit many
+---@field countsWins boolean
 ---@field getText (fun(room: BattleRoom): string)? already translated text to show in place of the player's stats
 
 -- What a player set up elsewhere, such as online, plays with: their name, league and stats, character, stage, panels and level,
@@ -33,6 +37,7 @@ local DRAW_STATES = {"default", "ready"}
 ---@field options OpponentCardOptions
 ---@field leagueArea UiElement holds the picture of the player's league
 ---@field statsLabel Label
+---@field winsBadge WinsBadge? nil in a mode that doesn't count wins
 ---@field levelArea UiElement holds the picture of the player's level, or their classic speed and difficulty
 ---@field pictureAreas table<PickableModKind, UiElement> holds the picture of each mod shown
 ---@field characterSize number
@@ -55,6 +60,10 @@ function(self, options)
   end
   self:showPick(PickableMods.character)
   self:showStats()
+  if self.player:isHuman() then
+    self:showLevel()
+    self:showRating()
+  end
   self:connectToPlayer()
 end, ui.UiElement)
 OpponentCard.TYPE = "OpponentCard"
@@ -88,7 +97,6 @@ function OpponentCard:connectToPlayer()
     player:connectSignal(PickableMods.stage.changedSignal, self, showStage)
     player:connectSignal(PickableMods.panels.changedSignal, self, showPanels)
   end
-  player:connectSignal("winsChanged", self, OpponentCard.showStats)
   player:connectSignal("winrateChanged", self, OpponentCard.showStats)
   if not player:isHuman() then
     return
@@ -109,6 +117,22 @@ local function createText(text, fontSize, colorName)
                    shrinksToFit = true})
 end
 
+-- Returns the player's level over their ping
+---@param widthSizing LayoutSizing
+---@return UiElement
+function OpponentCard:createSettings(widthSizing)
+  local settings = ui.UiElement({layoutRules = {
+    sizing = {horizontal = widthSizing, vertical = Layout.FIT}, layoutDirection = "topToBottom", childGap = 3,
+    childAlignment = {x = "right"}
+  }})
+  self.levelArea = ui.UiElement({})
+  settings:addChild(self.levelArea)
+  if self.options.room.online then
+    settings:addChild(PingLabel({player = self.player --[[@as Player]], fontSize = STATS_FONT_SIZE}))
+  end
+  return settings
+end
+
 ---@return UiElement
 function OpponentCard:createMainLine()
   local player, options = self.player, self.options
@@ -125,13 +149,13 @@ function OpponentCard:createMainLine()
   self.statsLabel = createText("", STATS_FONT_SIZE, Theme.TEXT_COLOR_NAMES.SUBTITLE)
   texts:addChild(self.statsLabel)
   line:addChild(texts)
-  local settings = ui.UiElement({layoutRules = {layoutDirection = "topToBottom", childGap = 3, childAlignment = {x = "right"}}})
-  self.levelArea = ui.UiElement({})
-  settings:addChild(self.levelArea)
-  if options.room.online then
-    settings:addChild(PingLabel({player = player --[[@as Player]], fontSize = STATS_FONT_SIZE}))
+  if options.countsWins then
+    self.winsBadge = WinsBadge.create(player, options.room)
+    line:addChild(self.winsBadge)
   end
-  line:addChild(settings)
+  if isCompact then
+    line:addChild(self:createSettings(Layout.fit(THREE_DIGIT_PING_WIDTH)))
+  end
   self.characterSize = 66
   if isCompact then
     self.characterSize = 44
@@ -145,22 +169,18 @@ function OpponentCard:createMainLine()
                                               loadingHeight = self.characterSize * READY_SHARE,
                                               layoutRules = {floating = Layout.floatAt("centerCenter")}}))
   line:addChild(characterArea)
-  if player:isHuman() then
-    ---@cast player Player
-    self:showLevel()
-    self:showRating()
-  end
   return line
 end
 
 ---@return UiElement
 function OpponentCard:createModLine()
-  local line = ui.UiElement({layoutRules = {sizing = LINE_SIZING, childGap = PART_GAP, childAlignment = Layout.CENTER_VERTICALLY}})
+  local line = ui.UiElement({layoutRules = {sizing = LINE_SIZING, childGap = MOD_LINE_GAP, childAlignment = Layout.CENTER_VERTICALLY}})
   for _, kind in ipairs({PickableMods.stage, PickableMods.panels}) do
     self.pictureAreas[kind] = ui.UiElement({})
     line:addChild(self.pictureAreas[kind])
     self:showPick(kind)
   end
+  line:addChild(self:createSettings(Layout.grow(THREE_DIGIT_PING_WIDTH)))
   return line
 end
 
@@ -189,13 +209,15 @@ function OpponentCard:showPick(kind)
   showOnly(self.pictureAreas[kind], kind.createPicture(id, height))
 end
 
+-- Shows the player's stats a line each, or only the first of them on a compact card
 function OpponentCard:showStats()
   local options = self.options
-  local text
+  local stats = PlayerTexts.listStats(self.player, options.room.online)
+  local text = table.concat(stats, "\n")
   if options.getText then
     text = options.getText(options.room)
-  else
-    text = PlayerTexts.getStatsText(self.player, options.room.online)
+  elseif options.isCompact then
+    text = stats[1]
   end
   self.statsLabel:setText(text, nil, false)
 end

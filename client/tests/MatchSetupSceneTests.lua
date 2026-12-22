@@ -15,6 +15,8 @@ local MatchSetupScenes = require("client.src.scenes.MatchSetupScenes")
 local HoldToLeave = require("client.src.scenes.characterSelect.HoldToLeave")
 local PickableMods = require("client.src.scenes.characterSelect.PickableMods")
 local OpponentCard = require("client.src.scenes.characterSelect.OpponentCard")
+local ModPickerPage = require("client.src.scenes.characterSelect.ModPickerPage")
+local Theme = require("client.src.mods.Theme")
 local Layout = require("client.src.ui.Layout")
 local TestInput = require("client.tests.TestInput")
 local TestScreen = require("client.tests.TestScreen")
@@ -285,6 +287,21 @@ local function testOnlyACharacterThatBringsSomethingOffersTheHold()
   logger.trace("passed test testOnlyACharacterThatBringsSomethingOffersTheHold")
 end
 
+local function testAPickerOpenedOnRandomOverFoldersOffersNoHold()
+  withSuperSelectPicker(function(_, column, player)
+    player:setCharacter(consts.RANDOM_CHARACTER_SPECIAL_VALUE)
+    local top = PickableMods.getTopFolder(PickableMods.character)
+    local page = ModPickerPage({
+      kind = PickableMods.character, folder = {node = top.node, folders = {top}, modIds = {visibleCharacters[1]}, allIds = top.allIds},
+      isTop = true, player = player, width = column.options.width, onPick = function() end, onOpenFolder = function() end,
+      onBack = function() end
+    })
+    assert(page.menu.selectedIndex == 1 and not page:getSelectedTile(), "it opens on the row of random")
+    assert(not page.prompt.isVisible, "random can't be held")
+  end)
+  logger.trace("passed test testAPickerOpenedOnRandomOverFoldersOffersNoHold")
+end
+
 local function testReadyKeepsTheOtherRowsAsTheyAre()
   local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 2)
   local scene = openScene(room)
@@ -385,8 +402,7 @@ local function testAnOpponentsCardFollowsThem()
          "the character is shown")
   opponent:setRating(1500)
   opponent:setWinCount(3)
-  assert(card.statsLabel.text:find("1500", 1, true) and card.statsLabel.text:find(loc("ss_wins") .. " 3", 1, true),
-         "the rating and wins are shown: " .. card.statsLabel.text)
+  assert(card.statsLabel.text:find("1500", 1, true), "the rating is shown: " .. card.statsLabel.text)
   assert(card:getCurrentDrawState() == "default", "they aren't ready")
   opponent:setLoaded(true)
   opponent:setWantsReady(true)
@@ -394,6 +410,38 @@ local function testAnOpponentsCardFollowsThem()
   scene:layOut()
   closeRoom(room)
   logger.trace("passed test testAnOpponentsCardFollowsThem")
+end
+
+-- An element that doesn't fit its parent stops a debug build, so laying the card out is the check
+local function testASlowOpponentsCardFitsANarrowPhone()
+  local pingOf = GAME.netClient.pingOf
+  GAME.netClient.pingOf = function()
+    return {average = 1450, jitter = 5}
+  end
+  GAME:setCanvasSize(375, 667)
+  local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
+  room.players[2]:setWinCount(128)
+  local scene = openScene(room)
+  assertIsOnCanvas(scene.opponentsPanel.cards[1].levelArea, "the level of a slow opponent")
+  GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  GAME.netClient.pingOf = pingOf
+  closeRoom(room)
+  logger.trace("passed test testASlowOpponentsCardFitsANarrowPhone")
+end
+
+-- Whoever has won the most has their wins in the accent color, and nobody while it is a tie
+local function testTheWinsShowWhoIsAhead()
+  local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
+  local scene = openScene(room)
+  local mine, theirs = scene.columns[1].winsBadge.label, scene.opponentsPanel.cards[1].winsBadge.label
+  local normal, accent = Theme.getTextColor(Theme.TEXT_COLOR_NAMES.NORMAL), Theme.getTextColor(Theme.TEXT_COLOR_NAMES.ACCENT)
+  assert(mine.text == "0" and mine.textColor == normal and theirs.textColor == normal, "nobody is ahead at first")
+  room.players[2]:setWinCount(3)
+  assert(theirs.text == "3" and theirs.textColor == accent and mine.textColor == normal, "the opponent is ahead")
+  room.players[1]:setWinCount(4)
+  assert(mine.text == "4" and mine.textColor == accent and theirs.textColor == normal, "the player overtakes them")
+  closeRoom(room)
+  logger.trace("passed test testTheWinsShowWhoIsAhead")
 end
 
 -- A player who just joined online has told nothing of their panels yet
@@ -480,12 +528,15 @@ testPickingAStageShowsItOnTheRow()
 testHoldingACharacterPicksItsStageAndPanels()
 testAShortSelectPicksTheCharacterAlone()
 testOnlyACharacterThatBringsSomethingOffersTheHold()
+testAPickerOpenedOnRandomOverFoldersOffersNoHold()
 testReadyKeepsTheOtherRowsAsTheyAre()
 testAHeldBackLeavesAndATapDoesNot()
 testAnotherPlayersTapDoesNotEndAHold()
 testAMatchEndsAHold()
 testASpectatorHoldsBackToLeave()
 testAnOpponentsCardFollowsThem()
+testASlowOpponentsCardFitsANarrowPhone()
+testTheWinsShowWhoIsAhead()
 testAnOpponentsPanelsShowOnceTheyAreKnown()
 testTheStyleChangesTheRowsAndTheRecords()
 testTheRowsScrollOnlyWhereTheyDoNotFit()

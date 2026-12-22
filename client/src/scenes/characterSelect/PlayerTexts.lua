@@ -34,19 +34,18 @@ function PlayerTexts.getRatingText(player)
   return text
 end
 
--- Returns the player's wins and win rate, after their rating online
+-- Returns the player's win rate, after their rating online
 ---@param player MatchParticipant
 ---@param isOnline boolean
----@return string
-function PlayerTexts.getStatsText(player, isOnline)
+---@return string[]
+function PlayerTexts.listStats(player, isOnline)
   local parts = {}
   if isOnline then
     ---@cast player Player
     parts[1] = PlayerTexts.getRatingText(player)
   end
-  parts[#parts + 1] = loc("ss_wins") .. " " .. player:getWinCountForDisplay()
   parts[#parts + 1] = loc("ss_winrate") .. " " .. player.winrate .. "%"
-  return PlayerTexts.join(parts)
+  return parts
 end
 
 -- Returns the speed and difficulty of a player on classic, nil for one on a modern level

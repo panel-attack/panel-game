@@ -10,10 +10,11 @@ local PlayerSettingRows = require("client.src.scenes.characterSelect.PlayerSetti
 local PlayerStatusPicture = require("client.src.scenes.characterSelect.PlayerStatusPicture")
 local PlayerTexts = require("client.src.scenes.characterSelect.PlayerTexts")
 local PingLabel = require("client.src.scenes.characterSelect.PingLabel")
+local WinsBadge = require("client.src.scenes.characterSelect.WinsBadge")
 
 local ROW_GAP = 8
 local HEADER_HEIGHT = 60
-local HEADER_PADDING = {left = 18, right = 14, top = 0, bottom = 0}
+local HEADER_PADDING = {left = 18, right = 20, top = 0, bottom = 0}
 local RECORDS_PADDING = {left = 0, right = 0, top = 8, bottom = 8}
 local NAME_FONT_SIZE = 20
 local STATS_FONT_SIZE = 13
@@ -24,6 +25,7 @@ local SELECTION_FRAME_REACH = 18
 local CLIPPED_MENU_PADDING = {left = 0, right = 0, top = SELECTION_FRAME_REACH, bottom = SELECTION_FRAME_REACH}
 local CLIPPED_MENU_CLIP = {vertical = true}
 local FILLS = {horizontal = Layout.GROW, vertical = Layout.GROW}
+local LEAST_WIDTH_FOR_STATUS_BESIDE_NAME = 360
 local LINE_SIZING = {horizontal = Layout.GROW, vertical = Layout.FIT}
 
 ---@class PlayerColumnOptions : UiElementOptions
@@ -44,6 +46,7 @@ local LINE_SIZING = {horizontal = Layout.GROW, vertical = Layout.FIT}
 ---@field player Player
 ---@field options PlayerColumnOptions
 ---@field statsLabel Label
+---@field winsBadge WinsBadge? nil in a mode that doesn't count wins
 ---@field records UiElement holds the last and best result at the picked settings
 ---@field body UiElement holds the page shown
 ---@field page PopInElement the rows or a picker's page
@@ -89,7 +92,7 @@ function PlayerColumn:connectToPlayers()
   player:connectSignal("wantsReadyChanged", self, PlayerColumn.onReadyChanged)
   player:connectSignal("styleChanged", self, PlayerColumn.refreshRows)
   player:connectSignal("levelDataChanged", self, PlayerColumn.refreshRecords)
-  for _, signalName in ipairs({"ratingChanged", "leagueChanged", "winsChanged", "winrateChanged"}) do
+  for _, signalName in ipairs({"ratingChanged", "leagueChanged", "winrateChanged"}) do
     player:connectSignal(signalName, self, PlayerColumn.refreshStats)
   end
   for _, participant in ipairs(self.options.room.players) do
@@ -113,20 +116,31 @@ function PlayerColumn:createHeader()
   local texts = ui.UiElement({layoutRules = {sizing = LINE_SIZING, layoutDirection = "topToBottom"}})
   texts:addChild(ui.Label({text = PlayerTexts.getName(player), translate = false, fontName = Theme.FONT_NAMES.HEADING,
                            fontSize = NAME_FONT_SIZE, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL, shrinksToFit = true}))
-  local line = ui.UiElement({layoutRules = {sizing = LINE_SIZING, childGap = 10}})
+  local line = ui.UiElement({layoutRules = {sizing = LINE_SIZING, childGap = 10, childAlignment = Layout.CENTER_VERTICALLY}})
   self.statsLabel = ui.Label({text = "", translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = STATS_FONT_SIZE,
                               textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE, shrinksToFit = true})
   line:addChild(self.statsLabel)
   if options.room.online then
     line:addChild(PingLabel({player = player, fontSize = STATS_FONT_SIZE}))
   end
+  local isNarrow = options.width < LEAST_WIDTH_FOR_STATUS_BESIDE_NAME
+  if isNarrow then
+    line:addChild(PlayerStatusPicture({player = player, animator = options.animator, readyHeight = STATS_FONT_SIZE,
+                                       loadingHeight = STATS_FONT_SIZE}))
+  end
   texts:addChild(line)
   header:addChild(texts)
+  if not isNarrow then
+    header:addChild(PlayerStatusPicture({player = player, animator = options.animator, readyHeight = READY_HEIGHT,
+                                         loadingHeight = LOADING_HEIGHT}))
+  end
   self.records = ui.UiElement({layoutRules = {sizing = {horizontal = Layout.FIT, vertical = Layout.GROW}, childGap = 8,
                                               padding = RECORDS_PADDING}})
   header:addChild(self.records)
-  header:addChild(PlayerStatusPicture({player = player, animator = options.animator, readyHeight = READY_HEIGHT,
-                                       loadingHeight = LOADING_HEIGHT}))
+  if options.setup.countsWins then
+    self.winsBadge = WinsBadge.create(player, options.room)
+    header:addChild(self.winsBadge)
+  end
   return header
 end
 
@@ -134,7 +148,7 @@ function PlayerColumn:refreshStats()
   local countsWins = self.options.setup.countsWins
   self.statsLabel:setHiddenAndFloating(not countsWins)
   if countsWins then
-    self.statsLabel:setText(PlayerTexts.getStatsText(self.player, self.options.room.online), nil, false)
+    self.statsLabel:setText(PlayerTexts.join(PlayerTexts.listStats(self.player, self.options.room.online)), nil, false)
   end
 end
 
@@ -147,6 +161,7 @@ function PlayerColumn:refreshRecords()
     self.records:addChild(ui.MenuItemBadge({value = tostring(records.last), caption = loc("ss_last_result")}))
     self.records:addChild(ui.MenuItemBadge({value = tostring(records.best), caption = loc("ss_best_result")}))
   end
+  self.records:setHiddenAndFloating(records == nil)
 end
 
 ---@param name PlayerSettingName

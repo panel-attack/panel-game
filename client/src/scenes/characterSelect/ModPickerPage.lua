@@ -57,6 +57,7 @@ function(self, options)
     self.prompt = HoldPrompt({press = UIKeyPress.SELECT, text = "ss_super_select_both", height = PROMPT_HEIGHT,
                               fontSize = PROMPT_FONT_SIZE})
     self.prompt:showPlayer(options.player.inputConfiguration, nil)
+    self.prompt:setVisibility(false)
     self:addChild(self.prompt)
   end
   self.menu:setSelectedIndex(selectedIndex)

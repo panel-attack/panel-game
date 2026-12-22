@@ -124,7 +124,7 @@ function OpponentsPanel:addCards()
   self.cards = {}
   for i, player in ipairs(self.players) do
     self.cards[i] = OpponentCard({player = player, room = options.room, animator = options.animator, isCompact = isCompact,
-                                  getText = options.setup.getOpponentText})
+                                  countsWins = options.setup.countsWins, getText = options.setup.getOpponentText})
     self.list:addChild(self.cards[i])
   end
   if options.room.online and options.setup.canBeRanked then
