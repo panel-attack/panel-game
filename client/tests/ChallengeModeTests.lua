@@ -5,6 +5,7 @@ local CharacterSelectChallengeScene = require("client.src.scenes.CharacterSelect
 local ClientMatch = require("client.src.ClientMatch")
 local GameModes = require("common.data.GameModes")
 local LevelPresets = require("common.data.LevelPresets")
+local TestEndlessSettings = require("client.tests.TestEndlessSettings")
 local TestScreen = require("client.tests.TestScreen")
 
 local SAVE_NAME = "challengeModeTests"
@@ -135,39 +136,16 @@ local function itsGamesWarnBeforeLeaving()
   end)
 end
 
--- Runs the test for a local player made from a config with these Endless settings, and puts the player and config back
----@param endlessLevel integer? nil for Classic
----@param test fun()
-local function withEndlessSettings(endlessLevel, test)
-  local localPlayer = GAME.localPlayer
-  local level, savedEndlessLevel, difficulty = config.level, config.endless_level, config.endless_difficulty
-  config.level, config.endless_level, config.endless_difficulty = 5, endlessLevel, 2
-  GAME:initializeLocalPlayer()
-  test()
-  GAME.localPlayer = localPlayer
-  config.level, config.endless_level, config.endless_difficulty = level, savedEndlessLevel, difficulty
-end
-
----@param endlessLevel integer?
----@param when string
-local function assertEndlessSettingsAreSaved(endlessLevel, when)
-  assert(config.level == 5, "the saved level is 5 " .. when .. ", not " .. tostring(config.level))
-  assert(config.endless_level == endlessLevel, "the saved Endless level is " .. tostring(endlessLevel) .. " " .. when
-         .. ", not " .. tostring(config.endless_level))
-  assert(config.endless_difficulty == 2, "the saved Endless difficulty is 2 " .. when .. ", not "
-         .. tostring(config.endless_difficulty))
-end
-
 ---@param endlessLevel integer?
 local function aChallengeLeavesTheEndlessSettingsAlone(endlessLevel)
-  withEndlessSettings(endlessLevel, function()
+  TestEndlessSettings.with(endlessLevel, function()
     local style = GAME.localPlayer.settings.style
     withChallenge(nil, function(challengeMode)
-      assertEndlessSettingsAreSaved(endlessLevel, "once the challenge is made")
+      TestEndlessSettings.assertSaved(endlessLevel, "once the challenge is made")
       TestScreen.layOutScene(CharacterSelectChallengeScene({battleRoom = challengeMode}))
-      assertEndlessSettingsAreSaved(endlessLevel, "in its character select")
+      TestEndlessSettings.assertSaved(endlessLevel, "in its character select")
       challengeMode:setStage(2)
-      assertEndlessSettingsAreSaved(endlessLevel, "on its next stage")
+      TestEndlessSettings.assertSaved(endlessLevel, "on its next stage")
       assert(GAME.localPlayer.settings.level == 5 and GAME.localPlayer.settings.style == style,
              "the player keeps their own level and style")
     end)
@@ -175,7 +153,7 @@ local function aChallengeLeavesTheEndlessSettingsAlone(endlessLevel)
 end
 
 local function aStageIsPlayedAtItsOwnLevel()
-  withEndlessSettings(nil, function()
+  TestEndlessSettings.with(nil, function()
     withChallenge(nil, function(challengeMode)
       local stack = ClientMatch.createFromBattleRoom(challengeMode).stacks[1] --[[@as PlayerStack]]
 
@@ -188,7 +166,7 @@ end
 
 -- the sixth difficulty is played at level 10, which has more colors than the player's own level
 local function theCharacterSelectShowsTheStagesLevel()
-  withEndlessSettings(nil, function()
+  TestEndlessSettings.with(nil, function()
     withChallenge(nil, function(challengeMode)
       local scene = TestScreen.layOutScene(CharacterSelectChallengeScene({battleRoom = challengeMode}))
 

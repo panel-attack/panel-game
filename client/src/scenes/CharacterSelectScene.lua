@@ -82,23 +82,31 @@ function CharacterSelectScene:load()
   self.ui.playerInfos = {}
   -- the grid each scene adds is centered on the canvas
   self.uiRoot:setLayoutRule("childAlignment", Layout.CENTER)
+
+  for _, player in ipairs(self.players) do
+    if player.isLocal and self:isLevelPickedBy(player) then
+      self:initializeFromLocalPlayerSettings(player)
+    end
+  end
   self:customLoad()
-  
+
   self:createInputDeviceOverlay()
 
   self:setChangeInputButtonVisibility(false)
   self:setChangeInputButtonVisibleIfNeeded()
 
   for _, player in ipairs(self.players) do
-    local roomSetsLevel = self.battleRoom:getStackSettings(player).levelData ~= nil
-    if player:isHuman() and not roomSetsLevel then
-      if player.isLocal then
-        self:initializeFromLocalPlayerSettings(player)
-      end
+    if self:isLevelPickedBy(player) then
       player:connectSignal("levelDataChanged", self, self.onLevelDataChanged)
       self:onLevelDataChanged(player.settings.levelData, player)
     end
   end
+end
+
+---@param player MatchParticipant
+---@return boolean # whether the player picks the level they play at, rather than the room setting it or a computer having none
+function CharacterSelectScene:isLevelPickedBy(player)
+  return player:isHuman() and self.battleRoom:getStackSettings(player).levelData == nil
 end
 
 function CharacterSelectScene:onLevelDataChanged(levelData, player)

@@ -321,15 +321,24 @@ function Game:initializeLocalPlayer()
   self.localPlayer:connectSignal("levelChanged", config, function(config, level) config.level = level end)
   self.localPlayer:connectSignal("wantsRankedChanged", config, function(config, wantsRanked) config.ranked = wantsRanked end)
 
+  self.localPlayer:connectSignal("endlessStyleChanged", config, function(config, style)
+    if style == GameModes.Styles.MODERN then
+      config.endless_level = config.level
+    else
+      config.endless_level = nil
+    end
+  end)
+
   self.localPlayer:connectSignal("levelDataChanged", config, function(config, levelData, player)
     local presetInfo = LevelPresets.getStyleAndPreset(levelData)
     if presetInfo then
       if presetInfo.style == GameModes.Styles.MODERN then
         config.level = presetInfo.level
-        config.endless_level = presetInfo.level
+        if config.endless_level then
+          config.endless_level = presetInfo.level
+        end
       else
         config.endless_difficulty = presetInfo.difficulty
-        config.endless_level = nil
       end
     end
   end)
