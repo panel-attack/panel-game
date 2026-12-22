@@ -213,6 +213,7 @@ local allTests = {
   "client.tests.ThemeTests",
   "client.tests.ModValidationSceneTests",
   "client.tests.ImageFilterTests",
+  "client.tests.BundledArtTests",
   "client.tests.CanvasScaleTests",
   "client.tests.GameScaleTests",
   "client.tests.StackGraphicsTests",
