@@ -33,3 +33,14 @@ testGetMessage(NetworkProtocol.markedMessageForTypeAndBody("J", "{body=1}") .. "
 
 -- Test we can send a J and then part of the next message after
 testGetMessage(NetworkProtocol.markedMessageForTypeAndBody("J", "{body=1}") .. "J" .. string.char(128), {"J"}, {"{body=1}"}, true)
+
+-- A JSON message holding the end marker in its text, as a report's log does once the player went online, stays one message
+local function testJsonHoldingEndMarkerStaysOneMessage()
+  local text = "Sending message: J{\"logout\":true}←J←J← \\←"
+  local message = NetworkProtocol.markedMessageForTypeAndBody("J", json.encode({log = text}))
+  local type, body, remaining = NetworkProtocol.getMessageFromString(message .. "H", false)
+  assert(type == "J" and remaining == "H", "The message should end at its own end marker, left " .. tostring(remaining))
+  assert(json.decode(body).log == text, "The text should arrive as it was sent")
+end
+
+testJsonHoldingEndMarkerStaysOneMessage()
