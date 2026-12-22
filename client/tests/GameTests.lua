@@ -139,32 +139,6 @@ end
 
 testReleaseVersionNameWithoutAnUpdaterIsUnknown()
 
--- On a screen too short for all its rows the debug menu stays inside the overlay's padding and scrolls the rows
-local function testTheDebugMenuScrollsOnAShortScreen()
-  local Layout = require("client.src.ui.Layout")
-  local SHORT_HEIGHT = 300
-  local overlay = GAME.debugOverlay
-  local menu = overlay.content
-  local sizing = GAME.uiRoot.layoutRules.sizing
-  GAME.uiRoot:setLayoutRule("sizing", Layout.fixedSize(GAME.uiRoot.layoutRect.width, SHORT_HEIGHT))
-  overlay:open()
-  local ok, err = pcall(function()
-    GAME.uiRoot:layOut()
-    local rowsHeight = 0
-    for _, item in ipairs(menu.menuItems) do
-      rowsHeight = rowsHeight + item.layoutRect.height
-    end
-    assert(rowsHeight > SHORT_HEIGHT, "the debug menu's rows should not fit the short screen, but they take " .. rowsHeight)
-    assert(menu.layoutRect.height <= SHORT_HEIGHT - 40, "the debug menu should fit inside the overlay's padding, but is " .. menu.layoutRect.height .. " tall")
-  end)
-  overlay:close()
-  GAME.uiRoot:setLayoutRule("sizing", sizing)
-  GAME.uiRoot:layOut()
-  assert(ok, err)
-end
-
-testTheDebugMenuScrollsOnAShortScreen()
-
 -- Runs the test on a system standing in for this one: under LÖVE 12 or 11, on the operating system with the graphics card's vendor
 ---@param isLove12 boolean
 ---@param os string
@@ -288,9 +262,10 @@ local function testLoadingAgainReplacesTheNavigationStack()
   Game.resetNavigationStack(game)
 
   assert(game.navigationStack ~= firstStack, "the game has a new navigation stack")
-  assert(#game.uiRoot.children == 2, "the first stack is off the screen, but the screen has " .. #game.uiRoot.children .. " children")
+  assert(#game.uiRoot.children == 3, "the first stack is off the screen, but the screen has " .. #game.uiRoot.children .. " children")
   assert(game.uiRoot.children[1] == game.navigationStack, "the new stack is on the screen")
-  assert(game.uiRoot.children[2] == game.notificationCenter, "the notifications are drawn over it")
+  assert(game.uiRoot.children[2] == game.overlayStack, "the overlay is drawn over it")
+  assert(game.uiRoot.children[3] == game.notificationCenter, "the notifications are drawn over both")
 end
 
 testLoadingAgainReplacesTheNavigationStack()

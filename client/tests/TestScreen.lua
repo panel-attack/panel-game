@@ -25,6 +25,7 @@ end
 ---@param scene T
 ---@return T scene
 function TestScreen.layOutScene(scene)
+  scene.uiRoot:setVisibility(true)
   TestScreen.put(scene.uiRoot)
   scene:layOut()
   return scene

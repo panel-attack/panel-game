@@ -34,12 +34,8 @@ end
 
 local function runSystemCommands()
   if input.allKeys.isDown["d"] then
-    if GAME.debugOverlay then
-      if GAME.debugOverlay.active then
-        GAME.debugOverlay:close()
-      else
-        GAME.debugOverlay:open()
-      end
+    if DEBUG_ENABLED then
+      GAME:toggleDebugSettings()
     end
   elseif input.allKeys.isDown["c"] then
     characters_reload_graphics()
@@ -139,17 +135,7 @@ local function modifyWinCounts(functionIndex)
   end
 end
 
--- Whether the scene runs a match a scene over it would end: that stops the match, which the other player's game only waits
--- for so long
----@param scene Scene
----@return boolean
-local function isPlayingMatchThatCannotPause(scene)
-  local match = scene.match
-  return match ~= nil and not match.ended and not match.supportsPause and match:hasLocalPlayer()
-end
-
--- Opens a bug report about the scene the player is in once a configuration has held Up and Start long enough, once per hold;
--- in a match that can't pause, only once it has ended
+-- Opens a bug report about the scene the player is in once a configuration has held Up and Start long enough, once per hold
 local function openBugReportOnHold()
   for i, inputConfiguration in ipairs(input.inputConfigurations) do
     keepFrameBeforeStartWentDown(i, inputConfiguration)
@@ -160,10 +146,10 @@ local function openBugReportOnHold()
       bugReportOpenedByHold[i] = nil
     elseif not bugReportOpenedByHold[i] then
       local activeScene = GAME.navigationStack:getActiveScene()
-      if activeScene and not isPlayingMatchThatCannotPause(activeScene) then
+      if activeScene then
         bugReportOpenedByHold[i] = true
-        if not GAME.navigationStack:containsScene(BugReportScene) then
-          GAME.navigationStack:push(BugReportScene({reportedScene = activeScene, frame = frameBeforeStartWentDown[i]}))
+        if not GAME.overlayStack:isOpen() and not GAME.navigationStack:containsScene(BugReportScene) then
+          GAME.overlayStack:open(BugReportScene({reportedScene = activeScene, frame = frameBeforeStartWentDown[i]}))
         end
         releaseFrameBeforeStartWentDown(i)
       end

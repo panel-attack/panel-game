@@ -106,27 +106,32 @@ end
 
 testCopyingOutsideAMatchShowsNoNotification()
 
--- A navigation stack whose active scene is the given one, recording the scenes pushed onto it
-local function recordingNavigationStack(activeScene)
-  local stack = {pushed = {}}
-  function stack:getActiveScene()
+-- A stand-in for the overlay over a game in the scene, recording the scenes opened on it
+---@param activeScene table the scene the game is in
+local function recordingOverlay(activeScene)
+  local overlay = {opened = {}, hasSceneOpen = false, gameStack = {}}
+  function overlay.gameStack:getActiveScene()
     return activeScene
   end
-  function stack:containsScene(sceneClass)
+  function overlay.gameStack:containsScene(sceneClass)
     return activeScene.name == sceneClass.name
   end
-  function stack:push(scene)
-    self.pushed[#self.pushed + 1] = scene
+  function overlay:isOpen()
+    return self.hasSceneOpen
   end
-  return stack
+  function overlay:open(scene)
+    self.opened[#self.opened + 1] = scene
+  end
+  return overlay
 end
 
 -- Runs the shortcuts once with the first input configuration holding Up and Start for the given seconds
-local function holdUpAndStart(navigationStack, upSeconds, startSeconds)
+local function holdUpAndStart(overlay, upSeconds, startSeconds)
   local configurations = {{isDown = {}, isPressed = {Up = upSeconds, Start = startSeconds}}, {isDown = {}, isPressed = {}}}
   withShortcutState({}, {
     {target = input, key = "inputConfigurations", value = configurations},
-    {target = GAME, key = "navigationStack", value = navigationStack},
+    {target = GAME, key = "navigationStack", value = overlay.gameStack},
+    {target = GAME, key = "overlayStack", value = overlay},
   }, function()
     handleShortcuts()
   end)
@@ -134,54 +139,45 @@ end
 
 local function testHoldingUpAndStartOpensABugReportOnce()
   local gameScene = {name = "GameBaseScene"}
-  local navigationStack = recordingNavigationStack(gameScene)
+  local overlay = recordingOverlay(gameScene)
 
-  holdUpAndStart(navigationStack, 2.9, 3.5)
-  assert(#navigationStack.pushed == 0, "Holding for less than 3 seconds should not open a bug report")
-  holdUpAndStart(navigationStack, 3.0, 3.6)
-  assert(#navigationStack.pushed == 1, "Holding Up and Start for 3 seconds should open a bug report, opened " .. #navigationStack.pushed)
-  local pushed = navigationStack.pushed[1]
-  assert(pushed.name == "BugReportScene" and pushed.draft.reportedScene == gameScene, "The bug report should report the scene the player was in")
-  holdUpAndStart(navigationStack, 3.1, 3.7)
-  assert(#navigationStack.pushed == 1, "Holding on should not open another bug report")
+  holdUpAndStart(overlay, 2.9, 3.5)
+  assert(#overlay.opened == 0, "Holding for less than 3 seconds should not open a bug report")
+  holdUpAndStart(overlay, 3.0, 3.6)
+  assert(#overlay.opened == 1, "Holding Up and Start for 3 seconds should open a bug report, opened " .. #overlay.opened)
+  local bugReport = overlay.opened[1]
+  assert(bugReport.name == "BugReportScene" and bugReport.draft.reportedScene == gameScene, "The bug report should report the scene the player was in")
+  holdUpAndStart(overlay, 3.1, 3.7)
+  assert(#overlay.opened == 1, "Holding on should not open another bug report")
 
-  holdUpAndStart(navigationStack, nil, 3.8)
-  holdUpAndStart(navigationStack, 3.0, 3.9)
-  assert(#navigationStack.pushed == 2, "Letting go and holding again should open a bug report again")
-  holdUpAndStart(navigationStack, nil, nil)
+  holdUpAndStart(overlay, nil, 3.8)
+  holdUpAndStart(overlay, 3.0, 3.9)
+  assert(#overlay.opened == 2, "Letting go and holding again should open a bug report again")
+  holdUpAndStart(overlay, nil, nil)
 end
 
-local function testHoldingUpAndStartInABugReportOpensNoOther()
-  local navigationStack = recordingNavigationStack({name = "BugReportScene"})
-  holdUpAndStart(navigationStack, 3.0, 3.0)
-  holdUpAndStart(navigationStack, nil, nil)
-  assert(#navigationStack.pushed == 0, "A bug report should not open over another")
+local function testHoldingUpAndStartWithAnOverlayOpenOpensNoBugReport()
+  local overlay = recordingOverlay({name = "LobbyScene"})
+  overlay.hasSceneOpen = true
+  holdUpAndStart(overlay, 3.0, 3.0)
+  holdUpAndStart(overlay, nil, nil)
+  assert(#overlay.opened == 0, "A bug report should not open over another overlay")
 end
 
--- A scene over a match stops it, and a match that can't pause would end for the player on the other side
-local function testHoldingUpAndStartOpensNoBugReportOverAMatchThatCannotPause()
-  local match = {supportsPause = false, ended = false, isPlayedHere = true}
-  function match:hasLocalPlayer()
-    return self.isPlayedHere
-  end
-  local navigationStack = recordingNavigationStack({name = "GameBaseScene", match = match})
+-- Help opens it on the game's own navigation stack
+local function testHoldingUpAndStartInABugReportFromHelpOpensNoOther()
+  local overlay = recordingOverlay({name = "BugReportScene"})
+  holdUpAndStart(overlay, 3.0, 3.0)
+  holdUpAndStart(overlay, nil, nil)
+  assert(#overlay.opened == 0, "A bug report should not open over another")
+end
 
-  holdUpAndStart(navigationStack, 3.0, 3.0)
-  assert(#navigationStack.pushed == 0, "A bug report should not open over a running match that can't pause")
-  match.ended = true
-  holdUpAndStart(navigationStack, 3.1, 3.1)
-  assert(#navigationStack.pushed == 1, "A bug report should open once the match has ended")
-  holdUpAndStart(navigationStack, nil, nil)
-
-  match.ended, match.supportsPause = false, true
-  holdUpAndStart(navigationStack, 3.0, 3.0)
-  assert(#navigationStack.pushed == 2, "A bug report should open over a match that can pause")
-  holdUpAndStart(navigationStack, nil, nil)
-
-  match.supportsPause, match.isPlayedHere = false, false
-  holdUpAndStart(navigationStack, 3.0, 3.0)
-  assert(#navigationStack.pushed == 3, "A bug report should open over a match being watched")
-  holdUpAndStart(navigationStack, nil, nil)
+-- The match goes on under the report, so the other player's game doesn't wait
+local function testHoldingUpAndStartOpensABugReportOverAMatchThatCannotPause()
+  local overlay = recordingOverlay({name = "GameBaseScene", match = {supportsPause = false, ended = false}})
+  holdUpAndStart(overlay, 3.0, 3.0)
+  holdUpAndStart(overlay, nil, nil)
+  assert(#overlay.opened == 1, "A bug report should open over a running match that can't pause")
 end
 
 -- A stand-in for a copy of a frame, which records whether it was released
@@ -195,13 +191,14 @@ end
 
 -- Runs the shortcuts once with the first input configuration in the given state and the frames copied and read
 -- recorded
----@param navigationStack table
+---@param overlay table
 ---@param configuration {isDown: table, isPressed: table}
 ---@param frames {copies: table[], read: table[]}
-local function runShortcutsRecordingFrames(navigationStack, configuration, frames)
+local function runShortcutsRecordingFrames(overlay, configuration, frames)
   withShortcutState({}, {
     {target = input, key = "inputConfigurations", value = {configuration}},
-    {target = GAME, key = "navigationStack", value = navigationStack},
+    {target = GAME, key = "navigationStack", value = overlay.gameStack},
+    {target = GAME, key = "overlayStack", value = overlay},
     {target = BugReport, key = "copyFrame", value = function()
       frames.copies[#frames.copies + 1] = frameCopy()
       return frames.copies[#frames.copies]
@@ -216,34 +213,35 @@ end
 
 -- Start pauses a match, and the pause hides the boards, so the screenshot is of the frame from before Start went down
 local function testABugReportOpenedByHoldShowsTheFrameFromBeforeStartWentDown()
-  local navigationStack = recordingNavigationStack({name = "GameBaseScene"})
+  local overlay = recordingOverlay({name = "GameBaseScene"})
   local frames = {copies = {}, read = {}}
 
-  runShortcutsRecordingFrames(navigationStack, {isDown = {Start = true}, isPressed = {Up = 1}}, frames)
+  runShortcutsRecordingFrames(overlay, {isDown = {Start = true}, isPressed = {Up = 1}}, frames)
   assert(#frames.copies == 1, "Start going down should copy the frame, copied " .. #frames.copies)
-  runShortcutsRecordingFrames(navigationStack, {isDown = {}, isPressed = {Up = 3.5, Start = 3.0}}, frames)
+  runShortcutsRecordingFrames(overlay, {isDown = {}, isPressed = {Up = 3.5, Start = 3.0}}, frames)
 
-  assert(#navigationStack.pushed == 1, "The hold should open a bug report")
+  assert(#overlay.opened == 1, "The hold should open a bug report")
   assert(frames.read[1] == frames.copies[1], "The screenshot should be of the frame copied when Start went down")
   assert(frames.copies[1].released, "The copy should be released once the screenshot is taken")
-  runShortcutsRecordingFrames(navigationStack, {isDown = {}, isPressed = {}}, frames)
+  runShortcutsRecordingFrames(overlay, {isDown = {}, isPressed = {}}, frames)
 end
 
 local function testLettingGoOfStartReleasesTheCopiedFrame()
-  local navigationStack = recordingNavigationStack({name = "GameBaseScene"})
+  local overlay = recordingOverlay({name = "GameBaseScene"})
   local frames = {copies = {}, read = {}}
 
-  runShortcutsRecordingFrames(navigationStack, {isDown = {Start = true}, isPressed = {}}, frames)
-  runShortcutsRecordingFrames(navigationStack, {isDown = {}, isPressed = {Start = 0.5}}, frames)
+  runShortcutsRecordingFrames(overlay, {isDown = {Start = true}, isPressed = {}}, frames)
+  runShortcutsRecordingFrames(overlay, {isDown = {}, isPressed = {Start = 0.5}}, frames)
   assert(not frames.copies[1].released, "The copy should be kept while Start is held")
-  runShortcutsRecordingFrames(navigationStack, {isDown = {}, isPressed = {}}, frames)
+  runShortcutsRecordingFrames(overlay, {isDown = {}, isPressed = {}}, frames)
 
   assert(frames.copies[1].released, "Letting go of Start without a bug report should release the copy")
-  assert(#navigationStack.pushed == 0)
+  assert(#overlay.opened == 0)
 end
 
 testHoldingUpAndStartOpensABugReportOnce()
-testHoldingUpAndStartInABugReportOpensNoOther()
-testHoldingUpAndStartOpensNoBugReportOverAMatchThatCannotPause()
+testHoldingUpAndStartWithAnOverlayOpenOpensNoBugReport()
+testHoldingUpAndStartInABugReportFromHelpOpensNoOther()
+testHoldingUpAndStartOpensABugReportOverAMatchThatCannotPause()
 testABugReportOpenedByHoldShowsTheFrameFromBeforeStartWentDown()
 testLettingGoOfStartReleasesTheCopiedFrame()

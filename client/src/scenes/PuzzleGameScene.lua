@@ -264,7 +264,7 @@ function PuzzleGameScene:runGame(dt)
   end
   
   self:customRun()
-  self:pauseIfWindowLostFocus()
+  self:pauseIfUnattended()
 end
 
 function PuzzleGameScene:customRun()

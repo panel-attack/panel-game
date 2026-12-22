@@ -381,8 +381,8 @@ function SettingsPages.createHelpScene(owner)
   return helpScene
 end
 
--- Returns Developer: the debug settings, each named in English as the debug menu names it
----@param owner Scene the scene that opens Settings
+-- Returns Developer: the debug settings, each named in English
+---@param owner Scene the scene that opens it
 ---@return MenuScene
 function SettingsPages.createDeveloperScene(owner)
   local rows = {}

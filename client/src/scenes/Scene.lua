@@ -16,6 +16,7 @@ local Signal = require("common.lib.signal")
 -- Each scene must add its UiElements as children to its uiRoot property
 ---@class Scene
 ---@field uiRoot UiElement
+---@field navigationStack NavigationStack the stack the scene is on, the game's own until it is put on one
 ---@field music SceneMusic what plays while the scene is the active one: the first of the labels the theme has a track for,
 --- "inherit" for what the nearest scene below it that names its own plays, or "none"
 ---@field animator Animator runs everything the scene shows, the navigation stack updates it while the scene is the active one
@@ -44,6 +45,7 @@ local Scene = class(
     self.uiRoot.handlePress = function(uiRoot, inputSource, dt)
       return self:handlePress(inputSource, dt)
     end
+    self.navigationStack = GAME.navigationStack
     self.music = "none"
     self.animator = Animator()
     self.showsMenuBackground = false
@@ -156,7 +158,7 @@ end
 -- Writes the scene's texts again in the language now in use, its path too
 function Scene:refreshLocalization()
   self.uiRoot:refreshLocalization()
-  self:showPath(GAME.navigationStack:getPath(self))
+  self:showPath(self.navigationStack:getPath(self))
 end
 
 function Scene:drawCommunityMessage()
@@ -187,7 +189,7 @@ end
 -- Goes back to the previous scene with the cancel sound
 function Scene:pop()
   self:playCancelSfx()
-  GAME.navigationStack:pop()
+  self.navigationStack:pop()
 end
 
 -- Called when the navigation stack puts the scene on, once the scene is shown
@@ -229,11 +231,15 @@ function Scene:showPath(namesBelow)
   end
 end
 
--- Puts the scene's page in its ui, and tells of the page's hints changing as the scene's own
+-- Puts the scene's page in its ui, tells of the page's hints changing as the scene's own and puts the scenes its rows open on
+-- the scene's navigation stack
 function Scene:showPage()
   self.uiRoot:addChild(self.page)
   self.page.onHintsChanged = function()
     self:tellHintsChanged()
+  end
+  self.page.onOpenScene = function(scene)
+    self.navigationStack:push(scene)
   end
 end
 

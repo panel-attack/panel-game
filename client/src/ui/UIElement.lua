@@ -817,6 +817,47 @@ local function offerPresses(element, inputSource, dt)
   return false
 end
 
+-- Searches the shown elements from the front one back for the focus root the input source's presses go to, or the front one
+-- anyone has focused something in without a source
+---@param element UiElement
+---@param inputSource InputSource?
+---@return UiElement? focused
+---@return UiElement? hindmost the hindmost focus root searched
+local function searchFocusRoot(element, inputSource)
+  if element.isFocusRoot then
+    local focusedChild = element.focusedChild
+    local isFocused = next(focusedChild) ~= nil
+    if inputSource then
+      isFocused = (focusedChild[inputSource] or focusedChild[InputSource.anyPlayer]) ~= nil
+    end
+    if isFocused then
+      return element, element
+    end
+    return nil, element
+  end
+  local hindmost
+  for i = #element.children, 1, -1 do
+    local child = element.children[i]
+    if child.isVisible then
+      local focused, childHindmost = searchFocusRoot(child, inputSource)
+      if focused then
+        return focused, childHindmost
+      end
+      hindmost = childHindmost or hindmost
+    end
+  end
+  return nil, hindmost
+end
+
+---Returns the focus root in the tree below the element that the input source's presses go to: the front one shown in which the
+---source or any player has focused something, or else the hindmost. Without a source, whoever has focused something in it.
+---@param inputSource InputSource?
+---@return UiElement?
+function UIElement:findFocusRoot(inputSource)
+  local focused, hindmost = searchFocusRoot(self, inputSource)
+  return focused or hindmost
+end
+
 ---Returns the element at the end of the input source's focus chain from this element, the one its presses go to first;
 ---a disabled element ends the chain above it
 ---@param inputSource InputSource
@@ -831,13 +872,16 @@ function UIElement:getFocusedElement(inputSource)
   return deepest
 end
 
----Gives what the input source pressed this frame to the element with its focus, at the end of the focus chain that
----starts at this element, and from there back up the chain until one uses it. A disabled element ends the chain above it.
----Scenes call this on their root once a frame for each of their input sources, and nothing else starts presses.
+---Gives what the input source pressed this frame to the element at the end of its focus chain from this one, and from there back
+---up until one uses it; to none on a focus root while the source's presses go to another in front of it. Scenes call this on
+---their root once a frame for each of their input sources, and nothing else starts presses.
 ---@param inputSource InputSource
 ---@param dt number seconds since the last frame
 function UIElement:dispatchPresses(inputSource, dt)
   if not self.isEnabled then
+    return
+  end
+  if self.isFocusRoot and self:getRoot():findFocusRoot(inputSource) ~= self then
     return
   end
   local element = self:getFocusedElement(inputSource)

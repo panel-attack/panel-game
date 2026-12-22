@@ -77,11 +77,11 @@ function BugReportScene:load()
     {title = "bug_report_review", opens = function()
       self.draft.description = self.descriptionField.value
       return BugReportReviewScene({draft = self.draft, onSentAndLeft = function()
-        GAME.navigationStack:popFrom(self)
+        self.navigationStack:popFrom(self)
       end})
     end},
   }, onBack = function()
-    GAME.navigationStack:pop()
+    self.navigationStack:pop()
   end})
   self:showPage()
   self.uiRoot:focusChild(self.page, InputSource.anyPlayer)

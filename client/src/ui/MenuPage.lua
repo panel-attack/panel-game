@@ -204,6 +204,7 @@ end
 ---@field headings MenuSectionHeading[] the headings in the rows' flow
 ---@field onBack fun()?
 ---@field isRefreshHeld boolean whether the rows are shown again once the touch on them ends
+---@field onOpenScene fun(scene: Scene) puts the scene a row opens on the navigation stack the page is on
 ---@field onHintsChanged fun()? called when what the page offers may have changed, so the hint bar names it again
 ---@overload fun(options: MenuPageOptions): MenuPage
 local MenuPage = class(
@@ -378,7 +379,7 @@ function MenuPage:openRow(row)
   if row.opens then
     local scene = row.opens()
     if scene then
-      GAME.navigationStack:push(scene)
+      self.onOpenScene(scene)
     end
   elseif row.open then
     row.open(self)

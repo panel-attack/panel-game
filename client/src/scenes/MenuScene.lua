@@ -30,7 +30,7 @@ function(self, owner, options)
   self.namesSceneBelow = options.namesSceneBelow == true
   self:setMenuBackground()
   options.onBack = function()
-    GAME.navigationStack:pop()
+    self.navigationStack:pop()
   end
   self.page = ui.MenuPage(options)
   self:showPage()

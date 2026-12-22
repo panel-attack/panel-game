@@ -1,4 +1,3 @@
-local class = require("common.lib.class")
 local ui = require("client.src.ui")
 local DebugSettings = require("client.src.debug.DebugSettings")
 
@@ -23,11 +22,8 @@ local function createDebugSlider(debugKey, min, max)
   })
 end
 
--- Menu for configuring debug settings
----@class DebugMenu : Menu
-local DebugMenu = class(function(self, options)
-  
-end, ui.Menu)
+-- Makes the menu rows that change the debug settings
+local DebugMenu = {}
 
 -- Returns the menu item changing the debug setting: a switch row for a boolean, a slider row for a number
 ---@param definition DebugSettingDefinition
@@ -45,23 +41,6 @@ function DebugMenu.createSettingItem(definition, options)
     options.slider = createDebugSlider(definition.key, sliderMin, sliderMax)
     return ui.SliderMenuItem(options)
   end
-end
-
--- Returns a row for each debug setting, named in English
----@return MenuItem[]
-local function buildDebugMenuItems()
-  local debugMenuOptions = {}
-  for _, def in ipairs(DebugSettings.getDefinitions()) do
-    debugMenuOptions[#debugMenuOptions + 1] = DebugMenu.createSettingItem(def, {title = def.label, translate = false, leastWidth = 0})
-  end
-  return debugMenuOptions
-end
-
--- We need a factory because menu items must be passed into the base class init
-function DebugMenu.makeDebugMenu(options)
-  options = options or {}
-  options.menuItems = buildDebugMenuItems()
-  return DebugMenu(options)
 end
 
 return DebugMenu

@@ -199,7 +199,7 @@ end
 -- Goes back, unless the report is still being sent
 function BugReportReviewScene:leave()
   if not self.upload or self.upload.state == BugReportUpload.States.FAILED then
-    GAME.navigationStack:pop()
+    self.navigationStack:pop()
   elseif self.upload.state == BugReportUpload.States.SENT then
     self.onSentAndLeft()
   end

@@ -93,6 +93,7 @@ local allTests = {
   "client.tests.UpdatingImageTests",
   "client.tests.GameBaseStageBackgroundTests",
   "client.tests.NavigationStackTests",
+  "client.tests.OverlayStackTests",
   "client.tests.SceneNameTests",
   "client.tests.SceneAnimationTests",
   "client.tests.TitleScreenTests",

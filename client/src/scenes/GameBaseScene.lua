@@ -290,9 +290,10 @@ function GameBaseScene:pause()
   self:playValidationSfx()
 end
 
--- Pauses a match that can pause when the game's window is no longer the focused one
-function GameBaseScene:pauseIfWindowLostFocus()
-  if not self.match.isPaused and self.match.supportsPause and not GAME.focused then
+-- Pauses a match that can pause while the player can't play it: the game's window isn't the focused one or an overlay is open
+function GameBaseScene:pauseIfUnattended()
+  local isUnattended = not GAME.focused or GAME.overlayStack:isOpen()
+  if isUnattended and not self.match.isPaused and self.match.supportsPause then
     self:pause()
   end
 end
@@ -404,7 +405,7 @@ function GameBaseScene:startNextScene()
 end
 
 function GameBaseScene:runGame(dt)
-  self:pauseIfWindowLostFocus()
+  self:pauseIfUnattended()
 
   if self.frameInfo.startTime == nil then
     self.frameInfo.startTime = love.timer.getTime()

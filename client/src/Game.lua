@@ -38,12 +38,13 @@ local ModController = require("client.src.mods.ModController")
 local RichPresence = require("client.lib.rich_presence.RichPresence")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local TextButton = require("client.src.ui.TextButton")
-local OverlayContainer = require("client.src.ui.OverlayContainer")
-local DebugMenu = require("client.src.debug.DebugMenu")
+local SettingsPages = require("client.src.scenes.SettingsPages")
+local Scene = require("client.src.scenes.Scene")
 local Label = require("client.src.ui.Label")
 local UIElement = require("client.src.ui.UIElement")
 local Layout = require("client.src.ui.Layout")
 local NavigationStack = require("client.src.NavigationStack")
+local OverlayStack = require("client.src.OverlayStack")
 local ReplayBrowserScene = require("client.src.scenes.ReplayBrowserScene")
 local NotificationCenter = require("client.src.ui.NotificationCenter")
 
@@ -83,6 +84,8 @@ end
 ---@field connected_server_ip string?
 ---@field connected_server_port integer?
 ---@field localPlayer Player?
+---@field overlayStack OverlayStack the scenes shown over the navigation stack, such as a bug report
+---@field debugSettingsScene MenuScene? the debug settings last opened on the overlay stack
 ---@field notificationCenter NotificationCenter notifications shown above every scene, in uiRoot after the navigation stack
 ---@overload fun(): PanelAttack
 local Game = class(
@@ -130,7 +133,6 @@ local Game = class(
     -- time in seconds, can be used by other elements to track the passing of time beyond dt
     self.timer = love.timer.getTime()
 
-    self.debugOverlay = nil
     self.debugButton = nil
 
     self.uiRoot = UIElement({layoutRules = {sizing = Layout.fixedSize(self.globalCanvas:getDimensions())}})
@@ -162,14 +164,17 @@ function Game:load()
   self.globalCanvas = love.graphics.newCanvas(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT, {dpiscale=GAME:newCanvasSnappedScale()})
 end
 
--- Puts an empty navigation stack on the screen in place of the one there, with the notifications drawn over it
+-- Puts an empty navigation stack on the screen in place of the one there, with the overlay's and the notifications over it
 function Game:resetNavigationStack()
   if self.navigationStack then
     self.navigationStack:detach()
+    self.overlayStack:detach()
   end
   self.notificationCenter:detach()
   self.navigationStack = NavigationStack({})
+  self.overlayStack = OverlayStack({})
   self.uiRoot:addChild(self.navigationStack)
+  self.uiRoot:addChild(self.overlayStack)
   self.uiRoot:addChild(self.notificationCenter)
 end
 
@@ -306,7 +311,7 @@ function Game:setupRoutine()
   self:initializeLocalPlayer()
   ModController:loadModFor(characters[GAME.localPlayer.settings.characterId], GAME.localPlayer, true)
 
-  self:initializeDebugOverlay()
+  self:initializeDebugButton()
 end
 
 -- GAME.localPlayer is the standard player for battleRooms that don't get started from replays/spectate
@@ -881,7 +886,19 @@ function Game:setLanguage(lang_code)
   Localization:refresh_global_strings()
 end
 
-function Game:initializeDebugOverlay()
+-- Opens the debug settings over the game, or closes them; nothing while something else is open over it
+function Game:toggleDebugSettings()
+  if self.overlayStack:isOpen() then
+    if self.overlayStack.scenes[1] == self.debugSettingsScene then
+      self.overlayStack:close()
+    end
+    return
+  end
+  self.debugSettingsScene = SettingsPages.createDeveloperScene(Scene({}))
+  self.overlayStack:open(self.debugSettingsScene)
+end
+
+function Game:initializeDebugButton()
   if not DEBUG_ENABLED then
     return
   end
@@ -896,22 +913,11 @@ function Game:initializeDebugOverlay()
       floating = Layout.floatAt("rightBottom", -10, -10),
     },
     onClick = function()
-      if self.debugOverlay then
-        if not self.debugOverlay:isActive() then
-          self.debugOverlay:open()
-        end
-      end
+      self:toggleDebugSettings()
     end
   })
 
-  local debugMenu = DebugMenu.makeDebugMenu()
-  self.debugOverlay = OverlayContainer({
-    content = debugMenu,
-    layoutRules = {floating = Layout.floatAt("leftTop"), padding = Layout.padding(20)},
-  })
-
   self.uiRoot:addChild(self.debugButton)
-  self.uiRoot:addChild(self.debugOverlay)
 end
 
 
