@@ -344,11 +344,11 @@ local function testBackFromTheCharacterSelectLandsWhereChallengeWasOpened()
     open("menu_challenge")
     openDifficulty(1)
     open("challenge_continue")
-    local characterSelect = stack:getActiveScene() --[[@as CharacterSelectChallengeScene]]
-    assertEqual(characterSelect.name, "CharacterSelectChallengeScene", "The scene Continue goes on to")
+    local characterSelect = stack:getActiveScene() --[[@as MatchSetupScene]]
+    assertEqual(characterSelect.name, "MatchSetupScene", "The scene Continue goes on to")
     assertEqual(#stack.scenes, 3, "The scenes up to the character select: Home, Single Player and it")
 
-    characterSelect.ui.leaveButton.onClick()
+    characterSelect:leave()
     SceneRecorder.settle()
 
     assert(stack:getActiveScene() == singlePlayer, "back from the character select lands on Single Player")

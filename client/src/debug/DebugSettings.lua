@@ -98,7 +98,7 @@ local settingDefinitions = {
   {
     key = "shouldUseColumnCharacterSelect",
     type = "boolean",
-    default = false,
+    default = true,
     label = "New Character Select",
     debugBuildOnly = false
   },
