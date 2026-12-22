@@ -209,6 +209,7 @@ jobs:
       - name: Warn about new code that breaks the lint rules
         run: |
           git diff -U0 -M --diff-filter=AMR "origin/$GITHUB_BASE_REF...HEAD" -- '*.lua' \
+            ':(exclude,attr:linguist-vendored)' ':(exclude,attr:linguist-generated)' \
             | luajit tools/lint/lintChanges.lua --github
 
   love2d-tests:
