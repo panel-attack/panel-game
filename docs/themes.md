@@ -1,6 +1,6 @@
 This README consists of 2 parts.  
 In part 1 some general thoughts on theme creation are discussed.  
-In part 2 you can find an exhaustive list of all assets used for theme.  
+In part 2 you can find a list of the assets used for themes. It leaves out some images, such as the input device icons. Look into the default theme's folder for those, most of them can be replaced by an image with the same name and subdirectory in your theme.  
 
 # How to approach theme creation
 
@@ -35,8 +35,8 @@ All example values in this document assume theme version 4. Please do not create
 
 # Theme configuration and asset list
 
-Theme configuration works differently from character or stage configuration as the theme id never has to be shared over network.
-For this reason the "id" of the theme is always the foldername.  
+Theme configuration works differently from character or stage configuration as the theme id never has to be shared over network.  
+A theme of version 4 names its id in config.json, see [Version](#version).  
 
 ## Graphic assets
 
@@ -45,9 +45,10 @@ You may use .png or .jpg/.jpeg for these.
 All file names are case sensitive and the extension *always* has to be lowercase!  
 While an incorrectly cased file may load on Windows, it will not on other operating systems!  
 
-### Default image
+### Missing and broken images
 
-`transparent` is the fallback image for display if any image asset from any mod type cannot be loaded.
+If your theme doesn't have an image, the default theme's is used, except where this document says otherwise.  
+An image file that is there but cannot be loaded, such as a damaged one, is drawn as nothing at all, and the game's log names the file.
 
 ### Backgrounds
 
@@ -78,17 +79,6 @@ Configuration variables and default values:
 "bg_select_screen_is_tiled": false,
 "bg_select_screen_speed_x": 0,
 "bg_select_screen_speed_y": 0,
-```
-
-#### readme
-
-The background shown while displaying readme files.
-
-Configuration variables and default values:
-```
-"bg_readme_is_tiled": false,
-"bg_readme_speed_x": 0,
-"bg_readme_speed_y": 0,
 ```
 
 #### title
@@ -173,8 +163,8 @@ Additionally it used ingame during the countdown.
 
 #### Puzzle Menu Icons
 
-`hint`: Icon displayed on puzzle menu buttons when the puzzle has a solution/hint available. Overlaid on the right side of the button.
-`complete`: Icon displayed on puzzle menu buttons when the puzzle has been completed. Overlaid on the right side of the button, positioned to the left of the hint icon if both are present.
+`hint`: Icon displayed on puzzle menu buttons when the puzzle has a solution/hint available. Shown at the right of the button.  
+`complete`: Icon displayed on puzzle menu buttons when the puzzle or every puzzle of the set has been completed. Shown to the left of the button's text.
 
 #### League pictures
 
@@ -242,7 +232,8 @@ Recommended size: 240x144px (2x resolution)
 #### Countdown
 
 Images numbered `1`, `2` and `3` respectively that are displayed during countdown.  
-Will get displayed just as is, no scaling or configuration available!
+They are drawn at 3 times their size, the same as `ready` during the countdown. Position and scale are not configurable.  
+The default theme's are 30x30px (2x resolution), so 15x15 at 1x, and are drawn at 45x45 on the game's 1280x720 canvas.
 
 #### Stack Frame
 
@@ -307,7 +298,7 @@ For a relative multibar, the compartment for health bar needs to be specified se
 ```
 
 For absolute multibars, the healthbar setting is obsolete as health will be part of the multibar.  
-Absolute multibar is only supported for version 3 themes.  
+Absolute multibar is only supported for themes of version 3 or later.  
 
 ##### Multibars
 
@@ -421,8 +412,8 @@ Configuration:
 
 ##### Wins
 
-Refers to the `wins` label.
-Rating itself is drawn from the `numbers_1P` and `numbers_2P` tile maps.  
+Refers to the `wins` label.  
+Win count itself is drawn from the `numbers_1P` and `numbers_2P` tile maps.  
 Configuration:
 ```
 "winLabel_Scale": 1,
