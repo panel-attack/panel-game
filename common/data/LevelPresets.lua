@@ -327,6 +327,9 @@ end
 
 LevelPresets.classicPresetCount = #classic
 
+---@type string[]
+LevelPresets.CLASSIC_DIFFICULTY_NAME_KEYS = {"easy", "normal", "hard", "ss_ex_mode"}
+
 ---@type (table<number | string, LevelData>)
 local classicEndless = {}
 -- Deep copy from classic presets and modify only what's different for endless mode

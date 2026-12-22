@@ -5,6 +5,7 @@ local consts = require("common.engine.consts")
 local GeneratorSource = require("common.engine.GeneratorSource")
 local logger = require("common.lib.logger")
 local LevelPresets = require("common.data.LevelPresets")
+local GraphicsUtil = require("client.src.graphics.graphics_util")
 
 local Theme = require("client.src.mods.Theme")
 
@@ -414,3 +415,51 @@ local function testCenterPositioning()
 end
 
 test(testCenterPositioning)
+
+-- Returns the texts the level display draws for a player at the classic difficulty who has an online rating
+---@param difficulty integer
+---@return string[]
+local function getLevelDisplayTexts(difficulty)
+  local player = Player.createLocalPlayerFromConfig()
+  player.isLocal = false
+  player.playerNumber = 1
+  player:setStyle(GameModes.Styles.CLASSIC)
+  player:setDifficulty(difficulty)
+  player:setLevelData(LevelPresets.getClassicEndless(difficulty))
+  player:setRating(1800)
+  local endless = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_ENDLESS)
+  local match = ClientMatch.createFromGameMode({player}, endless, GeneratorSource(1, true), false)
+  match:start()
+
+  local texts = {}
+  local printf = GraphicsUtil.printf
+  GraphicsUtil.printf = function(text)
+    texts[#texts + 1] = text
+  end
+  match.stacks[1]:drawLevel()
+  GraphicsUtil.printf = printf
+  return texts
+end
+
+local function testClassicStackDrawsItsDifficultyName()
+  for difficulty, name in ipairs({"easy", "normal", "hard", "ss_ex_mode"}) do
+    local texts = getLevelDisplayTexts(difficulty)
+    assert(#texts == 2, "expected a heading and a name for difficulty " .. difficulty .. ", got " .. #texts .. " texts")
+    assert(texts[1] == loc("difficulty"))
+    assert(texts[2] == loc(name), "expected " .. loc(name) .. ", got " .. tostring(texts[2]))
+  end
+end
+
+test(testClassicStackDrawsItsDifficultyName)
+
+local function testClassicReplayKeepsItsDifficulty()
+  local player = Player.createFromReplayMetadata({name = "Rattles", publicId = 1, stackIndex = 1, wins = 0, difficulty = 3})
+  local endless = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_ENDLESS)
+  local match = ClientMatch.createFromGameMode({player}, endless, GeneratorSource(1, true), false)
+  match:start()
+
+  assert(match.stacks[1].level == nil, "a classic replay's stack should have no level, got " .. tostring(match.stacks[1].level))
+  assert(match.stacks[1].difficulty == 3)
+end
+
+test(testClassicReplayKeepsItsDifficulty)

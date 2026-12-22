@@ -15,6 +15,7 @@ local logger = require("common.lib.logger")
 require("client.src.analytics")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local MatchRules      = require("common.data.MatchRules")
+local LevelPresets = require("common.data.LevelPresets")
 local DebugSettings = require("client.src.debug.DebugSettings")
 ---@module "common.data.LevelData"
 
@@ -1094,6 +1095,9 @@ function PlayerStack:drawSpeed()
   self:drawNumber(self.engine.speed, self.theme.speed_Pos, self.theme.speed_Scale)
 end
 
+local UNSCALED_LEVEL_WIDTH, UNSCALED_LEVEL_HEIGHT = 28, 26
+
+-- Draws the level, or the name of the difficulty in its place for a stack played at a classic difficulty
 function PlayerStack:drawLevel()
   if self.level then
     self:drawLabel(self.assets.level, self.theme.levelLabel_Pos, self.theme.levelLabel_Scale)
@@ -1101,8 +1105,20 @@ function PlayerStack:drawLevel()
     local x = self:elementOriginXWithOffset(self.theme.level_Pos, false)
     local y = self:elementOriginYWithOffset(self.theme.level_Pos, false)
     local levelAtlas = self.assets.levelAtlas
-    GraphicsUtil.drawQuad(levelAtlas.image, levelAtlas.quads[self.level], x, y, 0, 28 / levelAtlas.charWidth * self.theme.level_Scale, 26 / levelAtlas.charHeight * self.theme.level_Scale, 0, 0, self.multiplication)
+    GraphicsUtil.drawQuad(levelAtlas.image, levelAtlas.quads[self.level], x, y, 0, UNSCALED_LEVEL_WIDTH / levelAtlas.charWidth * self.theme.level_Scale, UNSCALED_LEVEL_HEIGHT / levelAtlas.charHeight * self.theme.level_Scale, 0, 0, self.multiplication)
+  elseif self.difficulty then
+    self:drawDifficulty()
   end
+end
+
+-- Draws the difficulty's heading and name centered on where the level's number would be
+function PlayerStack:drawDifficulty()
+  local limit = 400
+  local centerX = self:elementOriginXWithOffset(self.theme.level_Pos, false) + self.mirror_x * UNSCALED_LEVEL_WIDTH / 2 * self.theme.level_Scale
+  local headingY = self:elementOriginYWithOffset(self.theme.levelLabel_Pos, false)
+  local nameY = self:elementOriginYWithOffset(self.theme.level_Pos, false)
+  GraphicsUtil.printf(loc("difficulty"), centerX - limit / 2, headingY, limit, "center")
+  GraphicsUtil.printf(loc(LevelPresets.CLASSIC_DIFFICULTY_NAME_KEYS[self.difficulty]), centerX - limit / 2, nameY, limit, "center", nil, nil, 4)
 end
 
 function PlayerStack:drawAnalyticData()
