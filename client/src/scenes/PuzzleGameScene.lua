@@ -348,7 +348,7 @@ function PuzzleGameScene:recordPuzzleSolution()
     return
   end
 
-  if GAME.localPlayer.settings.level ~= Puzzle.SOLUTION_LEVEL then
+  if playerStack.level ~= Puzzle.SOLUTION_LEVEL then
     return
   end
 

@@ -20,7 +20,7 @@ local LobbyScene = require("client.src.scenes.LobbyScene")
 -- What one start of a match changes from the room's usual matches
 ---@class MatchStartOptions
 ---@field sceneParameters table? parameters for this match's scene alone, over the room's sceneParameters
----@field stackSettings table<MatchParticipant, StackSettings>? settings players' stacks play with instead of their own
+---@field stackSettings table<MatchParticipant, StackSettings>? settings players' stacks play with in this match alone, over the room's stackSettings
 
 -- A Battle Room is a session of matches, keeping track of the room number, player settings, wins / losses etc
 ---@class BattleRoom : Signal
@@ -38,6 +38,8 @@ local LobbyScene = require("client.src.scenes.LobbyScene")
 ---@field panelSource table?
 ---@field roomNumber integer?
 ---@field sceneParameters table?
+---@field stackSettings table<MatchParticipant, StackSettings>? settings the mode has players' stacks play with instead of their
+--- own, which stay as the player chose them because the local player's are saved to the config
 ---@field matchScene Scene? the scene the room's last match was shown in
 ---@field preferredStageId string? if set, this stage will be used for all matches in the session
 ---@field openedFromScene Scene? the scene the mode was opened from, which the player goes back to where the mode is left at once:
@@ -58,6 +60,7 @@ function(self, mode, gameScene, online)
   self.roomNumber = nil
   self.gameScene = gameScene or require("client.src.scenes." .. mode.gameScene)
   self.sceneParameters = nil
+  self.stackSettings = nil
   local scenes = GAME.navigationStack.scenes
   self.openedFromScene = scenes[#scenes]
   self.online = online == true
@@ -391,6 +394,21 @@ function BattleRoom:getSceneParameters(match, matchSceneParameters)
     end
   end
   return sceneParams
+end
+
+-- Returns the settings the player's stacks play with instead of the player's own: the room's, and over them the ones for one
+-- match alone
+---@param player MatchParticipant
+---@param matchStackSettings table<MatchParticipant, StackSettings>?
+---@return StackSettings
+function BattleRoom:getStackSettings(player, matchStackSettings)
+  local playerStackSettings = {}
+  for _, stackSettings in ipairs({self.stackSettings or {}, matchStackSettings or {}}) do
+    for key, value in pairs(stackSettings[player] or {}) do
+      playerStackSettings[key] = value
+    end
+  end
+  return playerStackSettings
 end
 
 ---@param sceneParams table

@@ -90,7 +90,8 @@ function CharacterSelectScene:load()
   self:setChangeInputButtonVisibleIfNeeded()
 
   for _, player in ipairs(self.players) do
-    if player:isHuman() then
+    local roomSetsLevel = self.battleRoom:getStackSettings(player).levelData ~= nil
+    if player:isHuman() and not roomSetsLevel then
       if player.isLocal then
         self:initializeFromLocalPlayerSettings(player)
       end
@@ -158,9 +159,13 @@ function CharacterSelectScene:createPlayerIcon(player)
 
   playerIcon:addChild(selectedCharacterIcon)
 
-  if player.settings.style == GameModes.Styles.MODERN and player.settings.level then
+  local level = self.battleRoom:getStackSettings(player).level
+  if not level and player.settings.style == GameModes.Styles.MODERN then
+    level = player.settings.level
+  end
+  if level then
     local levelIcon = ui.ImageContainer({
-      image = themes[config.theme].images.IMG_levels[player.settings.level],
+      image = themes[config.theme].images.IMG_levels[level],
       layoutRules = {floating = Layout.floatAt("rightBottom", -2, -2)}
     })
 
@@ -623,7 +628,8 @@ function CharacterSelectScene:createPanelCarousel(player)
     isEnabled = player.isLocal,
     layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}}
   })
-  panelCarousel:setColorCount(player.settings.levelData.colors)
+  local levelData = self.battleRoom:getStackSettings(player).levelData or player.settings.levelData
+  panelCarousel:setColorCount(levelData.colors)
   panelCarousel:loadPanels()
 
   panelCarousel.onPassengerUpdateCallback = function(carousel, selectedPassenger)

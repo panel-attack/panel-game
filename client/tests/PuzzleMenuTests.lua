@@ -494,8 +494,6 @@ local function withMenuOnSet(puzzleCount, test)
   assert(battleRoom)
   local player = battleRoom.players[1]
   player:restrictInputs(input.inputConfigurations[1])
-  local previousLevel = GAME.localPlayer.settings.level
-  local previousLevelData = GAME.localPlayer.settings.levelData
   local ok, err = pcall(SceneRecorder.runOnStack, MainMenuScene(), function(recording)
     local menu = PuzzleMenuScene({battleRoom = battleRoom})
     menu.rootPuzzleSet = rootSetWithPuzzles(puzzleCount)
@@ -505,8 +503,6 @@ local function withMenuOnSet(puzzleCount, test)
     test(menu, player)
   end)
   battleRoom:shutdown()
-  GAME.localPlayer:setLevel(previousLevel)
-  GAME.localPlayer:setLevelData(previousLevelData)
   assert(ok, err)
 end
 

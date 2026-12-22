@@ -76,8 +76,12 @@ ClientMatch.PAUSE_TITLE_Y = 260
 ClientMatch.PAUSE_SUBTITLE_Y = 290
 
 ---@param battleRoom BattleRoom
----@param stackSettings table<MatchParticipant, StackSettings>?
-function ClientMatch.createFromBattleRoom(battleRoom, stackSettings)
+---@param matchStackSettings table<MatchParticipant, StackSettings>? settings for this match alone, over the room's
+function ClientMatch.createFromBattleRoom(battleRoom, matchStackSettings)
+  local stackSettings = {}
+  for _, player in ipairs(battleRoom.players) do
+    stackSettings[player] = battleRoom:getStackSettings(player, matchStackSettings)
+  end
   local clientMatch = ClientMatch.createFromGameMode(battleRoom.players, battleRoom.mode, battleRoom:createPanelSource(), battleRoom.ranked, battleRoom.preferredStageId, stackSettings)
 
   clientMatch.supportsPause = not battleRoom.online or (#battleRoom.players == 1 and battleRoom.players[1].isLocal)

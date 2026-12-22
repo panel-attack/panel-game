@@ -64,8 +64,9 @@ function PuzzleMenuScene:startGame(puzzleSet, puzzleSetIterator)
   assert(player.inputConfiguration, "Player must have an input configuration assigned before starting puzzle game")
   write_conf_file()
 
-  GAME.localPlayer:setLevel(config.puzzle_level)
-  GAME.localPlayer:setLevelData(LevelPresets.getModern(config.puzzle_level))
+  self.battleRoom.stackSettings = {
+    [player] = {level = config.puzzle_level, levelData = LevelPresets.getModern(config.puzzle_level)},
+  }
 
   player.settings.lockCharacterAndStage = true
 
