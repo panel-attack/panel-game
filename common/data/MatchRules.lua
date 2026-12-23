@@ -8,15 +8,16 @@
 ---@class MatchRules
 ---@field doCountdown boolean
 ---@field matchEndConditions table<MatchEndCondition, any>
----@field matchWinRuleset table<MatchWinCriteria, PlacementOrder>[]
+---@field matchWinRuleset table<MatchWinCriteria, PlacementOrder>[] the first decides who wins, each next one breaks ties
 ---@field stackOverConditions table<StackOverCondition, any>
 ---@field stackWinConditions table<StackWinCondition, integer | table<integer, integer>> CHAINS and COMBOS take size -> how many
 ---@field stackSetupModifications StackSetupModifications
+---@field teams integer[][]? the stack indexes of each team; a team sends its garbage to the other teams and loses once all its stacks are over
 
 local MatchRules = {}
 
 ---@enum  MatchEndCondition
-MatchRules.MatchEndConditions = { STACKS_ACTIVE = "STACKS_ACTIVE", TIME_LIMIT = "TIME_LIMIT" }
+MatchRules.MatchEndConditions = { STACKS_ACTIVE = "STACKS_ACTIVE", TIME_LIMIT = "TIME_LIMIT", TEAMS_ACTIVE = "TEAMS_ACTIVE" }
 
 ---@enum MatchWinCriteria
 MatchRules.MatchWinCriterias = { GAME_OVER_CLOCK = "GAME_OVER_CLOCK", SCORE = "SCORE", TIME = "TIME" }

@@ -209,13 +209,7 @@ function ClientMatch:setupFromGameMode()
       self.engine:addTarget(stack.engine, stack.engine)
     end
   elseif self.stackInteraction == GameModes.StackInteractions.VERSUS then
-    for i, stack1 in ipairs(self.stacks) do
-      for j, stack2 in ipairs(self.stacks) do
-        if i ~= j then
-          self.engine:addTarget(stack1.engine, stack2.engine)
-        end
-      end
-    end
+    self.engine:addVersusTargets()
   end
 
   self:sharedSetup()

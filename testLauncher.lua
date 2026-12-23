@@ -119,6 +119,7 @@ local allTests = {
   "common.tests.engine.ReplayTests",
   "common.tests.engine.StackReplayTests",
   "common.tests.engine.GarbageQueueTests",
+  "common.tests.engine.TeamMatchTests",
   "common.tests.engine.PuzzleTests",
   "common.tests.PuzzleHintHelperTests",
   "common.tests.engine.StackTouchReplayTests",

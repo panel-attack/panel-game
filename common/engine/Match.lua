@@ -15,8 +15,8 @@ local MatchRules = require("common.data.MatchRules")
 
 ---@class Match
 ---@field stacks (Stack | SimulatedStack)[] The stacks to run as part of the match
----@field garbageTargets table<integer, table<integer, Stack>> assignments by index where each stack's garbage is directed
----@field garbageSources table<Stack, table<integer, Stack>> assignments by index where each stack's incoming garbage comes from
+---@field garbageTargets BaseStack[][] assignments by index where each stack's garbage is directed
+---@field garbageSources table<BaseStack, BaseStack[]> assignments by index where each stack's incoming garbage comes from
 ---@field engineVersion string
 ---@field rules MatchRules
 ---@field doCountdown boolean if a countdown is performed at the start of the match; mirror of rules.doCountdown for easier access
@@ -33,6 +33,8 @@ local MatchRules = require("common.data.MatchRules")
 ---@field aborted boolean the game stopped in the middle because of crash, desync, game leave, online player left, etc.
 ---@field latencyError boolean? the match stopped because a stack fell more than MAX_LAG frames behind another
 ---@field stackInteraction StackInteractions? TODO: nothing sets it on a Match, see https://github.com/panel-attack/panel-game/issues/920
+---@field stacksByTeam BaseStack[][]? the stacks of each team of a match with teams, set once the match started
+---@field savedStackCopies table<integer, table> by stack index, the state from before a debug rollback until it is checked
 ---@field debug MatchDebugConfig internal debug configuration that defaults to non-debug values
 
 ---@class MatchDebugConfig
@@ -47,6 +49,7 @@ local Match = class(
 ---@param panelSource PanelSource
 function(self, panelSource, matchRules)
   self.stacks = {}
+  self.savedStackCopies = {}
   self.garbageTargets = {}
   self.garbageSources = {}
   self.engineVersion = consts.ENGINE_VERSION
@@ -93,108 +96,90 @@ function Match:getWinners()
   -- win conditions are in ORDER, meaning if stack A met win condition 1 and stack B met win condition 2, stack A wins
   -- while if both stacks meet win condition 1 and stack B meets win condition 2, stack B wins
 
-  local winners = {}
-  if #self.stacks == 1 then
-    winners[1] = self.stacks[1]
-  else
-    -- the winner is determined through process of elimination
-    -- for each win condition in sequence, all stacks not meeting that win condition are purged from potentialWinners
-    -- this happens until there is only 1 winner left or until there are no win conditions left to check which may result in a tie
-    local potentialWinners = shallowcpy(self.stacks)
-    for i = 1, #self.rules.matchWinRuleset do
-      local metCondition = {}
-      local winCon = next(self.rules.matchWinRuleset[i])
-      for j = 1, #potentialWinners do
-        local potentialWinner = potentialWinners[j]
-        if winCon == MatchRules.MatchWinCriterias.GAME_OVER_CLOCK then
-          local hasHighestGameOverClock = true
-          if potentialWinner.game_over_clock > 0 then
-            for k = 1, #potentialWinners do
-              if k ~= j then
-                if potentialWinners[k].game_over_clock < 0 then
-                  hasHighestGameOverClock = false
-                elseif potentialWinner.game_over_clock < potentialWinners[k].game_over_clock then
-                  hasHighestGameOverClock = false
-                  break
-                end
-              end
-            end
-          else
-            -- negative game over clock means the player never actually died
-          end
-          if hasHighestGameOverClock then
-            table.insert(metCondition, potentialWinner)
-          end
-        elseif winCon == MatchRules.MatchWinCriterias.SCORE then
-          local hasHighestScore = true
-          for k = 1, #potentialWinners do
-            if k ~= j then
-              -- only if someone else has a higher score than me do I lose
-              -- makes sure to cover score ties
-              if potentialWinner.score < potentialWinners[k].score then
-                hasHighestScore = false
-                break
-              end
-            end
-          end
-          if hasHighestScore then
-            table.insert(metCondition, potentialWinner)
-          end
-        elseif winCon == MatchRules.MatchWinCriterias.TIME then
-          -- less time wins, which fits endless max score and challenges but not a survival mode where more time wins
-          local hasLowestTime = true
-          for k = 1, #potentialWinners do
-            if k ~= j then
-              if potentialWinner:getConfirmedInputCount() < potentialWinners[k]:getConfirmedInputCount() then
-                hasLowestTime = false
-                break
-              end
-            end
-          end
-          if hasLowestTime then
-            table.insert(metCondition, potentialWinner)
-          end
-        end
-      end
+  local teams = self:getStacksByTeam()
+  local bestTeams = tableUtils.filter(teams, function(stacks)
+    return not tableUtils.trueForAny(teams, function(otherStacks) return self:isTeamBetterThanOther(otherStacks, stacks) end)
+  end)
 
-      if #metCondition == 1 then
-        potentialWinners = metCondition
-        break
-      elseif #metCondition > 1 then
-        -- there is a tie in a condition, move on to the next one with only the ones still eligible
-        potentialWinners = metCondition
-      elseif #metCondition == 0 then
-        -- none met the condition, keep going with the current set of potential winners
-        -- and see if another winCondition may break the tie
-      end
-    end
-    winners = potentialWinners
+  self.winners = {}
+  for _, stacks in ipairs(bestTeams) do
+    tableUtils.appendToList(self.winners, stacks)
   end
 
-  self.winners = winners
-
-  return winners
+  return self.winners
 end
 
-function Match:debugRollbackAndCaptureState(clockGoal)
-  local P1 = self.stacks[1]
-  local P2 = self.stacks[2]
+-- Returns the stacks of each team, each stack being its own team in a match without teams.
+---@return (Stack | SimulatedStack)[][]
+function Match:getStacksByTeam()
+  if self.stacksByTeam then
+    return self.stacksByTeam
+  end
+  if not self.rules.teams then
+    return tableUtils.map(self.stacks, function(stack) return {stack} end)
+  end
+  return tableUtils.map(self.rules.teams, function(team)
+    return tableUtils.map(team, function(stackIndex) return self.stacks[stackIndex] end)
+  end)
+end
 
-  if P1.clock <= clockGoal then
+-- Returns if a team finished ahead of another, which the first criteria of the rules' matchWinRuleset that differs between them decides
+---@param stacks (Stack | SimulatedStack)[] the stacks of the team
+---@param otherStacks (Stack | SimulatedStack)[] the stacks of the other team
+---@return boolean
+function Match:isTeamBetterThanOther(stacks, otherStacks)
+  for _, winCondition in ipairs(self.rules.matchWinRuleset) do
+    for criteria, order in pairs(winCondition) do
+      local result, otherResult = self:getTeamResult(stacks, criteria), self:getTeamResult(otherStacks, criteria)
+      if result ~= otherResult then
+        return (result > otherResult) == (order == MatchRules.orders.HIGHEST)
+      end
+    end
+  end
+  return false
+end
+
+-- Returns a team's result by criteria: the frame its last stack went out on, its scores added up, or how long its last stack played.
+-- A stack that ran ahead and went out after the match with teams was decided counts as still running.
+---@param stacks (Stack | SimulatedStack)[]
+---@param criteria MatchWinCriteria
+---@return number
+function Match:getTeamResult(stacks, criteria)
+  if criteria == MatchRules.MatchWinCriterias.GAME_OVER_CLOCK then
+    local teamGameOverClock = self:getTeamGameOverClock(stacks) or math.huge
+    if self.rules.teams and self.gameOverClock and teamGameOverClock > self.gameOverClock then
+      return math.huge
+    end
+    return teamGameOverClock
+  end
+
+  local result = 0
+  for _, stack in ipairs(stacks) do
+    if criteria == MatchRules.MatchWinCriterias.SCORE then
+      result = result + stack.score
+    elseif criteria == MatchRules.MatchWinCriterias.TIME then
+      result = math.max(result, stack:getConfirmedInputCount())
+    else
+      error("Unknown win criteria " .. tostring(criteria))
+    end
+  end
+  return result
+end
+
+-- Rolls back every stack that ran past clockGoal, for debugCheckDivergence to compare it once it is back where it was.
+---@param clockGoal integer
+function Match:debugRollbackAndCaptureState(clockGoal)
+  if self.stacks[1].clock <= clockGoal then
     return
   end
 
-  -- Capture current state before rollback for divergence detection
-  self.savedStackP1 = {}
-  P1:saveIntoRollbackCopy(self.savedStackP1)
-  assert(P1:rollbackRewindToFrame(clockGoal, false))
-
-  if P2 and P2.clock > clockGoal then
-    self.savedStackP2 = {}
-    P2:saveIntoRollbackCopy(self.savedStackP2)
-    assert(P2:rollbackRewindToFrame(clockGoal, false))
-  else
-    self.savedStackP2 = nil
+  for i, stack in ipairs(self.stacks) do
+    self.savedStackCopies[i] = nil
+    if stack.clock > clockGoal then
+      self.savedStackCopies[i] = {}
+      stack:saveIntoRollbackCopy(self.savedStackCopies[i])
+      assert(stack:rollbackRewindToFrame(clockGoal, false))
+    end
   end
 end
 
@@ -217,9 +202,8 @@ local function checkDivergence(stack, savedCopy, label)
 end
 
 function Match:debugCheckDivergence()
-  self.savedStackP1 = checkDivergence(self.stacks[1], self.savedStackP1, "P1")
-  if self.stacks[2] then
-    self.savedStackP2 = checkDivergence(self.stacks[2], self.savedStackP2, "P2")
+  for i, stack in ipairs(self.stacks) do
+    self.savedStackCopies[i] = checkDivergence(stack, self.savedStackCopies[i], "P" .. i)
   end
 end
 
@@ -233,14 +217,18 @@ function Match:run()
     runs[i] = 0
   end
 
+  local hasRunInStep = {}
   local runsSoFar = 0
-  while tableUtils.contains(runs, runsSoFar) do
+  repeat
+    local hasAStackRun = false
     for i, stack in ipairs(self.stacks) do
-      if stack and self:shouldRun(stack, runsSoFar) then
+      hasRunInStep[i] = self:shouldRun(stack, runsSoFar)
+      if hasRunInStep[i] then
         self:pushGarbageTo(stack)
         stack:run()
 
         runs[i] = runs[i] + 1
+        hasAStackRun = true
       end
     end
 
@@ -248,7 +236,7 @@ function Match:run()
 
     -- Since the stacks can affect each other, don't save rollback until after all have run
     for i, stack in ipairs(self.stacks) do
-      if runs[i] > runsSoFar then
+      if hasRunInStep[i] then
         stack:updateFramesBehind(self.clock)
         if self:shouldSaveRollback(stack) then
           stack:saveForRollback()
@@ -259,7 +247,7 @@ function Match:run()
     self:debugCheckDivergence()
 
     runsSoFar = runsSoFar + 1
-  end
+  until not hasAStackRun
 
   local endTime = love.timer.getTime()
   local timeDifference = endTime - startTime
@@ -291,6 +279,7 @@ function Match:pushGarbageTo(stack)
   end
 end
 
+-- Returns if the stack may still have to go back to the frame it is on, for a late attack or for inputs of its own that aren't final
 ---@param stack BaseStack
 ---@return boolean
 function Match:shouldSaveRollback(stack)
@@ -334,6 +323,7 @@ end
 
 -- rewind is ONLY to be used for replay playback as it relies on all stacks being at the same clock time
 -- and also uses slightly different data required only in a both-sides rollback scenario that would never occur for online rollback
+-- A stack that went out before clock stays as it is.
 ---@param clock integer
 function Match:rewindToFrame(clock)
   if clock < 0 then
@@ -341,7 +331,8 @@ function Match:rewindToFrame(clock)
   end
   local failed = false
   for i, stack in ipairs(self.stacks) do
-    if not stack:rollbackRewindToFrame(clock, true) then
+    local hasStackReachedClock = stack.clock >= clock
+    if hasStackReachedClock and not stack:rollbackRewindToFrame(clock, true) then
       failed = true
       break
     end
@@ -364,12 +355,35 @@ function Match:updateClock()
 end
 
 function Match:start()
+  if self.rules.teams then
+    self:validateTeams()
+    self.stacksByTeam = self:getStacksByTeam()
+  end
+
   for _, stack in ipairs(self.stacks) do
     stack:setCountdown(self.doCountdown)
     stack:starting_state()
     -- always need clock 0 as a base for rollback
     stack:saveForRollback()
   end
+end
+
+-- Errors unless every stack is in exactly one team and the match has more teams than it ends with.
+function Match:validateTeams()
+  local isInATeam = {}
+  for _, team in ipairs(self.rules.teams) do
+    for _, stackIndex in ipairs(team) do
+      assert(self.stacks[stackIndex], "a team has stack " .. stackIndex .. " but the match has " .. #self.stacks)
+      assert(not isInATeam[stackIndex], "stack " .. stackIndex .. " is in two teams")
+      isInATeam[stackIndex] = true
+    end
+  end
+  for stackIndex = 1, #self.stacks do
+    assert(isInATeam[stackIndex], "stack " .. stackIndex .. " is in no team")
+  end
+
+  local teamsActive = self.rules.matchEndConditions[MatchRules.MatchEndConditions.TEAMS_ACTIVE]
+  assert(not teamsActive or teamsActive < #self.rules.teams, "the match would end before it starts")
 end
 
 ---@return ReplayV3
@@ -433,11 +447,7 @@ function Match.createFromReplay(replay)
   for _, garbageFlow in ipairs(replay.garbageFlows) do
     local senderStack = match.stacks[garbageFlow.source]
     for _, recipientIndex in ipairs(garbageFlow.recipients) do
-      local recipientStack = match.stacks[recipientIndex]
-      table.insert(match.garbageTargets[garbageFlow.source], recipientStack)
-      table.insert(match.garbageSources[recipientStack], match.stacks[garbageFlow.source])
-      recipientStack.incomingGarbage.illegalStuffIsAllowed = senderStack.outgoingGarbage.illegalStuffIsAllowed
-      recipientStack.incomingGarbage.treatMetalAsCombo = senderStack.outgoingGarbage.treatMetalAsCombo
+      match:addTarget(senderStack, match.stacks[recipientIndex])
     end
   end
 
@@ -492,6 +502,17 @@ function Match:hasEnded()
         self.ended = true
         return true
       end
+    else
+      self.gameOverClock = nil
+    end
+  end
+
+  local teamsActive = self.rules.matchEndConditions[MatchRules.MatchEndConditions.TEAMS_ACTIVE]
+  if teamsActive then
+    self.gameOverClock = self:findGameOverClockOfTeams(teamsActive)
+    if self.gameOverClock and self:hasEveryStackPassedFrame(self.gameOverClock) then
+      self.ended = true
+      return true
     end
   end
 
@@ -501,7 +522,7 @@ function Match:hasEnded()
   end
 
   if self.timeLimit then
-    if tableUtils.trueForAll(self.stacks, function(stack) return stack.stopWatch and stack.stopWatch >= self.timeLimit end) then
+    if tableUtils.trueForAll(self.stacks, function(stack) return stack:game_ended() or stack.stopWatch >= self.timeLimit end) then
       self.ended = true
       return true
     end
@@ -518,6 +539,39 @@ function Match:hasEnded()
   return false
 end
 
+-- Returns the frame the last of stacks went game over on, nil while one of them hasn't.
+---@param stacks BaseStack[]
+---@return integer?
+function Match:getTeamGameOverClock(stacks)
+  local teamGameOverClock = 0
+  for _, stack in ipairs(stacks) do
+    if stack.game_over_clock <= 0 then
+      return nil
+    end
+    teamGameOverClock = math.max(teamGameOverClock, stack.game_over_clock)
+  end
+  return teamGameOverClock
+end
+
+-- Returns the frame that got the match down to at most teamsActive teams, nil while more are left
+---@param teamsActive integer
+---@return integer?
+function Match:findGameOverClockOfTeams(teamsActive)
+  local teamGameOverClocks = {}
+  for _, stacks in ipairs(self:getStacksByTeam()) do
+    teamGameOverClocks[#teamGameOverClocks + 1] = self:getTeamGameOverClock(stacks)
+  end
+  table.sort(teamGameOverClocks)
+  return teamGameOverClocks[#self.rules.teams - teamsActive]
+end
+
+-- Returns if none of the stacks can go out on the frame anymore, as those still running have passed it
+---@param frame integer
+---@return boolean
+function Match:hasEveryStackPassedFrame(frame)
+  return tableUtils.trueForAll(self.stacks, function(stack) return stack:game_ended() or stack.clock > frame end)
+end
+
 function Match:handleMatchEnd()
   if self.aborted then
     self.winners = {}
@@ -527,11 +581,11 @@ function Match:handleMatchEnd()
 end
 
 ---@return boolean
--- returns true when a stack is more than MAX_LAG frames behind a stack it sends garbage to
+-- returns true when a stack still running is more than MAX_LAG frames behind a stack it sends garbage to
 function Match:isAStackTooFarBehind()
   for target, sourceArray in pairs(self.garbageSources) do
     for i, source in ipairs(sourceArray) do
-      if source.clock + MAX_LAG < target.clock then
+      if not source:game_ended() and source.clock + MAX_LAG < target.clock then
         return true
       end
     end
@@ -642,19 +696,43 @@ function Match:createSimulatedStackWithSettings(attackSettings, healthSettings)
   return simulatedStack
 end
 
+-- Makes each stack send its garbage to every stack of the other teams, or to every other stack in a match without teams.
+function Match:addVersusTargets()
+  for sourceIndex, source in ipairs(self.stacks) do
+    for targetIndex, target in ipairs(self.stacks) do
+      if sourceIndex ~= targetIndex and not self:areTeammates(sourceIndex, targetIndex) then
+        self:addTarget(source, target)
+      end
+    end
+  end
+end
+
+-- Returns if both stacks are in one team, which is never so in a match without teams
+---@param stackIndex integer
+---@param otherStackIndex integer
+---@return boolean
+function Match:areTeammates(stackIndex, otherStackIndex)
+  for _, team in ipairs(self.rules.teams or {}) do
+    if tableUtils.contains(team, stackIndex) then
+      return tableUtils.contains(team, otherStackIndex)
+    end
+  end
+  return false
+end
+
 ---@param source BaseStack
 ---@param target BaseStack
 function Match:addTarget(source, target)
-  target.incomingGarbage.illegalStuffIsAllowed = source.outgoingGarbage.illegalStuffIsAllowed
-  target.incomingGarbage.treatMetalAsCombo = source.outgoingGarbage.treatMetalAsCombo
+  target.incomingGarbage.illegalStuffIsAllowed = target.incomingGarbage.illegalStuffIsAllowed or source.outgoingGarbage.illegalStuffIsAllowed
+  target.incomingGarbage.treatMetalAsCombo = target.incomingGarbage.treatMetalAsCombo or source.outgoingGarbage.treatMetalAsCombo
 
-  local index = tableUtils.indexOf(self.stacks, source)
-
-  if not tableUtils.contains(self.garbageTargets[index], target) then
-    table.insert(self.garbageTargets[index], target)
+  local targets = self.garbageTargets[tableUtils.indexOf(self.stacks, source)]
+  if not tableUtils.indexOf(targets, target) then
+    assert(self.rules.teams or #targets == 0, "a stack can only have several targets in a match with teams")
+    targets[#targets + 1] = target
   end
 
-  if not tableUtils.contains(self.garbageSources[target], source) then
+  if not tableUtils.indexOf(self.garbageSources[target], source) then
     table.insert(self.garbageSources[target], source)
   end
 end

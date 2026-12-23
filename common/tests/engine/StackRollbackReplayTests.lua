@@ -518,8 +518,8 @@ local function testDebugCaptureSkipsAStackThatDoesNotRollBack()
   assert(stack2:rollbackRewindToFrame(clockGoal, false), "could not put P2 on the rollback target")
   match:debugRollbackAndCaptureState(clockGoal)
 
-  assert(match.savedStackP1, "P1 rolled back so its state has to be checked")
-  assert(match.savedStackP2 == nil, "P2 did not roll back so its state must not be captured")
+  assert(match.savedStackCopies[1], "P1 rolled back so its state has to be checked")
+  assert(match.savedStackCopies[2] == nil, "P2 did not roll back so its state must not be captured")
 
   StackReplayTestingUtils:cleanup(match)
 end
