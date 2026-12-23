@@ -379,6 +379,21 @@ local function testTheLoginResponseGivesTheLeagueLadder()
   end
 end
 
+-- A player in two rooms would only be taken out of one of them when they disconnect
+local function testAPlayerInARoomCannotSpectateAnother()
+  local server = ServerTesting.getTestServer()
+  local room = ServerTesting.setupRoom(server, ServerTesting.players[1], ServerTesting.players[2])
+  local otherRoom = ServerTesting.setupRoom(server, ServerTesting.players[3], ServerTesting.players[4])
+  local player = room.players[1]
+  ServerTesting.addSpectator(server, otherRoom, player)
+  assert(#otherRoom.spectators == 0 and server.spectatorToRoom[player] == nil)
+
+  server:closeConnection(player.connection, "disconnect")
+  server:update()
+  assert(server:lobbyStateV2().rooms[otherRoom.roomNumber])
+  player.connection:restore()
+end
+
 -- A user logged in on one connection can't log in on another, since closing either connection takes the user out of the lobby
 local function testSecondLoginOfALoggedInUserIsDenied()
   local server = ServerTesting.getTestServer()
@@ -490,6 +505,7 @@ testGameplay()
 testDisconnect()
 testLobbyDataComposition()
 testSinglePlayer()
+testAPlayerInARoomCannotSpectateAnother()
 testSecondLoginOfALoggedInUserIsDenied()
 testAnErrorClosingTheRoomLeavesTheAccountFree()
 testALoginAsksTheOtherClientToLogOut()
