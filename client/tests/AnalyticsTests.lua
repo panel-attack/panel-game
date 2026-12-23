@@ -30,10 +30,10 @@ end
 local function theDataStillReadsTheTallyAfterARollback()
   local tally = ChainComboTally()
   local instance = AnalyticsInstance(false, tally)
-  instance:saveForRollback(1)
+  instance:saveForRollback(1, 1)
   tally:addCombo(5)
   instance:register_destroyed_panels(5)
-  instance:saveForRollback(2)
+  instance:saveForRollback(2, 1)
 
   instance:rollbackRewindToFrame(1, false)
   -- the stack refills its own tally on rollback
@@ -42,6 +42,16 @@ local function theDataStillReadsTheTallyAfterARollback()
   assert(instance.data.destroyed_panels == 0)
   assert(instance.data.used_combos == tally.combos, "the display reads the stack's tally, not a copy of it")
   assert(instance.data.reached_chains == tally.chains)
+end
+
+local function theDataOfEveryFrameStillNeededIsKept()
+  local instance = AnalyticsInstance(false, ChainComboTally())
+  for frame = 1, 600 do
+    instance:saveForRollback(frame, 5)
+    instance:register_destroyed_panels(1)
+  end
+  instance:rollbackRewindToFrame(5, false)
+  assert(instance.data.destroyed_panels == 4)
 end
 
 local function sendingShockGarbageCountsIt()
@@ -57,3 +67,4 @@ theInstanceShowsTheStacksTally()
 registeringDoesNotCountASecondTime()
 sendingShockGarbageCountsIt()
 theDataStillReadsTheTallyAfterARollback()
+theDataOfEveryFrameStillNeededIsKept()

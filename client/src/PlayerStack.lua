@@ -253,7 +253,7 @@ function PlayerStack:onRollback(engine, isRewind)
 end
 
 function PlayerStack:onRollbackSaved(frame)
-  self.analytic:saveForRollback(frame)
+  self.analytic:saveForRollback(frame, self.engine.oldestFrameNeeded)
 end
 
 --- callback for operations to run after each single run of the engine Stack

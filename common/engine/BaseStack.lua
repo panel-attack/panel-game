@@ -19,6 +19,7 @@ local MatchRules = require("common.data.MatchRules")
 ---@field outgoingGarbage GarbageQueue
 ---@field incomingGarbage GarbageQueue
 ---@field rollbackBuffer RollbackBuffer A specialized class to manage memory for rollback data
+---@field oldestFrameNeeded number the oldest frame the stack may still go back to, whose copies are kept; math.huge if there is none
 ---@field rollbackCount integer How many times the stack has been rolled back
 ---@field lastRollbackFrame integer the clock time before the Stack was last rolled back \n
 --- -1 if it has not been rolled back yet (or should not run back to its pre-rollback frame)
@@ -75,6 +76,7 @@ function(self, args)
   self.incomingGarbage = GarbageQueue()
 
   self.rollbackBuffer = RollbackBuffer(MAX_LAG + 1)
+  self.oldestFrameNeeded = math.huge
   self.rollbackCount = 0
   self.lastRollbackFrame = -1
 end)
@@ -93,16 +95,6 @@ function BaseStack:updateFramesBehind(matchClock)
   local framesBehind = matchClock - self.clock
   self.framesBehindArray[matchClock] = framesBehind
   self.framesBehind = framesBehind
-end
-
----@return integer
-function BaseStack:getOldestFinishedGarbageTransitTime()
-  return self.outgoingGarbage:getOldestFinishedTransitTime()
-end
-
----@param clock integer
-function BaseStack:getReadyGarbageAt(clock)
-  return self.outgoingGarbage:popFinishedTransitsAt(clock)
 end
 
 function BaseStack:receiveGarbage(garbageDelivery)
@@ -156,6 +148,7 @@ end
 -- Saves state in backups in case its needed for rollback
 -- NOTE: the clock time is the save state for simulating right BEFORE that clock time is simulated
 function BaseStack:saveForRollback()
+  self.rollbackBuffer:growToKeepFrame(self.oldestFrameNeeded)
   local copy = self.rollbackBuffer:getOldest()
   if copy == nil then
     copy = {}
@@ -193,6 +186,12 @@ end
 ---@param isRewind boolean whether this is a rewind operation
 function BaseStack:restoreFromRollbackCopy(copy, clock, isRewind)
   error("did not implement restoreFromRollbackCopy")
+end
+
+-- Takes the stack's next inputs
+---@param input string one or more inputs
+function BaseStack:receiveConfirmedInput(input)
+  error("did not implement receiveConfirmedInput")
 end
 
 function BaseStack:starting_state()

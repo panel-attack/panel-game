@@ -4,7 +4,7 @@ require("table.new")
 -- A specialized class that implements something like a ring buffer to facilitate the (memory) management of rollback copies
 -- Precisely the goal is that components using rollback don't have to worry about pool management and deletion of stale copies
 ---@class RollbackBuffer
----@field size integer How many frames of rollback can be stored before the oldest is overwritten
+---@field size integer How many frames of rollback can be stored before the oldest is overwritten, grows with growToKeepFrame
 ---@field buffer table[] holds the copies
 ---@field frames integer[] tracks which frame number each buffer index refers to
 ---@field currentIndex integer The index of the next buffer entry to save to
@@ -23,6 +23,18 @@ function RollbackBuffer:saveCopy(frame, copy)
 
   if self.currentIndex > self.size then
     self.currentIndex = 1
+  end
+end
+
+-- Adds a slot for the next copy if it would overwrite one of oldestFrameNeeded or later
+---@param oldestFrameNeeded number
+function RollbackBuffer:growToKeepFrame(oldestFrameNeeded)
+  local oldestFrame = self.frames[self.currentIndex]
+  if oldestFrame and oldestFrame >= oldestFrameNeeded then
+    table.insert(self.frames, self.currentIndex, -1)
+    table.insert(self.buffer, self.currentIndex, {})
+    self.buffer[self.currentIndex] = nil
+    self.size = self.size + 1
   end
 end
 

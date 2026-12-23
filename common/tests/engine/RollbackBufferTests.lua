@@ -67,6 +67,23 @@ local function testPostRollbackWrite()
   end
 end
 
+local function testNeededFramesAreNeverOverwritten()
+  local buffer = RollbackBuffer(10)
+  for i = 1, 25 do
+    buffer:growToKeepFrame(i <= 20 and 4 or 18)
+    local copy = buffer:getOldest() or {}
+    copy.i = i
+    buffer:saveCopy(i, copy)
+  end
+  assert(buffer.size == 17, "the buffer should only grow while it needs to, but has " .. buffer.size .. " slots")
+
+  for _, frame in ipairs({22, 18}) do
+    local copy = buffer:rollbackToFrame(frame)
+    assert(copy and copy.i == frame, "frame " .. frame .. " is gone")
+  end
+end
+
+testNeededFramesAreNeverOverwritten()
 testNormalRollback()
 testStaleMarking()
 testFrameTooOld()

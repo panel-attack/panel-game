@@ -12,6 +12,7 @@ local LegacyPanelSource = require("common.compatibility.LegacyPanelSource")
 local InputCompression = require("common.data.InputCompression")
 local ReplayV3 = require("common.data.ReplayV3")
 local MatchRules = require("common.data.MatchRules")
+local GarbageRouter = require("common.engine.GarbageRouter")
 
 ---@class Match
 ---@field stacks (Stack | SimulatedStack)[] The stacks to run as part of the match
@@ -34,6 +35,9 @@ local MatchRules = require("common.data.MatchRules")
 ---@field latencyError boolean? the match stopped because a stack fell more than MAX_LAG frames behind another
 ---@field stackInteraction StackInteractions? TODO: nothing sets it on a Match, see https://github.com/panel-attack/panel-game/issues/920
 ---@field stacksByTeam BaseStack[][]? the stacks of each team of a match with teams, set once the match started
+---@field garbageRouter GarbageRouter moves the garbage between the stacks, set once the match started
+---@field slowestClock integer the clock of the stack furthest behind of those still in, math.huge if all are out
+---@field hasRunInStep boolean[] by stack index, whether the stack ran in the latest step of Match:run
 ---@field savedStackCopies table<integer, table> by stack index, the state from before a debug rollback until it is checked
 ---@field debug MatchDebugConfig internal debug configuration that defaults to non-debug values
 
@@ -50,6 +54,7 @@ local Match = class(
 function(self, panelSource, matchRules)
   self.stacks = {}
   self.savedStackCopies = {}
+  self.hasRunInStep = {}
   self.garbageTargets = {}
   self.garbageSources = {}
   self.engineVersion = consts.ENGINE_VERSION
@@ -169,16 +174,12 @@ end
 -- Rolls back every stack that ran past clockGoal, for debugCheckDivergence to compare it once it is back where it was.
 ---@param clockGoal integer
 function Match:debugRollbackAndCaptureState(clockGoal)
-  if self.stacks[1].clock <= clockGoal then
-    return
-  end
-
   for i, stack in ipairs(self.stacks) do
     self.savedStackCopies[i] = nil
     if stack.clock > clockGoal then
       self.savedStackCopies[i] = {}
       stack:saveIntoRollbackCopy(self.savedStackCopies[i])
-      assert(stack:rollbackRewindToFrame(clockGoal, false))
+      assert(self:rollbackToFrame(stack, clockGoal))
     end
   end
 end
@@ -217,15 +218,18 @@ function Match:run()
     runs[i] = 0
   end
 
-  local hasRunInStep = {}
+  local hasRunInStep = self.hasRunInStep
   local runsSoFar = 0
   repeat
     local hasAStackRun = false
+    self.slowestClock = self:findSlowestClock()
     for i, stack in ipairs(self.stacks) do
       hasRunInStep[i] = self:shouldRun(stack, runsSoFar)
       if hasRunInStep[i] then
-        self:pushGarbageTo(stack)
+        self:pushGarbageToStack(stack)
+        stack.oldestFrameNeeded = self:findOldestFrameNeeded()
         stack:run()
+        self.garbageRouter:readAttacksOfStack(stack)
 
         runs[i] = runs[i] + 1
         hasAStackRun = true
@@ -238,11 +242,13 @@ function Match:run()
     for i, stack in ipairs(self.stacks) do
       if hasRunInStep[i] then
         stack:updateFramesBehind(self.clock)
-        if self:shouldSaveRollback(stack) then
+        if self.alwaysSaveRollbacks or stack.oldestFrameNeeded <= stack.clock then
           stack:saveForRollback()
         end
       end
     end
+
+    self.garbageRouter:aimAttacksAndRollBackStacks()
 
     self:debugCheckDivergence()
 
@@ -257,48 +263,31 @@ function Match:run()
   return runs
 end
 
----@param stack BaseStack
-function Match:pushGarbageTo(stack)
-  for _, st in ipairs(self.garbageSources[stack]) do
-    local oldestTransitTime = st:getOldestFinishedGarbageTransitTime()
-    if oldestTransitTime and ((not st.outgoingGarbage.illegalStuffIsAllowed) or (#stack.incomingGarbage.stagedGarbage < 72)) then
-      if stack.stopWatch > oldestTransitTime then
-        -- recipient went past the frame it was supposed to receive the garbage -> rollback to that frame
-        -- this assumes the recipient sends its garbage back to the sender; any other target of its own would need a rollback too
-        if not self:rollbackToStopWatch(stack, oldestTransitTime) and not stack.incomingGarbage.illegalStuffIsAllowed then
-          -- the garbage is due further back than the rollback buffer reaches, so the sender fell too far behind
-          self.latencyError = true
-          self:abort()
-        end
-      end
-      local garbageDelivery = st:getReadyGarbageAt(stack.stopWatch)
-      if garbageDelivery then
-        stack:receiveGarbage(garbageDelivery)
-      end
+-- Returns the clock of the stack furthest behind of those still in, math.huge if all are out.
+---@return number
+function Match:findSlowestClock()
+  local slowestClock = math.huge
+  for _, stack in ipairs(self.stacks) do
+    if stack.clock < slowestClock and not stack:game_ended() then
+      slowestClock = stack.clock
     end
+  end
+  return slowestClock
+end
+
+-- Hands the stack the garbage that lands on it on the frame it runs next.
+---@param stack BaseStack
+function Match:pushGarbageToStack(stack)
+  local garbageDelivery = self.garbageRouter:takeGarbageLandingOnStack(stack)
+  if garbageDelivery then
+    stack:receiveGarbage(garbageDelivery)
   end
 end
 
--- Returns if the stack may still have to go back to the frame it is on, for a late attack or for inputs of its own that aren't final
----@param stack BaseStack
----@return boolean
-function Match:shouldSaveRollback(stack)
-  if self.alwaysSaveRollbacks then
-    return true
-  else
-    -- rollback needs to happen if any sender is more than the garbage delay behind the stack
-    for senderIndex, targetList in ipairs(self.garbageTargets) do
-      for _, target in ipairs(targetList) do
-        if target == stack then
-          if self.stacks[senderIndex].stopWatch + GARBAGE_DELAY_LAND_TIME <= stack.stopWatch then
-            return true
-          end
-        end
-      end
-    end
-
-    return false
-  end
+-- Returns the oldest frame a stack may still have to go back to for a late attack, math.huge if there is none.
+---@return number
+function Match:findOldestFrameNeeded()
+  return self.slowestClock + GARBAGE_DELAY_LAND_TIME
 end
 
 -- attempt to rollback the specified stack to the specified stopWatch
@@ -315,6 +304,7 @@ end
 ---@return boolean success
 function Match:rollbackToFrame(stack, clock)
   if stack:rollbackRewindToFrame(clock, false) then
+    self.garbageRouter:onStackRolledBack(stack)
     return true
   end
 
@@ -332,9 +322,12 @@ function Match:rewindToFrame(clock)
   local failed = false
   for i, stack in ipairs(self.stacks) do
     local hasStackReachedClock = stack.clock >= clock
-    if hasStackReachedClock and not stack:rollbackRewindToFrame(clock, true) then
-      failed = true
-      break
+    if hasStackReachedClock then
+      if not stack:rollbackRewindToFrame(clock, true) then
+        failed = true
+        break
+      end
+      self.garbageRouter:onStackRolledBack(stack)
     end
   end
   if not failed then
@@ -366,6 +359,8 @@ function Match:start()
     -- always need clock 0 as a base for rollback
     stack:saveForRollback()
   end
+
+  self.garbageRouter = GarbageRouter(self)
 end
 
 -- Errors unless every stack is in exactly one team and the match has more teams than it ends with.
@@ -394,16 +389,18 @@ function Match:createNewReplay()
     replay.stacks[i] = stack:toReplayStack()
   end
 
-  for senderIndex, targets in ipairs(self.garbageTargets) do
-    local recipients = {}
-    for _, recipient in ipairs(targets) do
-      recipients[#recipients+1] = tableUtils.indexOf(self.stacks, recipient)
-    end
+  if not self.rules.teams then
+    for senderIndex, targets in ipairs(self.garbageTargets) do
+      local recipients = {}
+      for _, recipient in ipairs(targets) do
+        recipients[#recipients+1] = tableUtils.indexOf(self.stacks, recipient)
+      end
 
-    replay.garbageFlows[#replay.garbageFlows+1] = {
-      source = senderIndex,
-      recipients = recipients
-    }
+      replay.garbageFlows[#replay.garbageFlows+1] = {
+        source = senderIndex,
+        recipients = recipients
+      }
+    end
   end
 
   return replay
@@ -444,6 +441,9 @@ function Match.createFromReplay(replay)
     match.garbageSources[stack] = {}
   end
 
+  if replay.rules.teams then
+    match:addVersusTargets()
+  end
   for _, garbageFlow in ipairs(replay.garbageFlows) do
     local senderStack = match.stacks[garbageFlow.source]
     for _, recipientIndex in ipairs(garbageFlow.recipients) do
@@ -582,7 +582,12 @@ end
 
 ---@return boolean
 -- returns true when a stack still running is more than MAX_LAG frames behind a stack it sends garbage to
+-- never in a match with teams, which late inputs don't end
 function Match:isAStackTooFarBehind()
+  if self.rules.teams then
+    return false
+  end
+
   for target, sourceArray in pairs(self.garbageSources) do
     for i, source in ipairs(sourceArray) do
       if not source:game_ended() and source.clock + MAX_LAG < target.clock then

@@ -185,6 +185,12 @@ Garbage queues act as the primary mechanism for Stacks to indirectly interact wi
 
 The workings of the garbage queue are explained in [GarbageQueue.md](GarbageQueue.md).
 
+### GarbageRouter.lua
+Moves every match's garbage from the stacks that send it to those it lands on, and rolls back the stacks it landed on wrongly because inputs arrived late.
+
+### AttackTurns.lua
+Decides which opponent each attack of a stack goes to. The docs of its functions say by which rules.
+
 ### client/src/graphics/Telegraph.lua
 The telegraph is the visual representation of a Stack's outgoing garbage queue. It is only present if the Stack also has a target for its garbage.
 

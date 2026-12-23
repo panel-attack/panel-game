@@ -54,9 +54,6 @@ function GarbageQueueTestingUtils.runToFrame(match, frame)
   local stack = match.stacks[1]
   while stack.clock < frame do
     match:run()
-    -- garbage only gets popped if there is a target
-    -- since we don't have a target, pop manually like match would
-    -- stack.outgoingGarbage:popFinishedTransitsAt(stack.clock)
   end
   assert(stack.clock == frame)
 end

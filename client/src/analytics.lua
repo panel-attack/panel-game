@@ -75,8 +75,11 @@ AnalyticsInstance =
   end
 )
 
+-- Saves the counts as they are on the frame, to go back to with the stack
 ---@param frame integer
-function AnalyticsInstance:saveForRollback(frame)
+---@param oldestFrameNeeded number the oldest frame the stack may still go back to
+function AnalyticsInstance:saveForRollback(frame, oldestFrameNeeded)
+  self.rollbackBuffer:growToKeepFrame(oldestFrameNeeded)
   local copy = self.rollbackBuffer:getOldest()
   if copy == nil then
     copy = create_blank_data(self.tally)

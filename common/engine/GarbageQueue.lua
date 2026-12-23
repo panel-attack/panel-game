@@ -169,7 +169,6 @@ function GarbageQueue:restoreFromRollbackCopy(copy, stopWatch, isRewind)
     -- the transit tables interact with the outside world and are consumed elsewhere
     -- so we cannot roll them back completely as that may lead to duplicate consumption
     -- only eliminate transits that are going to be readded with further pushes and processing
-    -- this assumes the consumer is behind whenever this queue rolls back, which only holds with a single opponent
     for i = self.transitTimers.last, self.transitTimers.first, -1 do
       local transitFrame = self.transitTimers[i]
       if transitFrame >= stopWatch + GARBAGE_DELAY_LAND_TIME then
@@ -259,21 +258,21 @@ function GarbageQueue:pop()
   return garbage
 end
 
----@return integer
+---@return integer? # nil if no garbage is in transit
 function GarbageQueue:getOldestFinishedTransitTime()
   return Queue.peek(self.transitTimers)
 end
 
----@param clock integer
-function GarbageQueue:popFinishedTransitsAt(clock)
-  if Queue.peek(self.transitTimers) == clock then
-    -- regular garbage queues can only pop garbage for the exact clock time desired
-    Queue.pop(self.transitTimers)
-    return self.garbageInTransit[clock]
-  elseif self.illegalStuffIsAllowed and Queue.peek(self.transitTimers) < clock then
-    -- but when illegal stuff is allowed (attack engines) they can also pop garbage that was supposed to be popped earlier
-    clock = Queue.pop(self.transitTimers)
-    return self.garbageInTransit[clock]
+-- Takes garbage out of transit, for when it landed. Does nothing if it isn't in transit anymore.
+---@param transitTime integer the time it was due
+function GarbageQueue:removeTransit(transitTime)
+  self.garbageInTransit[transitTime] = nil
+  local transitTimers = self.transitTimers
+  for i = transitTimers.first, transitTimers.last do
+    if transitTimers[i] == transitTime then
+      Queue.removeAtIndex(transitTimers, i)
+      return
+    end
   end
 end
 
