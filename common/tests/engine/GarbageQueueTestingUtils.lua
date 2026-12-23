@@ -64,9 +64,9 @@ end
 -- clears panels until only "count" rows are left
 ---@param stack Stack|SimulatedStack
 function GarbageQueueTestingUtils.reduceRowsTo(stack, count)
-  for row = #stack.panels, count + 1 do
+  for row = #stack.panels, count + 1, -1 do
     for col = 1, stack.width do
-      stack.panels[row][col]:clear(true)
+      stack.panels[row][col]:clear(true, true)
     end
   end
 end
