@@ -4,6 +4,7 @@ local LevelPresets = require("common.data.LevelPresets")
 local Match = require("common.engine.Match")
 local GeneratorSource = require("common.engine.GeneratorSource")
 local ReplayV3 = require("common.data.ReplayV3")
+local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local tableUtils = require("common.lib.tableUtils")
 local TeamMatchTestingUtils = require("common.tests.engine.TeamMatchTestingUtils")
 
@@ -270,6 +271,7 @@ local function describeResult(match)
 end
 
 -- Stacks whose inputs arrive late are rolled back until the match is the one everybody would see without any delay.
+-- Two of the players give up.
 ---@param seed integer
 ---@param frameCount integer
 ---@param maxDelay integer
@@ -278,6 +280,9 @@ local function testLateInputsEndInTheSameMatch(seed, frameCount, maxDelay)
   for i, stack in ipairs(expectedMatch.stacks) do
     inputs[i] = inputs[i]:sub(1, frameCount)
     inputs[i] = inputs[i] .. string.rep("A", frameCount - #inputs[i])
+    if i == seed or i == seed + 3 then
+      inputs[i] = inputs[i]:sub(1, 400 * i) .. KeyDataEncoding.giveUp .. inputs[i]:sub(400 * i + 2)
+    end
     stack:receiveConfirmedInput(inputs[i])
   end
   runFrames(expectedMatch, frameCount)
@@ -323,7 +328,7 @@ end
 testLateInputsEndInTheSameMatch(1, 2000, 200)
 testLateInputsEndInTheSameMatch(2, 2000, 700)
 
--- However far the debug rollback goes back, every stack gets back to the state it was in.
+-- However far the debug rollback goes back, also past a stack going out, every stack gets back to the state it was in.
 -- Match:debugCheckDivergence errors for one that doesn't.
 local function testDebugRollbacksEndInTheSameState()
   local match, inputs = TeamMatchTestingUtils.createMatchOfRecordedPlayers()
@@ -331,6 +336,7 @@ local function testDebugRollbacksEndInTheSameState()
     stack:receiveConfirmedInput(inputs[i])
   end
   match:setAlwaysSaveRollbacks(true)
+  match.stacks[1].confirmedInput[400] = KeyDataEncoding.giveUp
   for _, depth in ipairs({1, 5, 30, 59, 61, 120, 180}) do
     runFrames(match, 220)
     local clocks = tableUtils.map(match.stacks, function(stack) return stack.clock end)
@@ -343,6 +349,7 @@ local function testDebugRollbacksEndInTheSameState()
     runFrames(match, 5)
     assert(next(match.savedStackCopies) == nil, "a stack didn't get back to where it was going back " .. depth .. " frames")
   end
+  assert(match.stacks[1]:game_ended(), "the first stack didn't go out, so this doesn't test going on without it")
 end
 
 testDebugRollbacksEndInTheSameState()

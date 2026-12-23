@@ -125,6 +125,7 @@ local allTests = {
   "common.tests.engine.GarbageSentTests",
   "common.tests.engine.TeamMatchTests",
   "common.tests.engine.AttackTurnsTests",
+  "common.tests.engine.GiveUpTests",
   "common.tests.engine.PuzzleTests",
   "common.tests.PuzzleHintHelperTests",
   "common.tests.engine.StackTouchReplayTests",

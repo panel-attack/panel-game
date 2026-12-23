@@ -797,6 +797,10 @@ function Stack:run()
     self.stopWatch = self.stopWatch + 1
   end
 
+  if self:isGivingUp() then
+    self:setGameOver()
+  end
+
   self.clock = self.clock + 1
   prof.pop("Stack:run")
   self:emitSignal("finishedRun")
@@ -813,6 +817,9 @@ function Stack:setupInput()
 
   if self:game_ended() == false then
     self.input_state = self.confirmedInput[self.clock + 1]
+    if self.input_state == KeyDataEncoding.giveUp then
+      self.input_state = self:idleInput()
+    end
   else
     self.input_state = self:idleInput()
   end
@@ -1170,19 +1177,26 @@ function Stack:game_ended()
   end
 end
 
+-- Returns if the player's input for the frame that is running gives up
+---@return boolean
+function Stack:isGivingUp()
+  return self.game_over_clock <= 0 and self.confirmedInput[self.clock + 1] == KeyDataEncoding.giveUp
+end
+
 -- Sets the current stack as "lost"
 -- Also begins drawing game over effects
 function Stack:setGameOver()
 
+  local gameOverClock = max(self.clock, 1)
   if self.game_over_clock > 0 then
     -- it is possible that game over is set twice on the same frame
     -- this happens if someone died to passive raise while holding manual raise
     -- we shouldn't try to set game over again under any other circumstances however
-    assert(self.clock == self.game_over_clock, "game over was already set to a different clock time")
+    assert(gameOverClock == self.game_over_clock, "game over was already set to a different clock time")
     return
   end
 
-  self.game_over_clock = self.clock
+  self.game_over_clock = gameOverClock
 
   self:emitSignal("gameOver", self)
 end

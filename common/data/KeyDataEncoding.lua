@@ -22,7 +22,8 @@ local KeyDataEncoding = {
   up = base64encode[9],
   down = base64encode[5],
   swap = base64encode[17],
-  raise = base64encode[33]
+  raise = base64encode[33],
+  giveUp = "!"
 }
 
 return KeyDataEncoding

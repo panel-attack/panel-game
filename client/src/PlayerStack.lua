@@ -785,7 +785,7 @@ function PlayerStack:drawDebug()
     GraphicsUtil.print(loc("pl_cleared", (engine.panels_cleared or 0)), x, y + 165)
     GraphicsUtil.print(loc("pl_metal", (engine.metalPanelsQueued or 0)), x, y + 180)
 
-    local input = engine.confirmedInput[engine.clock]
+    local input = engine.input_state
 
     if input or self.taunt_up or self.taunt_down then
       local iraise, iswap, iup, idown, ileft, iright
