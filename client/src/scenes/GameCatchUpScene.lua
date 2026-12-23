@@ -72,7 +72,6 @@ function GameCatchUpScene:update(dt)
   if not self.match.stacks[1].engine.play_to_end then
     modLoadValidation(self.match)
     self.progress = 1
-    SoundController:applyConfigVolumes()
     GAME.navigationStack:replace(self.vsScene, nil, self.callback)
   else
     self.progress = self.match.stacks[1].engine.clock / #self.match.stacks[1].engine.confirmedInput
@@ -98,6 +97,11 @@ function GameCatchUpScene:update(dt)
       self.match:run()
     end
   end
+end
+
+-- Ends the silence of catching up, also when the match is closed before it caught up
+function GameCatchUpScene:onLeave()
+  SoundController:applyConfigVolumes()
 end
 
 function GameCatchUpScene:draw()
