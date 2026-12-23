@@ -6,6 +6,8 @@
 
 local class = require("common.lib.class")
 local logger = require("common.lib.logger")
+local tableUtils = require("common.lib.tableUtils")
+require("common.lib.mathExtensions")
 
 ---@class StopData
 ---@field formula STOP_FORMULA
@@ -23,6 +25,12 @@ local logger = require("common.lib.logger")
 ---@field POP integer
 
 
+-- How much health each garbage block takes. Sizes past the end of a list take as much as its last one.
+---@class GarbageDamage
+---@field combo integer[] by the width of the block; a combo that sends several blocks takes health for each
+---@field chain integer[] by the height of the block, which is 1 for a 2-chain
+---@field metal integer for each block, of which a shock sends one per metal panel past the second
+
 ---@class LevelData
 ---@field startingSpeed integer The speed the stack should start at
 ---@field speedIncreaseMode SPEED_INCREASE_MODE The manner in which speed increases throughout the game
@@ -31,6 +39,8 @@ local logger = require("common.lib.logger")
 ---@field colors integer How many colors are used for panel generation
 ---@field adjacentDenialFrequency number How frequently horizontally adjacent panels of the same color are rerolled during panel generation
 ---@field maxHealth integer Unconditional invincibility frames that run out while topped out with no other type of invincibility frames available
+---@field healthLastsWholeMatch true? Lost health never comes back
+---@field garbageDamage GarbageDamage? The health garbage sent to the stack takes, nil if it takes none. With it the stack is out as soon as it has no health left, even during shake time. An idea of Blinzer's
 ---@field stop StopData Dictionary of number values used to award stop time
 ---@field frameConstants FrameData Dictionary of number values used to determine panel physics 
 
@@ -120,6 +130,8 @@ function LevelData.__eq(a, b)
   return a.colors == b.colors and
          a.adjacentDenialFrequency == b.adjacentDenialFrequency and
          a.maxHealth == b.maxHealth and
+         a.healthLastsWholeMatch == b.healthLastsWholeMatch and
+         tableUtils.deep_content_equal(a.garbageDamage, b.garbageDamage) and
          a.startingSpeed == b.startingSpeed and
          a.speedIncreaseMode == b.speedIncreaseMode and
          a.shockFrequency == b.shockFrequency and
@@ -193,6 +205,36 @@ function LevelData:setMaxHealth(maxHealth)
     self.maxHealth = maxHealth
   end
   return self
+end
+
+-- Returns what a setting has for the size, which is its last value for sizes past the end
+---@generic T
+---@param valuesBySize T[]
+---@param sizeIndex integer 1 for the smallest size the setting has
+---@return T
+function LevelData.getValueForSize(valuesBySize, sizeIndex)
+  return valuesBySize[math.min(sizeIndex, #valuesBySize)]
+end
+
+-- Returns if a setting is a list of valid values by size, with at least one
+---@param valuesBySize any
+---@param isValid fun(value: any): boolean
+---@return boolean
+local function hasOnlyValidSizes(valuesBySize, isValid)
+  if type(valuesBySize) ~= "table" or #valuesBySize == 0 then
+    return false
+  end
+  return tableUtils.trueForAll(valuesBySize, isValid)
+end
+
+-- Returns if a setting says in whole numbers how much health each kind of garbage takes
+---@param garbageDamage any
+---@return boolean
+local function isValidGarbageDamage(garbageDamage)
+  return type(garbageDamage) == "table"
+         and hasOnlyValidSizes(garbageDamage.combo, math.isWholeNumber)
+         and hasOnlyValidSizes(garbageDamage.chain, math.isWholeNumber)
+         and math.isWholeNumber(garbageDamage.metal)
 end
 
 ---@param formula STOP_FORMULA
@@ -277,6 +319,10 @@ function LevelData.validate(data)
   elseif not data.maxHealth or type(data.maxHealth) ~= "number" then
     return false
   elseif data.maxHealth < 1 then
+    return false
+  elseif data.healthLastsWholeMatch ~= nil and data.healthLastsWholeMatch ~= true then
+    return false
+  elseif data.garbageDamage ~= nil and not isValidGarbageDamage(data.garbageDamage) then
     return false
   elseif not data.stop or type(data.stop) ~= "table" then
     return false

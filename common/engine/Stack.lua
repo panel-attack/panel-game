@@ -557,6 +557,31 @@ function Stack:toPuzzleInfo()
   return puzzleInfo
 end
 
+-- Returns how much health the block takes when it arrives
+---@param garbage Garbage
+---@param garbageDamage GarbageDamage
+---@return integer
+local function getDamageOfGarbage(garbage, garbageDamage)
+  if garbage.isMetal then
+    return garbageDamage.metal
+  elseif garbage.isChain then
+    return LevelData.getValueForSize(garbageDamage.chain, garbage.height)
+  end
+  return LevelData.getValueForSize(garbageDamage.combo, garbage.width)
+end
+
+-- Takes the garbage that arrives, which costs health if the level says so
+---@param garbageDelivery Garbage[]
+function Stack:receiveGarbage(garbageDelivery)
+  BaseStack.receiveGarbage(self, garbageDelivery)
+  local garbageDamage = self.levelData.garbageDamage
+  if garbageDamage then
+    for _, garbage in ipairs(garbageDelivery) do
+      self.health = max(0, self.health - getDamageOfGarbage(garbage, garbageDamage))
+    end
+  end
+end
+
 function Stack:hasMatchableGarbage()
   -- garbage is more likely to be found at the top of the stack
   for row = self.height, 1, -1 do
@@ -870,6 +895,17 @@ function Stack:shouldDropGarbage()
   end
 end
 
+-- Returns if the stack's health is refilled on this frame
+---@return boolean
+function Stack:canRegainHealth()
+  if self.levelData.healthLastsWholeMatch then
+    return false
+  elseif self.levelData.garbageDamage and self.health <= 0 then
+    return false
+  end
+  return not self.wasToppedOut and not self:hasFallingGarbage()
+end
+
 -- One run of the engine routine.
 function Stack:runPhysics()
   table.clear(self.garbageLandedThisFrame)
@@ -888,7 +924,7 @@ function Stack:runPhysics()
     end
   end
 
-  if not self.wasToppedOut and not self:hasFallingGarbage() then
+  if self:canRegainHealth() then
     self.health = self.levelData.maxHealth
   end
 
@@ -1542,7 +1578,8 @@ function Stack:checkGameOver()
   if self.game_over_clock <= 0 then
     for stackOverCondition, value in pairs(self.stackOverConditions) do
       if stackOverCondition == MatchRules.StackOverConditions.HEALTH then
-        if self.health <= value and self.shake_time <= 0 then
+        local isShakeTimeProtecting = self.shake_time > 0 and not self.levelData.garbageDamage
+        if self.health <= value and not isShakeTimeProtecting then
           return true
         elseif not self.rise_lock and self.behaviours.allowManualRaise and self.wasToppedOut and self.manual_raise then
           -- disputed in https://github.com/panel-attack/panel-game/issues/437: on low levels it makes a raise into a game over easy
