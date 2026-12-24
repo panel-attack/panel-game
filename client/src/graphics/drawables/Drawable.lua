@@ -289,9 +289,10 @@ end
 
 -- Draws the drawable's own picture in its blend mode, which it resets, only where its siblings before it drew if it uses a stencil,
 -- inside any clip already open
----@param drawable Drawable a drawable with a drawSelf
+---@param drawable Drawable
+---@param drawSelf fun(self: Drawable) the drawable's
 ---@param parent Drawable?
-local function drawSelfBlendedAndMasked(drawable, parent)
+local function drawSelfBlendedAndMasked(drawable, drawSelf, parent)
   local usesStencil = drawable.stencil
   local usesBlendAlphaMode = not GraphicsUtil.isDefaultBlendMode(drawable.blendMode, drawable.alphaMode)
 
@@ -304,7 +305,7 @@ local function drawSelfBlendedAndMasked(drawable, parent)
     love.graphics.setBlendMode(drawable.blendMode, drawable.alphaMode)
   end
 
-  drawable:drawSelf()
+  drawSelf(drawable)
 
   if usesBlendAlphaMode then
     love.graphics.setBlendMode("alpha", "alphamultiply")
@@ -338,8 +339,9 @@ function Drawable:draw(parent)
   love.graphics.push()
   love.graphics.applyTransform(self:writeTransformTo(sharedTransform))
 
-  if self.drawSelf then
-    drawSelfBlendedAndMasked(self, parent)
+  local drawSelf = self.drawSelf
+  if drawSelf then
+    drawSelfBlendedAndMasked(self, drawSelf, parent)
   end
 
   for _, child in ipairs(self.children) do

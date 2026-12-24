@@ -1382,12 +1382,13 @@ function Stack:getAttackPatternData()
   local defaultEndTime = 70
 
   for _, garbage in ipairs(self.outgoingGarbage.history) do
-    if garbage.isChain then
+    local linkTimes = garbage.linkTimes
+    if linkTimes then
       if garbage.finalized then
-        data.attackPatterns[#data.attackPatterns+1] = {chain = garbage.linkTimes, chainEndTime = garbage.finalizedClock}
+        data.attackPatterns[#data.attackPatterns+1] = {chain = linkTimes, chainEndTime = garbage.finalizedClock}
       else
         -- chain garbage may not be finalized yet so fake an end time
-        data.attackPatterns[#data.attackPatterns+1] = {chain = garbage.linkTimes, chainEndTime = garbage.linkTimes[#garbage.linkTimes] + defaultEndTime}
+        data.attackPatterns[#data.attackPatterns+1] = {chain = linkTimes, chainEndTime = linkTimes[#linkTimes] + defaultEndTime}
       end
     else
       data.attackPatterns[#data.attackPatterns+1] = {width = garbage.width, height = garbage.height, startTime = garbage.frameEarned, chain = false, metal = garbage.isMetal}

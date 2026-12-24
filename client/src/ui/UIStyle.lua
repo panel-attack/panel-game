@@ -201,8 +201,7 @@ function UIStyle.readFile(rootFolders, filePath)
     buildEveryState(file, problems)
   end
   AnimationLoader.assertNoProblems(problems, filePath)
-  ---@cast file -nil
-  return file
+  return assert(file, "A file that can't be read adds a problem")
 end
 
 -- Reads the UI style file at the path and builds it once with each of its states as readFile does, but with a stand-in for each
@@ -339,11 +338,11 @@ end
 
 -- Returns where in the element's layout rect a sized file is drawn and its scale: as large as fits the rect up to its own size,
 -- centered in it
+---@param size {width: number, height: number} the file's own size
 ---@return number x
 ---@return number y
 ---@return number scale
-function UIStyle:getSizedFilePlacement()
-  local size = self.file.size
+function UIStyle:getSizedFilePlacement(size)
   local scale = math.min(1, self.width / size.width, self.height / size.height)
   return (self.width - size.width * scale) / 2, (self.height - size.height * scale) / 2, scale
 end
@@ -352,8 +351,9 @@ end
 -- as the last update and layout left it. A sized file is drawn scaled to fit the rect, see getSizedFilePlacement.
 function UIStyle:draw()
   local file = self.file
-  if file and file.size then
-    local x, y, scale = self:getSizedFilePlacement()
+  local size = file and file.size
+  if size then
+    local x, y, scale = self:getSizedFilePlacement(size)
     love.graphics.push()
     love.graphics.translate(x, y)
     love.graphics.scale(scale)

@@ -22,6 +22,7 @@ end
 -- Draws an image over any size by cutting it into nine pieces with its slice, so its corners keep their size while its edges and
 -- middle stretch.
 ---@class SlicedImageDrawable : Drawable
+---@field texture love.Texture the image it slices, or its atlas page; never baked, so it always has one
 ---@field tint number[] the red, green and blue its image is multiplied by
 ---@field slice number[] how far its image's corners reach in from the image's left, top, right and bottom
 ---@field pieceQuads love.Quad[] the nine pieces of its image, row by row from the top left

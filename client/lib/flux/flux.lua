@@ -44,7 +44,7 @@ local easing = {
 
 local makefunc = function(str, expr)
   local load = loadstring or load
-  return load("return function(p) " .. str:gsub("%$e", expr) .. " end")()
+  return assert(load("return function(p) " .. str:gsub("%$e", expr) .. " end"))()
 end
 
 for k, v in pairs(easing) do
