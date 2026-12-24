@@ -6,8 +6,11 @@ local SEPARATOR = " · "
 
 -- A row of the browser: one opening another menu, or one of a replay, which watches it
 ---@class ReplayBrowserRow : MenuRow
----@field createMenu (fun(): ReplayMenu)? makes the menu the row opens
 ---@field entry ReplayEntry? the replay it shows, nil for a row opening a menu
+
+-- A row opening another menu
+---@class ReplayOpeningRow : ReplayBrowserRow
+---@field createMenu fun(): ReplayMenu makes the menu the row opens
 
 -- One menu of the replay browser, such as a folder or a filter's editor. The browser shows the menu opened last and goes back
 -- to the one before; a menu works its rows out again as what they show changes.
@@ -20,6 +23,7 @@ local SEPARATOR = " · "
 ---@field rows ReplayBrowserRow[] the rows the menu shows
 ---@field rowCache table<any, ReplayBrowserRow> the rows made, by what each shows, kept so the selected row stays the same row as
 --- the rows are worked out again
+---@field openingRows table<any, ReplayOpeningRow> the rows made that open another menu, by what each shows, kept as rowCache is
 ---@field followsLastRow boolean whether a selection on the last row moves along as rows are added after it
 ---@field shownChangeCount integer the change count the rows were last worked out at
 ---@field shownReadingHeading string? the reading's progress its heading last showed
@@ -33,6 +37,7 @@ function(self, browser, options)
   self.library = browser.library
   self.rows = {}
   self.rowCache = {}
+  self.openingRows = {}
   self.followsLastRow = false
   self.shownChangeCount = -1
   self.wasShown = false
@@ -74,7 +79,7 @@ end
 -- Returns the row on the way to the replay, whose menu holds it or is on the way to it, listing at once what the menu needs to show
 -- it; nil when the menu shows the replay itself
 ---@param entry ReplayEntry
----@return ReplayBrowserRow?
+---@return ReplayOpeningRow?
 function ReplayMenu:getRowTowards(entry)
   return nil
 end
@@ -207,20 +212,22 @@ end
 ---@param key any
 ---@param title string already translated
 ---@param createMenu fun(): ReplayMenu
----@return ReplayBrowserRow
+---@return ReplayOpeningRow
 function ReplayMenu:getOpeningRow(key, title, createMenu)
-  local row = self:getCachedRow(key, function()
-    return {createMenu = createMenu, open = function()
+  local row = self.openingRows[key]
+  if not row then
+    row = {title = title, createMenu = createMenu, open = function()
       self.browser:openMenu(createMenu())
     end}
-  end)
+    self.openingRows[key] = row
+  end
   row.title = title
   return row
 end
 
 -- Returns the row opening a search of what the menu shows
 ---@param createMenu fun(): ReplayMenu
----@return ReplayBrowserRow
+---@return ReplayOpeningRow
 function ReplayMenu:getSearchRow(createMenu)
   return self:getOpeningRow("search", loc("rp_search"), createMenu)
 end
@@ -243,16 +250,16 @@ end
 -- Returns the row opening the menu of the year, month or day
 ---@param group ReplayDateGroup
 ---@param createMenu fun(): ReplayMenu
----@return ReplayBrowserRow
+---@return ReplayOpeningRow
 function ReplayMenu:getDateGroupRow(group, createMenu)
   return self:getOpeningRow(group.level .. group.key, group:getTitle(), createMenu)
 end
 
 -- Returns the menu's row made for the year, month or day, nil for none
 ---@param group ReplayDateGroup
----@return ReplayBrowserRow?
+---@return ReplayOpeningRow?
 function ReplayMenu:getRowOfDateGroup(group)
-  return self.rowCache[group.level .. group.key]
+  return self.openingRows[group.level .. group.key]
 end
 
 return ReplayMenu

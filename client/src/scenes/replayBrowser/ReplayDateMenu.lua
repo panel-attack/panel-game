@@ -59,7 +59,7 @@ function ReplayDateMenu:createRows()
 end
 
 ---@param entry ReplayEntry
----@return ReplayBrowserRow?
+---@return ReplayOpeningRow?
 function ReplayDateMenu:getRowTowards(entry)
   return self:getRowOfDateGroup(ReplayDateGroup.createContaining(self.group:getLevelWithin(), self.files:getDayKeyOf(entry)))
 end

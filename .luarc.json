@@ -48,11 +48,6 @@
         "undefined-doc-name": "Any"
     },
 
-    // TODO: Remove once all warnings are fixed. Hints show in the editor, and the pull request check leaves them out
-    "diagnostics.severity": {
-        "need-check-nil": "Hint"
-    },
-
     "hint.semicolon": "Disable",
 
     "runtime.plugin": "common/lib/luaLsPlugin.lua",
