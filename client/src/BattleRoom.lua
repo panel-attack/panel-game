@@ -574,7 +574,7 @@ function BattleRoom:onMatchEnded(match)
   if not match.engine.aborted then
     local winner = match:getSoleWinner()
     if winner then
-      winner.stack.character:playWinSfx()
+      match:getStackOfPlayer(winner).character:playWinSfx()
       -- in online play the win counts get updated by the server sending out the game result instead
       if not self.online then
         winner:incrementWinCount()

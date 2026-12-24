@@ -43,8 +43,9 @@ local function handleCopy()
 
     for i = 1, #match.players do
       local player = match.players[i]
-      if player.stack.engine.toPuzzleInfo then
-        stacks["P" .. i] = player.stack.engine:toPuzzleInfo()
+      local engineStack = match.stacks[i].engine
+      if engineStack.toPuzzleInfo then
+        stacks["P" .. i] = engineStack:toPuzzleInfo()
         stacks["P" .. i]["Player"] = player.name
       end
     end
@@ -69,10 +70,8 @@ end
 local function handleDumpAttackPattern(playerNumber)
   local match = GAME.navigationStack:getActiveScene().match
   if match then
-    local player = match.players[playerNumber]
-
-    local stack = player and player.stack
-    if stack then
+    local stack = match.stacks[playerNumber]
+    if match.players[playerNumber] and stack then
       local data, state = stack:getAttackPatternData()
       if data then
         FileUtils.writeJson("training", data.extraInfo.dateGenerated .. "_" .. data.extraInfo.playerName .. "_" .. data.extraInfo.gpm .. "gpm.json", data, state)

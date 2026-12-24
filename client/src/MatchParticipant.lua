@@ -29,7 +29,6 @@ local ModController = require("client.src.mods.ModController")
 ---@field human boolean if the participant is a human
 ---@field isLocal boolean if the participant is controlled by a local player
 ---@field playerNumber integer the (external) id for the player within the room; used to assign server messages to the correct player when spectating
----@field stack ClientStack?
 
 -- a match participant represents the minimum spec for a what constitutes a "player" in a battleRoom / match
 ---@class MatchParticipant : Signal

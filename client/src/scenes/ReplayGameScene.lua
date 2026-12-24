@@ -172,7 +172,7 @@ function ReplayGameScene:genericOnMatchEnded(match)
 
   local winner = match:getSoleWinner()
   if winner then
-    winner.stack.character:playWinSfx()
+    match:getStackOfPlayer(winner).character:playWinSfx()
     winner:incrementWinCount()
   end
 end

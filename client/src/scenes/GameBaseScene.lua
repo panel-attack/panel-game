@@ -614,7 +614,7 @@ function GameBaseScene:genericOnMatchEnded(match)
   self:setupGameOver()
   -- matches always sort players to have locals in front so if 1 isn't local, none is
   if match.players[1].isLocal then
-    analytics.game_ends(match.players[1].stack.analytic)
+    analytics.game_ends(match.stacks[1].analytic)
   end
 
   if self.saveReplay then

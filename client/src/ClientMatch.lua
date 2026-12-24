@@ -21,7 +21,7 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 
 ---@class ClientMatch
 ---@field players (Player|ChallengeModePlayer)[]
----@field stacks (PlayerStack|ChallengeModePlayerStack)[]
+---@field stacks (PlayerStack|ChallengeModePlayerStack)[] each player's, in the order of the players, then an attack engine's; empty before the match starts
 ---@field engine Match
 ---@field matchRules MatchRules
 ---@field replay ReplayV3
@@ -61,6 +61,7 @@ local ClientMatch = class(
 function(self, players, ranked)
   assert(players)
   self.players = players
+  self.stacks = {}
   self.ranked = ranked
 
   self.supportsPause = false
@@ -162,7 +163,6 @@ function ClientMatch.createFromReplay(replay, players)
   clientMatch.replay = replay
   clientMatch.engine = engine
   clientMatch.supportsPause = #players == 1 and players[1].isLocal
-  clientMatch.stacks = {}
   clientMatch.spectators = {}
   clientMatch.spectatorString = ""
 
@@ -188,8 +188,6 @@ end
 function ClientMatch:setupFromGameMode()
   self.engine = Match(self.panelSource, self.matchRules)
 
-  self.stacks = {}
-
   for i, player in ipairs(self.players) do
     local stackSettings = self.stackSettings[player]
     local engineStack = player:createEngineStack(self.engine, stackSettings)
@@ -206,7 +204,7 @@ function ClientMatch:setupFromGameMode()
         attackSettings = player.settings.attackEngineSettings,
         match = self,
       })
-      self.engine:addTarget(engineStack, player.stack.engine)
+      self.engine:addTarget(engineStack, self:getStackOfPlayer(player).engine)
       self.stacks[#self.stacks+1] = attackEngineHost
     end
   elseif self.stackInteraction == GameModes.StackInteractions.SELF then
@@ -379,7 +377,7 @@ function ClientMatch:getWinningPlayerCharacter()
   local maxWins = -1
   for i = 1, #self.players do
     if self.players[i].wins > maxWins then
-      character = self.players[i].stack.character
+      character = self.stacks[i].character
       maxWins = self.players[i].wins
     end
   end
@@ -660,7 +658,7 @@ end
 -- prevents running graphics related processes, e.g. cards, popFX
 function ClientMatch:removeCanvases()
   for i = 1, #self.players do
-    self.players[i].stack.canvas = nil
+    self.stacks[i].canvas = nil
   end
 end
 
@@ -682,13 +680,25 @@ function ClientMatch:draw_pause(title, subtitle)
   GraphicsUtil.printf(loc(subtitle), 0, ClientMatch.PAUSE_SUBTITLE_Y, consts.CANVAS_WIDTH, "center", nil, 1)
 end
 
+-- Returns the stack the player plays on in this match, once it has started
+---@param player MatchParticipant one of the match's players
+---@return PlayerStack|ChallengeModePlayerStack
+function ClientMatch:getStackOfPlayer(player)
+  for i, matchPlayer in ipairs(self.players) do
+    if matchPlayer == player then
+      return self.stacks[i]
+    end
+  end
+  error(player.name .. " does not play in this match")
+end
+
 function ClientMatch:getWinners()
   if not self.winners and self.engine:hasEnded() then
     local winningStacks = self.engine:getWinners()
     local winners = {}
     for _, stack in ipairs(winningStacks) do
-      for _, player in ipairs(self.players) do
-        if player.stack.engine == stack then
+      for i, player in ipairs(self.players) do
+        if self.stacks[i].engine == stack then
           winners[#winners+1] = player
           break
         end

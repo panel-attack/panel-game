@@ -66,9 +66,7 @@ function ChallengeModePlayer:createClientStack(engineStack)
     healthSettings = self.settings.healthSettings,
   }
 
-  self.stack = ChallengeModePlayerStack(args)
-
-  return self.stack
+  return ChallengeModePlayerStack(args)
 end
 
 function ChallengeModePlayer:setCharacterForStage(stageNumber)

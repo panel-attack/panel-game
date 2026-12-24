@@ -33,7 +33,6 @@ local StackBehaviours = require("common.data.StackBehaviours")
 -- Due to this, unless for a good reason, all properties on Player should be set using the setters
 ---@class Player : MatchParticipant
 ---@field settings PlayerSettings
----@field stack PlayerStack? the stack the player plays on in their match
 ---@field publicId integer
 ---@field playerNumber integer?
 ---@field inputConfiguration InputConfiguration?
@@ -73,7 +72,6 @@ function(self, name, publicId, isLocal)
   self.league = nil
   self.rating = nil
   self.ratingHistory = {}
-  self.stack = nil
   self.playerNumber = nil
   self.isLocal = isLocal or false
   -- a player may have only one configuration at a time
@@ -148,9 +146,7 @@ function Player:createClientStack(engineStack, stackSettings)
     end
   end
   
-  self.stack = PlayerStack(args)
-
-  return self.stack
+  return PlayerStack(args)
 end
 
 function Player:getRatingDiff()

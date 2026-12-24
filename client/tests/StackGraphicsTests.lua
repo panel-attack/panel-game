@@ -41,18 +41,15 @@ local function createEndlessClientMatch(playerCount, theme)
   local clientMatch = ClientMatch.createFromGameMode(players, endless, GeneratorSource(math.random(1, 999999), true), false)
   clientMatch:start()
 
-  local stacks = {}
-  for i, player in ipairs(players) do
-    local stack = assert(player.stack, "a started match gives each player a stack")
+  for i, stack in ipairs(clientMatch.stacks) do
     if theme then
       stack.theme = theme
       -- different theme changes the offsets so we need to recalculate graphics values
       stack:moveForRenderIndex(i)
     end
-    stacks[i] = stack
   end
 
-  return clientMatch, stacks
+  return clientMatch, clientMatch.stacks
 end
 
 local v1Theme = Theme("client/tests/ThemeTestData/V1Test", "V1Test")

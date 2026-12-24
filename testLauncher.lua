@@ -219,6 +219,7 @@ local allTests = {
   "client.tests.CanvasScaleTests",
   "client.tests.GameScaleTests",
   "client.tests.StackGraphicsTests",
+  "client.tests.ClientMatchTests",
   "client.tests.TelegraphTests",
   "client.tests.InputConfigurationTests",
   "client.tests.InputDeviceOverlayTests",

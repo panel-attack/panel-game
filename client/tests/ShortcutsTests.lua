@@ -68,9 +68,7 @@ testAScreenshotLeavesTheNotificationsOutOfItself()
 -- A scene with a one player match whose stack can describe itself as a puzzle
 local function sceneWithAMatch()
   local engine = {toPuzzleInfo = function() return {Stack = "123456"} end}
-  local match = {players = {{name = "Player", stack = {engine = engine}}}}
-  match.stacks = {match.players[1].stack}
-  return {match = match}
+  return {match = {players = {{name = "Player"}}, stacks = {{engine = engine}}}}
 end
 
 local function testCopyingStackInfoShowsANotification()

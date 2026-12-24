@@ -124,8 +124,7 @@ end
 function PuzzleGameScene:customLoad()
   -- we cache the player's input configuration here so that only inputs from this config can start the next puzzle
   self.player = GAME.battleRoom.players[1]
-  local playerStack = self.player.stack
-  assert(playerStack, "PuzzleGameScene requires an associated player stack")
+  local playerStack = self.match:getStackOfPlayer(self.player)
   self.playerStack = playerStack
 
   -- Override drawTimer to prevent elapsed time display in puzzles

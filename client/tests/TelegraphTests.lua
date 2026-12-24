@@ -26,11 +26,7 @@ local function createVersusClientMatch()
 
   local clientMatch = ClientMatch.createFromGameMode(players, versus, GeneratorSource(1, true), false)
   clientMatch:start()
-  local stacks = {}
-  for i, player in ipairs(players) do
-    stacks[i] = assert(player.stack, "a started match gives each player a stack")
-  end
-  return clientMatch, stacks
+  return clientMatch, clientMatch.stacks
 end
 
 -- garbage records the stopWatch it was earned at; in a match with a countdown that lags far behind the clock

@@ -17,8 +17,9 @@ end
 
 ---@param match ClientMatch
 function TimeAttackGameScene:onMatchEnded(match)
-  if match.players[1].stack.difficulty then
-    GAME.scores:saveTimeAttack1PScoreForLevel(match.players[1].stack.engine.score, match.players[1].stack.difficulty)
+  local stack = match.stacks[1]
+  if stack.difficulty then
+    GAME.scores:saveTimeAttack1PScoreForLevel(stack.engine.score, stack.difficulty)
   end
 end
 
