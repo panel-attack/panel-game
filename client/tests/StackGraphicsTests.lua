@@ -425,7 +425,7 @@ local function createClassicStack(difficulty)
   local endless = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_ENDLESS)
   local match = ClientMatch.createFromGameMode({player}, endless, GeneratorSource(1, true), false)
   match:start()
-  return match.stacks[1]
+  return match:getStackOfPlayer(player)
 end
 
 local function testClassicStackDrawsItsDifficultyName()

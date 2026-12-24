@@ -125,8 +125,6 @@ function Room:start_match()
   local game = ServerGame.createFromRoomState(self)
   self.game = game
   local replay = game:getPartialReplay(false)
-  -- games generated via createFromRoomState always have a replay
-  ---@cast replay -nil
   local message = ServerProtocol.startMatch(self.roomNumber, replay)
   self:broadcastJson(message)
 

@@ -4,6 +4,8 @@ local tableUtils = require("common.lib.tableUtils")
 
 -- Draws a shape over its size in one color, what every kind of shape shares; each kind extends it with a drawShape method.
 ---@class ShapeDrawable : Drawable
+---@field width number
+---@field height number
 ---@field color number[] its red, green and blue, each from 0 to 1
 ---@field drawShape fun(self: ShapeDrawable) draws the shape over its size from its origin, in the color already set
 ---@overload fun(data: table, parent: Drawable?): ShapeDrawable

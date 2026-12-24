@@ -112,7 +112,7 @@ end
 ---@param height number? the canvas's height when nil
 function SceneRecorder.runOnStack(firstScene, testFunction, width, height)
   local canvasWidth, canvasHeight = GAME:getCanvasSize()
-  if not width then
+  if not width or not height then
     width, height = canvasWidth, canvasHeight
   end
   GAME:setCanvasSize(width, height)

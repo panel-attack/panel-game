@@ -592,7 +592,10 @@ function Server:processMessage(message, connection)
   elseif not connection.loggedIn then
     if message.login_request then
       local IP_logging_in, port = connection.socket:getpeername()
-      if self:login(connection, message.user_id, message.name, IP_logging_in, port, message.engine_version, message) then
+      if not IP_logging_in or not port then
+        self:closeConnection(connection, "disconnected while logging in")
+        return false
+      elseif self:login(connection, message.user_id, message.name, IP_logging_in, port, message.engine_version, message) then
         return true
       else
         return false
@@ -760,7 +763,7 @@ function Server:login(connection, userId, name, ipAddress, port, engineVersion, 
 
   local loginApproved, denyReason, loggedInPlayer = self:canLogin(userId, name, ipAddress, engineVersion)
 
-  if not loginApproved then
+  if not loginApproved or not userId then
     if loggedInPlayer and loginMessage.shouldLogOutOtherClient and loggedInPlayer.understandsLogoutRequests then
       loggedInPlayer:sendJson(ServerProtocol.requestLogout())
     end
@@ -778,8 +781,6 @@ function Server:login(connection, userId, name, ipAddress, port, engineVersion, 
         message.new_user_id = userId
       end
     end
-
-    ---@cast userId -nil
 
     -- Name change is allowed because it was already checked above
     if self.playerbase.players[userId] ~= name then

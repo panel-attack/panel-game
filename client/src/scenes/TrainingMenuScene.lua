@@ -92,7 +92,7 @@ function TrainingMenuScene:takeBlockSizeOf(index)
   local attackSettings = self.patterns[index].attackSettings
   if attackSettings then
     local width, height = TrainingPatternCard.getOneBlockSize(attackSettings.attackPatterns)
-    if width then
+    if width and height then
       self.width = width
       self.height = math.min(height, MOST_CUSTOM_HEIGHT)
     end

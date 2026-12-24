@@ -298,7 +298,7 @@ function PuzzleMenuScene:createPlayRow(puzzleSet, puzzleSetIndices, index, card)
   return {title = title, marks = marks, keepsIconRoom = true,
     iconImage = iconImage,
     onSelect = function()
-      if not puzzle then
+      if not puzzle or not index then
         self:showSetOnCard(card, puzzleSet, puzzleSetIndices)
         return
       end

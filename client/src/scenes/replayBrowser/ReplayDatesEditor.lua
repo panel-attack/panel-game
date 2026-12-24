@@ -3,20 +3,21 @@ local ReplayDateGroup = require("client.src.ReplayDateGroup")
 local ReplayDayPicker = require("client.src.scenes.replayBrowser.ReplayDayPicker")
 local ReplayFilterEditor = require("client.src.scenes.replayBrowser.ReplayFilterEditor")
 local ReplayLibrary = require("client.src.ReplayLibrary")
+local Time = require("common.lib.Time")
 
 -- Returns the key of the day the days ago was, today for 0, in the player's time zone
 ---@param daysAgo integer
 ---@return integer
 local function getDayKeyDaysAgo(daysAgo)
-  local today = os.date("*t") --[[@as osdate]]
-  local date = os.date("*t", os.time({year = today.year, month = today.month, day = today.day - daysAgo, hour = 12})) --[[@as osdate]]
+  local today = Time.getDate("*t")
+  local date = Time.getDate("*t", os.time({year = today.year, month = today.month, day = today.day - daysAgo, hour = 12}))
   return ReplayLibrary.getDayKey(date.year, date.month, date.day)
 end
 
 ---@return integer
 local function getFirstDayOfYear()
   local firstDay = ReplayDateGroup.createContaining("year", getDayKeyDaysAgo(0)):getDays()
-  return firstDay --[[@as integer]]
+  return assert(firstDay, "this year has a first day")
 end
 
 ---@type {title: string, getFirstDay: fun(): integer}[]

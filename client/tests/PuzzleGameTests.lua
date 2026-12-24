@@ -25,6 +25,9 @@ local function clearPuzzleWithSolution()
   })
 end
 
+---@type PuzzleGameScene? the latest game the room of withPuzzleGame made for a match
+local latestGame
+
 -- Runs the room until its match has started and the puzzle game the match is played in is shown, and returns that game and
 -- the transition the game was put on the stack with, nil for one shown at once
 ---@param battleRoom BattleRoom
@@ -39,7 +42,8 @@ local function runUntilMatchStarts(battleRoom)
   end
   assert(battleRoom.state == BattleRoom.states.MatchInProgress, "the match started")
   local scene = GAME.navigationStack.scenes[#GAME.navigationStack.scenes]
-  assert(scene.name == "PuzzleGameScene", "the puzzle game is on top, not " .. tostring(scene.name))
+  local game = assert(latestGame, "the room made a puzzle game for the match")
+  assert(scene == game, "the puzzle game is on top, not " .. tostring(scene.name))
   local transition = GAME.navigationStack.transition
   -- the first game fades in, and the player plays it once it is shown
   for _ = 1, 60 do
@@ -48,8 +52,8 @@ local function runUntilMatchStarts(battleRoom)
     end
     GAME.navigationStack:update(1 / 60)
   end
-  assert(not GAME.navigationStack.transition and GAME.navigationStack:getActiveScene() == scene, "the puzzle game is shown")
-  return scene, transition
+  assert(not GAME.navigationStack.transition and GAME.navigationStack:getActiveScene() == game, "the puzzle game is shown")
+  return game, transition
 end
 
 -- Runs the test on a puzzle game started from the puzzle menu on the puzzle at the given puzzle level, for a player with a
@@ -66,6 +70,10 @@ local function withPuzzleGame(puzzle, level, test)
   TestScreen.put(GAME.navigationStack)
   local battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_PUZZLE), PuzzleGameScene)
   assert(battleRoom)
+  function battleRoom:createScene(sceneParams)
+    latestGame = PuzzleGameScene(sceneParams)
+    return latestGame
+  end
   GAME.battleRoom = battleRoom
   local player = battleRoom.players[1]
 

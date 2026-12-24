@@ -25,7 +25,7 @@ end
 
 -- returns a panel set that can be turned off without touching the configured one
 local function otherPanelId()
-  return tableUtils.first(visiblePanels, function(id) return id ~= config.panels end)
+  return assert(tableUtils.first(visiblePanels, function(id) return id ~= config.panels end), "there is a second panel set")
 end
 
 local function testDefaultPanelSetComesFirst()

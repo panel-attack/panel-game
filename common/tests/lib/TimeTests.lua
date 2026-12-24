@@ -16,7 +16,7 @@ end
 -- change
 local function testTheDaysBetweenCountEachMidnight()
   local function daysBetween(earlier, later)
-    return Time.getDaysBetween(Time.parseUTCDate(earlier) --[[@as UTCDate]], Time.parseUTCDate(later) --[[@as UTCDate]])
+    return Time.getDaysBetween(assert(Time.parseUTCDate(earlier)), assert(Time.parseUTCDate(later)))
   end
   assertEqual(daysBetween("2026-03-07", "2026-03-07"), 0, "The days within a day")
   assertEqual(daysBetween("2025-12-31", "2026-01-01"), 1, "The days over a year's end")

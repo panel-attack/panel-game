@@ -4,6 +4,7 @@ local DateFormat = require("client.src.DateFormat")
 local consts = require("common.engine.consts")
 local TestUtils = require("common.tests.TestUtils")
 local logger = require("common.lib.logger")
+local Time = require("common.lib.Time")
 require("common.lib.timezones")
 
 local assertEqual = TestUtils.assertEqual
@@ -14,9 +15,8 @@ local assertEqual = TestUtils.assertEqual
 ---@return integer timestamp
 ---@return integer time
 local function recordedToday(hour, minute)
-  local date = os.date("*t")
+  local date = Time.getDate("*t")
   date.hour, date.min, date.sec = hour, minute, 0
-  ---@diagnostic disable-next-line: param-type-mismatch
   local time = os.time(date)
   return to_UTC(time), time
 end
@@ -121,7 +121,7 @@ end
 -- A replay's row says what the replay was and when, then the game's length only while the results are shown
 local function testARowSaysWhatAndWhenAndTheLengthOnlyWithTheResults()
   local replay, time = versusReplay()
-  local date = os.date("*t", time) --[[@as osdate]]
+  local date = Time.getDate("*t", time)
   local day = DateFormat.formatDayWithYear(date.year, date.month, date.day)
   asPlayer("Magellan", function()
     assertEqual(ReplayTextFormatter.getTitle(entryOf(replay), true), "Rattles vs Esme · " .. day .. " 9:42 PM · 2:31")
@@ -164,7 +164,7 @@ end
 -- The card's line names the mode, the day and time it was recorded, whether it was ranked, and its stage
 local function testTheCardsLineNamesTheModeDateRankedAndStage()
   local replay, time = versusReplay()
-  local date = os.date("*t", time) --[[@as osdate]]
+  local date = Time.getDate("*t", time)
   local day = DateFormat.formatDayWithYear(date.year, date.month, date.day)
   assertEqual(ReplayTextFormatter.getCardLine(entryOf(replay)),
               loc("menu_versus") .. " · " .. day .. " · 9:42 PM · " .. loc("ss_ranked"), "a stage that isn't installed is left out")

@@ -363,7 +363,7 @@ end
 ---@return boolean
 local function turnsOffABundleThroughItsSubMods(tree, enabledBefore, enabledAfter)
   for id, mod in pairs(enabledBefore) do
-    if not enabledAfter[id] and tree:getEffectiveStatus(tree:getNodeOfMod(mod)) ~= "off" then
+    if not enabledAfter[id] and tree:getEffectiveStatus(tree.nodesByMod[mod]) ~= "off" then
       return true
     end
   end

@@ -97,10 +97,7 @@ local function data_received(connection, data)
 
   while true do
     local type, message, remaining = NetworkProtocol.getMessageFromString(connection.leftovers, false)
-    if type then
-      -- when type is not nil, the others are most certainly not nil too
-      ---@cast remaining string
-      ---@cast message string
+    if type and message and remaining then
       connection:processMessage(type, message)
       connection.leftovers = remaining
     else

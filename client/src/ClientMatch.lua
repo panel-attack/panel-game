@@ -35,7 +35,7 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 ---@field online boolean? if the players in the match are remote
 ---@field spectators string[] list of spectators in an online game
 ---@field spectatorString string newLine concatenated version of spectators for display
----@field winners MatchParticipant[]
+---@field winners (Player|ChallengeModePlayer)[]? nil until the match has ended
 ---@field panelSource PanelSource
 ---@field gameMode GameMode
 ---@field stackSettings table<MatchParticipant, StackSettings> what each player's stack is created with, unless made from a replay
@@ -157,8 +157,6 @@ function ClientMatch.createFromReplay(replay, players)
     end
   end
 
-  ---@type ClientMatch
-  ---@diagnostic disable-next-line: param-type-mismatch
   local clientMatch = ClientMatch(players, replay.metadata.ranked)
   clientMatch.replay = replay
   clientMatch.engine = engine
@@ -170,7 +168,7 @@ function ClientMatch.createFromReplay(replay, players)
 
   clientMatch.players = players
 
-  for i, player in ipairs(clientMatch.players) do
+  for i, player in ipairs(players) do
     local clientStack = player:createClientStack(clientMatch.engine.stacks[i], player:getStackSettings())
     if replay.metadata.completed then
       clientStack:setMaxRunsPerFrame(1)
@@ -188,7 +186,9 @@ end
 function ClientMatch:setupFromGameMode()
   self.engine = Match(self.panelSource, self.matchRules)
 
-  for i, player in ipairs(self.players) do
+  ---@type MatchParticipant[]
+  local participants = self.players
+  for i, player in ipairs(participants) do
     local stackSettings = self.stackSettings[player]
     local engineStack = player:createEngineStack(self.engine, stackSettings)
     self.stacks[i] = player:createClientStack(engineStack, stackSettings)
@@ -681,8 +681,9 @@ function ClientMatch:draw_pause(title, subtitle)
 end
 
 -- Returns the stack the player plays on in this match, once it has started
----@param player MatchParticipant one of the match's players
----@return PlayerStack|ChallengeModePlayerStack
+---@param player Player one of the match's players
+---@return PlayerStack
+---@overload fun(self: ClientMatch, player: ChallengeModePlayer): ChallengeModePlayerStack
 function ClientMatch:getStackOfPlayer(player)
   for i, matchPlayer in ipairs(self.players) do
     if matchPlayer == player then
@@ -692,11 +693,15 @@ function ClientMatch:getStackOfPlayer(player)
   error(player.name .. " does not play in this match")
 end
 
+-- Returns the players who won the match, none until it has ended
+---@return (Player|ChallengeModePlayer)[]
 function ClientMatch:getWinners()
-  if not self.winners and self.engine:hasEnded() then
-    local winningStacks = self.engine:getWinners()
-    local winners = {}
-    for _, stack in ipairs(winningStacks) do
+  if self.winners then
+    return self.winners
+  end
+  local winners = {}
+  if self.engine:hasEnded() then
+    for _, stack in ipairs(self.engine:getWinners()) do
       for i, player in ipairs(self.players) do
         if self.stacks[i].engine == stack then
           winners[#winners+1] = player
@@ -705,20 +710,18 @@ function ClientMatch:getWinners()
       end
     end
     self.winners = winners
-    return self.winners
-  else
-    return self.winners
   end
+  return winners
 end
 
 -- Returns the player who won the match alone, nil while it runs and when it was aborted, drawn or won by several
----@return MatchParticipant?
+---@return (Player|ChallengeModePlayer)?
 function ClientMatch:getSoleWinner()
   if self.engine.aborted then
     return nil
   end
   local winners = self:getWinners()
-  if winners and #winners == 1 then
+  if #winners == 1 then
     return winners[1]
   end
 end

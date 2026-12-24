@@ -66,22 +66,29 @@ local function shownCard()
   return assert(shownMenuRows().card, "the menu shows a card")
 end
 
--- Returns the indices of the first set below the root that has puzzles of its own, depth first
+-- Returns the indices of the first set from the set on that has puzzles of its own, depth first, nil when none has
 ---@param puzzleSet PuzzleSet
----@param indices integer[]
+---@param indices integer[] the set's own indices from the root
 ---@return integer[]?
-local function firstSetWithPuzzles(puzzleSet, indices)
+local function findSetWithPuzzles(puzzleSet, indices)
   if #indices > 0 and #puzzleSet.puzzles > 0 then
     return indices
   end
   for i, child in ipairs(puzzleSet.puzzleSets) do
     local childIndices = {unpack(indices)}
     childIndices[#childIndices + 1] = i
-    local found = firstSetWithPuzzles(child, childIndices)
+    local found = findSetWithPuzzles(child, childIndices)
     if found then
       return found
     end
   end
+end
+
+-- Returns the indices of the first set below the root that has puzzles of its own, depth first
+---@param rootPuzzleSet PuzzleSet
+---@return integer[]
+local function firstSetWithPuzzles(rootPuzzleSet)
+  return assert(findSetWithPuzzles(rootPuzzleSet, {}), "a set has puzzles of its own")
 end
 
 ---@return string the titles of the shown menu's rows, joined by commas
@@ -176,7 +183,7 @@ end
 
 local function testASetListsStartItsSetsItsPuzzlesTrainingAndOptions()
   withMenu(function(menu)
-    local indices = firstSetWithPuzzles(menu.rootPuzzleSet, {})
+    local indices = firstSetWithPuzzles(menu.rootPuzzleSet)
     local puzzleSet = openSets(menu, indices)
 
     local expected = {loc("start")}
@@ -203,7 +210,7 @@ end
 
 local function testOptionsOpensTheLevelAndRandomColorsSettings()
   withMenu(function(menu)
-    local puzzleSet = openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet, {}))
+    local puzzleSet = openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet))
 
     openOptions()
 
@@ -222,7 +229,7 @@ end
 
 local function testReturningFromAGameWithOptionsOpenKeepsThem()
   withMenu(function(menu)
-    openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet, {}))
+    openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet))
     openOptions()
 
     menu:refresh()
@@ -236,7 +243,7 @@ end
 local function testASetsPagePlaysSelectScreenAgainAfterAGame()
   TrackRecorder.run({"main", "select_screen"}, function()
     withMenu(function(menu, _, stack)
-      openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet, {}))
+      openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet))
       assertEqual(TrackRecorder.playingTrack(), "select_screen", "The track playing on a set's page")
       ---@class GameStandInScene : Scene
       local game = Scene({})
@@ -253,7 +260,7 @@ end
 
 local function testTheSettingsChangeThePuzzleConfig()
   withMenu(function(menu)
-    openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet, {}))
+    openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet))
     openOptions()
     local items = shownMenuRows().menu.menuItems
     local randomColors = config.puzzle_randomColors == true
@@ -269,7 +276,7 @@ end
 
 local function testStartPlaysTheWholeSetAndAPuzzlePlaysFromItself()
   withMenu(function(menu, started)
-    local indices = firstSetWithPuzzles(menu.rootPuzzleSet, {})
+    local indices = firstSetWithPuzzles(menu.rootPuzzleSet)
     local puzzleSet = openSets(menu, indices)
 
     openRowTitled(loc("start"))
@@ -287,7 +294,7 @@ end
 
 local function testBackGoesUpASetOntoTheSetItCameFrom()
   withMenu(function(menu)
-    local indices = firstSetWithPuzzles(menu.rootPuzzleSet, {})
+    local indices = firstSetWithPuzzles(menu.rootPuzzleSet)
     openSets(menu, indices)
     local opened = assert(menu.rootPuzzleSet:getPuzzleSetFromIndices(indices))
 
@@ -315,7 +322,7 @@ end
 local function testAPlayerWithoutADeviceIsAskedForOneOverASetsMenu()
   withMenu(function(menu, _, stack)
     local openedFrom = stack.scenes[1]
-    openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet, {}))
+    openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet))
     menu.battleRoom.players[1]:unrestrictInputs()
 
     settle()
@@ -330,7 +337,7 @@ end
 
 local function testTheCardShowsTheBoardAndDescriptionWithEditOnlyForAPuzzle()
   withMenu(function(menu)
-    local indices = firstSetWithPuzzles(menu.rootPuzzleSet, {})
+    local indices = firstSetWithPuzzles(menu.rootPuzzleSet)
     local puzzleSet = openSets(menu, indices)
     local card = shownCard()
     assertEqual(card.TYPE, "PuzzleCard", "The kind of card the set's menu shows")
@@ -365,7 +372,7 @@ end
 -- A set's menu and its Options each show a card of their own, and back from the Options shows the set's again
 local function testEachMenuShowsACardOfItsOwn()
   withMenu(function(menu)
-    openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet, {}))
+    openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet))
     local setCard = shownCard()
     selectRow(loc("mm_options"))
     openOptions()
@@ -395,7 +402,7 @@ end
 
 local function testTheCardOfAPuzzleWithAHintDoesNotShowIt()
   withMenu(function(menu)
-    local indices = firstSetWithPuzzles(menu.rootPuzzleSet, {})
+    local indices = firstSetWithPuzzles(menu.rootPuzzleSet)
     local puzzleSet = assert(menu.rootPuzzleSet:getPuzzleSetFromIndices(indices))
     puzzleSet.puzzles[1].solution = ""
     openSets(menu, indices)
@@ -409,7 +416,7 @@ end
 
 local function testTheDescriptionWrapsBesideTheBoardClearOfTheEditButton()
   withMenu(function(menu)
-    openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet, {}))
+    openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet))
     selectRow(puzzleTitle(1))
     local card = shownCard()
     card.description:setText(string.rep("a description that wraps ", 20), nil, false)
@@ -433,7 +440,7 @@ end
 local function testMarksShowBeatenAndHintedPuzzlesAndTheirSets()
   withMenu(function(menu)
     local images = GAME.theme.images
-    local indices = firstSetWithPuzzles(menu.rootPuzzleSet, {})
+    local indices = firstSetWithPuzzles(menu.rootPuzzleSet)
     local puzzleSet = assert(menu.rootPuzzleSet:getPuzzleSetFromIndices(indices))
     for _, puzzle in ipairs(puzzleSet.puzzles) do
       puzzle.solution = nil
@@ -462,7 +469,7 @@ end
 local function testReturningFromAGameRebuildsTheOpenSetsRows()
   withMenu(function(menu, _, stack)
     local images = GAME.theme.images
-    local indices = firstSetWithPuzzles(menu.rootPuzzleSet, {})
+    local indices = firstSetWithPuzzles(menu.rootPuzzleSet)
     local puzzleSet = openSets(menu, indices)
     ---@class GameStandInScene : Scene
     local game = Scene({})

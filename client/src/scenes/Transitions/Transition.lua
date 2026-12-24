@@ -11,17 +11,14 @@ local Layout = require("client.src.ui.Layout")
 ---@field duration number
 ---@field timePassed number
 ---@field progress number
----@field oldScene table
----@field newScene table
+---@field oldScene Scene? the scene shown until now, set by the navigation stack
+---@field newScene Scene the scene to show, set by the navigation stack
 ---@field uiRoot UiElement
 local Transition = class(function(transition, startTime, duration)
   transition.startTime = startTime
   transition.timePassed = 0
   transition.duration = duration
   transition.progress = 0
-  -- these are set by the navigationStack
-  transition.oldScene = nil
-  transition.newScene = nil
   -- a child of the navigation stack while the transition runs, floating over the roots of its two scenes
   transition.uiRoot = UiElement({
     layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}, floating = Layout.floatAt("leftTop")}
@@ -32,12 +29,11 @@ end)
 function Transition:update(dt)
   self.timePassed = self.timePassed + dt
   self.progress = self.timePassed / self.duration
-  if self.oldScene then
-    self.oldScene:updateAnimations(dt)
+  local oldScene = self.oldScene
+  if oldScene then
+    oldScene:updateAnimations(dt)
   end
-  if self.newScene then
-    self.newScene:updateAnimations(dt)
-  end
+  self.newScene:updateAnimations(dt)
   self:updateScenes(dt)
 end
 

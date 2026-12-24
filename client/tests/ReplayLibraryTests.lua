@@ -11,6 +11,7 @@ local Match = require("common.engine.Match")
 local TestUtils = require("common.tests.TestUtils")
 local json = require("common.lib.dkjson")
 local logger = require("common.lib.logger")
+local Time = require("common.lib.Time")
 
 local assertEqual = TestUtils.assertEqual
 
@@ -376,7 +377,7 @@ local function testAFilesDayTurnsInsideAnHourInAHalfHourTimeZone()
   local toLocalDate = DateFormat.toLocalDate
   ---@diagnostic disable-next-line: duplicate-set-field
   DateFormat.toLocalDate = function(timestamp)
-    return os.date("*t", timestamp + 5.5 * 3600) --[[@as osdate]]
+    return Time.getDate("*t", timestamp + 5.5 * 3600)
   end
   local before = ReplayLibrary.getFileDayKey("v049-2019-07-03-18-05-00-vs.json")
   local after = ReplayLibrary.getFileDayKey("v049-2019-07-03-18-40-00-vs.json")

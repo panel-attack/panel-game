@@ -5,7 +5,12 @@ require("love.timer")
 local fileUtils = require("client.src.FileUtils")
 local ReplayEntry = require("client.src.ReplayEntry")
 
----@type love.Channel, love.Channel
+-- The channel ReplayLibrary sends its requests on
+---@class ReplayLibraryRequestChannel : love.thread.Channel
+---@field pop fun(self: ReplayLibraryRequestChannel): ReplayLibraryRequest?
+---@field demand fun(self: ReplayLibraryRequestChannel): ReplayLibraryRequest
+
+---@type ReplayLibraryRequestChannel, love.Channel
 local requestChannel, resultChannel = ...
 
 local SECONDS_BETWEEN_BATCHES = 1 / 30

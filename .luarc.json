@@ -52,8 +52,8 @@
 
     "runtime.plugin": "common/lib/luaLsPlugin.lua",
 
-    // to support mixin union types where a table is both types rather than just one
-    "type.weakUnionCheck": true,
+    // every type a value can have, nil included, has to fit where it goes
+    "type.weakUnionCheck": false,
 
     "workspace.checkThirdParty": false,
     "workspace.ignoreDir": [

@@ -65,6 +65,17 @@ local function getWorkedOutValue(value)
   return value
 end
 
+-- Returns the list, or what it works out to when it is a function, empty when there is none
+---@generic T
+---@param list T[]|(fun(): T[])|nil
+---@return T[]
+local function getWorkedOutList(list)
+  if type(list) == "function" then
+    return list()
+  end
+  return list or {}
+end
+
 ---@param row MenuRow?
 ---@param item MenuItem? the row's item
 ---@return boolean # whether opening the row does something: opening a scene, running an action, or what the item
@@ -427,7 +438,7 @@ function MenuRows:showRows(selectedRow, selectedIndex)
   local shown = self.shown
   local isOneLine = shown.hasOneLineRows == true
   local textSizes = shown.textSizes or MenuItem.MAIN_MENU_TEXT_SIZES
-  self.shownRows = getWorkedOutValue(shown.rows) or NO_ROWS
+  self.shownRows = getWorkedOutList(shown.rows)
   local rowGap = ROW_GAP
   if shown.isTable then
     rowGap = 0
@@ -476,7 +487,11 @@ end
 
 -- Shows the heading over the rows again, worked out again when it is a function, keeping the rows' items
 function MenuRows:refreshHeading()
-  self:showHeadings(getWorkedOutValue(self.shown.heading), self.menu.menuItems)
+  local heading = self.shown.heading
+  if type(heading) == "function" then
+    heading = heading()
+  end
+  self:showHeadings(heading, self.menu.menuItems)
 end
 
 -- Places the rows under the card as the options ask (see MenuRowsOptions.rowsAlignment), right under the card of
@@ -584,10 +599,10 @@ function MenuRows:createItem(row, textSizes, isOneLine)
     if getWorkedOutValue(row.isChecked) then
       item:addCheck()
     end
-    for _, rowBadge in ipairs(getWorkedOutValue(row.badges) or {}) do
+    for _, rowBadge in ipairs(getWorkedOutList(row.badges)) do
       item:addBadge(rowBadge)
     end
-    for _, mark in ipairs(getWorkedOutValue(row.marks) or {}) do
+    for _, mark in ipairs(getWorkedOutList(row.marks)) do
       item:addMark(mark)
     end
   end

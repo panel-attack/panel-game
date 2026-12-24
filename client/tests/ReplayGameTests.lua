@@ -63,7 +63,7 @@ local function testRewindingFromTheEndTakesTheWinBack()
     game:update(1 / 60)
 
     assert(not game.match.ended, "the rewound match runs again")
-    assert(game.match:getWinners() == nil, "the rewound match has no winners yet")
+    assert(#game.match:getWinners() == 0, "the rewound match has no winners yet")
     assert(winner.wins == winsBefore, "the win is taken back, leaving " .. winner.wins .. " wins")
   end)
   logger.trace("passed test testRewindingFromTheEndTakesTheWinBack")

@@ -12,6 +12,7 @@ local consts = require("common.engine.consts")
 local system = require("client.src.system")
 local TestScreen = require("client.tests.TestScreen")
 local NotificationCenter = require("client.src.ui.NotificationCenter")
+local getNode = require("client.tests.ModFolderTreeUtils").getNode
 
 local assertEqual = TestUtils.assertEqual
 
@@ -41,8 +42,8 @@ local function testARowIsOfferedOnlyTheStatusesItsFolderAllows()
   local tree = ModFolderTree.fromMods(mods, "characters", ModSettings("modManagementTests"))
   tree.settings:setStatus("characters", "Pack", "hidden")
 
-  local inside = table.concat(ModManagementScene.getAllowedStatuses(tree, tree:getNodeByKey("Pack/Brock")), ",")
-  local folder = table.concat(ModManagementScene.getAllowedStatuses(tree, tree:getNodeByKey("Pack")), ",")
+  local inside = table.concat(ModManagementScene.getAllowedStatuses(tree, getNode(tree, "Pack/Brock")), ",")
+  local folder = table.concat(ModManagementScene.getAllowedStatuses(tree, getNode(tree, "Pack")), ",")
 
   assert(inside == "off,hidden", "a mod in a hidden folder is offered " .. inside)
   assert(folder == "off,hidden,shown", "a folder at the top level is offered " .. folder)

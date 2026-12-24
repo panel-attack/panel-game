@@ -1,5 +1,6 @@
 local DateFormat = require("client.src.DateFormat")
 local logger = require("common.lib.logger")
+local Time = require("common.lib.Time")
 require("common.lib.timezones")
 
 local EVENING = {year = 2026, month = 11, day = 17, hour = 21, min = 42}
@@ -95,8 +96,8 @@ end
 ---@param time integer
 ---@return number seconds
 local function getOffset(time)
-  local utcDate = os.date("!*t", time) --[[@as osdate]]
-  local localDate = os.date("*t", time) --[[@as osdate]]
+  local utcDate = Time.getDate("!*t", time)
+  local localDate = Time.getDate("*t", time)
   localDate.isdst = false
   return os.difftime(os.time(localDate), os.time(utcDate))
 end

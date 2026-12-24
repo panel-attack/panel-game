@@ -240,7 +240,7 @@ local function imageOf(rootFolders, animationData, images, problems)
 end
 
 -- Returns whether the class of drawable takes the field of a node, itself or through a class it extends
----@param drawableClass Drawable?
+---@param drawableClass ClassTable?
 ---@param field string
 ---@return boolean
 local function takesField(drawableClass, field)
@@ -281,7 +281,7 @@ end
 
 -- Returns a problem for each field of the node its class of drawable doesn't take, which would change nothing drawn
 ---@param animationData table the node as the animation file writes it
----@param drawableClass Drawable
+---@param drawableClass ClassTable
 ---@return string[] problems
 local function validateFields(animationData, drawableClass)
   local problems = {}
@@ -303,7 +303,7 @@ end
 -- container. Adds a problem and returns nil if no class has its type.
 ---@param animationData table the node as the animation file writes it
 ---@param problems string[]
----@return Drawable? drawableClass
+---@return ClassTable? drawableClass
 local function classOf(animationData, problems)
   local typeName = animationData.type
   if typeName == nil then
@@ -378,10 +378,10 @@ local function loadDrawables(rootFolders, animationData, images, parent, problem
     tableUtils.appendToList(problems, validateFields(animationData, drawableClass))
   end
   local texture = imageOf(rootFolders, animationData, images, problems)
-  if #problems > problemCount then
+  if not drawableClass or #problems > problemCount then
     return nil
   end
-  ---@cast drawableClass -nil
+  ---@type Drawable
   local obj = drawableClass(animationData, parent, texture)
   if obj.refusals then
     for _, refusal in ipairs(obj.refusals) do

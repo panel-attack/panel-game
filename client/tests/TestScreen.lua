@@ -11,7 +11,7 @@ local TestScreen = {}
 ---@param height number? the canvas's height when nil
 ---@return UiElement screen
 function TestScreen.put(element, width, height)
-  if not width then
+  if not width or not height then
     width, height = GAME:getCanvasSize()
   end
   local screen = UIElement({layoutRules = {sizing = Layout.fixedSize(width, height)}})

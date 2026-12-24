@@ -1614,9 +1614,9 @@ function Stack:meetsWinCondition(stackWinCondition, value)
     local garbageGenCount = self.panelSource.garbageGenCount
     return garbageGenCount ~= nil and garbageGenCount > 0
   elseif stackWinCondition == MatchRules.StackWinConditions.CHAINS then
-    return self:isSettled() and everySizeWasMade(value, self.tally.chains)
+    return type(value) == "table" and self:isSettled() and everySizeWasMade(value, self.tally.chains)
   elseif stackWinCondition == MatchRules.StackWinConditions.COMBOS then
-    return self:isSettled() and everySizeWasMade(value, self.tally.combos)
+    return type(value) == "table" and self:isSettled() and everySizeWasMade(value, self.tally.combos)
   end
 
   error("Stack does not know how to check stack win condition " .. tostring(stackWinCondition))

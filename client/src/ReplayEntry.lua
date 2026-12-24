@@ -1,5 +1,6 @@
 local ReplayV3 = require("common.data.ReplayV3")
 local fileUtils = require("client.src.FileUtils")
+local Time = require("common.lib.Time")
 local utf8 = require("common.lib.utf8Additions")
 
 local hasTableNew, newTable = pcall(require, "table.new")
@@ -182,8 +183,8 @@ function ReplayEntry.getFileTimestamp(fileName)
   if not year then
     return nil
   end
-  return os.time({year = tonumber(year), month = tonumber(month), day = tonumber(day), hour = tonumber(hour),
-                  min = tonumber(minute), sec = tonumber(second)})
+  return os.time({year = Time.parseDatePart(year), month = Time.parseDatePart(month), day = Time.parseDatePart(day),
+                  hour = Time.parseDatePart(hour), min = Time.parseDatePart(minute), sec = Time.parseDatePart(second)})
 end
 
 -- Returns the entry of a replay file that couldn't be read as a replay

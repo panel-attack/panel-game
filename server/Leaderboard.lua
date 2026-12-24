@@ -4,6 +4,7 @@ local LeagueLadder = require("common.data.LeagueLadder")
 local ModeRating = require("common.data.ModeRating")
 local OnlinePlayer = require("common.data.OnlinePlayer")
 local GameModes = require("common.data.GameModes")
+local Time = require("common.lib.Time")
 
 ---@type LeagueRange[]
 local LEAGUE_RANGES = {
@@ -23,7 +24,7 @@ local PROVISIONAL_LEAGUE_NAME = "Provisional"
 ---@param lastRankedGameTime integer?
 ---@return string?
 local function getLastRankedGameDate(lastRankedGameTime)
-  return lastRankedGameTime and os.date("!%Y-%m-%d", lastRankedGameTime) --[[@as string]]
+  return lastRankedGameTime and Time.formatDate("!%Y-%m-%d", lastRankedGameTime)
 end
 
 ---@class LeaderboardPlayer 
@@ -344,16 +345,16 @@ function Leaderboard:addPlacementResult(player, opponent, result)
   logger.debug("New newcomer rating: " .. leaderboardPlayer.placement_rating)
 end
 
+-- Returns the player of the game who hasn't finished their placement games, whose placement game it is; nil when all have
 ---@param game ServerGame
----@return boolean # if the game is a placement game
 ---@return ServerPlayer?
-function Leaderboard:isPlacementGame(game)
+function Leaderboard:getPlacementPlayer(game)
   for _, player in ipairs(game.players) do
     if not self.players[player.userId].placement_done then
-      return true, player
+      return player
     end
   end
-  return false
+  return nil
 end
 
 ---@alias RatingUpdate {old: number, new: number, difference: number, ranked_games_played: integer, ranked_games_won: integer, userId: privateUserId, placement_match_progress: string, league: string}
@@ -381,15 +382,14 @@ function Leaderboard:processGameResult(game)
 
   local ratings = {}
 
-  local isPlacementGame, placementPlayer = self:isPlacementGame(game)
+  local placementPlayer = self:getPlacementPlayer(game)
   for i, player in ipairs(game.players) do
     local rating = {}
     rating.old = self:getRating(player)
     ratings[i] = rating
   end
 
-  if isPlacementGame then
-    ---@cast placementPlayer -nil
+  if placementPlayer then
     -- if it is a placement match we only need to calculate the placement player and possible finalize placement if the game finished their placements
     -- for the other player there is either no calculation or the calculation is done in the placement finalization
 
@@ -432,7 +432,7 @@ function Leaderboard:processGameResult(game)
     local leaderboardPlayer = self.players[player.userId]
     leaderboardPlayer.public_player_id = player.publicPlayerID
     leaderboardPlayer.last_ranked_game_time = gameTime
-    if not isPlacementGame or player == placementPlayer then
+    if not placementPlayer or player == placementPlayer then
       -- placement games don't count as games for ranked players until they are done at which point these stats are updated from the placement match data
       leaderboardPlayer.ranked_games_played = (leaderboardPlayer.ranked_games_played or 0) + 1
       if player.publicPlayerID == game.winnerId then

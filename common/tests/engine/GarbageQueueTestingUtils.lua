@@ -34,7 +34,7 @@ function GarbageQueueTestingUtils.createMatch(stackHealth, attackFile)
   stack1:receiveConfirmedInput(string.rep("A", 10000))
 
   if attackFile then
-    local stack2 = match:createSimulatedStackWithSettings(save.readAttackFile(attackFile))
+    local stack2 = match:createSimulatedStackWithSettings(assert(save.readAttackFile(attackFile)))
     stack2:setMaxRunsPerFrame(1)
     match:addTarget(stack2, stack1)
   else

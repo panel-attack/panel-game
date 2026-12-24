@@ -20,6 +20,7 @@ local inputManager = require("client.src.inputManager")
 local PuzzleLibrary = require("client.src.PuzzleLibrary")
 local save = require("client.src.save")
 local fileUtils = require("client.src.FileUtils")
+local Time = require("common.lib.Time")
 local Scores = require("client.src.scores")
 local ChallengeModeSave = require("client.src.ChallengeModeSave")
 local handleShortcuts = require("client.src.Shortcuts")
@@ -185,9 +186,7 @@ end
 local function detectHardwareProblems()
   local compatible, problem, reason = system.isCompatible()
 
-  if not compatible then
-    ---@cast problem -nil
-    ---@cast reason -nil
+  if not compatible and problem and reason then
     love.window.showMessageBox(problem, reason, "warning")
   end
 end
@@ -573,9 +572,10 @@ function Game:releaseVersionName()
   if not activeVersion then
     return "Unknown"
   end
-  local versionName = tostring(activeVersion.version)
-  if type(activeVersion.version) == "number" then
-    versionName = os.date("%Y-%m-%d_%H-%M-%S", activeVersion.version)
+  local version = activeVersion.version
+  local versionName = tostring(version)
+  if type(version) == "number" then
+    versionName = Time.formatDate("%Y-%m-%d_%H-%M-%S", version)
   end
   return activeVersion.releaseStream.name .. " " .. versionName
 end

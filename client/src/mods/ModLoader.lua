@@ -220,7 +220,7 @@ end
 
 -- Returns the lists of a mod type that has a random mod, with the random mod last in the ids and enabled, choosing
 -- from the visible mods
----@param modType table the class table of the mod type
+---@param modType ClassTable the class table of the mod type
 ---@param tree ModFolderTree
 ---@return string[] ids
 ---@return table<string, table> enabled

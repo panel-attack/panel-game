@@ -133,10 +133,10 @@ function Drawable:readDrawingFields(data)
 end
 
 -- Returns whether the parent has a size for a drawable to follow
----@param parent Drawable?
+---@param parent Drawable
 ---@return boolean
 local function hasSize(parent)
-  return parent ~= nil and parent.width ~= nil and parent.height ~= nil
+  return parent.width ~= nil and parent.height ~= nil
 end
 
 -- Takes from the parent's size as it is now what a drawable following it needs: the point its position is measured from, and its
@@ -165,11 +165,10 @@ function placeFromParentAnchor(drawable, parentAnchor, parent)
                       "fractions of the parent's width and height")
     return
   end
-  if not hasSize(parent) then
+  if not parent or not hasSize(parent) then
     drawable:refuse("has a parentAnchor, so it is placed in its parent's size, but it has no parent with a size")
     return
   end
-  ---@cast parent -nil
   drawable.parentAnchorX, drawable.parentAnchorY = parentAnchor[1], parentAnchor[2]
   followParent(drawable, parent)
 end
@@ -201,27 +200,25 @@ function Drawable:fillParentUnlessSized(data, parent)
     self:refuse("needs an inset of one number: how far inside its parent's sides it stays, or outside them when negative")
     return
   end
-  if not hasSize(parent) then
+  if not parent or not hasSize(parent) then
     self:refuse("has no size, so it fills its parent, but it has no parent with a size")
     return
   end
-  ---@cast parent -nil
   self.fillsParent = true
   self.inset = data.inset or 0
   self.parentAnchorX, self.parentAnchorY = self.parentAnchorX or 0, self.parentAnchorY or 0
   followParent(self, parent)
 end
 
--- Returns how far the anchor's point is from the drawable's top left corner
+-- Returns how far the anchor's point is from the drawable's top left corner, nothing for a container without a size
 ---@param anchor string
 ---@return number x
 ---@return number y
 function Drawable:anchorOffset(anchor)
-  if anchor == "topLeft" then
+  local w, h = self.width, self.height
+  if anchor == "topLeft" or not w or not h then
     return 0, 0
   end
-
-  local w, h = self.width, self.height
 
   if anchor == "topCenter" then
     return w/2, 0

@@ -33,7 +33,9 @@ end
 
 -- Asserts that loading the file fails with an error naming the file
 local function assertRefused(fileName, reason)
-  local ok, err = pcall(SceneAnimation, fileName, nil, Animator())
+  local ok, err = pcall(function()
+    SceneAnimation(fileName, nil, Animator())
+  end)
   assert(not ok, reason)
   assert(tostring(err):find(fileName, 1, true), "The error should name the file, got: " .. tostring(err))
 end

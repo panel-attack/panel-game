@@ -9,6 +9,8 @@ local utf8 = require("common.lib.utf8Additions")
 local ReleaseBuild = require("client.tests.ReleaseBuild")
 
 local BACKGROUND_GRAY = 0.5
+---@type ClassTable Label without its parameter types, for what they refuse
+local UncheckedLabel = Label
 
 -- Runs the test, putting the player's language back afterwards
 local function keepingTheLanguage(test)
@@ -75,7 +77,9 @@ local function testBodyAndDimmedLabelsAreWrittenInTheBodyFontOfTheTheme()
 end
 
 local function testALabelWithoutAFontNameErrors()
-  local ok, err = pcall(Label, {text = "Hi", translate = false}, nil, Theme.TEXT_COLOR_NAMES.NORMAL)
+  local ok, err = pcall(function()
+    UncheckedLabel({text = "Hi", translate = false}, nil, Theme.TEXT_COLOR_NAMES.NORMAL)
+  end)
 
   assert(not ok and tostring(err):find("fontName", 1, true), "a label without a fontName should be refused, got: " .. tostring(err))
   logger.trace("passed test testALabelWithoutAFontNameErrors")
@@ -234,7 +238,9 @@ local function testCutTextIsDrawnOnlyInsideItsLabel()
 end
 
 local function testALabelWithoutATextColorNameErrors()
-  local ok, err = pcall(Label, {text = "Hi", translate = false}, Theme.FONT_NAMES.BODY)
+  local ok, err = pcall(function()
+    UncheckedLabel({text = "Hi", translate = false}, Theme.FONT_NAMES.BODY)
+  end)
 
   assert(not ok and tostring(err):find("textColorName", 1, true),
          "a label without a textColorName should be refused, got: " .. tostring(err))

@@ -20,7 +20,10 @@ function BlackFadeTransition:draw()
   else
     alpha = self.easing(self.progress * 2 - (self.progress - 0.5) * 4)
   end
-  self:getDrawnScene():draw()
+  local scene = self:getDrawnScene()
+  if scene then
+    scene:draw()
+  end
   local width, height = GAME.globalCanvas:getDimensions()
   GraphicsUtil.setColor(0, 0, 0, alpha)
   GraphicsUtil.drawRectangle("fill", 0, 0, width, height)
@@ -28,6 +31,7 @@ function BlackFadeTransition:draw()
 end
 
 -- The old scene fades out over the first half and the new one fades in over the second
+---@return Scene?
 function BlackFadeTransition:getDrawnScene()
   if self.progress < 0.5 then
     return self.oldScene

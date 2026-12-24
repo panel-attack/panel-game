@@ -20,6 +20,7 @@ local SceneRecorder = require("client.tests.SceneRecorder")
 local TestScreen = require("client.tests.TestScreen")
 local touchHandler = require("client.src.ui.touchHandler")
 local logger = require("common.lib.logger")
+local Time = require("common.lib.Time")
 
 local assertEqual = require("common.tests.TestUtils").assertEqual
 
@@ -207,7 +208,7 @@ end
 ---@param daysAgo integer
 ---@return string # the UTC day the given number of days before today, as the server writes it
 local function lastRankedGameDate(daysAgo)
-  return os.date("!%Y-%m-%d", os.time() - daysAgo * 24 * 60 * 60) --[[@as string]]
+  return Time.formatDate("!%Y-%m-%d", os.time() - daysAgo * 24 * 60 * 60)
 end
 
 -- Returns a player of the server's leaderboard with their versus rating and the day of their last ranked game, nil for none
@@ -372,9 +373,9 @@ end
 
 -- Returns the time a room's game started, as the server sends it, for a game that has run the seconds
 ---@param seconds integer
----@return osdate
+---@return CalendarDate
 local function startedSecondsAgo(seconds)
-  return os.date("*t", to_UTC(os.time()) - GAME.netClient.serverTimeDelta - 3 - seconds) --[[@as osdate]]
+  return Time.getDate("*t", to_UTC(os.time()) - GAME.netClient.serverTimeDelta - 3 - seconds)
 end
 
 -- A playing room's line ends with how long its game has run, its time going on as the lobby is shown

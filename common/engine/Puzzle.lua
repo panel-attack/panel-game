@@ -42,8 +42,8 @@ local system = require("client.src.system")
 ---@field moves integer
 ---@field stopTime integer?
 ---@field shakeTime integer?
----@field panelBuffer string
----@field garbageBuffer string
+---@field panelBuffer string?
+---@field garbageBuffer string?
 ---@field randomizeColors boolean
 ---@field UUID string
 ---@field solution string? compressed input string for puzzle solution
@@ -417,6 +417,8 @@ function Puzzle:fillMissingPanelsInPuzzleString(width, height)
 end
 
 ---@param puzzleString string
+---@param panelBuffer string?
+---@param garbageBuffer string?
 ---@return string puzzleString, string panelBuffer, string garbageBuffer
 function Puzzle.randomizeColorsInPuzzleString(puzzleString, panelBuffer, garbageBuffer)
   local colorArray = Panel.regularColorsArray()
@@ -544,9 +546,10 @@ function Puzzle:validate()
   end
 
   -- a revealed garbage row has to be panels; an empty cell there would leave a hole in the stack
-  if self.garbageBuffer and self.garbageBuffer:find("[^1-9]") then
+  local garbageBuffer = self.garbageBuffer
+  if garbageBuffer and garbageBuffer:find("[^1-9]") then
     errMessage = errMessage ..
-    "\nGarbagePanelBuffer may only contain the colors 1-9, got " .. self.garbageBuffer
+    "\nGarbagePanelBuffer may only contain the colors 1-9, got " .. garbageBuffer
   end
 
   if type(self.moves) ~= "number" or self.moves < 0 then

@@ -12,6 +12,7 @@ local ReplaySearchMenu = require("client.src.scenes.replayBrowser.ReplaySearchMe
 ---@class ReplayDateMenu : ReplayMenu
 ---@field files ReplayVersionFiles
 ---@field group ReplayDateGroup
+---@field levelWithin ReplayDateLevel the level of its rows' groups
 ---@overload fun(browser: ReplayBrowserScene, options: ReplayDateMenuOptions): ReplayDateMenu
 local ReplayDateMenu = class(
 ---@param self ReplayDateMenu
@@ -20,6 +21,7 @@ local ReplayDateMenu = class(
 function(self, browser, options)
   self.files = options.files
   self.group = options.group
+  self.levelWithin = assert(options.group:getLevelWithin(), "a day's replays are listed by a ReplayDayMenu")
   self.followsLastRow = true
 end, ReplayMenu)
 
@@ -50,7 +52,7 @@ function ReplayDateMenu:createRows()
   local rows = {self:getSearchRow(function()
     return ReplaySearchMenu.createForDates(self.browser, self.files, self.group)
   end)}
-  for _, group in ipairs(self.files:getDateGroups(self.group:getLevelWithin(), self.group)) do
+  for _, group in ipairs(self.files:getDateGroups(self.levelWithin, self.group)) do
     rows[#rows + 1] = self:getDateGroupRow(group, function()
       return ReplayDateMenu.createFor(self.browser, self.files, group)
     end)
@@ -61,7 +63,7 @@ end
 ---@param entry ReplayEntry
 ---@return ReplayOpeningRow?
 function ReplayDateMenu:getRowTowards(entry)
-  return self:getRowOfDateGroup(ReplayDateGroup.createContaining(self.group:getLevelWithin(), self.files:getDayKeyOf(entry)))
+  return self:getRowOfDateGroup(ReplayDateGroup.createContaining(self.levelWithin, self.files:getDayKeyOf(entry)))
 end
 
 return ReplayDateMenu

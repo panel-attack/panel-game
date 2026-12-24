@@ -210,7 +210,7 @@ end
 function MenuItem:activateControl(inputSource, secondsHeld)
   local control = self:getControl()
   local activate = control and control.activate
-  if activate then
+  if control and activate then
     activate(control, inputSource, secondsHeld)
   end
 end

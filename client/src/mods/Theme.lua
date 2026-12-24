@@ -315,22 +315,36 @@ Theme.TITLE_SCENE_FILE = "TitleScreen.json"
 -- the animation file the main menu draws in place of the main menu image, if the theme has it
 Theme.MAIN_MENU_SCENE_FILE = "MainMenu.json"
 
--- loads the image of the given name
+-- Returns the theme's own image of the name, nil when it has none
 ---@param name string
----@param useBackup boolean?
+---@param expectedWidth number? the width the image is drawn at on the 1x canvas
+---@param expectedHeight number? the height the image is drawn at on the 1x canvas
+---@return love.Texture?
+function Theme:loadOwnImage(name, expectedWidth, expectedHeight)
+  return GraphicsUtil.loadImageFromSupportedExtensions(self.path .. "/" .. name, expectedWidth, expectedHeight)
+end
+
+-- Returns the theme's own image of the name, or else the default theme's, nil when neither has one
+---@param name string
+---@param expectedWidth number? the width the image is drawn at on the 1x canvas
+---@param expectedHeight number? the height the image is drawn at on the 1x canvas
+---@return love.Texture?
+function Theme:loadOptionalImage(name, expectedWidth, expectedHeight)
+  return self:loadOwnImage(name, expectedWidth, expectedHeight) or
+    GraphicsUtil.loadImageFromSupportedExtensions(Theme.defaultThemeDirectoryPath .. "/" .. name, expectedWidth, expectedHeight)
+end
+
+-- Returns the theme's own image of the name, or else the default theme's, which has to have it
+---@param name string
 ---@param expectedWidth number? the width the image is drawn at on the 1x canvas
 ---@param expectedHeight number? the height the image is drawn at on the 1x canvas
 ---@return love.Texture
-function Theme:load_theme_img(name, useBackup, expectedWidth, expectedHeight)
-  if useBackup == nil then
-    useBackup = true
+function Theme:load_theme_img(name, expectedWidth, expectedHeight)
+  local image = self:loadOptionalImage(name, expectedWidth, expectedHeight)
+  if not image then
+    error("Neither the theme nor the default theme has the image " .. name)
   end
-  local img = GraphicsUtil.loadImageFromSupportedExtensions(self.path .. "/" .. name, expectedWidth, expectedHeight)
-  if not img and useBackup then
-    img = GraphicsUtil.loadImageFromSupportedExtensions(Theme.defaultThemeDirectoryPath .. "/".. name, expectedWidth, expectedHeight)
-    ---@cast img -nil # this is not strictly true but the default should always be able to provide a backup
-  end
-  return img
+  return image
 end
 
 -- Returns the names in alphabetical order separated by commas, for naming in an error all the names of a kind themes have
@@ -597,9 +611,6 @@ function Theme:loadMenuImage(path)
   local image = self.menuImages[path]
   if not image then
     image = self:load_theme_img("menu/" .. path)
-    if not image then
-      error("No theme has the menu image " .. path .. " in its menu folder")
-    end
     self.menuImages[path] = image
   end
   return image
@@ -608,7 +619,7 @@ end
 function Theme:loadMenuGraphics()
   self.images.bg_main = UpdatingImage(self:load_theme_img("background/main"), self.bg_main_is_tiled, self.bg_main_speed_x, self.bg_main_speed_y, consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
 
-  local titleImage = self:load_theme_img("background/title", false)
+  local titleImage = self:loadOwnImage("background/title")
   if titleImage then
     self.images.bg_title = UpdatingImage(titleImage, self.bg_title_is_tiled, self.bg_title_speed_x, self.bg_title_speed_y, consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   end
@@ -717,7 +728,7 @@ function Theme:loadSelectionGraphics()
   self.images.IMG_random_stage = self:load_theme_img("random_stage")
   -- drawn in place of a character icon
   local iconSize = require("client.src.mods.Character").EXPECTED_IMAGE_SIZES.icon
-  self.images.IMG_random_character = self:load_theme_img("random_character", nil, iconSize[1], iconSize[2])
+  self.images.IMG_random_character = self:load_theme_img("random_character", iconSize[1], iconSize[2])
 
   loadPlayerNumberIcons(self)
   loadInputPromptIcons(self)
@@ -731,8 +742,8 @@ local FRAME_HEIGHT = 612
 local WALL_WIDTH = 288
 
 function Theme:loadIngameGraphics()
-  local bgOverlay = self:load_theme_img("background/bg_overlay")
-  local fgOverlay = self:load_theme_img("background/fg_overlay")
+  local bgOverlay = self:loadOptionalImage("background/bg_overlay")
+  local fgOverlay = self:loadOptionalImage("background/fg_overlay")
   if bgOverlay then
     self.images.bg_overlay = ImageContainer({
       image = bgOverlay,
@@ -752,8 +763,8 @@ function Theme:loadIngameGraphics()
   self.images.frames = {}
   self.images.walls = {}
   for i = 1, MAX_SUPPORTED_PLAYERS do
-    self.images.frames[i] = self:load_theme_img("frame/frame" .. i .. "P", nil, FRAME_WIDTH, FRAME_HEIGHT)
-    self.images.walls[i] = self:load_theme_img("frame/wall" .. i .. "P", nil, WALL_WIDTH)
+    self.images.frames[i] = self:load_theme_img("frame/frame" .. i .. "P", FRAME_WIDTH, FRAME_HEIGHT)
+    self.images.walls[i] = self:load_theme_img("frame/wall" .. i .. "P", WALL_WIDTH)
   end
 
   self.images.separator = self:load_theme_img("separator")
@@ -826,27 +837,33 @@ function Theme:loadCards()
   self.images.IMG_cards[true] = {}
   self.images.IMG_cards[false] = {}
   for i = 4, 72 do
-    self.images.IMG_cards[false][i] = self:load_theme_img("combo/combo" .. tostring(math.floor(i / 10)) .. tostring(i % 10) .. "", nil, CARD_SIZE, CARD_SIZE)
+    self.images.IMG_cards[false][i] = self:load_theme_img("combo/combo" .. tostring(math.floor(i / 10)) .. tostring(i % 10) .. "", CARD_SIZE, CARD_SIZE)
   end
   -- mystery chain
-  self.images.IMG_cards[true][0] = self:load_theme_img("chain/chain00", nil, CARD_SIZE, CARD_SIZE)
+  self.images.IMG_cards[true][0] = self:load_theme_img("chain/chain00", CARD_SIZE, CARD_SIZE)
   -- mystery combo
-  self.images.IMG_cards[false][0] = self:load_theme_img("combo/combo00", nil, CARD_SIZE, CARD_SIZE)
+  self.images.IMG_cards[false][0] = self:loadOptionalImage("combo/combo00", CARD_SIZE, CARD_SIZE)
 
   -- chain cards 2 to 13 fall back to the default theme's
   -- above 13, a theme with its own chain folder shows only its own cards, and loading stops at the first missing one
   local hasChainCards = fileUtils.exists(self.path .. "/chain")
-  local wantsBackupChainCards = not hasChainCards
   for i = 2, 13 do
-    self.images.IMG_cards[true][i] = self:load_theme_img("chain/chain" .. tostring(math.floor(i / 10)) .. tostring(i % 10) .. "", nil, CARD_SIZE, CARD_SIZE)
+    self.images.IMG_cards[true][i] = self:load_theme_img("chain/chain" .. tostring(math.floor(i / 10)) .. tostring(i % 10) .. "", CARD_SIZE, CARD_SIZE)
   end
   self.chainCardLimit = 9999
   for i = 14, self.chainCardLimit do
-    self.images.IMG_cards[true][i] = self:load_theme_img("chain/chain" .. tostring(math.floor(i / 10)) .. tostring(i % 10) .. "", wantsBackupChainCards, CARD_SIZE, CARD_SIZE)
-    if self.images.IMG_cards[true][i] == nil then
+    local name = "chain/chain" .. tostring(math.floor(i / 10)) .. tostring(i % 10)
+    local card
+    if hasChainCards then
+      card = self:loadOwnImage(name, CARD_SIZE, CARD_SIZE)
+    else
+      card = self:loadOptionalImage(name, CARD_SIZE, CARD_SIZE)
+    end
+    if not card then
       self.chainCardLimit = i - 1
       break
     end
+    self.images.IMG_cards[true][i] = card
   end
 end
 
@@ -880,16 +897,9 @@ function Theme:loadGameCursor()
     self.images.cursor[i] = {}
     -- Cursor images used to be named weird and make modders think they were for different players
     -- Load either format from the custom theme, and fallback to the built in cursor otherwise.
-    local cursorImage = self:load_theme_img("cursor" .. i, false, CURSOR_WIDTH, CURSOR_HEIGHT)
-    local legacyCursorImage = self:load_theme_img("p" .. i .. "_cursor", false, CURSOR_WIDTH, CURSOR_HEIGHT)
-    if not cursorImage then
-      if legacyCursorImage then
-        cursorImage = legacyCursorImage
-      else
-        cursorImage = self:load_theme_img("cursor" .. i, true, CURSOR_WIDTH, CURSOR_HEIGHT)
-      end
-    end
-    assert(cursorImage ~= nil)
+    local cursorImage = self:loadOwnImage("cursor" .. i, CURSOR_WIDTH, CURSOR_HEIGHT)
+      or self:loadOwnImage("p" .. i .. "_cursor", CURSOR_WIDTH, CURSOR_HEIGHT)
+      or self:load_theme_img("cursor" .. i, CURSOR_WIDTH, CURSOR_HEIGHT)
     self.images.cursor[i].image = cursorImage
     self.images.cursor[i].touchQuads = { }
     -- For touch we will show just one panels worth of cursor. 
@@ -971,7 +981,7 @@ local defaultSfx = {}
 -- Returns the theme's own sound effect, or else the default theme's, which is read once as reading it makes switching themes slow
 ---@param theme Theme
 ---@param SFX_name string
----@return love.Source?
+---@return love.Source
 local function loadThemeSfx(theme, SFX_name)
   if theme.path ~= Theme.defaultThemeDirectoryPath then
     local ownSfx = fileUtils.loadSoundFromSupportExtensions(theme.path .. "/sfx/" .. SFX_name)
@@ -979,10 +989,13 @@ local function loadThemeSfx(theme, SFX_name)
       return ownSfx
     end
   end
-  if not defaultSfx[SFX_name] then
-    defaultSfx[SFX_name] = fileUtils.loadSoundFromSupportExtensions(Theme.defaultThemeDirectoryPath .. "/sfx/" .. SFX_name)
+  local sfx = defaultSfx[SFX_name]
+  if not sfx then
+    sfx = assert(fileUtils.loadSoundFromSupportExtensions(Theme.defaultThemeDirectoryPath .. "/sfx/" .. SFX_name),
+                 "The default theme has no sound effect " .. SFX_name)
+    defaultSfx[SFX_name] = sfx
   end
-  return defaultSfx[SFX_name]
+  return sfx
 end
 
 -- initializes the theme sounds
@@ -1295,7 +1308,7 @@ local defaultLeaguePictureLayouts
 function Theme:loadLeaguePicture(leagueName)
   local path = "leagues/" .. leagueName
   if not self.menuImages[path] and not self.leaguesWithoutPictures[leagueName] then
-    local picture = self:load_theme_img("menu/" .. path)
+    local picture = self:loadOptionalImage("menu/" .. path)
     if picture then
       self.menuImages[path] = picture
     else

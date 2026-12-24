@@ -25,6 +25,7 @@ local touchHandler = require("client.src.ui.touchHandler")
 local consts = require("common.engine.consts")
 local json = require("common.lib.dkjson")
 local logger = require("common.lib.logger")
+local Time = require("common.lib.Time")
 
 local assertEqual = TestUtils.assertEqual
 local settle = SceneRecorder.settle
@@ -193,7 +194,7 @@ end
 local function openBrowser(width, height)
   local stack = GAME.navigationStack
   stack:popTo(stack.scenes[1])
-  if not width then
+  if not width or not height then
     width, height = consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT
   end
   GAME:setCanvasSize(width, height)
@@ -494,7 +495,8 @@ local function testAModeTheOtherFiltersRuleOutIsStillOffered()
     openRowTitled(loc("rp_add_filter"))
     openRowTitled(loc("rp_filter_mode"))
     assertList(rowTitles(), {loc("menu_versus"), loc("menu_endless"), loc("rp_add")})
-    assertList({shownMenuRows().shownRows[1].badge, shownMenuRows().shownRows[2].badge}, {"1", "0"})
+    assertEqual(shownMenuRows().shownRows[1].badge, "1", "The versus replays")
+    assertEqual(shownMenuRows().shownRows[2].badge, "0", "The Endless replays")
   end, "Rattles")
   logger.trace("passed test testAModeTheOtherFiltersRuleOutIsStillOffered")
 end
@@ -1289,7 +1291,7 @@ local function testTheDatePresetsSetTheLatestDays()
     openRowTitled(loc("rp_last_7_days"))
     assertEqual(selectedRow().title, loc("rp_add"), "A preset moves on to Add")
     openRowTitled(loc("rp_add"))
-    local date = os.date("*t", os.time() - 6 * 24 * 60 * 60)
+    local date = Time.getDate("*t", os.time() - 6 * 24 * 60 * 60)
     assertList(filterPillTitles(), {loc("rp_filter_value", loc("rp_filter_dates"),
                                         loc("rp_from_day", DateFormat.formatDayWithYear(date.year, date.month, date.day)))})
   end)

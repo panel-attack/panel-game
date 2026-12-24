@@ -448,7 +448,7 @@ local function testLegacyReplayFiles()
     if filename:match("%.json$") then
       resetNavigation()
       local contents = assert(love.filesystem.read(path .. filename))
-      assert(ReplayBrowserScene.createFromReplayFile(FileUtils.openFile(path .. filename, "r")),
+      assert(ReplayBrowserScene.createFromReplayFile(assert(FileUtils.openFile(path .. filename, "r"))),
         "Could not read browser fixture " .. filename)
       assert(handleReplayFileDrop(droppedFile(contents, filename)), "Could not open fixture " .. filename)
       assertDisplayed(finishTransition(), filename)
