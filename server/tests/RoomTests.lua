@@ -176,6 +176,27 @@ local function abortTest3()
   assert(message.type == "gameResult" and message.content[1].placement == 0 and message.content[2].placement == 0)
 end
 
+local function testAReportWithoutARunningGameIsIgnored()
+  local room, p1, p2, gameCatcher = getRoom()
+  p2.connection.outgoingMessageQueue:clear()
+
+  room:handleGameOverOutcome({outcome = 1}, p1)
+  room:handleGameAbort(p1)
+
+  assert(gameCatcher.game == nil, "no match should end when none is running")
+  assert(not room.recentGameAbort, "an abort without a game should not count as one")
+  assert(p2.connection.outgoingMessageQueue:len() == 0, "the other player should not hear of it")
+end
+
+local function testALonePlayersAbortWithoutARunningGameIsIgnored()
+  local p1 = ServerTesting.players[1]
+  local room = Room(1, {p1}, GameModes.getPreset(GameModes.IDs.ONE_PLAYER_ENDLESS))
+
+  room:handleGameAbort(p1)
+
+  assert(not room.recentGameAbort, "an abort without a game should not count as one")
+end
+
 local function pauseTest()
   local p1 = ServerTesting.players[1]
   p1:updateSettings({inputMethod = "controller", level = 10})
@@ -344,6 +365,8 @@ anonymousReplayTest()
 abortTest1()
 abortTest2()
 abortTest3()
+testAReportWithoutARunningGameIsIgnored()
+testALonePlayersAbortWithoutARunningGameIsIgnored()
 pauseTest()
 testGamesEndingOnDifferentFramesAreLoggedAsADesync()
 testGamesEndingOnTheSameFrameAreNotADesync()

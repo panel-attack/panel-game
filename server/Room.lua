@@ -334,15 +334,21 @@ end
 ---@param sender ServerPlayer
 function Room:handleGameOverOutcome(message, sender)
   logger.debug(self.roomNumber .. ": Received game result from " .. sender.name .. ": " .. message.outcome)
-  self.game:receiveOutcomeReport(sender, message.outcome, message.game_over_clock)
+  local game = self.game
+  if not game then
+    logger.warn(self.roomNumber .. ": Ignored a game result from " .. sender.name .. ", as no game is running")
+    return
+  end
+  game:receiveOutcomeReport(sender, message.outcome, message.game_over_clock)
 
-  if self.game.complete then
-    self:updateWinCounts(self.game)
-    logger.info(self.roomNumber .. " " .. self.name .. " match " .. self.matchCount .. " ended with winner " .. (self.game.winnerIndex or ""))
-    self:emitSignal("matchEnd", self.game)
+  if game.complete then
+    self:updateWinCounts(game)
+    logger.info(self.roomNumber .. " " .. self.name .. " match " .. self.matchCount .. " ended with winner " .. (game.winnerIndex or ""))
+    self:emitSignal("matchEnd", game)
 
-    if self.game.ranked and self.game.winnerId then
-      local ratingUpdates = self.leaderboard:processGameResult(self.game)
+    local leaderboard = self.leaderboard
+    if leaderboard and game.ranked and game.winnerId then
+      local ratingUpdates = leaderboard:processGameResult(game)
       for i, _ in ipairs(self.players) do
         ratingUpdates[i].userId = nil
       end
@@ -358,7 +364,7 @@ function Room:handleGameOverOutcome(message, sender)
     self:prepare_character_select()
     self:broadcastJson(
       ServerProtocol.gameResult(
-        self.game,
+        game,
         self
       )
     )
@@ -383,6 +389,11 @@ end
 ---@param sender ServerPlayer
 ---@param reason ("latency")? why the sender's client aborted, nil when the player chose to leave the match
 function Room:handleGameAbort(sender, reason)
+  local game = self.game
+  if not game then
+    logger.warn(self.roomNumber .. ": Ignored an abort from " .. sender.name .. ", as no game is running")
+    return
+  end
   if reason == "latency" then
     self:logLatencyAbort(sender)
   end
@@ -395,7 +406,7 @@ function Room:handleGameAbort(sender, reason)
 
     -- there is obviously some abuse potential here, e.g. by sending aborts instead of a game result
     -- the room should only accept the abort if there is a significant difference in inputs on Game, suggesting the abort is legitimate
-    local inputCountDifference = self.game:getInputCountDifference()
+    local inputCountDifference = game:getInputCountDifference()
     if inputCountDifference > 100 then
       logger.info("abort was judged as legitimate with an inputCountDifference of " .. inputCountDifference)
       self:abortGame(sender, "latency_error")
