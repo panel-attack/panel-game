@@ -260,6 +260,26 @@ function MenuItem:setSelected(selected)
   end
 end
 
+-- Writes the text as the row's title
+---@param text string localization key of the title, or the title itself when translate is false
+---@param translate boolean
+function MenuItem:setTitle(text, translate)
+  local title = assert(self.title, "The row has no title to write")
+  title:setText(text, nil, translate)
+end
+
+-- Writes the text on the line under the title of a row made with a subtitle
+---@param text string localization key of the subtitle, or the subtitle itself when translate is false
+---@param translate boolean
+function MenuItem:setSubtitle(text, translate)
+  local subtitle = assert(self.subtitle, "The row has no subtitle to write")
+  subtitle:setText(text, nil, translate)
+end
+
+-- Shows the setting the row's control sets as it is now; a row that sets something overrides it (see SettingRows)
+function MenuItem:showSetting()
+end
+
 -- Sets whether the row warns that running it can't do what it does yet, which its warning draw states show
 ---@param isWarning boolean
 function MenuItem:setWarning(isWarning)

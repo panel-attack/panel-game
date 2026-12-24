@@ -74,11 +74,11 @@ function SetUserIdMenuScene:load(sceneParams)
       end)
     end},
   }})
-  self.page = ui.MenuPage({content = self.menuRows, onBack = function()
+  local page = ui.MenuPage({content = self.menuRows, onBack = function()
     self:leave()
   end})
-  self:showPage()
-  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
+  self:showPage(page)
+  self.uiRoot:focusChild(page, InputSource.anyPlayer)
 
   self.idInputField:startEditing()
 end

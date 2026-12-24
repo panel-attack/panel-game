@@ -146,12 +146,12 @@ function ChallengeModeMenuScene:load(sceneParams)
                         end}
   end
   self.menuRows = ui.MenuRows({rows = rows})
-  self.page = ui.MenuPage({content = self.menuRows, onBack = function()
+  local page = ui.MenuPage({content = self.menuRows, onBack = function()
     GAME.navigationStack:pop()
   end})
   self.menuRows.menu:setSelectedIndex(self.save:getLastDifficulty() or 1)
-  self:showPage()
-  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
+  self:showPage(page)
+  self.uiRoot:focusChild(page, InputSource.anyPlayer)
 end
 
 return ChallengeModeMenuScene

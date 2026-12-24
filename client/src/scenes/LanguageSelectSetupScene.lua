@@ -37,9 +37,9 @@ function LanguageSelectSetupScene:load()
     end}
   end
   self.menuRows = ui.MenuRows({rows = rows, rowsAlignment = "bottom", translate = false})
-  self.page = ui.MenuPage({content = self.menuRows})
-  self:showPage()
-  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
+  local page = ui.MenuPage({content = self.menuRows})
+  self:showPage(page)
+  self.uiRoot:focusChild(page, InputSource.anyPlayer)
   self:showDisclaimerCard()
 end
 

@@ -169,7 +169,7 @@ function ReplayListMenu:getReplayRow(entry, showsModeIcon)
       self:showOnCard(entry)
     end
     newRow.open = function()
-      self.browser:playRow(newRow)
+      self.browser:playEntry(entry)
     end
     return newRow
   end)
@@ -211,11 +211,12 @@ end
 ---@param entry ReplayEntry
 function ReplayListMenu:showOnCard(entry)
   self.cardEntry = entry
-  self.card = self.card or ReplayCard({})
+  local card = self.card or ReplayCard({})
+  self.card = card
   if entry:getProblem() then
-    self.card:updateForUnreadableFile(entry:getFileName())
+    card:updateForUnreadableFile(entry:getFileName())
   else
-    self.card:updateForReplay(entry, config.show_replay_results)
+    card:updateForReplay(entry, config.show_replay_results)
   end
 end
 
@@ -237,10 +238,7 @@ end
 ---@return ReplayEntry?
 function ReplayListMenu:getSelectedEntry()
   local row = self:getSelectedRow()
-  if not row or row.replay then
-    return nil
-  end
-  local entry = row.entry
+  local entry = row and row.entry
   if entry and not entry:getProblem() then
     return entry
   end

@@ -8,7 +8,6 @@ local SEPARATOR = " · "
 ---@class ReplayBrowserRow : MenuRow
 ---@field createMenu (fun(): ReplayMenu)? makes the menu the row opens
 ---@field entry ReplayEntry? the replay it shows, nil for a row opening a menu
----@field replay ReplayV3? the replay a dropped replay's row watches, which no file holds
 
 -- One menu of the replay browser, such as a folder or a filter's editor. The browser shows the menu opened last and goes back
 -- to the one before; a menu works its rows out again as what they show changes.

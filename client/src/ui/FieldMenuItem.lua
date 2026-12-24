@@ -137,7 +137,7 @@ function FieldMenuItem:updateSelf(dt)
   end
   if self.showsLength and self.shownLength ~= self.field.value:len() then
     self.shownLength = self.field.value:len()
-    self.subtitle:setText(self:getLengthText())
+    self:setSubtitle(self:getLengthText(), false)
   end
 end
 

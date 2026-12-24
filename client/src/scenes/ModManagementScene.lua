@@ -99,10 +99,10 @@ end
 ---@param tab ModManagementTab
 function ModManagementScene:load(tab)
   local column = ui.UiElement({layoutRules = CONTENT_LAYOUT_RULES})
-  self.page = ui.MenuPage({content = column, mostWidth = COLUMN_MOST_WIDTH, onBack = function()
+  local page = ui.MenuPage({content = column, mostWidth = COLUMN_MOST_WIDTH, onBack = function()
     self:leave()
   end})
-  self:showPage()
+  self:showPage(page)
   column:addChild(self:createTabs(tab))
   column:addChild(self:createDetails())
   self.rowsMenu = ui.Menu({

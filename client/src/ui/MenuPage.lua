@@ -80,8 +80,9 @@ function MenuPage:createHead(columnWidth)
   local column = UIElement({layoutRules = {layoutDirection = "topToBottom", sizing = {horizontal = columnWidth},
                                            childGap = ROW_GAP}})
   self.topBar = TopBar({layoutRules = {sizing = TOP_BAR_SIZING}, onBack = function()
-    if self.onBack then
-      self.onBack()
+    local onBack = self.onBack
+    if onBack then
+      onBack()
     end
   end})
   column:addChild(self.topBar)
@@ -118,8 +119,9 @@ end
 
 -- Tells that what the player can do on the page may have changed, so the hint bar names it again
 function MenuPage:tellHintsChanged()
-  if self.onHintsChanged then
-    self.onHintsChanged()
+  local onHintsChanged = self.onHintsChanged
+  if onHintsChanged then
+    onHintsChanged()
   end
 end
 

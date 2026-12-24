@@ -35,12 +35,21 @@ function ReplayDroppedMenu:getEntries()
   return self.entries
 end
 
+-- Returns none, as the similar replays are searched for in the replays folder, which doesn't hold the dropped one
+---@return ReplayEntry?
+function ReplayDroppedMenu:getSelectedEntry()
+  return nil
+end
+
+-- Returns the row of the dropped replay, which watches it without reading its file again
 ---@param entry ReplayEntry
 ---@param showsModeIcon boolean
 ---@return ReplayBrowserRow
 function ReplayDroppedMenu:getReplayRow(entry, showsModeIcon)
   local row = ReplayListMenu.getReplayRow(self, entry, showsModeIcon)
-  row.replay = self.replay
+  row.open = function()
+    self.browser:playReplay(self.replay)
+  end
   return row
 end
 

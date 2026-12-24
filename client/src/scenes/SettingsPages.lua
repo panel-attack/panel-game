@@ -102,7 +102,7 @@ end
 -- picked. A stream without a version to launch is dropped from the choices, so the updater never launches nothing.
 ---@param updater table
 ---@param state SettingsState
----@return MenuRow
+---@return SettingRow
 local function createReleaseStreamRow(updater, state)
   local choices = state.releaseStreamChoices
   if not choices then

@@ -208,9 +208,8 @@ end
 -- Returns how wide the list is to write every choice's name at its size: the widest name, its choice's padding and the list's
 ---@return number
 function PopupPicker:measureListWidth()
-  local choice = self.choices[1]
-  local padding = choice.layoutRules.padding
-  return choice:measureContentWidth() + padding.left + padding.right + 2 * PopupPickerList.PADDING
+  local padding = MenuButtonGroupChoice.NAME_PADDING
+  return self.choices[1]:measureContentWidth() + padding.left + padding.right + 2 * PopupPickerList.PADDING
 end
 
 -- Places the list beside the picker, as wide as its names or the picker (see PopupPickerList.placeBeside)

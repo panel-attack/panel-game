@@ -39,9 +39,9 @@ function(self, options, title, isOfferingBack)
   self.isOfferingBackToo = isOfferingBack == true
   options.translate = false
   self.menuRows = ui.MenuRows(options)
-  self.page = ui.MenuPage({content = self.menuRows, onBack = options.onBack})
-  self:showPage()
-  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
+  local page = ui.MenuPage({content = self.menuRows, onBack = options.onBack})
+  self:showPage(page)
+  self.uiRoot:focusChild(page, InputSource.anyPlayer)
 end, Scene)
 
 HomeScene.name = "TestHomeScene"
@@ -670,14 +670,28 @@ local function testAFirstMenuOfferingBackIsNamedInThePathAboveIt()
   logger.trace("passed test testAFirstMenuOfferingBackIsNamedInThePathAboveIt")
 end
 
-local function testFindItemReturnsTheItemShowingARow()
+-- Updating a row shows its changed title and whether it is set back on the item it has, and leaves another menu alone
+local function testUpdatingARowShowsItsChangesOnItsItem()
   withHome(function(stack, home)
     local rows = home.menuRows.shownRows
-    assert(home.menuRows:findItem(rows[2]) == home.menuRows.menu.menuItems[2], "the item of the second row is the second item")
+    local item = home.menuRows.menu.menuItems[2]
+    rows[2].title = "Renamed"
+    rows[2].isSetBack = true
+    home.menuRows:updateRow(rows[2])
+    assert(home.menuRows.menu.menuItems[2] == item, "the row keeps its item")
+    assertEqual(assert(item.title).text, "Renamed", "The title of the updated row")
+    assert(item.isSetBack, "the updated row is set back")
+
+    rows[2].isSetBack = nil
+    home.menuRows:updateRow(rows[2])
+    assert(not item.isSetBack, "the row updated again is no longer set back")
     home.menuRows:openRow(rows[2])
-    assert(SceneRecorder.getShownMenuRows(stack):findItem(rows[2]) == nil, "a row of another menu has no item")
+    local otherMenuRows = SceneRecorder.getShownMenuRows(stack)
+    local otherTitle = assert(otherMenuRows.menu.menuItems[1].title).text
+    otherMenuRows:updateRow(rows[2])
+    assertEqual(assert(otherMenuRows.menu.menuItems[1].title).text, otherTitle, "The first title of a menu not showing the row")
   end)
-  logger.trace("passed test testFindItemReturnsTheItemShowingARow")
+  logger.trace("passed test testUpdatingARowShowsItsChangesOnItsItem")
 end
 
 -- A row's marks sit at its right after its title, 18 apart, the last 20 from the row's right, drawn in their own colors
@@ -1070,7 +1084,7 @@ testAMenusCardIsPinnedAboveItsRows()
 testAFirstMenuOfferingBackIsNamedInThePathAboveIt()
 testAMenuCanSitItsRowsAtTheBottom()
 testAQuestionCentersItsCardAndRowsTogether()
-testFindItemReturnsTheItemShowingARow()
+testUpdatingARowShowsItsChangesOnItsItem()
 testARowsMarksShowAtItsRightInTheirOwnColors()
 testARowIsToldWhenItIsSelected()
 testBackTellsOnlyTheRowItReturnsTo()

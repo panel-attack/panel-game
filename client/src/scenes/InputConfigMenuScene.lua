@@ -498,14 +498,14 @@ function InputConfigMenuScene:loadUI()
   self.configurationRow.focusesOnTouch = true
   self.buttonRow.focusesOnTouch = true
 
-  self.page = ui.MenuPage({header = header, content = self:createKeysMenu(), onBack = function()
+  local page = ui.MenuPage({header = header, content = self:createKeysMenu(), onBack = function()
     self:exit()
   end})
-  self.page.onFocus = function(page, inputSource)
+  page.onFocus = function(_, inputSource)
     page:focusChild(self:getPart(self.focusedPart), inputSource)
   end
   -- a touch or the wheel that gave a part the presses moves the selection there too
-  self.page.onChildFocused = function(_, child)
+  page.onChildFocused = function(_, child)
     for _, part in pairs(PARTS) do
       if self:getPart(part) == child and part ~= self.focusedPart then
         self:showPartSelected(self.focusedPart, false)
@@ -514,9 +514,9 @@ function InputConfigMenuScene:loadUI()
       end
     end
   end
-  self:showPage()
+  self:showPage(page)
 
-  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
+  self.uiRoot:focusChild(page, InputSource.anyPlayer)
   self:showPartSelected(PARTS.KEYS, false)
   self:focusPart(PARTS.CONFIGURATION)
 end
@@ -568,9 +568,9 @@ function InputConfigMenuScene:refreshConfigurationChoices()
 
   local configuration = inputManager.inputConfigurations[self.configIndex]
   if configuration:isEmpty() or not configuration.deviceName then
-    self.configurationRow.subtitle:setText(EMPTY_CONFIGURATION_NAME, nil, true)
+    self.configurationRow:setSubtitle(EMPTY_CONFIGURATION_NAME, true)
   else
-    self.configurationRow.subtitle:setText(configuration.deviceName, nil, false)
+    self.configurationRow:setSubtitle(configuration.deviceName, false)
   end
 end
 

@@ -624,8 +624,20 @@ function MenuRows:doesTranslateRow(row)
   return self.translate
 end
 
--- Returns the menu item showing the row, for a scene to show a change the row's own control didn't make, such as a slider
--- that another row's change moved
+-- Shows the row's title, whether it is set back and its setting as they are now, keeping its item, for a change the row's own
+-- control didn't make, such as a slider that another row's change moved; does nothing when the menu doesn't show the row
+---@param row MenuRow
+function MenuRows:updateRow(row)
+  local item = self:findItem(row)
+  if item then
+    item:setTitle(row.title, self:doesTranslateRow(row))
+    item:setSetBack(getWorkedOutValue(row.isSetBack) == true)
+    item:showSetting()
+  end
+end
+
+-- Returns the menu item showing the row
+---@private
 ---@param row MenuRow
 ---@return MenuItem? # nil when the menu doesn't show the row
 function MenuRows:findItem(row)

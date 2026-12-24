@@ -162,11 +162,11 @@ function SoundTestScene:load()
       end)
     end},
   }})
-  self.page = ui.MenuPage({content = self.menuRows, onBack = function()
+  local page = ui.MenuPage({content = self.menuRows, onBack = function()
     self:leave()
   end})
-  self:showPage()
-  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
+  self:showPage(page)
+  self.uiRoot:focusChild(page, InputSource.anyPlayer)
 
   self:setMenuBackground()
 
@@ -179,9 +179,7 @@ function SoundTestScene:pickCharacter(characterId)
   self.characterId = characterId
   fillSfxChoices(self.sfxChoices, characterId)
   self.sfx = self.sfxChoices[1] and self.sfxChoices[1].value
-  local names, values = ui.SettingRows.splitChoices(self.sfxChoices)
-  local sfxItem = self.menuRows:findItem(self.sfxRow)
-  sfxItem.picker:setChoices(names, values, 1)
+  self.menuRows:updateRow(self.sfxRow)
   if self.backgroundMusic == "character" then
     self:playBackgroundMusic()
   end

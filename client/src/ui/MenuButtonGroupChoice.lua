@@ -69,6 +69,7 @@ end, Button)
 
 MenuButtonGroupChoice.TYPE = "MenuButtonGroupChoice"
 MenuButtonGroupChoice.uiStyle = "MenuButtonGroupChoice"
+MenuButtonGroupChoice.NAME_PADDING = NAME_PADDING
 
 -- Returns the natural and smallest widths of the choice's name and the detail beside it, or of its image for a choice without one
 ---@return number natural

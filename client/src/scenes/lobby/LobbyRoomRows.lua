@@ -108,10 +108,7 @@ function LobbyRoomRows:showTimes(menuRows)
     local room = self.rooms[roomNumber]
     if room.state == "playing" then
       row.title = createRoomLine(room, self.players, self.netClient.serverTimeDelta)
-      local item = menuRows:findItem(row)
-      if item then
-        item.title:setText(row.title, nil, false)
-      end
+      menuRows:updateRow(row)
     end
   end
 end

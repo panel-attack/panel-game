@@ -102,8 +102,9 @@ end
 -- Starts reading the replays the menus ask for, and shows the dropped replay the browser was opened for
 function ReplayBrowserScene:onEnter()
   self.library:start()
-  if self.droppedReplay then
-    self:openDroppedReplay(self.droppedReplay, self.droppedReplayFilename --[[@as string]])
+  local replay, fileName = self.droppedReplay, self.droppedReplayFilename
+  if replay and fileName then
+    self:openDroppedReplay(replay, fileName)
   end
 end
 
@@ -143,10 +144,9 @@ function ReplayBrowserScene:showTopMenu()
     if self.page then
       self.page:detach()
     end
-    self.page = menu.page
     self.menuRows = menu.menuRows
-    self:showPage()
-    self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
+    self:showPage(menu.page)
+    self.uiRoot:focusChild(menu.page, InputSource.anyPlayer)
   end
   self:showPath(GAME.navigationStack:getPath(self))
 end
@@ -270,16 +270,16 @@ function ReplayBrowserScene:openDroppedReplay(replay, fileName)
   end
 end
 
--- Watches the row's replay, read from its file, unless it can't be read or watched, which plays the cancel sound
----@param row ReplayBrowserRow
+-- Watches the replay, read from its file, unless it can't be read or watched, which plays the cancel sound
+---@param entry ReplayEntry
 ---@return boolean started
-function ReplayBrowserScene:playRow(row)
-  local replay = row.replay
-  if not replay and not row.entry:getProblem() then
+function ReplayBrowserScene:playEntry(entry)
+  local replay
+  if not entry:getProblem() then
     local err
-    replay, err = ReplayLibrary.loadReplay(row.entry)
+    replay, err = ReplayLibrary.loadReplay(entry)
     if not replay then
-      logger.warn("Could not read replay " .. row.entry:getPath() .. ": " .. tostring(err))
+      logger.warn("Could not read replay " .. entry:getPath() .. ": " .. tostring(err))
     end
   end
   if not replay then

@@ -107,11 +107,11 @@ end
 
 function PuzzleMenuScene:load(sceneParams)
   self.menuRows = ui.MenuRows(self:createSetOptions(self.rootPuzzleSet, {}))
-  self.page = ui.MenuPage({content = self.menuRows, onBack = function()
+  local page = ui.MenuPage({content = self.menuRows, onBack = function()
     self:exit()
   end})
-  self:showPage()
-  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
+  self:showPage(page)
+  self.uiRoot:focusChild(page, InputSource.anyPlayer)
   self:createInputDeviceOverlay()
 end
 

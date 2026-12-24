@@ -32,7 +32,6 @@ local WRAPPING_PADDING = {left = 0, right = 0, top = 8, bottom = 8}
 ---@class ButtonRowMenuItem : MenuItem
 ---@field buttons ButtonMenuItem[] the buttons, side by side in their order
 ---@field selectedButtonIndex integer the index of the button the row's selection is on
----@field cancel fun()? what a back on a question's cancel answer does, see createForQuestion
 ---@field onButtonSelected fun(index: integer)? called with the index of the button the row's selection moves to
 ---@overload fun(options: ButtonRowMenuItemOptions): ButtonRowMenuItem
 local ButtonRowMenuItem = class(
@@ -77,8 +76,9 @@ function ButtonRowMenuItem.createForQuestion(answers, cancel)
   row:setLayoutRule("childGap", ANSWER_GAP)
   row:selectButton(#buttons)
   if cancel then
-    row.cancel = cancel
-    row.back = ButtonRowMenuItem.goBackToCancelAnswer
+    row.back = function()
+      row:goBackToCancelAnswer(cancel)
+    end
   end
   return row
 end
@@ -108,12 +108,13 @@ function ButtonRowMenuItem:makeButtonsEquallyWide()
 end
 
 -- Moves a question's answers to the cancel answer, the first, and cancels when the selection is already there
-function ButtonRowMenuItem:goBackToCancelAnswer()
+---@param cancel fun()
+function ButtonRowMenuItem:goBackToCancelAnswer(cancel)
   self:playCancelSfx()
   if self.selectedButtonIndex ~= 1 then
     self:selectButton(1)
   else
-    self.cancel()
+    cancel()
   end
 end
 

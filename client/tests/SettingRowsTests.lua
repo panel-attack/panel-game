@@ -64,6 +64,57 @@ local function testPickingAPopupPickerChoicePlaysOnlyTheMoveSound()
   logger.trace("passed test testPickingAPopupPickerChoicePlaysOnlyTheMoveSound")
 end
 
+-- A row's item shows the setting again after something other than its control changed it
+local function testShowingTheSettingAgainFollowsAChangeMadeElsewhere()
+  local isOn, amount, size = false, 10, 1
+  local choices = {{value = 1, text = "Small", translate = false}, {value = 2, text = "Large", translate = false}}
+  local function getSize()
+    return size
+  end
+  local function ignoreChange()
+  end
+  local options = {title = "Setting", translate = false}
+  local switchItem = SettingRows.createSwitchRow("Setting", function()
+    return isOn
+  end, ignoreChange).createItem(options)
+  local sliderItem = SettingRows.createSliderRow("Setting", {min = 0, max = 100}, function()
+    return amount
+  end, ignoreChange).createItem(options)
+  local groupItem = SettingRows.createButtonGroupRow("Setting", choices, getSize, ignoreChange).createItem(options)
+  local pickerItem = SettingRows.createPickerRow("Setting", choices, getSize, ignoreChange).createItem(options)
+
+  isOn, amount, size = true, 60, 2
+  for _, item in ipairs({switchItem, sliderItem, groupItem, pickerItem}) do
+    item:showSetting()
+  end
+  assertEqual(switchItem.switch.value, true, "The switch")
+  assertEqual(sliderItem.slider.value, 60, "The slider")
+  assertEqual(groupItem.buttonGroup.value, 2, "The button group")
+  assertEqual(pickerItem.picker.value, 2, "The picker")
+  logger.trace("passed test testShowingTheSettingAgainFollowsAChangeMadeElsewhere")
+end
+
+-- A picker keeps its open list while its choices stay the same, and offers the new ones once they changed
+local function testShowingAPickersSettingAgainRemakesOnlyChangedChoices()
+  local choices = {{value = "a.wav", text = "a.wav", translate = false}, {value = "b.wav", text = "b.wav", translate = false}}
+  local picked = "a.wav"
+  local item = SettingRows.createPickerRow("Sound", choices, function()
+    return picked
+  end, function() end).createItem({title = "Sound", translate = false})
+  local shownChoices = item.picker.choices
+  item:showSetting()
+  assert(item.picker.choices == shownChoices, "the same choices keep their buttons")
+
+  choices[1] = {value = "c.wav", text = "c.wav", translate = false}
+  picked = "c.wav"
+  item:showSetting()
+  assertEqual(item.picker.value, "c.wav", "The value picked from the changed choices")
+  assertEqual(item.picker.choiceTexts[1].text, "c.wav", "The name of the changed choice")
+  logger.trace("passed test testShowingAPickersSettingAgainRemakesOnlyChangedChoices")
+end
+
 logger.info("running SettingRowsTests")
+testShowingTheSettingAgainFollowsAChangeMadeElsewhere()
+testShowingAPickersSettingAgainRemakesOnlyChangedChoices()
 testPickingAButtonGroupChoicePlaysOnlyTheMoveSound()
 testPickingAPopupPickerChoicePlaysOnlyTheMoveSound()

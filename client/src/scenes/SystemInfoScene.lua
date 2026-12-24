@@ -57,10 +57,10 @@ function(self, options)
   end
   self.infoScroller = ui.ScrollContainer({layoutRules = {sizing = SCROLLER_SIZING}})
   self.infoScroller:addChild(self.infoPanel)
-  self.page = ui.MenuPage({content = self.infoScroller, onBack = function()
+  local page = ui.MenuPage({content = self.infoScroller, onBack = function()
     GAME.navigationStack:pop()
   end})
-  self:showPage()
+  self:showPage(page)
 end, Scene)
 
 SystemInfoScene.name = "SystemInfoScene"

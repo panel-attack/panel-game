@@ -232,16 +232,19 @@ end
 -- back leaves it; a scene with no way back names nothing below it. The navigation stack calls it whenever it shows the scene.
 ---@param namesBelow string[] the titles of the scenes below it, outermost first (NavigationStack:getPath)
 function Scene:showPath(namesBelow)
-  if self.page then
+  local page = self.page
+  if page then
     local isOfferingBack = self:isOfferingBack()
-    self.page:showPath(isOfferingBack and self:getCrumb(namesBelow) or NO_NAMES, self:getHeading(namesBelow), isOfferingBack)
+    page:showPath(isOfferingBack and self:getCrumb(namesBelow) or NO_NAMES, self:getHeading(namesBelow), isOfferingBack)
   end
 end
 
--- Puts the scene's page in its ui, and tells of the page's hints changing as the scene's own
-function Scene:showPage()
-  self.uiRoot:addChild(self.page)
-  self.page.onHintsChanged = function()
+-- Puts the page in the scene's ui as the scene's page, and tells of its hints changing as the scene's own
+---@param page MenuPage
+function Scene:showPage(page)
+  self.page = page
+  self.uiRoot:addChild(page)
+  page.onHintsChanged = function()
     self:tellHintsChanged()
   end
 end
@@ -249,7 +252,8 @@ end
 -- Returns what the player can do on the scene, for the hint bar naming the buttons: what its page offers, or nothing
 ---@return HintAction[]
 function Scene:getHintActions()
-  return self.page and self.page:getHintActions() or NO_ACTIONS
+  local page = self.page
+  return page and page:getHintActions() or NO_ACTIONS
 end
 
 -- Tells that what the scene offers, or the room its hints keep on the right, may have changed (see hintsChanged)
