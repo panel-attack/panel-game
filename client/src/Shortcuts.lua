@@ -6,8 +6,11 @@ local logger = require("common.lib.logger")
 local PanelLoader = require("client.src.mods.PanelLoader")
 local BugReportScene = require("client.src.scenes.BugReportScene")
 local BugReport = require("client.src.BugReport")
+local HoldProgressCard = require("client.src.ui.HoldProgressCard")
 
-local BUG_REPORT_HOLD_SECONDS = 3
+local BUG_REPORT_HOLD_SECONDS = 1
+---@type HoldProgressCard? on the screen while a hold that opens a bug report goes on
+local bugReportHoldCard = nil
 local bugReportOpenedByHold = {}
 local frameBeforeStartWentDown = {}
 
@@ -136,9 +139,33 @@ local function modifyWinCounts(functionIndex)
   end
 end
 
+-- Shows how far the hold that opens a bug report is, or takes the card away when there is none
+---@param heldSeconds number 0 for no hold
+local function showBugReportHold(heldSeconds)
+  if heldSeconds > 0 then
+    if not bugReportHoldCard then
+      bugReportHoldCard = HoldProgressCard({text = "bug_report_hold"})
+      GAME.uiRoot:addChild(bugReportHoldCard)
+    end
+    bugReportHoldCard.progress = heldSeconds / BUG_REPORT_HOLD_SECONDS
+  elseif bugReportHoldCard then
+    bugReportHoldCard:detach()
+    bugReportHoldCard = nil
+  end
+end
+
+---@return boolean # false while something is open over the game or the player is in a bug report opened from Help
+local function canOpenBugReport()
+  if not GAME.navigationStack:getActiveScene() or GAME.overlayStack:isOpen() then
+    return false
+  end
+  return not GAME.navigationStack:containsScene(BugReportScene)
+end
+
 -- Opens a bug report about the scene the player is in once a configuration has held Up and Start long enough, once per hold.
 -- Reads allKeys, as a configuration ignores the press that picked the player's device until it is let go.
 local function openBugReportOnHold()
+  local longestUnfinishedHold = 0
   for i, inputConfiguration in ipairs(input.inputConfigurations) do
     keepFrameBeforeStartWentDown(i, inputConfiguration)
     local upSeconds = input.allKeys.isPressed[inputConfiguration["Up"]] or 0
@@ -146,17 +173,17 @@ local function openBugReportOnHold()
     local heldSeconds = math.min(upSeconds, startSeconds)
     if heldSeconds < BUG_REPORT_HOLD_SECONDS then
       bugReportOpenedByHold[i] = nil
+      longestUnfinishedHold = math.max(longestUnfinishedHold, heldSeconds)
     elseif not bugReportOpenedByHold[i] then
-      local activeScene = GAME.navigationStack:getActiveScene()
-      if activeScene then
-        bugReportOpenedByHold[i] = true
-        if not GAME.overlayStack:isOpen() and not GAME.navigationStack:containsScene(BugReportScene) then
-          GAME.overlayStack:open(BugReportScene({reportedScene = activeScene, frame = frameBeforeStartWentDown[i]}))
-        end
-        releaseFrameBeforeStartWentDown(i)
+      bugReportOpenedByHold[i] = true
+      if canOpenBugReport() then
+        local reportedScene = GAME.navigationStack:getActiveScene()
+        GAME.overlayStack:open(BugReportScene({reportedScene = reportedScene, frame = frameBeforeStartWentDown[i]}))
       end
+      releaseFrameBeforeStartWentDown(i)
     end
   end
+  showBugReportHold(canOpenBugReport() and longestUnfinishedHold or 0)
 end
 
 function handleShortcuts()

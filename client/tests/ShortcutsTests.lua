@@ -2,6 +2,7 @@ local handleShortcuts = require("client.src.Shortcuts")
 local input = require("client.src.inputManager")
 local NotificationCenter = require("client.src.ui.NotificationCenter")
 local BugReport = require("client.src.BugReport")
+local UIElement = require("client.src.ui.UIElement")
 
 -- Runs test with the given keys held, a fresh notification center and the given stand-ins for love and the game in place,
 -- putting all of it back afterwards
@@ -106,10 +107,10 @@ end
 
 testCopyingOutsideAMatchShowsNoNotification()
 
--- A stand-in for the overlay over a game in the scene, recording the scenes opened on it
+-- A stand-in for the overlay over a game in the scene, recording the scenes opened on it, with the root of the game's elements
 ---@param activeScene table the scene the game is in
 local function recordingOverlay(activeScene)
-  local overlay = {opened = {}, hasSceneOpen = false, gameStack = {}}
+  local overlay = {opened = {}, hasSceneOpen = false, gameStack = {}, uiRoot = UIElement({})}
   function overlay.gameStack:getActiveScene()
     return activeScene
   end
@@ -134,6 +135,7 @@ local function holdUpAndStart(overlay, upSeconds, startSeconds)
     {target = input.allKeys, key = "isPressed", value = {up = upSeconds, ["return"] = startSeconds}},
     {target = GAME, key = "navigationStack", value = overlay.gameStack},
     {target = GAME, key = "overlayStack", value = overlay},
+    {target = GAME, key = "uiRoot", value = overlay.uiRoot},
   }, function()
     handleShortcuts()
   end)
@@ -143,25 +145,52 @@ local function testHoldingUpAndStartOpensABugReportOnce()
   local gameScene = {name = "GameBaseScene"}
   local overlay = recordingOverlay(gameScene)
 
-  holdUpAndStart(overlay, 2.9, 3.5)
-  assert(#overlay.opened == 0, "Holding for less than 3 seconds should not open a bug report")
-  holdUpAndStart(overlay, 3.0, 3.6)
-  assert(#overlay.opened == 1, "Holding Up and Start for 3 seconds should open a bug report, opened " .. #overlay.opened)
+  holdUpAndStart(overlay, 0.9, 1.5)
+  assert(#overlay.opened == 0, "Holding for less than 1 second should not open a bug report")
+  holdUpAndStart(overlay, 1.0, 1.6)
+  assert(#overlay.opened == 1, "Holding Up and Start for 1 second should open a bug report, opened " .. #overlay.opened)
   local bugReport = overlay.opened[1]
   assert(bugReport.name == "BugReportScene" and bugReport.draft.reportedScene == gameScene, "The bug report should report the scene the player was in")
-  holdUpAndStart(overlay, 3.1, 3.7)
+  holdUpAndStart(overlay, 1.1, 1.7)
   assert(#overlay.opened == 1, "Holding on should not open another bug report")
 
-  holdUpAndStart(overlay, nil, 3.8)
-  holdUpAndStart(overlay, 3.0, 3.9)
+  holdUpAndStart(overlay, nil, 1.8)
+  holdUpAndStart(overlay, 1.0, 1.9)
   assert(#overlay.opened == 2, "Letting go and holding again should open a bug report again")
+  holdUpAndStart(overlay, nil, nil)
+end
+
+local function testHoldingUpAndStartShowsHowFarTheHoldIs()
+  local overlay = recordingOverlay({name = "GameBaseScene"})
+  local shown = overlay.uiRoot.children
+
+  holdUpAndStart(overlay, nil, 0.5)
+  assert(#shown == 0, "Start alone should show no hold")
+  holdUpAndStart(overlay, 0.25, 0.5)
+  assert(#shown == 1 and shown[1].progress == 0.25, "The hold should show a quarter of the way")
+  holdUpAndStart(overlay, 0.75, 1.0)
+  assert(#shown == 1 and shown[1].progress == 0.75, "The same card should show three quarters of the way")
+  holdUpAndStart(overlay, nil, 1.1)
+  assert(#shown == 0, "Letting go should take the card away")
+
+  holdUpAndStart(overlay, 0.5, 0.5)
+  holdUpAndStart(overlay, 1.0, 1.0)
+  assert(#overlay.opened == 1 and #shown == 0, "The card should be gone once the bug report opens")
+  holdUpAndStart(overlay, nil, nil)
+end
+
+local function testAHoldThatOpensNoBugReportShowsNoProgress()
+  local overlay = recordingOverlay({name = "LobbyScene"})
+  overlay.hasSceneOpen = true
+  holdUpAndStart(overlay, 0.5, 0.5)
+  assert(#overlay.uiRoot.children == 0, "A hold over another overlay should show nothing")
   holdUpAndStart(overlay, nil, nil)
 end
 
 local function testHoldingUpAndStartWithAnOverlayOpenOpensNoBugReport()
   local overlay = recordingOverlay({name = "LobbyScene"})
   overlay.hasSceneOpen = true
-  holdUpAndStart(overlay, 3.0, 3.0)
+  holdUpAndStart(overlay, 1.0, 1.0)
   holdUpAndStart(overlay, nil, nil)
   assert(#overlay.opened == 0, "A bug report should not open over another overlay")
 end
@@ -169,7 +198,7 @@ end
 -- Help opens it on the game's own navigation stack
 local function testHoldingUpAndStartInABugReportFromHelpOpensNoOther()
   local overlay = recordingOverlay({name = "BugReportScene"})
-  holdUpAndStart(overlay, 3.0, 3.0)
+  holdUpAndStart(overlay, 1.0, 1.0)
   holdUpAndStart(overlay, nil, nil)
   assert(#overlay.opened == 0, "A bug report should not open over another")
 end
@@ -177,7 +206,7 @@ end
 -- The match goes on under the report, so the other player's game doesn't wait
 local function testHoldingUpAndStartOpensABugReportOverAMatchThatCannotPause()
   local overlay = recordingOverlay({name = "GameBaseScene", match = {supportsPause = false, ended = false}})
-  holdUpAndStart(overlay, 3.0, 3.0)
+  holdUpAndStart(overlay, 1.0, 1.0)
   holdUpAndStart(overlay, nil, nil)
   assert(#overlay.opened == 1, "A bug report should open over a running match that can't pause")
 end
@@ -202,6 +231,7 @@ local function runShortcutsRecordingFrames(overlay, keys, frames)
     {target = input.allKeys, key = "isPressed", value = keys.isPressed},
     {target = GAME, key = "navigationStack", value = overlay.gameStack},
     {target = GAME, key = "overlayStack", value = overlay},
+    {target = GAME, key = "uiRoot", value = overlay.uiRoot},
     {target = BugReport, key = "copyFrame", value = function()
       frames.copies[#frames.copies + 1] = frameCopy()
       return frames.copies[#frames.copies]
@@ -221,7 +251,7 @@ local function testABugReportOpenedByHoldShowsTheFrameFromBeforeStartWentDown()
 
   runShortcutsRecordingFrames(overlay, {isDown = {["return"] = true}, isPressed = {up = 1}}, frames)
   assert(#frames.copies == 1, "Start going down should copy the frame, copied " .. #frames.copies)
-  runShortcutsRecordingFrames(overlay, {isDown = {}, isPressed = {up = 3.5, ["return"] = 3.0}}, frames)
+  runShortcutsRecordingFrames(overlay, {isDown = {}, isPressed = {up = 1.5, ["return"] = 1.0}}, frames)
 
   assert(#overlay.opened == 1, "The hold should open a bug report")
   assert(frames.read[1] == frames.copies[1], "The screenshot should be of the frame copied when Start went down")
@@ -243,6 +273,8 @@ local function testLettingGoOfStartReleasesTheCopiedFrame()
 end
 
 testHoldingUpAndStartOpensABugReportOnce()
+testHoldingUpAndStartShowsHowFarTheHoldIs()
+testAHoldThatOpensNoBugReportShowsNoProgress()
 testHoldingUpAndStartWithAnOverlayOpenOpensNoBugReport()
 testHoldingUpAndStartInABugReportFromHelpOpensNoOther()
 testHoldingUpAndStartOpensABugReportOverAMatchThatCannotPause()
