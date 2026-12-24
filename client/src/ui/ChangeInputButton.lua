@@ -155,14 +155,18 @@ function ChangeInputButton:addPlayerIcons(playerRow, player, playerIndex)
 
     local deviceIcon = UiElement({layoutRules = {sizing = Layout.fixedSize(iconSize, iconSize)}})
     deviceIcon.drawSelf = function(elementSelf)
+      local inputConfiguration = player.inputConfiguration
+      if not inputConfiguration then
+        return
+      end
       InputPromptRenderer.renderIconWithNumber(
-        player.inputConfiguration.deviceType,
+        inputConfiguration.deviceType,
         iconSize/2,
         iconSize/2,
         iconSize,
         1,
-        player.inputConfiguration.controllerImageVariant,
-        player.inputConfiguration.deviceNumber
+        inputConfiguration.controllerImageVariant,
+        inputConfiguration.deviceNumber
       )
     end
     playerRow:addChild(deviceIcon)

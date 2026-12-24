@@ -76,7 +76,7 @@ local function testEachPressReadsItsKeyOfThePlayersDevice()
     local press = UIKeyPress[name]
     local player = TestInput.playerWithDevice()
     assert(not player.inputSource:isPressed(press), name .. " should not be pressed while no key is down")
-    player.inputConfiguration.isDown[keyName] = true
+    assert(player.inputConfiguration).isDown[keyName] = true
     assert(player.inputSource:isPressed(press), name .. " should be pressed on the frame " .. keyName .. " goes down")
   end
   logger.trace("passed test testEachPressReadsItsKeyOfThePlayersDevice")
@@ -92,7 +92,7 @@ end
 
 local function testStartDoesNotSelect()
   local player = TestInput.playerWithDevice()
-  player.inputConfiguration.isDown.Start = true
+  assert(player.inputConfiguration).isDown.Start = true
 
   assert(not player.inputSource:isPressed(UIKeyPress.SELECT), "start should not select")
   withKeys({{Start = "return"}}, {down = {"return"}}, function()

@@ -4,6 +4,14 @@ local class = require("common.lib.class")
 
 -- An object that manages touches on the screen and translates them to swaps on a stack
 ---@class TouchInputDetector
+---@field stack PlayerStack
+---@field width integer the stack's width in panels
+---@field height integer the stack's height in panels
+---@field touchInputController TouchInputController
+---@field touchingStack boolean whether the touch began on the stack's panels, still true once it is dragged off them
+---@field touchingRaise boolean whether the raise button on the screen is held
+---@field touchedCell {row: integer, col: integer} the panel touched now, 0 for both when none is
+---@field previousTouchedCell {row: integer, col: integer} the panel touched on the frame before
 local TouchInputDetector =
   class(
   function(self, stack)
@@ -11,10 +19,8 @@ local TouchInputDetector =
     self.width = stack.engine.width
     self.height = stack.engine.height
     self.touchInputController = stack.touchInputController
-    -- whether the stack (panels) are touched.  Still true if touch is dragged off the stack, but not released yet.
     self.touchingStack = false
-    --if any is {row = 0, col = 0}, this is the equivalent if the variable being nil and not refering to any panel on the stack
-    -- cell that is currently touched, used to determine touch events (initiate, hold/drag, release) and as input for the current frame
+    self.touchingRaise = false
     self.touchedCell = {row = 0, col = 0}
     self.previousTouchedCell = {row = 0, col = 0}
   end

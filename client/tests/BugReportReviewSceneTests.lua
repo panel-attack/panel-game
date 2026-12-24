@@ -37,7 +37,7 @@ local function theAnswersAreSideBySideWithSendSelectedOnEveryScreen()
   for _, size in ipairs({{1280, 720}, {720, 1280}, {390, 844}, {844, 390}}) do
     local width, height = size[1], size[2]
     reviewOnAScreenOf(width, height, function(scene)
-      local remove, send = scene.removeScreenshotButton, scene.sendButton
+      local remove, send = assert(scene.removeScreenshotButton), scene.sendButton
       local removeX, removeY = remove:getScreenPos()
       local sendX, sendY = send:getScreenPos()
       assert(removeY == sendY and removeX + remove.layoutRect.width <= sendX, "Removing the screenshot should be left of sending")
@@ -84,7 +84,7 @@ local function removingTheScreenshotFadesItsAnswerAndSelectsSending()
     TestInput.dispatchToScene(scene, UIKeyPress.LEFT)
     TestInput.dispatchToScene(scene, UIKeyPress.SELECT)
     assert(scene.draft.screenshotPng == nil, "The screenshot should be left out")
-    assert(scene.removeScreenshotButton.isSetBack, "Removing it again should be faded")
+    assert(assert(scene.removeScreenshotButton).isSetBack, "Removing it again should be faded")
     assert(scene.answers:getControl() == scene.sendButton, "Sending should be selected")
     assert(scene.upload == nil, "Nothing should be sent yet")
   end)

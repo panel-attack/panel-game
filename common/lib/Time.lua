@@ -6,12 +6,35 @@ local SECONDS_PER_DAY = 24 * 60 * 60
 ---@field month integer
 ---@field day integer
 
--- Days of the UTC calendar: today's, one written as YYYY-MM-DD, and how many days lie between two
+-- The parts of a date and its time of day
+---@class CalendarDate : osdate
+---@field year integer
+---@field month integer
+---@field day integer
+---@field hour integer
+---@field min integer
+---@field sec integer
+
+-- Dates and times: a time's parts and text, and days of the UTC calendar: today's, one written as YYYY-MM-DD, and how many days
+-- lie between two
 local Time = {}
+
+---@type fun(format: "*t"|"!*t", time: number?): CalendarDate the time's date, now's when nil: local for "*t", UTC for "!*t"
+Time.getDate = os.date
+
+---@type fun(format: string, time: number?): string the time written as the format says, now when nil
+Time.formatDate = os.date
+
+-- Returns the number a part of a written date is
+---@param digits string
+---@return integer
+function Time.parseDatePart(digits)
+  return math.floor(assert(tonumber(digits)))
+end
 
 ---@return UTCDate
 function Time.getUTCToday()
-  local now = os.date("!*t") --[[@as osdate]]
+  local now = Time.getDate("!*t")
   return {year = now.year, month = now.month, day = now.day}
 end
 
@@ -22,7 +45,7 @@ function Time.parseUTCDate(text)
   if not year then
     return nil
   end
-  return {year = tonumber(year), month = tonumber(month), day = tonumber(day)} --[[@as UTCDate]]
+  return {year = Time.parseDatePart(year), month = Time.parseDatePart(month), day = Time.parseDatePart(day)}
 end
 
 -- Returns how many midnights lie between the two days. os.time reads a date as local time, so each day is read at noon: a

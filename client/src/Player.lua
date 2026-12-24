@@ -72,7 +72,6 @@ function(self, name, publicId, isLocal)
   self.league = nil
   self.rating = nil
   self.ratingHistory = {}
-  self.stack = nil
   self.playerNumber = nil
   self.isLocal = isLocal or false
   -- a player may have only one configuration at a time
@@ -115,6 +114,13 @@ function Player:getStackSettings()
   }
 end
 
+---@param match Match
+---@param stackSettings StackSettings
+---@return Stack
+function Player:createEngineStack(match, stackSettings)
+  return match:createStackWithSettings(stackSettings.levelData, self.isLocal, stackSettings.inputMethod)
+end
+
 ---@param engineStack Stack
 ---@param stackSettings StackSettings
 ---@return PlayerStack
@@ -140,9 +146,7 @@ function Player:createClientStack(engineStack, stackSettings)
     end
   end
   
-  self.stack = PlayerStack(args)
-
-  return self.stack
+  return PlayerStack(args)
 end
 
 function Player:getRatingDiff()

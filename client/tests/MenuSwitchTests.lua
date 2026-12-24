@@ -10,7 +10,7 @@ local assertEqual = TestUtils.assertEqual
 -- Returns a laid out switch row titled Show FPS, off
 ---@return SwitchMenuItem
 local function layOutShowFpsRow()
-  local row = SwitchMenuItem({title = "Show FPS", translate = false, switch = MenuSwitch({startValue = false})})
+  local row = SwitchMenuItem({title = "Show FPS", translate = false}, MenuSwitch({startValue = false}))
   row:layOut()
   return row
 end

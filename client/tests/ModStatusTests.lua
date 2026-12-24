@@ -8,6 +8,7 @@ local StageLoader = require("client.src.mods.StageLoader")
 local StageCarousel = require("client.src.ui.StageCarousel")
 local Theme = require("client.src.mods.Theme")
 local tableUtils = require("common.lib.tableUtils")
+local getNode = require("client.tests.ModFolderTreeUtils").getNode
 
 -- saves in these tests go to this folder of the save directory so they never touch the player's settings
 local DIRECTORY = "modStatusTests"
@@ -115,7 +116,7 @@ end
 local function testStatusChangeIsSaved()
   local tree = buildFolderTree()
 
-  local changed = tree:setStatusAndSave(tree:getNodeByKey("chocola"), "hidden")
+  local changed = tree:setStatusAndSave(getNode(tree, "chocola"), "hidden")
 
   assert(changed, "the change is accepted")
   local reloaded = ModSettings(DIRECTORY)
@@ -126,45 +127,45 @@ end
 local function testOffIsMirroredToTheBlacklist()
   local tree = buildFolderTree()
 
-  tree:setStatusAndSave(tree:getNodeByKey("Pack/Brock"), "off")
+  tree:setStatusAndSave(getNode(tree, "Pack/Brock"), "off")
 
   assertIds(tree.settings:readBlacklist("characters"), {"brock"}, "the blacklist")
 end
 
 local function testFolderOffIsMirroredForEveryModInside()
   local tree = buildFolderTree()
-  tree:setStatusAndSave(tree:getNodeByKey("chocola"), "shown")
+  tree:setStatusAndSave(getNode(tree, "chocola"), "shown")
 
-  tree:setStatusAndSave(tree:getNodeByKey("Pack"), "off")
+  tree:setStatusAndSave(getNode(tree, "Pack"), "off")
 
   assertIds(tree.settings:readBlacklist("characters"), {"brock", "leaders", "misty"}, "the blacklist")
 end
 
 local function testHidingTheLastShownModIsRefused()
   local tree = buildFolderTree()
-  tree:setStatusAndSave(tree:getNodeByKey("Pack"), "hidden")
+  tree:setStatusAndSave(getNode(tree, "Pack"), "hidden")
 
-  local changed = tree:setStatusAndSave(tree:getNodeByKey("chocola"), "off")
+  local changed = tree:setStatusAndSave(getNode(tree, "chocola"), "off")
 
   assert(not changed, "something has to stay in the selection")
-  assert(tree:getEffectiveStatus(tree:getNodeByKey("chocola")) == "shown", "the refused change is undone")
+  assert(tree:getEffectiveStatus(getNode(tree, "chocola")) == "shown", "the refused change is undone")
 end
 
 -- https://github.com/panel-attack/panel-game/issues/775
 local function testTurningOffTheLastSubModOfAnEnabledBundleIsRefused()
   local tree = buildFolderTree()
-  tree:setStatusAndSave(tree:getNodeByKey("Pack/Brock"), "off")
+  tree:setStatusAndSave(getNode(tree, "Pack/Brock"), "off")
 
-  local changed = tree:setStatusAndSave(tree:getNodeByKey("Pack/Misty"), "off")
+  local changed = tree:setStatusAndSave(getNode(tree, "Pack/Misty"), "off")
 
   assert(not changed, "a bundle that is on needs one sub mod left")
-  assert(tree:getEffectiveStatus(tree:getNodeByKey("Pack/Misty")) == "shown", "the refused change is undone")
+  assert(tree:getEffectiveStatus(getNode(tree, "Pack/Misty")) == "shown", "the refused change is undone")
 end
 
 local function testTurningOffTheFolderOfABundleAndItsSubModsIsAllowed()
   local tree = buildFolderTree()
 
-  local changed = tree:setStatusAndSave(tree:getNodeByKey("Pack"), "off")
+  local changed = tree:setStatusAndSave(getNode(tree, "Pack"), "off")
 
   assert(changed, "the bundle goes off together with its sub mods")
 end
@@ -172,7 +173,7 @@ end
 local function testMovingAModUpSavesTheFolderOrder()
   local tree = buildFolderTree()
 
-  local moved = tree:moveWithinFolderAndSave(tree:getNodeByKey("Pack/Misty"), -1)
+  local moved = tree:moveWithinFolderAndSave(getNode(tree, "Pack/Misty"), -1)
 
   assert(moved, "misty can move up")
   assertIds(tree.settings:getEntries("characters")["Pack"].order, {"Brock", "Misty", "Leaders"}, "the pack's order")
@@ -183,7 +184,7 @@ end
 local function testMovingAModSeveralPlacesShiftsTheModsItPasses()
   local tree = buildFolderTree()
 
-  local moved = tree:moveWithinFolderAndSave(tree:getNodeByKey("Pack/Brock"), 2)
+  local moved = tree:moveWithinFolderAndSave(getNode(tree, "Pack/Brock"), 2)
 
   assert(moved, "brock can move to the end")
   assertIds(tree.settings:getEntries("characters")["Pack"].order, {"Leaders", "Misty", "Brock"}, "the pack's order")
@@ -192,7 +193,7 @@ end
 local function testMovingTheFirstModUpIsRefused()
   local tree = buildFolderTree()
 
-  assert(not tree:moveWithinFolderAndSave(tree:getNodeByKey("Pack/Brock"), -1), "the first mod cannot move up")
+  assert(not tree:moveWithinFolderAndSave(getNode(tree, "Pack/Brock"), -1), "the first mod cannot move up")
 end
 
 local function testThemeListsNoLongerFilterTheSelection()
@@ -218,7 +219,7 @@ end
 
 local function testHidingACharacterTakesItOutOfRandom()
   local character = characters[visibleCharacters[1]]
-  local node = CharacterLoader.tree:getNodeOfMod(character)
+  local node = assert(CharacterLoader.tree:getNodeOfMod(character))
   local settings = CharacterLoader.tree.settings
   local previousEntry = settings:copyEntry("characters", node.key)
 
@@ -243,7 +244,7 @@ end
 
 local function testHiddenConfiguredStageStaysSelectedInTheCarousel()
   local stageId = visibleStages[1]
-  local node = StageLoader.tree:getNodeOfMod(stages[stageId])
+  local node = assert(StageLoader.tree:getNodeOfMod(stages[stageId]))
   local settings = StageLoader.tree.settings
   local previousEntry = settings:copyEntry("stages", node.key)
   local previousConfigStage = config.stage

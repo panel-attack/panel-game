@@ -17,7 +17,6 @@ local NO_NAMES_BELOW = {}
 ---@field pushed Scene[] the scenes pushed, in order, on the stub
 ---@field sounds string[] the menu sounds played in order: "validation", "cancel" or "move"
 ---@field configWrites integer how many times the config was saved
----@field stack NavigationStack? the navigation stack of runOnStack
 
 -- Puts the element in the game's ui behind everything else there, where the game's navigation stack is
 ---@param element UiElement
@@ -108,12 +107,12 @@ end
 -- starting with the scene, on a screen of the size at the game's top left with the canvas that size, as in the game. The screen
 -- goes, the canvas gets its size back, and the touch is let go, however the test ends.
 ---@param firstScene Scene
----@param testFunction fun(recording: SceneRecording)
+---@param testFunction fun(recording: SceneRecording, stack: NavigationStack)
 ---@param width number? the canvas's width when nil
 ---@param height number? the canvas's height when nil
 function SceneRecorder.runOnStack(firstScene, testFunction, width, height)
   local canvasWidth, canvasHeight = GAME:getCanvasSize()
-  if not width then
+  if not width or not height then
     width, height = canvasWidth, canvasHeight
   end
   GAME:setCanvasSize(width, height)
@@ -124,11 +123,10 @@ function SceneRecorder.runOnStack(firstScene, testFunction, width, height)
   screen:addChild(stack)
   addToGameUi(screen)
   local recording = createRecording()
-  recording.stack = stack
   local ok, err = pcall(runWithStubs, stack, recording, function()
     stack:push(firstScene)
     SceneRecorder.settle()
-    testFunction(recording)
+    testFunction(recording, stack)
   end)
   touchHandler:release(0, 0)
   screen:detach()
@@ -139,19 +137,42 @@ function SceneRecorder.runOnStack(firstScene, testFunction, width, height)
   end
 end
 
--- Opens the row with the title on the page of the scene the stack shows, as a select on it does
+---@param scene Scene a scene that is a menu
+---@return MenuRows # its rows
+function SceneRecorder.getMenuRows(scene)
+  return assert(scene.menuRows, "the scene is no menu")
+end
+
+---@param scene Scene a scene that shows a page
+---@return MenuPage # its page
+function SceneRecorder.getPage(scene)
+  return assert(scene.page, "the scene shows no page")
+end
+
+---@param stack NavigationStack
+---@return MenuRows # the rows of the scene the stack shows
+function SceneRecorder.getShownMenuRows(stack)
+  return SceneRecorder.getMenuRows(stack:getActiveScene())
+end
+
+-- Opens the row with the title in the menu the stack shows, as a select on it does
 ---@param stack NavigationStack
 ---@param title string
 function SceneRecorder.openRowTitled(stack, title)
-  local page = stack:getActiveScene().page
-  for _, row in ipairs(page.shownRows) do
+  local menuRows = SceneRecorder.getShownMenuRows(stack)
+  for _, row in ipairs(menuRows.shownRows) do
     if row.title == title then
-      page:openRow(row)
+      menuRows:openRow(row)
       SceneRecorder.settle()
       return
     end
   end
   error("no row titled " .. title)
+end
+
+---@param scene Scene
+local function showPath(scene)
+  scene:showPath(NO_NAMES_BELOW)
 end
 
 -- Shows the scene's path, with no scenes below it, and its ui, and lays it out, as the navigation stack does for the scene it
@@ -160,7 +181,7 @@ end
 ---@param scene T
 ---@return T scene
 function SceneRecorder.show(scene)
-  scene:showPath(NO_NAMES_BELOW)
+  showPath(scene)
   return TestScreen.layOutScene(scene)
 end
 

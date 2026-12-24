@@ -31,23 +31,32 @@ local GameBaseScene = require("client.src.scenes.GameBaseScene")
 -- the version in the bottom right corner of each
 ---@class MainMenuScene : Scene
 ---@field settingsState SettingsState what Settings' pages keep while they aren't shown, such as the release stream picked
----@field page MenuPage Home
+---@field page MenuPage
+---@field menuRows MenuRows Home
 local MainMenuScene = class(function(self, sceneParams)
   self:setMenuBackground()
   self.music = {"main"}
   self.settingsState = {}
-  self.page = ui.MenuPage({rows = function()
+  self.menuRows = ui.MenuRows({rows = function()
     return self:createHomeRows()
-  end, onBack = function()
+  end})
+  local page = ui.MenuPage({content = self.menuRows, onBack = function()
     self:goBackFromHome()
   end})
-  self:showPage()
-  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
+  self:showPage(page)
+  self.uiRoot:focusChild(page, InputSource.anyPlayer)
   self:addOverlaysTo(self)
 end, Scene)
 
 MainMenuScene.name = "MainMenuScene"
 MainMenuScene.acceptsDroppedReplay = true
+
+-- Opens a new replay browser showing the dropped replay over the menu shown
+---@param replay ReplayV3
+---@param fileName string
+function MainMenuScene:openDroppedReplay(replay, fileName)
+  GAME.navigationStack:push(ReplayBrowserScene({replay = replay, filename = fileName}))
+end
 
 -- Makes a local battle room of the mode's preset, played in the game scene, and returns the scene that sets it up
 ---@param gameModeId string the preset's id in GameModes.IDs
@@ -78,12 +87,12 @@ end
 
 -- Back at Home selects Quit, and back on Quit quits, as the main menu always did
 function MainMenuScene:goBackFromHome()
-  local rows = self.page.shownRows
-  local menu = self.page.menu
+  local rows = self.menuRows.shownRows
+  local menu = self.menuRows.menu
   if menu.selectedIndex ~= #rows then
     menu:setSelectedIndex(#rows)
   else
-    rows[#rows].open(self.page)
+    self.menuRows:openRow(rows[#rows])
   end
 end
 
@@ -95,7 +104,7 @@ end
 
 -- Follows debug rows turned on or off since Home was shown
 function MainMenuScene:refresh()
-  self.page:refresh()
+  self.menuRows:refresh()
 end
 
 -- Shows the version in the bottom right corner of each of its menus, its hints kept left of it
@@ -186,15 +195,20 @@ function MainMenuScene:switchTheme(themeId)
   local stack = GAME.navigationStack
   local openedRowIndices = {}
   for i = stack:findScene(self), #stack.scenes - 1 do
-    openedRowIndices[#openedRowIndices + 1] = stack.scenes[i].page.menu.selectedIndex
+    local menuRows = stack.scenes[i].menuRows
+    if menuRows then
+      openedRowIndices[#openedRowIndices + 1] = menuRows.menu.selectedIndex
+    end
   end
   GAME:switchTheme(themeId)
   local mainMenu = MainMenuScene()
   mainMenu.settingsState = self.settingsState
   stack:replaceFrom(self, mainMenu)
   for _, rowIndex in ipairs(openedRowIndices) do
-    local page = stack:getActiveScene().page
-    page:openRow(page.shownRows[rowIndex])
+    local menuRows = stack:getActiveScene().menuRows
+    if menuRows then
+      menuRows:openRow(menuRows.shownRows[rowIndex])
+    end
   end
 end
 

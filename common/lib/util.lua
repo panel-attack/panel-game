@@ -169,16 +169,17 @@ end
 -- split the input string on some separator, returns table
 ---@param inputstr string
 ---@param sep string?
----@return string[]?
+---@return string[]
 function util.split(inputstr, sep)
   sep = sep or "%s"
   local t = {}
   for field, s in string.gmatch(inputstr, "([^" .. sep .. "]*)(" .. sep .. "?)") do
     table.insert(t, field)
     if s == "" then
-      return t
+      break
     end
   end
+  return t
 end
 
 -- Remove white space from the ends of a string

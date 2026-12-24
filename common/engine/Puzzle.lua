@@ -42,8 +42,8 @@ local system = require("client.src.system")
 ---@field moves integer
 ---@field stopTime integer?
 ---@field shakeTime integer?
----@field panelBuffer string
----@field garbageBuffer string
+---@field panelBuffer string?
+---@field garbageBuffer string?
 ---@field randomizeColors boolean
 ---@field UUID string
 ---@field solution string? compressed input string for puzzle solution
@@ -130,8 +130,9 @@ end
 ---@return string
 function Puzzle.getV2UUID(puzzle)
   local cursorString = ""
-  if puzzle.cursorStartLeft then
-    cursorString = tostring(puzzle.cursorStartLeft.row) .. "," .. tostring(puzzle.cursorStartLeft.column)
+  local cursorStartLeft = puzzle.cursorStartLeft
+  if cursorStartLeft then
+    cursorString = tostring(cursorStartLeft.row) .. "," .. tostring(cursorStartLeft.column)
   end
   -- a puzzle that is one of the old one word types hashes that word, so the goal list did not change any puzzle's UUID
   local typeString = puzzle.puzzleType
@@ -416,6 +417,8 @@ function Puzzle:fillMissingPanelsInPuzzleString(width, height)
 end
 
 ---@param puzzleString string
+---@param panelBuffer string?
+---@param garbageBuffer string?
 ---@return string puzzleString, string panelBuffer, string garbageBuffer
 function Puzzle.randomizeColorsInPuzzleString(puzzleString, panelBuffer, garbageBuffer)
   local colorArray = Panel.regularColorsArray()
@@ -543,9 +546,10 @@ function Puzzle:validate()
   end
 
   -- a revealed garbage row has to be panels; an empty cell there would leave a hole in the stack
-  if self.garbageBuffer and self.garbageBuffer:find("[^1-9]") then
+  local garbageBuffer = self.garbageBuffer
+  if garbageBuffer and garbageBuffer:find("[^1-9]") then
     errMessage = errMessage ..
-    "\nGarbagePanelBuffer may only contain the colors 1-9, got " .. self.garbageBuffer
+    "\nGarbagePanelBuffer may only contain the colors 1-9, got " .. garbageBuffer
   end
 
   if type(self.moves) ~= "number" or self.moves < 0 then
@@ -555,8 +559,9 @@ function Puzzle:validate()
 
   errMessage = errMessage .. self:goalProblems()
 
-  if self.cursorStartLeft then
-    if not (self.cursorStartLeft.row >= 1 and self.cursorStartLeft.row <= 12) or not (self.cursorStartLeft.column >= 1 and self.cursorStartLeft.column <= 5) then
+  local cursorStartLeft = self.cursorStartLeft
+  if cursorStartLeft then
+    if not (cursorStartLeft.row >= 1 and cursorStartLeft.row <= 12) or not (cursorStartLeft.column >= 1 and cursorStartLeft.column <= 5) then
       errMessage = errMessage ..
       "\nInvalid cursor start position, expected row to be between 1 and 12 and column to be between 1 and 5"
     end
@@ -588,10 +593,11 @@ function Puzzle:getSaveData(asLegacyType)
     [Puzzle.PUZZLE_PROPERTY.OLD_UUIDS] = self.oldUUIDs
   }
 
-  if self.cursorStartLeft then
+  local cursorStartLeft = self.cursorStartLeft
+  if cursorStartLeft then
     puzzleData[Puzzle.PUZZLE_PROPERTY.CURSOR_START_LEFT] = {
-      [Puzzle.CURSOR_PROPERTY.COLUMN] = self.cursorStartLeft.column,
-      [Puzzle.CURSOR_PROPERTY.ROW] = self.cursorStartLeft.row
+      [Puzzle.CURSOR_PROPERTY.COLUMN] = cursorStartLeft.column,
+      [Puzzle.CURSOR_PROPERTY.ROW] = cursorStartLeft.row
     }
   end
 
@@ -645,11 +651,8 @@ end
 ---@return GameMode
 function Puzzle:toGameMode()
   local mode = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_PUZZLE)
-  if not mode.matchRules.stackSetupModifications then
-    mode.matchRules.stackSetupModifications = { behaviours = {}}
-  elseif not mode.matchRules.stackSetupModifications.behaviours then
-    mode.matchRules.stackSetupModifications.behaviours = {}
-  end
+  local stackSetupModifications = mode.matchRules.stackSetupModifications
+  local behaviours = stackSetupModifications.behaviours or {}
 
   if self.moves > 0 then
     mode.matchRules.stackOverConditions[MatchRules.StackOverConditions.SWAPS] = self.moves
@@ -661,14 +664,15 @@ function Puzzle:toGameMode()
   if self:hasGoal(Puzzle.GOAL_KINDS.clear) then
     overConditions[MatchRules.StackOverConditions.HEALTH] = 0
     winConditions[MatchRules.StackWinConditions.GARBAGE_BUFFER_EXCEEDED] = 0
-    mode.matchRules.stackSetupModifications.stopTime = self.stopTime
-    mode.matchRules.stackSetupModifications.shakeTime = self.shakeTime
+    stackSetupModifications.stopTime = self.stopTime
+    stackSetupModifications.shakeTime = self.shakeTime
   else
-    mode.matchRules.stackSetupModifications.behaviours = {
+    behaviours = {
       allowManualRaise = false,
       passiveRaise = false,
     }
   end
+  stackSetupModifications.behaviours = behaviours
 
   if self:hasGoal(Puzzle.GOAL_KINDS.emptyBoard) or self:hasGoal(Puzzle.GOAL_KINDS.legacyChain) then
     winConditions[MatchRules.StackWinConditions.MATCHABLE_PANELS] = 0
@@ -686,19 +690,20 @@ function Puzzle:toGameMode()
     overConditions[MatchRules.StackOverConditions.GOALS_UNREACHABLE] = true
   end
 
-  mode.matchRules.stackSetupModifications.behaviours.swapStallingMode = 0
+  behaviours.swapStallingMode = 0
   if self.startTiming == Puzzle.START_TIMINGS.countdown then
     mode.matchRules.doCountdown = true
-    mode.matchRules.stackSetupModifications.behaviours.delaySimulationUntil = "countdownEnded"
+    behaviours.delaySimulationUntil = "countdownEnded"
   elseif self.startTiming == Puzzle.START_TIMINGS.firstInput then
-    mode.matchRules.stackSetupModifications.behaviours.delaySimulationUntil = "firstInput"
+    behaviours.delaySimulationUntil = "firstInput"
   elseif self.startTiming == Puzzle.START_TIMINGS.firstSwap then
-    mode.matchRules.stackSetupModifications.behaviours.delaySimulationUntil = "firstSwap"
+    behaviours.delaySimulationUntil = "firstSwap"
   end
 
-  if self.cursorStartLeft then
-    mode.matchRules.stackSetupModifications.startingRow = self.cursorStartLeft.row
-    mode.matchRules.stackSetupModifications.startingCol = self.cursorStartLeft.column
+  local cursorStartLeft = self.cursorStartLeft
+  if cursorStartLeft then
+    stackSetupModifications.startingRow = cursorStartLeft.row
+    stackSetupModifications.startingCol = cursorStartLeft.column
   end
 
   return mode

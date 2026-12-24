@@ -223,7 +223,9 @@ local function testTheReportsPlayersAreOnlinePlayers()
   end
   local message = ServerProtocol.sendLeaderboard(leaderboard:get_report(server, p2.userId), leaderboard:getRankedPlayers(server)).messageText
   local playersByName = {}
-  for _, player in ipairs(message.players) do
+  local reportedPlayers = message.players
+  assert(reportedPlayers, "the report should have players")
+  for _, player in ipairs(reportedPlayers) do
     playersByName[player.name] = player
   end
   local reported = playersByName[p2.name]
@@ -234,9 +236,9 @@ local function testTheReportsPlayersAreOnlinePlayers()
   assert(rating.lastRankedGameDate == "2025-10-09", "the day of the last ranked game, not " .. tostring(rating.lastRankedGameDate))
   assert(playersByName[p6.name].ratings[GameModes.IDs.TWO_PLAYER_VS].lastRankedGameDate == nil,
          "no day for a player without a ranked game")
-  local first, last = message.players[1], message.players[#message.players]
+  local first, last = reportedPlayers[1], reportedPlayers[#reportedPlayers]
   assert(first.ratings[GameModes.IDs.TWO_PLAYER_VS].rating >= last.ratings[GameModes.IDs.TWO_PLAYER_VS].rating, "best first")
-  assert(#message.content == #message.players, "the old report beside them, not " .. #message.content .. " lines")
+  assert(#message.content == #reportedPlayers, "the old report beside them, not " .. #message.content .. " lines")
   assert(message.content[1].user_name == first.name)
 end
 

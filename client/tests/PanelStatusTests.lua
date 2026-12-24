@@ -9,7 +9,7 @@ local tableUtils = require("common.lib.tableUtils")
 ---@param check fun(changed: boolean)
 local function withPanelStatus(panelId, status, check)
   local tree = PanelLoader.tree
-  local node = tree:getNodeOfMod(allPanels[panelId])
+  local node = assert(tree:getNodeOfMod(allPanels[panelId]))
   local previousEntry = tree.settings:copyEntry(tree.saveDir, node.key)
   local previousConfigPanels = config.panels
 
@@ -25,7 +25,7 @@ end
 
 -- returns a panel set that can be turned off without touching the configured one
 local function otherPanelId()
-  return tableUtils.first(visiblePanels, function(id) return id ~= config.panels end)
+  return assert(tableUtils.first(visiblePanels, function(id) return id ~= config.panels end), "there is a second panel set")
 end
 
 local function testDefaultPanelSetComesFirst()
@@ -106,8 +106,8 @@ end
 
 local function testMissingConfiguredPanelSetPicksTheFirstEntryOverPacci()
   local tree = PanelLoader.tree
-  local pacciNode = tree:getNodeOfMod(allPanels["pacci"])
-  local folderKey = pacciNode.parent.key
+  local pacciNode = assert(tree:getNodeOfMod(allPanels["pacci"]))
+  local folderKey = assert(pacciNode.parent).key
   local previousFolderEntry = tree.settings:copyEntry(tree.saveDir, folderKey)
   local previousConfigPanels = config.panels
 

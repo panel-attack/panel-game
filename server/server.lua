@@ -59,7 +59,7 @@ local time = os.time
 ---@field _shuttingDown boolean
 ---@field errorReportDirectory string the folder error report files are written to
 ---@field errorReportWindowsByAddress table<string, {startTime: integer, reportCount: integer}> each reporting address's current window and how many reports it sent in it
----@field bugReportWindow {startTime: integer, storedBytes: integer, loggedFull: boolean?}? the current window of bug reports from every address and the bytes of them stored in it
+---@field bugReportWindow {startTime: integer, storedBytes: integer, loggedFull: boolean?} the current window of bug reports from every address and the bytes of them stored in it
 local Server = class(
 ---@param self Server
 ---@param databaseParam ServerDB
@@ -85,6 +85,7 @@ local Server = class(
     self._shuttingDown = false
     self.errorReportDirectory = "reports"
     self.errorReportWindowsByAddress = {}
+    self.bugReportWindow = {startTime = self.lastProcessTime, storedBytes = 0}
 
     initialize_mt_generator(self.persistence.getCsprngSeed())
     seed_from_mt(extract_mt())
@@ -259,8 +260,9 @@ function Server:lobbyStateV2()
       wins = {},
     }
 
-    if room.game then
-      lobbyRoom.gameStartTime = os.date("*t", to_UTC(room.game.creationTime))
+    local game = room.game
+    if game then
+      lobbyRoom.gameStartTime = os.date("*t", to_UTC(game.creationTime))
     end
 
     for i, player in ipairs(room.players) do
@@ -603,7 +605,10 @@ function Server:processMessage(message, connection)
   elseif not connection.loggedIn then
     if message.login_request then
       local IP_logging_in, port = connection.socket:getpeername()
-      if self:login(connection, message.user_id, message.name, IP_logging_in, port, message.engine_version, message) then
+      if not IP_logging_in or not port then
+        self:closeConnection(connection, "disconnected while logging in")
+        return false
+      elseif self:login(connection, message.user_id, message.name, IP_logging_in, port, message.engine_version, message) then
         return true
       else
         return false
@@ -706,7 +711,7 @@ end
 function Server:hasRoomForBugReports()
   local now = time()
   local window = self.bugReportWindow
-  if not window or now - window.startTime >= self.ERROR_REPORT_WINDOW_SECONDS then
+  if now - window.startTime >= self.ERROR_REPORT_WINDOW_SECONDS then
     window = {startTime = now, storedBytes = 0}
     self.bugReportWindow = window
   end
@@ -824,7 +829,7 @@ function Server:login(connection, userId, name, ipAddress, port, engineVersion, 
 
   local loginApproved, denyReason, loggedInPlayer = self:canLogin(userId, name, ipAddress, engineVersion)
 
-  if not loginApproved then
+  if not loginApproved or not userId then
     if loggedInPlayer and loginMessage.shouldLogOutOtherClient and loggedInPlayer.understandsLogoutRequests then
       loggedInPlayer:sendJson(ServerProtocol.requestLogout())
     end
@@ -842,8 +847,6 @@ function Server:login(connection, userId, name, ipAddress, port, engineVersion, 
         message.new_user_id = userId
       end
     end
-
-    ---@cast userId -nil
 
     -- Name change is allowed because it was already checked above
     if self.playerbase.players[userId] ~= name then

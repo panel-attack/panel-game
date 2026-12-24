@@ -70,7 +70,7 @@ end
 -- Runs one frame of the game's ui in which the player's own device starts a select
 ---@param player Player
 local function updateWithSelectOf(player)
-  updateWithKey(player.inputConfiguration[UIKeyPress.SELECT.keyName])
+  updateWithKey(assert(player.inputConfiguration)[UIKeyPress.SELECT.keyName])
 end
 
 -- Runs the test with two local players who each have a device, on a scene that takes the presses of both and of any player,
@@ -102,10 +102,10 @@ end
 ---@param test fun(gameScene: table, overlayScene: table, gameStack: NavigationStack)
 local function withOpenOverlay(test)
   local gameScene, overlayScene = CountingScene(), CountingScene()
-  SceneRecorder.runOnStack(gameScene, function(recording)
+  SceneRecorder.runOnStack(gameScene, function(_, stack)
     GAME.overlayStack:open(overlayScene)
     SceneRecorder.settle()
-    test(gameScene, overlayScene, recording.stack --[[@as NavigationStack]])
+    test(gameScene, overlayScene, stack)
     GAME.overlayStack:close()
   end)
 end
@@ -217,12 +217,11 @@ local function touchesStayOnTheOverlay()
 end
 
 local function theDebugSettingsOpenAndCloseOverTheGame()
-  SceneRecorder.runOnStack(CountingScene(), function(recording)
+  SceneRecorder.runOnStack(CountingScene(), function(_, stack)
     GAME:toggleDebugSettings()
     SceneRecorder.settle()
-    local settings = GAME.overlayStack:getActiveScene()
-    assert(settings and settings.page and #settings.page.shownRows > 0, "The debug settings should be open")
-    assert(#recording.stack.scenes == 1, "The game's own scenes should be left alone")
+    assert(#SceneRecorder.getShownMenuRows(GAME.overlayStack).shownRows > 0, "The debug settings should be open")
+    assert(#stack.scenes == 1, "The game's own scenes should be left alone")
     GAME:toggleDebugSettings()
     assert(not GAME.overlayStack:isOpen(), "Toggling again should close them")
 

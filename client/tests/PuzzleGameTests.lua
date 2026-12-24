@@ -25,6 +25,9 @@ local function clearPuzzleWithSolution()
   })
 end
 
+---@type PuzzleGameScene? the latest game the room of withPuzzleGame made for a match
+local latestGame
+
 -- Runs the room until its match has started and the puzzle game the match is played in is shown, and returns that game and
 -- the transition the game was put on the stack with, nil for one shown at once
 ---@param battleRoom BattleRoom
@@ -39,17 +42,18 @@ local function runUntilMatchStarts(battleRoom)
   end
   assert(battleRoom.state == BattleRoom.states.MatchInProgress, "the match started")
   local scene = GAME.navigationStack.scenes[#GAME.navigationStack.scenes]
-  assert(scene.name == "PuzzleGameScene", "the puzzle game is on top, not " .. tostring(scene.name))
+  local game = assert(latestGame, "the room made a puzzle game for the match")
+  assert(scene == game, "the puzzle game is on top, not " .. tostring(scene.name))
   local transition = GAME.navigationStack.transition
   -- the first game fades in, and the player plays it once it is shown
   for _ = 1, 60 do
-    if GAME.navigationStack:getActiveScene() == scene then
+    if not GAME.navigationStack.transition then
       break
     end
     GAME.navigationStack:update(1 / 60)
   end
-  assert(GAME.navigationStack:getActiveScene() == scene, "the puzzle game is shown")
-  return scene, transition
+  assert(not GAME.navigationStack.transition and GAME.navigationStack:getActiveScene() == game, "the puzzle game is shown")
+  return game, transition
 end
 
 -- Runs the test on a puzzle game started from the puzzle menu on the puzzle at the given puzzle level, for a player with a
@@ -66,9 +70,12 @@ local function withPuzzleGame(puzzle, level, test)
   TestScreen.put(GAME.navigationStack)
   local battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_PUZZLE), PuzzleGameScene)
   assert(battleRoom)
+  function battleRoom:createScene(sceneParams)
+    latestGame = PuzzleGameScene(sceneParams)
+    return latestGame
+  end
   GAME.battleRoom = battleRoom
   local player = battleRoom.players[1]
-  ---@cast player Player
 
   local ok, err = pcall(function()
     if not player.inputConfiguration then
@@ -98,6 +105,7 @@ local function testAPuzzlePlaysAtThePuzzleLevelAndLeavesThePlayersLevelAlone()
   local puzzleLevel = level % 10 + 1
   withPuzzleGame(clearPuzzleWithSolution(), puzzleLevel, function(game, player)
     local stack = game.playerStack
+    assert(stack)
     local preset = LevelPresets.getStyleAndPreset(stack.engine.levelData)
     assert(preset and preset.level == puzzleLevel, "the stack plays at the puzzle level")
     assert(stack.level == puzzleLevel, "the stack shows the puzzle level, not " .. tostring(stack.level))
@@ -113,7 +121,7 @@ local function testPlayingTheSolutionLeavesThePlayersSettingsAlone()
   withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom)
     local level, levelData = player.settings.level, player.settings.levelData
 
-    game:playPuzzleSolution(game:getCurrentPuzzle().solution)
+    game:playPuzzleSolution(assert(game:getCurrentPuzzle()).solution)
 
     local playback = runUntilMatchStarts(battleRoom)
     assert(playback ~= game, "the solution plays in a match of its own")
@@ -121,6 +129,7 @@ local function testPlayingTheSolutionLeavesThePlayersSettingsAlone()
     assert(player.settings.levelData == levelData, "the player's level data stays the same")
     assert(player.settings.inputMethod == "controller", "the player's input method stays the same")
     local stack = playback.playerStack
+    assert(stack)
     local preset = LevelPresets.getStyleAndPreset(stack.engine.levelData)
     assert(preset and preset.level == Puzzle.SOLUTION_LEVEL, "the playback stack plays at the solution level")
     assert(stack.level == Puzzle.SOLUTION_LEVEL, "the playback stack shows the solution level")
@@ -133,7 +142,7 @@ end
 
 local function testResettingAfterThePlaybackPlaysThePuzzleAtThePuzzleLevel()
   withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom)
-    game:playPuzzleSolution(game:getCurrentPuzzle().solution)
+    game:playPuzzleSolution(assert(game:getCurrentPuzzle()).solution)
     local playback = runUntilMatchStarts(battleRoom)
 
     playback:resetPuzzle()
@@ -142,7 +151,7 @@ local function testResettingAfterThePlaybackPlaysThePuzzleAtThePuzzleLevel()
     assert(replay ~= playback, "the puzzle restarts in a new match")
     assert(#replay.queuedInputs == 0, "the player plays the puzzle themselves")
     assert(not replay.hintUsed, "no hint is used yet")
-    local preset = LevelPresets.getStyleAndPreset(replay.playerStack.engine.levelData)
+    local preset = LevelPresets.getStyleAndPreset(assert(replay.playerStack).engine.levelData)
     assert(preset and preset.level == 3, "the stack plays at the puzzle level")
   end)
   logger.trace("passed test testResettingAfterThePlaybackPlaysThePuzzleAtThePuzzleLevel")
@@ -208,7 +217,7 @@ local function testAPuzzleWithoutHelpHidesItsHelpBox()
   withPuzzleGame(clearPuzzleWithSolution(), 3, function(game)
     game:update(1 / 60)
     GAME.navigationStack:getRoot():layOut()
-    assert(not game.puzzleHelpDisplay.isVisible, "the help box is hidden")
+    assert(not assert(game.puzzleHelpDisplay).isVisible, "the help box is hidden")
   end)
   logger.trace("passed test testAPuzzleWithoutHelpHidesItsHelpBox")
 end
@@ -248,7 +257,7 @@ local function testRetryingPlaysOnInTheStageTrack()
   TrackRecorder.run({"main", "select_screen"}, function(tracks)
     withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom)
       local stageTrack = TrackRecorder.createTrack(tracks, "stage")
-      game.stageTrack = stageTrack --[[@as StageTrack]]
+      game.stageTrack = stageTrack
       SoundController:playMusic(stageTrack)
       game:resetPuzzle()
       game = runUntilMatchStarts(battleRoom)

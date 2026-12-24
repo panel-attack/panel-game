@@ -35,7 +35,8 @@ local function testClassicPanelsAreSharpAt2x()
 end
 
 local function testDefaultStageBackgroundIsSharpAt2x()
-  local background = GraphicsUtil.loadImageFromSupportedExtensions("client/assets/themes/Panel Attack Modern/default/stage/background")
+  local path = "client/assets/themes/Panel Attack Modern/default/stage/background"
+  local background = assert(GraphicsUtil.loadImageFromSupportedExtensions(path), "there is a default stage background")
   assertSharpAt2x(background, 1280, 720, "the default stage's background")
 end
 
@@ -48,6 +49,7 @@ local function testFadesAreSharpAt2x()
     local character = Character(path, path)
     character:json_init()
     local width, height = character:expectedImageSize("fade")
+    assert(height, "a fade has an expected height")
     local fade = GraphicsUtil.loadImageFromSupportedExtensions(path .. "/fade")
     if fade then
       assertSharpAt2x(fade, width or height * FADE_FRAME_COUNT, height, path .. "/fade")

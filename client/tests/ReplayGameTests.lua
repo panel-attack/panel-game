@@ -1,5 +1,4 @@
 local ReplayGameScene = require("client.src.scenes.ReplayGameScene")
-local ClientMatch = require("client.src.ClientMatch")
 local ReplayV3 = require("common.data.ReplayV3")
 local FileUtils = require("client.src.FileUtils")
 local UIKeyPress = require("client.src.input.UIKeyPress")
@@ -23,11 +22,9 @@ end
 ---@param test fun(game: ReplayGameScene, winner: MatchParticipant, winsBefore: integer)
 local function withEndedReplayGame(test)
   local replay = ReplayV3.createFromTable(FileUtils.readJsonFile(replayPath), true)
-  local match = ClientMatch.createFromReplay(replay)
-  match.supportsPause = true
-  match:start()
+  local game = ReplayGameScene.createFromReplay(replay)
+  local match = game.match
   local ok, err = pcall(function()
-    local game = ReplayGameScene({match = match})
     local winner = match.players[1]
     local winsBefore = winner.wins
     for _ = 1, replay.metadata.duration + 60 do
@@ -43,6 +40,21 @@ local function withEndedReplayGame(test)
   assert(ok, err)
 end
 
+-- A replay plays as its scene updates, can be paused while still drawn, and isn't saved again
+local function testAReplayPlaysAndCanBePaused()
+  local game = ReplayGameScene.createFromReplay(ReplayV3.createFromTable(FileUtils.readJsonFile(replayPath), true))
+  local match = game.match
+  local clock = match.engine.clock
+
+  game:update(1 / 60)
+
+  assert(match.engine.clock > clock, "the replay advances")
+  assert(match.supportsPause and match.renderDuringPause, "the replay can be paused and is drawn while it is")
+  assert(not game.saveReplay, "watching a replay doesn't save it")
+  match:deinit()
+  logger.trace("passed test testAReplayPlaysAndCanBePaused")
+end
+
 local function testRewindingFromTheEndTakesTheWinBack()
   withEndedReplayGame(function(game, winner, winsBefore)
     assert(winner.wins == winsBefore + 1, "the winner is credited with the win at the end")
@@ -51,7 +63,7 @@ local function testRewindingFromTheEndTakesTheWinBack()
     game:update(1 / 60)
 
     assert(not game.match.ended, "the rewound match runs again")
-    assert(game.match:getWinners() == nil, "the rewound match has no winners yet")
+    assert(#game.match:getWinners() == 0, "the rewound match has no winners yet")
     assert(winner.wins == winsBefore, "the win is taken back, leaving " .. winner.wins .. " wins")
   end)
   logger.trace("passed test testRewindingFromTheEndTakesTheWinBack")
@@ -106,13 +118,14 @@ local function replayWithAStandInMatch(paused)
     playbackSpeedIndex = 4,
     frameAdvance = false,
     match = {
+      engine = {aborted = false},
       isPaused = paused == true,
       ended = false,
       togglePause = function(match)
         match.isPaused = not match.isPaused
       end,
       abort = function(match)
-        match.aborted = true
+        match.engine.aborted = true
       end,
     },
   }, ReplayGameScene)
@@ -142,7 +155,7 @@ end
 -- Start held does nothing after the pause it made
 local function testAHeldStartDoesNotToggleThePauseAgain()
   local player = TestInput.playerWithDevice()
-  player.inputConfiguration.isPressed[UIKeyPress.PAUSE.keyName] = 1
+  assert(player.inputConfiguration).isPressed[UIKeyPress.PAUSE.keyName] = 1
   local replay = replayWithAStandInMatch(true)
   replay:handlePress(player.inputSource, 0)
   assert(not replay.frameAdvance, "a held start doesn't advance frames")
@@ -168,7 +181,7 @@ end
 
 local function testBackPausesAPlayingReplay()
   local replay = replayPressing(UIKeyPress.BACK)
-  assert(replay.match.isPaused and not replay.match.aborted, "back pauses a playing replay")
+  assert(replay.match.isPaused and not replay.match.engine.aborted, "back pauses a playing replay")
   logger.trace("passed test testBackPausesAPlayingReplay")
 end
 
@@ -179,7 +192,7 @@ local function testBackLeavesAPausedReplay()
   local ok, replay = pcall(replayPressing, UIKeyPress.BACK, true)
   GAME.navigationStack = navigationStack
   assert(ok, replay)
-  assert(replay.match.aborted and popped, "back leaves a paused replay")
+  assert(replay.match.engine.aborted and popped, "back leaves a paused replay")
   logger.trace("passed test testBackLeavesAPausedReplay")
 end
 
@@ -192,6 +205,7 @@ local function testAnEndedReplayKeepsItsPlaybackControls()
 end
 
 logger.info("running ReplayGameTests")
+testAReplayPlaysAndCanBePaused()
 testRewindingFromTheEndTakesTheWinBack()
 testReachingTheEndAgainCreditsTheWinOnce()
 testRewindingWhilePausedAtTheEndWaitsForAFrame()

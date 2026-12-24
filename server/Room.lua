@@ -52,9 +52,9 @@ function(self, roomNumber, players, gameMode, leaderboard)
     player:connectSignal("settingsUpdated", self, self.onPlayerSettingsUpdate)
     player:addToRoom(self)
     self.win_counts[i] = 0
-    if self.leaderboard then
-      local rating = ModeRating.getShownRating(self.leaderboard:getRating(player) or 0)
-      local placementProgress = self.leaderboard:getPlacementProgress(player)
+    if leaderboard then
+      local rating = ModeRating.getShownRating(leaderboard:getRating(player) or 0)
+      local placementProgress = leaderboard:getPlacementProgress(player)
       self.ratings[i] = {
         old = rating,
         new = rating,
@@ -62,9 +62,9 @@ function(self, roomNumber, players, gameMode, leaderboard)
         placement_match_progress = placementProgress
       }
       if placementProgress then
-        self.ratings[i].league = self.leaderboard:getLeagueName(nil)
+        self.ratings[i].league = leaderboard:getLeagueName(nil)
       else
-        self.ratings[i].league = self.leaderboard:getLeagueName(rating)
+        self.ratings[i].league = leaderboard:getLeagueName(rating)
       end
     end
     player.cursor = "__Ready"
@@ -122,10 +122,9 @@ function Room:start_match()
   local stageIndex = math.random(1, #self.players)
   self.stageId = self.players[stageIndex].stage
 
-  self.game = ServerGame.createFromRoomState(self)
-  local replay = self.game:getPartialReplay(false)
-  -- games generated via createFromRoomState always have a replay
-  ---@cast replay -nil
+  local game = ServerGame.createFromRoomState(self)
+  self.game = game
+  local replay = game:getPartialReplay(false)
   local message = ServerProtocol.startMatch(self.roomNumber, replay)
   self:broadcastJson(message)
 
@@ -171,8 +170,9 @@ function Room:add_spectator(newSpectator)
   logger.debug(newSpectator.name .. " joined " .. self.name .. " as a spectator")
 
   local replay
-  if self.game then
-    replay = self.game:getPartialReplay(COMPRESS_REPLAYS_ENABLED)
+  local game = self.game
+  if game then
+    replay = game:getPartialReplay(COMPRESS_REPLAYS_ENABLED)
   end
 
   local message = ServerProtocol.spectateRequestGranted(self, replay)
@@ -246,20 +246,19 @@ end
 ---@param input string
 ---@param sender ServerPlayer
 function Room:broadcastInput(input, sender)
-  if not self.game then
-    if self.recentGameAbort then
-      -- there is latency for one player to receive the abort so they'll keep sending their inputs for a bit, just ignore them
-      return
-    else
+  local game = self.game
+  if not game then
+    -- there is latency for one player to receive the abort so they'll keep sending their inputs for a bit, just ignore them
+    if not self.recentGameAbort then
       pcall(function()
         logger.warn(self.roomNumber .. ": Unexpected input received from " .. sender.userId .. " " .. sender.name .. " in state " .. sender.state)
         logger.warn("Room Info: " .. self:toString())
       end)
-      return
     end
+    return
   end
 
-  self.game:receiveInput(sender, input)
+  game:receiveInput(sender, input)
 
   local inputMessage = NetworkProtocol.markedMessageForTypeAndBody(NetworkProtocol.serverMessageTypes.opponentInput.prefix, input)
 
@@ -295,7 +294,8 @@ end
 ---@return boolean # if the players may play ranked
 ---@return string[] reasons why or why not they may play ranked or what caveats apply to playing ranked
 function Room:rating_adjustment_approved()
-  if not self.leaderboard then
+  local leaderboard = self.leaderboard
+  if not leaderboard then
     return false, {"Room has no leaderboard"}
   end
 
@@ -305,7 +305,7 @@ function Room:rating_adjustment_approved()
     end
   end
 
-  return self.leaderboard:rating_adjustment_approved(self.players)
+  return leaderboard:rating_adjustment_approved(self.players)
 end
 
 ---@return string
@@ -332,15 +332,21 @@ end
 ---@param sender ServerPlayer
 function Room:handleGameOverOutcome(message, sender)
   logger.debug(self.roomNumber .. ": Received game result from " .. sender.name .. ": " .. message.outcome)
-  self.game:receiveOutcomeReport(sender, message.outcome, message.game_over_clock)
+  local game = self.game
+  if not game then
+    logger.warn(self.roomNumber .. ": Ignored a game result from " .. sender.name .. ", as no game is running")
+    return
+  end
+  game:receiveOutcomeReport(sender, message.outcome, message.game_over_clock)
 
-  if self.game.complete then
-    self:updateWinCounts(self.game)
-    logger.info(self.roomNumber .. " " .. self.name .. " match " .. self.matchCount .. " ended with winner " .. (self.game.winnerIndex or ""))
-    self:emitSignal("matchEnd", self.game)
+  if game.complete then
+    self:updateWinCounts(game)
+    logger.info(self.roomNumber .. " " .. self.name .. " match " .. self.matchCount .. " ended with winner " .. (game.winnerIndex or ""))
+    self:emitSignal("matchEnd", game)
 
-    if self.game.ranked and self.game.winnerId then
-      local ratingUpdates = self.leaderboard:processGameResult(self.game)
+    local leaderboard = self.leaderboard
+    if leaderboard and game.ranked and game.winnerId then
+      local ratingUpdates = leaderboard:processGameResult(game)
       for i, _ in ipairs(self.players) do
         ratingUpdates[i].userId = nil
       end
@@ -356,7 +362,7 @@ function Room:handleGameOverOutcome(message, sender)
     self:prepare_character_select()
     self:broadcastJson(
       ServerProtocol.gameResult(
-        self.game,
+        game,
         self
       )
     )
@@ -381,6 +387,11 @@ end
 ---@param sender ServerPlayer
 ---@param reason ("latency")? why the sender's client aborted, nil when the player chose to leave the match
 function Room:handleGameAbort(sender, reason)
+  local game = self.game
+  if not game then
+    logger.warn(self.roomNumber .. ": Ignored an abort from " .. sender.name .. ", as no game is running")
+    return
+  end
   if reason == "latency" then
     self:logLatencyAbort(sender)
   end
@@ -393,7 +404,7 @@ function Room:handleGameAbort(sender, reason)
 
     -- there is obviously some abuse potential here, e.g. by sending aborts instead of a game result
     -- the room should only accept the abort if there is a significant difference in inputs on Game, suggesting the abort is legitimate
-    local inputCountDifference = self.game:getInputCountDifference()
+    local inputCountDifference = game:getInputCountDifference()
     if inputCountDifference > 100 then
       logger.info("abort was judged as legitimate with an inputCountDifference of " .. inputCountDifference)
       self:abortGame(sender, "latency_error")

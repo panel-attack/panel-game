@@ -66,9 +66,7 @@ function ReplayRangeEditor:getSliderRow(title, key, noBoundValue)
     end, function()
       self:finish()
     end)
-    row.translate = true
-    row.selectHintAction = "done"
-    return row --[[@as ReplayBrowserRow]]
+    return {title = title, translate = true, selectHintAction = "done", createItem = row.createItem}
   end)
 end
 

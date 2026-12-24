@@ -17,6 +17,7 @@ local NO_INPUT_SOURCES = {}
 ---@field prompt Label the card's heading asking for the id
 ---@field warning Label the card's warning about what the id is
 ---@field page MenuPage
+---@field menuRows MenuRows
 ---@overload fun(sceneParams: {serverIp: string}): SetUserIdMenuScene
 local SetUserIdMenuScene = class(
 ---@param self SetUserIdMenuScene
@@ -64,25 +65,21 @@ function SetUserIdMenuScene:load(sceneParams)
   self.warning = ui.MenuCard.createWarning({text = "online_id_warning"})
   self.card:addChild(self.warning)
 
-  self.page = ui.MenuPage({title = "menu_edit_online_id", card = self.card, rows = {
+  self.menuRows = ui.MenuRows({card = self.card, rows = {
     {title = self.serverIp, translate = false, createItem = function(options)
-      ---@cast options FieldMenuItemOptions
-      options.field = self.idInputField
-      return ui.FieldMenuItem(options)
+      return ui.FieldMenuItem(options, self.idInputField)
     end},
     {title = "go_", createItem = function(options)
-      ---@cast options ButtonMenuItemOptions
-      -- confirming plays the sound of how it went
-      options.onClick = function()
+      return ui.ButtonMenuItem(options, function()
         self:confirmId()
-      end
-      return ui.ButtonMenuItem(options)
+      end)
     end},
-  }, onBack = function()
+  }})
+  local page = ui.MenuPage({content = self.menuRows, onBack = function()
     self:leave()
   end})
-  self:showPage()
-  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
+  self:showPage(page)
+  self.uiRoot:focusChild(page, InputSource.anyPlayer)
 
   self.idInputField:startEditing()
 end

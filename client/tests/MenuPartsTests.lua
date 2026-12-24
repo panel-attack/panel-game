@@ -433,11 +433,11 @@ local function testTheHintBarIsDrawnForTheDeviceOnTheFrameItChanges()
     end)
     withLastDevice("touch", nil, function()
       bar:update(0)
-      assertEqual(bar.loadedUIStyle.state, "hidden", "The drawn state on the frame touch is used")
+      assertEqual(assert(bar.loadedUIStyle).state, "hidden", "The drawn state on the frame touch is used")
     end)
     withLastDevice("keyboard", nil, function()
       bar:update(0)
-      assertEqual(bar.loadedUIStyle.state, "default", "The drawn state on the frame a keyboard is used again")
+      assertEqual(assert(bar.loadedUIStyle).state, "default", "The drawn state on the frame a keyboard is used again")
     end)
   end)
   logger.trace("passed test testTheHintBarIsDrawnForTheDeviceOnTheFrameItChanges")
@@ -523,14 +523,16 @@ local function testALeaderboardLineFitsALongRank()
   local rankShownSize, ratingShownSize = rank.shownFontSize, rating.shownFontSize
   local rankWidth, rankColumnWidth = rank.layoutRect.width, rank.parent.layoutRect.width
   local ratingRight = rating:getScreenPos() + rating.layoutRect.width
+  assert(picture)
   local pictureLeft = picture:getScreenPos()
   local pictureRight = pictureLeft + picture.layoutRect.width
   local ratingNeededWidth = rating:getFont():getWidth("9999")
   local ratingWidth = rating.layoutRect.width
-  local lineInnerRight = line:getScreenPos() + line.layoutRect.width - line.layoutRules.padding.right
+  local lineInnerRight = line:getScreenPos() + line.layoutRect.width - assert(line.layoutRules.padding).right
   local name = line.title
   line:detach()
   for _, label in ipairs({rank, rating}) do
+    assert(name)
     assert(label.fontName == name.fontName and label.fontSize == name.fontSize and label.textColor == name.textColor,
            "the rank and the rating are written as the name is")
   end

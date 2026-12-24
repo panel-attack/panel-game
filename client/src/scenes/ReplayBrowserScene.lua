@@ -8,7 +8,6 @@ local ReplayFilter = require("client.src.ReplayFilter")
 local ReplayV3 = require("common.data.ReplayV3")
 local class = require("common.lib.class")
 local ReplayGameScene = require("client.src.scenes.ReplayGameScene")
-local ClientMatch = require("client.src.ClientMatch")
 local ReplayDroppedMenu = require("client.src.scenes.replayBrowser.ReplayDroppedMenu")
 local ReplayFolderMenu = require("client.src.scenes.replayBrowser.ReplayFolderMenu")
 local ReplayRootMenu = require("client.src.scenes.replayBrowser.ReplayRootMenu")
@@ -30,6 +29,7 @@ local SECONDS_BETWEEN_REFRESHES = 0.25
 ---@field library ReplayLibrary what the replays' files say, read while the browser is on the navigation stack and dropped with it
 ---@field menus ReplayMenu[] the menus open, the replays folder's first and the one shown last
 ---@field page MenuPage the page of the menu shown
+---@field menuRows MenuRows the rows of the menu shown
 ---@field lastRefreshTime number when the menu shown was last checked for rows to work out again
 ---@field droppedReplay ReplayV3? the dropped replay the browser was opened for, shown once it is entered
 ---@field droppedReplayFilename string? its file's name
@@ -102,8 +102,9 @@ end
 -- Starts reading the replays the menus ask for, and shows the dropped replay the browser was opened for
 function ReplayBrowserScene:onEnter()
   self.library:start()
-  if self.droppedReplay then
-    self:openDroppedReplay(self.droppedReplay, self.droppedReplayFilename --[[@as string]])
+  local replay, fileName = self.droppedReplay, self.droppedReplayFilename
+  if replay and fileName then
+    self:openDroppedReplay(replay, fileName)
   end
 end
 
@@ -143,9 +144,9 @@ function ReplayBrowserScene:showTopMenu()
     if self.page then
       self.page:detach()
     end
-    self.page = menu.page
-    self:showPage()
-    self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
+    self.menuRows = menu.menuRows
+    self:showPage(menu.page)
+    self.uiRoot:focusChild(menu.page, InputSource.anyPlayer)
   end
   self:showPath(GAME.navigationStack:getPath(self))
 end
@@ -213,7 +214,7 @@ end
 function ReplayBrowserScene:handlePress(inputSource, dt)
   local entry = self:getShownMenu():getSelectedEntry()
   if not (entry and inputSource:isPressed(UIKeyPress.SHOW_SIMILAR_REPLAYS)) then
-    return false
+    return Scene.handlePress(self, inputSource, dt)
   end
   self:playValidationSfx()
   local filter = ReplayFilter.createSimilar(entry, config.name)
@@ -252,7 +253,6 @@ function ReplayBrowserScene:openLatestReplay()
     self.menus[#self.menus + 1] = menu
     row = menu:getRowTowards(entry)
   end
-  ---@cast menu ReplayListMenu
   menu:stopHoldingReplays()
   menu:selectEntry(entry)
   self:showTopMenu()
@@ -270,43 +270,36 @@ function ReplayBrowserScene:openDroppedReplay(replay, fileName)
   end
 end
 
--- Watches the row's replay, read from its file, unless it can't be read or watched, which plays the cancel sound
----@param row ReplayBrowserRow
----@param page MenuPage the page of the row
+-- Watches the replay, read from its file, unless it can't be read or watched, which plays the cancel sound
+---@param entry ReplayEntry
 ---@return boolean started
-function ReplayBrowserScene:playRow(row, page)
-  local replay = row.replay
-  if not replay and not row.entry:getProblem() then
+function ReplayBrowserScene:playEntry(entry)
+  local replay
+  if not entry:getProblem() then
     local err
-    replay, err = ReplayLibrary.loadReplay(row.entry --[[@as ReplayEntry]])
+    replay, err = ReplayLibrary.loadReplay(entry)
     if not replay then
-      logger.warn("Could not read replay " .. row.entry:getPath() .. ": " .. tostring(err))
+      logger.warn("Could not read replay " .. entry:getPath() .. ": " .. tostring(err))
     end
   end
   if not replay then
-    page:playCancelSfx()
+    self:playCancelSfx()
     return false
   end
-  return self:playReplay(replay, page)
+  return self:playReplay(replay)
 end
 
--- Starts the replay, unless it can't be watched, which plays the cancel sound on the page its row is on; setup errors keep their
+-- Starts the replay, unless it can't be watched, which plays the cancel sound; setup errors keep their
 -- traceback
 ---@param replay ReplayV3
----@param page MenuPage the page of the replay's row
 ---@return boolean started
-function ReplayBrowserScene:playReplay(replay, page)
+function ReplayBrowserScene:playReplay(replay)
   if not ReplayV3.replayCanBeViewed(replay) then
-    page:playCancelSfx()
+    self:playCancelSfx()
     return false
   end
 
-  local match = ClientMatch.createFromReplay(replay)
-  match.renderDuringPause = true
-  match.supportsPause = true
-  match:start()
-  local scene = ReplayGameScene({match = match})
-  GAME.navigationStack:push(scene)
+  GAME.navigationStack:push(ReplayGameScene.createFromReplay(replay))
   return true
 end
 

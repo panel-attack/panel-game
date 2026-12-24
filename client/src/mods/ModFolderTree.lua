@@ -105,7 +105,8 @@ end
 ---@param node ModFolderNode
 ---@return boolean # whether the node's mod is one a bundle plays
 function ModFolderTree:isInBundle(node)
-  return node.mod ~= nil and self.bundledIds[node.mod.id] == true
+  local mod = node.mod
+  return mod ~= nil and self.bundledIds[mod.id] == true
 end
 
 -- Returns the node for the key, nil if there is none
@@ -172,20 +173,20 @@ function ModFolderTree:getOrderedChildren(node)
   return ordered
 end
 
--- Returns every node holding a mod, each folder's mod before the ones inside it, in the player's order
----@return ModFolderNode[]
-function ModFolderTree:getModNodesInOrder()
-  local nodes = {}
+-- Returns every mod, each folder's mod before the ones inside it, in the player's order
+---@return table[]
+function ModFolderTree:getModsInOrder()
+  local mods = {}
   local function visit(node)
     if node.mod then
-      nodes[#nodes + 1] = node
+      mods[#mods + 1] = node.mod
     end
     for _, child in ipairs(self:getOrderedChildren(node)) do
       visit(child)
     end
   end
   visit(self.root)
-  return nodes
+  return mods
 end
 
 -- Returns whether the node is inside the folder at any depth
@@ -208,8 +209,9 @@ end
 ---@return ModFolderNode[]
 function ModFolderTree:getSubModNodesOutsideFolder(node)
   local linked = {}
-  if node.mod and node.mod.subIds then
-    for _, subId in ipairs(node.mod.subIds) do
+  local mod = node.mod
+  if mod and mod.subIds then
+    for _, subId in ipairs(mod.subIds) do
       local subNode = self.nodesById[subId]
       if subNode and not ModFolderTree.isInside(subNode, node) then
         linked[#linked + 1] = subNode
@@ -286,30 +288,30 @@ end
 ---@return table<string, table> enabled the mods that are not off by id
 ---@return string[] visible ids of the enabled mods that are shown, in order
 function ModFolderTree:listModsByStatus()
-  local nodes = self:getModNodesInOrder()
+  local mods = self:getModsInOrder()
   local ids = {}
   local enabled = {}
-  for _, node in ipairs(nodes) do
-    ids[#ids + 1] = node.mod.id
-    if self:getEffectiveStatus(node) ~= "off" then
-      enabled[node.mod.id] = node.mod
+  for _, mod in ipairs(mods) do
+    ids[#ids + 1] = mod.id
+    if self:getEffectiveStatus(self.nodesByMod[mod]) ~= "off" then
+      enabled[mod.id] = mod
     end
   end
 
-  for _, node in ipairs(nodes) do
-    local subIds = node.mod.subIds
-    if enabled[node.mod.id] and subIds and #subIds > 0 then
+  for _, mod in ipairs(mods) do
+    local subIds = mod.subIds
+    if enabled[mod.id] and subIds and #subIds > 0 then
       if tableUtils.trueForAll(subIds, function(subId) return enabled[subId] == nil end) then
-        logger.info("Disabling " .. node.mod.id .. " because all its sub mods have been disabled")
-        enabled[node.mod.id] = nil
+        logger.info("Disabling " .. mod.id .. " because all its sub mods have been disabled")
+        enabled[mod.id] = nil
       end
     end
   end
 
   local visible = {}
-  for _, node in ipairs(nodes) do
-    if enabled[node.mod.id] and self:getEffectiveStatus(node) == "shown" then
-      visible[#visible + 1] = node.mod.id
+  for _, mod in ipairs(mods) do
+    if enabled[mod.id] and self:getEffectiveStatus(self.nodesByMod[mod]) == "shown" then
+      visible[#visible + 1] = mod.id
     end
   end
 
@@ -323,16 +325,16 @@ end
 ---@return string[] visible ids of the mods offered in selection, in order
 function ModFolderTree:listModsByStatusWithFallbacks()
   local ids, enabled, visible = self:listModsByStatus()
-  local nodes = self:getModNodesInOrder()
+  local mods = self:getModsInOrder()
   if next(enabled) == nil then
-    for _, node in ipairs(nodes) do
-      enabled[node.mod.id] = node.mod
+    for _, mod in ipairs(mods) do
+      enabled[mod.id] = mod
     end
   end
   if #visible == 0 then
-    for _, node in ipairs(nodes) do
-      if enabled[node.mod.id] then
-        visible[#visible + 1] = node.mod.id
+    for _, mod in ipairs(mods) do
+      if enabled[mod.id] then
+        visible[#visible + 1] = mod.id
       end
     end
   end
@@ -345,10 +347,10 @@ function ModFolderTree:saveAndMirrorBlacklist()
 
   local offIds = {}
   local installedIds = {}
-  for _, node in ipairs(self:getModNodesInOrder()) do
-    installedIds[node.mod.id] = true
-    if self:getEffectiveStatus(node) == "off" then
-      offIds[#offIds + 1] = node.mod.id
+  for _, mod in ipairs(self:getModsInOrder()) do
+    installedIds[mod.id] = true
+    if self:getEffectiveStatus(self.nodesByMod[mod]) == "off" then
+      offIds[#offIds + 1] = mod.id
     end
   end
   self.settings:writeBlacklist(self.saveDir, offIds, installedIds)
@@ -361,7 +363,7 @@ end
 ---@return boolean
 local function turnsOffABundleThroughItsSubMods(tree, enabledBefore, enabledAfter)
   for id, mod in pairs(enabledBefore) do
-    if not enabledAfter[id] and tree:getEffectiveStatus(tree:getNodeOfMod(mod)) ~= "off" then
+    if not enabledAfter[id] and tree:getEffectiveStatus(tree.nodesByMod[mod]) ~= "off" then
       return true
     end
   end
@@ -402,10 +404,11 @@ end
 ---@param offset integer places to move, negative to move up
 ---@return boolean moved false for no places or past the first or last place
 function ModFolderTree:moveWithinFolderAndSave(node, offset)
-  if not node.parent or offset == 0 then
+  local parent = node.parent
+  if not parent or offset == 0 then
     return false
   end
-  local siblings = self:getOrderedChildren(node.parent)
+  local siblings = self:getOrderedChildren(parent)
   local index = tableUtils.indexOf(siblings, node)
   local target = index + offset
   if target < 1 or target > #siblings then
@@ -418,7 +421,7 @@ function ModFolderTree:moveWithinFolderAndSave(node, offset)
   end
   table.insert(names, target, table.remove(names, index))
 
-  self.settings:setOrder(self.saveDir, node.parent.key, names, self:getOwnStatus(node.parent))
+  self.settings:setOrder(self.saveDir, parent.key, names, self:getOwnStatus(parent))
   self:saveAndMirrorBlacklist()
   return true
 end

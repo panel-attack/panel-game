@@ -20,8 +20,8 @@ local WRAPPING_VALUE_MOST_WIDTH = ui.MenuPage.COLUMN_MOST_WIDTH - INFO_PADDING.l
 ---@return UiElement
 local function createEntry(entry)
   local element = ui.UiElement({layoutRules = {layoutDirection = "topToBottom", sizing = ENTRY_SIZING}})
-  element:addChild(ui.Label({text = entry.name, translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = NAME_FONT_SIZE,
-                             textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE}))
+  element:addChild(ui.Label({text = entry.name, translate = false, fontSize = NAME_FONT_SIZE},
+                            Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.SUBTITLE))
   if entry.breaksAfter then
     element:addChild(ui.Label.createBody({text = entry.value, translate = false, fontSize = VALUE_FONT_SIZE,
                                           wrapWidth = WRAPPING_VALUE_MOST_WIDTH, breaksAfter = entry.breaksAfter}))
@@ -57,10 +57,10 @@ function(self, options)
   end
   self.infoScroller = ui.ScrollContainer({layoutRules = {sizing = SCROLLER_SIZING}})
   self.infoScroller:addChild(self.infoPanel)
-  self.page = ui.MenuPage({content = self.infoScroller, onBack = function()
+  local page = ui.MenuPage({content = self.infoScroller, onBack = function()
     self.navigationStack:pop()
   end})
-  self:showPage()
+  self:showPage(page)
 end, Scene)
 
 SystemInfoScene.name = "SystemInfoScene"

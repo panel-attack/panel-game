@@ -12,7 +12,7 @@ local TEXT_SIZES = {title = 16, subtitle = 12, icon = 18}
 -- A small rounded button of a row of them whose lines wrap (see ButtonRowMenuItem.createWrapping), such as one of the filters a
 -- search uses, drawn from its theme's UI style file. A title too long for it is written smaller.
 ---@class PillMenuItem : ButtonMenuItem
----@overload fun(options: ButtonMenuItemOptions): PillMenuItem
+---@overload fun(options: MenuItemOptions, onClick: ButtonMenuItemAction): PillMenuItem
 local PillMenuItem = class(
 ---@param self PillMenuItem
 function(self)
@@ -25,10 +25,10 @@ PillMenuItem.uiStyle = "PillMenuItem"
 
 -- Returns a pill of the already translated title, running the action when selected or tapped
 ---@param title string
----@param onClick fun(pill: ButtonMenuItem, inputSource: InputSource?, secondsHeld: number?)
+---@param onClick ButtonMenuItemAction
 ---@return PillMenuItem
 function PillMenuItem.create(title, onClick)
-  return PillMenuItem({title = title, translate = false, textSizes = TEXT_SIZES, centersTexts = true, onClick = onClick})
+  return PillMenuItem({title = title, translate = false, textSizes = TEXT_SIZES, centersTexts = true}, onClick)
 end
 
 return PillMenuItem

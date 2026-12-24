@@ -76,6 +76,8 @@ local PANELS_TO_NEXT_SPEED =
 ---@field panelBuffer string alphanumeric string containing a buffer of panels to rise from below; string characters indicate possible metal positions
 ---@field garbagePanelBuffer string numeric string containing a buffer of panels for garbage to turn into upon matching
 ---@field toReplaySource fun(self: PanelSource): ReplayPanelSource
+---@field seed integer? what its panels are generated from, nil for a source whose panels were written by hand
+---@field garbageGenCount integer? how many times the garbagePanelBuffer was extended, nil for a source that doesn't count it
 ---@field TYPE string
 
 ---@alias CursorDirection ("up" | "down" | "left" | "right")
@@ -1380,13 +1382,13 @@ function Stack:getAttackPatternData()
   local defaultEndTime = 70
 
   for _, garbage in ipairs(self.outgoingGarbage.history) do
-    if garbage.isChain then
-      ---@cast garbage ChainGarbage
+    local linkTimes = garbage.linkTimes
+    if linkTimes then
       if garbage.finalized then
-        data.attackPatterns[#data.attackPatterns+1] = {chain = garbage.linkTimes, chainEndTime = garbage.finalizedClock}
+        data.attackPatterns[#data.attackPatterns+1] = {chain = linkTimes, chainEndTime = garbage.finalizedClock}
       else
         -- chain garbage may not be finalized yet so fake an end time
-        data.attackPatterns[#data.attackPatterns+1] = {chain = garbage.linkTimes, chainEndTime = garbage.linkTimes[#garbage.linkTimes] + defaultEndTime}
+        data.attackPatterns[#data.attackPatterns+1] = {chain = linkTimes, chainEndTime = linkTimes[#linkTimes] + defaultEndTime}
       end
     else
       data.attackPatterns[#data.attackPatterns+1] = {width = garbage.width, height = garbage.height, startTime = garbage.frameEarned, chain = false, metal = garbage.isMetal}
@@ -1530,16 +1532,6 @@ function Stack:updateRiseLock()
   end
 end
 
-function Stack:getInfo()
-  local info = {}
-  info.playerNumber = self.which
-  info.inputMethod = self.inputMethod
-  info.rollbackCount = self.rollbackCount
-  info.rollbackCopyCount = self.rollbackBuffer:getStoredCopyCount()
-
-  return info
-end
-
 local function isCompletedChain(garbage)
   return garbage.isChain and garbage.finalized
 end
@@ -1619,11 +1611,12 @@ function Stack:meetsWinCondition(stackWinCondition, value)
     return not self:hasMatchableGarbage()
   elseif stackWinCondition == MatchRules.StackWinConditions.GARBAGE_BUFFER_EXCEEDED then
     -- Once the garbage buffer is drained it will generate new ones, thats when we know we have exceeded the buffer and won
-    return self.panelSource.garbageGenCount > 0
+    local garbageGenCount = self.panelSource.garbageGenCount
+    return garbageGenCount ~= nil and garbageGenCount > 0
   elseif stackWinCondition == MatchRules.StackWinConditions.CHAINS then
-    return self:isSettled() and everySizeWasMade(value, self.tally.chains)
+    return type(value) == "table" and self:isSettled() and everySizeWasMade(value, self.tally.chains)
   elseif stackWinCondition == MatchRules.StackWinConditions.COMBOS then
-    return self:isSettled() and everySizeWasMade(value, self.tally.combos)
+    return type(value) == "table" and self:isSettled() and everySizeWasMade(value, self.tally.combos)
   end
 
   error("Stack does not know how to check stack win condition " .. tostring(stackWinCondition))
@@ -1774,9 +1767,9 @@ function Stack:getConfirmedInputCount()
 end
 
 ---@return ReplayStack
-function Stack:toReplayStack(stackIndex)
+function Stack:toReplayStack()
   return {
-    stackIndex = stackIndex,
+    stackType = 1,
     levelData = self.levelData,
     stackBehaviours = self.behaviours,
     inputMethod = self.inputMethod,

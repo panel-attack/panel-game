@@ -1,5 +1,7 @@
+local ChallengeModePlayerStack = require("client.src.ChallengeModePlayerStack")
 local handleShortcuts = require("client.src.Shortcuts")
 local input = require("client.src.inputManager")
+local FileUtils = require("client.src.FileUtils")
 local NotificationCenter = require("client.src.ui.NotificationCenter")
 local BugReport = require("client.src.BugReport")
 local UIElement = require("client.src.ui.UIElement")
@@ -70,9 +72,7 @@ testAScreenshotLeavesTheNotificationsOutOfItself()
 -- A scene with a one player match whose stack can describe itself as a puzzle
 local function sceneWithAMatch()
   local engine = {toPuzzleInfo = function() return {Stack = "123456"} end}
-  local match = {players = {{name = "Player", stack = {engine = engine}}}}
-  match.stacks = {match.players[1].stack}
-  return {match = match}
+  return {match = {players = {{name = "Player"}}, stacks = {{engine = engine}}}}
 end
 
 local function testCopyingStackInfoShowsANotification()
@@ -106,6 +106,23 @@ local function testCopyingOutsideAMatchShowsNoNotification()
 end
 
 testCopyingOutsideAMatchShowsNoNotification()
+
+local function testExportingAComputerPlayersAttacksWritesNothing()
+  local written = {}
+  local stack = setmetatable({}, {__index = ChallengeModePlayerStack})
+  local scene = {match = {players = {{name = "Player"}, {name = "Stage 1"}}, stacks = {{}, stack}}}
+  local standIns = {
+    {target = FileUtils, key = "writeJson", value = function(_, fileName) written[#written + 1] = fileName end},
+    {target = GAME.navigationStack, key = "getActiveScene", value = function() return scene end},
+  }
+  withShortcutState({allKeys = {"2"}, pressed = {"Ctrl"}}, standIns, function()
+    handleShortcuts()
+
+    assert(#written == 0, "ctrl+2 on a computer player's stack should write no attack file, but wrote " .. #written)
+  end)
+end
+
+testExportingAComputerPlayersAttacksWritesNothing()
 
 -- A stand-in for the overlay over a game in the scene, recording the scenes opened on it, with the root of the game's elements
 ---@param activeScene table the scene the game is in

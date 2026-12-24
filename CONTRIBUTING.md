@@ -127,53 +127,60 @@ availability and what they intend to work on, so it's clear who is on what and r
 
 If you just go by what you see you will probably not go wrong but a bit of a breakdown why and how we use annotations.
 
-`table` as a monolithic type for data structures makes it very difficult for IDEs to power common functions like "Go To Definition", "Find All References" or "Rename Symbol" in Lua if there are no annotations to provide guidance.  
+Using a generic `table` as a type for data structures makes it difficult to know what data is expected, so type every field.
 
-The primary goal of annotating in Panel Attack is to facilitate navigation and IDE hints, not to create documentation.
+You should only mark a type as being possibly nil if the uses of it can function without it. If the class or API needs it to function, don't allow it to be nil.
 
-The lack of proper support for generics in combination with the custom class implementation makes it highly impractical to use annotations for anything generic and in most scenarios also anything scope related so don't worry about any of the scoping tags.
+- **Nil is normal**, such as a label without a fill: mark the type with `?`. When using it, copy the value to a local and check the local with `if`.
 
-Be pragmatic and don't get too ambitious with annotations being "correct" as long as they serve their purpose. We want to keep annotations simple enough.
+```Lua
+local fill = self.fillColors
+if fill then
+  drawFill(fill)
+end
+```
+
+- **Nil would be a bug**: leave the `?` off and fix the source, so the value is always set there. Set a field in the constructor, and have the caller pass a value it already has or has checked rather than let the function look it up again. Don't check at each place that reads it. An `assert` is for the rare state the source can't rule out, see [Failures are loud](#failures-are-loud).
+- **In a test**, a part that is optional in the game but that the test set up can't be missing: assert it once, where you copy it to a local, as in `local label = assert(choice.label)`.
+- **Don't hide a nil** with `@cast`, `@as`, `@diagnostic disable` or a fallback such as `or {}`.
+
+### Casting to a class
+
+Don't check what class a value is, or cast it to one with `@cast` or `@as`, to reach what only that class has. The navigation stack holds any scene, so what it returns is a `Scene`; code that needs more than a `Scene` has lost the type somewhere earlier. A cast only quiets LuaLS: nothing checks it when the game runs, it stays quiet when the value turns out to be another class, and every new class needs another branch wherever the class is checked.
+
+```Lua
+-- wrong: Game has to know every scene that treats a dropped replay differently
+if getmetatable(scene) == ReplayBrowserScene then
+  ---@cast scene ReplayBrowserScene
+  scene:openDroppedReplay(replay)
+else
+  navigationStack:push(ReplayBrowserScene({replay = replay}))
+end
+
+-- right: Scene declares openDroppedReplay, and each scene that takes a drop decides what it does
+scene:openDroppedReplay(replay)
+```
+
+Fix where the type was lost instead:
+
+- **The code made the object**: keep it in a local or pass it along, rather than getting it back from a list that holds any class.
+- **The code acts on whatever object is there**: declare the method on the class it has, and let each subclass decide what it does.
+- **A function or field is declared too broadly**: declare the type it really holds.
+- **A test wants a subclass's field**: it is usually checking how something is stored. Check what a player or caller sees, such as the title shown, or test the class on its own with an object the test makes.
+
+Data from outside our code, such as decoded JSON, has no type of its own: declare it once with `---@type` on the local that receives it, where it is checked. `sh tools/setup.sh` makes git refuse a commit that adds a cast to a class, and a pull request that adds one fails.
+
+### Annotation reference
 
 - Use @class to define metatables for object construction made with `class`
 - Use @class to define non-trivial non-class data structures used between different classes
-- Use @field to define the type of class fields and try to describe them
+- Declare every field a class has with @field and try to describe it
   - love types are available as `love.LoveType`, e.g. `love.Quad` when the object would yield `Quad` as the result of `object:type()`.
-  - A lazy solution is to "redefine" the `self` table in a constructor and tag it as a class.
-    As this makes LuaLS infer the types from the assignments it is less accurate however so it should mostly be done to plug temporary holes.
 - The inheritance feature of the @class annotation does not need to reflect the real inheritance
   - in particular you may want to "inherit" from Signal or other behaviour mix-ins so its functions do not get flagged as unknown
 - Annotate function parameters with @param and possible return values with @return 
 - Use `\n` and a new line starting with `---` to linebreak comments for annotations
 - Use @module to "require" a file if a class definition is not recognized
-- If love functions get flagged for missing arguments you can go to the implementation on the love.Type to mark the params as optional
-
-Example:
-
-```Lua
----@class MyClass
----@field someField string
----@field otherField string some fields aren't set in the constructor \n
---- so defining them at the start of file can help a lot
-
----@class MyClass to capture the functions defined on the metatable
----@overload fun(args: table): myClass so that constructed objects automatically have the type
-local myClass = class(
----@type self myClass this is highly optional but can be useful if you inherit from an existing class
-function(self, args)
-  ---@class MyClass 
-  self = self
-  -- this gets captured only if the two lines above happen
-  -- can be good to get a partial class definition quickly
-  self.someField = args.whatever
-end)
-
--- the function gets captured because the local myClass has been tagged as class
----@param someArg string description
----@return boolean
-function myClass.someFunction(someArg)
-end
-```
 
 `.luarc.json` holds the LuaLS settings that help with annotations and filtering out some files and "problems" LuaLS would flag otherwise. `.vscode/launch.json.template` holds suggested launch configurations.
 

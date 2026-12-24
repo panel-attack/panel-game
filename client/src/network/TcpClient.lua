@@ -11,8 +11,6 @@ local Request = require("client.src.network.Request")
 local ServerMessages = require("client.src.network.ServerMessages")
 local Queue = require("common.lib.Queue")
 
----@class TcpSocket
-
 ---@class TcpClient
 ---@field data string
 ---@field connectionUptime integer
@@ -282,10 +280,7 @@ function TcpClient:processIncomingMessages()
   end
   while true do
     local type, message, remaining = NetworkProtocol.getMessageFromString(self.data, true)
-    if type then
-      -- if type isn't nil, these aren't either
-      ---@cast message -nil
-      ---@cast remaining -nil
+    if type and message and remaining then
       if self.delayedProcessing then
         local lagSeconds = (math.random() * (receiveMaxLag - receiveMinLag)) + receiveMinLag
         self.receiveNetworkQueue:push({type, message}, lagSeconds)

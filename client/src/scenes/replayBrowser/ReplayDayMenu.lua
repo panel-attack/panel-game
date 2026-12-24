@@ -94,13 +94,13 @@ function ReplayDayMenu:getChangeCount()
 end
 
 ---@param entry ReplayEntry
----@return ReplayBrowserRow?
+---@return ReplayOpeningRow?
 function ReplayDayMenu:getRowTowards(entry)
   if self.folderName then
     return nil
   end
   local name = ReplayLibrary.getDayFolder(entry:getFolder():sub(#self.files.path + 2))
-  return name and self.rowCache[getDayFolderRowKey(name)]
+  return name and self.openingRows[getDayFolderRowKey(name)]
 end
 
 return ReplayDayMenu

@@ -61,6 +61,7 @@ end
 ---@field senderId (string | integer | nil)
 ---@field type string
 ---@field content (table | string)
+---@field players OnlinePlayerMessage[]? the leaderboard's players, best first, only in a leaderboard report
 
 local settingsUpdateTemplate = {
   sender = "player",
@@ -170,11 +171,12 @@ function ServerProtocol.addToRoom(room, replay)
   content.ranked = (replay and replay.metadata.ranked or room.ranked)
   content.replay = replay
   content.stage = (replay and replay.metadata.stageId or nil)
-  content.players = {}
+  local players = {}
+  content.players = players
 
   for i, player in ipairs(room.players) do
     -- publicId can't be the key as it would disallow developers playing against themselves for testing
-    content.players[player.player_number] = {
+    players[player.player_number] = {
       settings = player:getSettings(),
       rating = room.ratings[i],
       winCount = room.win_counts[i],
@@ -215,10 +217,11 @@ function ServerProtocol.spectateRequestGranted(room, replay)
   content.ranked = (replay and replay.metadata.ranked or room.ranked)
   content.replay = replay
   content.stage = (replay and replay.metadata.stageId or nil)
-  content.players = {}
+  local players = {}
+  content.players = players
 
   for i, player in ipairs(room.players) do
-    content.players[player.player_number] = {
+    players[player.player_number] = {
       settings = player:getSettings(),
       rating = room.ratings[i],
       winCount = room.win_counts[i],
@@ -252,10 +255,11 @@ function ServerProtocol.createRoom(room)
   content.roomNumber = room.roomNumber
   content.ranked = room.ranked
   content.gameMode = room.gameMode
-  content.players = {}
+  local players = {}
+  content.players = players
 
   for i, player in ipairs(room.players) do
-    content.players[player.player_number] = {
+    players[player.player_number] = {
       settings = player:getSettings(),
       rating = room.ratings[i],
       winCount = room.win_counts[i],

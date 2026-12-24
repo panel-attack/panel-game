@@ -5,6 +5,8 @@ local Label = require("client.src.ui.Label")
 local InputSource = require("client.src.input.InputSource")
 
 ---@class MessageTransition : Transition
+---@field message string the text shown, or its localization key when it is translated
+---@field label Label shows the message
 ---@overload fun(startTime: number, duration: number, message: string, translate: boolean?): table
 local MessageTransition = class(
 function(transition, startTime, duration, message, translate)

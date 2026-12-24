@@ -55,13 +55,13 @@ function(self, options)
     self:addChild(self.icon)
   end
   if options.text then
-    self.label = Label({text = options.text, translate = options.translate, fontName = Theme.FONT_NAMES.STRONG,
-                        fontSize = NAME_FONT_SIZE, shrinksToFit = true, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
+    self.label = Label({text = options.text, translate = options.translate, fontSize = NAME_FONT_SIZE, shrinksToFit = true},
+                       Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
     self:addChild(self.label)
   end
   if options.detail then
-    self.detailLabel = Label({text = options.detail, translate = false, fontName = Theme.FONT_NAMES.BODY, fontSize = NAME_FONT_SIZE,
-                              textColorName = Theme.TEXT_COLOR_NAMES.DIMMED})
+    self.detailLabel = Label({text = options.detail, translate = false, fontSize = NAME_FONT_SIZE},
+                             Theme.FONT_NAMES.BODY, Theme.TEXT_COLOR_NAMES.DIMMED)
     self:addChild(self.detailLabel)
   end
   self:colorName()
@@ -69,17 +69,20 @@ end, Button)
 
 MenuButtonGroupChoice.TYPE = "MenuButtonGroupChoice"
 MenuButtonGroupChoice.uiStyle = "MenuButtonGroupChoice"
+MenuButtonGroupChoice.NAME_PADDING = NAME_PADDING
 
 -- Returns the natural and smallest widths of the choice's name and the detail beside it, or of its image for a choice without one
 ---@return number natural
 ---@return number smallest
 function MenuButtonGroupChoice:measureNameWidth()
-  if not self.label then
+  local label = self.label
+  if not label then
     return ICON_SIZE, ICON_SIZE
   end
-  local natural, smallest = self.label:measureContentWidth()
-  if self.detailLabel then
-    local detailWidth = self.detailLabel:measureContentWidth()
+  local natural, smallest = label:measureContentWidth()
+  local detailLabel = self.detailLabel
+  if detailLabel then
+    local detailWidth = detailLabel:measureContentWidth()
     natural = natural + DETAIL_GAP + detailWidth
     smallest = smallest + DETAIL_GAP + detailWidth
   end
@@ -107,14 +110,17 @@ function MenuButtonGroupChoice:colorName()
   if self.isPicked then
     color = Theme.TEXT_COLOR_NAMES.PICKED
   end
-  if self.detailLabel then
-    self.detailLabel:setTextColorName(self.isPicked and Theme.TEXT_COLOR_NAMES.PICKED or Theme.TEXT_COLOR_NAMES.DIMMED)
+  local detailLabel = self.detailLabel
+  if detailLabel then
+    detailLabel:setTextColorName(self.isPicked and Theme.TEXT_COLOR_NAMES.PICKED or Theme.TEXT_COLOR_NAMES.DIMMED)
   end
-  if self.icon then
-    self.icon.color = Theme.getTextColor(color)
+  local icon = self.icon
+  if icon then
+    icon.color = Theme.getTextColor(color)
   end
-  if self.label then
-    self.label:setTextColorName(color)
+  local label = self.label
+  if label then
+    label:setTextColorName(color)
   end
 end
 

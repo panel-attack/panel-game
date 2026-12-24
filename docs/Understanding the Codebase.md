@@ -275,7 +275,7 @@ As a short version for understanding "roughly" what is going on as part of a sin
 Inside of a `BattleRoom`, after the `Player` has readied up a `ClientMatch` is being created and started.  
 In the start process, the `Match` creates the engine `Stack` based on the `Player`'s settings and `Player:createClientStack` wraps it in a `PlayerStack`.  
 Every frame, `ClientMatch:run()` is called on the game scene which in turn runs the engine match and the `Stack`s.  
-`PlayerStack:send_controls` encodes the player's input configuration (kept up to date by `inputManager.lua`) and injects it into the `Stack`'s `confirmedInput` via `receiveConfirmedInput`.
+`PlayerStack:sendControls` encodes the player's input configuration (kept up to date by `inputManager.lua`) and injects it into the `Stack`'s `confirmedInput` via `receiveConfirmedInput`.
 `Stack:run` applies the inputs as part of `Stack:runPhysics` and advances its state by one frame.  
 If you read the comments for `Stack:runPhysics`, you may notice a suspicious absence of phase 1 and 2, mostly because they already got extracted into separate functions.
 

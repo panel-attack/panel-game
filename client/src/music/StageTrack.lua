@@ -34,32 +34,36 @@ function StageTrack:changeMusic(useDangerMusic)
       stateChanged = self.state == "danger"
       self.state = "normal"
     end
-    if stateChanged and self:isPlaying() then
-      self.currentMusic:stop()
+    local currentMusic = self.currentMusic
+    if stateChanged and currentMusic and currentMusic:isPlaying() then
+      currentMusic:stop()
       self:play()
     end
   end
 end
 
 function StageTrack:update()
-  if self.currentMusic then
-    self.currentMusic:update()
+  local currentMusic = self.currentMusic
+  if currentMusic then
+    currentMusic:update()
   end
 end
 
 function StageTrack:play()
-  if self.state == "normal" then
-    self.currentMusic = self.normalMusic
-  else
-    self.currentMusic = self.dangerMusic
+  local currentMusic = self.normalMusic
+  local dangerMusic = self.dangerMusic
+  if self.state == "danger" and dangerMusic then
+    currentMusic = dangerMusic
   end
 
-  self.currentMusic:play()
+  self.currentMusic = currentMusic
+  currentMusic:play()
 end
 
 function StageTrack:isPlaying()
-  if self.currentMusic then
-    return self.currentMusic:isPlaying()
+  local currentMusic = self.currentMusic
+  if currentMusic then
+    return currentMusic:isPlaying()
   else
     return false
   end
@@ -67,8 +71,9 @@ end
 
 function StageTrack:stop()
   self.normalMusic:stop()
-  if self.dangerMusic then
-    self.dangerMusic:stop()
+  local dangerMusic = self.dangerMusic
+  if dangerMusic then
+    dangerMusic:stop()
   end
 
   self.currentMusic = nil
@@ -77,16 +82,18 @@ end
 
 -- pauses the currently running music
 function StageTrack:pause()
-  if self.currentMusic then
-    self.currentMusic:pause()
+  local currentMusic = self.currentMusic
+  if currentMusic then
+    currentMusic:pause()
   end
 end
 
 -- sets the volume of the track in % relative to the configured music volume
 function StageTrack:setVolume(volume)
   self.normalMusic:setVolume(volume * self.volumeMultiplier)
-  if self.dangerMusic then
-    self.dangerMusic:setVolume(volume * self.volumeMultiplier)
+  local dangerMusic = self.dangerMusic
+  if dangerMusic then
+    dangerMusic:setVolume(volume * self.volumeMultiplier)
   end
 end
 

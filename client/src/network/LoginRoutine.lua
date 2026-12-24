@@ -30,15 +30,14 @@ end
 -- Yields the progress message until the response is in or timed out
 ---@param response table
 ---@param progressMessage string
----@return string status "received" or "timeout"
----@return table? value the server's answer when it was received
+---@return table? # the server's answer, nil when it timed out
 local function awaitResponse(response, progressMessage)
   local status, value = response:tryGetValue()
   while status == "waiting" do
     coroutine.yield(progressMessage)
     status, value = response:tryGetValue()
   end
-  return status, value
+  return value
 end
 
 -- Asks for the login again for as long as another client of the account is logged in, up to a limit, and returns the last answer.
@@ -46,16 +45,15 @@ end
 ---@param tcpClient TcpClient
 ---@param userId privateUserId
 ---@param isReconnect boolean?
----@return string status "received" or "timeout"
----@return table? value the server's answer when it was received
+---@return table? # the server's answer, nil when it timed out
 local function requestLogin(tcpClient, userId, isReconnect)
   local deadline = love.timer.getTime() + OTHER_CLIENT_LOGOUT_LIMIT_SECONDS
   local progressMessage = loc("lb_login")
   while true do
     local request = ClientMessages.requestLogin(userId, toLoginData(config, GAME.localPlayer, not isReconnect))
-    local status, value = awaitResponse(tcpClient:sendRequest(request), progressMessage)
-    if status ~= "received" or not value.isAccountInUse or love.timer.getTime() >= deadline then
-      return status, value
+    local answer = awaitResponse(tcpClient:sendRequest(request), progressMessage)
+    if not answer or not answer.isAccountInUse or love.timer.getTime() >= deadline then
+      return answer
     end
     if not isReconnect then
       progressMessage = loc("lb_waiting_for_logout")
@@ -82,69 +80,52 @@ local function login(tcpClient, ip, port, isReconnect)
     GAME.connected_server_port = port
 
     local response = tcpClient:sendRequest(ClientMessages.requestVersionCompatibilityCheck())
-    local status, value = awaitResponse(response, loc("lb_login"))
+    local compatibility = awaitResponse(response, loc("lb_login"))
 
-    if status == "timeout" then
-      result.loggedIn = false
+    if not compatibility then
       result.message = loc("nt_conn_timeout")
       return result
-    elseif status == "received" then
-      if not value.versionCompatible then
-        result.loggedIn = false
-        result.message = loc("nt_ver_err")
-        return result
-      else
-        local userId = save.read_user_id_file(ip)
-        if not userId then
-          userId = "need a new user id"
-        end
-
-        status, value = requestLogin(tcpClient, userId, isReconnect)
-
-        if status == "timeout" then
-          result.loggedIn = false
-          result.message = loc("nt_conn_timeout")
-          return result
-        elseif status == "received" then
-          if value.login_successful then
-            result.loggedIn = true
-            if value.new_user_id then
-              save.write_user_id_file(value.new_user_id, GAME.connected_server_ip)
-              result.message = loc("lb_user_new", config.name)
-            elseif value.name_changed then
-              result.message = loc("lb_user_update", value.old_name, value.new_name)
-            else
-              result.message = loc("lb_welcome_back", config.name)
-            end
-            if value.server_notice then
-              result.message = result.message .. "\n" .. (value.server_notice:gsub("\\n", "\n"))
-            end
-            if value.publicId then
-              GAME.localPlayer.publicId = value.publicId
-            end
-            result.serverTime = value.serverTime
-            result.leagueRanges = value.leagueRanges
-
-            return result
-          elseif value.isAccountInUse and not isReconnect then
-            result.loggedIn = false
-            result.message = loc("lb_logout_failed")
-            return result
-          else
-            result.loggedIn = false
-            result.message = loc("lb_error_msg") .. "\n" .. value.reason
-            if value.ban_duration then
-              result.message = result.message .. "\n" .. value.ban_duration
-            end
-            return result
-          end
-        else
-          error("Unexpected status " .. status .. " trying to login with user id on the server " .. ip)
-        end
-      end
-    else
-      error("Unexpected status " .. status .. " trying to verify version compatibility with the server " .. ip)
+    elseif not compatibility.versionCompatible then
+      result.message = loc("nt_ver_err")
+      return result
     end
+
+    local userId = save.read_user_id_file(ip)
+    if not userId then
+      userId = "need a new user id"
+    end
+
+    local answer = requestLogin(tcpClient, userId, isReconnect)
+
+    if not answer then
+      result.message = loc("nt_conn_timeout")
+    elseif answer.login_successful then
+      result.loggedIn = true
+      if answer.new_user_id then
+        save.write_user_id_file(answer.new_user_id, GAME.connected_server_ip)
+        result.message = loc("lb_user_new", config.name)
+      elseif answer.name_changed then
+        result.message = loc("lb_user_update", answer.old_name, answer.new_name)
+      else
+        result.message = loc("lb_welcome_back", config.name)
+      end
+      if answer.server_notice then
+        result.message = result.message .. "\n" .. (answer.server_notice:gsub("\\n", "\n"))
+      end
+      if answer.publicId then
+        GAME.localPlayer.publicId = answer.publicId
+      end
+      result.serverTime = answer.serverTime
+      result.leagueRanges = answer.leagueRanges
+    elseif answer.isAccountInUse and not isReconnect then
+      result.message = loc("lb_logout_failed")
+    else
+      result.message = loc("lb_error_msg") .. "\n" .. answer.reason
+      if answer.ban_duration then
+        result.message = result.message .. "\n" .. answer.ban_duration
+      end
+    end
+    return result
   end
 end
 

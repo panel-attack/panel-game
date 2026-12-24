@@ -31,15 +31,11 @@ local DebugMenu = {}
 ---@return MenuItem
 function DebugMenu.createSettingItem(definition, options)
   if definition.type == "boolean" then
-    ---@cast options SwitchMenuItemOptions
-    options.switch = createDebugSwitch(definition.key)
-    return ui.SwitchMenuItem(options)
+    return ui.SwitchMenuItem(options, createDebugSwitch(definition.key))
   else
-    ---@cast options SliderMenuItemOptions
     local sliderMin = definition.min or 0
     local sliderMax = definition.max or 100
-    options.slider = createDebugSlider(definition.key, sliderMin, sliderMax)
-    return ui.SliderMenuItem(options)
+    return ui.SliderMenuItem(options, createDebugSlider(definition.key, sliderMin, sliderMax))
   end
 end
 

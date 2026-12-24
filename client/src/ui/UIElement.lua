@@ -204,6 +204,20 @@ function UIElement:setFixedSize(width, height)
   end
 end
 
+-- Sizes the element's width, keeping how its height is sized
+---@param horizontal LayoutSizing
+function UIElement:setHorizontalSizing(horizontal)
+  local sizing = self.layoutRules.sizing
+  self:setLayoutRule("sizing", {horizontal = horizontal, vertical = sizing and sizing.vertical})
+end
+
+-- Sizes the element's height, keeping how its width is sized
+---@param vertical LayoutSizing
+function UIElement:setVerticalSizing(vertical)
+  local sizing = self.layoutRules.sizing
+  self:setLayoutRule("sizing", {horizontal = sizing and sizing.horizontal, vertical = vertical})
+end
+
 -- overridable function to define extra behaviour to the element itself on resize
 function UIElement:onResize()
 end
@@ -216,8 +230,9 @@ function UIElement:onLayoutSized(width, height)
   if self.resizePending or width ~= self.sizedWidth or height ~= self.sizedHeight then
     self.sizedWidth, self.sizedHeight = width, height
     self.resizePending = false
-    if self.loadedUIStyle then
-      self.loadedUIStyle:resize(width, height)
+    local loadedUIStyle = self.loadedUIStyle
+    if loadedUIStyle then
+      loadedUIStyle:resize(width, height)
     end
     self:resizeScrollCues()
     self:onResize()
@@ -464,7 +479,7 @@ end
 -- there, as it covers the screen and leaves it with the scene, while the element's own parents may clip the list.
 ---@return UiElement
 function UIElement:getSceneRoot()
-  local element = self --[[@as UiElement]]
+  local element = self
   while element.parent and not element.isFocusRoot do
     element = element.parent
   end
@@ -556,10 +571,12 @@ end
 ---@param dt number seconds since the last update
 function UIElement:updateUIStyle(dt)
   if self.uiStyle then
-    if not self.loadedUIStyle then
-      self.loadedUIStyle = UIStyle(self.uiStyle, self:getAllDrawStates())
+    local loadedUIStyle = self.loadedUIStyle
+    if not loadedUIStyle then
+      loadedUIStyle = UIStyle(self.uiStyle, self:getAllDrawStates())
+      self.loadedUIStyle = loadedUIStyle
     end
-    self.loadedUIStyle:update(dt, self.layoutRect.width, self.layoutRect.height, self:getCurrentDrawState())
+    loadedUIStyle:update(dt, self.layoutRect.width, self.layoutRect.height, self:getCurrentDrawState())
   end
 end
 
@@ -611,12 +628,13 @@ function UIElement:updateScrollCues(dt)
   if not self.layoutRules.clip then
     return
   end
-  self.scrollCueStyles = self.scrollCueStyles or {}
+  local scrollCueStyles = self.scrollCueStyles or {}
+  self.scrollCueStyles = scrollCueStyles
   for _, side in ipairs(SCROLL_CUE_SIDES) do
-    local style = self.scrollCueStyles[side]
+    local style = scrollCueStyles[side]
     if not style then
       style = UIStyle("ScrollCue", SCROLL_CUE_SIDES)
-      self.scrollCueStyles[side] = style
+      scrollCueStyles[side] = style
     end
     local _, _, width, height = self:getScrollCueRect(side)
     style:update(dt, width, height, side)
@@ -636,7 +654,8 @@ end
 
 -- Draws the cue on each side the content continues past, over the children in the flow
 function UIElement:drawScrollCues()
-  if not self.scrollCueStyles then
+  local scrollCueStyles = self.scrollCueStyles
+  if not scrollCueStyles then
     return
   end
   for _, side in ipairs(SCROLL_CUE_SIDES) do
@@ -644,7 +663,7 @@ function UIElement:drawScrollCues()
       local x, y = self:getScrollCueRect(side)
       love.graphics.push("transform")
       love.graphics.translate(x, y)
-      self.scrollCueStyles[side]:draw()
+      scrollCueStyles[side]:draw()
       love.graphics.pop()
     end
   end
@@ -694,13 +713,14 @@ end
 -- Draws the UI style file the element's class names over its layout rect, as the element's last update left it. Drawn before the
 -- first update or layout loads the file, it stops a debug build and draws nothing in a player's build.
 function UIElement:drawUIStyle()
-  if not self.loadedUIStyle then
+  local loadedUIStyle = self.loadedUIStyle
+  if not loadedUIStyle then
     if DEBUG_ENABLED then
       error("A " .. self.uiStyle .. " element is drawn before its first update and layout, which load its UI style file")
     end
     return
   end
-  self.loadedUIStyle:draw()
+  loadedUIStyle:draw()
 end
 
 -- Draws the children; an element that clips draws the children in its flow scrolled inside its rect with a cue on each side
@@ -785,6 +805,23 @@ function UIElement:handlePress(inputSource, dt)
   return false
 end
 
+-- Returns what the hint bar names on a page showing the element, given what the page itself offers. Elements that offer something
+-- of their own, such as a menu's rows, override it to add that.
+---@param pageActions HintAction[]
+---@return HintAction[]
+function UIElement:getHintActionsWith(pageActions)
+  return pageActions
+end
+
+-- Tells the elements this one is in that what the player can do on it may have changed, up to the page, which has the hint bar
+-- name it again
+function UIElement:tellHintsChanged()
+  local parent = self.parent
+  if parent then
+    parent:tellHintsChanged()
+  end
+end
+
 ---Called when the element gets the input source's focus. Elements with a selection override it to focus what they
 ---have selected.
 ---@param inputSource InputSource
@@ -806,12 +843,14 @@ local function offerPresses(element, inputSource, dt)
   if element:handlePress(inputSource, dt) then
     return true
   end
-  if element.activate and inputSource:isPressed(UIKeyPress.SELECT) then
-    element:activate(inputSource)
+  local activate = element.activate
+  if activate and inputSource:isPressed(UIKeyPress.SELECT) then
+    activate(element, inputSource)
     return true
   end
-  if element.back and inputSource:isPressed(UIKeyPress.BACK) then
-    element:back(inputSource)
+  local back = element.back
+  if back and inputSource:isPressed(UIKeyPress.BACK) then
+    back(element, inputSource)
     return true
   end
   return false
@@ -884,6 +923,7 @@ function UIElement:dispatchPresses(inputSource, dt)
   if self.isFocusRoot and self:getRoot():findFocusRoot(inputSource) ~= self then
     return
   end
+  ---@type UiElement?
   local element = self:getFocusedElement(inputSource)
   while element do
     -- the element's focuser is read first, as using the press may resign its focus

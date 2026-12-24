@@ -103,7 +103,7 @@ end
 local function menuItems(count)
   local items = {}
   for i = 1, count do
-    items[i] = ui.ButtonMenuItem({title = "item" .. i, translate = false, onClick = function() end})
+    items[i] = ui.ButtonMenuItem({title = "item" .. i, translate = false}, function() end)
   end
   return items
 end

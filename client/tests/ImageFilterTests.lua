@@ -222,7 +222,7 @@ end
 local function test1xTelegraphImagesAreLinear()
   atCanvasScale(1.5, function()
     local character = createCharacter("smoothTelegraph", {}, {["telegraph/1-wide"] = {72, 48}, ["telegraph/attack"] = {48, 48}})
-    local wide = character.telegraph_garbage_images[1][1]
+    local wide = assert(character.telegraph_garbage_images[1])[1]
     local attack = character.telegraph_garbage_images["attack"]
     assert(filterOf(wide) == "linear", "72x48 telegraph garbage should be linear, got " .. filterOf(wide))
     assert(filterOf(attack) == "linear", "48x48 telegraph attack should be linear, got " .. filterOf(attack))

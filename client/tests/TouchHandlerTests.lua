@@ -409,9 +409,9 @@ end
 local function testATapOnAButtonRowsTitleRunsTheRow()
   withHolder(function(holder)
     local runs = 0
-    local row = ui.ButtonMenuItem({title = "tap", translate = false, leastWidth = 100, onClick = function()
+    local row = ui.ButtonMenuItem({title = "tap", translate = false, leastWidth = 100}, function()
       runs = runs + 1
-    end})
+    end)
     holder:addChild(row)
     layOut()
     local titleX, titleY = row.title:getScreenPos()

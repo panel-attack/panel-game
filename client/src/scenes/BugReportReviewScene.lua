@@ -62,11 +62,11 @@ function BugReportReviewScene:load()
   column:addChild(self:createCard())
   column:addChild(self:createAnswers())
   self:fitCardToScreenShape()
-  self.page = ui.MenuPage({content = column, mostWidth = COLUMN_WIDTH, onBack = function()
+  local page = ui.MenuPage({content = column, mostWidth = COLUMN_WIDTH, onBack = function()
     self:leave()
   end})
   self:collectReport()
-  self:showPage()
+  self:showPage(page)
   self.uiRoot:focusChild(self.answers, InputSource.anyPlayer)
 end
 
@@ -126,8 +126,9 @@ function BugReportReviewScene:fitCardToScreenShape()
   self.isPortrait = isPortrait
   self.cardContent:setLayoutRule("layoutDirection", isPortrait and "topToBottom" or "leftToRight")
   self.side:setLayoutRule("sizing", isPortrait and PORTRAIT_SIDE_SIZING or SIDE_SIZING)
-  if self.screenshotContainer then
-    self.screenshotContainer:setLayoutRule("sizing", isPortrait and PORTRAIT_SCREENSHOT_SIZING or SCREENSHOT_SIZING)
+  local screenshotContainer = self.screenshotContainer
+  if screenshotContainer then
+    screenshotContainer:setLayoutRule("sizing", isPortrait and PORTRAIT_SCREENSHOT_SIZING or SCREENSHOT_SIZING)
   end
 end
 
@@ -144,13 +145,14 @@ end
 
 -- Leaves the screenshot out of the report, for a player who doesn't want to send what was on screen
 function BugReportReviewScene:removeScreenshot()
-  if not self.draft.screenshotPng or not self:canSend() then
+  local screenshotContainer = self.screenshotContainer
+  if not self.draft.screenshotPng or not screenshotContainer or not self:canSend() then
     return
   end
   self.answers:playValidationSfx()
   self.draft.screenshotPng = nil
   self.draft.screenshotImage = nil
-  self.screenshotContainer:detach()
+  screenshotContainer:detach()
   self:collectReport()
   self.answers:selectButton(#self.answers.buttons)
   self:showWhatCanBeDone()
@@ -158,14 +160,16 @@ end
 
 ---@return boolean # whether the report isn't being sent and wasn't stored yet, so it is never stored twice
 function BugReportReviewScene:canSend()
-  return self.upload == nil or self.upload.state == BugReportUpload.States.FAILED
+  local upload = self.upload
+  return upload == nil or upload.state == BugReportUpload.States.FAILED
 end
 
 -- Fades the answers that do nothing now and names in the hint bar what the player can do
 function BugReportReviewScene:showWhatCanBeDone()
   self.sendButton:setSetBack(not self:canSend())
-  if self.removeScreenshotButton then
-    self.removeScreenshotButton:setSetBack(self.draft.screenshotPng == nil or not self:canSend())
+  local removeScreenshotButton = self.removeScreenshotButton
+  if removeScreenshotButton then
+    removeScreenshotButton:setSetBack(self.draft.screenshotPng == nil or not self:canSend())
   end
   self:tellHintsChanged()
 end
@@ -198,9 +202,10 @@ end
 
 -- Goes back, unless the report is still being sent
 function BugReportReviewScene:leave()
-  if not self.upload or self.upload.state == BugReportUpload.States.FAILED then
+  local upload = self.upload
+  if not upload or upload.state == BugReportUpload.States.FAILED then
     self.navigationStack:pop()
-  elseif self.upload.state == BugReportUpload.States.SENT then
+  elseif upload.state == BugReportUpload.States.SENT then
     self.onSentAndLeft()
   end
 end

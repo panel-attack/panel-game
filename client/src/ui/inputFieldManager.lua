@@ -1,6 +1,9 @@
 local input = require("client.src.inputManager")
 
 -- receives love events and passes them to the correct inputField object
+---@class InputFieldManager
+---@field inputFields table<string, InputField> each field on screen by its ID
+---@field selectedInputField InputField? the field being edited, which typed text goes to
 local inputFieldManager = {
   -- weak so a field leaving with its scene does not have to unregister first
   inputFields = setmetatable({}, {__mode = "v"}),
@@ -8,32 +11,34 @@ local inputFieldManager = {
 }
 
 function inputFieldManager.update()
-  if not inputFieldManager.selectedInputField or not inputFieldManager.selectedInputField.isEnabled then
+  local field = inputFieldManager.selectedInputField
+  if not field or not field.isEnabled then
     return
   end
 
   if input.allKeys:isPressedWithRepeat("backspace") then
-    inputFieldManager.selectedInputField:onBackspace()
+    field:onBackspace()
   end
   
   if input.allKeys:isPressedWithRepeat("left") then
-    inputFieldManager.selectedInputField:onMoveCursor(-1)
+    field:onMoveCursor(-1)
   end
   
   if input.allKeys:isPressedWithRepeat("right") then
-    inputFieldManager.selectedInputField:onMoveCursor(1)
+    field:onMoveCursor(1)
   end
 
   if input.allKeys.isDown["return"] then
-    inputFieldManager.selectedInputField:confirm()
+    field:confirm()
   elseif input.allKeys.isDown["escape"] then
-    inputFieldManager.selectedInputField:cancel()
+    field:cancel()
   end
 end
 
 function inputFieldManager.textInput(t)
-  if inputFieldManager.selectedInputField and inputFieldManager.selectedInputField.isEnabled then
-    inputFieldManager.selectedInputField:textInput(t)
+  local field = inputFieldManager.selectedInputField
+  if field and field.isEnabled then
+    field:textInput(t)
   end
 end
 

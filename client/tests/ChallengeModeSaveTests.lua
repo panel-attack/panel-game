@@ -63,8 +63,8 @@ local function eachDifficultyKeepsItsOwnRun()
 
     local loaded = ChallengeModeSave.load(SAVE_NAME)
 
-    assert(loaded:getRun(3).stageIndex == 2)
-    assert(loaded:getRun(5).stageIndex == 1)
+    assert(assert(loaded:getRun(3)).stageIndex == 2)
+    assert(assert(loaded:getRun(5)).stageIndex == 1)
     assert(loaded:getRun(4) == nil)
   end)
 end

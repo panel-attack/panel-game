@@ -9,7 +9,7 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 ---@field multiBarFrameCount integer
 ---@field difficultyQuads love.Quad[]
 ---@field stackHeightQuad love.Quad
----@field player ChallengeModePlayer?
+---@field player ChallengeModePlayer
 
 ---@class ChallengeModePlayerStack
 ---@overload fun(args: table): ChallengeModePlayerStack
@@ -174,6 +174,18 @@ function ChallengeModePlayerStack:drawDebug()
     drawY = drawY + padding
     GraphicsUtil.printf("P" .. self.renderIndex .. " Ended?: " .. tostring(self.engine:game_ended()), drawX, drawY)
   end
+end
+
+---@param stackIndex integer the index of the engine's stack in the replay
+---@return StackMetadata
+function ChallengeModePlayerStack:toReplayMetadata(stackIndex)
+  local metadata = ClientStack.toReplayMetadata(self, stackIndex)
+  local player = self.player
+  if player then
+    metadata.challengeModeDifficulty = player.settings.difficulty
+    metadata.stageIndex = player.settings.level
+  end
+  return metadata
 end
 
 -- in the long run we should have all quads organized in a Stack.quads table

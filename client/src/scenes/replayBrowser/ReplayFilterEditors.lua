@@ -5,7 +5,6 @@ local ReplayModeEditor = require("client.src.scenes.replayBrowser.ReplayModeEdit
 local ReplayPlayerEditor = require("client.src.scenes.replayBrowser.ReplayPlayerEditor")
 local ReplayRangeEditor = require("client.src.scenes.replayBrowser.ReplayRangeEditor")
 
----@type table<ReplayFilterKind, fun(browser: ReplayBrowserScene, options: ReplayFilterEditorOptions): ReplayFilterEditor>
 local EDITORS = {
   [ReplayFilterKind.PLAYER] = ReplayPlayerEditor,
   [ReplayFilterKind.MODE] = ReplayModeEditor,

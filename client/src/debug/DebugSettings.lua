@@ -186,12 +186,11 @@ end
 
 -- Initializes debug settings from config
 function DebugSettings.init()
-  config.debug = config.debug or {}
-
-  config.debug = DebugSettings.normalizeConfigValues(config.debug)
+  local debugConfig = DebugSettings.normalizeConfigValues(config.debug or {})
+  config.debug = debugConfig
 
   for _, def in ipairs(settingDefinitions) do
-    local value = config.debug[def.key]
+    local value = debugConfig[def.key]
     if shouldLockToDefault(def) then
       settings[def.key] = def.default
     else
@@ -202,10 +201,11 @@ end
 
 -- Saves current settings to config
 local function saveSettings()
-  config.debug = config.debug or {}
+  local debugConfig = config.debug or {}
+  config.debug = debugConfig
 
   for _, def in ipairs(settingDefinitions) do
-    config.debug[def.key] = settings[def.key]
+    debugConfig[def.key] = settings[def.key]
   end
 
   write_conf_file()

@@ -181,7 +181,11 @@ function SoundController:followDefaultPlaybackDevice()
 
   -- LÖVE lists the system default playback device first.
   local currentDevice = love.audio.getPlaybackDevice()
-  for _, device in ipairs(love.audio.getPlaybackDevices()) do
+  local devices = love.audio.getPlaybackDevices()
+  if not devices then
+    return
+  end
+  for _, device in ipairs(devices) do
     if device == currentDevice then
       return
     end

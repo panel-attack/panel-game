@@ -206,7 +206,7 @@ local function aListIsAsWideAsItsNamesAndScrollsWhatDoesNotFit()
   assert(list.layoutRect.width >= widestName + 24, "the list should be as wide as its widest name and its padding")
   assert(listX >= 12 and listX + list.layoutRect.width <= SCREEN_WIDTH - 12, "the list should stay 12 inside the screen")
   assertEqual(list.layoutRect.height, 6 * Layout.TOUCH_TARGET_SIZE + 4, "The height of a long list, six choices and padding")
-  assertEqual(picker.choices[25].label.shownFontSize, 16, "The size of a name in the wide list")
+  assertEqual(assert(picker.choices[25].label).shownFontSize, 16, "The size of a name in the wide list")
   local _, choiceY = picker.choices[25]:getScreenPos()
   assert(choiceY >= listY and choiceY + 44 <= listY + list.layoutRect.height, "the picked choice should be scrolled into view")
 end
@@ -378,6 +378,7 @@ local function aNarrowPickerGivesItsNameAllItsRoom()
 
   local padding = picker.layoutRules.padding
   local gap = picker.layoutRules.childGap
+  assert(padding)
   assertEqual(picker.label.layoutRect.width, 80 - padding.left - padding.right - gap - picker.indicator.layoutRect.width,
               "The name's width in a picker 80 wide")
 end

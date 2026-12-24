@@ -346,7 +346,7 @@ end
 -- files were saved as firstSwap and so on, while the loader since 292f5fda looked for First Swap, so both are read
 function PuzzleSetTests.testBothStartTimingSpellingsAreRead()
   local function load(startTiming)
-    return PuzzleSet.loadV3(clearPuzzleWithStartTiming(startTiming)).puzzles[1].startTiming
+    return assert(PuzzleSet.loadV3(clearPuzzleWithStartTiming(startTiming))).puzzles[1].startTiming
   end
 
   assert(load("firstSwap") == Puzzle.START_TIMINGS.firstSwap, "firstSwap is read")
@@ -384,6 +384,7 @@ end
 function PuzzleSetTests.testAClearPuzzleWithABufferIsWonByRunningPastIt()
   local twoRowsOfGarbage = "[==========]112122"
   local short = PuzzleSet.loadV3(clearPuzzleData(twoRowsOfGarbage, "1234"))
+  assert(short)
   assert(short.puzzles[1].garbageBuffer == "1234", "the buffer is kept")
   local rules = short.puzzles[1]:toGameMode().matchRules
   assert(rules.stackWinConditions["GARBAGE_BUFFER_EXCEEDED"] == 0, "a buffer is what the puzzle asks for")
@@ -404,11 +405,12 @@ end
 -- a puzzle lists the UUIDs it had before its data changed, which do not count towards its own
 function PuzzleSetTests.testOldUUIDsAreReadAndSavedBackWithoutChangingTheUUID()
   local entry = {["Puzzle Type"] = "moves", ["Moves"] = 1, ["Stack"] = "1111111111111111"}
-  local plain = PuzzleSet.loadV3({["Set Name"] = "Test Set", ["Puzzles"] = {entry}}).puzzles[1]
+  local plain = assert(PuzzleSet.loadV3({["Set Name"] = "Test Set", ["Puzzles"] = {entry}})).puzzles[1]
   entry["Old UUIDs"] = {"first", "second"}
-  local puzzle = PuzzleSet.loadV3({["Set Name"] = "Test Set", ["Puzzles"] = {entry}}).puzzles[1]
+  local puzzle = assert(PuzzleSet.loadV3({["Set Name"] = "Test Set", ["Puzzles"] = {entry}})).puzzles[1]
 
-  assert(puzzle.oldUUIDs[1] == "first" and puzzle.oldUUIDs[2] == "second", "the old UUIDs are read")
+  local oldUUIDs = assert(puzzle.oldUUIDs)
+  assert(oldUUIDs[1] == "first" and oldUUIDs[2] == "second", "the old UUIDs are read")
   assert(puzzle.UUID == plain.UUID, "the old UUIDs are not part of the puzzle's own")
   assert(puzzle:getSaveData()["Old UUIDs"] == puzzle.oldUUIDs, "the old UUIDs are saved back")
 end

@@ -41,6 +41,8 @@ local RECORD_LINE_SPACE_RULES = {sizing = {horizontal = Layout.GROW}}
 ---@field backgroundImg table
 ---@field players Player[]
 ---@field battleRoom BattleRoom
+---@field lastScore integer? the player's last score or lines, only in a mode that shows its record
+---@field record integer? the player's best score or lines, only in a mode that shows its record
 local CharacterSelectScene = class(
 ---@param self CharacterSelectScene
 function(self, sceneParams)
@@ -843,8 +845,9 @@ end
 ---@param player Player
 ---@return string
 local function getLeagueText(player)
-  if player.league then
-    return loc("ss_rating") .. " " .. player.league.name
+  local league = player.league
+  if league then
+    return loc("ss_rating") .. " " .. league.name
   elseif player:isInPlacement() then
     return loc("ss_rating") .. " " .. loc("ss_provisional")
   elseif player.rating then

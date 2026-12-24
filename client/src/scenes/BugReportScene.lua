@@ -71,12 +71,9 @@ function BugReportScene:load()
 
   local card = ui.MenuCard.createForText()
   card:addChild(ui.MenuCard.createParagraph({text = "bug_report_prompt"}))
-  self.page = ui.MenuPage({card = card, mostWidth = COLUMN_WIDTH, rows = {
+  self.menuRows = ui.MenuRows({card = card, rows = {
     {title = "bug_report_describe", createItem = function(options)
-      ---@cast options FieldMenuItemOptions
-      options.field = self.descriptionField
-      options.typingHintActions = TYPING_HINT_ACTIONS
-      return ui.FieldMenuItem(options)
+      return ui.FieldMenuItem(options, self.descriptionField, {typingHintActions = TYPING_HINT_ACTIONS})
     end},
     {title = "bug_report_review", opens = function()
       self.draft.description = self.descriptionField.value
@@ -84,11 +81,12 @@ function BugReportScene:load()
         self.navigationStack:popFrom(self)
       end})
     end},
-  }, onBack = function()
+  }})
+  local page = ui.MenuPage({content = self.menuRows, mostWidth = COLUMN_WIDTH, onBack = function()
     self.navigationStack:pop()
   end})
-  self:showPage()
-  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
+  self:showPage(page)
+  self.uiRoot:focusChild(page, InputSource.anyPlayer)
 end
 
 ---@return string

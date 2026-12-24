@@ -190,7 +190,7 @@ function PortraitGameScene:flipToPortrait()
   for _, player in ipairs(self.match.players) do
     if player.isLocal and player.human and player.settings.inputMethod == "touch" then
       -- modify the stack to use a higher gfxScale instead of the usual 3
-      local stack = player.stack
+      local stack = self.match:getStackOfPlayer(player)
       stack.gfxScale = 5
       local frameX = (GAME.globalCanvas:getWidth() / 2 - stack:canvasWidth() / 2)
       local frameY = (GAME.globalCanvas:getHeight() - stack:canvasHeight())
@@ -201,7 +201,7 @@ function PortraitGameScene:flipToPortrait()
         -- the stack raises while the button is touched, so a tap is nothing more
         onClick = function() end,
         layoutRules = {
-          sizing = Layout.fixedSize(70, player.stack:canvasHeight() / 2),
+          sizing = Layout.fixedSize(70, stack:canvasHeight() / 2),
           floating = Layout.floatAt("rightBottom")
         }
       })
@@ -218,7 +218,7 @@ function PortraitGameScene:flipToPortrait()
       self.uiRoot.raiseButton = raiseButton
       self.uiRoot:addChild(raiseButton)
     else
-      local stack = player.stack
+      local stack = self.match:getStackOfPlayer(player)
       stack.gfxScale = 1
       stack.canvas = true
       local frameX = (GAME.globalCanvas:getWidth() - stack:canvasWidth()) - 12
@@ -237,7 +237,7 @@ function PortraitGameScene:returnToLandscape()
   end
   for _, player in ipairs(self.match.players) do
     if player.isLocal and player.human and player.settings.inputMethod == "touch" then
-      player.stack.gfxScale = 3
+      self.match:getStackOfPlayer(player).gfxScale = 3
     end
   end
 end

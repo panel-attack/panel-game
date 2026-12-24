@@ -174,7 +174,8 @@ local function prepareTracks(drawable, problems)
     return
   end
   local tracks = {}
-  drawable.trackStartValues = {}
+  local trackStartValues = {}
+  drawable.trackStartValues = trackStartValues
   for _, track in ipairs(drawable.animationTracks) do
     local problem = validateTrack(drawable, track)
     if problem then
@@ -183,7 +184,7 @@ local function prepareTracks(drawable, problems)
       tracks[#tracks + 1] = track
       for _, step in ipairs(track.steps) do
         for property in pairs(step.animateProperties) do
-          drawable.trackStartValues[property] = drawable[property]
+          trackStartValues[property] = drawable[property]
         end
       end
     end
@@ -239,7 +240,7 @@ local function imageOf(rootFolders, animationData, images, problems)
 end
 
 -- Returns whether the class of drawable takes the field of a node, itself or through a class it extends
----@param drawableClass Drawable
+---@param drawableClass ClassTable?
 ---@param field string
 ---@return boolean
 local function takesField(drawableClass, field)
@@ -280,7 +281,7 @@ end
 
 -- Returns a problem for each field of the node its class of drawable doesn't take, which would change nothing drawn
 ---@param animationData table the node as the animation file writes it
----@param drawableClass Drawable
+---@param drawableClass ClassTable
 ---@return string[] problems
 local function validateFields(animationData, drawableClass)
   local problems = {}
@@ -302,7 +303,7 @@ end
 -- container. Adds a problem and returns nil if no class has its type.
 ---@param animationData table the node as the animation file writes it
 ---@param problems string[]
----@return Drawable? drawableClass
+---@return ClassTable? drawableClass
 local function classOf(animationData, problems)
   local typeName = animationData.type
   if typeName == nil then
@@ -377,10 +378,10 @@ local function loadDrawables(rootFolders, animationData, images, parent, problem
     tableUtils.appendToList(problems, validateFields(animationData, drawableClass))
   end
   local texture = imageOf(rootFolders, animationData, images, problems)
-  if #problems > problemCount then
+  if not drawableClass or #problems > problemCount then
     return nil
   end
-  ---@cast drawableClass -nil
+  ---@type Drawable
   local obj = drawableClass(animationData, parent, texture)
   if obj.refusals then
     for _, refusal in ipairs(obj.refusals) do
@@ -820,8 +821,9 @@ function AnimationLoader.releaseImages(drawables)
     texture:release()
   end
   forEachNode(drawables, function(node)
-    if node.bakedRun then
-      node.bakedRun.texture:release()
+    local bakedRun = node.bakedRun
+    if bakedRun then
+      bakedRun.texture:release()
     end
   end)
 end

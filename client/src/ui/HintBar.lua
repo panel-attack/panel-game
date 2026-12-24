@@ -48,8 +48,8 @@ function(self, options)
   self:setLayoutRule("sizing", GLYPH_SIZING)
   self:setLayoutRule("padding", GLYPH_PADDING)
   self:setLayoutRule("childAlignment", Layout.CENTER)
-  self.label = Label({text = "", translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = GLYPH_FONT_SIZE,
-                      textColorName = Theme.TEXT_COLOR_NAMES.KEY_BINDING})
+  self.label = Label({text = "", translate = false, fontSize = GLYPH_FONT_SIZE},
+                     Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.KEY_BINDING)
   self:addChild(self.label)
 end, UIElement)
 HintGlyph.TYPE = "HintGlyph"
@@ -98,8 +98,8 @@ function(self, options)
     self.glyphs[i] = HintGlyph({})
     self:addChild(self.glyphs[i])
   end
-  self.label = Label({text = ACTION_NAMES[options.action], fontName = Theme.FONT_NAMES.STRONG, fontSize = NAME_FONT_SIZE,
-                      textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
+  self.label = Label({text = ACTION_NAMES[options.action], fontSize = NAME_FONT_SIZE},
+                     Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
   self:addChild(self.label)
 end, UIElement)
 Hint.TYPE = "HintBarHint"
@@ -125,7 +125,10 @@ function Hint:showButtonsOf(configuration)
       self.glyphs[i]:showButton(configuration:getButtonDisplayName(binding), InputConfiguration.parseBindingString(binding) ~= nil)
       self.shownBindings[i] = binding or false
     else
-      self.glyphs[i]:showButton(KEY_CAPS[press.fallbackKeys[1]], false)
+      local fallbackKeys = press.fallbackKeys
+      if fallbackKeys then
+        self.glyphs[i]:showButton(KEY_CAPS[fallbackKeys[1]], false)
+      end
       self.shownBindings[i] = false
     end
   end
@@ -162,6 +165,7 @@ end
 ---@field shownConfiguration InputConfiguration|false|nil the configuration the hints were last shown for, false for none, nil
 --- before they were shown or after a joystick was added or removed or the language changed, which can rename its buttons
 ---@field shownLanguageCode LanguageCode the language the names are written in
+---@field roomOnRight number how far the hints are kept from the bar's right edge
 ---@overload fun(options: HintBarOptions): HintBar
 local HintBar = class(
 ---@param self HintBar
@@ -171,6 +175,7 @@ function(self, options)
   self.hints = {}
   self.hintsByAction = {}
   self.shownLanguageCode = Localization:get_language()
+  self.roomOnRight = BAR_PADDING.right
   self:setVisibility(false)
   self:setLayoutRule("sizing", BAR_SIZING)
   self:setLayoutRule("childAlignment", BAR_ALIGNMENT)
@@ -220,7 +225,8 @@ end
 ---@param width number? the bar's own room when nil
 function HintBar:setRoomOnRight(width)
   width = width or BAR_PADDING.right
-  if width ~= self.layoutRules.padding.right then
+  if width ~= self.roomOnRight then
+    self.roomOnRight = width
     self:setLayoutRule("padding", {left = BAR_PADDING.left, right = width, top = BAR_PADDING.top, bottom = BAR_PADDING.bottom})
   end
 end

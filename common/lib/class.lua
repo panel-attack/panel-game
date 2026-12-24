@@ -8,6 +8,9 @@ end
 
 local classMetaTable = {__call = newTable}
 
+-- A class itself rather than an object of it, called to make one
+---@alias ClassTable table|function
+
 ---@param init function function called on new objects of the class after the metatables have been applied
 ---@param parent any? parent class that has its own constructor called before init
 ---@param typeName string? optional type name for the class, sets classTable.TYPE if provided

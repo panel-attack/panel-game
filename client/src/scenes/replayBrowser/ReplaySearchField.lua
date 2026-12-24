@@ -28,11 +28,8 @@ function(self, options)
                                 self.pressedKey = "escape"
                               end})
   self.row = {title = "rp_filter", subtitle = options.subtitle, translate = true, createItem = function(itemOptions)
-    ---@cast itemOptions FieldMenuItemOptions
-    itemOptions.field = self.field
-    itemOptions.typingHintActions = options.typingHintActions
-    itemOptions.suggestionList = options.suggestionList
-    return ui.FieldMenuItem(itemOptions)
+    return ui.FieldMenuItem(itemOptions, self.field, {typingHintActions = options.typingHintActions,
+                                                     suggestionList = options.suggestionList})
   end}
 end)
 

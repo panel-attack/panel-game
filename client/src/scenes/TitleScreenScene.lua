@@ -75,8 +75,9 @@ end
 TitleScreenScene.name = "TitleScreenScene"
 
 function TitleScreenScene:update(dt)
-  if self.backgroundImg then
-    self.backgroundImg:play(self.animator)
+  local backgroundImg = self.backgroundImg
+  if backgroundImg then
+    backgroundImg:play(self.animator)
   end
 end
 

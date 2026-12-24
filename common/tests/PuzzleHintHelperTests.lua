@@ -46,10 +46,8 @@ end
 ---@param puzzle Puzzle
 ---@return boolean won whether the solution solves the puzzle
 local function solutionWins(puzzle)
-  local match = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource(), "controller",
+  local match, stack = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource(), "controller",
                                                                 LevelPresets.getModern(Puzzle.SOLUTION_LEVEL))
-  local stack = match.stacks[1]
-  ---@cast stack Stack
   local inputs = InputCompression.decompressInputString2(puzzle.solution)
   stack:receiveConfirmedInput(inputs .. string.rep(KeyDataEncoding.idle, SETTLE_FRAMES))
   while stack.clock < #stack.confirmedInput and not match:hasEnded() do
@@ -314,9 +312,7 @@ function PuzzleHintHelperTests.testRefusedSwapIsNotTrackedAsAPlayerSwap()
     moves = 2,
     cursorStartLeft = {row = 1, column = 1}
   })
-  local match = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource())
-  local stack = match.stacks[1]
-  ---@cast stack Stack
+  local match, stack = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource())
   local helper = PuzzleHintHelper(puzzle)
   helper:followPlayerStack(stack)
   -- the first swap is on two empty cells, which the stack refuses
@@ -340,9 +336,7 @@ function PuzzleHintHelperTests.testTouchSwapIsTrackedAtTheDraggedCell()
     stack = "123412341234",
     moves = 3
   })
-  local match = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource(), "touch")
-  local stack = match.stacks[1]
-  ---@cast stack Stack
+  local match, stack = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource(), "touch")
   local helper = PuzzleHintHelper(puzzle)
   helper:followPlayerStack(stack)
   local function touch(row, column, frames)

@@ -1,5 +1,6 @@
 local ModFolderTree = require("client.src.mods.ModFolderTree")
 local ModSettings = require("client.src.mods.ModSettings")
+local getNode = require("client.tests.ModFolderTreeUtils").getNode
 
 local function fakeMod(id, path, isVisible)
   return {id = id, path = path, isVisible = isVisible ~= false, subIds = {}}
@@ -24,8 +25,8 @@ end
 
 local function modIds(tree)
   local ids = {}
-  for _, node in ipairs(tree:getModNodesInOrder()) do
-    ids[#ids + 1] = node.mod.id
+  for _, mod in ipairs(tree:getModsInOrder()) do
+    ids[#ids + 1] = mod.id
   end
   return table.concat(ids, ",")
 end
@@ -54,8 +55,8 @@ end
 local function testModWithoutEntryShowsUnlessItsConfigHidesIt()
   local tree = buildFolderTree(installedCharacters())
 
-  assertEqual(tree:getEffectiveStatus(tree:getNodeByKey("chocola")), "shown", "chocola's status")
-  assertEqual(tree:getEffectiveStatus(tree:getNodeByKey("@builtin/madamq")), "hidden", "madamq's status")
+  assertEqual(tree:getEffectiveStatus(getNode(tree, "chocola")), "shown", "chocola's status")
+  assertEqual(tree:getEffectiveStatus(getNode(tree, "@builtin/madamq")), "hidden", "madamq's status")
 end
 
 local function testFolderCapsWhatIsInside()
@@ -64,8 +65,8 @@ local function testFolderCapsWhatIsInside()
   settings:setStatus("characters", "PPL/Gym Leaders/Misty", "shown")
   local tree = buildFolderTree(installedCharacters(), settings)
 
-  assertEqual(tree:getEffectiveStatus(tree:getNodeByKey("PPL/Gym Leaders/Misty")), "hidden", "misty's status in a hidden folder")
-  assertEqual(tree:getOwnStatus(tree:getNodeByKey("PPL/Gym Leaders/Misty")), "shown", "misty's own status")
+  assertEqual(tree:getEffectiveStatus(getNode(tree, "PPL/Gym Leaders/Misty")), "hidden", "misty's status in a hidden folder")
+  assertEqual(tree:getOwnStatus(getNode(tree, "PPL/Gym Leaders/Misty")), "shown", "misty's own status")
 end
 
 local function testLowerOwnStatusWinsOverItsFolder()
@@ -74,7 +75,7 @@ local function testLowerOwnStatusWinsOverItsFolder()
   settings:setStatus("characters", "PPL/Gym Leaders/Brock", "off")
   local tree = buildFolderTree(installedCharacters(), settings)
 
-  assertEqual(tree:getEffectiveStatus(tree:getNodeByKey("PPL/Gym Leaders/Brock")), "off", "brock's status")
+  assertEqual(tree:getEffectiveStatus(getNode(tree, "PPL/Gym Leaders/Brock")), "off", "brock's status")
 end
 
 local function testFolderStatusCapsEveryDepth()
@@ -82,7 +83,7 @@ local function testFolderStatusCapsEveryDepth()
   settings:setStatus("characters", "PPL", "off")
   local tree = buildFolderTree(installedCharacters(), settings)
 
-  assertEqual(tree:getEffectiveStatus(tree:getNodeByKey("PPL/Gym Leaders/Misty")), "off", "misty's status two folders down")
+  assertEqual(tree:getEffectiveStatus(getNode(tree, "PPL/Gym Leaders/Misty")), "off", "misty's status two folders down")
 end
 
 local function testChangesToTheSettingsApplyWithoutRebuilding()
@@ -91,7 +92,7 @@ local function testChangesToTheSettingsApplyWithoutRebuilding()
 
   settings:setStatus("characters", "chocola", "off")
 
-  assertEqual(tree:getEffectiveStatus(tree:getNodeByKey("chocola")), "off", "chocola's status")
+  assertEqual(tree:getEffectiveStatus(getNode(tree, "chocola")), "off", "chocola's status")
 end
 
 local function testOrderListsNamedChildrenFirst()
@@ -114,7 +115,7 @@ local function testOrderNamingMissingModsIsIgnored()
   local tree = buildFolderTree(installedCharacters(), settings)
 
   local names = {}
-  for _, child in ipairs(tree:getOrderedChildren(tree:getNodeByKey("PPL/Gym Leaders"))) do
+  for _, child in ipairs(tree:getOrderedChildren(getNode(tree, "PPL/Gym Leaders"))) do
     names[#names + 1] = child.name
   end
   assertEqual(table.concat(names, ","), "Misty,Brock", "the children")
@@ -125,14 +126,14 @@ local function testModInsideAModFolderComesAfterIt()
   local tree = buildFolderTree(mods)
 
   assertEqual(modIds(tree), "bundle,sub", "the mod order")
-  assertEqual(tree:getNodeByKey("bundle/sub").parent, tree:getNodeByKey("bundle"), "the sub mod's folder")
+  assertEqual(getNode(tree, "bundle/sub").parent, getNode(tree, "bundle"), "the sub mod's folder")
 end
 
 local function testNodeIsFoundByItsMod()
   local mods = installedCharacters()
   local tree = buildFolderTree(mods)
 
-  assertEqual(tree:getNodeOfMod(mods[3]).key, "PPL/Gym Leaders/Misty", "misty's key")
+  assertEqual(assert(tree:getNodeOfMod(mods[3])).key, "PPL/Gym Leaders/Misty", "misty's key")
 end
 
 local function rowKeys(rows)
@@ -162,7 +163,7 @@ end
 local function testFolderCountsTheModsAtAnyDepthInside()
   local tree = buildFolderTree(installedCharacters())
 
-  assertEqual(tree:countModsInsideEachFolder()[tree:getNodeByKey("PPL")], 3, "the mods in PPL")
+  assertEqual(tree:countModsInsideEachFolder()[getNode(tree, "PPL")], 3, "the mods in PPL")
 end
 
 local function testRowPositionIsAmongTheOrderedSiblings()
@@ -182,8 +183,8 @@ local function testStatusLimitIsTheFoldersEffectiveStatus()
   settings:setStatus("characters", "PPL", "hidden")
   local tree = buildFolderTree(installedCharacters(), settings)
 
-  assertEqual(tree:getHighestAllowedStatus(tree:getNodeByKey("PPL/Gym Leaders/Misty")), "hidden", "misty's limit")
-  assertEqual(tree:getHighestAllowedStatus(tree:getNodeByKey("chocola")), "shown", "chocola's limit at the top level")
+  assertEqual(tree:getHighestAllowedStatus(getNode(tree, "PPL/Gym Leaders/Misty")), "hidden", "misty's limit")
+  assertEqual(tree:getHighestAllowedStatus(getNode(tree, "chocola")), "shown", "chocola's limit at the top level")
 end
 
 -- the installed characters with a bundle holding one of its sub mods and naming others installed elsewhere
@@ -204,7 +205,7 @@ local function testBundleListsItsSubModsFromOtherFoldersAfterItsChildren()
   assertEqual(rowKeys(rows),
     "Bundles:0,Bundles/Team:1,Bundles/Team/Inside:2,PPL/Gym Leaders/Misty:2>,PPL/Ash:2>,PPL:0,chocola:0,@builtin:0",
     "the rows")
-  assertEqual(rows[4].linkedFrom, tree:getNodeByKey("Bundles/Team"), "the bundle misty is listed under")
+  assertEqual(rows[4].linkedFrom, getNode(tree, "Bundles/Team"), "the bundle misty is listed under")
 end
 
 local function testCollapsedBundleHidesItsSubMods()
@@ -218,7 +219,7 @@ local function testLinkedNodesAreTheInstalledSubModsOutsideTheBundle()
   local tree = buildFolderTree(charactersWithBundle())
 
   local linkedKeys = {}
-  for _, node in ipairs(tree:getSubModNodesOutsideFolder(tree:getNodeByKey("Bundles/Team"))) do
+  for _, node in ipairs(tree:getSubModNodesOutsideFolder(getNode(tree, "Bundles/Team"))) do
     linkedKeys[#linkedKeys + 1] = node.key
   end
 

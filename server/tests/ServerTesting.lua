@@ -62,16 +62,19 @@ function ServerTesting.addToLeaderboard(lb, player)
   lb:importData({rowHeader, dataRow})
 end
 
+-- Returns a server with the test players and no real sockets or database, and the list its logins are recorded in
+---@return Server server
+---@return {publicPlayerID: integer, releaseVersion: string?}[] logins
 function ServerTesting.getTestServer()
   MockPersistence.setTestData(ServerTesting.players)
   local testServer = Server(false, MockPersistence)
   testServer:initializePlayerData("", playerData)
 
   -- records logins instead of writing them to the database
+  local logins = {}
   testServer.database = {
-    logins = {},
-    insertLogin = function(self, publicPlayerID, releaseVersion)
-      self.logins[#self.logins + 1] = {publicPlayerID = publicPlayerID, releaseVersion = releaseVersion}
+    insertLogin = function(_, publicPlayerID, releaseVersion)
+      logins[#logins + 1] = {publicPlayerID = publicPlayerID, releaseVersion = releaseVersion}
       return true
     end
   }
@@ -93,7 +96,7 @@ function ServerTesting.getTestServer()
     self.lastProcessTime = os.time()
   end
 
-  return testServer
+  return testServer, logins
 end
 
 ---@param server Server

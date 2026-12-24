@@ -28,6 +28,7 @@ local HINT_BUTTON_HEIGHT = 48
 
 -- Scene for a puzzle mode instance of the game
 ---@class PuzzleGameScene : GameBaseScene
+---@field battleRoom BattleRoom
 ---@field player Player
 ---@field puzzleSet PuzzleSet?
 ---@field puzzleSetIterator PuzzleSetIterator?
@@ -46,6 +47,7 @@ local HINT_BUTTON_HEIGHT = 48
 ---@field playerStack PlayerStack? Player stack associated with the current puzzle run
 local PuzzleGameScene = class(
   function (self, sceneParams)
+    self.battleRoom = sceneParams.battleRoom
     self.music = "inherit"
     self.fadeOutMusicOnGameOver = false
     self.saveReplay = false
@@ -85,14 +87,14 @@ PuzzleGameScene.name = "PuzzleGameScene"
 function PuzzleGameScene:getStageTrack()
   local activeTrack = SoundController.activeTrack
   if activeTrack and activeTrack.changeMusic and activeTrack:isPlaying() then
-    return activeTrack --[[@as StageTrack]]
+    return activeTrack
   end
   return GameBaseScene.getStageTrack(self)
 end
 
 function PuzzleGameScene:getCurrentPuzzle()
-  assert(self.puzzleSetIterator)
-  local currentPuzzleIndices = self.puzzleSetIterator:currentPuzzle()
+  local puzzleSetIterator = assert(self.puzzleSetIterator)
+  local currentPuzzleIndices = puzzleSetIterator:currentPuzzle()
 
   if currentPuzzleIndices then
     local puzzle = PuzzleSetIterator.getPuzzleFromIndices(self.puzzleSet, currentPuzzleIndices)
@@ -123,13 +125,8 @@ end
 
 function PuzzleGameScene:customLoad()
   -- we cache the player's input configuration here so that only inputs from this config can start the next puzzle
-  local firstPlayer = self.match.players[1]
-  assert(firstPlayer, "PuzzleGameScene requires a player")
-  assert(firstPlayer.human, "PuzzleGameScene expects a human-controlled player")
-  ---@cast firstPlayer Player
-  self.player = firstPlayer
-  local playerStack = self.player.stack
-  assert(playerStack, "PuzzleGameScene requires an associated player stack")
+  self.player = self.battleRoom.players[1]
+  local playerStack = self.match:getStackOfPlayer(self.player)
   self.playerStack = playerStack
 
   -- Override drawTimer to prevent elapsed time display in puzzles
@@ -164,7 +161,7 @@ function PuzzleGameScene:customLoad()
   local relativeBarPos = {barAbsoluteX - elementX, barAbsoluteY - elementY}
   local relativeOvertimePos = {overtimeAbsoluteX - elementX, overtimeAbsoluteY - elementY}
   
-  self.multibarElement = MultibarElement({
+  local multibarElement = MultibarElement({
     layoutRules = {floating = Layout.floatAt("leftTop", elementX, elementY)},
     stack = stack,
     framePos = {baseX - elementX, baseY - elementY},
@@ -176,16 +173,19 @@ function PuzzleGameScene:customLoad()
   })
   
   
-  self.uiRoot:addChild(self.multibarElement)
+  self.multibarElement = multibarElement
+  self.uiRoot:addChild(multibarElement)
   
   -- the pause screen covers the match, so what is drawn over the match hides with it
   self.match:connectSignal("pauseChanged", self, function(subscriber, match)
-    self.multibarElement:setVisibility(not match.isPaused)
-    if self.puzzleDisplays then
-      self.puzzleDisplays:setVisibility(not match.isPaused)
+    multibarElement:setVisibility(not match.isPaused)
+    local puzzleDisplays = self.puzzleDisplays
+    if puzzleDisplays then
+      puzzleDisplays:setVisibility(not match.isPaused)
     end
-    if self.hintButton then
-      self.hintButton:setVisibility(not match.isPaused)
+    local hintButton = self.hintButton
+    if hintButton then
+      hintButton:setVisibility(not match.isPaused)
     end
   end)
   
@@ -197,14 +197,15 @@ function PuzzleGameScene:customLoad()
     local stackRightEdge = stack.frameOriginX * stack.gfxScale + (stackWidth * stack.gfxScale)
     
     -- the goal display over the help display, right of the stack
-    self.puzzleDisplays = ui.UiElement({
+    local puzzleDisplays = ui.UiElement({
       layoutRules = {
         layoutDirection = "topToBottom",
         childGap = GOAL_HELP_GAP,
         floating = Layout.floatAt("leftTop", stackRightEdge + 2, GOAL_DISPLAY_Y)
       }
     })
-    self.uiRoot:addChild(self.puzzleDisplays)
+    self.puzzleDisplays = puzzleDisplays
+    self.uiRoot:addChild(puzzleDisplays)
 
     self.puzzleGoalDisplay = PuzzleGoalDisplay({
       puzzle = currentPuzzle,
@@ -215,14 +216,15 @@ function PuzzleGameScene:customLoad()
       layoutRules = {sizing = {vertical = Layout.fit(HELP_DISPLAY_Y - GOAL_DISPLAY_Y - GOAL_HELP_GAP)}}
     })
     goalSpace:addChild(self.puzzleGoalDisplay)
-    self.puzzleDisplays:addChild(goalSpace)
+    puzzleDisplays:addChild(goalSpace)
 
-    self.puzzleHelpDisplay = PuzzleHelpDisplay({
+    local puzzleHelpDisplay = PuzzleHelpDisplay({
       puzzle = currentPuzzle,
       puzzleGame = self,
       stack = stack.engine
     })
-    self.puzzleDisplays:addChild(self.puzzleHelpDisplay)
+    self.puzzleHelpDisplay = puzzleHelpDisplay
+    puzzleDisplays:addChild(puzzleHelpDisplay)
 
     -- a touch player has no hint key; a solution's playback match is a controller stack and gets no button
     if stack.engine.inputMethod == "touch" and currentPuzzle.solution then
@@ -232,7 +234,7 @@ function PuzzleGameScene:customLoad()
 
     -- If solution is playing (non-move puzzle with hint used), show the hint state
     if self.hintUsed and currentPuzzle.puzzleType ~= "moves" then
-      self.puzzleHelpDisplay:transitionToState("hint_shown")
+      puzzleHelpDisplay:transitionToState("hint_shown")
     end
   end
 end
@@ -249,8 +251,9 @@ function PuzzleGameScene:createHintButton(x, y, labelKey)
     },
     label = ui.Label.createBody({text = labelKey, fontSize = 20}),
     onClick = function()
-      if self.puzzleHelpDisplay and not self.match.ended and not self.match.isPaused then
-        self.puzzleHelpDisplay:requestHint()
+      local puzzleHelpDisplay = self.puzzleHelpDisplay
+      if puzzleHelpDisplay and not self.match.ended and not self.match.isPaused then
+        puzzleHelpDisplay:requestHint()
       end
     end
   })
@@ -273,8 +276,9 @@ function PuzzleGameScene:customRun()
     return
   end
   local inputSource = self.player.inputSource
-  if self.puzzleHelpDisplay and inputSource:isAnyPressed() then
-    self.puzzleHelpDisplay:resetIdleTimer()
+  local puzzleHelpDisplay = self.puzzleHelpDisplay
+  if puzzleHelpDisplay and inputSource:isAnyPressed() then
+    puzzleHelpDisplay:resetIdleTimer()
   end
 
   if inputSource:isPressed(UIKeyPress.RESET_PUZZLE) then
@@ -284,11 +288,11 @@ function PuzzleGameScene:customRun()
     end
   end
   
-  if self.puzzleHelpDisplay then
+  if puzzleHelpDisplay then
     if not inputSource:isHeld(UIKeyPress.SHOW_PUZZLE_HELP) then
-      self.puzzleHelpDisplay:onTauntUp()
+      puzzleHelpDisplay:onTauntUp()
     elseif not self.match.ended and not self.match.isPaused then
-      self.puzzleHelpDisplay:onTauntDown()
+      puzzleHelpDisplay:onTauntDown()
     end
   end
 end
@@ -301,15 +305,16 @@ end
 -- Only offered while other puzzles remain, as there is nothing to skip ahead to otherwise
 ---@return MenuItem[]
 function PuzzleGameScene:customPauseMenuItems()
-  if not (self.puzzleSetIterator and self.puzzleSetIterator:hasPuzzlesAfterCurrent()) then
+  local puzzleSetIterator = self.puzzleSetIterator
+  if not (puzzleSetIterator and puzzleSetIterator:hasPuzzlesAfterCurrent()) then
     return {}
   end
 
   return {
-    ui.ButtonMenuItem({title = "pause_skip_puzzle", onClick = function()
+    ui.ButtonMenuItem({title = "pause_skip_puzzle"}, function()
       self:playValidationSfx()
       self:skipPuzzle()
-    end}),
+    end),
   }
 end
 
@@ -365,10 +370,10 @@ function PuzzleGameScene:recordPuzzleSolution()
   
   currentPuzzle.solution = inputs
   
-  if self.puzzleSetIterator and self.puzzleSet then
-    local puzzleSet = self.puzzleSet
-    ---@cast puzzleSet PuzzleSet
-    local currentIndices = self.puzzleSetIterator:currentPuzzle()
+  local puzzleSet = self.puzzleSet
+  local puzzleSetIterator = self.puzzleSetIterator
+  if puzzleSetIterator and puzzleSet then
+    local currentIndices = puzzleSetIterator:currentPuzzle()
     if currentIndices then
       local targetIndices = {unpack(currentIndices)}
       local puzzleIndex = table.remove(targetIndices)
@@ -377,13 +382,10 @@ function PuzzleGameScene:recordPuzzleSolution()
       
       local targetPuzzleSet = sourceRootPuzzleSet
       for _, index in ipairs(adjustedPath) do
-        if targetPuzzleSet.puzzleSets and targetPuzzleSet.puzzleSets[index] then
-          targetPuzzleSet = targetPuzzleSet.puzzleSets[index]
-        end
+        targetPuzzleSet = targetPuzzleSet.puzzleSets[index] or targetPuzzleSet
       end
       
-      if sourceRootPuzzleSet and sourceRootPuzzleSet.saveTargetPuzzleToFile and targetPuzzleSet then
-        ---@cast targetPuzzleSet PuzzleSet
+      if sourceRootPuzzleSet.saveTargetPuzzleToFile then
         sourceRootPuzzleSet:saveTargetPuzzleToFile(targetPuzzleSet, puzzleIndex, currentPuzzle)
       end
     end
@@ -410,7 +412,7 @@ function PuzzleGameScene:customGameOverSetup()
     self:savePuzzleRecordResult(not self.hintUsed)
     self:recordPuzzleSolution()
 
-    local puzzleIndices = PuzzleGameScene.setupNextPuzzle(GAME.battleRoom, self.puzzleSetIterator, self.puzzleSet, not self.hintUsed)
+    local puzzleIndices = PuzzleGameScene.setupNextPuzzle(self.battleRoom, self.puzzleSetIterator, self.puzzleSet, not self.hintUsed)
     if puzzleIndices then
     else
       self.puzzleSetIterator = nil
@@ -479,7 +481,8 @@ end
 -- Moves the current puzzle to the end of this session's queue and continues with the next one
 -- The reordering only lasts for this session, the puzzle menu builds a fresh iterator when returning to it
 function PuzzleGameScene:skipPuzzle()
-  local deferred = self.puzzleSetIterator:deferCurrentPuzzle()
+  local puzzleSetIterator = assert(self.puzzleSetIterator)
+  local deferred = puzzleSetIterator:deferCurrentPuzzle()
   assert(deferred, "Tried to skip the last remaining puzzle of the session")
   self:restartAtCurrentPuzzle()
 end
@@ -494,9 +497,9 @@ function PuzzleGameScene:restartAtCurrentPuzzle(matchOptions)
   -- Abort the current match to properly end it and reset BattleRoom state to Setup
   self.match:abort()
 
-  PuzzleGameScene.setupNextPuzzle(GAME.battleRoom, self.puzzleSetIterator, self.puzzleSet, false)
+  PuzzleGameScene.setupNextPuzzle(self.battleRoom, self.puzzleSetIterator, self.puzzleSet, false)
 
-  GAME.battleRoom:startMatch(nil, matchOptions)
+  self.battleRoom:startMatch(nil, matchOptions)
 end
 
 -- Execute a single hint (position cursor and swap)

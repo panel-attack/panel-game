@@ -18,6 +18,7 @@ local lastFinishedMatchReplayBeforeTheTests = GAME.lastFinishedMatchReplay
 
 ---@return ClientMatch
 local function createRunningVersusMatch()
+  ---@type Player[]
   local players = {}
   for i = 1, 2 do
     local player = Player.createLocalPlayerFromConfig()
@@ -30,8 +31,9 @@ local function createRunningVersusMatch()
   end
   local match = ClientMatch.createFromGameMode(players, GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), GeneratorSource(1, true), false)
   match:start()
-  for _, stack in ipairs(match.stacks) do
-    stack.engine:receiveConfirmedInput(string.rep(stack.engine:idleInput(), 10))
+  for _, player in ipairs(players) do
+    local engine = match:getStackOfPlayer(player).engine
+    engine:receiveConfirmedInput(string.rep(engine:idleInput(), 10))
   end
   match:run()
   return match
@@ -107,7 +109,7 @@ local function aFinishedMatchSendsItsOwnReplay()
   local match = createRunningVersusMatch()
   match:abort()
 
-  local replay = BugReport.findFinishedReplay(match)
+  local replay = assert(BugReport.findFinishedReplay(match), "The report should send a replay")
   assert(replay == match.replay and replay.metadata.completed, "The report should send the match's finished replay")
   assert(replay.stacks[1].inputs, "The finished replay should hold the inputs")
   match:deinit()
@@ -127,8 +129,7 @@ local function noiseAtScale(scale)
 end
 
 local function aScreenshotIsSentAsItsPngInBase64()
-  local png = BugReport.takeScreenshot(noiseAtScale)
-  ---@cast png -nil
+  local png = assert(BugReport.takeScreenshot(noiseAtScale))
   local report = BugReport.collect("", nil, png)
 
   assert(love.data.decode("string", "base64", report.screenshot) == png:getString(), "The report should hold the PNG")

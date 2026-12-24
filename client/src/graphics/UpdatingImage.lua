@@ -36,7 +36,7 @@ end
 -- The scroll runs on the animator of the scene showing it, so it only moves while that scene is shown.
 ---@class UpdatingImage
 ---@field image love.Texture
----@field drawables Drawable[] the image's one drawable
+---@field drawables ImageDrawable[] the image's one drawable
 ---@field scrolls {property: string, speed: number, length: number}[] the scrolls of a tiled image, none for a stretched one
 ---@field animator Animator? the animator running the scroll
 ---@overload fun(image: love.Texture, tiled: boolean, speedX: number?, speedY: number?, width: number?, height: number?): UpdatingImage
@@ -60,8 +60,9 @@ function UpdatingImage:play(animator)
     return
   end
   local drawable = self.drawables[1]
-  if self.animator then
-    self.animator:stop(drawable)
+  local previousAnimator = self.animator
+  if previousAnimator then
+    previousAnimator:stop(drawable)
   end
   self.animator = animator
   for _, scroll in ipairs(self.scrolls) do
@@ -71,8 +72,9 @@ end
 
 -- Stops the scroll on the animator running it, where it is
 function UpdatingImage:stop()
-  if self.animator then
-    self.animator:stop(self.drawables[1])
+  local animator = self.animator
+  if animator then
+    animator:stop(self.drawables[1])
     self.animator = nil
   end
 end

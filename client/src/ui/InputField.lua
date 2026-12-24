@@ -86,10 +86,9 @@ function(self, options)
   else
     self:setLayoutRule("childAlignment", Layout.CENTER_VERTICALLY)
   end
-  self.valueLabel = Label({text = self.value, translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = FONT_SIZE,
-                           wraps = self.wrapsText, shrinksToFit = not self.wrapsText,
-                           textColorName = Theme.TEXT_COLOR_NAMES.NORMAL,
-                           layoutRules = labelLayoutRules})
+  self.valueLabel = Label({text = self.value, translate = false, fontSize = FONT_SIZE, wraps = self.wrapsText,
+                           shrinksToFit = not self.wrapsText, layoutRules = labelLayoutRules},
+                          Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
   self:addChild(self.valueLabel)
 
   self.isEditing = false
@@ -245,15 +244,17 @@ end
 
 -- Runs onConfirm, for return pressed while the field is edited
 function InputField:confirm()
-  if self.onConfirm then
-    self.onConfirm()
+  local onConfirm = self.onConfirm
+  if onConfirm then
+    onConfirm()
   end
 end
 
 -- Runs onCancel, for escape pressed while the field is edited
 function InputField:cancel()
-  if self.onCancel then
-    self.onCancel()
+  local onCancel = self.onCancel
+  if onCancel then
+    onCancel()
   end
 end
 
@@ -313,8 +314,9 @@ function InputField:setValue(value)
 end
 
 function InputField:tellValueChanged()
-  if self.onValueChange then
-    self.onValueChange(self.value)
+  local onValueChange = self.onValueChange
+  if onValueChange then
+    onValueChange(self.value)
   end
 end
 

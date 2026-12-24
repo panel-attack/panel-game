@@ -64,16 +64,17 @@ local function takeScreenshot()
 end
 
 local function handleCopy()
-  local activeScene = GAME.navigationStack:getActiveScene()
-  if activeScene and activeScene.match and activeScene.match.stacks[1] then
+  local match = GAME.navigationStack:getActiveScene().match
+  if match and match.stacks[1] then
     local stacks = {}
-    local match = activeScene.match
 
     for i = 1, #match.players do
       local player = match.players[i]
-      if player.stack.engine.toPuzzleInfo then
-        stacks["P" .. i] = player.stack.engine:toPuzzleInfo()
-        stacks["P" .. i]["Player"] = player.name
+      local engineStack = match.stacks[i].engine
+      local puzzleInfo = engineStack:toPuzzleInfo()
+      if puzzleInfo then
+        puzzleInfo["Player"] = player.name
+        stacks["P" .. i] = puzzleInfo
       end
     end
 
@@ -95,13 +96,11 @@ local function handlePaste()
 end
 
 local function handleDumpAttackPattern(playerNumber)
-  local activeScene = GAME.navigationStack:getActiveScene()
-
-  if activeScene and activeScene.match then
-    local player = activeScene.match.players[playerNumber]
-
-    if player and player.stack then
-      local data, state = player.stack:getAttackPatternData()
+  local match = GAME.navigationStack:getActiveScene().match
+  if match then
+    local stack = match.stacks[playerNumber]
+    if match.players[playerNumber] and stack then
+      local data, state = stack:getAttackPatternData()
       if data then
         FileUtils.writeJson("training", data.extraInfo.dateGenerated .. "_" .. data.extraInfo.playerName .. "_" .. data.extraInfo.gpm .. "gpm.json", data, state)
       else
@@ -113,8 +112,9 @@ local function handleDumpAttackPattern(playerNumber)
 end
 
 local function modifyWinCounts(functionIndex)
-  if GAME.battleRoom then
-    local players = GAME.battleRoom.players
+  local battleRoom = GAME.battleRoom
+  if battleRoom then
+    local players = battleRoom.players
     if players[1] then
       if functionIndex == 1 then -- Add to P1's win count
         players[1].modifiedWins = math.max(0, players[1].modifiedWins + 1)

@@ -159,10 +159,11 @@ local function elementAt(x, y)
 end
 
 -- Returns the element or the closest of its parents that has the handler, looking no further up than an element with
--- an activate action
+-- an activate action, and that handler
 ---@param element UiElement?
 ---@param handler string
 ---@return UiElement?
+---@return function?
 local function handlerOf(element, handler)
   while element and not element[handler] do
     if element.activate then
@@ -170,7 +171,7 @@ local function handlerOf(element, handler)
     end
     element = element.parent
   end
-  return element
+  return element, element and element[handler]
 end
 
 ---@return InputSource # the source of the player whose input device is touch, or else the any-player source
@@ -210,11 +211,10 @@ end
 
 -- Hands the touch over, once it moved far enough, to the closest of the touched element and its parents that takes drags
 -- or scrolls the way the touch moved, so the touched element is no longer pressed
+---@param touched UiElement
 ---@param x number
 ---@param y number
-local function startDrag(x, y)
-  local touched = touchHandler.touchedElement
-  ---@cast touched UiElement
+local function startDrag(touched, x, y)
   local movedX = math.abs(x - touchHandler.touchX)
   local movedY = math.abs(y - touchHandler.touchY)
   if movedX < DRAG_THRESHOLD and movedY < DRAG_THRESHOLD then
@@ -230,8 +230,9 @@ local function startDrag(x, y)
   touched:setPressed(false)
   if element.onDrag then
     touchHandler.draggingElement = element
-    if element.onTouch and element ~= handlerOf(touched, "onTouch") then
-      element:onTouch(touchHandler.touchX, touchHandler.touchY)
+    local onTouch = element.onTouch
+    if onTouch and element ~= handlerOf(touched, "onTouch") then
+      onTouch(element, touchHandler.touchX, touchHandler.touchY)
     end
   else
     touchHandler.scrollingElement = element
@@ -241,11 +242,12 @@ local function startDrag(x, y)
 end
 
 -- Scrolls the scrolling element by how far the touch moved since it landed
+---@param scrollingElement UiElement
 ---@param x number
 ---@param y number
-local function scrollWithTouch(x, y)
+local function scrollWithTouch(scrollingElement, x, y)
   local handler = touchHandler
-  handler.scrollingElement:setScroll(handler.scrollStartX + x - handler.touchX, handler.scrollStartY + y - handler.touchY)
+  scrollingElement:setScroll(handler.scrollStartX + x - handler.touchX, handler.scrollStartY + y - handler.touchY)
 end
 
 -- Ends the typing into a field when the touch is off it and what belongs to it, which closes a phone's keyboard
@@ -279,9 +281,9 @@ function touchHandler:touch(x, y)
   element:setPressed(true)
   selectTouchedChild(element)
   givePressesToTouchedParts(element)
-  local handler = handlerOf(element, "onTouch")
-  if handler then
-    handler:onTouch(x, y)
+  local handler, onTouch = handlerOf(element, "onTouch")
+  if onTouch then
+    onTouch(handler, x, y)
   end
 end
 
@@ -307,12 +309,14 @@ function touchHandler:drag(x, y)
   end
   self.draggedThisFrame = true
   if not self.draggingElement and not self.scrollingElement then
-    startDrag(x, y)
+    startDrag(self.touchedElement, x, y)
   end
-  if self.draggingElement then
-    self.draggingElement:onDrag(x, y)
-  elseif self.scrollingElement then
-    scrollWithTouch(x, y)
+  local draggingElement, scrollingElement = self.draggingElement, self.scrollingElement
+  local onDrag = draggingElement and draggingElement.onDrag
+  if onDrag then
+    onDrag(draggingElement, x, y)
+  elseif scrollingElement then
+    scrollWithTouch(scrollingElement, x, y)
   end
 end
 
@@ -326,13 +330,14 @@ function touchHandler:release(x, y)
   if not touched then
     return
   end
-  local handler
+  local handler, onRelease
   local isTap = false
   if canStillBeTouched(touched) then
-    if self.scrollingElement then
-      scrollWithTouch(x, y)
+    local scrollingElement = self.scrollingElement
+    if scrollingElement then
+      scrollWithTouch(scrollingElement, x, y)
     else
-      handler = handlerOf(self.draggingElement or touched, "onRelease")
+      handler, onRelease = handlerOf(self.draggingElement or touched, "onRelease")
       -- a touch a parent took over as a drag is no tap on the element it landed on
       isTap = (not self.draggingElement or self.draggingElement == touched) and touched:inBounds(x, y)
     end
@@ -344,12 +349,13 @@ function touchHandler:release(x, y)
   self.scrollingElement = nil
   self.holdTimer = 0
   self.draggedThisFrame = false
-  if handler then
-    handler:onRelease(x, y, secondsHeld)
+  if onRelease then
+    onRelease(handler, x, y, secondsHeld)
   end
   -- the release handler may have taken the element off the screen
-  if isTap and touched.activate and canStillBeTouched(touched) then
-    touched:activate(getTouchInputSource(), secondsHeld)
+  local activate = touched.activate
+  if isTap and activate and canStillBeTouched(touched) then
+    activate(touched, getTouchInputSource(), secondsHeld)
   end
 end
 
@@ -371,8 +377,9 @@ function touchHandler:scroll(x, y, dx, dy)
   if not element then
     return
   end
-  if element.onScroll then
-    element:onScroll(dx, dy)
+  local onScroll = element.onScroll
+  if onScroll then
+    onScroll(element, dx, dy)
   else
     element:scrollBy(dx * touchHandler.WHEEL_SCROLL_STEP, dy * touchHandler.WHEEL_SCROLL_STEP)
   end
@@ -389,10 +396,10 @@ function touchHandler:update(dt)
     self.draggedThisFrame = false
     return
   end
-  local handler = handlerOf(touched, "onHold")
-  if handler and canStillBeTouched(touched) and touched:inBounds(input.mouse.x, input.mouse.y) then
+  local handler, onHold = handlerOf(touched, "onHold")
+  if onHold and canStillBeTouched(touched) and touched:inBounds(input.mouse.x, input.mouse.y) then
     self.holdTimer = self.holdTimer + dt
-    handler:onHold(self.holdTimer)
+    onHold(handler, self.holdTimer)
   end
 end
 

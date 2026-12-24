@@ -11,15 +11,12 @@ local CAPTION_FONT_SIZE = 13
 local VALUE_FONT_SIZE = 20
 
 -- Returns a small line of the tile, over or under its value
----@param options LabelTextOptions
+---@param options LabelOptions
 ---@return Label
 local function createSmallLine(options)
-  ---@cast options LabelOptions
-  options.fontName = Theme.FONT_NAMES.STRONG
   options.fontSize = CAPTION_FONT_SIZE
-  options.textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE
   options.shrinksToFit = true
-  return Label(options)
+  return Label(options, Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.SUBTITLE)
 end
 
 ---@class MenuCardTileOptions : UiElementOptions
@@ -46,8 +43,8 @@ function(self, options)
     self:setLayoutRule("childAlignment", Layout.CENTER_HORIZONTALLY)
   end
   self.captionLabel = createSmallLine({text = options.caption})
-  self.valueLabel = Label({text = options.value, translate = false, fontName = Theme.FONT_NAMES.HEADING, fontSize = VALUE_FONT_SIZE,
-                           textColorName = Theme.TEXT_COLOR_NAMES.NORMAL, shrinksToFit = true})
+  self.valueLabel = Label({text = options.value, translate = false, fontSize = VALUE_FONT_SIZE, shrinksToFit = true},
+                          Theme.FONT_NAMES.HEADING, Theme.TEXT_COLOR_NAMES.NORMAL)
   self:addChild(self.captionLabel)
   self:addChild(self.valueLabel)
   if options.detail then

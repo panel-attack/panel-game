@@ -21,7 +21,7 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 
 ---@class ClientMatch
 ---@field players (Player|ChallengeModePlayer)[]
----@field stacks (PlayerStack|ChallengeModePlayerStack)[]
+---@field stacks (PlayerStack|ChallengeModePlayerStack)[] each player's, in the order of the players, then an attack engine's; empty before the match starts
 ---@field engine Match
 ---@field matchRules MatchRules
 ---@field replay ReplayV3
@@ -35,7 +35,7 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 ---@field online boolean? if the players in the match are remote
 ---@field spectators string[] list of spectators in an online game
 ---@field spectatorString string newLine concatenated version of spectators for display
----@field winners MatchParticipant[]
+---@field winners (Player|ChallengeModePlayer)[]? nil until the match has ended
 ---@field panelSource PanelSource
 ---@field gameMode GameMode
 ---@field stackSettings table<MatchParticipant, StackSettings> what each player's stack is created with, unless made from a replay
@@ -61,6 +61,7 @@ local ClientMatch = class(
 function(self, players, ranked)
   assert(players)
   self.players = players
+  self.stacks = {}
   self.ranked = ranked
 
   self.supportsPause = false
@@ -149,22 +150,17 @@ function ClientMatch.createFromReplay(replay, players)
 
     if not players[stackMetadata.stackIndex] then
       if stackData.stackType == 1 then
-        ---@cast stackMetadata StackMetadata
         players[stackMetadata.stackIndex] = Player.createFromReplayMetadata(stackMetadata)
       elseif stackData.stackType == 2 then
-        ---@cast stackMetadata SimulatedStackMetadata
         players[stackMetadata.stackIndex] = ChallengeModePlayer.createFromReplayMetadata(stackMetadata)
       end
     end
   end
 
-  ---@type ClientMatch
-  ---@diagnostic disable-next-line: param-type-mismatch
   local clientMatch = ClientMatch(players, replay.metadata.ranked)
   clientMatch.replay = replay
   clientMatch.engine = engine
   clientMatch.supportsPause = #players == 1 and players[1].isLocal
-  clientMatch.stacks = {}
   clientMatch.spectators = {}
   clientMatch.spectatorString = ""
 
@@ -172,12 +168,11 @@ function ClientMatch.createFromReplay(replay, players)
 
   clientMatch.players = players
 
-  for i, player in ipairs(clientMatch.players) do
+  for i, player in ipairs(players) do
     local clientStack = player:createClientStack(clientMatch.engine.stacks[i], player:getStackSettings())
     if replay.metadata.completed then
       clientStack:setMaxRunsPerFrame(1)
-    elseif not clientMatch:hasLocalPlayer() and player.human then
-      ---@cast clientStack PlayerStack
+    elseif not clientMatch:hasLocalPlayer() then
       clientStack:enableCatchup(true)
     end
     clientMatch.stacks[i] = clientStack
@@ -191,18 +186,11 @@ end
 function ClientMatch:setupFromGameMode()
   self.engine = Match(self.panelSource, self.matchRules)
 
-  self.stacks = {}
-
-  for i, player in ipairs(self.players) do
+  ---@type MatchParticipant[]
+  local participants = self.players
+  for i, player in ipairs(participants) do
     local stackSettings = self.stackSettings[player]
-    local engineStack
-    if player.human then
-      engineStack = self.engine:createStackWithSettings(stackSettings.levelData, player.isLocal, stackSettings.inputMethod)
-    else
-      ---@cast player ChallengeModePlayer
-      engineStack = self.engine:createSimulatedStackWithSettings(player.settings.attackEngineSettings, player.settings.healthSettings)
-    end
-
+    local engineStack = player:createEngineStack(self.engine, stackSettings)
     self.stacks[i] = player:createClientStack(engineStack, stackSettings)
   end
 
@@ -216,7 +204,7 @@ function ClientMatch:setupFromGameMode()
         attackSettings = player.settings.attackEngineSettings,
         match = self,
       })
-      self.engine:addTarget(engineStack, player.stack.engine)
+      self.engine:addTarget(engineStack, self:getStackOfPlayer(player).engine)
       self.stacks[#self.stacks+1] = attackEngineHost
     end
   elseif self.stackInteraction == GameModes.StackInteractions.SELF then
@@ -250,9 +238,8 @@ function ClientMatch:run()
   end
 
   for _, stack in ipairs(self.stacks) do
-    if stack.is_local and stack.send_controls and not stack:game_ended() then
-      ---@cast stack PlayerStack
-      stack:send_controls()
+    if stack.is_local and not stack:game_ended() then
+      stack:sendControls()
     end
   end
 
@@ -390,7 +377,7 @@ function ClientMatch:getWinningPlayerCharacter()
   local maxWins = -1
   for i = 1, #self.players do
     if self.players[i].wins > maxWins then
-      character = self.players[i].stack.character
+      character = self.stacks[i].character
       maxWins = self.players[i].wins
     end
   end
@@ -433,41 +420,7 @@ function ClientMatch:finalizeReplay()
     end
 
     for i, stack in ipairs(self.stacks) do
-      local stackIndex = tableUtils.indexOf(self.engine.stacks, stack.engine)
-      ---@type BaseStackMetadata
-      local metadata = {
-        stackIndex = stackIndex,
-        renderIndex = stack.renderIndex,
-        characterId = stack.character.id,
-        panelId = stack.panels_dir,
-      }
-
-      local player = stack.player
-      if player then
-        metadata.wins = player.wins
-        if player.human then
-          ---@cast metadata StackMetadata
-          ---@cast player Player
-          metadata.name = player.name
-          metadata.publicId = player.publicId
-          if stack.level then
-            metadata.level = stack.level
-          elseif stack.difficulty then
-            metadata.difficulty = stack.difficulty
-          end
-          metadata.analytics = player.stack.analytic.data
-          ---@diagnostic disable-next-line: inject-field
-          metadata.analytics.score = player.stack.engine.score
-          ---@diagnostic disable-next-line: inject-field
-          metadata.analytics.rating = player.rating
-        else
-          ---@cast metadata SimulatedStackMetadata
-          ---@cast player ChallengeModePlayer
-          metadata.challengeModeDifficulty = player.settings.difficulty
-          metadata.stageIndex = player.settings.level
-        end
-      end
-      replay.metadata.stacks[i] = metadata
+      replay.metadata.stacks[i] = stack:toReplayMetadata(tableUtils.indexOf(self.engine.stacks, stack.engine))
     end
 
     ReplayV3.finalizeReplay(self.engine, self.replay)
@@ -705,7 +658,7 @@ end
 -- prevents running graphics related processes, e.g. cards, popFX
 function ClientMatch:removeCanvases()
   for i = 1, #self.players do
-    self.players[i].stack.canvas = nil
+    self.stacks[i].canvas = nil
   end
 end
 
@@ -727,33 +680,48 @@ function ClientMatch:draw_pause(title, subtitle)
   GraphicsUtil.printf(loc(subtitle), 0, ClientMatch.PAUSE_SUBTITLE_Y, consts.CANVAS_WIDTH, "center", nil, 1)
 end
 
+-- Returns the stack the player plays on in this match, once it has started
+---@param player Player one of the match's players
+---@return PlayerStack
+---@overload fun(self: ClientMatch, player: ChallengeModePlayer): ChallengeModePlayerStack
+function ClientMatch:getStackOfPlayer(player)
+  for i, matchPlayer in ipairs(self.players) do
+    if matchPlayer == player then
+      return self.stacks[i]
+    end
+  end
+  error(player.name .. " does not play in this match")
+end
+
+-- Returns the players who won the match, none until it has ended
+---@return (Player|ChallengeModePlayer)[]
 function ClientMatch:getWinners()
-  if not self.winners and self.engine:hasEnded() then
-    local winningStacks = self.engine:getWinners()
-    local winners = {}
-    for _, stack in ipairs(winningStacks) do
-      for _, player in ipairs(self.players) do
-        if player.stack.engine == stack then
+  if self.winners then
+    return self.winners
+  end
+  local winners = {}
+  if self.engine:hasEnded() then
+    for _, stack in ipairs(self.engine:getWinners()) do
+      for i, player in ipairs(self.players) do
+        if self.stacks[i].engine == stack then
           winners[#winners+1] = player
           break
         end
       end
     end
     self.winners = winners
-    return self.winners
-  else
-    return self.winners
   end
+  return winners
 end
 
 -- Returns the player who won the match alone, nil while it runs and when it was aborted, drawn or won by several
----@return MatchParticipant?
+---@return (Player|ChallengeModePlayer)?
 function ClientMatch:getSoleWinner()
   if self.engine.aborted then
     return nil
   end
   local winners = self:getWinners()
-  if winners and #winners == 1 then
+  if #winners == 1 then
     return winners[1]
   end
 end

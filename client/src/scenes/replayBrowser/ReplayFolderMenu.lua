@@ -115,12 +115,12 @@ function ReplayFolderMenu:getChangeCount()
 end
 
 ---@param entry ReplayEntry
----@return ReplayBrowserRow?
+---@return ReplayOpeningRow?
 function ReplayFolderMenu:getRowTowards(entry)
   self.library:listFolderNow(self.path)
   self:refresh()
   local name = entry:getFolder():sub(#self.path + 2):match("^[^/]+")
-  return name and self.rowCache[getFolderRowKey(name)]
+  return name and self.openingRows[getFolderRowKey(name)]
 end
 
 return ReplayFolderMenu

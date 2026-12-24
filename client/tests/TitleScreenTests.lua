@@ -69,12 +69,14 @@ end
 
 -- Returns the left, top, width and height the logo is drawn at on the screen
 ---@param titleScreen TitleScreenScene
----@return number x, number y, number width, number height
+---@return number x, number y, number width, number height, number scale
 local function drawnLogoRect(titleScreen)
-  local style = titleScreen.logo.loadedUIStyle
-  local x, y = titleScreen.logo:getScreenPos()
-  local offsetX, offsetY, scale = style:getSizedFilePlacement()
-  return x + offsetX, y + offsetY, style.file.size.width * scale, style.file.size.height * scale
+  local logo = assert(titleScreen.logo)
+  local style = assert(logo.loadedUIStyle)
+  local x, y = logo:getScreenPos()
+  local size = assert(assert(style.file).size)
+  local offsetX, offsetY, scale = style:getSizedFilePlacement(size)
+  return x + offsetX, y + offsetY, size.width * scale, size.height * scale, scale
 end
 
 -- On a phone the logo is as wide as the screen less 24 each side, centered above press start, both on the screen
@@ -95,9 +97,8 @@ end
 -- On a screen of the canvas's shape the logo is at its size, centered across the screen, as the title scene draws it
 local function testAtTheCanvasSizeTheLogoIsAtItsSize()
   withTitleScreenAt(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT, function(titleScreen)
-    local _, _, scale = titleScreen.logo.loadedUIStyle:getSizedFilePlacement()
+    local logoX, _, logoWidth, _, scale = drawnLogoRect(titleScreen)
     assertEqual(scale, 1, "The logo's scale")
-    local logoX, _, logoWidth = drawnLogoRect(titleScreen)
     assertEqual(logoX + logoWidth / 2, consts.CANVAS_WIDTH / 2, "The middle of the logo")
   end)
   logger.trace("passed test testAtTheCanvasSizeTheLogoIsAtItsSize")
