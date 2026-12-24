@@ -83,7 +83,7 @@ function FieldMenuItem:handlePress(inputSource, dt)
   if not self.field.isEditing then
     return false
   end
-  if inputManager.lastDeviceType == "controller" then
+  if inputManager.lastDeviceType == "controller" and inputSource:isAnyPressed() then
     self.field:stopEditing()
     return false
   end

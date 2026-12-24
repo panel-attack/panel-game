@@ -4,6 +4,7 @@ local ui = require("client.src.ui")
 local class = require("common.lib.class")
 local InputSource = require("client.src.input.InputSource")
 local BugReport = require("client.src.BugReport")
+local inputManager = require("client.src.inputManager")
 
 local COLUMN_WIDTH = 760
 local TYPING_HINT_ACTIONS = {"typingDone"}
@@ -11,6 +12,7 @@ local TYPING_HINT_ACTIONS = {"typingDone"}
 ---@class BugReportSceneParams
 ---@field reportedScene Scene the scene the player was in, whose name and match the report holds
 ---@field frame love.graphics.Texture? the frame its screenshot shows, the last one drawn when nil
+---@field keysHeldToOpen string[]? the keys of the hold that opened it, none when nil
 
 -- What a bug report is about, filled in by BugReportScene and shown and sent by BugReportReviewScene
 ---@class BugReportDraft
@@ -22,7 +24,8 @@ local TYPING_HINT_ACTIONS = {"typingDone"}
 -- Where a player describes a bug, before BugReportReviewScene shows them everything the report sends and sends it.
 ---@class BugReportScene : Scene
 ---@field draft BugReportDraft
----@field descriptionField InputField
+---@field descriptionField InputField typed into from the start
+---@field keysHeldToOpen string[]? the keys typing waits for to be let go, as a held letter goes on typing; nil once typing started
 ---@field isDoneTyping boolean whether return or escape was pressed in the field since the last update
 ---@overload fun(sceneParams: BugReportSceneParams): BugReportScene
 local BugReportScene = class(
@@ -32,6 +35,7 @@ function(self, sceneParams)
   self.music = "inherit"
   self:setMenuBackground()
   self.isDoneTyping = false
+  self.keysHeldToOpen = sceneParams.keysHeldToOpen or {}
   self.draft = {description = "", reportedScene = sceneParams.reportedScene}
   if not sceneParams.reportedScene.showsSecrets then
     self:takeScreenshot(sceneParams.frame or GAME.globalCanvas)
@@ -92,8 +96,22 @@ function BugReportScene:getTitle()
   return loc("op_report_bug")
 end
 
+-- Starts typing into the description once the keys that opened the report are let go
+function BugReportScene:startTypingWhenKeysAreUp()
+  for _, key in ipairs(self.keysHeldToOpen) do
+    if inputManager.allKeys.isPressed[key] then
+      return
+    end
+  end
+  self.keysHeldToOpen = nil
+  self.descriptionField:startEditing()
+end
+
 ---@param dt number
 function BugReportScene:updateSelf(dt)
+  if self.keysHeldToOpen then
+    self:startTypingWhenKeysAreUp()
+  end
   if self.isDoneTyping then
     self.isDoneTyping = false
     self.descriptionField:stopEditing()

@@ -151,6 +151,7 @@ local function testHoldingUpAndStartOpensABugReportOnce()
   assert(#overlay.opened == 1, "Holding Up and Start for 1 second should open a bug report, opened " .. #overlay.opened)
   local bugReport = overlay.opened[1]
   assert(bugReport.name == "BugReportScene" and bugReport.draft.reportedScene == gameScene, "The bug report should report the scene the player was in")
+  assert(table.concat(bugReport.keysHeldToOpen, " ") == "up return", "The bug report should know the keys still held")
   holdUpAndStart(overlay, 1.1, 1.7)
   assert(#overlay.opened == 1, "Holding on should not open another bug report")
 

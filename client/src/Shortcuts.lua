@@ -178,7 +178,11 @@ local function openBugReportOnHold()
       bugReportOpenedByHold[i] = true
       if canOpenBugReport() then
         local reportedScene = GAME.navigationStack:getActiveScene()
-        GAME.overlayStack:open(BugReportScene({reportedScene = reportedScene, frame = frameBeforeStartWentDown[i]}))
+        GAME.overlayStack:open(BugReportScene({
+          reportedScene = reportedScene,
+          frame = frameBeforeStartWentDown[i],
+          keysHeldToOpen = {inputConfiguration["Up"], inputConfiguration["Start"]},
+        }))
       end
       releaseFrameBeforeStartWentDown(i)
     end

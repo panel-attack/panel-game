@@ -221,6 +221,7 @@ local allTests = {
   "client.tests.TelegraphTests",
   "client.tests.BugReportTests",
   "client.tests.BugReportReviewSceneTests",
+  "client.tests.BugReportSceneTests",
   "client.tests.BugReportUploadTests",
   "client.tests.InputConfigurationTests",
   "client.tests.InputDeviceOverlayTests",
