@@ -21,6 +21,7 @@ end
 
 ---@param scene Scene
 local function layOutOnNewScreen(scene)
+  scene.uiRoot:setVisibility(true)
   TestScreen.put(scene.uiRoot)
   scene:layOut()
 end

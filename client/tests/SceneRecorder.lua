@@ -18,11 +18,11 @@ local NO_NAMES_BELOW = {}
 ---@field sounds string[] the menu sounds played in order: "validation", "cancel" or "move"
 ---@field configWrites integer how many times the config was saved
 
--- Puts the navigation stack in the game's ui, under the notifications
----@param stack NavigationStack
-local function addToGameUi(stack)
-  GAME.uiRoot:addChild(stack)
-  GAME.uiRoot:moveChild(stack, 1)
+-- Puts the element in the game's ui behind everything else there, where the game's navigation stack is
+---@param element UiElement
+local function addToGameUi(element)
+  GAME.uiRoot:addChild(element)
+  GAME.uiRoot:moveChild(element, 1)
 end
 
 -- Makes the navigation stack the game's, in its ui too, so a test updates and draws no scenes but its own
@@ -121,7 +121,7 @@ function SceneRecorder.runOnStack(firstScene, testFunction, width, height)
   local stack = NavigationStack({})
   local screen = UIElement({layoutRules = {sizing = Layout.fixedSize(width, height), floating = Layout.floatAt("leftTop")}})
   screen:addChild(stack)
-  GAME.uiRoot:addChild(screen)
+  addToGameUi(screen)
   local recording = createRecording()
   local ok, err = pcall(runWithStubs, stack, recording, function()
     stack:push(firstScene)
@@ -171,9 +171,8 @@ function SceneRecorder.openRowTitled(stack, title)
 end
 
 ---@param scene Scene
-local function showPathAndUi(scene)
+local function showPath(scene)
   scene:showPath(NO_NAMES_BELOW)
-  scene.uiRoot:setVisibility(true)
 end
 
 -- Shows the scene's path, with no scenes below it, and its ui, and lays it out, as the navigation stack does for the scene it
@@ -182,7 +181,7 @@ end
 ---@param scene T
 ---@return T scene
 function SceneRecorder.show(scene)
-  showPathAndUi(scene)
+  showPath(scene)
   return TestScreen.layOutScene(scene)
 end
 

@@ -228,6 +228,73 @@ local function testEscapeCancelsTheEditedField()
   logger.trace("passed test testEscapeCancelsTheEditedField")
 end
 
+-- Returns a field that wraps, wide enough for "aaaa b" but not for "aaaa bbbb", typed into with the value, and the height of a line
+---@param value string
+---@return InputField
+---@return number lineHeight
+local function createWrappingFieldWith(value)
+  local font = InputField({}).valueLabel.drawable:getFont()
+  local field = InputField({charLimit = 100, filter = InputField.Filter.NONE, wrapsText = true,
+                            layoutRules = {sizing = Layout.fixedSize(font:getWidth("aaaa bb") + 24, 200)}})
+  field:layOut()
+  field:startEditing()
+  field:textInput(value)
+  field:layOut()
+  return field, font:getHeight()
+end
+
+-- Returns where the cursor is in a field that wraps with the cursor at the end of the value
+---@param value string
+---@return number x
+---@return number y
+local function getCursorPosAtEndOf(value)
+  local field = createWrappingFieldWith(value)
+  local x, y = field:getCursorPos()
+  field:stopEditing()
+  return x, y
+end
+
+-- A word too long for the line moves to the next one, and the cursor at its end goes with it
+local function testWrappedCursorFollowsTheWordToTheNextLine()
+  local field, lineHeight = createWrappingFieldWith("aaaa bbbb")
+  local x, y = field:getCursorPos()
+  field:stopEditing()
+  local xAlone, firstLineY = getCursorPosAtEndOf("bbbb")
+
+  assertEqual(field.valueLabel.fontSize, field.valueLabel.shownFontSize, "The size of text that wraps, which doesn't shrink")
+  assertEqual(firstLineY, 8, "The cursor's y on the first line, after the field's padding")
+  assertEqual(y, firstLineY + lineHeight, "The cursor's y after the wrapped word, a line down")
+  assertEqual(x, xAlone, "The cursor's x after the wrapped word, as after the word alone")
+  logger.trace("passed test testWrappedCursorFollowsTheWordToTheNextLine")
+end
+
+-- Moving the cursor into the wrapped word keeps it on the word's line, and to the start of the value goes back to the first
+local function testWrappedCursorMovesBetweenTheLines()
+  local field, lineHeight = createWrappingFieldWith("éééé bbbb")
+  field:onMoveCursor(-2)
+  local _, y = field:getCursorPos()
+  assertEqual(y, 8 + lineHeight, "The cursor's y inside the wrapped word")
+  field:onMoveCursor(-5)
+  local _, yInFirstWord = field:getCursorPos()
+  assertEqual(yInFirstWord, 8, "The cursor's y inside the first word")
+  field:stopEditing()
+  logger.trace("passed test testWrappedCursorMovesBetweenTheLines")
+end
+
+-- The wrapped value makes a field sized to it higher
+local function testAWrappingFieldGrowsWithItsLines()
+  local field = InputField({charLimit = 100, filter = InputField.Filter.NONE, wrapsText = true,
+                            layoutRules = {sizing = {horizontal = Layout.fixed(100), vertical = Layout.fit(44)}}})
+  field:layOut()
+  assertEqual(field.layoutRect.height, 44, "The height of an empty field")
+  field:setValue(("word "):rep(12))
+  field:layOut()
+  local label = field.valueLabel
+  assert(label.lineCount > 2, "the value wraps onto " .. label.lineCount .. " lines")
+  assertEqual(field.layoutRect.height, label.lineCount * label.drawable:getFont():getHeight() + 16, "The field's height, its lines and padding")
+  logger.trace("passed test testAWrappingFieldGrowsWithItsLines")
+end
+
 testDefaultFilterIsAlphanumeric()
 testNumericFilter()
 testNoFilter()
@@ -237,3 +304,6 @@ testTheCursorIsCenteredBetweenTheCharactersAroundIt()
 testAnEditedFieldIsDrawnEditingWithItsCursor()
 testReturnConfirmsTheEditedField()
 testEscapeCancelsTheEditedField()
+testWrappedCursorFollowsTheWordToTheNextLine()
+testWrappedCursorMovesBetweenTheLines()
+testAWrappingFieldGrowsWithItsLines()

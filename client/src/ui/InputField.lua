@@ -28,6 +28,7 @@ local FILTER_PATTERNS = {
 local FONT_SIZE = 18
 local PADDING = {left = 12, right = 12, top = 8, bottom = 8}
 local SIZING = {horizontal = Layout.GROW, vertical = Layout.fit(Layout.TOUCH_TARGET_SIZE)}
+local WRAPPING_LABEL_SIZING = {horizontal = Layout.GROW}
 local CURSOR_WIDTH = 1
 local CURSOR_ROOM_OUTSIDE_TEXT = 1
 local CURSOR_BLINK_SECONDS = 0.5
@@ -40,6 +41,7 @@ local DRAW_STATES = {"default", "editing"}
 ---@field onConfirm function? called when return is pressed while the field is edited
 ---@field onCancel function? called when escape is pressed while the field is edited
 ---@field onValueChange fun(value: string)? called after typing changed the value
+---@field wrapsText boolean? whether text too long for the field goes on on the next line, from the field's top, rather than shrinking
 
 -- A box text is typed into while it is edited, its value in the theme's strong font and a blinking cursor where typing goes,
 -- drawn from its theme's UI style file. Only the edited field takes typed text (see inputFieldManager).
@@ -50,14 +52,18 @@ local DRAW_STATES = {"default", "editing"}
 ---@field onConfirm function? called when return is pressed while the field is edited
 ---@field onCancel function? called when escape is pressed while the field is edited
 ---@field onValueChange fun(value: string)? called after typing changed the value
+---@field wrapsText boolean whether text too long for the field goes on on the next line, from the field's top, rather than shrinking
 ---@field valueLabel Label the value
 ---@field isEditing boolean whether typed text goes into the field
 ---@field offset integer the characters before the cursor
 ---@field typingAreas UiElement[] where a touch goes on typing, besides the field itself: its row and what its text could be
----@field cursorCenterX number? the cursor's middle right of the value's left, measured for cursorValue, cursorOffset and cursorFont
+---@field cursorCenterX number? the cursor's middle right of the value's left, measured for cursorValue, cursorOffset, cursorFont and
+--- cursorTextWidth
+---@field cursorLine integer? the line of the value the cursor is on, measured with cursorCenterX, always 1 for text that doesn't wrap
 ---@field cursorValue string? the value cursorCenterX was measured in
 ---@field cursorOffset integer? the offset cursorCenterX was measured at
 ---@field cursorFont love.Font? the font cursorCenterX was measured in
+---@field cursorTextWidth number? the width of the value's label cursorCenterX was measured at
 ---@overload fun(options: InputFieldOptions): InputField
 local InputField = class(
 ---@param self InputField
@@ -73,8 +79,15 @@ function(self, options)
     self:setLayoutRule("sizing", SIZING)
   end
   self:setLayoutRule("padding", PADDING)
-  self:setLayoutRule("childAlignment", Layout.CENTER_VERTICALLY)
-  self.valueLabel = Label({text = self.value, translate = false, fontSize = FONT_SIZE, shrinksToFit = true},
+  self.wrapsText = options.wrapsText == true
+  local labelLayoutRules
+  if self.wrapsText then
+    labelLayoutRules = {sizing = WRAPPING_LABEL_SIZING}
+  else
+    self:setLayoutRule("childAlignment", Layout.CENTER_VERTICALLY)
+  end
+  self.valueLabel = Label({text = self.value, translate = false, fontSize = FONT_SIZE, wraps = self.wrapsText,
+                           shrinksToFit = not self.wrapsText, layoutRules = labelLayoutRules},
                           Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
   self:addChild(self.valueLabel)
 
@@ -141,19 +154,64 @@ local function measureCursorCenterX(font, value, offset)
   return (inkRightBefore + inkLeftAfter) / 2
 end
 
+-- Returns the line of wrapped text the cursor is on. Wrapping drops the spaces it breaks at, so each line is looked for from where
+-- the one before it ended, and a cursor among those spaces stays on the line before them.
+---@param font love.Font the font the value is written in
+---@param value string
+---@param offset integer the characters before the cursor
+---@param width number the width the value wraps at
+---@return integer lineIndex
+---@return string line the line, with the dropped spaces before the cursor
+---@return integer offsetInLine the characters of the line before the cursor
+local function findCursorLine(font, value, offset, width)
+  local cursorByte = utf8.offset(value, offset + 1) - 1
+  local _, lines = font:getWrap(value, width)
+  local lineIndex, lineStart, lineEnd = 1, 1, 0
+  local searchFrom = 1
+  for i, line in ipairs(lines) do
+    local start = value:find(line, searchFrom, true) or searchFrom
+    if i > 1 and start > cursorByte then
+      break
+    end
+    lineIndex, lineStart, lineEnd = i, start, start + #line - 1
+    searchFrom = start + #line
+  end
+  return lineIndex, value:sub(lineStart, math.max(lineEnd, cursorByte)), utf8.len(value:sub(lineStart, cursorByte))
+end
+
+-- Measures cursorLine and cursorCenterX again if the value, the cursor's place in it, its font or its width changed
+---@param font love.Font the font the value is written in
+function InputField:measureCursor(font)
+  local textWidth = self.valueLabel.layoutRect.width
+  if self.cursorValue == self.value and self.cursorOffset == self.offset and self.cursorFont == font
+     and self.cursorTextWidth == textWidth then
+    return
+  end
+  self.cursorValue, self.cursorOffset, self.cursorFont, self.cursorTextWidth = self.value, self.offset, font, textWidth
+  if self.wrapsText then
+    local line, offsetInLine
+    self.cursorLine, line, offsetInLine = findCursorLine(font, self.value, self.offset, textWidth)
+    self.cursorCenterX = math.min(measureCursorCenterX(font, line, offsetInLine), textWidth)
+  else
+    self.cursorLine = 1
+    self.cursorCenterX = measureCursorCenterX(font, self.value, self.offset)
+  end
+end
+
 -- Returns where the cursor's top left is: centered between the characters either side of it in the font the value is written
--- in, and centered in the field's height by the font's height rather than the value's, so an empty field doesn't move it
+-- in, and on its line of a value that wraps, or else centered in the field's height by the font's height rather than the value's,
+-- so an empty field doesn't move it
 ---@return number x from the field's left
 ---@return number y from the field's top
 function InputField:getCursorPos()
   local label = self.valueLabel
   local font = label.drawable:getFont()
-  if self.cursorValue ~= self.value or self.cursorOffset ~= self.offset or self.cursorFont ~= font then
-    self.cursorValue, self.cursorOffset, self.cursorFont = self.value, self.offset, font
-    self.cursorCenterX = measureCursorCenterX(font, self.value, self.offset)
+  self:measureCursor(font)
+  local x = label.layoutRect.x + label:getTextX() + self.cursorCenterX - CURSOR_WIDTH / 2
+  if self.wrapsText then
+    return x, label.layoutRect.y + (self.cursorLine - 1) * font:getHeight()
   end
-  return label.layoutRect.x + label:getTextX() + self.cursorCenterX - CURSOR_WIDTH / 2,
-         (self.layoutRect.height - font:getHeight()) / 2
+  return x, (self.layoutRect.height - font:getHeight()) / 2
 end
 
 ---Stops typed text going into this field

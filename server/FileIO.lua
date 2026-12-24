@@ -114,28 +114,97 @@ function FileIO.errorReportFileNameField(value, default)
   return field
 end
 
+-- Writes a report a client sent into the folder as JSON, named for its engine version, the time it arrived, the player
+-- and the kind of report
+---@param report table the report the client sent
+---@param directory string the folder the report file goes in
+---@param timestamp integer when the report arrived, which names the file
+---@param kind string what the file name calls the report, such as "ErrorReport"
+---@param maximumBytes integer the most the report may take as JSON
+---@return boolean # false if the report was too large or couldn't be written
+---@return integer? writtenBytes how much the file took, when it was written
+local function writeReport(report, directory, timestamp, kind, maximumBytes)
+  local json_string = json.encode(report)
+  if json_string:len() > maximumBytes then
+    return false
+  end
+  local now = os.date("*t", to_UTC(timestamp))
+  local engineVersion = FileIO.errorReportFileNameField(report.engine_version, "000")
+  local playerName = FileIO.errorReportFileNameField(report.name, "Unknown")
+  local nameStem = "v" .. engineVersion .. "-" .. string.format("%04d-%02d-%02d-%02d-%02d-%02d", now.year, now.month, now.day, now.hour, now.min, now.sec) .. "_" .. playerName .. "-" .. kind
+  local written = pcall(
+    function()
+      FileIO.makeDirectoryRecursive(directory)
+      local f = assert(io.open(FileIO.unusedErrorReportPath(directory, nameStem), "w"))
+      assert(f:write(json_string))
+      f:close()
+    end
+  )
+  return written, written and json_string:len() or nil
+end
+
+FileIO.ERROR_REPORT_MAXIMUM_BYTES = 4999
+FileIO.BUG_REPORT_MAXIMUM_BYTES = 2000000
+
 ---@param error_report_json table the report the client sent
 ---@param directory string the folder the report file goes in
 ---@param timestamp integer when the report arrived, which names the file
 ---@return boolean # false if the report was too large or couldn't be written
 function FileIO.write_error_report(error_report_json, directory, timestamp)
-  local json_string = json.encode(error_report_json)
-  if json_string:len() >= 5000 --[[5kB]] then
+  return writeReport(error_report_json, directory, timestamp, "ErrorReport", FileIO.ERROR_REPORT_MAXIMUM_BYTES)
+end
+
+-- Returns how many bytes the bug reports stored in the folder under the player's name take
+---@param name any the name a report has, as the client sent it
+---@param directory string the folder the report files are in
+---@return integer
+function FileIO.getStoredBugReportBytes(name, directory)
+  if not lfs.attributes(directory) then
+    return 0
+  end
+  local playerName = FileIO.errorReportFileNameField(name, "Unknown")
+  local storedBytes = 0
+  for fileName in lfs.dir(directory) do
+    if fileName:match("^v[%w_]+%-%d+%-%d+%-%d+%-%d+%-%d+%-%d+_([%w_]+)%-BugReport") == playerName then
+      storedBytes = storedBytes + (lfs.attributes(directory .. sep .. fileName, "size") or 0)
+    end
+  end
+  return storedBytes
+end
+
+local PNG_SIGNATURE_IN_BASE64 = "iVBORw0KGgo"
+
+-- Whether the value is base64 and starts as a PNG does. Developers open a report's screenshot, so it may hold nothing
+-- but what it says it is.
+---@param value any
+---@return boolean
+function FileIO.isPngInBase64(value)
+  return type(value) == "string" and value:sub(1, #PNG_SIGNATURE_IN_BASE64) == PNG_SIGNATURE_IN_BASE64
+    and value:find("^[%w+/]*=?=?$") ~= nil
+end
+
+local BUG_REPORT_FIELD_TYPES = {
+  description = "string", name = "string", engine_version = "string", release_version = "string",
+  love_version = "string", operating_system = "string", rendererInfo = "string", theme = "string", scene = "string",
+  mods = "table", settings = "table", log = "string", screenshot = "string", replay = "table", replayLeftOut = "string",
+}
+
+---@param bugReport table the bug report the client sent
+---@param directory string the folder the report file goes in, the same as error reports
+---@param timestamp integer when the report arrived, which names the file
+---@return boolean # false if the report was too large, had a screenshot that is no PNG or couldn't be written
+---@return integer? writtenBytes how much the file took, when it was written
+function FileIO.writeBugReport(bugReport, directory, timestamp)
+  if bugReport.screenshot ~= nil and not FileIO.isPngInBase64(bugReport.screenshot) then
     return false
   end
-  local now = os.date("*t", to_UTC(timestamp))
-  local engineVersion = FileIO.errorReportFileNameField(error_report_json.engine_version, "000")
-  local playerName = FileIO.errorReportFileNameField(error_report_json.name, "Unknown")
-  local nameStem = "v" .. engineVersion .. "-" .. string.format("%04d-%02d-%02d-%02d-%02d-%02d", now.year, now.month, now.day, now.hour, now.min, now.sec) .. "_" .. playerName .. "-ErrorReport"
-  return pcall(
-    function()
-      FileIO.makeDirectoryRecursive(directory)
-      local f = assert(io.open(FileIO.unusedErrorReportPath(directory, nameStem), "w"))
-      io.output(f)
-      io.write(json_string)
-      io.close(f)
+  local fields = {}
+  for key, fieldType in pairs(BUG_REPORT_FIELD_TYPES) do
+    if type(bugReport[key]) == fieldType then
+      fields[key] = bugReport[key]
     end
-  )
+  end
+  return writeReport(fields, directory, timestamp, "BugReport", FileIO.BUG_REPORT_MAXIMUM_BYTES)
 end
 
 ---@param leaderboard Leaderboard

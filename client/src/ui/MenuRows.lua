@@ -181,6 +181,8 @@ end
 --- menu of tabs opens on its tabs
 ---@field leftSelectedIndices table<MenuRowsOptions, integer> the row selected in each tab when it was left
 ---@field isRefreshHeld boolean whether the rows are shown again once the touch on them ends
+---@field onOpenScene fun(scene: Scene) puts the scene a row opens on the navigation stack the rows are on, the game's own until a
+--- scene shows them
 ---@overload fun(options: MenuRowsOptions): MenuRows
 local MenuRows = class(
 ---@param self MenuRows
@@ -193,6 +195,9 @@ function(self, options)
   self.headings = {}
   self.leftSelectedIndices = {}
   self.isRefreshHeld = false
+  self.onOpenScene = function(scene)
+    GAME.navigationStack:push(scene)
+  end
   self:setLayoutRule("layoutDirection", "topToBottom")
   self:setLayoutRule("sizing", GROWING_SIZING)
   self:setLayoutRule("childGap", COLUMN_GAP)
@@ -276,7 +281,7 @@ function MenuRows:openRow(row)
   if opens then
     local scene = opens()
     if scene then
-      GAME.navigationStack:push(scene)
+      self.onOpenScene(scene)
     end
   elseif open then
     open(self)

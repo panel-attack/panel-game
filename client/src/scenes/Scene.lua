@@ -19,6 +19,7 @@ local Signal = require("common.lib.signal")
 ---@field name string the scene's class name, for errors and logs
 ---@field match ClientMatch? the match of a scene that plays one
 ---@field uiRoot UiElement
+---@field navigationStack NavigationStack the stack the scene is on, the game's own until it is put on one
 ---@field music SceneMusic what plays while the scene is the active one: the first of the labels the theme has a track for,
 --- "inherit" for what the nearest scene below it that names its own plays, or "none"
 ---@field animator Animator runs everything the scene shows, the navigation stack updates it while the scene is the active one
@@ -30,6 +31,7 @@ local Signal = require("common.lib.signal")
 ---@field menuRows MenuRows? the rows of a scene that is a menu, the content of its page
 ---@field hintRoomOnRight number? how far the hints stay from the screen's right edge, clear of something the scene shows beside
 --- them; the hint bar's own room when nil
+---@field showsSecrets boolean? true for a scene that shows what logs the player in, which a bug report then takes no screenshot of
 ---@overload fun(sceneParams: table): Scene
 local Scene = class(
 ---@param self Scene
@@ -47,6 +49,7 @@ local Scene = class(
     self.uiRoot.handlePress = function(uiRoot, inputSource, dt)
       return self:handlePress(inputSource, dt)
     end
+    self.navigationStack = GAME.navigationStack
     self.music = "none"
     self.animator = Animator()
     self.showsMenuBackground = false
@@ -165,7 +168,7 @@ end
 -- Writes the scene's texts again in the language now in use, its path too
 function Scene:refreshLocalization()
   self.uiRoot:refreshLocalization()
-  self:showPath(GAME.navigationStack:getPath(self))
+  self:showPath(self.navigationStack:getPath(self))
 end
 
 function Scene:drawCommunityMessage()
@@ -196,7 +199,7 @@ end
 -- Goes back to the previous scene with the cancel sound
 function Scene:pop()
   self:playCancelSfx()
-  GAME.navigationStack:pop()
+  self.navigationStack:pop()
 end
 
 -- Called when the navigation stack puts the scene on, once the scene is shown
@@ -239,13 +242,20 @@ function Scene:showPath(namesBelow)
   end
 end
 
--- Puts the page in the scene's ui as the scene's page, and tells of its hints changing as the scene's own
+-- Puts the page in the scene's ui as the scene's page, tells of its hints changing as the scene's own and puts the scenes its
+-- rows open on the scene's navigation stack
 ---@param page MenuPage
 function Scene:showPage(page)
   self.page = page
   self.uiRoot:addChild(page)
   page.onHintsChanged = function()
     self:tellHintsChanged()
+  end
+  local menuRows = self.menuRows
+  if menuRows then
+    menuRows.onOpenScene = function(scene)
+      self.navigationStack:push(scene)
+    end
   end
 end
 

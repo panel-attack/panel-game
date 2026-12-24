@@ -26,6 +26,7 @@ local TIME_OUT = 10
 ---@field sendRetryCount integer
 ---@field sendRetryLimit integer
 ---@field inputProcessor InputProcessor?
+---@field closesOnceSent boolean? true once the connection carries nothing more, so it closes when its last message is sent
 ---@overload fun(socket: any, index: integer, clock: fun(): number) : Connection
 local Connection = class(
 ---@param self Connection
@@ -52,6 +53,9 @@ local Connection = class(
 
 -- Seconds between pings, sent whether or not the client is talking so every connection keeps measuring its round trip
 Connection.PING_INTERVAL = 2
+-- The most a client's message, whole or unfinished, may take before the connection is closed, so a client that never
+-- ends one can't have the server hold all it sends. The largest message is a bug report, FileIO.BUG_REPORT_MAXIMUM_BYTES.
+Connection.MAXIMUM_UNPROCESSED_BYTES = 2 * 1024 * 1024
 
 -- dedicated method for sending JSON messages
 function Connection:sendJson(messageInfo)
@@ -91,6 +95,7 @@ local function H(connection, version)
   end
 end
 
+---@return boolean # false if the client's unfinished message is over the limit, so the connection is to be closed
 local function data_received(connection, data)
   connection.lastCommunicationTime = time()
   connection.leftovers = connection.leftovers .. data
@@ -98,12 +103,22 @@ local function data_received(connection, data)
   while true do
     local type, message, remaining = NetworkProtocol.getMessageFromString(connection.leftovers, false)
     if type and message and remaining then
+      if message:len() > Connection.MAXIMUM_UNPROCESSED_BYTES then
+        logger.info("Closing connection " .. connection.index .. ". Its message is over " .. Connection.MAXIMUM_UNPROCESSED_BYTES .. " bytes")
+        return false
+      end
       connection:processMessage(type, message)
       connection.leftovers = remaining
     else
       break
     end
   end
+
+  if connection.leftovers:len() > Connection.MAXIMUM_UNPROCESSED_BYTES then
+    logger.info("Closing connection " .. connection.index .. ". Its unfinished message is over " .. Connection.MAXIMUM_UNPROCESSED_BYTES .. " bytes")
+    return false
+  end
+  return true
 end
 
 ---@return boolean
@@ -113,8 +128,8 @@ local function read(connection)
   if error then
     data = partialData
   end
-  if data and data:len() > 0 then
-    data_received(connection, data)
+  if data and data:len() > 0 and not data_received(connection, data) then
+    return false
   end
   if error == "closed" then
     return false
@@ -170,6 +185,11 @@ function Connection:update(t, canRead, canSend)
       logger.info("Send for connection " .. self.index .. " failed because the socket has been closed or the retry limit has been surpassed")
       return false
     end
+  end
+
+  if self.closesOnceSent and self.outgoingMessageQueue:len() == 0 then
+    logger.info("Closing connection " .. self.index .. ". It sent its last message")
+    return false
   end
 
   if not canRead and not canSend then

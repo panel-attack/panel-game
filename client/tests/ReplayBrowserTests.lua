@@ -1065,7 +1065,9 @@ local function testAControllerPressLeavesTheField()
     local field = searchField()
     assert(field.isEditing, "the search starts typing, the keyboard used last")
     inputManager.lastDeviceType = "controller"
+    inputManager.mappedKeys.isDown["controller:down"] = 1
     TestInput.dispatchToScene(GAME.navigationStack:getActiveScene(), UIKeyPress.DOWN)
+    inputManager.mappedKeys.isDown["controller:down"] = nil
     settle()
     assert(not field.isEditing, "a controller's press stops the typing")
     assertEqual(shownMenuRows().menu.selectedIndex, 2, "The row the press moves to, under the field")

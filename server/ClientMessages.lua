@@ -39,6 +39,8 @@ function ClientMessages.sanitizeMessage(clientMessage)
     return ClientMessages.sanitizePauseToggle(clientMessage)
   elseif clientMessage.error_report then
     return {error_report = clientMessage.error_report}
+  elseif clientMessage.bug_report then
+    return {bug_report = clientMessage.bug_report}
   else
     local errorMsg = "Received an unexpected message"
     local messageJson = json.encode(clientMessage)
