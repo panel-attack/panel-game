@@ -80,8 +80,8 @@ function(self, options)
     self.middle = layout.circleMiddle
   end
   self.shineSeconds = 0
-  self.label = Label({text = tostring(options.rating), translate = false, fontName = Theme.FONT_NAMES.HEADING,
-                      fontSize = options.fontSize or FONT_SIZE, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
+  self.label = Label({text = tostring(options.rating), translate = false, fontSize = options.fontSize or FONT_SIZE},
+                     Theme.FONT_NAMES.HEADING, Theme.TEXT_COLOR_NAMES.NORMAL)
   if self.colors then
     local outline = self.colors.outline
     self.label:setOutlineColor({outline[1], outline[2], outline[3], 1})

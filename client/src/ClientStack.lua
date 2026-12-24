@@ -507,6 +507,28 @@ function ClientStack:assignAssets(assetPack)
   self.multi_shakeQuad = GraphicsUtil:newRecycledQuad(0, 0, width, height, width, height)
 end
 
+-- Runs a stack that plays recorded inputs up to its newest input as fast as it can
+---@param enable boolean
+function ClientStack:enableCatchup(enable)
+end
+
+-- Gives the engine the inputs of the player this frame, and sends them to the server, for a stack that is played
+function ClientStack:sendControls()
+end
+
+-- Returns who played the stack and what it looked like, as a replay keeps it
+---@param stackIndex integer the index of the engine's stack in the replay
+---@return StackMetadata
+function ClientStack:toReplayMetadata(stackIndex)
+  return {
+    stackIndex = stackIndex,
+    renderIndex = self.renderIndex,
+    characterId = self.character.id,
+    panelId = self.panels_dir,
+    wins = self.player and self.player.wins,
+  }
+end
+
 function ClientStack:deinit()
   ModController:releaseModsFor(self)
   GraphicsUtil:releaseQuad(self.healthQuad)

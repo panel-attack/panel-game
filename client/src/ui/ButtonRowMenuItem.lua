@@ -21,6 +21,11 @@ local WRAPPING_PADDING = {left = 0, right = 0, top = 8, bottom = 8}
 ---@field wraps boolean? whether each button is as wide as its title, in lines that wrap at the row's width, rather than all side
 --- by side and as wide as each other, see createWrapping
 
+---@class QuestionAnswer
+---@field title string localization key of the answer, or the text itself when translate is false
+---@field translate boolean? whether the title is a localization key, true when nil
+---@field onClick ButtonMenuItemAction what picking the answer does
+
 -- Lays out a row of a menu as a few buttons side by side, as wide as each other, with a selection of its own among them that
 -- left and right move. The selected button is drawn selected while the menu's selection is on the row, and takes its presses.
 -- A title too long for its button is written smaller.
@@ -54,15 +59,15 @@ ButtonRowMenuItem.TYPE = "ButtonRowMenuItem"
 -- Returns the answers to a question under the card asking it: buttons sharing its width 24 apart, at least 60 high with titles
 -- at 22, the cancel answer first, on the left, and the default answer last, on the right, selected. Given what cancelling does,
 -- a back moves to the cancel answer and a back there cancels, each with the cancel sound.
----@param answers ButtonMenuItemOptions[] the options of each answer's button, in order
+---@param answers QuestionAnswer[] the answers, in order
 ---@param cancel fun()? what a back on the cancel answer does, which is what that answer does but for its sound; nil leaves backs
 --- to the elements the row is in
 ---@return ButtonRowMenuItem
 function ButtonRowMenuItem.createForQuestion(answers, cancel)
   local buttons = {}
-  for i, options in ipairs(answers) do
-    options.textSizes = ANSWER_TEXT_SIZES
-    local button = ButtonMenuItem.createForButtonRow(options)
+  for i, answer in ipairs(answers) do
+    local button = ButtonMenuItem.createForButtonRow({title = answer.title, translate = answer.translate,
+                                                      textSizes = ANSWER_TEXT_SIZES}, answer.onClick)
     button:setLayoutRule("sizing", {horizontal = button.layoutRules.sizing.horizontal, vertical = Layout.fit(ANSWER_LEAST_HEIGHT)})
     button:setLayoutRule("padding", ANSWER_PADDING)
     buttons[i] = button

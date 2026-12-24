@@ -239,7 +239,7 @@ local function imageOf(rootFolders, animationData, images, problems)
 end
 
 -- Returns whether the class of drawable takes the field of a node, itself or through a class it extends
----@param drawableClass Drawable
+---@param drawableClass Drawable?
 ---@param field string
 ---@return boolean
 local function takesField(drawableClass, field)

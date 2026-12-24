@@ -49,6 +49,13 @@ end, Scene)
 MainMenuScene.name = "MainMenuScene"
 MainMenuScene.acceptsDroppedReplay = true
 
+-- Opens a new replay browser showing the dropped replay over the menu shown
+---@param replay ReplayV3
+---@param fileName string
+function MainMenuScene:openDroppedReplay(replay, fileName)
+  GAME.navigationStack:push(ReplayBrowserScene({replay = replay, filename = fileName}))
+end
+
 -- Makes a local battle room of the mode's preset, played in the game scene, and returns the scene that sets it up
 ---@param gameModeId string the preset's id in GameModes.IDs
 ---@param gameScene table the scene class the battle room plays its games in

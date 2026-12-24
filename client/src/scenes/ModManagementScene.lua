@@ -137,7 +137,7 @@ end
 ---@param onClick fun()
 ---@return ButtonMenuItem
 function ModManagementScene:createButtonRow(title, onClick)
-  local item = ui.ButtonMenuItem({title = title, onClick = onClick})
+  local item = ui.ButtonMenuItem({title = title}, onClick)
   item.onSelectedFunction = function()
     self.details:setVisibility(false)
   end
@@ -180,8 +180,8 @@ function ModManagementScene:createDetails()
                                              childAlignment = Layout.CENTER_VERTICALLY}})
   self.detailsName = ui.MenuCard.createHeading({text = "", translate = false})
   texts:addChild(self.detailsName)
-  self.detailsOrigin = ui.Label({text = "", translate = false, fontName = Theme.FONT_NAMES.BODY, fontSize = DETAILS_ORIGIN_FONT_SIZE,
-                                 textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE, shrinksToFit = true})
+  self.detailsOrigin = ui.Label({text = "", translate = false, fontSize = DETAILS_ORIGIN_FONT_SIZE, shrinksToFit = true},
+                                Theme.FONT_NAMES.BODY, Theme.TEXT_COLOR_NAMES.SUBTITLE)
   texts:addChild(self.detailsOrigin)
   row:addChild(texts)
   self.details:addChild(row)

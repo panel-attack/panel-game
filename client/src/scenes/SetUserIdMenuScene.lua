@@ -65,17 +65,12 @@ function SetUserIdMenuScene:load(sceneParams)
 
   self.page = ui.MenuPage({title = "menu_edit_online_id", card = self.card, rows = {
     {title = self.serverIp, translate = false, createItem = function(options)
-      ---@cast options FieldMenuItemOptions
-      options.field = self.idInputField
-      return ui.FieldMenuItem(options)
+      return ui.FieldMenuItem(options, self.idInputField)
     end},
     {title = "go_", createItem = function(options)
-      ---@cast options ButtonMenuItemOptions
-      -- confirming plays the sound of how it went
-      options.onClick = function()
+      return ui.ButtonMenuItem(options, function()
         self:confirmId()
-      end
-      return ui.ButtonMenuItem(options)
+      end)
     end},
   }, onBack = function()
     self:leave()

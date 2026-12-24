@@ -30,7 +30,7 @@ function ClientMessages.sanitizeMessage(clientMessage)
   elseif clientMessage.game_over then
     return ClientMessages.sanitizeGameResult(clientMessage)
   elseif clientMessage.logout then
-    return clientMessage
+    return {logout = clientMessage.logout}
   elseif clientMessage.type and clientMessage.type == "roomRequest" then
     return ClientMessages.sanitizeRoomRequest(clientMessage)
   elseif clientMessage.type and clientMessage.type == "matchAbort" then
@@ -38,7 +38,7 @@ function ClientMessages.sanitizeMessage(clientMessage)
   elseif clientMessage.type and clientMessage.type == "pauseToggle" then
     return ClientMessages.sanitizePauseToggle(clientMessage)
   elseif clientMessage.error_report then
-    return clientMessage
+    return {error_report = clientMessage.error_report}
   else
     local errorMsg = "Received an unexpected message"
     local messageJson = json.encode(clientMessage)

@@ -161,10 +161,8 @@ function PuzzleGoalDisplay:addRow(goalKind, key, size)
     text = "",
     fontSize = 16,
     translate = true,
-    wrapWidth = WRAP_WIDTH,
-    fontName = Theme.FONT_NAMES.BODY,
-    textColorName = Theme.TEXT_COLOR_NAMES.OBJECTIVE
-  })
+    wrapWidth = WRAP_WIDTH
+  }, Theme.FONT_NAMES.BODY, Theme.TEXT_COLOR_NAMES.OBJECTIVE)
   self.rowColumn:addChild(label)
   self.rowColumn:setLayoutRule("padding", ROW_COLUMN_PADDING)
   self.rows[#self.rows + 1] = {goalKind = goalKind, size = size, key = key, label = label, complete = false}
@@ -191,10 +189,8 @@ function PuzzleGoalDisplay:createLabels()
     text = "",
     fontSize = 40,
     translate = true,
-    layoutRules = {sizing = {vertical = Layout.fixed(HEADING_HEIGHT)}},
-    fontName = Theme.FONT_NAMES.BODY,
-    textColorName = Theme.TEXT_COLOR_NAMES.ACCENT
-  })
+    layoutRules = {sizing = {vertical = Layout.fixed(HEADING_HEIGHT)}}
+  }, Theme.FONT_NAMES.BODY, Theme.TEXT_COLOR_NAMES.ACCENT)
   self.headingLabel:setText(self:getHeadingKey(), {}, true)
   local cardsInWidestLine = math.min(#self.cards, CARDS_PER_LINE)
   local cardStripWidth = math.max(0, cardsInWidestLine * CARD_SIZE + (cardsInWidestLine - 1) * CARD_SPACING)

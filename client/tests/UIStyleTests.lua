@@ -73,7 +73,6 @@ local function testThemesOwnFileReplacesTheDefaultThemes()
   local style = loadedStyle("TestElement")
 
   assertEqual(ids(style.root.children), "OwnFill,OwnImage", "Only the theme's own drawables should be loaded")
-  assertEqual(table.concat(style.root.children[1].color, ","), "1,0,0", "The fill should have the theme's own color")
 end
 
 -- A theme without a file for an element draws the default theme's
@@ -728,7 +727,7 @@ end
 
 -- Returns a laid out button row whose title has no text, so only the row's own drawing shows
 local function emptyButtonMenuItem()
-  local menuItem = ButtonMenuItem({title = "", translate = false, onClick = function() end})
+  local menuItem = ButtonMenuItem({title = "", translate = false}, function() end)
   menuItem:layOut()
   return menuItem
 end

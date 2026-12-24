@@ -243,6 +243,18 @@ function MatchParticipant:getStackSettings()
   return {}
 end
 
+-- Gives up the input device the participant plays with, for one that plays with a device
+function MatchParticipant:unrestrictInputs()
+end
+
+-- Adds the engine stack the participant plays to the match
+---@param match Match
+---@param stackSettings StackSettings
+---@return BaseStack
+function MatchParticipant:createEngineStack(match, stackSettings)
+  error("Did not implement createEngineStack")
+end
+
 ---@param engineStack BaseStack
 ---@param stackSettings StackSettings
 ---@return PlayerStack | ChallengeModePlayerStack

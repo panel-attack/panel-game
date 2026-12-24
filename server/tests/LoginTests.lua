@@ -98,10 +98,11 @@ local MockConnection = require("server.tests.MockConnection")
 -- A test server with a player of its own to log in, so these logins leave ServerTesting's shared players alone
 ---@return Server server
 ---@return ServerPlayer player
+---@return {publicPlayerID: integer, releaseVersion: string?}[] logins the logins the server recorded
 local function serverWithNewPlayer()
-  local server = ServerTesting.getTestServer()
+  local server, logins = ServerTesting.getTestServer()
   server.playerbase:addPlayer("100", "Carl")
-  return server, Player("100", MockConnection(), "Carl", 100)
+  return server, Player("100", MockConnection(), "Carl", 100), logins
 end
 
 local function testLoginLogsTheClientsReleaseVersion()
@@ -138,10 +139,9 @@ end
 testLoginCutsALongReleaseVersion()
 
 local function testLoginIsRecordedInTheDatabaseWithItsReleaseVersion()
-  local server, newPlayer = serverWithNewPlayer()
+  local server, newPlayer, logins = serverWithNewPlayer()
   local player = ServerTesting.login(server, newPlayer, true, "beta 2026-05-07_12-45-08")
 
-  local logins = server.database.logins
   assert(#logins == 1, "the login should be recorded once, got " .. #logins)
   assert(logins[1].publicPlayerID == player.publicPlayerID)
   assert(logins[1].releaseVersion == "beta 2026-05-07_12-45-08", "the login should be recorded with its release version, got " .. tostring(logins[1].releaseVersion))

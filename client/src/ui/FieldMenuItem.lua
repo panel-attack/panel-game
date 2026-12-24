@@ -7,9 +7,7 @@ local inputManager = require("client.src.inputManager")
 
 local FIELD_SIZING = {horizontal = Layout.grow(180), vertical = Layout.fit(40)}
 
----@class FieldMenuItemOptions : MenuItemOptions
----@field title string localization key of the row's title, or the text itself when translate is false
----@field field InputField the field typed into, which whoever made the row keeps to read its value and edit it
+---@class FieldTypingOptions
 ---@field showsLength boolean? shows under the title how much of the field's limit its value takes
 ---@field typingHintActions HintAction[]? what the hint bar names while the field is typed into; Enter confirming and Esc
 --- canceling when nil
@@ -26,16 +24,19 @@ local FIELD_SIZING = {horizontal = Layout.grow(180), vertical = Layout.fit(40)}
 ---@field typingHintActions HintAction[]
 ---@field suggestionList FieldSuggestionList?
 ---@field wasEditing boolean whether the field was typed into when the row last updated
----@overload fun(options: FieldMenuItemOptions): FieldMenuItem
+---@overload fun(options: MenuItemOptions, field: InputField, typingOptions: FieldTypingOptions?): FieldMenuItem
 local FieldMenuItem = class(
 ---@param self FieldMenuItem
----@param options FieldMenuItemOptions
-function(self, options)
-  assert(options.field ~= nil, "A field row needs a field")
-  self.field = options.field
-  self.showsLength = options.showsLength == true
-  self.typingHintActions = options.typingHintActions or {"typingConfirm", "typingCancel"}
-  self.suggestionList = options.suggestionList
+---@param options MenuItemOptions
+---@param field InputField the field typed into, which whoever made the row keeps to read its value and edit it
+---@param typingOptions FieldTypingOptions?
+function(self, options, field, typingOptions)
+  typingOptions = typingOptions or {}
+  assert(field ~= nil, "A field row needs a field")
+  self.field = field
+  self.showsLength = typingOptions.showsLength == true
+  self.typingHintActions = typingOptions.typingHintActions or {"typingConfirm", "typingCancel"}
+  self.suggestionList = typingOptions.suggestionList
   self.wasEditing = self.field.isEditing == true
   if self.showsLength then
     self.shownLength = self.field.value:len()

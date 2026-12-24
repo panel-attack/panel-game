@@ -33,7 +33,6 @@ local function testPickingAButtonGroupChoicePlaysOnlyTheMoveSound()
       picked = value
     end)
     local item = row.createItem({title = row.title, translate = false})
-    ---@cast item ButtonGroupMenuItem
     item.buttonGroup.buttons[2]:onClick(nil, 0)
     assertEqual(picked, 2, "The value picked by a click")
     item.buttonGroup:choose(1)
@@ -54,7 +53,6 @@ local function testPickingAPopupPickerChoicePlaysOnlyTheMoveSound()
       picked = value
     end)
     local item = row.createItem({title = row.title, translate = false})
-    ---@cast item PopupPickerMenuItem
     assertEqual(item:getControl(), item.picker, "The row's control")
     assertEqual(item.picker.value, "stage", "The value the picker starts on")
     item.picker:pick(2)

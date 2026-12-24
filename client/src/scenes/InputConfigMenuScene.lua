@@ -355,9 +355,8 @@ function InputConfigMenuScene:createConfigurationRow()
   self.configurationRow = ui.ButtonGroupMenuItem({
     title = "configuration",
     subtitle = EMPTY_CONFIGURATION_NAME,
-    leastWidth = 0,
-    buttonGroup = self.configurationGroup
-  })
+    leastWidth = 0
+}, self.configurationGroup)
   return self.configurationRow
 end
 
@@ -366,7 +365,7 @@ end
 ---@param onClick fun()
 ---@return ButtonMenuItem
 local function createButton(title, onClick)
-  return ui.ButtonMenuItem.createForButtonRow({title = title, onClick = onClick})
+  return ui.ButtonMenuItem.createForButtonRow({title = title}, onClick)
 end
 
 -- Returns the row of the buttons under the configuration row, which change all of its keys at once
@@ -489,12 +488,10 @@ function InputConfigMenuScene:loadUI()
   local header = ui.UiElement({layoutRules = HEADER_LAYOUT_RULES})
   self.newControllerLabel = ui.Label({
     text = "input_config_new_controller",
-    fontName = Theme.FONT_NAMES.BODY,
-    textColorName = Theme.TEXT_COLOR_NAMES.HIGHLIGHTED,
     fontSize = NEW_CONTROLLER_FONT_SIZE,
     textAlign = "center",
     wraps = true
-  })
+  }, Theme.FONT_NAMES.BODY, Theme.TEXT_COLOR_NAMES.HIGHLIGHTED)
   header:addChild(self.newControllerLabel)
   header:addChild(self:createConfigurationRow())
   header:addChild(self:createButtonRow())

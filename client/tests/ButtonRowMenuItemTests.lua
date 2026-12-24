@@ -18,9 +18,9 @@ local function oneTwoThreeRow()
   local buttons = {}
   for _, title in ipairs({"One", "Two", "Three"}) do
     runs[title] = 0
-    buttons[#buttons + 1] = ButtonMenuItem.createForButtonRow({title = title, translate = false, onClick = function()
+    buttons[#buttons + 1] = ButtonMenuItem.createForButtonRow({title = title, translate = false}, function()
       runs[title] = runs[title] + 1
-    end})
+    end)
   end
   return ButtonRowMenuItem({buttons = buttons}), runs
 end
@@ -33,7 +33,7 @@ end
 ---@return InputSource source
 local function focusedMenuWithARowSelected()
   local row, runs = oneTwoThreeRow()
-  local above = ButtonMenuItem({title = "Above", translate = false, onClick = function() end})
+  local above = ButtonMenuItem({title = "Above", translate = false}, function() end)
   local menu = Menu({menuItems = {above, row}})
   local root = UIElement({})
   root.isFocusRoot = true
@@ -50,7 +50,7 @@ end
 local function rowOf(titles)
   local buttons = {}
   for i, title in ipairs(titles) do
-    buttons[i] = ButtonMenuItem.createForButtonRow({title = title, translate = false, onClick = function() end})
+    buttons[i] = ButtonMenuItem.createForButtonRow({title = title, translate = false}, function() end)
   end
   return ButtonRowMenuItem({buttons = buttons})
 end

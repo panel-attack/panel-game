@@ -21,6 +21,20 @@ local Match = require("common.engine.Match")
 
 local singleVerification = {}
 
+-- Returns the lowest input count of the stacks. The counts may differ between players as when losing locally, the opponent keeps
+-- playing until simulating your loss.
+---@param stacks (Stack|SimulatedStack)[]
+---@return integer
+local function countShortestInputs(stacks)
+  local shortest
+  for _, stack in ipairs(stacks) do
+    if stack.TYPE == "Stack" then
+      shortest = math.min(shortest or #stack.confirmedInput, #stack.confirmedInput)
+    end
+  end
+  return assert(shortest, "a replay has at least one player's inputs")
+end
+
 ---@param replay ReplayV3
 ---@return boolean success
 ---@return integer winnerIndex
@@ -39,20 +53,8 @@ function singleVerification.verifyReplay(replay)
   local expectedDuration = replay.metadata.duration
   if not expectedDuration then
     -- if duration did not save somehow, get it from the decompressed inputs
-    -- the input counts may differ between players as when losing locally, the opponent keeps playing until simulating your loss
-    --  so pick the lowest input count
-    for _, stack in ipairs(match.stacks) do
-      if stack.TYPE == "Stack" then
-        ---@cast stack Stack
-        if expectedDuration then
-          expectedDuration = math.min(expectedDuration, #stack.confirmedInput)
-        else
-          expectedDuration = #stack.confirmedInput
-        end
-      end
-    end
+    expectedDuration = countShortestInputs(match.stacks)
   end
-  ---@cast expectedDuration integer
 
   -- the extra clock safeguards against getting stuck if for some reason the match fails to advance to the end
   local clock = 0
@@ -68,10 +70,7 @@ function singleVerification.verifyReplay(replay)
   -- which means the internal memory buffer for panels is used up after ~300 replays and then we need to create tables all the time, putting more strain on the GC
   -- so putting them back each time means less GC traffic for bulk operations, likely causing a speed increase
   for _, stack in ipairs(match.stacks) do
-    if stack.TYPE == "Stack" then
-      ---@cast stack Stack
-      stack:deinit()
-    end
+    stack:deinit()
   end
 
   -- winners is always a table with at least 1 player (2 in case of a tie)

@@ -73,8 +73,7 @@ local function breakAfter(font, text, characters, width)
   return table.concat(lines, "\n")
 end
 
--- A label's options but the theme's font and color it is written in, which Label.createBody and Label.createDimmed choose
----@class LabelTextOptions : UiElementOptions
+---@class LabelOptions : UiElementOptions
 ---@field text string The raw text or localization key
 ---@field translate boolean? Whether the game looks for a localization for text or not
 ---@field replacements string[]? Additional strings to perform string format on a localized key with parts marked for replacement
@@ -90,10 +89,6 @@ end
 ---@field paddingLeft number? Left padding in pixels
 ---@field shrinksToFit boolean? fits the text to the width the layout gives the label by shrinking its font, cutting its end
 --- where even the smallest size doesn't fit
-
----@class LabelOptions : LabelTextOptions
----@field fontName ThemeFontName the theme's font the text is written in, one of Theme.FONT_NAMES
----@field textColorName ThemeTextColorName the theme's color the text is written in, one of Theme.TEXT_COLOR_NAMES
 
 -- Text, sized by the layout to fit it unless its sizing is fixed. Text that wraps or fits its width is laid out again at
 -- the width the layout gives it.
@@ -127,13 +122,17 @@ end
 ---@field paddingRight number Right padding in pixels
 ---@field paddingBottom number Bottom padding in pixels
 ---@field paddingLeft number Left padding in pixels
----@overload fun(options: LabelOptions): Label
+---@overload fun(options: LabelOptions, fontName: ThemeFontName, textColorName: ThemeTextColorName): Label
 local Label = class(
-  function(self, options)
-    if not options.fontName then
+  ---@param self Label
+  ---@param options LabelOptions
+  ---@param fontName ThemeFontName the theme's font the text is written in, one of Theme.FONT_NAMES
+  ---@param textColorName ThemeTextColorName the theme's color the text is written in, one of Theme.TEXT_COLOR_NAMES
+  function(self, options, fontName, textColorName)
+    if not fontName then
       error("A label needs a fontName, one of Theme.FONT_NAMES, or to be made by Label.createBody or Label.createDimmed")
     end
-    if not options.textColorName then
+    if not textColorName then
       error("A label needs a textColorName, one of Theme.TEXT_COLOR_NAMES, or to be made by Label.createBody or Label.createDimmed")
     end
     self.textAlign = options.textAlign or "left"
@@ -141,13 +140,13 @@ local Label = class(
     self.breaksAfter = options.breaksAfter
     self.shrinksToFit = options.shrinksToFit or false
     self.fontSize = options.fontSize or GraphicsUtil.fontSize
-    self.fontName = options.fontName
+    self.fontName = fontName
     local padding = options.padding or 0
     self.paddingTop = options.paddingTop or padding
     self.paddingRight = options.paddingRight or padding
     self.paddingBottom = options.paddingBottom or padding
     self.paddingLeft = options.paddingLeft or padding
-    self.textColor = Theme.getTextColor(options.textColorName)
+    self.textColor = Theme.getTextColor(textColorName)
     self.opacity = 1
     self.isCut = false
     if options.wrapWidth then
@@ -163,23 +162,17 @@ Label.SMALLEST_FONT_SIZE = 8
 Label.SHRINKING_TEXT_SMALLEST_WIDTH = 16
 
 -- Returns a label of running text, written in the theme's body font and normal text color
----@param options LabelTextOptions
+---@param options LabelOptions
 ---@return Label
 function Label.createBody(options)
-  ---@cast options LabelOptions
-  options.fontName = Theme.FONT_NAMES.BODY
-  options.textColorName = Theme.TEXT_COLOR_NAMES.NORMAL
-  return Label(options)
+  return Label(options, Theme.FONT_NAMES.BODY, Theme.TEXT_COLOR_NAMES.NORMAL)
 end
 
 -- Returns a label of running text set back from the rest, written in the theme's body font and dimmed text color
----@param options LabelTextOptions
+---@param options LabelOptions
 ---@return Label
 function Label.createDimmed(options)
-  ---@cast options LabelOptions
-  options.fontName = Theme.FONT_NAMES.BODY
-  options.textColorName = Theme.TEXT_COLOR_NAMES.DIMMED
-  return Label(options)
+  return Label(options, Theme.FONT_NAMES.BODY, Theme.TEXT_COLOR_NAMES.DIMMED)
 end
 
 function Label:getEffectiveDimensions()

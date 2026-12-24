@@ -216,7 +216,6 @@ local function processMatchStartMessage(self, message)
     for i, metadata in ipairs(message.replay.metadata.stacks) do
       if player.playerNumber == metadata.stackIndex then
         if player.human then
-          ---@cast metadata StackMetadata
           if metadata.level and metadata.level ~= player.settings.level then
             player:setLevel(metadata.level)
           end

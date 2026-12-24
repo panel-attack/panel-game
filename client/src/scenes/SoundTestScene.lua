@@ -155,11 +155,9 @@ function SoundTestScene:load()
     backgroundRow,
     self.sfxRow,
     {title = "op_music_play", createItem = function(options)
-      ---@cast options ButtonMenuItemOptions
-      options.onClick = function()
+      return ui.ButtonMenuItem(options, function()
         self:playSfx()
-      end
-      return ui.ButtonMenuItem(options)
+      end)
     end},
   }, onBack = function()
     self:leave()
@@ -179,7 +177,7 @@ function SoundTestScene:pickCharacter(characterId)
   fillSfxChoices(self.sfxChoices, characterId)
   self.sfx = self.sfxChoices[1] and self.sfxChoices[1].value
   local names, values = ui.SettingRows.splitChoices(self.sfxChoices)
-  local sfxItem = self.page:findItem(self.sfxRow) --[[@as PopupPickerMenuItem]]
+  local sfxItem = self.page:findItem(self.sfxRow)
   sfxItem.picker:setChoices(names, values, 1)
   if self.backgroundMusic == "character" then
     self:playBackgroundMusic()

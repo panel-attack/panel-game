@@ -717,13 +717,7 @@ function MenuPage:createItem(row, textSizes, isOneLine)
   if row.createItem then
     item = row.createItem(options)
   else
-    ---@cast options ButtonMenuItemOptions
-    options.badge = getWorkedOutValue(row.badge)
-    options.badgeCaption = getWorkedOutValue(row.badgeCaption)
-    options.isBadgeDashed = row.isBadgeDashed
-    options.isBadgeHighlighted = row.isBadgeHighlighted
-    options.isChecked = getWorkedOutValue(row.isChecked)
-    options.onClick = function(button)
+    item = ButtonMenuItem(options, function(button)
       if row.backs then
         button:playCancelSfx()
         self.onBack()
@@ -731,10 +725,17 @@ function MenuPage:createItem(row, textSizes, isOneLine)
         button:playValidationSfx()
         self:openRow(row)
       end
+    end)
+    local badge = getWorkedOutValue(row.badge)
+    if badge then
+      item:addBadge({value = badge, caption = getWorkedOutValue(row.badgeCaption), isDashed = row.isBadgeDashed,
+                     isHighlighted = row.isBadgeHighlighted})
     end
-    item = ButtonMenuItem(options)
-    for _, badge in ipairs(getWorkedOutValue(row.badges) or {}) do
-      item:addBadge(badge)
+    if getWorkedOutValue(row.isChecked) then
+      item:addCheck()
+    end
+    for _, rowBadge in ipairs(getWorkedOutValue(row.badges) or {}) do
+      item:addBadge(rowBadge)
     end
     for _, mark in ipairs(getWorkedOutValue(row.marks) or {}) do
       item:addMark(mark)

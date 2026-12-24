@@ -92,9 +92,9 @@ end
 -- title; Set name is under it
 local function testTheFieldIsTheFirstRowWithItsLengthAndIsTypedIntoAtOnce()
   withMenu(nil, function(menu)
-    local fieldRow = rowOf(menu, 1) --[[@as FieldMenuItem]]
+    local fieldRow = rowOf(menu, 1)
     assert(fieldRow.TYPE == "FieldMenuItem" and fieldRow.field == menu.nameField, "the first row holds the field")
-    assertEqual(fieldRow.title.text, "menu_name", "The field row's title")
+    assertEqual(assert(fieldRow.title, "the field row has a title").text, "menu_name", "The field row's title")
     assertEqual(menu.nameField.value, config.name, "The field's value at first")
     assertEqual(menu.nameField.charLimit, NAME_LENGTH_LIMIT, "The field's limit")
     assert(menu.nameField.isEditing, "the field is typed into straight away")

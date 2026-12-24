@@ -19,13 +19,16 @@ local function assertCenteredIn(place, roomSize, size, message)
 end
 
 -- Returns a laid out button row of the options, its title written as it is
----@param options table
+---@param options MenuItemOptions
+---@param badge MenuItemBadgeOptions?
 ---@return ButtonMenuItem
-local function layOutRow(options)
+local function layOutRow(options, badge)
   options.title = options.title or "Endless"
   options.translate = false
-  options.onClick = function() end
-  local row = ButtonMenuItem(options)
+  local row = ButtonMenuItem(options, function() end)
+  if badge then
+    row:addBadge(badge)
+  end
   row:layOut()
   return row
 end
@@ -96,7 +99,7 @@ end
 -- A row of the main menu's sizes has the larger title, subtitle and icon, and is as high as they are and their padding
 local function aMainMenuRowHasTheLargerSizes()
   local row = ButtonMenuItem({title = "Endless", translate = false, icon = "endless", subtitle = "Play until you top out",
-                              textSizes = MenuItem.MAIN_MENU_TEXT_SIZES, onClick = function() end})
+                              textSizes = MenuItem.MAIN_MENU_TEXT_SIZES}, function() end)
   row:layOut()
   local _, subtitleY = row.subtitle:getPositionRelativeToElement(row)
 
@@ -109,7 +112,7 @@ end
 -- A button for a row of buttons is as wide as its title and a little room and a touch target high, its title centered in it
 -- when it is widened
 local function aButtonForARowIsAsWideAsItsTitle()
-  local row = ButtonMenuItem.createForButtonRow({title = "Back", translate = false, onClick = function() end})
+  local row = ButtonMenuItem.createForButtonRow({title = "Back", translate = false}, function() end)
   row:layOut()
   local titleX = row.title:getPositionRelativeToElement(row)
   assertEqual(row.layoutRect.width, titleX + row.title.layoutRect.width + 8, "The button's width, its title and the room right of it")
@@ -183,7 +186,7 @@ end
 -- A row's badge is at its right, 20 from its edge clear of the gear, and 8 from its top and bottom, its value alone centered in it
 -- in the strong font
 local function aRowsBadgeIsAtItsRight()
-  local row = layOutRow({badge = "English"})
+  local row = layOutRow({}, {value = "English"})
   local badge = row.badges[1]
   local badgeX, badgeY = badge:getPositionRelativeToElement(row)
   local valueX, valueY = badge.label:getPositionRelativeToElement(badge)
@@ -203,7 +206,7 @@ end
 
 -- A badge with a caption has it over its value, the two centered in the badge, the caption smaller and in the subtitle color
 local function aBadgesCaptionIsOverItsValue()
-  local row = layOutRow({badge = "24,310", badgeCaption = "Best", subtitle = "Play until you top out"})
+  local row = layOutRow({subtitle = "Play until you top out"}, {value = "24,310", caption = "Best"})
   local badge = row.badges[1]
   local captionX, captionY = badge.captionLabel:getPositionRelativeToElement(badge)
   local valueX, valueY = badge.label:getPositionRelativeToElement(badge)
@@ -222,14 +225,14 @@ end
 
 -- A badge of a short value is 64 wide, and one of a longer value as wide as it with 12 either side
 local function aBadgeIsAtLeast64Wide()
-  assertEqual(layOutRow({badge = "5"}).badges[1].layoutRect.width, 64, "The width of a badge of a short value")
-  local badge = layOutRow({badge = "131 / 247"}).badges[1]
+  assertEqual(layOutRow({}, {value = "5"}).badges[1].layoutRect.width, 64, "The width of a badge of a short value")
+  local badge = layOutRow({}, {value = "131 / 247"}).badges[1]
   assertEqual(badge.layoutRect.width, badge.label.layoutRect.width + 24, "The width of a badge of a long value")
 end
 
 -- A dashed badge is drawn in its dashed state, its value in the subtitle color, and both kinds dim with a row set back
 local function aDashedBadgeIsDrawnDashedAndDimsWithItsRow()
-  local row = layOutRow({badge = "Debug only", isBadgeDashed = true})
+  local row = layOutRow({}, {value = "Debug only", isDashed = true})
   local subtitle = Theme.getTextColor(TEXT_COLOR_NAMES.SUBTITLE)
 
   assertEqual(row.badges[1]:getCurrentDrawState(), "dashed", "The dashed badge's draw state")
@@ -246,7 +249,7 @@ end
 
 -- A row's second badge is right of its first, 18 apart, the second 20 from the row's right edge, and both dim with the row set back
 local function aSecondBadgeIsRightOfTheFirst()
-  local row = layOutRow({badge = "4/12", badgeCaption = "Stage"})
+  local row = layOutRow({}, {value = "4/12", caption = "Stage"})
   row:addBadge({value = "2", caption = "Continues"})
   row:layOut()
   local first, second = row.badges[1], row.badges[2]
@@ -268,9 +271,8 @@ end
 -- A highlighted or a dashed badge is a note on its row: a pill as high as its value with 4 above and below it, centered on the
 -- row's height and as far from its right as the row's texts are from its left, its value in the strong font at 15
 local function aNoteBadgeIsAPillAsHighAsItsValue()
-  for _, options in ipairs({{badge = "Wants to play", isBadgeHighlighted = true}, {badge = "Request sent", isBadgeDashed = true}}) do
-    options.subtitle = "You 48 ms"
-    local row = layOutRow(options)
+  for _, options in ipairs({{value = "Wants to play", isHighlighted = true}, {value = "Request sent", isDashed = true}}) do
+    local row = layOutRow({subtitle = "You 48 ms"}, options)
     local badge = row.badges[1]
     local badgeX, badgeY = badge:getPositionRelativeToElement(row)
     local _, valueY = badge.label:getPositionRelativeToElement(badge)
@@ -288,7 +290,9 @@ end
 
 -- A checked row has a check at its right, 20 from its edge and centered on its height, and a row not checked has none
 local function aCheckedRowHasACheckAtItsRight()
-  local row = layOutRow({isChecked = true})
+  local row = layOutRow({})
+  row:addCheck()
+  row:layOut()
   local checkX, checkY = row.check:getPositionRelativeToElement(row)
 
   assertEqual(checkX + row.check.layoutRect.width, MenuItem.WIDTH - 20, "The check's right, 20 short of the row's")

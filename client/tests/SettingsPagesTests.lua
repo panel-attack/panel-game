@@ -1,9 +1,11 @@
 local SettingsPages = require("client.src.scenes.SettingsPages")
 local MainMenuScene = require("client.src.scenes.MainMenuScene")
 local Scene = require("client.src.scenes.Scene")
+local Theme = require("client.src.mods.Theme")
 local RendererSetting = require("client.src.graphics.RendererSetting")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local SceneRecorder = require("client.tests.SceneRecorder")
+local TestInput = require("client.tests.TestInput")
 local TestUtils = require("common.tests.TestUtils")
 local logger = require("common.lib.logger")
 
@@ -63,11 +65,11 @@ local function withUpdater(updater, test)
   assert(ok, err)
 end
 
----@param page MenuScene
+---@param scene Scene a scene showing a page
 ---@param title string
 ---@return MenuRow? # the page's row with the title, nil if it has none
-local function rowTitled(page, title)
-  for _, row in ipairs(page.page.shownRows) do
+local function rowTitled(scene, title)
+  for _, row in ipairs(scene.page.shownRows) do
     if row.title == title then
       return row
     end
@@ -97,7 +99,6 @@ local function testGeneralOffersTheUpdatersReleaseStreamsOnTheLaunchedOne()
     local row = rowTitled(general, "Release stream")
     assert(row and row.translate == false, "General has a release stream row, named as is")
     local item = createItemOf(row)
-    ---@cast item ButtonGroupMenuItem
     assertEqual(table.concat(item.buttonGroup.values, ","), "stable,beta", "The streams, in the updater's order")
     assertEqual(item.buttonGroup.value, "stable", "The stream picked, the launched one")
     assert(#updater.launched == 1 and updater.launched[1] == updater.activeVersion, "opening General launches the running version next")
@@ -119,7 +120,6 @@ local function testGeneralListsTheReleaseStreamsInTheUpdatersOrder()
   withUpdater(updater, function()
     local general = SettingsPages.createGeneralScene(createOwner(), {})
     local item = createItemOf(rowTitled(general, "Release stream"))
-    ---@cast item ButtonGroupMenuItem
     assertEqual(table.concat(item.buttonGroup.values, ","), "stable,beta,alpha,embedded", "The streams, in releaseStreams.json's order")
   end)
   logger.trace("passed test testGeneralListsTheReleaseStreamsInTheUpdatersOrder")
@@ -133,7 +133,6 @@ local function testUnderAnUpdaterWithoutAnOrderGeneralListsTheReleaseStreamsByNa
   withUpdater(updater, function()
     local general = SettingsPages.createGeneralScene(createOwner(), {})
     local item = createItemOf(rowTitled(general, "Release stream"))
-    ---@cast item ButtonGroupMenuItem
     assertEqual(table.concat(item.buttonGroup.values, ","), "alpha,beta,embedded,stable", "The streams, by name")
   end)
   logger.trace("passed test testUnderAnUpdaterWithoutAnOrderGeneralListsTheReleaseStreamsByName")
@@ -145,12 +144,10 @@ local function testAPickedReleaseStreamSurvivesLeavingAndEnteringGeneral()
   local betaVersion = {version = "2.0"}
   local updater = fakeUpdater(betaVersion)
   withUpdater(updater, function(messages)
-    SceneRecorder.runOnStack(MainMenuScene(), function(recording)
-      local stack = recording.stack --[[@as NavigationStack]]
+    SceneRecorder.runOnStack(MainMenuScene(), function(_, stack)
       SceneRecorder.openRowTitled(stack, "menu_settings")
       SceneRecorder.openRowTitled(stack, "op_general")
-      local item = createItemOf(rowTitled(stack:getActiveScene() --[[@as MenuScene]], "Release stream"))
-      ---@cast item ButtonGroupMenuItem
+      local item = createItemOf(rowTitled(stack:getActiveScene(), "Release stream"))
       local group = item.buttonGroup
       group:choose(group.selectedIndex == 1 and 2 or 1)
       assertEqual(group.value, "beta", "The stream picked")
@@ -158,7 +155,7 @@ local function testAPickedReleaseStreamSurvivesLeavingAndEnteringGeneral()
       stack:pop()
       assertEqual(messages[1], "Changing Release Stream", "The message leaving General shows")
       SceneRecorder.openRowTitled(stack, "op_general")
-      assertEqual(createItemOf(rowTitled(stack:getActiveScene() --[[@as MenuScene]], "Release stream")).buttonGroup.value, "beta",
+      assertEqual(createItemOf(rowTitled(stack:getActiveScene(), "Release stream")).buttonGroup.value, "beta",
                   "The stream General's row shows entered again")
       assert(updater.launched[#updater.launched] == betaVersion, "entering General again keeps beta, which its row shows")
     end)
@@ -166,12 +163,62 @@ local function testAPickedReleaseStreamSurvivesLeavingAndEnteringGeneral()
   logger.trace("passed test testAPickedReleaseStreamSurvivesLeavingAndEnteringGeneral")
 end
 
+-- Selects the row with the title on the page the stack shows and dispatches the presses to it, as a player does
+---@param stack NavigationStack
+---@param title string
+---@param presses UIKeyPress[]
+local function pressOnRow(stack, title, presses)
+  local page = stack:getActiveScene().page
+  for i, row in ipairs(page.shownRows) do
+    if row.title == title then
+      page.menu:setSelectedIndex(i)
+    end
+  end
+  assertEqual(page.shownRows[page.menu.selectedIndex].title, title, "The row selected")
+  for _, press in ipairs(presses) do
+    TestInput.dispatchToScene(stack:getActiveScene(), press)
+    SceneRecorder.settle()
+  end
+end
+
+-- Picking a theme makes the menus again, and General still launches the release stream picked before it
+local function testAPickedReleaseStreamSurvivesPickingATheme()
+  local originalThemeId, ids = config.theme, themeIds
+  local otherTheme = Theme(GAME.theme.path, "SettingsPagesTestOtherTheme")
+  themes[otherTheme.id] = otherTheme
+  themeIds = {originalThemeId, otherTheme.id}
+  local betaVersion = {version = "2.0"}
+  local updater = fakeUpdater(betaVersion)
+
+  withUpdater(updater, function()
+    SceneRecorder.runOnStack(MainMenuScene(), function(_, stack)
+      SceneRecorder.openRowTitled(stack, "menu_settings")
+      SceneRecorder.openRowTitled(stack, "op_general")
+      pressOnRow(stack, "Release stream", {UIKeyPress.RIGHT})
+      assert(updater.launched[#updater.launched] == betaVersion, "the next launch is beta's latest version")
+      stack:pop()
+      SceneRecorder.openRowTitled(stack, "op_graphics")
+
+      pressOnRow(stack, "op_theme", {UIKeyPress.SELECT, UIKeyPress.DOWN, UIKeyPress.SELECT})
+      assertEqual(config.theme, otherTheme.id, "The theme in use")
+      stack:pop()
+      SceneRecorder.openRowTitled(stack, "op_general")
+
+      assert(updater.launched[#updater.launched] == betaVersion, "General opened in the new theme keeps beta")
+    end)
+  end)
+
+  GAME:switchTheme(originalThemeId)
+  themeIds = ids
+  themes[otherTheme.id] = nil
+  logger.trace("passed test testAPickedReleaseStreamSurvivesPickingATheme")
+end
+
 local function testAReleaseStreamWithoutVersionsIsDropped()
   local updater = fakeUpdater(nil)
   withUpdater(updater, function(messages)
     local general = SettingsPages.createGeneralScene(createOwner(), {})
     local item = createItemOf(rowTitled(general, "Release stream"))
-    ---@cast item ButtonGroupMenuItem
     local group = item.buttonGroup
     group:choose(group.selectedIndex == 1 and 2 or 1)
     assertEqual(group.value, "stable", "The stream picked after picking beta, which has no version")
@@ -191,7 +238,6 @@ local function sliderStepsOf(rows)
   for _, row in ipairs(rows) do
     local item = row.createItem and createItemOf(row)
     if item and item.TYPE == "SliderMenuItem" then
-      ---@cast item SliderMenuItem
       steps[#steps + 1] = row.title .. "=" .. item.slider.tickAmount
     end
   end
@@ -234,7 +280,6 @@ local function testGraphicsSwitchesFullscreen()
     local row = rowTitled(SettingsPages.createGraphicsScene(createOwner(), function() end), "op_fullscreen")
     assert(row, "Graphics has a Fullscreen row")
     local item = createItemOf(row)
-    ---@cast item SwitchMenuItem
     assertEqual(item.switch.value, false, "The switch of a window that isn't fullscreen")
     item.switch:setValue(true)
     assertEqual(toggles, 1, "The times turning it on switched fullscreen")
@@ -252,7 +297,6 @@ local function testShakeIsSetInPercent()
   config.shakeIntensity = 0.5
   local ok, err = pcall(function()
     local item = createItemOf(rowTitled(SettingsPages.createGraphicsScene(createOwner(), function() end), "op_shakeIntensity"))
-    ---@cast item SliderMenuItem
     assertEqual(item.slider.value, 50, "The shake the slider shows")
     item.slider:setValue(75, true)
     assertEqual(config.shakeIntensity, 0.75, "The shake kept")
@@ -283,13 +327,11 @@ local function testPickingARendererAsksFirst()
     -- Returns the warning a pick of OpenGL in Graphics' rows as they are shows over the page
     local function pickOpenGL()
       local item = createItemOf(rowTitled(graphics, "op_renderer"))
-      ---@cast item PopupPickerMenuItem
       item.picker:pick(2)
       local children = graphics.uiRoot.children
       assertEqual(#children, 2, "The page and the warnings over it")
       local warning = children[#children]
       assertEqual(warning.TYPE, "ConfirmOverlay", "What a pick shows over the page")
-      ---@cast warning ConfirmOverlay
       return warning
     end
 
@@ -318,6 +360,7 @@ testGeneralOffersTheUpdatersReleaseStreamsOnTheLaunchedOne()
 testGeneralListsTheReleaseStreamsInTheUpdatersOrder()
 testUnderAnUpdaterWithoutAnOrderGeneralListsTheReleaseStreamsByName()
 testAPickedReleaseStreamSurvivesLeavingAndEnteringGeneral()
+testAPickedReleaseStreamSurvivesPickingATheme()
 testAReleaseStreamWithoutVersionsIsDropped()
 testTheSlidersStepAsTheOptionsDid()
 testShakeIsSetInPercent()

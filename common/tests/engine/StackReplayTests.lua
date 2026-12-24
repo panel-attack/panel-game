@@ -374,9 +374,7 @@ end
 
 local function platformTest(waitFrames, useMatchSide)
   local puzzle = Puzzle({puzzleType = Puzzle.PUZZLE_TYPES.chain, stack = "3000994339949999994999999999999999999999999999999999", stopTime = 60})
-  local match = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource(), "controller", LevelPresets.getModern(10))
-  local stack = match.stacks[1]
-  ---@cast stack Stack
+  local match, stack = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource(), "controller", LevelPresets.getModern(10))
 
   assert(stack.panels[8][3].color == 4, "wrong color")
   assert(stack.panels[8][4].color == 3, "wrong color")

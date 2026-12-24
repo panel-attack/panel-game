@@ -35,6 +35,8 @@ local floor, min, max = math.floor, math.min, math.max
 ---@field analytic table
 ---@field player Player
 ---@field swapHint {row: integer, column: integer, swapCount: integer}? the pair a puzzle hint asks a touch player to swap, until their next swap
+---@field level integer? the level of a player in the modern style
+---@field difficulty integer? the difficulty of a player in the classic style
 ---@field difficultyPanel BackingPanel? the panel naming the classic difficulty, created when it is first drawn
 
 -- A client side stack that wraps an engine Stack
@@ -306,6 +308,24 @@ end
 ---------------------------------------------
 --- Overwrites for parent class functions ---
 ---------------------------------------------
+
+---@param stackIndex integer the index of the engine's stack in the replay
+---@return StackMetadata
+function PlayerStack:toReplayMetadata(stackIndex)
+  local metadata = ClientStack.toReplayMetadata(self, stackIndex)
+  metadata.name = self.player.name
+  metadata.publicId = self.player.publicId
+  if self.level then
+    metadata.level = self.level
+  else
+    metadata.difficulty = self.difficulty
+  end
+  local analytics = self.analytic.data
+  analytics.score = self.engine.score
+  analytics.rating = self.player.rating
+  metadata.analytics = analytics
+  return metadata
+end
 
 -- Should be called prior to clearing the stack.
 -- Consider recycling any memory that might leave around a lot of garbage.
@@ -1116,11 +1136,12 @@ function PlayerStack:drawLevel()
   end
 end
 
--- Returns the panel naming the stack's difficulty, a tile of the menu's cards on the plate the menu puts under text over a picture
+-- Returns the panel naming the difficulty, a tile of the menu's cards on the plate the menu puts under text over a picture
+---@param difficulty integer
 ---@return BackingPanel
-function PlayerStack:createDifficultyPanel()
+function PlayerStack.createDifficultyPanel(difficulty)
   local panel = BackingPanel({layoutRules = {sizing = {horizontal = Layout.fixed(DIFFICULTY_PANEL_WIDTH), vertical = Layout.FIT}}})
-  local name = loc(LevelPresets.CLASSIC_DIFFICULTY_NAME_KEYS[self.difficulty])
+  local name = loc(LevelPresets.CLASSIC_DIFFICULTY_NAME_KEYS[difficulty])
   local tile = MenuCardTile({caption = "difficulty", value = name, centersText = true})
   tile:setLayoutRule("padding", MenuCardTile.NARROW_PADDING)
   panel:addChild(tile)
@@ -1129,7 +1150,7 @@ end
 
 -- Draws the difficulty's panel centered on where the level's label and number would be
 function PlayerStack:drawDifficulty()
-  self.difficultyPanel = self.difficultyPanel or self:createDifficultyPanel()
+  self.difficultyPanel = self.difficultyPanel or PlayerStack.createDifficultyPanel(self.difficulty)
   self.difficultyPanel:layOut()
 
   local levelScale = self.theme.level_Scale

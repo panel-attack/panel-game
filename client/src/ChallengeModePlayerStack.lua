@@ -176,6 +176,18 @@ function ChallengeModePlayerStack:drawDebug()
   end
 end
 
+---@param stackIndex integer the index of the engine's stack in the replay
+---@return StackMetadata
+function ChallengeModePlayerStack:toReplayMetadata(stackIndex)
+  local metadata = ClientStack.toReplayMetadata(self, stackIndex)
+  local player = self.player
+  if player then
+    metadata.challengeModeDifficulty = player.settings.difficulty
+    metadata.stageIndex = player.settings.level
+  end
+  return metadata
+end
+
 -- in the long run we should have all quads organized in a Stack.quads table
 -- that way deinit could be implemented generically in StackBase
 function ChallengeModePlayerStack:deinit()

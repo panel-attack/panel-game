@@ -14,7 +14,9 @@ local Signal = require("common.lib.signal")
 -- Base class for a container representing a single screen of PanelAttack.
 -- Each scene is named after its file, ending in Scene, in a field <Scene>.name = "<Scene>" (for identification in errors and debugging)
 -- Each scene must add its UiElements as children to its uiRoot property
----@class Scene
+---@class Scene : Signal
+---@field name string the scene's class name, for errors and logs
+---@field match ClientMatch? the match of a scene that plays one
 ---@field uiRoot UiElement
 ---@field music SceneMusic what plays while the scene is the active one: the first of the labels the theme has a track for,
 --- "inherit" for what the nearest scene below it that names its own plays, or "none"
@@ -22,7 +24,7 @@ local Signal = require("common.lib.signal")
 ---@field sceneAnimation SceneAnimation? the scene's animation file, played on the scene's animator
 ---@field showsMenuBackground boolean whether the main menu's background, which the menu scenes share, is behind everything else
 ---@field acceptsDroppedReplay boolean whether a replay file dropped on the window opens while the scene, or a menu scene it owns, is
---- the active one
+--- the active one, by openDroppedReplay
 ---@field page MenuPage? the page of a scene that shows one, whose top bar the navigation stack names the scenes below on
 ---@field hintRoomOnRight number? how far the hints stay from the screen's right edge, clear of something the scene shows beside
 --- them; the hint bar's own room when nil
@@ -251,6 +253,13 @@ end
 ---@return Scene
 function Scene:getOwner()
   return self
+end
+
+-- Shows a replay dropped while the scene, or a menu scene it owns, is the active one; only for scenes with acceptsDroppedReplay
+---@param replay ReplayV3
+---@param fileName string
+function Scene:openDroppedReplay(replay, fileName)
+  error(self.name .. " doesn't take dropped replays")
 end
 
 -- Adds to a menu scene the scene owns what the scene shows over each of its menus, such as the main menu's version; nothing by

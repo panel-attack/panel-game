@@ -16,20 +16,20 @@ local assertEqual = TestUtils.assertEqual
 local serverIp = "setUserIdMenuTests"
 
 -- Runs the test with the user id menu opened from the main menu's Settings > Profile, on a navigation stack of its own
----@param test fun(menu: SetUserIdMenuScene, mainMenu: MainMenuScene)
+---@param test fun(menu: SetUserIdMenuScene, profile: Scene)
 local function withUserIdMenu(test)
   local gameStack = SceneRecorder.swapGameStack(NavigationStack({}))
   local selectedInputField = inputFieldManager.selectedInputField
   local ok, err = pcall(function()
-    local mainMenu = MainMenuScene()
-    GAME.navigationStack:push(mainMenu)
+    GAME.navigationStack:push(MainMenuScene())
     GAME.navigationStack:updateSelf(1 / 60)
     SceneRecorder.openRowTitled(GAME.navigationStack, "menu_settings")
     SceneRecorder.openRowTitled(GAME.navigationStack, "menu_profile")
+    local profile = GAME.navigationStack:getActiveScene()
     local menu = SetUserIdMenuScene({serverIp = serverIp})
     GAME.navigationStack:push(menu)
     GAME.navigationStack:updateSelf(1 / 60)
-    test(menu, mainMenu)
+    test(menu, profile)
   end)
   SceneRecorder.swapGameStack(gameStack)
   inputFieldManager.selectedInputField = selectedInputField
@@ -40,15 +40,14 @@ local function withUserIdMenu(test)
 end
 
 local function testConfirmingAnIdReturnsToProfileListingItsServer()
-  withUserIdMenu(function(menu, mainMenu)
+  withUserIdMenu(function(menu, profile)
     menu.idInputField.value = "12345"
 
     menu:confirmId()
     GAME.navigationStack:updateSelf(1 / 60)
 
     assert(save.read_user_id_file(serverIp) == "12345", "the id is saved")
-    local profile = GAME.navigationStack:getActiveScene() --[[@as MenuScene]]
-    assert(profile:getOwner() == mainMenu and profile.options.title == "menu_profile", "the main menu's Profile is shown again")
+    assert(GAME.navigationStack:getActiveScene() == profile, "Profile is shown again")
     local listsTheServer = false
     for _, item in ipairs(profile.page.menu.menuItems) do
       if item.subtitle ~= nil and item.subtitle.text == serverIp then
@@ -62,15 +61,14 @@ local function testConfirmingAnIdReturnsToProfileListingItsServer()
 end
 
 local function testConfirmingNoIdLeavesWithoutTakingTypedText()
-  withUserIdMenu(function(menu, mainMenu)
+  withUserIdMenu(function(menu, profile)
     menu.idInputField.value = ""
 
     menu:confirmId()
     GAME.navigationStack:updateSelf(1 / 60)
 
     assert(save.read_user_id_file(serverIp) == nil, "no id is saved")
-    local profile = GAME.navigationStack:getActiveScene() --[[@as MenuScene]]
-    assert(profile:getOwner() == mainMenu and profile.options.title == "menu_profile", "the main menu's Profile is shown again")
+    assert(GAME.navigationStack:getActiveScene() == profile, "Profile is shown again")
     assert(inputFieldManager.selectedInputField == nil, "the id field no longer takes typed text")
   end)
   logger.trace("passed test testConfirmingNoIdLeavesWithoutTakingTypedText")
@@ -100,7 +98,7 @@ end
 local function testTheFieldIsTheFirstRowAndIsTypedIntoAtOnce()
   withMenu(function(menu)
     local items = menu.page.menu.menuItems
-    local fieldRow = items[1] --[[@as FieldMenuItem]]
+    local fieldRow = items[1]
     assert(fieldRow.TYPE == "FieldMenuItem" and fieldRow.field == menu.idInputField, "the first row holds the field")
     assertEqual(fieldRow.title.text, serverIp, "The field row's title")
     assertEqual(menu.idInputField.filter, ui.InputField.Filter.NUMERIC, "The characters the field takes")

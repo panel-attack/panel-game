@@ -11,19 +11,14 @@ local Signal = require("common.lib.signal")
 ---@field height integer height of the garbage in rows, the minimum value is 1
 ---@field isMetal boolean if the garbage is shock/metal garbage - mutually exclusive with isChain = true
 ---@field isChain boolean if the piece of garbage is considered a chain <br>
---- for attack pattern garbage this flag may be true even if the garbage has none of the ChainGarbage fields
+--- for attack pattern garbage this flag may be true even if the garbage has none of the fields only chains have, finalized to linkTimes
 ---@field frameEarned integer the stopWatch of the origin of this piece of garbage when it is first created, which lags behind the clock by countdowns and other pauses of the physics
----@field rowEarned integer the row the piece of garbage was earned at
----@field colEarned integer the column the piece of garbage was earned at
-
-
----@class ChainGarbage : Garbage
----@field finalized boolean? if the garbage has stopped growing
+---@field rowEarned integer? the row the piece of garbage was earned at, nil for a chain, which has the row of each link in links
+---@field colEarned integer? the column the piece of garbage was earned at, nil for a chain, which has the column of each link in links
+---@field finalized boolean? if the chain has stopped growing
 ---@field finalizedClock integer? the time the chain ended at; relevant only for generating attack patterns
 ---@field links table<integer, {rowEarned: integer, colEarned: integer}>? all individual chain links by clock with the position they were earned at
 ---@field linkTimes integer[]? array of the clock times the chain links were achieved at (iterate and access links with the value)
----@field rowEarned nil chains track the position for each link in the links table
----@field colEarned nil chains track the position for each link in the links table
 
 -- +1 to compensate for a compensation someone made
 -- the original thought was probably that the attack animation should only start on the frame AFTER the garbage gets queued
@@ -31,8 +26,8 @@ local Signal = require("common.lib.signal")
 -- now we don't do this anymore and the draw code has to be wary of that on his own so that the engine numbers are consistent at least
 local STAGING_DURATION = GARBAGE_TRANSIT_TIME + GARBAGE_TELEGRAPH_TIME + 1
 
----@param a ChainGarbage
----@param b ChainGarbage
+---@param a Garbage
+---@param b Garbage
 local function orderChainGarbage(a, b)
   if a.finalized == b.finalized then
     return a.frameEarned > b.frameEarned
@@ -105,7 +100,7 @@ end
 --- for easier access and order sensitive iteration <br>
 --- all calls to Queue functions should be done via access to the class function: Queue.func(self.transitTimers, args) <br>
 --- that is in order to avoid having to rollback copy the metatable along with the actual content
----@field currentChain ChainGarbage? the chain garbage that is currently being grown
+---@field currentChain Garbage? the chain garbage that is currently being grown
 ---@field illegalStuffIsAllowed boolean? illegal stuff means that chains may be queued as combos instead
 ---@field treatMetalAsCombo boolean?
 ---@overload fun(allowIllegalStuff: boolean?, treatMetalAsCombo: boolean?): GarbageQueue
@@ -220,7 +215,6 @@ end
 local function correctChainingFlag(garbageQueue, garbage)
   if garbage.height > 1 and garbageQueue.illegalStuffIsAllowed then
     -- even though it's combo garbage, pretend it's a chain
-    ---@cast garbage ChainGarbage
     -- this has the notable advantage that multiple chains can be queued on the same frame
     -- which makes training mode files a little easier to automate
     garbage.isChain = true
@@ -292,7 +286,6 @@ function GarbageQueue:processStagedGarbageForClock(clock)
   for i = #self.stagedGarbage, 1, -1 do
     local garbage = self.stagedGarbage[i]
     if garbage.isChain then
-      ---@cast garbage ChainGarbage
       if not garbage.finalized or garbage.frameEarned + STAGING_DURATION > clock then
         break
       else

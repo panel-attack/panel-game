@@ -8,10 +8,7 @@ local consts = require("common.engine.consts")
 
 
 local function endlessSaveTest()
-  local match = StackReplayTestingUtils.createEndlessMatch(nil, nil, 10)
-  local stack = match.stacks[1]
-  assert(stack ~= nil)
-  ---@cast stack Stack
+  local match, stack = StackReplayTestingUtils.createEndlessMatch(nil, nil, 10)
   local puzzleString = Puzzle.toPuzzleString(stack.panels):sub(-36)
   assert(puzzleString == "350000540056256135534246123164452652")
   stack:receiveConfirmedInput(string.rep(stack:idleInput(), 909))

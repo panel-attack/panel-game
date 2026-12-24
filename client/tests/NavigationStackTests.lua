@@ -521,6 +521,19 @@ local function testAChangeCuttingIntoATransitionRunsItsCallback()
   end
 end
 
+-- A scene whose hints name an action for opening something while it offers to
+---@class OfferingScene : Scene
+---@field offersOpen boolean
+---@overload fun(): OfferingScene
+local OfferingScene = class(function(self)
+  self.name = "Offering"
+  self.offersOpen = false
+end, Scene)
+
+function OfferingScene:getHintActions()
+  return self.offersOpen and {"back", "open"} or {"back"}
+end
+
 -- An element whose scene offers to open something from the element's second update on
 local OfferChanger = class(function(self, options)
   self.scene = options.scene
@@ -537,10 +550,7 @@ end
 
 -- A hint the scene's ui adds while the stack updates is drawn the same frame, though the hint bar had its update already
 local function testAHintAddedByTheScenesUiUpdateIsDrawnTheSameFrame()
-  local scene = namedScene("Offering")
-  function scene:getHintActions()
-    return self.offersOpen and {"back", "open"} or {"back"}
-  end
+  local scene = OfferingScene()
   scene.uiRoot:addChild(OfferChanger({scene = scene}))
   local navigationStack = NavigationStack({})
   navigationStack:push(scene)

@@ -27,33 +27,29 @@ local REPLAY_VERSION = 3
 
 ---@class ReplaySimulatedStack : ReplayBaseStack
 ---@field attackSettings table
----@field healthSettings HealthSettings
+---@field healthSettings HealthSettings? nil for a stack that only attacks and can't lose
 
 ---@class GarbageFlow
 ---@field source integer index of the stack whose outgoing garbage queue is used as the source
 ---@field recipients integer[] stacks that consume the outgoing garbage
 
----@class BaseStackMetadata
+---@class StackMetadata
 ---@field stackIndex integer
 ---@field renderIndex integer?
 ---@field panelId string?
 ---@field characterId string?
 ---@field wins integer?
-
----@class StackMetadata : BaseStackMetadata
----@field publicId integer?
----@field name string?
----@field level integer?
----@field difficulty integer?
----@field analytics AnalyticsData?
-
----@class SimulatedStackMetadata : BaseStackMetadata
----@field challengeModeDifficulty integer?
----@field stageIndex integer?
+---@field publicId integer? nil for a simulated stack
+---@field name string? nil for a simulated stack
+---@field level integer? nil for a simulated stack or one played on a classic difficulty
+---@field difficulty integer? the classic difficulty, nil for a simulated stack or one played on a level
+---@field analytics AnalyticsData? nil for a simulated stack
+---@field challengeModeDifficulty integer? nil unless the stack is a challenge mode stage's
+---@field stageIndex integer? nil unless the stack is a challenge mode stage's
 
 ---@class ReplayMetadata
 ---@field timestamp integer The time the replay got created as a system dependent timestamp; this denotes the start time
----@field stacks BaseStackMetadata[]
+---@field stacks StackMetadata[]
 ---@field stageId string? The stage that was picked for the match on the machine saving the replay
 ---@field winnerIndex integer? index of players that won the match; nil if incomplete or the match concluded with a tie
 ---@field winnerId integer? publicId of the player that won the match; negative if unknown; nil if incomplete or the match concluded with a tie
@@ -69,7 +65,7 @@ local REPLAY_VERSION = 3
 ---@field replayVersion integer Indicates the version of the replay's data format
 ---@field panelSource ReplayPanelSource
 ---@field rules MatchRules
----@field stacks ReplayBaseStack[]
+---@field stacks (ReplayStack|ReplaySimulatedStack)[]
 ---@field garbageFlows GarbageFlow[]
 ---@field metadata ReplayMetadata
 ---@overload fun(engineVersion: string, rules: MatchRules, panelSource: ReplayPanelSource): ReplayV3
@@ -126,7 +122,6 @@ function ReplayV3:generateFileName()
     local stack = self.stacks[player.stackIndex]
     if stack.stackType == ReplayV3.stackTypes.Stack then
       ---@cast stack ReplayStack
-      ---@cast player StackMetadata
       filename = filename .. "-" .. player.name
       if player.level then
         filename = filename .. "-L" .. player.level
@@ -136,7 +131,6 @@ function ReplayV3:generateFileName()
       end
     else
       ---@cast stack ReplaySimulatedStack
-      ---@cast player SimulatedStackMetadata
       if player.challengeModeDifficulty then
         filename = filename .. "-stage-" .. player.challengeModeDifficulty .. "-" .. (player.stageIndex or 0)
       end
@@ -182,7 +176,6 @@ function ReplayV3:setOutcome(outcome)
       self.metadata.winnerIndex = outcome
       for i, player in ipairs(self.metadata.stacks) do
         if player.stackIndex == outcome and self.stacks[i].stackType == ReplayV3.stackTypes.Stack then
-          ---@cast player StackMetadata
           self.metadata.winnerId = player.publicId
         end
       end
@@ -212,7 +205,6 @@ function ReplayV3:generatePath(pathSeparator)
   elseif self.metadata.gameModeName == "VS" then
     local names = {}
     for i, player in ipairs(self.metadata.stacks) do
-      ---@cast player StackMetadata
       names[i] = player.name
     end
     -- sort player names alphabetically for folder name so we don't have a folder "a-vs-b" and also "b-vs-a"
@@ -513,7 +505,7 @@ function ReplayV3.loadFromV2Replay(v2Replay)
 
         replay.stacks[i] = replayStack
 
-        ---@type SimulatedStackMetadata
+        ---@type StackMetadata
         local metadata = {
           stackIndex = i,
           wins = v2Player.wins,

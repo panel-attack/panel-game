@@ -210,11 +210,10 @@ end
 
 -- Hands the touch over, once it moved far enough, to the closest of the touched element and its parents that takes drags
 -- or scrolls the way the touch moved, so the touched element is no longer pressed
+---@param touched UiElement
 ---@param x number
 ---@param y number
-local function startDrag(x, y)
-  local touched = touchHandler.touchedElement
-  ---@cast touched UiElement
+local function startDrag(touched, x, y)
   local movedX = math.abs(x - touchHandler.touchX)
   local movedY = math.abs(y - touchHandler.touchY)
   if movedX < DRAG_THRESHOLD and movedY < DRAG_THRESHOLD then
@@ -307,7 +306,7 @@ function touchHandler:drag(x, y)
   end
   self.draggedThisFrame = true
   if not self.draggingElement and not self.scrollingElement then
-    startDrag(x, y)
+    startDrag(self.touchedElement, x, y)
   end
   if self.draggingElement then
     self.draggingElement:onDrag(x, y)

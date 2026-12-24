@@ -41,6 +41,8 @@ local RECORD_LINE_SPACE_RULES = {sizing = {horizontal = Layout.GROW}}
 ---@field backgroundImg table
 ---@field players Player[]
 ---@field battleRoom BattleRoom
+---@field lastScore integer? the player's last score or lines, only in a mode that shows its record
+---@field record integer? the player's best score or lines, only in a mode that shows its record
 local CharacterSelectScene = class(
 ---@param self CharacterSelectScene
 function(self, sceneParams)

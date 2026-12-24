@@ -9,7 +9,7 @@ local class = require("common.lib.class")
 ---@field pick fun() what picking it does
 
 -- The suggestions for what a field's text could be, listed under the field's row over the rows below while it is typed into: up and
--- down move the highlight, which a return picks, and a tap picks any. A field row shows it (see FieldMenuItemOptions), and whoever
+-- down move the highlight, which a return picks, and a tap picks any. A field row shows it (see FieldTypingOptions), and whoever
 -- made the field keeps it to give it the suggestions for each text.
 ---@class FieldSuggestionList : PopupPickerList
 ---@field suggestions FieldSuggestion[]

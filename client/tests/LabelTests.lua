@@ -24,10 +24,8 @@ local function testALabelWithAFontNameIsWrittenInThatFontOfTheTheme()
   local label = Label({
     text = "Hi",
     translate = false,
-    fontName = Theme.FONT_NAMES.STRONG,
-    fontSize = 18,
-    textColorName = Theme.TEXT_COLOR_NAMES.NORMAL
-  })
+    fontSize = 18
+  }, Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
 
   local strongFont = GAME.theme:getFont(Theme.FONT_NAMES.STRONG, 18)
   assert(label.drawable:getFont() == strongFont, "the label should be written in the theme's strong font")
@@ -43,8 +41,7 @@ local function testALabelIsALineOfItsFontHighForEachLineAtTwiceTheScale()
   local ok, err = pcall(function()
     local font = GAME.theme:getFont(Theme.FONT_NAMES.STRONG, 18)
     local function strongLabel(text)
-      return Label({text = text, translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = 18,
-                    textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
+      return Label({text = text, translate = false, fontSize = 18}, Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
     end
     assert(font:getDPIScale() == 2, "the font should be made at twice the scale")
     local oneLine = strongLabel("Hi")
@@ -54,8 +51,8 @@ local function testALabelIsALineOfItsFontHighForEachLineAtTwiceTheScale()
     assert(twoLines.contentHeight == 2 * font:getHeight(), "a label of two lines is two lines of its font high, got "
            .. twoLines.contentHeight)
     -- laid out at its wrap width until a layout gives it another
-    local wrapped = Label({text = "Hi " .. string.rep("w", 30), translate = false, fontName = Theme.FONT_NAMES.STRONG,
-                           fontSize = 18, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL, wrapWidth = 100})
+    local wrapped = Label({text = "Hi " .. string.rep("w", 30), translate = false, fontSize = 18, wrapWidth = 100},
+                          Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
     local _, lines = font:getWrap("Hi " .. string.rep("w", 30), 100)
     assert(#lines > 1 and wrapped.contentHeight == #lines * font:getHeight(), "a wrapped label is a line of its font high for each of its "
            .. #lines .. " lines, got " .. wrapped.contentHeight)
@@ -78,10 +75,7 @@ local function testBodyAndDimmedLabelsAreWrittenInTheBodyFontOfTheTheme()
 end
 
 local function testALabelWithoutAFontNameErrors()
-  ---@type table a label's options without the fontName they need
-  local options = {text = "Hi", translate = false, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL}
-
-  local ok, err = pcall(Label, options)
+  local ok, err = pcall(Label, {text = "Hi", translate = false}, nil, Theme.TEXT_COLOR_NAMES.NORMAL)
 
   assert(not ok and tostring(err):find("fontName", 1, true), "a label without a fontName should be refused, got: " .. tostring(err))
   logger.trace("passed test testALabelWithoutAFontNameErrors")
@@ -240,10 +234,7 @@ local function testCutTextIsDrawnOnlyInsideItsLabel()
 end
 
 local function testALabelWithoutATextColorNameErrors()
-  ---@type table a label's options without the textColorName they need
-  local options = {text = "Hi", translate = false, fontName = Theme.FONT_NAMES.BODY}
-
-  local ok, err = pcall(Label, options)
+  local ok, err = pcall(Label, {text = "Hi", translate = false}, Theme.FONT_NAMES.BODY)
 
   assert(not ok and tostring(err):find("textColorName", 1, true),
          "a label without a textColorName should be refused, got: " .. tostring(err))
@@ -294,8 +285,8 @@ end
 ---@param layoutRules LayoutRules?
 ---@return Label
 local function fittingLabel(text, layoutRules)
-  return Label({text = text, translate = false, fontName = Theme.FONT_NAMES.STRONG, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL,
-                fontSize = 20, shrinksToFit = true, layoutRules = layoutRules})
+  return Label({text = text, translate = false, fontSize = 20, shrinksToFit = true, layoutRules = layoutRules},
+               Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
 end
 
 -- Returns the width of the text in the theme's strong font at the size
@@ -418,8 +409,8 @@ end
 ---@return Label
 local function wrappingLabel(text, breaksAfter, parentWidth)
   local root = UIElement({layoutRules = {sizing = Layout.fixedSize(parentWidth or 200, 100)}})
-  local label = Label({text = text, translate = false, fontName = Theme.FONT_NAMES.STRONG, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL,
-                       fontSize = 20, wrapWidth = 100, breaksAfter = breaksAfter})
+  local label = Label({text = text, translate = false, fontSize = 20, wrapWidth = 100, breaksAfter = breaksAfter},
+                      Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
   root:addChild(label)
   root:layOut()
   return label

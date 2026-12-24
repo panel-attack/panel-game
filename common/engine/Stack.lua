@@ -76,6 +76,8 @@ local PANELS_TO_NEXT_SPEED =
 ---@field panelBuffer string alphanumeric string containing a buffer of panels to rise from below; string characters indicate possible metal positions
 ---@field garbagePanelBuffer string numeric string containing a buffer of panels for garbage to turn into upon matching
 ---@field toReplaySource fun(self: PanelSource): ReplayPanelSource
+---@field seed integer? what its panels are generated from, nil for a source whose panels were written by hand
+---@field garbageGenCount integer? how many times the garbagePanelBuffer was extended, nil for a source that doesn't count it
 ---@field TYPE string
 
 ---@alias CursorDirection ("up" | "down" | "left" | "right")
@@ -1381,7 +1383,6 @@ function Stack:getAttackPatternData()
 
   for _, garbage in ipairs(self.outgoingGarbage.history) do
     if garbage.isChain then
-      ---@cast garbage ChainGarbage
       if garbage.finalized then
         data.attackPatterns[#data.attackPatterns+1] = {chain = garbage.linkTimes, chainEndTime = garbage.finalizedClock}
       else
@@ -1530,16 +1531,6 @@ function Stack:updateRiseLock()
   end
 end
 
-function Stack:getInfo()
-  local info = {}
-  info.playerNumber = self.which
-  info.inputMethod = self.inputMethod
-  info.rollbackCount = self.rollbackCount
-  info.rollbackCopyCount = self.rollbackBuffer:getStoredCopyCount()
-
-  return info
-end
-
 local function isCompletedChain(garbage)
   return garbage.isChain and garbage.finalized
 end
@@ -1619,7 +1610,8 @@ function Stack:meetsWinCondition(stackWinCondition, value)
     return not self:hasMatchableGarbage()
   elseif stackWinCondition == MatchRules.StackWinConditions.GARBAGE_BUFFER_EXCEEDED then
     -- Once the garbage buffer is drained it will generate new ones, thats when we know we have exceeded the buffer and won
-    return self.panelSource.garbageGenCount > 0
+    local garbageGenCount = self.panelSource.garbageGenCount
+    return garbageGenCount ~= nil and garbageGenCount > 0
   elseif stackWinCondition == MatchRules.StackWinConditions.CHAINS then
     return self:isSettled() and everySizeWasMade(value, self.tally.chains)
   elseif stackWinCondition == MatchRules.StackWinConditions.COMBOS then
@@ -1774,9 +1766,9 @@ function Stack:getConfirmedInputCount()
 end
 
 ---@return ReplayStack
-function Stack:toReplayStack(stackIndex)
+function Stack:toReplayStack()
   return {
-    stackIndex = stackIndex,
+    stackType = 1,
     levelData = self.levelData,
     stackBehaviours = self.behaviours,
     inputMethod = self.inputMethod,

@@ -68,7 +68,6 @@ local function withPuzzleGame(puzzle, level, test)
   assert(battleRoom)
   GAME.battleRoom = battleRoom
   local player = battleRoom.players[1]
-  ---@cast player Player
 
   local ok, err = pcall(function()
     if not player.inputConfiguration then
@@ -248,7 +247,7 @@ local function testRetryingPlaysOnInTheStageTrack()
   TrackRecorder.run({"main", "select_screen"}, function(tracks)
     withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom)
       local stageTrack = TrackRecorder.createTrack(tracks, "stage")
-      game.stageTrack = stageTrack --[[@as StageTrack]]
+      game.stageTrack = stageTrack
       SoundController:playMusic(stageTrack)
       game:resetPuzzle()
       game = runUntilMatchStarts(battleRoom)

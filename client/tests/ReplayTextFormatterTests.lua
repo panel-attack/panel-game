@@ -31,7 +31,7 @@ local function versusReplay()
                               stageId = "noSuchStage",
                               stacks = {{stackIndex = 1, name = "Rattles", characterId = "noSuchCharacter", level = 10, wins = 2},
                                         {stackIndex = 2, name = "Esme", characterId = "noSuchCharacter", level = 10, wins = 1}}}}
-  return replay --[[@as ReplayV3]], time
+  return replay, time
 end
 
 -- Returns a single player replay of the mode, recorded today at 6:18 PM and lasting 6:41
@@ -42,7 +42,7 @@ local function soloReplay(mode, player)
   player.stackIndex = 1
   local replay = {engineVersion = consts.ENGINE_VERSION, stacks = {{stackType = 1, levelData = {startingSpeed = 1}}},
                   metadata = {timestamp = recordedToday(18, 18), gameModeName = mode, duration = 401 * 60, stacks = {player}}}
-  return replay --[[@as ReplayV3]]
+  return replay
 end
 
 -- Returns a challenge replay of Rattles against the difficulty's stage, recorded today at 6:18 PM
@@ -55,7 +55,7 @@ local function challengeReplay(difficulty, stage)
                               stacks = {{stackIndex = 1, name = "Rattles", characterId = "noSuchCharacter", level = 5},
                                         {stackIndex = 2, characterId = "noSuchCharacter", challengeModeDifficulty = difficulty,
                                          stageIndex = stage}}}}
-  return replay --[[@as ReplayV3]]
+  return replay
 end
 
 -- Returns the entry the library makes of the replay

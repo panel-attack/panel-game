@@ -193,6 +193,15 @@ function SimulatedStack:starting_state()
   end
 end
 
+---@return ReplaySimulatedStack
+function SimulatedStack:toReplayStack()
+  return {
+    stackType = 2,
+    attackSettings = self:getAttackPatternData(),
+    healthSettings = self.healthEngine and self.healthEngine:getSettings()
+  }
+end
+
 function SimulatedStack:getAttackPatternData()
   if self.attackEngine then
     return self.attackEngine.attackSettings

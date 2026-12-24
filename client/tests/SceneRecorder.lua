@@ -17,7 +17,6 @@ local NO_NAMES_BELOW = {}
 ---@field pushed Scene[] the scenes pushed, in order, on the stub
 ---@field sounds string[] the menu sounds played in order: "validation", "cancel" or "move"
 ---@field configWrites integer how many times the config was saved
----@field stack NavigationStack? the navigation stack of runOnStack
 
 -- Puts the navigation stack in the game's ui, under the notifications
 ---@param stack NavigationStack
@@ -108,7 +107,7 @@ end
 -- starting with the scene, on a screen of the size at the game's top left with the canvas that size, as in the game. The screen
 -- goes, the canvas gets its size back, and the touch is let go, however the test ends.
 ---@param firstScene Scene
----@param testFunction fun(recording: SceneRecording)
+---@param testFunction fun(recording: SceneRecording, stack: NavigationStack)
 ---@param width number? the canvas's width when nil
 ---@param height number? the canvas's height when nil
 function SceneRecorder.runOnStack(firstScene, testFunction, width, height)
@@ -124,11 +123,10 @@ function SceneRecorder.runOnStack(firstScene, testFunction, width, height)
   screen:addChild(stack)
   GAME.uiRoot:addChild(screen)
   local recording = createRecording()
-  recording.stack = stack
   local ok, err = pcall(runWithStubs, stack, recording, function()
     stack:push(firstScene)
     SceneRecorder.settle()
-    testFunction(recording)
+    testFunction(recording, stack)
   end)
   touchHandler:release(0, 0)
   screen:detach()
@@ -154,14 +152,19 @@ function SceneRecorder.openRowTitled(stack, title)
   error("no row titled " .. title)
 end
 
+---@param scene Scene
+local function showPathAndUi(scene)
+  scene:showPath(NO_NAMES_BELOW)
+  scene.uiRoot:setVisibility(true)
+end
+
 -- Shows the scene's path, with no scenes below it, and its ui, and lays it out, as the navigation stack does for the scene it
 -- draws, so a scene a test makes on its own names itself, plays its menu sounds and has a place for each element
 ---@generic T : Scene
 ---@param scene T
 ---@return T scene
 function SceneRecorder.show(scene)
-  scene:showPath(NO_NAMES_BELOW)
-  scene.uiRoot:setVisibility(true)
+  showPathAndUi(scene)
   return TestScreen.layOutScene(scene)
 end
 

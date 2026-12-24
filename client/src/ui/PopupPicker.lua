@@ -121,9 +121,9 @@ function(self, options)
   self:setLayoutRule("childGap", NAME_GAP)
   self:setLayoutRule("childAlignment", Layout.CENTER_VERTICALLY)
 
-  self.label = Label({text = "", translate = false, fontName = Theme.FONT_NAMES.STRONG,
-                      fontSize = NAME_FONT_SIZE, shrinksToFit = true, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL,
-                      layoutRules = {sizing = {horizontal = Layout.GROW}}})
+  self.label = Label({text = "", translate = false, fontSize = NAME_FONT_SIZE, shrinksToFit = true,
+                      layoutRules = {sizing = {horizontal = Layout.GROW}}},
+                     Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
   self:addChild(self.label)
   self.indicator = PopupPickerIndicator({})
   self:addChild(self.indicator)

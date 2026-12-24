@@ -218,7 +218,7 @@ end
 -- Creates the pause menu, hidden until the game is paused
 function GameBaseScene:createPauseMenu()
   self.pauseMenuItems = {
-    ui.ButtonMenuItem({title = "pause_resume", onClick = function()
+    ui.ButtonMenuItem({title = "pause_resume"}, function()
       self:playValidationSfx()
       self.pauseMenu:setVisibility(false)
       self.pauseMenu:resignFocus(InputSource.anyPlayer)
@@ -227,17 +227,17 @@ function GameBaseScene:createPauseMenu()
         SoundController:playMusic(self.stageTrack)
       end
       self:initializeFrameInfo()
-    end}),
+    end),
   }
   tableUtils.appendToList(self.pauseMenuItems, self:customPauseMenuItems())
   if self.leaveWarning then
-    self.pauseMenuItems[#self.pauseMenuItems + 1] = ui.ButtonMenuItem({title = "leave", onClick = function()
+    self.pauseMenuItems[#self.pauseMenuItems + 1] = ui.ButtonMenuItem({title = "leave"}, function()
       self:showLeaveWarning()
-    end})
+    end)
   else
-    self.pauseMenuItems[#self.pauseMenuItems + 1] = ui.ButtonMenuItem({title = "back", onClick = function()
+    self.pauseMenuItems[#self.pauseMenuItems + 1] = ui.ButtonMenuItem({title = "back"}, function()
       self:leaveGame()
-    end})
+    end)
   end
 
   self.pauseMenu = ui.Menu({
@@ -263,16 +263,16 @@ function GameBaseScene:showLeaveWarning()
   self.pauseTitle = "warning"
   self.pauseSubtitle = self.leaveWarning
   self.pauseMenu:setMenuItems({
-    ui.ButtonMenuItem({title = "leave", onClick = function()
+    ui.ButtonMenuItem({title = "leave"}, function()
       self:leaveGame()
-    end}),
-    ui.ButtonMenuItem({title = "back", onClick = function()
+    end),
+    ui.ButtonMenuItem({title = "back"}, function()
       self:playCancelSfx()
       self.pauseTitle = "pause"
       self.pauseSubtitle = "pl_pause_help"
       self.pauseMenu:setMenuItems(self.pauseMenuItems)
       self.pauseMenu:setSelectedIndex(#self.pauseMenuItems)
-    end}),
+    end),
   })
   self.pauseMenu:setSelectedIndex(2)
 end

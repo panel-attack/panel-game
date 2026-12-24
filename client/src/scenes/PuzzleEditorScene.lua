@@ -38,7 +38,7 @@ end
 ---@field puzzleSet PuzzleSet
 ---@field puzzleIndex integer
 ---@field originalPuzzle Puzzle
----@field rootPuzzleSet PuzzleSet?
+---@field rootPuzzleSet PuzzleSet
 ---@field puzzleSetPath table<integer>
 ---@field selectedPanelType integer
 ---@field cursorMode boolean
@@ -644,15 +644,12 @@ function PuzzleEditorScene:savePuzzle()
   local newPuzzleString = Puzzle.toPuzzleString(stack.engine.panels)
   local updatedPuzzle = Puzzle.newPuzzleWithPuzzleString(newPuzzleString, self.originalPuzzle)
 
-  assert(self.rootPuzzleSet)
   assert(self.rootPuzzleSet.fileSource)
 
   local targetPuzzleSet = self.rootPuzzleSet
-  ---@cast targetPuzzleSet PuzzleSet
   for _, pathIndex in ipairs(self.puzzleSetPath) do
     local nextSet = targetPuzzleSet.puzzleSets[pathIndex]
     assert(nextSet)
-    ---@cast nextSet PuzzleSet
     targetPuzzleSet = nextSet
   end
 
@@ -686,7 +683,6 @@ function PuzzleEditorScene:exitEditor()
   -- Clean up input configuration to prevent double claiming
   if self.match and self.match.stacks[1] and self.match.stacks[1].player then
     local player = self.match.stacks[1].player
-    ---@cast player Player
     player:unrestrictInputs()
   end
   GAME.navigationStack:pop()

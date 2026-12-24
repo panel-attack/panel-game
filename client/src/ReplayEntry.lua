@@ -217,7 +217,6 @@ function ReplayEntry.createFromReplay(path, replay)
   entry[HAS_BROKEN_GARBAGE] = ReplayV3.hasBrokenGarbage(replay)
   entry[PLAYER_COUNT] = #players
   for i, player in ipairs(players) do
-    ---@cast player StackMetadata|SimulatedStackMetadata
     local stack = replay.stacks[player.stackIndex or i]
     local analytics = player.analytics
     entry[getPlayerSlot(i, NAME)] = keepString(player.name)

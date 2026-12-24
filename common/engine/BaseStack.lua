@@ -218,4 +218,14 @@ function BaseStack:runGameOver()
   error("did not implement runGameOver")
 end
 
+-- Returns what a replay needs to create the stack again
+---@return ReplayBaseStack
+function BaseStack:toReplayStack()
+  error("did not implement toReplayStack")
+end
+
+-- Gives back what the stack took from pools shared with other stacks, once its match is over
+function BaseStack:deinit()
+end
+
 return BaseStack

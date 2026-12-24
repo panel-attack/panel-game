@@ -183,7 +183,7 @@ function TrainingMenuScene:load(sceneParams)
   end)
   local createPickerItem = self.patternRow.createItem
   self.patternRow.createItem = function(options)
-    local item = createPickerItem(options) --[[@as PopupPickerMenuItem]]
+    local item = createPickerItem(options)
     -- the card shows each pattern the open list highlights, so it can be seen before it is picked
     item.picker.onHighlight = function(_, index)
       self:showPattern(index)

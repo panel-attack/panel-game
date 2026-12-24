@@ -10,6 +10,7 @@ local function test(func)
 end
 
 ---@return ClientMatch
+---@return PlayerStack[] stacks the players' stacks
 local function createVersusClientMatch()
   local versus = GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS)
   local players = {}
@@ -25,16 +26,19 @@ local function createVersusClientMatch()
 
   local clientMatch = ClientMatch.createFromGameMode(players, versus, GeneratorSource(1, true), false)
   clientMatch:start()
-  return clientMatch
+  local stacks = {}
+  for i, player in ipairs(players) do
+    stacks[i] = assert(player.stack, "a started match gives each player a stack")
+  end
+  return clientMatch, stacks
 end
 
 -- garbage records the stopWatch it was earned at; in a match with a countdown that lags far behind the clock
 -- the attack animation has to be measured against the same timer or it is over before it starts
 local function testAttackFrameUsesStopWatch()
-  local match = createVersusClientMatch()
-  local sender = match.stacks[1]
+  local _, stacks = createVersusClientMatch()
+  local sender = stacks[1]
   local engine = sender.engine
-  ---@cast engine Stack
   engine:receiveConfirmedInput(string.rep(engine:idleInput(), 400))
 
   while engine.stopWatch < 10 do
@@ -79,8 +83,8 @@ end
 
 ---@return ClientMatch
 local function createRunningVersusClientMatch()
-  local match = createVersusClientMatch()
-  for _, stack in ipairs(match.stacks) do
+  local match, stacks = createVersusClientMatch()
+  for _, stack in ipairs(stacks) do
     stack.engine:receiveConfirmedInput(string.rep(stack.engine:idleInput(), 10))
   end
   match:run()

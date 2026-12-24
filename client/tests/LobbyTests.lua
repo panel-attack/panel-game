@@ -17,6 +17,7 @@ local Theme = require("client.src.mods.Theme")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local TestInput = require("client.tests.TestInput")
 local SceneRecorder = require("client.tests.SceneRecorder")
+local TestScreen = require("client.tests.TestScreen")
 local touchHandler = require("client.src.ui.touchHandler")
 local logger = require("common.lib.logger")
 
@@ -85,8 +86,7 @@ local function withLobbyInState(netState, test, width, height)
   client.state, client.loginState, client.loginTime = netState, "Logging in", GAME.timer
   client.lobbyDataV2 = lobbyDataWith({9001, 9002})
   client.leagueLadder = LEAGUE_LADDER
-  SceneRecorder.runOnStack(MainMenuScene(), function(recording)
-    local stack = recording.stack --[[@as NavigationStack]]
+  SceneRecorder.runOnStack(MainMenuScene(), function(_, stack)
     local lobby = LobbyScene({})
     stack:push(lobby)
     settle()
@@ -1148,10 +1148,9 @@ local function testAFailedLoginLeavesWithItsReason()
     local home = stack.scenes[1]
     selectAndOpen("Player9001")
     lobby:onLoginFinish({loggedIn = false, message = "Error: name is taken"})
-    local transition = stack.transition --[[@as MessageTransition]]
+    local transition = stack.transition
     assert(transition ~= nil and stack.scenes[#stack.scenes] == home, "a failed login leaves the lobby with a message")
-    assertEqual(transition.label.shownText, "Error: name is taken")
-    assert(not transition.label.translate, "the reason is shown as the login wrote it")
+    assert(TestScreen.findLabel(transition.uiRoot, "Error: name is taken"), "the reason is shown as the login wrote it")
   end)
   logger.trace("passed test testAFailedLoginLeavesWithItsReason")
 end
@@ -1162,9 +1161,9 @@ local function testALogoutByTheServerLeavesSayingWhy()
     local home = stack.scenes[1]
     selectAndOpen("Player9001")
     GAME.netClient:emitSignal("loggedOutByServer")
-    local transition = stack.transition --[[@as MessageTransition]]
+    local transition = stack.transition
     assert(transition ~= nil and stack.scenes[#stack.scenes] == home, "the lobby is left with a message")
-    assertEqual(transition.label.shownText, loc("lb_logged_in_elsewhere"))
+    assert(TestScreen.findLabel(transition.uiRoot, loc("lb_logged_in_elsewhere")), "the message says why")
     assert(lastRequest(requests, "login") == nil, "it doesn't log in again")
   end)
   logger.trace("passed test testALogoutByTheServerLeavesSayingWhy")

@@ -33,6 +33,7 @@ local StackBehaviours = require("common.data.StackBehaviours")
 -- Due to this, unless for a good reason, all properties on Player should be set using the setters
 ---@class Player : MatchParticipant
 ---@field settings PlayerSettings
+---@field stack PlayerStack? the stack the player plays on in their match
 ---@field publicId integer
 ---@field playerNumber integer?
 ---@field inputConfiguration InputConfiguration?
@@ -113,6 +114,13 @@ function Player:getStackSettings()
     levelData = self.settings.levelData,
     inputMethod = self.settings.inputMethod,
   }
+end
+
+---@param match Match
+---@param stackSettings StackSettings
+---@return Stack
+function Player:createEngineStack(match, stackSettings)
+  return match:createStackWithSettings(stackSettings.levelData, self.isLocal, stackSettings.inputMethod)
 end
 
 ---@param engineStack Stack

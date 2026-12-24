@@ -29,8 +29,7 @@ local function withMenu(test)
   assert(battleRoom)
   battleRoom.players[1]:restrictInputs(input.inputConfigurations[1])
   local level, randomColors = config.puzzle_level, config.puzzle_randomColors
-  local ok, err = pcall(SceneRecorder.runOnStack, MainMenuScene(), function(recording)
-    local stack = recording.stack --[[@as NavigationStack]]
+  local ok, err = pcall(SceneRecorder.runOnStack, MainMenuScene(), function(_, stack)
     local menu = PuzzleMenuScene({battleRoom = battleRoom})
     local started = {}
     menu.startGame = function(_, puzzleSet, puzzleSetIterator)
@@ -55,6 +54,11 @@ end
 ---@return MenuPage # the menu the stack shows, the root set's or one of the menus it owns
 local function shownPage()
   return GAME.navigationStack:getActiveScene().page
+end
+
+---@return UiElement # the card of the menu the stack shows
+local function shownCard()
+  return assert(shownPage().card, "the menu shows a card")
 end
 
 -- Returns the indices of the first set below the root that has puzzles of its own, depth first
@@ -323,7 +327,7 @@ local function testTheCardShowsTheBoardAndDescriptionWithEditOnlyForAPuzzle()
   withMenu(function(menu)
     local indices = firstSetWithPuzzles(menu.rootPuzzleSet, {})
     local puzzleSet = openSets(menu, indices)
-    local card = shownPage().card --[[@as PuzzleCard]]
+    local card = shownCard()
     assertEqual(card.TYPE, "PuzzleCard", "The kind of card the set's menu shows")
 
     selectRow(puzzleTitle(1))
@@ -344,7 +348,7 @@ local function testTheCardShowsTheBoardAndDescriptionWithEditOnlyForAPuzzle()
     selectRow(loc("mm_options"))
     assertEqual(card.heading.text, puzzleSet.localizedSetName, "The heading of options, the set they are in")
     openOptions()
-    card = shownPage().card --[[@as PuzzleCard]]
+    card = shownCard()
     assertEqual(card.TYPE, "PuzzleCard", "The kind of card the options show")
     selectRow("level")
     assertEqual(card.heading.text, puzzleSet.localizedSetName, "The heading of a setting, the set it is in")
@@ -357,14 +361,14 @@ end
 local function testEachMenuShowsACardOfItsOwn()
   withMenu(function(menu)
     openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet, {}))
-    local setCard = shownPage().card --[[@as PuzzleCard]]
+    local setCard = shownCard()
     selectRow(loc("mm_options"))
     openOptions()
-    local optionsCard = shownPage().card
-    assert(optionsCard ~= nil and optionsCard ~= setCard, "the options show a card of their own")
+    local optionsCard = shownCard()
+    assert(optionsCard ~= setCard, "the options show a card of their own")
     assert(setCard:getRoot() ~= GAME.uiRoot, "the set's card isn't shown with the options")
     press(UIKeyPress.BACK)
-    assert(shownPage().card == setCard and setCard:getRoot() == GAME.uiRoot, "back shows the set's card again")
+    assert(shownCard() == setCard and setCard:getRoot() == GAME.uiRoot, "back shows the set's card again")
   end)
   logger.trace("passed test testEachMenuShowsACardOfItsOwn")
 end
@@ -393,7 +397,7 @@ local function testTheCardOfAPuzzleWithAHintDoesNotShowIt()
 
     selectRow(puzzleTitle(1))
 
-    assert(not showsAHint(shownPage().card), "the card shows no hint mark")
+    assert(not showsAHint(shownCard()), "the card shows no hint mark")
   end)
   logger.trace("passed test testTheCardOfAPuzzleWithAHintDoesNotShowIt")
 end
@@ -402,7 +406,7 @@ local function testTheDescriptionWrapsBesideTheBoardClearOfTheEditButton()
   withMenu(function(menu)
     openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet, {}))
     selectRow(puzzleTitle(1))
-    local card = shownPage().card --[[@as PuzzleCard]]
+    local card = shownCard()
     card.description:setText(string.rep("a description that wraps ", 20), nil, false)
     card.description:setHiddenAndFloating(false)
 
@@ -494,10 +498,10 @@ local function withMenuOnSet(puzzleCount, test)
   assert(battleRoom)
   local player = battleRoom.players[1]
   player:restrictInputs(input.inputConfigurations[1])
-  local ok, err = pcall(SceneRecorder.runOnStack, MainMenuScene(), function(recording)
+  local ok, err = pcall(SceneRecorder.runOnStack, MainMenuScene(), function(_, stack)
     local menu = PuzzleMenuScene({battleRoom = battleRoom})
     menu.rootPuzzleSet = rootSetWithPuzzles(puzzleCount)
-    recording.stack:push(menu)
+    stack:push(menu)
     settle()
     openSets(menu, {1})
     test(menu, player)
@@ -600,7 +604,7 @@ local function testSelectingAPuzzleWhileThePlayersCharacterLoadsShowsItsPortrait
     characters[neverLoadedCharacter.id] = nil
     assert(ok, err)
 
-    local character = shownPage().card.board.stack.character
+    local character = shownCard().board.stack.character
     assert(character == neverLoadedCharacter, "the card shows " .. character.id .. ", not the player's character")
     assert(character:portraitImage(1), "the card draws " .. character.id .. " before its portrait loaded")
   end)

@@ -67,12 +67,10 @@ end
 ---@param languageCode LanguageCode
 ---@return ButtonMenuItem
 function LanguageSelectSetupScene:createLanguageItem(options, languageCode)
-  ---@cast options ButtonMenuItemOptions
-  options.onClick = function()
+  return ui.ButtonMenuItem(options, function()
     self:playValidationSfx()
     self:choose(languageCode)
-  end
-  return ui.ButtonMenuItem(options)
+  end)
 end
 
 -- Switches the game to the language and shows the screen in it, with the card about its translation when it has one; English,

@@ -221,10 +221,12 @@ end
 ---@param path string
 ---@return ReplayNamedFile[]
 function ReplayLibrary:listNamesNow(path)
-  if not self.namedFiles[path] then
-    self:setNamedFiles(path, fileUtils.getFilteredFilesRecursive(path, ".json"))
+  local files = self.namedFiles[path]
+  if not files then
+    files = fileUtils.getFilteredFilesRecursive(path, ".json")
+    self:setNamedFiles(path, files)
   end
-  return self.namedFiles[path] --[[@as ReplayNamedFile[] ]]
+  return files
 end
 
 -- Returns the folder a file is in past the folders of its year, month and day, "" for none, or nil for a file that isn't in a year's

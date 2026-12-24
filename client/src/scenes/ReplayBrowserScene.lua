@@ -8,7 +8,6 @@ local ReplayFilter = require("client.src.ReplayFilter")
 local ReplayV3 = require("common.data.ReplayV3")
 local class = require("common.lib.class")
 local ReplayGameScene = require("client.src.scenes.ReplayGameScene")
-local ClientMatch = require("client.src.ClientMatch")
 local ReplayDroppedMenu = require("client.src.scenes.replayBrowser.ReplayDroppedMenu")
 local ReplayFolderMenu = require("client.src.scenes.replayBrowser.ReplayFolderMenu")
 local ReplayRootMenu = require("client.src.scenes.replayBrowser.ReplayRootMenu")
@@ -252,7 +251,6 @@ function ReplayBrowserScene:openLatestReplay()
     self.menus[#self.menus + 1] = menu
     row = menu:getRowTowards(entry)
   end
-  ---@cast menu ReplayListMenu
   menu:stopHoldingReplays()
   menu:selectEntry(entry)
   self:showTopMenu()
@@ -278,7 +276,7 @@ function ReplayBrowserScene:playRow(row, page)
   local replay = row.replay
   if not replay and not row.entry:getProblem() then
     local err
-    replay, err = ReplayLibrary.loadReplay(row.entry --[[@as ReplayEntry]])
+    replay, err = ReplayLibrary.loadReplay(row.entry)
     if not replay then
       logger.warn("Could not read replay " .. row.entry:getPath() .. ": " .. tostring(err))
     end
@@ -301,12 +299,7 @@ function ReplayBrowserScene:playReplay(replay, page)
     return false
   end
 
-  local match = ClientMatch.createFromReplay(replay)
-  match.renderDuringPause = true
-  match.supportsPause = true
-  match:start()
-  local scene = ReplayGameScene({match = match})
-  GAME.navigationStack:push(scene)
+  GAME.navigationStack:push(ReplayGameScene.createFromReplay(replay))
   return true
 end
 

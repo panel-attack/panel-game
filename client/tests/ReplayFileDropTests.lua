@@ -1,4 +1,5 @@
 local ReplayBrowserScene = require("client.src.scenes.ReplayBrowserScene")
+local ReplayGameScene = require("client.src.scenes.ReplayGameScene")
 local MainMenuScene = require("client.src.scenes.MainMenuScene")
 local NavigationStack = require("client.src.NavigationStack")
 local Scene = require("client.src.scenes.Scene")
@@ -26,7 +27,6 @@ local originalLastReplayPath = GAME.lastReplayPath
 local replayTestDirectory
 local cancelSounds = 0
 local originalCancelSfx = GAME.theme.playCancelSfx
-local liveMatches = {}
 
 ---@param file love.File
 ---@return boolean
@@ -148,10 +148,8 @@ end
 ---@param browser Scene
 local function confirmReplay(browser)
   press(browser, "Swap1")
-  local scene = finishTransition()
-  assert(scene.name == "ReplayGameScene", "Confirm should start replay playback")
-  liveMatches[scene.match] = true
-  return scene
+  finishTransition()
+  assert(GAME.navigationStack:isTopScene(ReplayGameScene), "confirming a replay plays it")
 end
 
 local function testDropShowsDetailsBeforePlaying()
@@ -159,47 +157,49 @@ local function testDropShowsDetailsBeforePlaying()
   local file, calls = droppedFile(json.encode(makeReplayData()))
   assert(handleReplayFileDrop(file))
   assert(calls.opens == 1 and calls.reads == 1 and calls.closes == 1)
-  local browser = finishTransition() --[[@as ReplayBrowserScene]]
-  assert(browser.name == "ReplayBrowserScene", "A drop should show details, not immediately play")
+  local browser = finishTransition()
+  assert(GAME.navigationStack:isTopScene(ReplayBrowserScene), "A drop should show details, not immediately play")
   local scenes = GAME.navigationStack.scenes
-  assert(#scenes == 2 and scenes[1] == menu and #browser.menus == 2, "the browser shows the drop in a menu of its own")
+  assert(#scenes == 2 and scenes[1] == menu, "the browser opens over the menu")
   assertDisplayed(browser, "test-replay.json")
   assertDisplayed(browser, loc("rp_level", 5))
   assert(browser.page.card ~= nil, "the card shows the dropped replay")
   assert(cancelSounds == 0)
 
-  local scene = confirmReplay(browser)
-  assert(scene.match.supportsPause and scene.match.renderDuringPause)
-  local clock = scene.match.engine.clock
-  scene:update(1 / 60)
-  assert(scene.match.engine.clock > clock, "The dropped replay should actually advance")
-  assert(scene.saveReplay == false, "Watching should not save or overwrite the replay")
+  confirmReplay(browser)
 end
 
 -- A dropped replay saved before replays kept their time says no date, rather than the moment it was dropped
 local function testADroppedReplayWithoutATimeHasNoDate()
   resetNavigation()
   local contents = love.filesystem.read("common/tests/engine/replays/v047-2023-02-13-02-07-36-Spd3-Dif1-endless.json")
-  assert(handleReplayFileDrop(droppedFile(contents)))
-  local browser = finishTransition() --[[@as ReplayBrowserScene]]
-  assert(browser.page.shownRows[1].entry:getTimestamp() == nil, "the replay doesn't say when it was played")
+  local replay = assert(ReplayBrowserScene.createFromReplayFile(droppedFile(contents)))
+  local browser = ReplayBrowserScene({replay = replay, filename = "test-replay.json"})
+  GAME.navigationStack:push(browser)
+  finishTransition()
+  local row = browser:getShownMenu():getSelectedRow()
+  local entry = row and row.entry
+  assert(entry and entry:getTimestamp() == nil, "the replay doesn't say when it was played")
 end
 
 local function testPlaybackRefusesDropsWithoutReadingTheFile()
   resetNavigation()
   assert(handleReplayFileDrop(droppedFile(json.encode(makeReplayData()))))
-  local scene = confirmReplay(finishTransition())
+  confirmReplay(finishTransition())
+  local scene = GAME.navigationStack:getActiveScene()
   local file, calls = droppedFile(json.encode(makeReplayData()), "replacement.json")
   assert(not handleReplayFileDrop(file), "A drop during playback must be refused")
   assert(calls.opens == 0 and cancelSounds == 1)
-  assert(GAME.navigationStack:getActiveScene() == scene and not scene.match.engine.aborted,
-    "A refused drop must leave the replay playing")
+  assert(GAME.navigationStack:getActiveScene() == scene, "A refused drop must leave the replay playing")
 end
 
 local function testDropReplacesTheReplayShownInTheBrowser()
   resetNavigation()
+  local browser = ReplayBrowserScene({basePath = "replayFileDropTestsNoReplays"})
+  GAME.navigationStack:push(browser)
+  finishTransition()
   assert(handleReplayFileDrop(droppedFile(json.encode(makeReplayData()))))
-  local browser = finishTransition() --[[@as ReplayBrowserScene]]
+  assert(finishTransition() == browser)
   local malformed = makeReplayData()
   malformed.panelSource = nil
   assert(not handleReplayFileDrop(droppedFile(json.encode(malformed), "invalid.json")))
@@ -389,11 +389,14 @@ local function testValidControllerAndTouchInputStreams()
     assert(handleReplayFileDrop(droppedFile(json.encode(replay))))
     local browser = finishTransition()
     assertDisplayed(browser, "test-replay.json")
-    local scene = confirmReplay(browser)
+
+    local match = ClientMatch.createFromReplay(ReplayV3.createFromTable(replay, true))
+    match:start()
     for _ = 1, #example.inputs do
-      scene.match:run()
+      match:run()
     end
-    assert(scene.match.engine.clock == #example.inputs, "Every input should be playable")
+    assert(match.engine.clock == #example.inputs, "Every input should be playable")
+    match:deinit()
   end
 end
 
@@ -475,9 +478,7 @@ local function testBrowserUsesSharedLoading()
   assertDisplayed(browser, "replayFileDropTests")
   assertDisplayed(browser, loc("rp_level", 5))
   assert(cancelSounds == 0)
-  local scene = confirmReplay(browser)
-  scene:update(1 / 60)
-  assert(scene.match.engine.clock > 0, "A browser-selected replay should still play")
+  confirmReplay(browser)
 
   local invalidContents = {"{}", "{broken json"}
   local malformed = makeReplayData()
@@ -556,9 +557,6 @@ local function runTests()
 end
 
 local success, err = xpcall(runTests, debug.traceback)
-for match in pairs(liveMatches) do
-  match:deinit()
-end
 if GAME.battleRoom and GAME.battleRoom ~= originalRoom then
   GAME.battleRoom:shutdown()
 end

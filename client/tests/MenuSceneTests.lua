@@ -118,8 +118,8 @@ end
 ---@param home Scene
 ---@param test fun(stack: NavigationStack, recording: SceneRecording)
 local function withHomeOf(width, height, home, test)
-  SceneRecorder.runOnStack(home, function(recording)
-    test(recording.stack --[[@as NavigationStack]], recording)
+  SceneRecorder.runOnStack(home, function(recording, stack)
+    test(stack, recording)
   end, width, height)
 end
 
@@ -134,12 +134,12 @@ local function withHome(test)
 end
 
 -- Runs the test on Settings, opened from Home
----@param test fun(stack: NavigationStack, settings: MenuScene, counts: table<string, integer>)
+---@param test fun(stack: NavigationStack, settings: Scene, counts: table<string, integer>)
 local function withSettings(test)
   withHome(function(stack, home, counts)
     home.page:openRow(home.page.shownRows[2])
     settle()
-    test(stack, stack:getActiveScene() --[[@as MenuScene]], counts)
+    test(stack, stack:getActiveScene(), counts)
   end)
 end
 
@@ -415,14 +415,17 @@ local function testDownFromTheLastWholeRowShowsTheNextOneWhole()
 end
 
 local function testRefreshKeepsTheMenuAndRow()
-  withSettings(function(stack, settings)
-    settings.page.menu:setSelectedIndex(2)
-    local rows = settings.options.rows --[[@as MenuRow[] ]]
+  withHome(function(stack, home)
+    local rows = plainRows(4)
+    local menu = MenuScene(home, {title = "Settings", translate = false, rows = rows})
+    stack:push(menu)
+    settle()
+    menu.page.menu:setSelectedIndex(2)
     rows[#rows + 1] = {icon = "about", title = "About"}
-    settings.page:refresh()
-    assert(stack:getActiveScene() == settings, "refreshing stays in the open menu")
-    assertEqual(settings.page.menu.selectedIndex, 2, "The selected row after refreshing")
-    assertEqual(#settings.page.menu.menuItems, 5, "The rows after refreshing")
+    menu.page:refresh()
+    assert(stack:getActiveScene() == menu, "refreshing stays in the open menu")
+    assertEqual(menu.page.menu.selectedIndex, 2, "The selected row after refreshing")
+    assertEqual(#menu.page.menu.menuItems, 5, "The rows after refreshing")
   end)
   logger.trace("passed test testRefreshKeepsTheMenuAndRow")
 end
@@ -448,8 +451,7 @@ local function testARowThatMakesItsItemShowsItAsTheOtherRows()
   local switch
   local row = {title = "Show FPS", createItem = function(options)
     switch = ui.MenuSwitch({startValue = false})
-    options.switch = switch
-    return ui.SwitchMenuItem(options)
+    return ui.SwitchMenuItem(options, switch)
   end}
   local home = HomeScene({rows = {row, {title = "Other"}}})
   withHomeOf(1280, 720, home, function()

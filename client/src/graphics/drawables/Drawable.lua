@@ -61,6 +61,7 @@ local placeFromParentAnchor
 ---@field quad love.Quad? the part of the texture a class that draws an image draws, its region of an atlas page for one
 ---@field bakedRun {texture: love.Texture, transform: love.Transform}? the image of a run of still parts AnimationBaker has it draw first
 ---@field drawsNothing boolean? set by AnimationBaker when neither it nor anything under it draws any more
+---@field super Drawable? the class its class extends, nil for Drawable itself
 ---@field refusals string[]? what is wrong with its node, each a problem the loader adds; a drawable with any isn't drawn
 ---@overload fun(data: table, parent: Drawable?): Drawable
 local Drawable = class(

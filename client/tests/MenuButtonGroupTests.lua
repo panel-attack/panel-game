@@ -36,7 +36,7 @@ end
 -- Returns a row titled Show FPS with an Off and On group, Off picked
 ---@return ButtonGroupMenuItem
 local function showFpsRow()
-  return ButtonGroupMenuItem({title = "Show FPS", translate = false, buttonGroup = offOnGroup()})
+  return ButtonGroupMenuItem({title = "Show FPS", translate = false}, offOnGroup())
 end
 
 -- A button group row is a row of the new menu with its title at its left and its group at its right, 8 below the row's top,
@@ -112,7 +112,7 @@ local function aRowTooNarrowShrinksItsTitleAndItsChoicesNames()
     values = {1, 2},
     selectedIndex = 1
   })
-  local row = ButtonGroupMenuItem({title = "Renderer (after restart)", translate = false, buttonGroup = group})
+  local row = ButtonGroupMenuItem({title = "Renderer (after restart)", translate = false}, group)
   row:setLayoutRule("sizing", {horizontal = Layout.fixed(366), vertical = row.layoutRules.sizing.vertical})
   row:layOut()
   local automatic, openGL = group.buttons[1], group.buttons[2]
@@ -252,7 +252,7 @@ end
 
 -- A choice drawn as an icon is tinted as a name is written: in the picked color while picked and the normal color otherwise
 local function aChoiceDrawnAsAnIconIsTintedAsANameIsWritten()
-  local row = ButtonGroupMenuItem({title = "Configuration", translate = false, buttonGroup = keyboardControllerGroup()})
+  local row = ButtonGroupMenuItem({title = "Configuration", translate = false}, keyboardControllerGroup())
   local keyboard, controller = row.buttonGroup.buttons[1], row.buttonGroup.buttons[2]
   assert(keyboard.label == nil, "A choice drawn as an icon should have no name")
   assertEqual(keyboard.icon.color, Theme.getTextColor(Theme.TEXT_COLOR_NAMES.PICKED), "The picked icon's color")
@@ -270,7 +270,7 @@ end
 
 -- Setting a group's choices replaces the ones it had, divides the new ones and colors them
 local function settingTheChoicesDividesAndColorsTheNewOnes()
-  local row = ButtonGroupMenuItem({title = "Configuration", translate = false, buttonGroup = keyboardControllerGroup()})
+  local row = ButtonGroupMenuItem({title = "Configuration", translate = false}, keyboardControllerGroup())
   local group = row.buttonGroup
   local keyboard = MenuButtonGroupChoice({image = GAME.theme:getInputPromptIcon("keyboard")})
   local controller = MenuButtonGroupChoice({image = GAME.theme:getSpecificInputIcon("controller", "generic")})

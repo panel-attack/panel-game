@@ -43,7 +43,7 @@ local function testEveryDifficultyIsReadableInEveryLanguage()
   for _, code in ipairs(Localization:get_list_codes()) do
     GAME:setLanguage(code)
     for difficulty = 1, #LevelPresets.CLASSIC_DIFFICULTY_NAME_KEYS do
-      local panel = PlayerStack.createDifficultyPanel({difficulty = difficulty})
+      local panel = PlayerStack.createDifficultyPanel(difficulty)
       panel:layOut()
       addUnreadableTexts(panel, code .. " classic", failures)
     end

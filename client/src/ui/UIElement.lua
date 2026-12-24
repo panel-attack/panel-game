@@ -464,7 +464,7 @@ end
 -- there, as it covers the screen and leaves it with the scene, while the element's own parents may clip the list.
 ---@return UiElement
 function UIElement:getSceneRoot()
-  local element = self --[[@as UiElement]]
+  local element = self
   while element.parent and not element.isFocusRoot do
     element = element.parent
   end
@@ -840,6 +840,7 @@ function UIElement:dispatchPresses(inputSource, dt)
   if not self.isEnabled then
     return
   end
+  ---@type UiElement?
   local element = self:getFocusedElement(inputSource)
   while element do
     -- the element's focuser is read first, as using the press may resign its focus

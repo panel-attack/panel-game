@@ -53,17 +53,12 @@ function SetNameMenuScene:load()
 
   self.page = ui.MenuPage({title = "menu_name", card = self.card, rows = {
     {title = "menu_name", createItem = function(options)
-      ---@cast options FieldMenuItemOptions
-      options.field = self.nameField
-      options.showsLength = true
-      return ui.FieldMenuItem(options)
+      return ui.FieldMenuItem(options, self.nameField, {showsLength = true})
     end},
     {title = "mm_set_name", createItem = function(options)
-      ---@cast options ButtonMenuItemOptions
-      options.onClick = function()
+      return ui.ButtonMenuItem(options, function()
         self:confirmName()
-      end
-      return ui.ButtonMenuItem(options)
+      end)
     end},
   }, onBack = function()
     self:leave()

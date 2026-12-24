@@ -58,10 +58,10 @@ function(self, options)
     end
   end})
   self.pathRow = TopBarPath({})
-  self.crumb = Label({text = "", translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = CRUMB_FONT_SIZE,
-                      textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE, shrinksToFit = true})
-  self.heading = Label({text = GAME_NAME, translate = false, fontName = Theme.FONT_NAMES.HEADING, fontSize = HEADING_FONT_SIZE,
-                        textColorName = Theme.TEXT_COLOR_NAMES.NORMAL, shrinksToFit = true})
+  self.crumb = Label({text = "", translate = false, fontSize = CRUMB_FONT_SIZE, shrinksToFit = true},
+                     Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.SUBTITLE)
+  self.heading = Label({text = GAME_NAME, translate = false, fontSize = HEADING_FONT_SIZE, shrinksToFit = true},
+                       Theme.FONT_NAMES.HEADING, Theme.TEXT_COLOR_NAMES.NORMAL)
   self:addChild(self.backButton)
   self.pathRow:addChild(self.crumb)
   self.pathRow:addChild(self.heading)

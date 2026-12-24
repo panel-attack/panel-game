@@ -5,9 +5,11 @@ local ChallengeModeSave = require("client.src.ChallengeModeSave")
 local ChallengeMode = require("client.src.ChallengeMode")
 local ChallengeRun = require("client.src.ChallengeRun")
 local UIKeyPress = require("client.src.input.UIKeyPress")
+local InputSource = require("client.src.input.InputSource")
 local logger = require("common.lib.logger")
 local TestInput = require("client.tests.TestInput")
 local SceneRecorder = require("client.tests.SceneRecorder")
+local TestScreen = require("client.tests.TestScreen")
 
 local assertEqual = require("common.tests.TestUtils").assertEqual
 
@@ -27,8 +29,7 @@ local function withMenu(prepareSave, test)
   if prepareSave then
     prepareSave(save)
   end
-  local ok, err = pcall(SceneRecorder.runOnStack, MainMenuScene(), function(recording)
-    local stack = recording.stack --[[@as NavigationStack]]
+  local ok, err = pcall(SceneRecorder.runOnStack, MainMenuScene(), function(_, stack)
     local menu = ChallengeModeMenuScene({save = save})
     local started = {}
     menu.goToCharacterSelect = function(_, difficulty, run)
@@ -322,8 +323,7 @@ local function withSinglePlayer(prepareSave, test)
   prepareSave(save)
   local challengeModeSave, battleRoom = GAME.challengeModeSave, GAME.battleRoom
   GAME.challengeModeSave = save
-  local ok, err = pcall(SceneRecorder.runOnStack, MainMenuScene(), function(recording)
-    local stack = recording.stack --[[@as NavigationStack]]
+  local ok, err = pcall(SceneRecorder.runOnStack, MainMenuScene(), function(_, stack)
     SceneRecorder.openRowTitled(stack, "menu_single_player")
     test(stack, stack:getActiveScene(), save)
   end)
@@ -335,6 +335,18 @@ local function withSinglePlayer(prepareSave, test)
   assert(ok, err)
 end
 
+-- Runs the action of the button under the element that shows the text
+---@param element UiElement
+---@param text string
+local function activateButton(element, text)
+  local button = TestScreen.findLabel(element, text)
+  while button and not button.activate do
+    button = button.parent
+  end
+  assert(button, "no button shows " .. text)
+  button:activate(InputSource.anyPlayer)
+end
+
 -- Continue goes on to the run's character select in place of Challenge's menus, so leaving it lands on Single Player, where
 -- Challenge was opened, and Challenge opened again still offers to continue the run
 local function testBackFromTheCharacterSelectLandsWhereChallengeWasOpened()
@@ -344,11 +356,11 @@ local function testBackFromTheCharacterSelectLandsWhereChallengeWasOpened()
     open("menu_challenge")
     openDifficulty(1)
     open("challenge_continue")
-    local characterSelect = stack:getActiveScene() --[[@as CharacterSelectChallengeScene]]
+    local characterSelect = stack:getActiveScene()
     assertEqual(characterSelect.name, "CharacterSelectChallengeScene", "The scene Continue goes on to")
     assertEqual(#stack.scenes, 3, "The scenes up to the character select: Home, Single Player and it")
 
-    characterSelect.ui.leaveButton.onClick()
+    activateButton(characterSelect.uiRoot, loc("leave"))
     SceneRecorder.settle()
 
     assert(stack:getActiveScene() == singlePlayer, "back from the character select lands on Single Player")
@@ -365,7 +377,7 @@ local function testTheEndOfARunStartedFromSinglePlayerLandsOnSinglePlayer()
     open("menu_challenge")
     openDifficulty(1)
     open("challenge_new_game")
-    local challengeMode = GAME.battleRoom --[[@as ChallengeMode]]
+    local challengeMode = GAME.battleRoom
     local recap = ChallengeModeRecapScene({challengeMode = challengeMode})
     stack:push(recap)
     recap.recapStartTime = love.timer.getTime() - recap.minDisplayTime

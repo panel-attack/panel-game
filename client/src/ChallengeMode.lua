@@ -176,7 +176,9 @@ end
 -- Saves the stage as lost before it can be played, so that quitting the game during it cannot avoid the continue
 ---@param match ClientMatch
 function ChallengeMode:recordStageStart(match)
-  self.run:startStage(match.panelSource.seed)
+  local seed = match.panelSource.seed
+  assert(seed, "A challenge stage's panels should be generated from a seed")
+  self.run:startStage(seed)
   self.save:saveRun(self.run)
 end
 

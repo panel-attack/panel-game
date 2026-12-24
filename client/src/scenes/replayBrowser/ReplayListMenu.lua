@@ -1,5 +1,4 @@
 local class = require("common.lib.class")
-local tableUtils = require("common.lib.tableUtils")
 local ReplayCard = require("client.src.scenes.components.ReplayCard")
 local ReplayDateGroup = require("client.src.ReplayDateGroup")
 local ReplayMenu = require("client.src.scenes.replayBrowser.ReplayMenu")
@@ -12,7 +11,7 @@ local ReplayTextFormatter = require("client.src.ReplayTextFormatter")
 ---@field holdStartTime number? when it started holding back its replays' rows while they are read, so they come in all at once;
 --- nil while it shows them as they are read
 ---@field card ReplayCard? made once there is a replay to show
----@field cardRow ReplayBrowserRow? the replay row the card shows
+---@field cardEntry ReplayEntry? the replay the card shows
 ---@field entryToSelect ReplayEntry? the replay to select once the menu shows it
 ---@overload fun(browser: ReplayBrowserScene, options: table): ReplayListMenu
 local ReplayListMenu = class(
@@ -72,7 +71,7 @@ end
 
 ---@return ReplayBrowserRow?
 function ReplayListMenu:getStartingRow()
-  return self.page.shownRows[#self.page.shownRows] --[[@as ReplayBrowserRow?]]
+  return self.rows[#self.rows]
 end
 
 function ReplayListMenu:createRows()
@@ -167,7 +166,7 @@ function ReplayListMenu:getReplayRow(entry, showsModeIcon)
     ---@type ReplayBrowserRow
     local newRow = {title = "", entry = entry}
     newRow.onSelect = function()
-      self:showOnCard(newRow)
+      self:showOnCard(entry)
     end
     newRow.open = function(page)
       self.browser:playRow(newRow, page)
@@ -191,30 +190,28 @@ end
 ---@return ReplayBrowserRow[]
 function ReplayListMenu:createPageRows()
   local rows = ReplayMenu.createPageRows(self)
-  local lastReplayRow
+  local shownEntry
   for i = #rows, 1, -1 do
-    if rows[i].entry then
-      lastReplayRow = rows[i]
+    local entry = rows[i].entry
+    shownEntry = shownEntry or entry
+    if entry and entry == self.cardEntry then
+      shownEntry = entry
       break
     end
   end
   self.pageOptions.card = nil
-  if lastReplayRow then
-    if not (self.cardRow and tableUtils.contains(rows, self.cardRow)) then
-      self.cardRow = lastReplayRow
-    end
-    self:showOnCard(self.cardRow)
+  if shownEntry then
+    self:showOnCard(shownEntry)
     self.pageOptions.card = self.card
   end
   return rows
 end
 
--- Shows the row's replay, or its file that can't be read, on the menu's card
----@param row ReplayBrowserRow
-function ReplayListMenu:showOnCard(row)
-  self.cardRow = row
+-- Shows the replay, or its file that can't be read, on the menu's card
+---@param entry ReplayEntry
+function ReplayListMenu:showOnCard(entry)
+  self.cardEntry = entry
   self.card = self.card or ReplayCard({})
-  local entry = row.entry --[[@as ReplayEntry]]
   if entry:getProblem() then
     self.card:updateForUnreadableFile(entry:getFileName())
   else

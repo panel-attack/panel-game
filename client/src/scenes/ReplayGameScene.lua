@@ -1,4 +1,5 @@
 local GameBaseScene = require("client.src.scenes.GameBaseScene")
+local ClientMatch = require("client.src.ClientMatch")
 local InputSource = require("client.src.input.InputSource")
 local consts = require("common.engine.consts")
 local util = require("common.lib.util")
@@ -13,6 +14,7 @@ local UIKeyPress = require("client.src.input.UIKeyPress")
 ---@field frameAdvance boolean whether the paused replay moves by a frame on the next update
 ---@field playbackSpeeds number[] the speeds to pick from, in frames per update; negative ones rewind
 ---@field playbackSpeedIndex integer the index of the current speed in playbackSpeeds
+---@field musicSource {stageTrack: StageTrack}? TODO: nothing sets it, so pausing doesn't pause the music, see https://github.com/panel-attack/panel-game/issues/919
 local ReplayGameScene = class(
   function (self, sceneParams)
     self.frameAdvance = false
@@ -25,6 +27,17 @@ local ReplayGameScene = class(
 )
 
 ReplayGameScene.name = "ReplayGameScene"
+
+-- Returns a scene playing the replay, its match started and able to be paused
+---@param replay ReplayV3
+---@return ReplayGameScene
+function ReplayGameScene.createFromReplay(replay)
+  local match = ClientMatch.createFromReplay(replay)
+  match.renderDuringPause = true
+  match.supportsPause = true
+  match:start()
+  return ReplayGameScene({match = match})
+end
 
 function ReplayGameScene:togglePause()
   self.match:togglePause()

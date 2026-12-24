@@ -256,7 +256,6 @@ function Game:finalizeReplay(result)
   for i, player in ipairs(self.players) do
     if player.save_replays_publicly == "anonymously" then
       local playerMetadata = self.replay.metadata.stacks[i]
-      ---@cast playerMetadata StackMetadata
       if playerMetadata.publicId == self.replay.metadata.winnerId then
         self.replay.metadata.winnerId = - i
       end

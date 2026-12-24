@@ -21,7 +21,7 @@ require("client.src.input.JoystickProvider")
 --   base (top level): the modifier keys, see updateSystemKeys
 --   mouse: all mouse buttons and the position of the mouse
 --   mappedKeys: allKeys without the keys ignored until released, this is what inputConfigurations and base are built from
----@class InputManager
+---@class InputManager : Signal
 ---@field isDown table<string, integer>
 ---@field isPressed table<string, number>
 ---@field isUp table<string, integer>

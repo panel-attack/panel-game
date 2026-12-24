@@ -83,6 +83,7 @@ end
 ---@field connected_server_ip string?
 ---@field connected_server_port integer?
 ---@field localPlayer Player?
+---@field uiRoot UiElement holds everything the game draws, sized to the canvas
 ---@field notificationCenter NotificationCenter notifications shown above every scene, in uiRoot after the navigation stack
 ---@overload fun(): PanelAttack
 local Game = class(
@@ -437,8 +438,7 @@ function Game:onJoystickRemoved(joystick)
   self.input:onJoystickRemoved(joystick)
 end
 
---- Opens a dropped replay in the replay browser: in the browser itself when the scene shown is one of its folders, or else in a new
---- one over a menu. The scene shown takes the drop when the scene owning it does.
+--- Has the scene owning the scene shown open a dropped replay, when it takes one
 ---@param file love.File
 ---@return boolean accepted
 function Game:onFileDropped(file)
@@ -460,12 +460,7 @@ function Game:onFileDropped(file)
 
   local filename = file:getFilename()
   local displayName = filename:match("[^/\\]+$") or filename
-  if getmetatable(activeScene) == ReplayBrowserScene then
-    ---@cast activeScene ReplayBrowserScene
-    activeScene:openDroppedReplay(replay, displayName)
-  else
-    self.navigationStack:push(ReplayBrowserScene({replay = replay, filename = displayName}))
-  end
+  activeScene:getOwner():openDroppedReplay(replay, displayName)
   return true
 end
 

@@ -61,6 +61,7 @@ end
 ---@field senderId (string | integer | nil)
 ---@field type string
 ---@field content (table | string)
+---@field players OnlinePlayerMessage[]? the leaderboard's players, best first, only in a leaderboard report
 
 local settingsUpdateTemplate = {
   sender = "player",

@@ -42,7 +42,7 @@ end
 
 ---@return ReplayBrowserRow?
 function ReplayDateMenu:getStartingRow()
-  return self.page.shownRows[#self.page.shownRows] --[[@as ReplayBrowserRow?]]
+  return self.rows[#self.rows]
 end
 
 ---@return ReplayBrowserRow[]

@@ -28,7 +28,7 @@ local AttackPattern =
 )
 
 -- An attack engine sends attacks based on a set of rules.
----@class AttackEngine : CanRollbackComponent
+---@class AttackEngine : CanRollbackComponent, Signal
 ---@field delayBeforeStart integer How many frame the AttackEngine waits before running. \n
 --- Note if this is changed after attack patterns are added their times won't be updated.
 ---@field delayBeforeRepeat integer How many frames the AttackEngine waits after a full run before starting over

@@ -11,8 +11,6 @@ local Request = require("client.src.network.Request")
 local ServerMessages = require("client.src.network.ServerMessages")
 local Queue = require("common.lib.Queue")
 
----@class TcpSocket
-
 ---@class TcpClient
 ---@field data string
 ---@field connectionUptime integer

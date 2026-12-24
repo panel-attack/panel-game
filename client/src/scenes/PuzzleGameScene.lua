@@ -85,7 +85,7 @@ PuzzleGameScene.name = "PuzzleGameScene"
 function PuzzleGameScene:getStageTrack()
   local activeTrack = SoundController.activeTrack
   if activeTrack and activeTrack.changeMusic and activeTrack:isPlaying() then
-    return activeTrack --[[@as StageTrack]]
+    return activeTrack
   end
   return GameBaseScene.getStageTrack(self)
 end
@@ -123,11 +123,7 @@ end
 
 function PuzzleGameScene:customLoad()
   -- we cache the player's input configuration here so that only inputs from this config can start the next puzzle
-  local firstPlayer = self.match.players[1]
-  assert(firstPlayer, "PuzzleGameScene requires a player")
-  assert(firstPlayer.human, "PuzzleGameScene expects a human-controlled player")
-  ---@cast firstPlayer Player
-  self.player = firstPlayer
+  self.player = GAME.battleRoom.players[1]
   local playerStack = self.player.stack
   assert(playerStack, "PuzzleGameScene requires an associated player stack")
   self.playerStack = playerStack
@@ -306,10 +302,10 @@ function PuzzleGameScene:customPauseMenuItems()
   end
 
   return {
-    ui.ButtonMenuItem({title = "pause_skip_puzzle", onClick = function()
+    ui.ButtonMenuItem({title = "pause_skip_puzzle"}, function()
       self:playValidationSfx()
       self:skipPuzzle()
-    end}),
+    end),
   }
 end
 
@@ -365,9 +361,8 @@ function PuzzleGameScene:recordPuzzleSolution()
   
   currentPuzzle.solution = inputs
   
-  if self.puzzleSetIterator and self.puzzleSet then
-    local puzzleSet = self.puzzleSet
-    ---@cast puzzleSet PuzzleSet
+  local puzzleSet = self.puzzleSet
+  if self.puzzleSetIterator and puzzleSet then
     local currentIndices = self.puzzleSetIterator:currentPuzzle()
     if currentIndices then
       local targetIndices = {unpack(currentIndices)}
@@ -383,7 +378,6 @@ function PuzzleGameScene:recordPuzzleSolution()
       end
       
       if sourceRootPuzzleSet and sourceRootPuzzleSet.saveTargetPuzzleToFile and targetPuzzleSet then
-        ---@cast targetPuzzleSet PuzzleSet
         sourceRootPuzzleSet:saveTargetPuzzleToFile(targetPuzzleSet, puzzleIndex, currentPuzzle)
       end
     end

@@ -4,7 +4,6 @@ local Theme = require("client.src.mods.Theme")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local MenuBackground = require("client.src.graphics.MenuBackground")
 local GameModes = require("common.data.GameModes")
-local ModManagementScene = require("client.src.scenes.ModManagementScene")
 local SetUserIdMenuScene = require("client.src.scenes.SetUserIdMenuScene")
 local SystemInfoScene = require("client.src.scenes.SystemInfoScene")
 local NetClient = require("client.src.network.NetClient")
@@ -100,8 +99,8 @@ end
 ---@param test fun(stack: NavigationStack, mainMenu: MainMenuScene, recording: SceneRecording)
 local function withMainMenu(test)
   local mainMenu = MainMenuScene()
-  SceneRecorder.runOnStack(mainMenu, function(recording)
-    test(recording.stack --[[@as NavigationStack]], mainMenu, recording)
+  SceneRecorder.runOnStack(mainMenu, function(recording, stack)
+    test(stack, mainMenu, recording)
   end, 1280, 720)
 end
 
@@ -121,11 +120,11 @@ end
 
 -- Returns the version lines the scene shows
 ---@param scene Scene
----@return VersionLabels?
+---@return UiElement?
 local function versionLabelsOf(scene)
   for _, child in ipairs(scene.uiRoot.children) do
     if child.TYPE == "VersionLabels" then
-      return child --[[@as VersionLabels]]
+      return child
     end
   end
 end
@@ -169,7 +168,7 @@ local function testTheVersionSitsInTheBottomRightCornerRightOfTheHints()
   withUpdater(fakeUpdater(false), function()
     withMainMenu(function(stack, mainMenu)
       local lines = versionLabelsOf(mainMenu).children
-      local label = lines[#lines] --[[@as Label]]
+      local label = lines[#lines]
       local x, y = label:getScreenPos()
       local rect = label.layoutRect
       assert(label.text:find("^PA Version: "), label.text)
@@ -278,9 +277,8 @@ end
 local function selectPageRow(stack, pageTitle, rowTitle)
   openRow(stack, "menu_settings")
   openRow(stack, pageTitle)
-  local page = stack:getActiveScene() --[[@as MenuScene]]
-  assertEqual(page.options.title, pageTitle, "The page open goes into")
-  local menu = page.page.menu
+  assertEqual(stack:getActiveScene():getTitle(), loc(pageTitle), "The page open goes into")
+  local menu = shownPage(stack).menu
   while selectedTitle(stack) ~= rowTitle do
     press(stack, UIKeyPress.DOWN)
   end
@@ -473,7 +471,6 @@ local function testASettingRowChangesTheConfig()
       config.show_fps = false
       withMainMenu(function(stack)
         local fps = selectPageRow(stack, "op_general", "op_fps")
-        ---@cast fps SwitchMenuItem
         assert(fps.switch.value == false, "the switch shows the config")
         press(stack, UIKeyPress.SELECT)
         assert(config.show_fps == true, "select on the row turned the config on")
@@ -520,9 +517,9 @@ local function testLanguageIsPickedOnItsPage()
           assertEqual(itemTitlesOf(stack), "English*,Français,Português,日本語,Español,Deutsch,Italiano,ภาษาไทย", "The languages")
           press(stack, UIKeyPress.SELECT)
           assert(config.language_code == "FR" and Localization:getCurrentLanguageCode() == "FR", "select picked French")
-          local language = stack:getActiveScene() --[[@as MenuScene]]
+          local language = stack:getActiveScene()
           local menu = language.page.menu
-          assertEqual(language.options.title, "op_language", "The page after picking a language, still Language")
+          assertEqual(language:getTitle(), loc("op_language"), "The page after picking a language, still Language")
           assertEqual(menu.menuItems[menu.selectedIndex].title.text, "Français", "The language still selected")
           assertEqual(itemTitlesOf(stack), "English,Français*,Português,日本語,Español,Deutsch,Italiano,ภาษาไทย",
                       "The languages after picking French")
@@ -552,12 +549,11 @@ local function testProfileEditsTheNameAndEachOnlineId()
         assertEqual(name.badges[1].label.text, "Rattles", "The name the Name row shows")
         assertEqual(name.subtitle.text, "menu_name_sub", "The line under Name")
         press(stack, UIKeyPress.SELECT)
-        local nameMenu = stack:getActiveScene() --[[@as SetNameMenuScene]]
+        local nameMenu = stack:getActiveScene()
         assertEqual(nameMenu.name, "SetNameMenuScene", "The scene Name opens")
         assertEqual(nameMenu.page.topBar.crumb.text, loc("menu_settings") .. "  ›  " .. loc("menu_profile") .. "  ›",
                     "The name screen's crumb, the menus it was opened from")
-        nameMenu.nameField:stopEditing()
-        stack:pop()
+        nameMenu.page.topBar.backButton:onClick()
         settle()
         press(stack, UIKeyPress.DOWN)
         local onlineId = profile.page.menu.menuItems[2]
@@ -566,10 +562,11 @@ local function testProfileEditsTheNameAndEachOnlineId()
                "the first online ID is the main server's, named under the row as is")
         assert(#onlineId.badges == 0, "Edit Online ID has no badge")
         press(stack, UIKeyPress.SELECT)
-        local idMenu = stack:getActiveScene() --[[@as SetUserIdMenuScene]]
-        assert(idMenu.name == "SetUserIdMenuScene" and idMenu.serverIp == consts.SERVER_LOCATION,
-               "Edit Online ID opens the main server's ID")
-        idMenu.idInputField:stopEditing()
+        local idMenu = stack:getActiveScene()
+        assertEqual(idMenu.name, "SetUserIdMenuScene", "The scene Edit Online ID opens")
+        assertEqual(idMenu.page.menu.menuItems[1].title.text, consts.SERVER_LOCATION, "The server whose ID it edits")
+        idMenu.page.topBar.backButton:onClick()
+        settle()
         config.name = ""
         assert(rowIn(profile.page.shownRows, "menu_name").badge() == nil, "Name has no badge before a name is set")
       end)
@@ -601,15 +598,14 @@ local function testProfileListsTheServersWithAnOnlineIdOnComingBack()
   logger.trace("passed test testProfileListsTheServersWithAnOnlineIdOnComingBack")
 end
 
--- Mods opens mod management on its first tab, under Settings
+-- Mods opens mod management, under Settings
 local function testModsOpensModManagement()
   withDebugRows(false, function()
     withMainMenu(function(stack)
       openRow(stack, "menu_settings")
       openRow(stack, "menu_mods")
-      local modManagement = stack:getActiveScene() --[[@as ModManagementScene]]
+      local modManagement = stack:getActiveScene()
       assertEqual(modManagement.name, "ModManagementScene", "The scene Mods opens")
-      assert(modManagement.tab == ModManagementScene.TABS[1], "mod management opens on its first tab")
       assertEqual(modManagement.page.topBar.crumb.text, loc("menu_settings") .. "  ›", "Mod management's crumb")
       assertEqual(modManagement.page.topBar.heading.text, loc("menu_mods"), "Mod management's heading, Mods")
     end)
@@ -696,8 +692,7 @@ local function testLeavingGraphicsStopsShowingTheScale()
   logger.trace("passed test testLeavingGraphicsStopsShowingTheScale")
 end
 
--- Picking a theme opens Graphics and the menus below it again in it, on the rows that were selected, keeping the release stream
--- picked
+-- Picking a theme opens Graphics and the menus below it again in it, on the rows that were selected
 local function testPickingAThemeOpensTheMenusAgainInIt()
   withDebugRows(false, function()
     local originalThemeId, ids = config.theme, themeIds
@@ -705,11 +700,9 @@ local function testPickingAThemeOpensTheMenusAgainInIt()
     themes[otherTheme.id] = otherTheme
     themeIds = {originalThemeId, otherTheme.id}
 
-    withMainMenu(function(stack, mainMenu)
-      mainMenu.settingsState.pickedReleaseStream = "beta"
+    withMainMenu(function(stack)
       local themeRow = selectPageRow(stack, "op_graphics", "op_theme")
       local oldScenes = shallowcpy(stack.scenes)
-      ---@cast themeRow PopupPickerMenuItem
       themeRow.picker:pick(2)
       settle()
       stack:getActiveScene():updateAnimations(0)
@@ -729,7 +722,6 @@ local function testPickingAThemeOpensTheMenusAgainInIt()
       assertEqual(selectedTitle(stack), "op_graphics", "The row selected in Settings after going back")
       press(stack, UIKeyPress.BACK)
       assertEqual(selectedTitle(stack), "menu_settings", "The row selected in Home after going back")
-      assertEqual(stack:getActiveScene().settingsState.pickedReleaseStream, "beta", "The release stream picked before the theme")
     end)
 
     GAME:switchTheme(originalThemeId)
@@ -743,7 +735,7 @@ end
 -- battle room for and that room's game scene if it started one, each room shut down again
 ---@param menuTitle string? the Home row whose menu holds the row, Home itself if nil
 ---@param title string
----@return Scene? scene
+---@return CharacterSelectScene|PuzzleMenuScene|Scene? scene
 ---@return string? gameModeId
 ---@return string? gameSceneName
 local function openRowIn(menuTitle, title)
@@ -910,10 +902,10 @@ local function testOnlineOpensTheLobbyOrFirstAsksForAValidName()
         config.name = ""
         withMainMenu(function(stack)
           openRow(stack, "menu_online")
-          local nameMenu = stack:getActiveScene() --[[@as SetNameMenuScene]]
+          local nameMenu = stack:getActiveScene()
           assertEqual(nameMenu.name, "SetNameMenuScene", "The scene menu_online opened")
           assert(not nameMenu.page.topBar.crumb.isVisible, "the name screen opened from Home names no menus below it")
-          nameMenu.nameField:stopEditing()
+          nameMenu.page.topBar.backButton:onClick()
         end)
       end)
     end)

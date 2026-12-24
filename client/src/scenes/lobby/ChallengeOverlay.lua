@@ -131,18 +131,19 @@ function ChallengeOverlay:createModeRow(lobbyData, mode)
   local isChallenged = isStanding(lobbyData.incomingChallenges, self.publicId, mode.gameModeId)
   local isProposing = isStanding(lobbyData.outgoingChallenges, self.publicId, mode.gameModeId)
   local options = {icon = mode.icon, title = loc(mode.title), subtitle = loc(mode.description), translate = false,
-                   textSizes = MODE_ROW_TEXT_SIZES, wrapsSubtitle = true, badge = loc("lb_challenge"), isBadgeAction = true}
+                   textSizes = MODE_ROW_TEXT_SIZES, wrapsSubtitle = true}
+  local badge = {value = loc("lb_challenge"), isAction = true}
   if isChallenged then
     options.subtitle = loc("lb_challenged_you", self.playerName)
     options.subtitleColorName = Theme.TEXT_COLOR_NAMES.ACCENT
-    options.badge = loc("lb_accept")
-    options.isBadgeHighlighted = true
+    badge.value = loc("lb_accept")
+    badge.isHighlighted = true
   elseif isProposing then
     options.subtitle = loc("lb_waiting_for", self.playerName)
-    options.badge = loc("lb_cancel")
-    options.isBadgeDashed = true
+    badge.value = loc("lb_cancel")
+    badge.isDashed = true
   end
-  options.onClick = function(row)
+  local row = ui.ButtonMenuItem(options, function(row)
     row:playValidationSfx()
     if isProposing and not isChallenged then
       self.netClient:withdrawChallengeForId(self.publicId, mode.gameModeId)
@@ -150,8 +151,8 @@ function ChallengeOverlay:createModeRow(lobbyData, mode)
       self.netClient:useModernStyle(self.localPlayer)
       self.netClient:challengePlayerById(self.publicId, mode.gameModeId)
     end
-  end
-  local row = ui.ButtonMenuItem(options)
+  end)
+  row:addBadge(badge)
   row:setLayoutRule("sizing", MODE_ROW_SIZING)
   return row
 end

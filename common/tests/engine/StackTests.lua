@@ -8,9 +8,7 @@ local TestUtils = require("common.tests.TestUtils")
 local function puzzleTest()
   -- to stop rising
   local puzzle = Puzzle({puzzleType = Puzzle.PUZZLE_TYPES.moves, moves = 1, stack = "011010"})
-  local match = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource())
-  local stack = match.stacks[1]
-  ---@cast stack Stack
+  local match, stack = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource())
 
   assert(stack.panels[1][1].color == 0, "wrong color")
   assert(stack.panels[1][2].color == 1, "wrong color")
@@ -30,9 +28,7 @@ local function clearPuzzleTest()
   local puzzle = Puzzle({puzzleType = Puzzle.PUZZLE_TYPES.clear,
                          stack = "[============================][====]246260[====]600016514213466313451511124242",
                          stopTime = 60, garbagePanelBuffer = "999999"})
-  local match = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource())
-  local stack = match.stacks[1]
-  ---@cast stack Stack
+  local match, stack = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource())
 
   assert(stack.panels[1][1].color == 1, "wrong color")
   assert(stack.panels[1][2].color == 2, "wrong color")
@@ -49,9 +45,7 @@ end
 clearPuzzleTest()
 
 local function basicSwapTest()
-  local match = StackReplayTestingUtils.createEndlessMatch(nil, nil, 10)
-  local stack = match.stacks[1]
----@cast stack Stack
+  local match, stack = StackReplayTestingUtils.createEndlessMatch(nil, nil, 10)
 
   stack:setCountdown(false)
 
@@ -70,10 +64,8 @@ end
 basicSwapTest()
 
 local function moveAfterCountdownV46Test()
-  local match = StackReplayTestingUtils.createEndlessMatch(nil, nil, 10)
+  local match, stack = StackReplayTestingUtils.createEndlessMatch(nil, nil, 10)
   match:setEngineVersion(consts.ENGINE_VERSIONS.TELEGRAPH_COMPATIBLE)
-  local stack = match.stacks[1]
-  ---@cast stack Stack
   stack:setCountdown(true)
   assert(characters ~= nil, "no characters")
   local lastBlockedCursorMovementFrame = 33
@@ -90,10 +82,8 @@ end
 moveAfterCountdownV46Test()
 
 local function testShakeFrames()
-  local match = StackReplayTestingUtils.createEndlessMatch(nil, nil, 10)
+  local match, stack = StackReplayTestingUtils.createEndlessMatch(nil, nil, 10)
   match.engineVersion = consts.ENGINE_VERSIONS.TELEGRAPH_COMPATIBLE
-  local stack = match.stacks[1]
-  ---@cast stack Stack
 
   -- imaginary garbage should crash
   local success1, errorMessage1 = TestUtils.expectErrorQuiet(function()
@@ -146,9 +136,7 @@ local function swapStalling1Test1()
   local puzzle = Puzzle({puzzleType = Puzzle.PUZZLE_TYPES.clear,
                          stack = "[======================][====]246260[====]600016514213461336451511124242",
                          garbagePanelBuffer = "999999999999999999"})
-  local match = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource(), "controller", LevelPresets.getModern(10))
-  local stack = match.stacks[1]
-  ---@cast stack Stack
+  local match, stack = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource(), "controller", LevelPresets.getModern(10))
   stack.behaviours.swapStallingMode = 1
 
   local left = KeyDataEncoding.left
@@ -219,10 +207,8 @@ end
 local function clearPuzzleWinsWhenARevealRunsPastTheGarbageBufferTest()
   local puzzle = Puzzle({puzzleType = Puzzle.PUZZLE_TYPES.clear, stack = "[================]112122", garbagePanelBuffer = "334344",
                          stopTime = 2000, startTiming = Puzzle.START_TIMINGS.immediately, cursorStartLeft = {row = 1, column = 3}})
-  local match = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource(), "controller",
+  local match, stack = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource(), "controller",
                                                                 LevelPresets.getModern(10))
-  local stack = match.stacks[1]
-  ---@cast stack Stack
 
   local secondSwapFrame = 400
   stack:receiveConfirmedInput("AA" .. KeyDataEncoding.swap .. string.rep(KeyDataEncoding.idle, secondSwapFrame - 4)
@@ -248,10 +234,8 @@ clearPuzzleWinsWhenARevealRunsPastTheGarbageBufferTest()
 local function clearPuzzleWithoutABufferWinsOnTheFirstRevealedRowTest()
   local puzzle = Puzzle({puzzleType = Puzzle.PUZZLE_TYPES.clear, stack = "[=]000999999[================]112122", stopTime = 2000,
                          startTiming = Puzzle.START_TIMINGS.immediately, cursorStartLeft = {row = 1, column = 3}})
-  local match = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource(), "controller",
+  local match, stack = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource(), "controller",
                                                                 LevelPresets.getModern(10))
-  local stack = match.stacks[1]
-  ---@cast stack Stack
 
   stack:receiveConfirmedInput("AA" .. KeyDataEncoding.swap .. string.rep(KeyDataEncoding.idle, 600))
   while not match:hasEnded() and stack.clock < 400 do
@@ -270,10 +254,8 @@ local function clearPuzzleWinsOnTheBufferWithABlockLeftUnhitTest()
   local puzzle = Puzzle({puzzleType = Puzzle.PUZZLE_TYPES.clear, stack = "[================]112199999[=]",
                          garbagePanelBuffer = "121333", stopTime = 3000, startTiming = Puzzle.START_TIMINGS.immediately,
                          cursorStartLeft = {row = 2, column = 3}})
-  local match = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource(), "controller",
+  local match, stack = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource(), "controller",
                                                                 LevelPresets.getModern(10))
-  local stack = match.stacks[1]
-  ---@cast stack Stack
 
   stack:receiveConfirmedInput("AA" .. KeyDataEncoding.swap .. string.rep(KeyDataEncoding.idle, 1200))
   -- the first hit reveals 121333, whose 333 lands under the block and hits it again on its own
@@ -295,10 +277,8 @@ local function clearPuzzleWithABufferTheBoardCannotRevealIsNeverWonTest()
   local puzzle = Puzzle({puzzleType = Puzzle.PUZZLE_TYPES.clear, stack = "[================]112122",
                          garbagePanelBuffer = "334344556566", stopTime = 2000,
                          startTiming = Puzzle.START_TIMINGS.immediately, cursorStartLeft = {row = 1, column = 3}})
-  local match = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource(), "controller",
+  local match, stack = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource(), "controller",
                                                                 LevelPresets.getModern(10))
-  local stack = match.stacks[1]
-  ---@cast stack Stack
 
   local secondSwapFrame = 400
   stack:receiveConfirmedInput("AA" .. KeyDataEncoding.swap .. string.rep(KeyDataEncoding.idle, secondSwapFrame - 4)
@@ -320,10 +300,8 @@ clearPuzzleWithABufferTheBoardCannotRevealIsNeverWonTest()
 ---@param puzzle Puzzle
 ---@return Match, Stack
 local function startPuzzleMatch(puzzle)
-  local match = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource(), "controller",
+  local match, stack = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource(), "controller",
                                                                 LevelPresets.getModern(10))
-  local stack = match.stacks[1]
-  ---@cast stack Stack
   return match, stack
 end
 
@@ -598,9 +576,7 @@ end
 garbageAboveTheTopRowIsNotLostBeforeTheFirstSwap()
 
 local function aChainLinkRecordsTheRowAndColumnItWasMadeAt()
-  local match = StackReplayTestingUtils.createEndlessMatch(nil, nil, 10)
-  local stack = match.stacks[1]
-  ---@cast stack Stack
+  local match, stack = StackReplayTestingUtils.createEndlessMatch(nil, nil, 10)
 
   stack:pushGarbage({row = 3, column = 2}, true, 3, 0)
   local link = stack.outgoingGarbage.currentChain.links[stack.stopWatch]

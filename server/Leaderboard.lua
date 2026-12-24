@@ -130,16 +130,18 @@ function Leaderboard:update(user_id, new_rating)
   logger.debug("done with Leaderboard.update")
 end
 
--- Returns the placed players the playerbase knows, best first, each with their private ID and their name in the playerbase
+-- Returns the placed players the playerbase knows, best first, each with their private ID, their name in the
+-- playerbase and their standing in the leaderboard's mode
 ---@param leaderboard Leaderboard
 ---@param server Server
----@return {userId: privateUserId, player: LeaderboardPlayer, name: string}[]
+---@return {userId: privateUserId, player: LeaderboardPlayer, name: string, modeRating: ModeRating}[]
 local function getPlacedPlayersBestFirst(leaderboard, server)
   local placedPlayers = {}
   for userId, player in pairs(leaderboard.players) do
     local name = server.playerbase.players[userId]
-    if name and player.placement_done and player.rating then
-      placedPlayers[#placedPlayers + 1] = {userId = userId, player = player, name = name}
+    local modeRating = leaderboard:getModeRating(userId)
+    if name and modeRating then
+      placedPlayers[#placedPlayers + 1] = {userId = userId, player = player, name = name, modeRating = modeRating}
     end
   end
   table.sort(placedPlayers, function(a, b)
@@ -161,9 +163,8 @@ end
 function Leaderboard:get_report(server, user_id_of_requester)
   local report = {}
   for i, placed in ipairs(getPlacedPlayersBestFirst(self, server)) do
-    local modeRating = self:getModeRating(placed.userId) --[[@as ModeRating]]
-    report[i] = {user_name = placed.name, rating = modeRating.rating, is_you = placed.userId == user_id_of_requester or nil,
-                 last_ranked_game_date = modeRating.lastRankedGameDate}
+    report[i] = {user_name = placed.name, rating = placed.modeRating.rating, is_you = placed.userId == user_id_of_requester or nil,
+                 last_ranked_game_date = placed.modeRating.lastRankedGameDate}
   end
   return report
 end

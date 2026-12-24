@@ -38,11 +38,9 @@ end
 ---@return MenuRow
 function SettingRows.createSwitchRow(title, isOn, setOn)
   return {title = title, createItem = function(options)
-    ---@cast options SwitchMenuItemOptions
-    options.switch = MenuSwitch({startValue = isOn(), onValueChange = function(switch, value)
+    return SwitchMenuItem(options, MenuSwitch({startValue = isOn(), onValueChange = function(switch, value)
       setOn(value)
-    end})
-    return SwitchMenuItem(options)
+    end}))
   end}
 end
 
@@ -71,15 +69,13 @@ end
 ---@return MenuRow
 function SettingRows.createSliderRow(title, range, getAmount, setAmount, onActivate)
   return {title = title, createItem = function(options)
-    ---@cast options SliderMenuItemOptions
-    options.slider = MenuSlider({min = range.min, max = range.max, tickAmount = range.tickAmount,
+    local slider = MenuSlider({min = range.min, max = range.max, tickAmount = range.tickAmount,
                                  onlyChangeOnRelease = range.onlyChangeOnRelease, formatValue = range.formatValue,
                                  value = getAmount(),
                                  onValueChange = function(slider)
                                    setAmount(slider.value)
                                  end})
-    options.onActivate = onActivate
-    return SliderMenuItem(options)
+    return SliderMenuItem(options, slider, onActivate)
   end}
 end
 
@@ -107,18 +103,17 @@ end
 ---@return MenuRow
 function SettingRows.createButtonGroupRow(title, choices, getValue, setValue)
   return {title = title, createItem = function(options)
-    ---@cast options ButtonGroupMenuItemOptions
     local buttons, values = {}, {}
     for i, choice in ipairs(choices) do
       buttons[i] = MenuButtonGroupChoice({text = choice.text, translate = choice.translate, onClick = function() end})
       values[i] = choice.value
     end
-    options.buttonGroup = MenuButtonGroup({buttons = buttons, values = values, selectedIndex = tableUtils.indexOf(values, getValue()),
+    local buttonGroup = MenuButtonGroup({buttons = buttons, values = values, selectedIndex = tableUtils.indexOf(values, getValue()),
                                            onChange = function(group, value)
                                              group:playMoveSfx()
                                              setValue(value, group)
                                            end})
-    return ButtonGroupMenuItem(options)
+    return ButtonGroupMenuItem(options, buttonGroup)
   end}
 end
 
@@ -131,14 +126,13 @@ end
 ---@return MenuRow
 function SettingRows.createPickerRow(title, choices, getValue, setValue)
   return {title = title, createItem = function(options)
-    ---@cast options PopupPickerMenuItemOptions
     local names, values = SettingRows.splitChoices(choices)
-    options.picker = PopupPicker({choices = names, values = values, selectedIndex = tableUtils.indexOf(values, getValue()),
+    local picker = PopupPicker({choices = names, values = values, selectedIndex = tableUtils.indexOf(values, getValue()),
                                   onChange = function(picker, value)
                                     picker:playMoveSfx()
                                     setValue(value)
                                   end})
-    return PopupPickerMenuItem(options)
+    return PopupPickerMenuItem(options, picker)
   end}
 end
 

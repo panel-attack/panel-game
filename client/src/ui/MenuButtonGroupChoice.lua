@@ -55,13 +55,13 @@ function(self, options)
     self:addChild(self.icon)
   end
   if options.text then
-    self.label = Label({text = options.text, translate = options.translate, fontName = Theme.FONT_NAMES.STRONG,
-                        fontSize = NAME_FONT_SIZE, shrinksToFit = true, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
+    self.label = Label({text = options.text, translate = options.translate, fontSize = NAME_FONT_SIZE, shrinksToFit = true},
+                       Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
     self:addChild(self.label)
   end
   if options.detail then
-    self.detailLabel = Label({text = options.detail, translate = false, fontName = Theme.FONT_NAMES.BODY, fontSize = NAME_FONT_SIZE,
-                              textColorName = Theme.TEXT_COLOR_NAMES.DIMMED})
+    self.detailLabel = Label({text = options.detail, translate = false, fontSize = NAME_FONT_SIZE},
+                             Theme.FONT_NAMES.BODY, Theme.TEXT_COLOR_NAMES.DIMMED)
     self:addChild(self.detailLabel)
   end
   self:colorName()

@@ -155,14 +155,13 @@ function MenuItem:addIconAndTexts(options)
     childGap = TITLE_GAP,
     childAlignment = {x = options.centersTexts and "center" or "left"}
   }})
-  self.title = Label({text = options.title, replacements = options.replacements, translate = translate, fontName = Theme.FONT_NAMES.STRONG,
-                      fontSize = textSizes.title, shrinksToFit = true,
-                      textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
+  self.title = Label({text = options.title, replacements = options.replacements, translate = translate,
+                      fontSize = textSizes.title, shrinksToFit = true}, Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
   texts:addChild(self.title)
   if options.subtitle then
-    self.subtitle = Label({text = options.subtitle, translate = translateSubtitle, fontName = Theme.FONT_NAMES.STRONG,
-                           fontSize = textSizes.subtitle, shrinksToFit = not options.wrapsSubtitle, wraps = options.wrapsSubtitle,
-                           textColorName = options.subtitleColorName or Theme.TEXT_COLOR_NAMES.SUBTITLE})
+    self.subtitle = Label({text = options.subtitle, translate = translateSubtitle,
+                           fontSize = textSizes.subtitle, shrinksToFit = not options.wrapsSubtitle, wraps = options.wrapsSubtitle},
+                          Theme.FONT_NAMES.STRONG, options.subtitleColorName or Theme.TEXT_COLOR_NAMES.SUBTITLE)
     texts:addChild(self.subtitle)
   end
   self:addChild(texts)

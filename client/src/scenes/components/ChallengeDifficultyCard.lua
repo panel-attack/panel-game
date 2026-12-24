@@ -17,7 +17,10 @@ local PIP_DRAW_STATES = {"won", "current", "ahead"}
 ---@class ChallengeStagePip : UiElement
 ---@field drawState "won"|"current"|"ahead"
 ---@overload fun(options: {drawState: "won"|"current"|"ahead"}): ChallengeStagePip
-local ChallengeStagePip = class(function(self, options)
+local ChallengeStagePip = class(
+---@param self ChallengeStagePip
+---@param options {drawState: "won"|"current"|"ahead"}
+function(self, options)
   self.drawState = options.drawState
   self:setLayoutRule("sizing", PIP_SIZING)
 end, ui.UiElement)
@@ -40,10 +43,10 @@ end
 ---@return UiElement
 local function createBest(caption, value)
   local best = ui.UiElement({layoutRules = {childGap = BEST_VALUE_GAP}})
-  best:addChild(ui.Label({text = caption, fontName = Theme.FONT_NAMES.STRONG, fontSize = BEST_FONT_SIZE,
-                          textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE, shrinksToFit = true}))
-  best:addChild(ui.Label({text = value, translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = BEST_FONT_SIZE,
-                          textColorName = Theme.TEXT_COLOR_NAMES.NORMAL, shrinksToFit = true}))
+  best:addChild(ui.Label({text = caption, fontSize = BEST_FONT_SIZE, shrinksToFit = true},
+                         Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.SUBTITLE))
+  best:addChild(ui.Label({text = value, translate = false, fontSize = BEST_FONT_SIZE, shrinksToFit = true},
+                         Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL))
   return best
 end
 

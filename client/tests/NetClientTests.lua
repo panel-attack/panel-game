@@ -382,7 +382,7 @@ testADenialKeepsThatTheAccountIsInUse()
 
 local function testAnAbortKeepsTheReasonTheServerGives()
   local aborter = {name = "Rattles"}
-  local abort = json.decode(json.encode(ServerProtocol.sendGameAbort(aborter --[[@as ServerPlayer]], "latency_error").messageText))
+  local abort = json.decode(json.encode(ServerProtocol.sendGameAbort(aborter, "latency_error").messageText))
   local message = ServerMessages.sanitizeMessage(abort)
   assert(message.gameAbort and message.source == "Rattles", "the abort should name who aborted")
   assert(message.reason == "latency_error", "the abort should keep its reason, got " .. tostring(message.reason))

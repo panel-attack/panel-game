@@ -202,13 +202,13 @@ ModMenuItem.uiStyle = "ModMenuItem"
 -- Adds the name and the note after it, and the room after them that puts the status at the row's right
 ---@param options ModMenuItemOptions
 function ModMenuItem:addNameAndNote(options)
-  self.title = Label({text = options.title, translate = options.translate, fontName = Theme.FONT_NAMES.STRONG,
-                      fontSize = NAME_FONT_SIZE, shrinksToFit = true, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
+  self.title = Label({text = options.title, translate = options.translate, fontSize = NAME_FONT_SIZE, shrinksToFit = true},
+                     Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
   self:addChild(self.title)
   if options.note then
     self.note = Label({text = options.note, replacements = options.noteReplacements, translate = options.translateNote,
-                       fontName = Theme.FONT_NAMES.BODY, fontSize = NOTE_FONT_SIZE, shrinksToFit = true,
-                       textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE})
+                       fontSize = NOTE_FONT_SIZE, shrinksToFit = true},
+                      Theme.FONT_NAMES.BODY, Theme.TEXT_COLOR_NAMES.SUBTITLE)
     self:addChild(self.note)
   end
   self:addChild(UiElement({layoutRules = {sizing = {horizontal = Layout.GROW}}}))
@@ -225,8 +225,7 @@ function ModMenuItem:addStatus(options)
     if self:isFaded() then
       statusColorName = Theme.TEXT_COLOR_NAMES.DIMMED
     end
-    self.statusLabel = Label({text = options.statusText, fontName = Theme.FONT_NAMES.STRONG, fontSize = STATUS_FONT_SIZE,
-                              textColorName = statusColorName})
+    self.statusLabel = Label({text = options.statusText, fontSize = STATUS_FONT_SIZE}, Theme.FONT_NAMES.STRONG, statusColorName)
     self:addChild(self.statusLabel)
   end
 end

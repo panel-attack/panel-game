@@ -48,7 +48,7 @@ end
 local function testThePauseMenuSitsBelowThePauseSubtitle()
   local game = GameBaseScene({match = {}, leaveWarning = "leave_warning"})
   game.customPauseMenuItems = function()
-    return {ui.ButtonMenuItem({title = "pause_skip_puzzle", onClick = function() end})}
+    return {ui.ButtonMenuItem({title = "pause_skip_puzzle"}, function() end)}
   end
   game:createPauseMenu()
   game.pauseMenu:setVisibility(true)

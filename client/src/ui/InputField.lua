@@ -74,8 +74,8 @@ function(self, options)
   end
   self:setLayoutRule("padding", PADDING)
   self:setLayoutRule("childAlignment", Layout.CENTER_VERTICALLY)
-  self.valueLabel = Label({text = self.value, translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = FONT_SIZE,
-                           shrinksToFit = true, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
+  self.valueLabel = Label({text = self.value, translate = false, fontSize = FONT_SIZE, shrinksToFit = true},
+                          Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
   self:addChild(self.valueLabel)
 
   self.isEditing = false

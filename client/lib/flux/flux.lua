@@ -245,7 +245,9 @@ function flux:add(tween)
 end
 
 
-function flux:remove(x)
+---@param self table<any, any>
+---@param x any the tween or its index
+function flux.remove(self, x)
   if type(x) == "number" then
     -- Remove from object table, destroy table if it is empty
     local obj = self[x].obj

@@ -293,7 +293,7 @@ end
 local function testAnEntryThroughAChannelIsRestored()
   local data = makeVersusReplayData({ranked = false})
   data.metadata.stageId = nil
-  local replay = ReplayEntry.readReplay(data) --[[@as ReplayV3]]
+  local replay = assert(ReplayEntry.readReplay(data))
   local channel = love.thread.newChannel()
   channel:push({entries = {ReplayEntry.createFromReplay("a folder/b.json", replay)}})
   local copy = ReplayEntry.restore(channel:pop().entries[1])
@@ -332,11 +332,11 @@ local function testALengthNotSavedIsCountedFromTheInputs()
   data.metadata.duration = nil
   data.stacks[1].inputs = "A10(BB)C5"
   data.stacks[2].inputs = "AAAABBBBBBBBBBBBBBBB"
-  local replay = ReplayEntry.readReplay(data) --[[@as ReplayV3]]
+  local replay = assert(ReplayEntry.readReplay(data))
   assertEqual(ReplayEntry.createFromReplay(BASE .. "/a.json", replay):getDurationFrames(), 20,
               "The longest inputs, those not compressed")
   data.stacks[2].inputs = "A3"
-  replay = ReplayEntry.readReplay(data) --[[@as ReplayV3]]
+  replay = assert(ReplayEntry.readReplay(data))
   assertEqual(ReplayEntry.createFromReplay(BASE .. "/a.json", replay):getDurationFrames(), 17,
               "The longest inputs, compressed")
   logger.trace("passed test testALengthNotSavedIsCountedFromTheInputs")
@@ -400,7 +400,7 @@ end
 local function testAGrowingListStaysOldestFirst()
   local library = ReplayLibrary(BASE, "Alice")
   local function add(name, minutes)
-    local replay = ReplayEntry.readReplay(makeEndlessReplayData(LATE_DECEMBER_14_UTC + minutes * 60, 30)) --[[@as ReplayV3]]
+    local replay = assert(ReplayEntry.readReplay(makeEndlessReplayData(LATE_DECEMBER_14_UTC + minutes * 60, 30)))
     library:addEntry(ReplayEntry.createFromReplay(BASE .. "/" .. name, replay))
   end
   local list = library:getFolder(BASE)
@@ -421,7 +421,7 @@ end
 local function testASearchOutOfTimeGoesOnNextUpdate()
   local library = ReplayLibrary(BASE, "Alice")
   local function add(index)
-    local replay = ReplayEntry.readReplay(makeEndlessReplayData(LATE_DECEMBER_14_UTC + index * 60, 30)) --[[@as ReplayV3]]
+    local replay = assert(ReplayEntry.readReplay(makeEndlessReplayData(LATE_DECEMBER_14_UTC + index * 60, 30)))
     library:addEntry(ReplayEntry.createFromReplay(BASE .. "/" .. index .. ".json", replay))
   end
   for index = 600, 1, -1 do

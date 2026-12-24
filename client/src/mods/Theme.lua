@@ -1686,9 +1686,12 @@ function Theme:reload()
   self:graphics_init()
 
   local activeScene = GAME.navigationStack:getActiveScene()
-  if activeScene and activeScene.match then
-    ---@type ClientMatch
-    local match = activeScene.match
+  if not activeScene then
+    return
+  end
+
+  local match = activeScene.match
+  if match then
     for i, stack in ipairs(match.stacks) do
       stack:assignAssets(self:getIngameAssetPack(stack.renderIndex))
     end

@@ -20,8 +20,8 @@ local playingTrack = TrackRecorder.playingTrack
 ---@param testFunction fun(stack: NavigationStack, tracks: TrackRecording)
 local function onHome(labels, testFunction)
   TrackRecorder.run(labels, function(tracks)
-    SceneRecorder.runOnStack(MainMenuScene(), function(recording)
-      testFunction(recording.stack --[[@as NavigationStack]], tracks)
+    SceneRecorder.runOnStack(MainMenuScene(), function(_, stack)
+      testFunction(stack, tracks)
     end)
   end)
 end

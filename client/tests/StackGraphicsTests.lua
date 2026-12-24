@@ -19,6 +19,7 @@ local legacyScoreY = 208
 ---@param playerCount integer
 ---@param theme table?
 ---@return ClientMatch
+---@return PlayerStack[] stacks the players' stacks
 local function createEndlessClientMatch(playerCount, theme)
   local endless = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_ENDLESS)
   local players = {}
@@ -40,15 +41,18 @@ local function createEndlessClientMatch(playerCount, theme)
   local clientMatch = ClientMatch.createFromGameMode(players, endless, GeneratorSource(math.random(1, 999999), true), false)
   clientMatch:start()
 
-  if theme then
-    for i, stack in ipairs(clientMatch.stacks) do
+  local stacks = {}
+  for i, player in ipairs(players) do
+    local stack = assert(player.stack, "a started match gives each player a stack")
+    if theme then
       stack.theme = theme
       -- different theme changes the offsets so we need to recalculate graphics values
       stack:moveForRenderIndex(i)
     end
+    stacks[i] = stack
   end
 
-  return clientMatch
+  return clientMatch, stacks
 end
 
 local v1Theme = Theme("client/tests/ThemeTestData/V1Test", "V1Test")
@@ -59,8 +63,8 @@ assert(defaultTheme ~= nil)
 -- ORIGIN TESTING
 
 local function testOriginalThemeStackGraphics()
-  local match = createEndlessClientMatch(1, v1Theme)
-  local stack = match.stacks[1]
+  local match, stacks = createEndlessClientMatch(1, v1Theme)
+  local stack = stacks[1]
 
   assert(match ~= nil)
   assert(stack.origin_x == 184)
@@ -73,8 +77,8 @@ end
 --test(testOriginalThemeStackGraphics)
 
 local function testOriginalThemeStackGraphicsPlayer2()
-  local match = createEndlessClientMatch(2, v1Theme)
-  local stack = match.stacks[2]
+  local match, stacks = createEndlessClientMatch(2, v1Theme)
+  local stack = stacks[2]
 
   assert(match ~= nil)
   assert(stack.origin_x * stack.gfxScale == 728)
@@ -87,8 +91,8 @@ end
 --test(testOriginalThemeStackGraphicsPlayer2)
 
 local function testNewThemeStackGraphics()
-  local match = createEndlessClientMatch(1, defaultTheme)
-  local stack = match.stacks[1]
+  local match, stacks = createEndlessClientMatch(1, defaultTheme)
+  local stack = stacks[1]
 
   assert(match ~= nil)
   -- disabled because we no longer use origin x to draw that in modern theme versions
@@ -102,8 +106,8 @@ end
 test(testNewThemeStackGraphics)
 
 local function testNewThemeStackGraphicsPlayer2()
-  local match = createEndlessClientMatch(2, defaultTheme)
-  local stack = match.stacks[2]
+  local match, stacks = createEndlessClientMatch(2, defaultTheme)
+  local stack = stacks[2]
 
   assert(match ~= nil)
   -- disabled because we no longer use origin x to draw that in modern theme versions
@@ -119,8 +123,8 @@ test(testNewThemeStackGraphicsPlayer2)
 -- ORIGIN SHIFT TESTING 
 
 local function testOriginalThemeOffset()
-  local match = createEndlessClientMatch(1, v1Theme)
-  local stack = match.stacks[1]
+  local match, stacks = createEndlessClientMatch(1, v1Theme)
+  local stack = stacks[1]
 
   assert(match ~= nil)
   -- non "score" based values WERE in stack.gfxScale coordinates
@@ -138,8 +142,8 @@ end
 --test(testOriginalThemeOffset)
 
 local function testOriginalThemeOffsetPlayer2()
-  local match = createEndlessClientMatch(2, v1Theme)
-  local stack = match.stacks[2]
+  local match, stacks = createEndlessClientMatch(2, v1Theme)
+  local stack = stacks[2]
 
   assert(match ~= nil)
   -- non "score" based values WERE in stack.gfxScale coordinates, and mirror
@@ -157,8 +161,8 @@ end
 --test(testOriginalThemeOffsetPlayer2)
 
 local function testNewThemeOffset()
-  local match = createEndlessClientMatch(1, defaultTheme)
-  local stack = match.stacks[1]
+  local match, stacks = createEndlessClientMatch(1, defaultTheme)
+  local stack = stacks[1]
 
   assert(match ~= nil)
   -- non "score" based values in new themes are in absolute coordinates
@@ -176,8 +180,8 @@ end
 test(testNewThemeOffset)
 
 local function testNewThemeOffsetPlayer2()
-  local match = createEndlessClientMatch(2, defaultTheme)
-  local stack = match.stacks[2]
+  local match, stacks = createEndlessClientMatch(2, defaultTheme)
+  local stack = stacks[2]
 
   assert(match ~= nil)
   -- non "score" based values in new themes are in absolute coordinates
@@ -195,9 +199,8 @@ end
 test(testNewThemeOffsetPlayer2)
 
 local function testShakeOffsetLargeGarbage()
-  local match = createEndlessClientMatch(2, defaultTheme)
-  local stack = match.stacks[2]
-  ---@cast stack PlayerStack
+  local _, stacks = createEndlessClientMatch(2, defaultTheme)
+  local stack = stacks[2]
 
   -- for i = 76, 1, -1 do
   --   logger.info("assert(stack:shakeOffsetForShakeFrames(" .. i .. ", 0, 1) == " .. stack:shakeOffsetForShakeFrames(i, 0, 1) .. ")")
@@ -288,9 +291,8 @@ test(testShakeOffsetLargeGarbage)
 
 -- Tests that having reduction properly reduces and rounds
 local function testShakeOffsetReduction()
-  local match = createEndlessClientMatch(2, defaultTheme)
-  local stack = match.stacks[2]
-  ---@cast stack PlayerStack
+  local _, stacks = createEndlessClientMatch(2, defaultTheme)
+  local stack = stacks[2]
   assert(stack:shakeOffsetForShakeFrames(76, 0, 0.5) == 1)
   assert(stack:shakeOffsetForShakeFrames(75, 0, 0.5) == 0)
   assert(stack:shakeOffsetForShakeFrames(74, 0, 0.5) == 2)
@@ -325,9 +327,8 @@ end
 test(testShakeOffsetReduction)
 
 local function testShakeOffsetMassiveReduction()
-  local match = createEndlessClientMatch(2, defaultTheme)
-  local stack = match.stacks[2]
-  ---@cast stack PlayerStack
+  local _, stacks = createEndlessClientMatch(2, defaultTheme)
+  local stack = stacks[2]
   assert(stack:shakeOffsetForShakeFrames(76, 0, 0.25) == 1)
   assert(stack:shakeOffsetForShakeFrames(75, 0, 0.25) == 0)
   assert(stack:shakeOffsetForShakeFrames(74, 0, 0.25) == 1)
@@ -362,9 +363,8 @@ end
 test(testShakeOffsetMassiveReduction)
 
 local function testShakeInterpolate()
-  local match = createEndlessClientMatch(2, defaultTheme)
-  local stack = match.stacks[2]
-  ---@cast stack PlayerStack
+  local _, stacks = createEndlessClientMatch(2, defaultTheme)
+  local stack = stacks[2]
   assert(stack:shakeOffsetForShakeFrames(70, 0, 1) == 30)
   assert(stack:shakeOffsetForShakeFrames(16, 0, 1) == 8)
   assert(stack:shakeOffsetForShakeFrames(70, 16, 1) == 19)
@@ -378,10 +378,10 @@ test(testShakeInterpolate)
 -- Test for positioning system values (frameOriginX, panelOriginX, origin_x)
 -- These values were captured BEFORE the moveToPosition refactor to ensure no regression
 local function testCurrentStackPositioning()
-  local match = createEndlessClientMatch(2, defaultTheme)
+  local _, stacks = createEndlessClientMatch(2, defaultTheme)
   
-  local stack1 = match.stacks[1]
-  local stack2 = match.stacks[2]
+  local stack1 = stacks[1]
+  local stack2 = stacks[2]
   
   -- Player 1 positioning values (renderIndex = 1) - ORIGINAL values before moveToPosition refactor
   assert(stack1.frameOriginX == 76) 
@@ -399,8 +399,8 @@ test(testCurrentStackPositioning)
 
 -- Test for center positioning (puzzle mode)
 local function testCenterPositioning()
-  local match = createEndlessClientMatch(1, defaultTheme)
-  local stack = match.stacks[1]
+  local _, stacks = createEndlessClientMatch(1, defaultTheme)
+  local stack = stacks[1]
   
   -- Position using center positioning method
   stack:moveToCenterPosition()

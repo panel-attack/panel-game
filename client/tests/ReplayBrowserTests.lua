@@ -1,4 +1,5 @@
 local ReplayBrowserScene = require("client.src.scenes.ReplayBrowserScene")
+local ReplayGameScene = require("client.src.scenes.ReplayGameScene")
 local MainMenuScene = require("client.src.scenes.MainMenuScene")
 local ReplayTextFormatter = require("client.src.ReplayTextFormatter")
 local ReplayFilterKind = require("client.src.scenes.replayBrowser.ReplayFilterKind")
@@ -239,7 +240,13 @@ end
 
 ---@return ReplayBrowserRow
 local function selectedRow()
-  return shownPage().shownRows[shownPage().menu.selectedIndex] --[[@as ReplayBrowserRow]]
+  local browser = assert(lastOpenedBrowser, "a browser is open")
+  return assert(browser:getShownMenu():getSelectedRow(), "a row is selected")
+end
+
+---@return UiElement # the card of the menu the stack shows
+local function shownCard()
+  return assert(shownPage().card, "the menu shows a card")
 end
 
 -- Opens the row of the title on the menu the stack shows, then waits for the browser to read what the menu it opens asks for
@@ -250,7 +257,7 @@ local function openRowTitled(title)
       shownPage():openRow(row)
       settle()
       if lastOpenedBrowser then
-        finishReading(lastOpenedBrowser)
+        finishReading(assert(lastOpenedBrowser))
       end
       return
     end
@@ -274,13 +281,13 @@ end
 -- Returns the field typing into the search the stack shows
 ---@return InputField
 local function searchField()
-  return (shownPage().menu.menuItems[1] --[[@as FieldMenuItem]]).field
+  return (shownPage().menu.menuItems[1]).field
 end
 
 -- Returns the texts the search the stack shows suggests for its field's text, its list's highlighted one first
 ---@return string[]
 local function suggestionTexts()
-  local list = (shownPage().menu.menuItems[1] --[[@as FieldMenuItem]]).suggestionList --[[@as FieldSuggestionList]]
+  local list = (shownPage().menu.menuItems[1]).suggestionList
   local texts = {}
   for i, suggestion in ipairs(list.suggestions) do
     texts[i] = suggestion.text
@@ -293,7 +300,7 @@ end
 local function filtersRow()
   for i, row in ipairs(shownPage().shownRows) do
     if row.title == "rp_filters" then
-      return shownPage().menu.menuItems[i] --[[@as ButtonRowMenuItem]]
+      return shownPage().menu.menuItems[i]
     end
   end
 end
@@ -312,10 +319,10 @@ end
 -- Opens the editor of the filter whose pill is at the index
 ---@param index integer
 local function openFilterPill(index)
-  local row = filtersRow() --[[@as ButtonRowMenuItem]]
+  local row = assert(filtersRow(), "the search shows its filters")
   row.buttons[index]:onClick()
   settle()
-  finishReading(lastOpenedBrowser --[[@as ReplayBrowserScene]])
+  finishReading(assert(lastOpenedBrowser))
 end
 
 local function testTheMenuBackgroundIsUnderTheBrowser()
@@ -352,7 +359,7 @@ local function testAFolderListsItsReplaysOldestFirst()
     assertEqual(newestRow.icon, nil, "A folder of one mode's replays shows no mode icon")
     assertEqual(shownPage().topBar.heading.text, NOVEMBER_15, "The heading on a day's folder, its day")
     assertEqual(shownPage().menu.selectedIndex, 3, "The selected row, the newest replay's")
-    assertEqual(shownPage().card.lineLabel.text, ReplayTextFormatter.getCardLine(newest), "The card shows the newest replay")
+    assertEqual(shownCard().lineLabel.text, ReplayTextFormatter.getCardLine(newest), "The card shows the newest replay")
     writeReplays(DAY_FOLDER, {["v049-2026-11-15-18-30-00-endless.json"] = json.encode(endlessReplayData(30))})
     openBrowser()
     openNovember15()
@@ -377,7 +384,7 @@ local function testTheSimilarPressSearchesTheModeAndOpponent()
     settle()
     TestInput.dispatchToScene(browser, UIKeyPress.SHOW_SIMILAR_REPLAYS)
     settle()
-    finishReading(lastOpenedBrowser --[[@as ReplayBrowserScene]])
+    finishReading(assert(lastOpenedBrowser))
     runFrame()
     assertList(rowTitles(), {"rp_filter", "rp_filters", loc("rp_add_filter"), esmeGames[1], esmeGames[2]})
     assertEqual(shownPage().topBar.heading.text, loc("rp_similar"), "The search's title")
@@ -436,7 +443,7 @@ local function testTypingListsSuggestionsAndReturnPicksTheHighlighted()
     assertList(suggestionTexts(), {esme})
     updateThenLayOut()
     runFrame()
-    local list = (shownPage().menu.menuItems[1] --[[@as FieldMenuItem]]).suggestionList --[[@as FieldSuggestionList]]
+    local list = (shownPage().menu.menuItems[1]).suggestionList
     assert(list.parent == GAME.navigationStack:getActiveScene().uiRoot, "the suggestions are listed over the search")
     assertEqual(list.layoutRect.width, shownPage().menu.menuItems[1].layoutRect.width, "The list's width, the field row's")
     field:stopEditing()
@@ -595,7 +602,7 @@ local function testPickingAPlayerAddsThemBesideTheOthers()
     assertList(suggestionTexts(), {})
     field:setValue("rat")
     assertList(suggestionTexts(), {loc("rp_filter_value", player, "Rattles") .. " · 2"})
-    local list = (shownPage().menu.menuItems[1] --[[@as FieldMenuItem]]).suggestionList --[[@as FieldSuggestionList]]
+    local list = (shownPage().menu.menuItems[1]).suggestionList
     assertEqual(list.suggestions[1].detail, "#1", "The player's public id beside them")
     field:confirm()
     runFrame()
@@ -647,7 +654,7 @@ local function testAddFilterAddsWithItsAddRow()
     assertList(rowTitles(), {"rp_least", "rp_most", loc("rp_add")})
     assertEqual(shownPage().options.heading(), loc("rp_match_one"), "The heading counting the replays the filters find")
     shownPage().menu.menuItems[1].slider:setValue(60, true)
-    finishReading(lastOpenedBrowser --[[@as ReplayBrowserScene]])
+    finishReading(assert(lastOpenedBrowser))
     back()
     assertEqual(shownPage().topBar.heading.text, loc("rp_search"), "Back from an editor returns to the search")
     assertEqual(#filterPillTitles(), 1, "Back adds nothing")
@@ -670,7 +677,7 @@ local function testTheFoldersAreListedAsOnDisk()
     local entry = entryOf(data)
     assertList(rowTitles(), {loc("rp_search"), ReplayTextFormatter.getTitle(entry, true)})
     assertEqual(shownPage().menu.selectedIndex, 2, "The selected row, the replay's")
-    assertEqual(shownPage().card.lineLabel.text, ReplayTextFormatter.getCardLine(entry), "The card's line")
+    assertEqual(shownCard().lineLabel.text, ReplayTextFormatter.getCardLine(entry), "The card's line")
     local watched
     browser.playReplay = function(_, watchedReplay)
       watched = watchedReplay
@@ -690,14 +697,14 @@ local function testBackToAListOfReplaysShowsItsReplayOnItsCard()
     writeReplays(BASE .. "/mine/older", {["v049-2026-11-14-18-00-00-versus.json"] = json.encode(versus)})
     openBrowser()
     openRowTitled("mine")
-    local card = shownPage().card --[[@as ReplayCard]]
+    local card = shownCard()
     assertEqual(card.lineLabel.text, ReplayTextFormatter.getCardLine(entryOf(endless)), "The card's line in the folder")
     openRowTitled("older")
-    local olderCard = shownPage().card --[[@as ReplayCard]]
+    local olderCard = shownCard()
     assert(olderCard ~= card, "the folder in it shows a card of its own")
     assertEqual(olderCard.lineLabel.text, ReplayTextFormatter.getCardLine(entryOf(versus)), "The card's line in the folder in it")
     back()
-    assert(shownPage().card == card, "back shows the folder's card")
+    assert(shownCard() == card, "back shows the folder's card")
     assertEqual(card.lineLabel.text, ReplayTextFormatter.getCardLine(entryOf(endless)), "The card's line back in the folder")
   end)
   logger.trace("passed test testBackToAListOfReplaysShowsItsReplayOnItsCard")
@@ -713,11 +720,11 @@ local function testTheCardShowsTheSelectedReplay()
     shownPage().menu:setSelectedIndex(2)
     local data = endlessReplayData(0)
     local date = DateFormat.toLocalDate(data.metadata.timestamp)
-    local card = shownPage().card --[[@as ReplayCard]]
+    local card = shownCard()
     assertEqual(card.lineLabel.text, loc("menu_endless") .. " · " .. DateFormat.formatDayWithYear(date.year, date.month, date.day)
                 .. " · " .. DateFormat.formatTime(date), "The card's line, without the stage that isn't installed")
     assertEqual(#card.players.children, 1, "The players' lines on the card")
-    local player = card.players.children[1] --[[@as ReplayCardPlayerDetails]]
+    local player = card.players.children[1]
     assertEqual(player.nameLabel.text, "Rattles", "The player's name")
     assertEqual(player.detailLabel.text, loc("rp_level", 5), "The player's details")
     assert(not (player.wonChip and player.wonChip.isVisible), "a game of one player has no winner")
@@ -727,13 +734,13 @@ local function testTheCardShowsTheSelectedReplay()
 end
 
 -- Returns the detail lines of the card's players shown, top to bottom
----@param card ReplayCard
+---@param card UiElement a replay's card
 ---@return string[]
 local function playerDetails(card)
   local details = {}
   for _, player in ipairs(card.players.children) do
     if player.isVisible then
-      details[#details + 1] = (player --[[@as ReplayCardPlayerDetails]]).detailLabel.text
+      details[#details + 1] = (player).detailLabel.text
     end
   end
   return details
@@ -746,11 +753,11 @@ local function testTheCardShowsEachPlayerOnALine()
     writeReplays(DAY_FOLDER, {["v049-2026-11-15-18-00-00-vs-Esme.json"] = json.encode(versusReplayData(0))})
     openBrowser()
     openNovember15()
-    local card = shownPage().card --[[@as ReplayCard]]
+    local card = shownCard()
     assertEqual(card.lineLabel.text, ReplayTextFormatter.getCardLine(entryOf(versusReplayData(0))), "The card's line")
     assert(card.lineLabel.text:find(loc("ss_casual"), 1, true), "the card's line says the game was casual")
     assertList(playerDetails(card), {loc("rp_level", 10), loc("rp_level", 10)})
-    local winner = card.players.children[1] --[[@as ReplayCardPlayerDetails]]
+    local winner = card.players.children[1]
     assert(winner.wonChip and winner.wonChip.isVisible, "the winner's line has the Won chip")
     local nameX, nameY = winner.nameLabel:getScreenPos()
     local detailX, detailY = winner.detailLabel:getScreenPos()
@@ -773,7 +780,7 @@ local function testTheWinnersDetailsAreAsLargeAsTheOthersOnAPhone()
     openBrowser(390, 844)
     openNovember15()
     settle()
-    local players = shownPage().card.players.children --[[@as ReplayCardPlayerDetails[] ]]
+    local players = shownCard().players.children
     assertEqual(players[1].detailLabel.text, players[2].detailLabel.text, "The players' details, alike for the test")
     assertEqual(players[1].detailLabel.shownFontSize, players[2].detailLabel.shownFontSize, "The winner's details' size")
   end)
@@ -791,7 +798,7 @@ local function testEachPlayersTileShowsTheirCharactersIcon()
     writeReplays(DAY_FOLDER, {["v049-2026-11-15-18-00-00-vs-Esme.json"] = json.encode(data)})
     openBrowser()
     openNovember15()
-    local players = shownPage().card.players.children --[[@as ReplayCardPlayerDetails[] ]]
+    local players = shownCard().players.children
     assert(players[1].icon.image == characters[characterId].images.icon, "the first player's tile shows " .. characterId)
     assert(players[1].icon.color == nil, "a character's icon is drawn in its own colors")
     assert(players[2].icon.image ~= nil and players[2].icon.color ~= nil,
@@ -808,17 +815,17 @@ local function testTheSwitchOnTheFirstMenuHidesLengthAndWins()
     openBrowser()
     local items = shownPage().menu.menuItems
     assertEqual(rowTitles()[3], "rp_show_results", "The first menu's third row")
-    local switch = items[3].switch --[[@as MenuSwitch]]
+    local switch = items[3].switch
     switch:activate(InputSource.anyPlayer)
     assert(config.show_replay_results == false, "the switch turns length and wins off")
     openNovember15()
     local entry = entryOf(data)
     assertList(rowTitles(), {loc("rp_search"), ReplayTextFormatter.getTitle(entry, false)})
-    local card = shownPage().card --[[@as ReplayCard]]
+    local card = shownCard()
     assert(shownPage().shownRows[2].badge == nil, "the score isn't shown")
     assertEqual(card.lineLabel.text, ReplayTextFormatter.getCardLine(entry), "The card's line, the same without them")
     assertList(playerDetails(card), {loc("rp_level", 10), loc("rp_level", 10)})
-    local winner = card.players.children[1] --[[@as ReplayCardPlayerDetails]]
+    local winner = card.players.children[1]
     assert(not (winner.wonChip and winner.wonChip.isVisible), "the winner isn't shown")
   end)
   logger.trace("passed test testTheSwitchOnTheFirstMenuHidesLengthAndWins")
@@ -839,7 +846,7 @@ local function testGoToLatestOpensOnTheLastSavedReplay()
     openRowTitled(loc("rp_go_to_latest"))
     assertEqual(shownPage().topBar.heading.text, NOVEMBER_15, "The heading of the menu the browser opens on, its folder's")
     assertEqual(selectedRow().entry:getPath(), GAME.lastReplayPath, "The selected replay")
-    assertEqual(shownPage().card.lineLabel.text, ReplayTextFormatter.getCardLine(entryOf(endlessReplayData(0))), "The card")
+    assertEqual(shownCard().lineLabel.text, ReplayTextFormatter.getCardLine(entryOf(endlessReplayData(0))), "The card")
     for _, title in ipairs({NOVEMBER_15, NOVEMBER, "2026", "v049"}) do
       back()
       assertEqual(selectedRow().title, title, "The row back selects")
@@ -896,7 +903,7 @@ local function testAnUnreadableReplayIsListedButDoesntStart()
     openBrowser()
     openRowTitled("broken")
     assertList(rowTitles(), {loc("rp_search"), "v049-2026-11-15-18-00-00-endless.json"})
-    local card = shownPage().card --[[@as ReplayCard]]
+    local card = shownCard()
     assertEqual(card.lineLabel.text, "v049-2026-11-15-18-00-00-endless.json · " .. loc("rp_unreadable"), "The card's line")
     assert(not card.players.isVisible, "the card shows no players")
     local playCancelSfx = GAME.theme.playCancelSfx
@@ -924,12 +931,11 @@ local function testAReplayStartsWithoutTheMenusMusic()
       local browser = GAME.navigationStack:getActiveScene()
 
       openRowTitled(ReplayTextFormatter.getTitle(entryOf(endlessReplayData(0)), true))
-      local replayScene = GAME.navigationStack:getActiveScene() --[[@as ReplayGameScene]]
+      local isReplayPlaying = GAME.navigationStack:isTopScene(ReplayGameScene)
       local track = TrackRecorder.playingTrack()
       GAME.navigationStack:popTo(browser)
-      replayScene.match:deinit()
 
-      assert(replayScene ~= browser, "the replay should start")
+      assert(isReplayPlaying, "the replay should start")
       assertEqual(track, nil, "The track playing as the replay starts")
     end)
   end)
@@ -995,7 +1001,7 @@ local function testTheCardFitsAnyScreen()
     for _, size in ipairs({{390, 844, 12, 366}, {consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT, 422, 436}}) do
       openBrowser(size[1], size[2])
       openNovember15()
-      local card = shownPage().card --[[@as ReplayCard]]
+      local card = shownCard()
       local x = card:getScreenPos()
       assertEqual(x, size[3], "The card's left on a " .. size[1] .. " wide screen")
       assertEqual(card.layoutRect.width, size[4], "The card's width on a " .. size[1] .. " wide screen")
@@ -1087,10 +1093,10 @@ local function testADragOnASliderGoesOnWhileTheCountChanges()
     touchHandler:touch(x, middleY)
     for _, fraction in ipairs({0.25, 0.5, 0.75}) do
       touchHandler:drag(x + width * fraction, middleY)
-      finishReading(lastOpenedBrowser --[[@as ReplayBrowserScene]])
+      finishReading(assert(lastOpenedBrowser))
     end
     touchHandler:release(x + width * 0.75, middleY)
-    finishReading(lastOpenedBrowser --[[@as ReplayBrowserScene]])
+    finishReading(assert(lastOpenedBrowser))
 
     assertEqual(shownPage().menu.menuItems[1].slider.value, 450, "The seconds the slider was dragged to, three quarters of 10:00")
     assertEqual(rowTitles()[3], loc("rp_add"), "The last row")
@@ -1131,25 +1137,24 @@ local function testARangesBoundsMoveEachOtherAlong()
     openRowTitled(loc("rp_add_filter"))
     openRowTitled(loc("rp_filter_length"))
     local items = shownPage().menu.menuItems
-    local least, most = items[1].slider, items[2].slider --[[@as SliderControl]]
+    local least, most = items[1].slider, items[2].slider
     most:setValue(60, true)
     least:setValue(120, true)
-    finishReading(lastOpenedBrowser --[[@as ReplayBrowserScene]])
+    finishReading(assert(lastOpenedBrowser))
     items = shownPage().menu.menuItems
     assertEqual(items[2].slider.value, 120, "The most, moved up to the least")
     items[1].slider:setValue(30, true)
-    finishReading(lastOpenedBrowser --[[@as ReplayBrowserScene]])
+    finishReading(assert(lastOpenedBrowser))
     assertEqual(shownPage().menu.menuItems[2].slider.value, 120, "The most, kept above the least")
     shownPage().menu.menuItems[2].slider:setValue(20, true)
-    finishReading(lastOpenedBrowser --[[@as ReplayBrowserScene]])
+    finishReading(assert(lastOpenedBrowser))
     assertEqual(shownPage().menu.menuItems[1].slider.value, 20, "The least, moved down to the most")
     shownPage().menu.menuItems[1].slider:setValue(600, true)
     shownPage().menu.menuItems[1].slider:setValue(30, true)
-    finishReading(lastOpenedBrowser --[[@as ReplayBrowserScene]])
+    finishReading(assert(lastOpenedBrowser))
     assertEqual(shownPage().menu.menuItems[2].slider.value, 600, "The most, moved along to its end, Any")
-    assertEqual((lastOpenedBrowser:getShownMenu() --[[@as ReplayRangeEditor]]).query.filter.maxLengthSeconds, nil, "The most at Any")
     shownPage().menu.menuItems[2].slider:setValue(20, true)
-    finishReading(lastOpenedBrowser --[[@as ReplayBrowserScene]])
+    finishReading(assert(lastOpenedBrowser))
     shownPage().menu:setSelectedIndex(1)
     TestInput.dispatchToScene(GAME.navigationStack:getActiveScene(), UIKeyPress.SELECT)
     settle()
@@ -1159,6 +1164,11 @@ local function testARangesBoundsMoveEachOtherAlong()
     assertList(filterPillTitles(), {loc("rp_filter_value", loc("rp_filter_length"), ReplayFilterKind.LENGTH.formatValue(20))})
     openFilterPill(1)
     assertEqual(rowTitles()[1], loc("rp_remove_filter"), "The first row of the editor of a filter in use")
+    shownPage().menu.menuItems[3].slider:setValue(600, true)
+    finishReading(assert(lastOpenedBrowser))
+    back()
+    assertList(filterPillTitles(), {loc("rp_filter_value", loc("rp_filter_length"),
+                                        loc("rp_at_least", ReplayFilterKind.LENGTH.formatValue(20)))})
   end)
   logger.trace("passed test testARangesBoundsMoveEachOtherAlong")
 end
@@ -1171,13 +1181,13 @@ local function testTheCardMovesToTheResultsOnceItsReplayIsFilteredOut()
     openBrowser()
     inputManager.lastDeviceType = "keyboard"
     openRowTitled(loc("rp_search"))
-    local card = shownPage().card --[[@as ReplayCard]]
+    local card = shownCard()
     assertEqual(card.lineLabel.text, ReplayTextFormatter.getCardLine(entryOf(versusReplayData(60, "Cobalt"))), "The card at first")
     local field = searchField()
     field:setValue("esme")
     field:confirm()
     runFrame()
-    assertEqual(shownPage().card.lineLabel.text, ReplayTextFormatter.getCardLine(entryOf(versusReplayData(0))), "The card once filtered")
+    assertEqual(shownCard().lineLabel.text, ReplayTextFormatter.getCardLine(entryOf(versusReplayData(0))), "The card once filtered")
   end, "Rattles")
   logger.trace("passed test testTheCardMovesToTheResultsOnceItsReplayIsFilteredOut")
 end
@@ -1206,7 +1216,7 @@ local function testTheSimilarPressOfAnotherPlayersGame()
     shownPage().menu:setSelectedIndex(2)
     TestInput.dispatchToScene(browser, UIKeyPress.SHOW_SIMILAR_REPLAYS)
     settle()
-    finishReading(lastOpenedBrowser --[[@as ReplayBrowserScene]])
+    finishReading(assert(lastOpenedBrowser))
     assertList(filterPillTitles(), {loc("rp_filter_value", loc("rp_filter_player"), "Rattles"),
                                     loc("rp_filter_value", loc("rp_filter_player"), "Esme"),
                                     loc("rp_filter_value", loc("rp_filter_mode"), loc("menu_versus"))})
@@ -1214,7 +1224,7 @@ local function testTheSimilarPressOfAnotherPlayersGame()
     shownPage().menu:setSelectedIndex(3)
     TestInput.dispatchToScene(browser, UIKeyPress.SHOW_SIMILAR_REPLAYS)
     settle()
-    finishReading(lastOpenedBrowser --[[@as ReplayBrowserScene]])
+    finishReading(assert(lastOpenedBrowser))
     assertList(filterPillTitles(), {loc("rp_filter_value", loc("rp_filter_mode"), loc("menu_endless")),
                                     loc("rp_filter_value", loc("rp_filter_level"), "5")})
   end)

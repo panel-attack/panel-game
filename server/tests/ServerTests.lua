@@ -271,7 +271,6 @@ local function testLobbyDataComposition()
   local message = alice.connection.outgoingMessageQueue:pop().messageText
   assert(message.type == "lobbyStateV2")
   message = message.content
-  ---@cast message LobbyStateV2
   assert(message.players and tableUtils.length(message.players) == 5)
   assert(message.rooms and tableUtils.length(message.rooms) == 1)
   for id, player in pairs(message.players) do

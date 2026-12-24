@@ -72,9 +72,8 @@ function GarbageQueueTestingUtils.reduceRowsTo(stack, count)
 end
 
 -- fill up panels with non-matching panels until "count" rows are filled
----@param stack Stack|SimulatedStack
+---@param stack Stack
 function GarbageQueueTestingUtils.fillRowsTo(stack, count)
-  ---@cast stack Stack
   for row = 1, count do
     if not stack.panels[row] then
       stack.panels[row] = {}

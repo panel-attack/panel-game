@@ -20,8 +20,8 @@ local WRAPPING_VALUE_MOST_WIDTH = ui.MenuPage.COLUMN_MOST_WIDTH - INFO_PADDING.l
 ---@return UiElement
 local function createEntry(entry)
   local element = ui.UiElement({layoutRules = {layoutDirection = "topToBottom", sizing = ENTRY_SIZING}})
-  element:addChild(ui.Label({text = entry.name, translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = NAME_FONT_SIZE,
-                             textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE}))
+  element:addChild(ui.Label({text = entry.name, translate = false, fontSize = NAME_FONT_SIZE},
+                            Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.SUBTITLE))
   if entry.breaksAfter then
     element:addChild(ui.Label.createBody({text = entry.value, translate = false, fontSize = VALUE_FONT_SIZE,
                                           wrapWidth = WRAPPING_VALUE_MOST_WIDTH, breaksAfter = entry.breaksAfter}))

@@ -38,9 +38,13 @@ end
 
 local function handleCopy()
   local activeScene = GAME.navigationStack:getActiveScene()
-  if activeScene and activeScene.match and activeScene.match.stacks[1] then
+  if not activeScene then
+    return
+  end
+
+  local match = activeScene.match
+  if match and match.stacks[1] then
     local stacks = {}
-    local match = activeScene.match
 
     for i = 1, #match.players do
       local player = match.players[i]
@@ -69,9 +73,13 @@ end
 
 local function handleDumpAttackPattern(playerNumber)
   local activeScene = GAME.navigationStack:getActiveScene()
+  if not activeScene then
+    return
+  end
 
-  if activeScene and activeScene.match then
-    local player = activeScene.match.players[playerNumber]
+  local match = activeScene.match
+  if match then
+    local player = match.players[playerNumber]
 
     if player and player.stack then
       local data, state = player.stack:getAttackPatternData()

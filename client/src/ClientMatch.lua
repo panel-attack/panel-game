@@ -149,10 +149,8 @@ function ClientMatch.createFromReplay(replay, players)
 
     if not players[stackMetadata.stackIndex] then
       if stackData.stackType == 1 then
-        ---@cast stackMetadata StackMetadata
         players[stackMetadata.stackIndex] = Player.createFromReplayMetadata(stackMetadata)
       elseif stackData.stackType == 2 then
-        ---@cast stackMetadata SimulatedStackMetadata
         players[stackMetadata.stackIndex] = ChallengeModePlayer.createFromReplayMetadata(stackMetadata)
       end
     end
@@ -176,8 +174,7 @@ function ClientMatch.createFromReplay(replay, players)
     local clientStack = player:createClientStack(clientMatch.engine.stacks[i], player:getStackSettings())
     if replay.metadata.completed then
       clientStack:setMaxRunsPerFrame(1)
-    elseif not clientMatch:hasLocalPlayer() and player.human then
-      ---@cast clientStack PlayerStack
+    elseif not clientMatch:hasLocalPlayer() then
       clientStack:enableCatchup(true)
     end
     clientMatch.stacks[i] = clientStack
@@ -195,14 +192,7 @@ function ClientMatch:setupFromGameMode()
 
   for i, player in ipairs(self.players) do
     local stackSettings = self.stackSettings[player]
-    local engineStack
-    if player.human then
-      engineStack = self.engine:createStackWithSettings(stackSettings.levelData, player.isLocal, stackSettings.inputMethod)
-    else
-      ---@cast player ChallengeModePlayer
-      engineStack = self.engine:createSimulatedStackWithSettings(player.settings.attackEngineSettings, player.settings.healthSettings)
-    end
-
+    local engineStack = player:createEngineStack(self.engine, stackSettings)
     self.stacks[i] = player:createClientStack(engineStack, stackSettings)
   end
 
@@ -250,9 +240,8 @@ function ClientMatch:run()
   end
 
   for _, stack in ipairs(self.stacks) do
-    if stack.is_local and stack.send_controls and not stack:game_ended() then
-      ---@cast stack PlayerStack
-      stack:send_controls()
+    if stack.is_local and not stack:game_ended() then
+      stack:sendControls()
     end
   end
 
@@ -433,41 +422,7 @@ function ClientMatch:finalizeReplay()
     end
 
     for i, stack in ipairs(self.stacks) do
-      local stackIndex = tableUtils.indexOf(self.engine.stacks, stack.engine)
-      ---@type BaseStackMetadata
-      local metadata = {
-        stackIndex = stackIndex,
-        renderIndex = stack.renderIndex,
-        characterId = stack.character.id,
-        panelId = stack.panels_dir,
-      }
-
-      local player = stack.player
-      if player then
-        metadata.wins = player.wins
-        if player.human then
-          ---@cast metadata StackMetadata
-          ---@cast player Player
-          metadata.name = player.name
-          metadata.publicId = player.publicId
-          if stack.level then
-            metadata.level = stack.level
-          elseif stack.difficulty then
-            metadata.difficulty = stack.difficulty
-          end
-          metadata.analytics = player.stack.analytic.data
-          ---@diagnostic disable-next-line: inject-field
-          metadata.analytics.score = player.stack.engine.score
-          ---@diagnostic disable-next-line: inject-field
-          metadata.analytics.rating = player.rating
-        else
-          ---@cast metadata SimulatedStackMetadata
-          ---@cast player ChallengeModePlayer
-          metadata.challengeModeDifficulty = player.settings.difficulty
-          metadata.stageIndex = player.settings.level
-        end
-      end
-      replay.metadata.stacks[i] = metadata
+      replay.metadata.stacks[i] = stack:toReplayMetadata(tableUtils.indexOf(self.engine.stacks, stack.engine))
     end
 
     ReplayV3.finalizeReplay(self.engine, self.replay)
