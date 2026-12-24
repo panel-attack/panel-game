@@ -186,6 +186,7 @@ end
 ---@field head UiElement the top bar and the header, on a bar across the screen when there is a header
 ---@field topBar TopBar
 ---@field header UiElement?
+---@field bodyArea UiElement the room under the head, holding the tabs and the body
 ---@field tabsArea UiElement holds the tabs, out of the flow for a page without them
 ---@field tabsRow TabsMenuItem? the page's tabs
 ---@field pickedTabIndex integer the index of the tab shown, of a page of tabs
@@ -313,7 +314,15 @@ function MenuPage:createBodyArea(columnWidth)
   column:addChild(self.tabsArea)
   column:addChild(self.body)
   bodyArea:addChild(column)
+  self.bodyArea = bodyArea
   return bodyArea
+end
+
+-- Takes touches and presses on everything under the top bar, or stops them there while leaving the back arrow and back working,
+-- as for a page waiting on something the player may give up on
+---@param isEnabled boolean
+function MenuPage:setBodyEnabled(isEnabled)
+  self.bodyArea:setEnabled(isEnabled)
 end
 
 -- Tells that what the player can do on the page may have changed, so the hint bar names it again
@@ -488,7 +497,7 @@ end
 
 -- On a page of rows, a back does what the back arrow does, with the cancel sound. On a page of tabs, up from the first row of a
 -- part reaches the part above, of the tabs, the fixed rows and the rows, and down from the last the part below, and the page
--- presses pick the tab before or after the picked one, from the first to the last and back.
+-- presses pick the tab before or after the picked one, from the first to the last and back, while the body takes presses.
 ---@param inputSource InputSource
 ---@param dt number
 ---@return boolean
@@ -499,7 +508,7 @@ function MenuPage:handlePress(inputSource, dt)
     return true
   end
   local tabs = self.options.tabs
-  if not tabs then
+  if not tabs or not self.bodyArea.isEnabled then
     return false
   end
   for key, step in pairs({[UIKeyPress.UP] = -1, [UIKeyPress.DOWN] = 1}) do

@@ -1106,16 +1106,40 @@ local function testTheLobbyShowsTheLoginAndTakesNothingWhileLoggingIn()
   withLobbyInState(NetClient.STATES.LOGIN, function(lobby)
     settle()
     assertEqual(shownPage().menu.children[1].label.text, "Logging in", "The note while logging in")
-    assert(not lobby.page.isEnabled, "the lobby takes no touches while logging in")
     press(UIKeyPress.NEXT_PAGE)
     assertEqual(lobby.page.pickedTabIndex, 1, "The tab picked after a press for the next one while logging in")
+    local row = shownPage().menu.menuItems[select(2, rowTitled("Player9001"))]
+    local x, y = row:getScreenPos()
+    touchHandler:touch(x + 8, y + 8)
+    touchHandler:release(x + 8, y + 8)
+    settle()
+    assert(not areChallengesShowing(lobby), "a tap on a player while logging in shows nothing")
     GAME.netClient.state = NetClient.STATES.ONLINE
     settle()
-    assert(lobby.page.isEnabled, "the lobby takes touches once logged in")
     press(UIKeyPress.NEXT_PAGE)
     assertEqual(lobby.page.pickedTabIndex, 2, "The tab picked after a press for the next one once logged in")
   end)
   logger.trace("passed test testTheLobbyShowsTheLoginAndTakesNothingWhileLoggingIn")
+end
+
+-- Back while logging in, a press or a tap on the back arrow, gives up the login and leaves the lobby
+local function testBackWhileLoggingInLogsOutAndLeaves()
+  for _, how in ipairs({"press", "tap"}) do
+    withLobbyInState(NetClient.STATES.LOGIN, function(_, requests, stack)
+      local home = stack.scenes[1]
+      if how == "press" then
+        press(UIKeyPress.BACK)
+      else
+        local backButton = shownPage().topBar.backButton
+        local x, y = backButton:getScreenPos()
+        touchHandler:touch(x + 8, y + 8)
+        touchHandler:release(x + 8, y + 8)
+        settle()
+      end
+      assert(stack.scenes[#stack.scenes] == home and lastRequest(requests, "logout"), "a " .. how .. " of back while logging in logs out and leaves")
+    end)
+  end
+  logger.trace("passed test testBackWhileLoggingInLogsOutAndLeaves")
 end
 
 -- A failed login leaves the lobby with its reason, even from a player's challenges
@@ -1132,11 +1156,27 @@ local function testAFailedLoginLeavesWithItsReason()
   logger.trace("passed test testAFailedLoginLeavesWithItsReason")
 end
 
+-- A client the server logged out, since its account logged in on another computer, leaves the lobby and everything over it
+local function testALogoutByTheServerLeavesSayingWhy()
+  withLobby(function(_, requests, stack)
+    local home = stack.scenes[1]
+    selectAndOpen("Player9001")
+    GAME.netClient:emitSignal("loggedOutByServer")
+    local transition = stack.transition --[[@as MessageTransition]]
+    assert(transition ~= nil and stack.scenes[#stack.scenes] == home, "the lobby is left with a message")
+    assertEqual(transition.label.shownText, loc("lb_logged_in_elsewhere"))
+    assert(lastRequest(requests, "login") == nil, "it doesn't log in again")
+  end)
+  logger.trace("passed test testALogoutByTheServerLeavesSayingWhy")
+end
+
 local function testADroppedConnectionLogsInAgain()
   withLobby(function(lobby, requests)
     lobby:onDisconnect(false)
     settle()
-    assert(lastRequest(requests, "login"), "a dropped connection logs in again")
+    local login = lastRequest(requests, "login")
+    assert(login, "a dropped connection logs in again")
+    assertEqual(login[3], true, "Whether the login is a reconnect")
     requests[#requests] = nil
     lobby:onDisconnect(true)
     settle()
@@ -1212,7 +1252,9 @@ testWithoutALeagueLadderTheLeaderboardShowsEveryLeague()
 testBackOnOnlineLogsOutAndLeaves()
 testADroppedConnectionTakesAPlayersChallengesAway()
 testTheLobbyShowsTheLoginAndTakesNothingWhileLoggingIn()
+testBackWhileLoggingInLogsOutAndLeaves()
 testAFailedLoginLeavesWithItsReason()
+testALogoutByTheServerLeavesSayingWhy()
 testADroppedConnectionLogsInAgain()
 testALobbyLeftHearsNothingFromTheServer()
 testTheLobbyDropsItsPlayersWhenTheClientClearsItsLobbyData()

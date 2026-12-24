@@ -149,8 +149,11 @@ function ServerMessages.sanitizeServerMessage(message)
         login_denied = true,
         reason = message.content.reason,
         ban_duration = message.content.banDuration,
+        isAccountInUse = message.content.isAccountInUse,
       }
     end
+  elseif message.type == "logoutRequest" then
+    return { logoutRequest = true }
   elseif message.type == "pingUpdate" then
     return { pingUpdate = sanitizePingUpdate(message.content) }
   elseif message.type == "lobbyStateV2" then

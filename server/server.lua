@@ -43,7 +43,6 @@ local time = os.time
 ---@field rooms Room[] mapping of room number to room
 ---@field proposals table<PublicPlayerID, table<PublicPlayerID, table<GameModeID, boolean>>> mapping of player name to a mapping of the players they have challenged for each game mode
 ---@field connections Connection[] mapping of connection number to connection
----@field nameToConnectionIndex table<string, integer> mapping of player names to their unique connectionNumberIndex
 ---@field socketToConnectionIndex table<TcpSocket, integer> mapping of sockets to their unique connectionNumberIndex
 ---@field connectionToPlayer table<Connection, ServerPlayer> Mapping of connections to the player they send for
 ---@field publicIdToPlayer table<PublicPlayerID, ServerPlayer> Mapping of publicId to the logged in ServerPlayer
@@ -70,7 +69,6 @@ local Server = class(
     self.rooms = {}
     self.proposals = {}
     self.connections = {}
-    self.nameToConnectionIndex = {}
     self.socketToConnectionIndex = {}
     self.connectionToPlayer = {}
     self.publicIdToPlayer = {}
@@ -824,10 +822,13 @@ function Server:login(connection, userId, name, ipAddress, port, engineVersion, 
     return false
   end
 
-  local loginApproved, denyReason = self:canLogin(userId, name, ipAddress, engineVersion)
+  local loginApproved, denyReason, loggedInPlayer = self:canLogin(userId, name, ipAddress, engineVersion)
 
   if not loginApproved then
-    connection:sendJson(ServerProtocol.denyLogin(denyReason))
+    if loggedInPlayer and loginMessage.shouldLogOutOtherClient and loggedInPlayer.understandsLogoutRequests then
+      loggedInPlayer:sendJson(ServerProtocol.requestLogout())
+    end
+    connection:sendJson(ServerProtocol.denyLogin(denyReason, nil, loggedInPlayer ~= nil))
     return false
   else
     if userId == "need a new user id" then
@@ -861,11 +862,11 @@ function Server:login(connection, userId, name, ipAddress, port, engineVersion, 
     -- clients from before ping updates never take a message type they don't know out of their queue, which also stops
     -- their dropOldInputMessages at it, so only clients that say they understand it get pingUpdate
     player.understandsPingUpdates = loginMessage.understandsPingUpdates
+    player.understandsLogoutRequests = loginMessage.understandsLogoutRequests
     player.releaseVersion = loginMessage.release_version
     player:setState("lobby")
     assert(player.publicPlayerID ~= nil)
     player:updateSettings(loginMessage.playerSettings)
-    self.nameToConnectionIndex[name] = connection.index
     self.connectionToPlayer[connection] = player
     self.publicIdToPlayer[player.publicPlayerID] = player
     self.nameToPlayer[name] = player
@@ -905,9 +906,11 @@ function Server:login(connection, userId, name, ipAddress, port, engineVersion, 
 end
 
 ---@return boolean loginApproved if the player can log in
----@return string denyReason why the player cannot log in, nil if login was approved
+---@return string denyReason why the player cannot log in, empty if login was approved
+---@return ServerPlayer? loggedInPlayer the player already logged in to the account, when that is why the player cannot log in
 function Server:canLogin(userID, name, IP_logging_in, engineVersion)
   local denyReason = nil
+  local loggedInPlayer = nil
   local nameIsValid, invalidNameReason = playerName.validate(name)
   if engineVersion ~= ENGINE_VERSION and not ANY_ENGINE_VERSION_ENABLED then
     denyReason = "Please update your game, server expects engine version: " .. ENGINE_VERSION
@@ -927,12 +930,13 @@ function Server:canLogin(userID, name, IP_logging_in, engineVersion)
   elseif self.playerbase.players[userID] ~= name and self.playerbase:nameTaken(userID, name) then
     denyReason = "That player name is already taken"
     logger.warn("Login failure: Player (" .. userID .. ") tried to use already taken name: " .. name)
-  elseif self.nameToConnectionIndex[name] then
-    denyReason = "Cannot login with the same name twice"
+  elseif self.publicIdToPlayer[self.playerbase.privateIdToPublicId[userID]] then
+    loggedInPlayer = self.publicIdToPlayer[self.playerbase.privateIdToPublicId[userID]]
+    denyReason = "This account is already logged in. Close the game where it is open, or try again in 15 seconds if you lost connection."
   end
 
   if denyReason then
-    return false, denyReason
+    return false, denyReason, loggedInPlayer
   else
     return true, ""
   end
@@ -988,14 +992,13 @@ function Server:closeConnection(connection, reason)
   connection.loggedIn = false
   connection:close()
   if player then
+    self.publicIdToPlayer[player.publicPlayerID] = nil
+    self.nameToPlayer[player.name] = nil
+    self:setLobbyChanged()
     self:clearProposals(player)
     self:handleLeaveRoom(player, reason)
-    self.publicIdToPlayer[player.publicPlayerID] = nil
     self.playerToRoom[player] = nil
     self.spectatorToRoom[player] = nil
-    self.nameToPlayer[player.name] = nil
-    self.nameToConnectionIndex[player.name] = nil
-    self:setLobbyChanged()
   end
 end
 

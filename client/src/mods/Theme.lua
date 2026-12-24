@@ -614,7 +614,6 @@ function Theme:loadMenuGraphics()
   end
 
   self.images.bg_select_screen = UpdatingImage(self:load_theme_img("background/select_screen"), self.bg_select_screen_is_tiled, self.bg_select_screen_speed_x, self.bg_select_screen_speed_y, consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
-  self.images.bg_readme = UpdatingImage(self:load_theme_img("background/readme"), self.bg_readme_is_tiled, self.bg_readme_speed_x, self.bg_readme_speed_y, consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   self.images.IMG_bug = self:load_theme_img("bug")
   self.images.IMG_connectionWarning = self:load_theme_img("connectionWarning")
   self.images.edit = self:load_theme_img("edit")
@@ -807,7 +806,6 @@ function Theme:loadMultibar()
 
   self.images.IMG_healthbar = self:load_theme_img("healthbar")
 
-  self.images.IMG_multibar_frame = self:load_theme_img("multibar_frame")
   self.images.IMG_multibar_prestop_bar = self:load_theme_img("multibar_prestop_bar")
   self.images.IMG_multibar_stop_bar = self:load_theme_img("multibar_stop_bar")
   self.images.IMG_multibar_shake_bar = self:load_theme_img("multibar_shake_bar")
@@ -949,19 +947,15 @@ function Theme:deinitializeGraphics()
   self.leaguesWithoutPictures = {}
 end
 
-function Theme:graphics_init(full)
+function Theme:graphics_init()
   self.images = {}
   self.menuImages = {}
   self.fontMaps = {}
-  -- a theme that loads its graphics again reads its UI style files again, so one loaded less once it isn't current drops them
   self.uiStyleFiles = {}
 
   self:loadMenuGraphics()
-
-  if full then
-    self:loadSelectionGraphics()
-    self:loadIngameGraphics()
-  end
+  self:loadSelectionGraphics()
+  self:loadIngameGraphics()
 end
 
 -- applies the config volume to the theme
@@ -971,24 +965,34 @@ function Theme:applyConfigVolume()
 end
 
 
+---@type table<string, love.Source> the default theme's sound effects by name, shared by the themes without their own
+local defaultSfx = {}
+
+-- Returns the theme's own sound effect, or else the default theme's, which is read once as reading it makes switching themes slow
 ---@param theme Theme
 ---@param SFX_name string
 ---@return love.Source?
 local function loadThemeSfx(theme, SFX_name)
-  local dirs_to_check = {
-    theme.path .. "/sfx/",
-    Theme.defaultThemeDirectoryPath .. "/sfx/"
-  }
-  return fileUtils.findSound(SFX_name, dirs_to_check)
+  if theme.path ~= Theme.defaultThemeDirectoryPath then
+    local ownSfx = fileUtils.loadSoundFromSupportExtensions(theme.path .. "/sfx/" .. SFX_name)
+    if ownSfx then
+      return ownSfx
+    end
+  end
+  if not defaultSfx[SFX_name] then
+    defaultSfx[SFX_name] = fileUtils.loadSoundFromSupportExtensions(Theme.defaultThemeDirectoryPath .. "/sfx/" .. SFX_name)
+  end
+  return defaultSfx[SFX_name]
 end
 
 -- initializes the theme sounds
-function Theme:sound_init(full)
+function Theme:sound_init()
   self.zero_sound = fileUtils.loadSoundFromSupportExtensions("client/assets/zero_music")
 
   self.sounds = {}
-  self:loadSfx(full)
-  self:loadMusic(full)
+  self:loadMenuSfx()
+  self:loadIngameSfx()
+  self:loadMusic()
 
   self:applyConfigVolume()
 end
@@ -1027,20 +1031,10 @@ function Theme:loadIngameSfx()
   end
 end
 
-function Theme:loadSfx(full)
-  self:loadMenuSfx()
+local MUSIC_NAMES = {"main", "select_screen", "title_screen"}
 
-  if full then
-    self:loadIngameSfx()
-  end
-end
-
-local basicMusics = {"main",}
-local fullMusics = {"main", "select_screen", "title_screen",} -- the music used in a theme
-
-function Theme:loadMusic(full)
-  local musics = full and fullMusics or basicMusics
-  for _, music in ipairs(musics) do
+function Theme:loadMusic()
+  for _, music in ipairs(MUSIC_NAMES) do
     self.musics[music] = Music.load(self.path .. "/music", music)
   end
 end
@@ -1172,20 +1166,22 @@ end
 function Theme:load()
   logger.debug("loading theme " .. self.name)
   self:json_init()
-  self:graphics_init(true)
-  self:sound_init(true)
+  self:graphics_init()
+  self:sound_init()
   self:defaultModInit()
-  self.fullyLoaded = true
   logger.debug("loaded theme " .. self.name)
 end
 
-function Theme:preload()
-  logger.debug("preloading theme " .. self.name)
-  self:json_init()
-  self:graphics_init(false)
-  self:sound_init(false)
-  self.fullyLoaded = false
-  logger.debug("preloaded theme " .. self.name)
+-- Lets go of the images and sounds of a theme that isn't in use anymore; what still shows one keeps it
+function Theme:unload()
+  self.images = {}
+  self.menuImages = {}
+  self.fontMaps = {}
+  self.uiStyleFiles = {}
+  self.sounds = {}
+  self.musics = {}
+  self.defaultStage = nil
+  logger.debug("unloaded theme " .. self.name)
 end
 
 -- Returns the names, without extension, of the UI style files in the theme folder's UI styles folder, sorted
@@ -1687,7 +1683,7 @@ end
 function Theme:reload()
   self:deinitializeGraphics()
   self:json_init()
-  self:graphics_init(true)
+  self:graphics_init()
 
   local activeScene = GAME.navigationStack:getActiveScene()
   if activeScene and activeScene.match then

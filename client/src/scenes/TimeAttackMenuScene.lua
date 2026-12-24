@@ -83,9 +83,11 @@ function TimeAttackMenuScene:loadUserInterface()
     if value and player.settings.style ~= GameModes.Styles.MODERN then
       -- Set levelData for modern style - this will trigger levelDataChanged signal which updates UI
       player:setLevelData(LevelPresets.getModern(player.settings.level))
+      player:setEndlessStyle(GameModes.Styles.MODERN)
     elseif value == false and player.settings.style ~= GameModes.Styles.CLASSIC then
       -- Set levelData for classic style - this will trigger levelDataChanged signal which updates UI
       player:setLevelData(LevelPresets.getClassic(player.settings.difficulty))
+      player:setEndlessStyle(GameModes.Styles.CLASSIC)
     end
   end
 
@@ -131,6 +133,7 @@ function TimeAttackMenuScene:onStyleChanged(style, player)
 end
 
 function TimeAttackMenuScene:initializeFromLocalPlayerSettings(player)
+  player:setStyle(player.settings.endlessStyle)
   if player.settings.style == GameModes.Styles.MODERN then
     player:setLevelData(LevelPresets.getModern(player.settings.level))
   else

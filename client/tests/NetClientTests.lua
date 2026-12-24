@@ -1,3 +1,5 @@
+---@diagnostic disable-next-line: different-requires
+local loveSocket = require("socket")
 local NetClient = require("client.src.network.NetClient")
 local TcpClient = require("client.src.network.TcpClient")
 local Player = require("client.src.Player")
@@ -299,6 +301,84 @@ local function testLoggingOutSendsTheLogoutBeforeClosing()
 end
 
 testLoggingOutSendsTheLogoutBeforeClosing()
+
+-- The server asking for a logout, as a login on another computer makes it do, logs the client out wherever it is online
+local function testALogoutRequestLogsOut()
+  withStandInLocalPlayer(function()
+    local states = NetClient.STATES
+    for _, state in ipairs({states.ONLINE, states.ROOM, states.INGAME, states.LEAVING_ROOM}) do
+      local netClient, socket = connectedClientIn(state)
+      function socket:settimeout() end
+      function socket:shutdown() end
+      local events = {}
+      netClient:connectSignal("clientDisconnected", events, function(_, voluntary)
+        events[#events + 1] = "disconnected, voluntary: " .. tostring(voluntary)
+      end)
+      netClient:connectSignal("loggedOutByServer", events, function()
+        events[#events + 1] = "logged out by the server"
+      end)
+
+      socket.incoming = NetworkProtocol.markedMessageForTypeAndBody(NetworkProtocol.serverMessageTypes.jsonMessage.prefix,
+                                                                    json.encode(ServerProtocol.requestLogout().messageText))
+      asTheGamesNetClient(netClient, function()
+        netClient:update()
+      end)
+
+      assert(netClient.state == states.OFFLINE, "a logout request in state " .. state .. " should log the client out")
+      assert(socket.sent[1] and socket.sent[1]:find("logout", 1, true), "the server should be sent the logout")
+      assert(table.concat(events, ", ") == "disconnected, voluntary: true, logged out by the server", table.concat(events, ", "))
+    end
+  end)
+end
+
+testALogoutRequestLogsOut()
+
+-- The server repeats its request each time the other computer asks again, so a client that stalled reads several at once.
+-- The ones after the first belong to the connection it closed, and leave the next one alone.
+local function testLogoutRequestsLeftFromTheLastConnectionAreForgotten()
+  withStandInLocalPlayer(function()
+    local states = NetClient.STATES
+    local netClient, socket = connectedClientIn(states.ONLINE)
+    function socket:settimeout() end
+    function socket:shutdown() end
+    local request = NetworkProtocol.markedMessageForTypeAndBody(NetworkProtocol.serverMessageTypes.jsonMessage.prefix,
+                                                                json.encode(ServerProtocol.requestLogout().messageText))
+    local partOfARequest = request:sub(1, -5)
+    socket.incoming = request .. request .. partOfARequest
+    asTheGamesNetClient(netClient, function()
+      netClient:update()
+      assert(netClient.state == states.OFFLINE, "the first request should log the client out")
+
+      local nextSocket = fakeSocket()
+      function nextSocket:settimeout() end
+      function nextSocket:shutdown() end
+      function nextSocket:setoption() end
+      function nextSocket:connect()
+        return 1
+      end
+      local createSocket = loveSocket.tcp
+      loveSocket.tcp = function()
+        return nextSocket
+      end
+      netClient.tcpClient:connectToServer("127.0.0.1", 49569)
+      loveSocket.tcp = createSocket
+      netClient:setState(states.ONLINE)
+      netClient:update()
+      assert(netClient.state == states.ONLINE, "a request from the last connection should not log the client out of the next")
+      assert(netClient.tcpClient.data == "", "a part of a message from the last connection should not be read with the next one's")
+    end)
+  end)
+end
+
+testLogoutRequestsLeftFromTheLastConnectionAreForgotten()
+
+local function testADenialKeepsThatTheAccountIsInUse()
+  local denial = json.decode(json.encode(ServerProtocol.denyLogin("in use", nil, true).messageText))
+  local message = ServerMessages.sanitizeMessage(denial)
+  assert(message.login_denied and message.isAccountInUse, "the denial should say that the account is in use")
+end
+
+testADenialKeepsThatTheAccountIsInUse()
 
 local function testAnAbortKeepsTheReasonTheServerGives()
   local aborter = {name = "Rattles"}

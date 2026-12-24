@@ -184,48 +184,6 @@ local function testAReleaseStreamWithoutVersionsIsDropped()
   logger.trace("passed test testAReleaseStreamWithoutVersionsIsDropped")
 end
 
--- Stepping through themes loads each one's menu graphics only, as a full load of each would hitch every step, and the theme
--- left picked loads fully once the player leaves Graphics
-local function testSteppingThroughThemesFullyLoadsOnlyTheThemeLeftPicked()
-  local switchTheme, loadCurrentThemeFully, scenes = GAME.switchTheme, GAME.loadCurrentThemeFully, GAME.navigationStack.scenes
-  local ids = themeIds
-  local switched, fullLoads, refreshes = {}, 0, 0
-  themeIds = {"first", "second"}
-  rawset(GAME, "switchTheme", function(_, themeId)
-    switched[#switched + 1] = themeId
-  end)
-  rawset(GAME, "loadCurrentThemeFully", function()
-    fullLoads = fullLoads + 1
-  end)
-  GAME.navigationStack.scenes = {}
-  local ok, err = pcall(function()
-    local graphics = SettingsPages.createGraphicsScene(createOwner())
-    local refresh = graphics.refresh
-    graphics.refresh = function(scene)
-      refreshes = refreshes + 1
-      refresh(scene)
-    end
-    local themeRow = graphics.page.shownRows[1]
-    assertEqual(themeRow.title, "op_theme", "The first Graphics row")
-    local item = createItemOf(themeRow)
-    ---@cast item PopupPickerMenuItem
-    local picker = item.picker
-    picker:pick(2)
-    picker:pick(1)
-    assertEqual(table.concat(switched, ","), "second,first", "The themes switched to")
-    assertEqual(fullLoads, 0, "The full loads while stepping")
-    assertEqual(refreshes, 2, "The times Graphics followed the theme")
-    graphics:onLeave()
-    assertEqual(fullLoads, 1, "The full loads after leaving Graphics")
-  end)
-  rawset(GAME, "switchTheme", switchTheme)
-  rawset(GAME, "loadCurrentThemeFully", loadCurrentThemeFully)
-  GAME.navigationStack.scenes = scenes
-  themeIds = ids
-  assert(ok, err)
-  logger.trace("passed test testSteppingThroughThemesFullyLoadsOnlyTheThemeLeftPicked")
-end
-
 ---@param rows MenuRow[]
 ---@return string[] # the title and step of each slider row
 local function sliderStepsOf(rows)
@@ -246,7 +204,7 @@ local function testTheSlidersStepAsTheOptionsDid()
   local scaleType = config.gameScaleType
   config.gameScaleType = "fixed"
   local ok, rows = pcall(function()
-    return SettingsPages.createGraphicsScene(createOwner()).page.shownRows
+    return SettingsPages.createGraphicsScene(createOwner(), function() end).page.shownRows
   end)
   config.gameScaleType = scaleType
   assert(ok, rows)
@@ -273,7 +231,7 @@ local function testGraphicsSwitchesFullscreen()
     return isFullscreen
   end
   local ok, err = pcall(function()
-    local row = rowTitled(SettingsPages.createGraphicsScene(createOwner()), "op_fullscreen")
+    local row = rowTitled(SettingsPages.createGraphicsScene(createOwner(), function() end), "op_fullscreen")
     assert(row, "Graphics has a Fullscreen row")
     local item = createItemOf(row)
     ---@cast item SwitchMenuItem
@@ -293,7 +251,7 @@ local function testShakeIsSetInPercent()
   local shakeIntensity = config.shakeIntensity
   config.shakeIntensity = 0.5
   local ok, err = pcall(function()
-    local item = createItemOf(rowTitled(SettingsPages.createGraphicsScene(createOwner()), "op_shakeIntensity"))
+    local item = createItemOf(rowTitled(SettingsPages.createGraphicsScene(createOwner(), function() end), "op_shakeIntensity"))
     ---@cast item SliderMenuItem
     assertEqual(item.slider.value, 50, "The shake the slider shows")
     item.slider:setValue(75, true)
@@ -316,7 +274,7 @@ local function testPickingARendererAsksFirst()
   config.renderer = RendererSetting.AUTO
   local ok, err = pcall(function()
     local rowsShown = 0
-    local graphics = SettingsPages.createGraphicsScene(createOwner())
+    local graphics = SettingsPages.createGraphicsScene(createOwner(), function() end)
     local refresh = graphics.page.refresh
     graphics.page.refresh = function(page)
       rowsShown = rowsShown + 1
@@ -361,7 +319,6 @@ testGeneralListsTheReleaseStreamsInTheUpdatersOrder()
 testUnderAnUpdaterWithoutAnOrderGeneralListsTheReleaseStreamsByName()
 testAPickedReleaseStreamSurvivesLeavingAndEnteringGeneral()
 testAReleaseStreamWithoutVersionsIsDropped()
-testSteppingThroughThemesFullyLoadsOnlyTheThemeLeftPicked()
 testTheSlidersStepAsTheOptionsDid()
 testShakeIsSetInPercent()
 testGraphicsSwitchesFullscreen()

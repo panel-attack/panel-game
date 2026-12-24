@@ -12,7 +12,7 @@ local function createAnalyticsMatch(inputCount)
 
   local player = Player.createLocalPlayerFromConfig()
   player.isLocal = false
-  local playerStack = player:createClientStack(engineStack)
+  local playerStack = player:createClientStack(engineStack, player:getStackSettings())
 
   match:setAlwaysSaveRollbacks(true)
   match:start()

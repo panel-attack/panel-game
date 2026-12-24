@@ -99,6 +99,8 @@ end
 ---@field playerSettings ServerIncomingPlayerSettings
 ---@field login_request boolean
 ---@field understandsPingUpdates boolean true from clients that understand pingUpdate; older clients leave it in their queue
+---@field understandsLogoutRequests boolean true from clients that log out when they get a logoutRequest
+---@field shouldLogOutOtherClient boolean if a client already logged in to the account should be asked to log out
 ---@field user_id privateUserId
 ---@field engine_version string
 ---@field release_version string the name of the client's build, "Unknown" when the client didn't send one
@@ -120,6 +122,8 @@ function ClientMessages.sanitizeLoginRequest(loginRequest)
   sanitized.name = loginRequest.name
   sanitized.save_replays_publicly = loginRequest.save_replays_publicly
   sanitized.understandsPingUpdates = loginRequest.understandsPingUpdates == true
+  sanitized.understandsLogoutRequests = loginRequest.understandsLogoutRequests == true
+  sanitized.shouldLogOutOtherClient = loginRequest.shouldLogOutOtherClient == true
 
   return sanitized
 end

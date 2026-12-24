@@ -5,6 +5,10 @@ local InputConfigMenuScene = require("client.src.scenes.InputConfigMenuScene")
 local class = require("common.lib.class")
 local TestScreen = require("client.tests.TestScreen")
 local UIElement = require("client.src.ui.UIElement")
+local Theme = require("client.src.mods.Theme")
+local Character = require("client.src.mods.Character")
+local Stage = require("client.src.mods.Stage")
+local StageLoader = require("client.src.mods.StageLoader")
 
 -- Returns a stand-in updater running versionString of a release stream that has installedVersionStrings on disk
 -- and lists availableVersionStrings on the server, recording every version it is asked to remove
@@ -269,3 +273,38 @@ local function testLoadingAgainReplacesTheNavigationStack()
 end
 
 testLoadingAgainReplacesTheNavigationStack()
+
+-- What mods show of the theme follows the theme the player switches to: Random's tiles, the pictures a stage leaves out and the
+-- tile made of those for a bundle of such stages
+local function testSwitchingThemesChangesTheModsThemePictures()
+  local stage = Stage("stages/GameTestsNoPictures", "GameTestsNoPictures")
+  stage:load(true)
+  local bundle = Stage("stages/GameTestsBundle", "GameTestsBundle")
+  bundle.subIds = {stage.id}
+  allStages[stage.id], allStages[bundle.id] = stage, bundle
+  stages[stage.id] = stage
+  StageLoader.loadBundleThumbnails()
+  local bundleThumbnail = bundle.images.thumbnail
+  local originalThemeId, otherThemeId = config.theme, "GameTestsTheme"
+  themes[otherThemeId] = Theme(GAME.theme.path, otherThemeId)
+
+  GAME:switchTheme(otherThemeId)
+
+  local otherTheme = themes[otherThemeId]
+  for what, images in pairs({
+    ["the random character's tile"] = {Character.getRandom().images.icon, otherTheme.images.IMG_random_character},
+    ["the random stage's tile"] = {Stage.getRandom().images.thumbnail, otherTheme.images.IMG_random_stage},
+    ["a left out thumbnail"] = {stage.images.thumbnail, otherTheme.defaultStage.images.thumbnail},
+    ["a left out background"] = {stage.images.background, otherTheme.defaultStage.images.background},
+  }) do
+    assert(images[2], "the theme switched to should have a picture for " .. what)
+    assert(images[1] == images[2], what .. " should be the picture of the theme switched to")
+  end
+  assert(bundle.images.thumbnail ~= bundleThumbnail, "a bundle's tile should be made again of the new theme's pictures")
+
+  allStages[stage.id], allStages[bundle.id], stages[stage.id] = nil, nil, nil
+  GAME:switchTheme(originalThemeId)
+  themes[otherThemeId] = nil
+end
+
+testSwitchingThemesChangesTheModsThemePictures()

@@ -351,13 +351,15 @@ end
 
 ---@param reason string
 ---@param banDuration string?
+---@param isAccountInUse boolean? if the account is logged in on another client, so the login can go through once that one is gone
 ---@return {messageType: table, messageText: ServerMessage}
-function ServerProtocol.denyLogin(reason, banDuration)
+function ServerProtocol.denyLogin(reason, banDuration, isAccountInUse)
   local denyLoginMessage = loginResponseTemplate
   local content = {}
   content.approved = false
   content.reason = reason
   content.banDuration = banDuration
+  content.isAccountInUse = isAccountInUse
 
   denyLoginMessage.content = content
   return {
@@ -377,6 +379,15 @@ function ServerProtocol.sendBugReportResult(saved)
       type = "bugReportResult",
       content = {saved = saved},
     },
+  }
+end
+
+-- Asks a client to log out because its account is logging in on another one; only for clients that understand logout requests
+---@return {messageType: table, messageText: ServerMessage}
+function ServerProtocol.requestLogout()
+  return {
+    messageType = msgTypes.jsonMessage,
+    messageText = {sender = "server", type = "logoutRequest"},
   }
 end
 

@@ -1,0 +1,4 @@
+{
+  "rulesDocument": "CONTRIBUTING.md#comments",
+  "languages": ["lua", "shell", "python"]
+}

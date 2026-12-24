@@ -414,3 +414,43 @@ local function testCenterPositioning()
 end
 
 test(testCenterPositioning)
+
+-- Returns the stack of a player at the classic difficulty
+---@param difficulty integer
+---@return PlayerStack
+local function createClassicStack(difficulty)
+  local player = Player.createLocalPlayerFromConfig()
+  player.isLocal = false
+  player.playerNumber = 1
+  player:setStyle(GameModes.Styles.CLASSIC)
+  player:setDifficulty(difficulty)
+  player:setLevelData(LevelPresets.getClassicEndless(difficulty))
+  local endless = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_ENDLESS)
+  local match = ClientMatch.createFromGameMode({player}, endless, GeneratorSource(1, true), false)
+  match:start()
+  return match.stacks[1]
+end
+
+local function testClassicStackDrawsItsDifficultyName()
+  for difficulty, name in ipairs({"easy", "normal", "hard", "ss_ex_mode"}) do
+    local stack = createClassicStack(difficulty)
+    stack:drawLevel()
+    local tile = stack.difficultyPanel.children[1]
+    assert(tile.captionLabel.shownText == loc("difficulty"))
+    assert(tile.valueLabel.shownText == loc(name), "expected " .. loc(name) .. ", got " .. tile.valueLabel.shownText)
+  end
+end
+
+test(testClassicStackDrawsItsDifficultyName)
+
+local function testClassicReplayKeepsItsDifficulty()
+  local player = Player.createFromReplayMetadata({name = "Rattles", publicId = 1, stackIndex = 1, wins = 0, difficulty = 3})
+  local endless = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_ENDLESS)
+  local match = ClientMatch.createFromGameMode({player}, endless, GeneratorSource(1, true), false)
+  match:start()
+
+  assert(match.stacks[1].level == nil, "a classic replay's stack should have no level, got " .. tostring(match.stacks[1].level))
+  assert(match.stacks[1].difficulty == 3)
+end
+
+test(testClassicReplayKeepsItsDifficulty)

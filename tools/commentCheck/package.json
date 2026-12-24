@@ -1,0 +1,21 @@
+{
+  "name": "comment-check",
+  "private": true,
+  "description": "A git hook that has whoever commits judge each comment the commit adds",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test tests/"
+  },
+  "dependencies": {
+    "@tree-sitter-grammars/tree-sitter-lua": "0.4.1",
+    "tree-sitter": "0.25.1",
+    "tree-sitter-bash": "0.25.1",
+    "tree-sitter-c": "0.24.1",
+    "tree-sitter-objc": "3.0.2",
+    "tree-sitter-python": "0.25.0",
+    "tree-sitter-swift": "https://github.com/alex-pinkus/tree-sitter-swift/archive/refs/tags/0.7.4-with-generated-files.tar.gz"
+  }
+}

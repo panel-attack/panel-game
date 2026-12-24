@@ -3,7 +3,6 @@ local SceneRecorder = require("client.tests.SceneRecorder")
 local Theme = require("client.src.mods.Theme")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local MenuBackground = require("client.src.graphics.MenuBackground")
-local UpdatingImage = require("client.src.graphics.UpdatingImage")
 local GameModes = require("common.data.GameModes")
 local ModManagementScene = require("client.src.scenes.ModManagementScene")
 local SetUserIdMenuScene = require("client.src.scenes.SetUserIdMenuScene")
@@ -703,40 +702,47 @@ local function testLeavingGraphicsStopsShowingTheScale()
   logger.trace("passed test testLeavingGraphicsStopsShowingTheScale")
 end
 
-local function testSwitchingTheThemeShowsItsBackground()
+-- Picking a theme opens Graphics and the menus below it again in it, on the rows that were selected, keeping the release stream
+-- picked
+local function testPickingAThemeOpensTheMenusAgainInIt()
   withDebugRows(false, function()
-    local theme = GAME.theme
-    local themeId = config.theme
-    local currentTheme = themes[themeId]
-    local otherTheme = setmetatable({images = {bg_main = UpdatingImage(love.graphics.newImage(love.image.newImageData(4, 4)), false,
-                                                                       0, 0, 1280, 720)}}, {__index = theme})
-    local switchTheme, loadCurrentThemeFully = GAME.switchTheme, GAME.loadCurrentThemeFully
-    rawset(GAME, "switchTheme", function(game)
-      game.theme = otherTheme
-      themes[themeId] = otherTheme
-    end)
-    rawset(GAME, "loadCurrentThemeFully", function() end)
-    local ids = themeIds
-    themeIds = {themeId, "MainMenuTestOtherTheme"}
-    local fallbackImage, shownTitle
-    local ok, err = pcall(withMainMenu, function(stack)
+    local originalThemeId, ids = config.theme, themeIds
+    local otherTheme = Theme(GAME.theme.path, "MainMenuTestOtherTheme")
+    themes[otherTheme.id] = otherTheme
+    themeIds = {originalThemeId, otherTheme.id}
+
+    withMainMenu(function(stack, mainMenu)
+      mainMenu.settingsState.pickedReleaseStream = "beta"
       local themeRow = selectPageRow(stack, "op_graphics", "op_theme")
+      local oldScenes = shallowcpy(stack.scenes)
       ---@cast themeRow PopupPickerMenuItem
       themeRow.picker:pick(2)
+      settle()
       stack:getActiveScene():updateAnimations(0)
-      fallbackImage = MenuBackground.get().fallbackImage
-      shownTitle = stack:getActiveScene().options.title
+
+      assertEqual(config.theme, otherTheme.id, "The theme in use")
+      assert(MenuBackground.get().fallbackImage == otherTheme.images.bg_main, "the menus show the new theme's background")
+      assertEqual(#stack.scenes, 3, "The menus open, Home, Settings and Graphics")
+      for i, scene in ipairs(stack.scenes) do
+        assert(scene ~= oldScenes[i], "each open menu is made again")
+        local backButton = scene.page.topBar.backButton
+        assert(backButton.imageContainer.image == otherTheme:loadMenuImage("icons/back"), "each open menu has the new back arrow")
+      end
+      assertEqual(selectedTitle(stack), "op_theme", "The row selected after picking")
+      press(stack, UIKeyPress.DOWN)
+      assertEqual(selectedTitle(stack), "op_scale", "The row a press moves to after picking")
+      press(stack, UIKeyPress.BACK)
+      assertEqual(selectedTitle(stack), "op_graphics", "The row selected in Settings after going back")
+      press(stack, UIKeyPress.BACK)
+      assertEqual(selectedTitle(stack), "menu_settings", "The row selected in Home after going back")
+      assertEqual(stack:getActiveScene().settingsState.pickedReleaseStream, "beta", "The release stream picked before the theme")
     end)
+
+    GAME:switchTheme(originalThemeId)
     themeIds = ids
-    rawset(GAME, "switchTheme", switchTheme)
-    rawset(GAME, "loadCurrentThemeFully", loadCurrentThemeFully)
-    GAME.theme = theme
-    themes[themeId] = currentTheme
-    assert(ok, err)
-    assert(fallbackImage == otherTheme.images.bg_main, "the main menu shows the new theme's background")
-    assertEqual(shownTitle, "op_graphics", "The page after switching the theme, still Graphics")
+    themes[otherTheme.id] = nil
   end)
-  logger.trace("passed test testSwitchingTheThemeShowsItsBackground")
+  logger.trace("passed test testPickingAThemeOpensTheMenusAgainInIt")
 end
 
 -- Returns the scene the row of the main menu's menu opens, made as opening it makes it, with the game mode it started a local
@@ -995,7 +1001,7 @@ testModsOpensModManagement()
 testHelpListsTheGuidesSystemInfoAndReportingABug()
 testFixedScaleShowsItsSliderOnlyWhenPicked()
 testLeavingGraphicsStopsShowingTheScale()
-testSwitchingTheThemeShowsItsBackground()
+testPickingAThemeOpensTheMenusAgainInIt()
 testEachSinglePlayerRowOpensItsMode()
 testEachMultiplayerRowOpensCharacterSelectForItsMode()
 testAModeOpenedFromSinglePlayerNamesItInItsCrumb()
