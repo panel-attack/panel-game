@@ -4,22 +4,22 @@
 -----------------------------------------------------------------------------
 
 ---@class TcpSocket
----@field accept function
----@field bind function
----@field close function
----@field connect function
----@field getoption function
----@field getpeername function
----@field getsockname function
----@field getstats function
----@field gettimeout function
----@field listen function
----@field receive function
----@field send function
----@field setoption function
----@field setstats function
----@field settimeout function
----@field shutdown function
+---@field accept fun(self: TcpSocket): TcpSocket?, string?
+---@field bind fun(self: TcpSocket, address: string, port: integer): integer?, string?
+---@field close fun(self: TcpSocket)
+---@field connect fun(self: TcpSocket, address: string, port: integer): integer?, string?
+---@field getoption fun(self: TcpSocket, option: string): any, string?
+---@field getpeername fun(self: TcpSocket): string?, integer? the address and port of the other end, nil when it isn't connected
+---@field getsockname fun(self: TcpSocket): string?, integer?
+---@field getstats fun(self: TcpSocket): integer, integer, number
+---@field gettimeout fun(self: TcpSocket): number, number
+---@field listen fun(self: TcpSocket, backlog: integer?): integer?, string?
+---@field receive fun(self: TcpSocket, pattern: (string|integer)?, prefix: string?): string?, string?, string? the data, or nil, the error and what arrived before it
+---@field send fun(self: TcpSocket, data: string, firstByte: integer?, lastByte: integer?): integer?, string?, integer? the last byte sent, or nil, the error and the last byte sent before it
+---@field setoption fun(self: TcpSocket, option: string, value: any): integer?, string?
+---@field setstats fun(self: TcpSocket, received: integer?, sent: integer?, age: number?): integer?
+---@field settimeout fun(self: TcpSocket, seconds: number?, mode: ("b"|"t")?)
+---@field shutdown fun(self: TcpSocket, mode: ("both"|"send"|"receive")?)
 
 -----------------------------------------------------------------------------
 -- Declare module and import dependencies

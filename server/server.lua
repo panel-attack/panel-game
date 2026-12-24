@@ -59,6 +59,7 @@ local time = os.time
 ---@field _shuttingDown boolean
 ---@field errorReportDirectory string the folder error report files are written to
 ---@field errorReportWindowsByAddress table<string, {startTime: integer, reportCount: integer}> each reporting address's current window and how many reports it sent in it
+---@field bugReportWindow {startTime: integer, storedBytes: integer, loggedFull: boolean?} the current window of bug reports from every address and the bytes of them stored in it
 local Server = class(
 ---@param self Server
 ---@param databaseParam ServerDB
@@ -84,6 +85,7 @@ local Server = class(
     self._shuttingDown = false
     self.errorReportDirectory = "reports"
     self.errorReportWindowsByAddress = {}
+    self.bugReportWindow = {startTime = self.lastProcessTime, storedBytes = 0}
 
     initialize_mt_generator(self.persistence.getCsprngSeed())
     seed_from_mt(extract_mt())
@@ -95,6 +97,9 @@ local Server = class(
 -- How many error reports one address may send per window; a client stuck crashing in a loop sends dozens a second
 Server.ERROR_REPORTS_PER_ADDRESS_PER_WINDOW = 10
 Server.ERROR_REPORT_WINDOW_SECONDS = 60 * 60
+Server.BUG_REPORT_BYTES_PER_WINDOW = 100 * 1000 * 1000
+Server.BUG_REPORT_BYTES_PER_PLAYER = 200 * 1000 * 1000
+Server.LOGGED_MESSAGE_MAXIMUM_BYTES = 1000
 
 function Server:start()
   logger.info("Starting up server with port: " .. (SERVER_PORT or 49569))
@@ -255,8 +260,9 @@ function Server:lobbyStateV2()
       wins = {},
     }
 
-    if room.game then
-      lobbyRoom.gameStartTime = os.date("*t", to_UTC(room.game.creationTime))
+    local game = room.game
+    if game then
+      lobbyRoom.gameStartTime = os.date("*t", to_UTC(game.creationTime))
     end
 
     for i, player in ipairs(room.players) do
@@ -558,12 +564,12 @@ function Server:processMessages()
           end
         else
           if player then
-            logger.error("Incoming message from " .. (player.name or connection.index) .. " in state " .. (player.state or "unknown") .. " caused an error." .. "\nJ-Message:\n" .. q[i])
+            logger.error("Incoming message from " .. (player.name or connection.index) .. " in state " .. (player.state or "unknown") .. " caused an error." .. "\nJ-Message:\n" .. q[i]:sub(1, self.LOGGED_MESSAGE_MAXIMUM_BYTES))
             if self.playerToRoom[player] then
               logger.error("Room state during error:\n" .. self.playerToRoom[player]:toString())
             end
           else
-            logger.error("Incoming message from " .. connection.index .. " caused an error." .. "\nJ-Message:\n" .. q[i])
+            logger.error("Incoming message from " .. connection.index .. " caused an error." .. "\nJ-Message:\n" .. q[i]:sub(1, self.LOGGED_MESSAGE_MAXIMUM_BYTES))
           end
         end
       end
@@ -575,6 +581,9 @@ end
 ---@param connection Connection
 ---@return boolean? # if messages from this connection should continue to get processed
 function Server:processMessage(message, connection)
+  if connection.closesOnceSent then
+    return false
+  end
   message = json.decode(message)
   message = ClientMessages.sanitizeMessage(message)
 
@@ -588,10 +597,18 @@ function Server:processMessage(message, connection)
       self:closeConnection(connection)
     end
     return false
+  elseif message.bug_report then
+    local saved = self:handleBugReport(message.bug_report, connection.socket:getpeername())
+    connection:sendJson(ServerProtocol.sendBugReportResult(saved))
+    connection.closesOnceSent = true
+    return false
   elseif not connection.loggedIn then
     if message.login_request then
       local IP_logging_in, port = connection.socket:getpeername()
-      if self:login(connection, message.user_id, message.name, IP_logging_in, port, message.engine_version, message) then
+      if not IP_logging_in or not port then
+        self:closeConnection(connection, "disconnected while logging in")
+        return false
+      elseif self:login(connection, message.user_id, message.name, IP_logging_in, port, message.engine_version, message) then
         return true
       else
         return false
@@ -665,6 +682,59 @@ function Server:handleErrorReport(errorReport, ipAddress)
   if not FileIO.write_error_report(errorReport, self.errorReportDirectory, time()) then
     logger.error("The error report was either too large or had an I/O failure when attempting to write the file.")
   end
+end
+
+-- Writes the bug report to a file next to the error reports, unless its address has already sent its limit of reports
+-- for this window, which bug reports and error reports share, every address together has stored their limit of bytes, or the
+-- player has stored theirs
+---@param bugReport table
+---@param ipAddress string? the address the report came from
+---@return boolean # if the report was written
+function Server:handleBugReport(bugReport, ipAddress)
+  if type(bugReport) ~= "table" or not self:acceptsErrorReportFrom(ipAddress or "unknown address") or not self:hasRoomForBugReports()
+     or not self:hasRoomForBugReportFrom(bugReport.name) then
+    return false
+  end
+  logger.warn("Received a bug report.")
+  local written, writtenBytes = FileIO.writeBugReport(bugReport, self.errorReportDirectory, time())
+  if not written then
+    logger.error("The bug report was either too large, malformed or had an I/O failure when attempting to write the file.")
+    return false
+  end
+  self.bugReportWindow.storedBytes = self.bugReportWindow.storedBytes + writtenBytes
+  return true
+end
+
+-- Whether every address together has stored fewer bytes of bug reports than their limit in this window, logging once
+-- when they reach it
+---@return boolean
+function Server:hasRoomForBugReports()
+  local now = time()
+  local window = self.bugReportWindow
+  if now - window.startTime >= self.ERROR_REPORT_WINDOW_SECONDS then
+    window = {startTime = now, storedBytes = 0}
+    self.bugReportWindow = window
+  end
+  if window.storedBytes < self.BUG_REPORT_BYTES_PER_WINDOW then
+    return true
+  end
+  if not window.loggedFull then
+    window.loggedFull = true
+    logger.warn("Dropping bug reports for the rest of the " .. self.ERROR_REPORT_WINDOW_SECONDS .. " second window: " .. window.storedBytes .. " bytes of them were stored")
+  end
+  return false
+end
+
+-- Whether the largest bug report still fits in the bytes that may be stored under the player's name
+---@param name any the name the report has, as the client sent it
+---@return boolean
+function Server:hasRoomForBugReportFrom(name)
+  local storedBytes = FileIO.getStoredBugReportBytes(name, self.errorReportDirectory)
+  if storedBytes + FileIO.BUG_REPORT_MAXIMUM_BYTES <= self.BUG_REPORT_BYTES_PER_PLAYER then
+    return true
+  end
+  logger.warn("Dropping a bug report from " .. FileIO.errorReportFileNameField(name, "Unknown") .. ": " .. storedBytes .. " bytes of their bug reports are stored")
+  return false
 end
 
 -- Counts a report from ipAddress against its window, logging once when the address goes over the limit
@@ -759,7 +829,7 @@ function Server:login(connection, userId, name, ipAddress, port, engineVersion, 
 
   local loginApproved, denyReason, loggedInPlayer = self:canLogin(userId, name, ipAddress, engineVersion)
 
-  if not loginApproved then
+  if not loginApproved or not userId then
     if loggedInPlayer and loginMessage.shouldLogOutOtherClient and loggedInPlayer.understandsLogoutRequests then
       loggedInPlayer:sendJson(ServerProtocol.requestLogout())
     end
@@ -777,8 +847,6 @@ function Server:login(connection, userId, name, ipAddress, port, engineVersion, 
         message.new_user_id = userId
       end
     end
-
-    ---@cast userId -nil
 
     -- Name change is allowed because it was already checked above
     if self.playerbase.players[userId] ~= name then

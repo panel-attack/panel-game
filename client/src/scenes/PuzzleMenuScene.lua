@@ -20,7 +20,8 @@ local MenuScene = require("client.src.scenes.MenuScene")
 -- Picks puzzles to play: a menu for each puzzle set listing its sets and puzzles, with rows that play or train on the
 -- whole set and one opening its Options, under a card showing the selected puzzle's board.
 ---@class PuzzleMenuScene : Scene
----@field page MenuPage the root set's menu
+---@field page MenuPage
+---@field menuRows MenuRows the root set's rows
 ---@field puzzleLibrary PuzzleLibrary
 ---@field battleRoom BattleRoom
 ---@field rootPuzzleSet PuzzleSet
@@ -96,7 +97,7 @@ end
 
 -- Shows the root set's rows again, made from the puzzles' statistics as they are, as after a game
 function PuzzleMenuScene:refresh()
-  self.page:refresh()
+  self.menuRows:refresh()
 end
 
 ---@return string
@@ -105,13 +106,12 @@ function PuzzleMenuScene:getTitle()
 end
 
 function PuzzleMenuScene:load(sceneParams)
-  local options = self:createSetOptions({})
-  options.onBack = function()
+  self.menuRows = ui.MenuRows(self:createSetOptions(self.rootPuzzleSet, {}))
+  local page = ui.MenuPage({content = self.menuRows, onBack = function()
     self:exit()
-  end
-  self.page = ui.MenuPage(options)
-  self:showPage()
-  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
+  end})
+  self:showPage(page)
+  self.uiRoot:focusChild(page, InputSource.anyPlayer)
   self:createInputDeviceOverlay()
 end
 
@@ -149,43 +149,43 @@ end
 
 -- Returns the menu of the set at the indices, its card showing what its selected row plays, its rows made from the puzzles'
 -- statistics each time they are shown
+---@param puzzleSet PuzzleSet
 ---@param puzzleSetIndices integer[]
 ---@return MenuSceneOptions
-function PuzzleMenuScene:createSetOptions(puzzleSetIndices)
-  local puzzleSet = self.rootPuzzleSet:getPuzzleSetFromIndices(puzzleSetIndices)
+function PuzzleMenuScene:createSetOptions(puzzleSet, puzzleSetIndices)
   local card = PuzzleCard({})
   return {title = puzzleSet.localizedSetName, translate = false, card = card, rows = function()
     self.puzzleLibrary:addStatisticsToPuzzleSet(self.rootPuzzleSet)
-    return self:createRows(puzzleSetIndices, card)
+    return self:createRows(puzzleSet, puzzleSetIndices, card)
   end}
 end
 
 -- Returns the rows of the set at the indices: below the top a row playing the whole set first, then its sets and its puzzles,
 -- and below the top a row training on it when it has puzzles to train on and the row opening the options last
+---@param puzzleSet PuzzleSet
 ---@param puzzleSetIndices integer[]
 ---@param card PuzzleCard the card of the set's menu, which the rows show what they play on
 ---@return MenuRow[]
-function PuzzleMenuScene:createRows(puzzleSetIndices, card)
+function PuzzleMenuScene:createRows(puzzleSet, puzzleSetIndices, card)
   local rows = {}
   local atRoot = #puzzleSetIndices == 0
   if not atRoot then
-    rows[#rows + 1] = self:createPlayRow(puzzleSetIndices, nil, card)
+    rows[#rows + 1] = self:createPlayRow(puzzleSet, puzzleSetIndices, nil, card)
   end
 
-  local puzzleSet = self.rootPuzzleSet:getPuzzleSetFromIndices(puzzleSetIndices)
-  for index in ipairs(puzzleSet.puzzleSets) do
+  for index, childSet in ipairs(puzzleSet.puzzleSets) do
     local childIndices = deepcpy(puzzleSetIndices)
     childIndices[#childIndices + 1] = index
-    rows[#rows + 1] = self:createSetRow(childIndices, card)
+    rows[#rows + 1] = self:createSetRow(childSet, childIndices, card)
   end
 
   for index in ipairs(puzzleSet.puzzles) do
-    rows[#rows + 1] = self:createPlayRow(puzzleSetIndices, index, card)
+    rows[#rows + 1] = self:createPlayRow(puzzleSet, puzzleSetIndices, index, card)
   end
 
   if not atRoot then
     rows[#rows + 1] = self:createTrainingRow(puzzleSetIndices, card)
-    rows[#rows + 1] = self:createOptionsRow(puzzleSetIndices, card)
+    rows[#rows + 1] = self:createOptionsRow(puzzleSet, puzzleSetIndices, card)
   end
   return rows
 end
@@ -210,38 +210,40 @@ end
 
 -- Shows the set at the indices on the card: its first puzzle's board, its name and its description
 ---@param card PuzzleCard
+---@param puzzleSet PuzzleSet
 ---@param puzzleSetIndices integer[]
-function PuzzleMenuScene:showSetOnCard(card, puzzleSetIndices)
-  local puzzleSet = self.rootPuzzleSet:getPuzzleSetFromIndices(puzzleSetIndices)
+function PuzzleMenuScene:showSetOnCard(card, puzzleSet, puzzleSetIndices)
   self:showOnCard(card, PuzzleSetIterator.makePuzzleSetIterator(self.rootPuzzleSet, puzzleSetIndices), puzzleSet.localizedSetName,
                   puzzleSet.localizedDescription)
 end
 
 -- Returns the row opening the menu of the level and random colors settings, which shows the set it is in on the card, as
 -- does the menu's own card
----@param puzzleSetIndices integer[] the path to the set the row is in
+---@param puzzleSet PuzzleSet the set the row is in
+---@param puzzleSetIndices integer[] the path to that set
 ---@param card PuzzleCard the card of the set's menu
 ---@return MenuRow
-function PuzzleMenuScene:createOptionsRow(puzzleSetIndices, card)
+function PuzzleMenuScene:createOptionsRow(puzzleSet, puzzleSetIndices, card)
   local title = loc("mm_options")
   return {title = title, keepsIconRoom = true,
     onSelect = function()
-      self:showSetOnCard(card, puzzleSetIndices)
+      self:showSetOnCard(card, puzzleSet, puzzleSetIndices)
     end,
     opens = function()
       local optionsCard = PuzzleCard({})
       return MenuScene(self, {title = title, translate = false, card = optionsCard, rows = {
-        self:createLevelRow(puzzleSetIndices, optionsCard),
-        self:createRandomColorsRow(puzzleSetIndices, optionsCard),
+        self:createLevelRow(puzzleSet, puzzleSetIndices, optionsCard),
+        self:createRandomColorsRow(puzzleSet, puzzleSetIndices, optionsCard),
       }})
     end}
 end
 
 -- Returns the row picking the level the puzzles are played at, which shows the set it is in on the card
----@param puzzleSetIndices integer[] the path to the set the row is in
+---@param puzzleSet PuzzleSet the set the row is in
+---@param puzzleSetIndices integer[] the path to that set
 ---@param card PuzzleCard the card of the options' menu
 ---@return MenuRow
-function PuzzleMenuScene:createLevelRow(puzzleSetIndices, card)
+function PuzzleMenuScene:createLevelRow(puzzleSet, puzzleSetIndices, card)
   local most = #GAME.theme.images.IMG_levels
   local row = ui.SettingRows.createSliderRow("level", {min = 1, max = most, tickAmount = 1}, function()
     return util.bound(1, config.puzzle_level, most)
@@ -250,32 +252,33 @@ function PuzzleMenuScene:createLevelRow(puzzleSetIndices, card)
   end)
   row.translate = true
   row.onSelect = function()
-    self:showSetOnCard(card, puzzleSetIndices)
+    self:showSetOnCard(card, puzzleSet, puzzleSetIndices)
   end
   return row
 end
 
 -- Returns the row turning random panel colors on and off, which shows the set it is in on the card
----@param puzzleSetIndices integer[] the path to the set the row is in
+---@param puzzleSet PuzzleSet the set the row is in
+---@param puzzleSetIndices integer[] the path to that set
 ---@param card PuzzleCard the card of the options' menu
 ---@return MenuRow
-function PuzzleMenuScene:createRandomColorsRow(puzzleSetIndices, card)
+function PuzzleMenuScene:createRandomColorsRow(puzzleSet, puzzleSetIndices, card)
   local row = ui.SettingRows.createConfigSwitchRow("randomColors", "puzzle_randomColors")
   row.translate = true
   row.onSelect = function()
-    self:showSetOnCard(card, puzzleSetIndices)
+    self:showSetOnCard(card, puzzleSet, puzzleSetIndices)
   end
   return row
 end
 
 -- Returns the row playing the set at the indices from its puzzle at the index, or the whole set without an index, with the
 -- complete check left of its title when the puzzle was beaten and the hint mark right of it when it has a hint
+---@param puzzleSet PuzzleSet
 ---@param puzzleSetIndices integer[]
 ---@param index integer?
 ---@param card PuzzleCard the card of the menu the row is in
 ---@return MenuRow
-function PuzzleMenuScene:createPlayRow(puzzleSetIndices, index, card)
-  local puzzleSet = self.rootPuzzleSet:getPuzzleSetFromIndices(puzzleSetIndices)
+function PuzzleMenuScene:createPlayRow(puzzleSet, puzzleSetIndices, index, card)
   local puzzle = index and puzzleSet.puzzles[index]
   assert(PuzzleSetIterator.makePuzzleSetIterator(self.rootPuzzleSet, puzzleSetIndices, index):totalPuzzleCount() > 0)
 
@@ -295,8 +298,8 @@ function PuzzleMenuScene:createPlayRow(puzzleSetIndices, index, card)
   return {title = title, marks = marks, keepsIconRoom = true,
     iconImage = iconImage,
     onSelect = function()
-      if not puzzle then
-        self:showSetOnCard(card, puzzleSetIndices)
+      if not puzzle or not index then
+        self:showSetOnCard(card, puzzleSet, puzzleSetIndices)
         return
       end
       self:showOnCard(card, PuzzleSetIterator.makePuzzleSetIterator(self.rootPuzzleSet, puzzleSetIndices, index), title,
@@ -311,11 +314,11 @@ end
 
 -- Returns the row opening the set at the indices, with the complete or partial check left of its title when it was fully or partly
 -- beaten
+---@param puzzleSet PuzzleSet
 ---@param puzzleSetIndices integer[]
 ---@param card PuzzleCard the card of the menu the row is in
 ---@return MenuRow
-function PuzzleMenuScene:createSetRow(puzzleSetIndices, card)
-  local puzzleSet = self.rootPuzzleSet:getPuzzleSetFromIndices(puzzleSetIndices)
+function PuzzleMenuScene:createSetRow(puzzleSet, puzzleSetIndices, card)
   local check
   if puzzleSet:isCompleted() then
     check = GAME.theme.images.complete
@@ -325,10 +328,10 @@ function PuzzleMenuScene:createSetRow(puzzleSetIndices, card)
 
   return {title = puzzleSet.localizedSetName, iconImage = check, keepsIconRoom = true,
     onSelect = function()
-      self:showSetOnCard(card, puzzleSetIndices)
+      self:showSetOnCard(card, puzzleSet, puzzleSetIndices)
     end,
     opens = function()
-      return MenuScene(self, self:createSetOptions(puzzleSetIndices))
+      return MenuScene(self, self:createSetOptions(puzzleSet, puzzleSetIndices))
     end}
 end
 

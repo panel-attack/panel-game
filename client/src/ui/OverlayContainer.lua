@@ -16,7 +16,8 @@ local SCREEN_EDGE_ROOM = 12
 local OverlayContainer = class(
   function(self, options)
     options = options or {}
-    self.content = options.content
+    local content = options.content
+    self.content = content
     self.onClose = options.onClose
     self.active = false
 
@@ -24,9 +25,9 @@ local OverlayContainer = class(
     self:setLayoutRule("childAlignment", Layout.CENTER)
     self:setVisibility(false)
 
-    if self.content then
-      self:addChild(self.content)
-      self:centerContent()
+    if content then
+      self:addChild(content)
+      self:centerContent(content)
     end
   end,
   UiElement, "OverlayContainer"
@@ -50,8 +51,9 @@ function OverlayContainer:close()
   self.active = false
   self:setVisibility(false)
 
-  if self.onClose then
-    self.onClose()
+  local onClose = self.onClose
+  if onClose then
+    onClose()
   end
 end
 
@@ -81,24 +83,26 @@ end
 -- Sets the content element for the overlay
 ---@param content UiElement The content to display in the center
 function OverlayContainer:setContent(content)
-  if self.content then
-    self.content:detach()
+  local previousContent = self.content
+  if previousContent then
+    previousContent:detach()
   end
 
   self.content = content
-  if self.content then
-    self:addChild(self.content)
-    self:centerContent()
+  if content then
+    self:addChild(content)
+    self:centerContent(content)
   end
 end
 
 -- Places the content at the overlay's center: the overlay's flow centers it, and content that floats is pinned there,
 -- keeping the offset its own floating rule gave it
-function OverlayContainer:centerContent()
-  local floating = self.content.layoutRules.floating
+---@param content UiElement
+function OverlayContainer:centerContent(content)
+  local floating = content.layoutRules.floating
   if floating then
     local offset = floating.offset
-    self.content:setLayoutRule("floating", Layout.floatAt("centerCenter", offset and offset.x, offset and offset.y))
+    content:setLayoutRule("floating", Layout.floatAt("centerCenter", offset and offset.x, offset and offset.y))
   end
 end
 
@@ -121,9 +125,10 @@ function OverlayContainer:onTouch(x, y)
     return false
   end
 
-  if self.content then
-    local contentX, contentY = self.content:getScreenPos()
-    local contentRect = self.content.layoutRect
+  local content = self.content
+  if content then
+    local contentX, contentY = content:getScreenPos()
+    local contentRect = content.layoutRect
     local inContentBounds = x >= contentX and x < contentX + contentRect.width and
                            y >= contentY and y < contentY + contentRect.height
 

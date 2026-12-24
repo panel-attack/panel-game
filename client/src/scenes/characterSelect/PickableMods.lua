@@ -32,7 +32,8 @@ end
 ---@field getVisibleIds fun(): string[] the mods offered, in the player's order
 ---@field getTree fun(): ModFolderTree
 ---@field createPicture fun(id: string, height: number): UiElement its height fixed: the given one, or half of it for panels
----@field getTilePictureHeight fun(tileWidth: number): number
+---@field getTilePictureHeight fun(tileWidth: number): number the height to give createPicture for a tile
+---@field pictureHeightShare number how much of the height createPicture is given its picture takes
 ---@field pick fun(player: Player, id: string)
 
 ---@class PickableMods
@@ -47,6 +48,7 @@ PickableMods.character = {
   tilesPerLine = 4,
   tileShape = 1.28,
   picturesPerFolder = 3,
+  pictureHeightShare = 1,
   getMods = function()
     return characters
   end,
@@ -76,6 +78,7 @@ PickableMods.stage = {
   tilesPerLine = 3,
   tileShape = 0.82,
   picturesPerFolder = 2,
+  pictureHeightShare = 1,
   getMods = function()
     return stages
   end,
@@ -104,6 +107,7 @@ PickableMods.panels = {
   tilesPerLine = 2,
   tileShape = 0.42,
   picturesPerFolder = 1,
+  pictureHeightShare = 0.5,
   getMods = function()
     return panels
   end,
@@ -172,8 +176,9 @@ local function listFolder(tree, node, isVisible)
     folder.modIds[#folder.modIds + 1] = id
     folder.allIds[#folder.allIds + 1] = id
   end
-  if node.mod and isVisible[node.mod.id] then
-    addMod(node.mod.id)
+  local mod = node.mod
+  if mod and isVisible[mod.id] then
+    addMod(mod.id)
   end
   for _, child in ipairs(tree:getOrderedChildren(node)) do
     local childFolder = listFolder(tree, child, isVisible)

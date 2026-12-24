@@ -27,6 +27,7 @@ end
 ---@return number
 local function messageProgressPressing(press, timePassed)
   local transition = MessageTransition(0, 1, "message", false)
+  transition.newScene = Scene({})
   inputManager.everyDevice.isDown[press.keyName] = 1
   local ok, err = pcall(transition.update, transition, timePassed)
   inputManager.everyDevice.isDown[press.keyName] = nil

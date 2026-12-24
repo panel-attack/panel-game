@@ -11,6 +11,7 @@ local LevelPresets    = require("common.data.LevelPresets")
 ---@field seed integer
 ---@field players ServerPlayer[]
 ---@field replay ReplayV3
+---@field private replayStacks ReplayStack[] the replay's stacks, one a player
 ---@field winnerId integer?
 ---@field winnerIndex integer?
 ---@field ranked boolean
@@ -26,6 +27,7 @@ function(self, players, id)
   self.seed = math.random(1, 9999999)
   self.players = players
   self.inputs = {}
+  self.replayStacks = {}
   for i = 1, #players do
     self.inputs[i] = {}
   end
@@ -66,6 +68,7 @@ function Game.createFromRoomState(room)
     }
 
     replay.stacks[i] = stack
+    game.replayStacks[i] = stack
 
     ---@type StackMetadata
     local metadata = {
@@ -125,23 +128,16 @@ function Game:receiveInput(player, input)
 end
 
 ---@param compressInputs boolean
----@return ReplayV3?
+---@return ReplayV3
 function Game:getPartialReplay(compressInputs)
-  if not self.replay then
-    return nil
-  else
-    for i, stack in ipairs(self.replay.stacks) do
-      if stack.stackType == 1 then
-        ---@cast stack ReplayStack
-        if compressInputs then
-          stack.inputs = InputCompression.compressInputTable(self.inputs[i])
-        else
-          stack.inputs = table.concat(self.inputs[i])
-        end
-      end
+  for i, stack in ipairs(self.replayStacks) do
+    if compressInputs then
+      stack.inputs = InputCompression.compressInputTable(self.inputs[i])
+    else
+      stack.inputs = table.concat(self.inputs[i])
     end
-    return self.replay
   end
+  return self.replay
 end
 
 ---@param player ServerPlayer
@@ -241,22 +237,11 @@ end
 ---@param result integer?
 function Game:finalizeReplay(result)
   self.replay:setOutcome(result)
-
-  for i, stack in ipairs(self.replay.stacks) do
-    if stack.stackType == 1 then
-      ---@cast stack ReplayStack
-      if COMPRESS_REPLAYS_ENABLED then
-        stack.inputs = InputCompression.compressInputTable(self.inputs[i])
-      else
-        stack.inputs = table.concat(self.inputs[i])
-      end
-    end
-  end
+  self:getPartialReplay(COMPRESS_REPLAYS_ENABLED)
 
   for i, player in ipairs(self.players) do
     if player.save_replays_publicly == "anonymously" then
       local playerMetadata = self.replay.metadata.stacks[i]
-      ---@cast playerMetadata StackMetadata
       if playerMetadata.publicId == self.replay.metadata.winnerId then
         self.replay.metadata.winnerId = - i
       end

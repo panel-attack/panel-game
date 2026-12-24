@@ -133,7 +133,7 @@ testInadvertentBundleLoading()
 ---@param status ModStatus
 local function setStatus(loader, mod, status)
   local tree = loader.tree
-  local node = tree:getNodeOfMod(mod)
+  local node = assert(tree:getNodeOfMod(mod))
   local previousEntry = tree.settings:copyEntry(tree.saveDir, node.key)
   assert(ModLoader.setModStatusAndRefresh(loader, node, status), "setting " .. mod.id .. " " .. status .. " was refused")
   return function()

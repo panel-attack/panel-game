@@ -8,6 +8,7 @@ local UIKeyPress = require("client.src.input.UIKeyPress")
 local logger = require("common.lib.logger")
 local TestInput = require("client.tests.TestInput")
 local SceneRecorder = require("client.tests.SceneRecorder")
+local TestScreen = require("client.tests.TestScreen")
 
 local assertEqual = require("common.tests.TestUtils").assertEqual
 
@@ -27,8 +28,7 @@ local function withMenu(prepareSave, test)
   if prepareSave then
     prepareSave(save)
   end
-  local ok, err = pcall(SceneRecorder.runOnStack, MainMenuScene(), function(recording)
-    local stack = recording.stack --[[@as NavigationStack]]
+  local ok, err = pcall(SceneRecorder.runOnStack, MainMenuScene(), function(_, stack)
     local menu = ChallengeModeMenuScene({save = save})
     local started = {}
     menu.goToCharacterSelect = function(_, difficulty, run)
@@ -49,16 +49,26 @@ local function press(press)
   SceneRecorder.settle()
 end
 
+---@return MenuRows # the rows of the scene the stack shows, the difficulties or a menu opened from them
+local function shownMenuRows()
+  return SceneRecorder.getShownMenuRows(GAME.navigationStack)
+end
+
 ---@return MenuItem[] # the rows of the page the stack shows
 local function items()
-  return GAME.navigationStack:getActiveScene().page.menu.menuItems
+  return shownMenuRows().menu.menuItems
+end
+
+---@return UiElement # the card of the menu the stack shows
+local function shownCard()
+  return assert(shownMenuRows().card, "the menu shows a card")
 end
 
 ---@return string the titles of the rows shown, joined by commas
 local function rowTitles()
   local titles = {}
   for i, item in ipairs(items()) do
-    titles[i] = item.title.text
+    titles[i] = assert(item.title).text
   end
   return table.concat(titles, ",")
 end
@@ -67,8 +77,8 @@ end
 ---@param title string
 local function open(title)
   for i, item in ipairs(items()) do
-    if item.title.text == title then
-      GAME.navigationStack:getActiveScene().page.menu:setSelectedIndex(i)
+    if assert(item.title).text == title then
+      shownMenuRows().menu:setSelectedIndex(i)
       press(UIKeyPress.SELECT)
       return
     end
@@ -88,7 +98,7 @@ end
 ---@param badge MenuItemBadge
 ---@return string the badge's value and caption
 local function badgeText(badge)
-  return badge.label.text .. " " .. badge.captionLabel.text
+  return badge.label.text .. " " .. assert(badge.captionLabel).text
 end
 
 -- Returns a run of the difficulty's 10 stages on its second, the first won
@@ -125,10 +135,10 @@ local function testTheMenuOpensOnTheLastPlayedDifficulty()
   withMenu(function(save)
     save:saveRun(runOnStageTwo(3))
   end, function(menu)
-    assertEqual(menu.page.menu.selectedIndex, 3, "The row selected, the last played difficulty's")
+    assertEqual(menu.menuRows.menu.selectedIndex, 3, "The row selected, the last played difficulty's")
   end)
   withMenu(nil, function(menu)
-    assertEqual(menu.page.menu.selectedIndex, 1, "The row selected without a played difficulty, the easiest")
+    assertEqual(menu.menuRows.menu.selectedIndex, 1, "The row selected without a played difficulty, the easiest")
   end)
   logger.trace("passed test testTheMenuOpensOnTheLastPlayedDifficulty")
 end
@@ -160,12 +170,12 @@ local function testADifficultysRowIsMarkedByHowFarItWasPlayed()
     save:saveRun(runOnStageTwo(4))
   end, function(menu)
     local inProgress, beaten, notStarted, beatenWithRun = items()[1], items()[2], items()[3], items()[4]
-    assert(beaten.icon.image == GAME.theme.images.complete, "a beaten difficulty is marked complete")
-    assert(beatenWithRun.icon.image == GAME.theme.images.complete, "a beaten difficulty with a new run is still marked complete")
-    assert(inProgress.icon.image == GAME.theme.images.partial, "a difficulty with a run that was never beaten is marked partial")
+    assert(assert(beaten.icon).image == GAME.theme.images.complete, "a beaten difficulty is marked complete")
+    assert(assert(beatenWithRun.icon).image == GAME.theme.images.complete, "a beaten difficulty with a new run is still marked complete")
+    assert(assert(inProgress.icon).image == GAME.theme.images.partial, "a difficulty with a run that was never beaten is marked partial")
     assert(not beaten.isIconTinted, "the mark is drawn in its own colors")
     assert(notStarted.icon == nil, "a difficulty not started is unmarked")
-    assertEqual(notStarted.title:getScreenPos(), beaten.title:getScreenPos(), "The title of an unmarked row, lined up with a marked row's")
+    assertEqual(assert(notStarted.title):getScreenPos(), assert(beaten.title):getScreenPos(), "The title of an unmarked row, lined up with a marked row's")
   end)
   logger.trace("passed test testADifficultysRowIsMarkedByHowFarItWasPlayed")
 end
@@ -174,7 +184,7 @@ local function testWithoutAnUnfinishedRunNewGameStartsANewRunWithoutAsking()
   withMenu(nil, function(menu, _, started)
     openDifficulty(2)
     assertEqual(rowTitles(), "challenge_new_game", "The rows of a difficulty without a run")
-    local topBar = GAME.navigationStack:getActiveScene().page.topBar
+    local topBar = SceneRecorder.getPage(GAME.navigationStack:getActiveScene()).topBar
     assertEqual(topBar.heading.text, loc("challenge_difficulty_short_2"), "The heading, the difficulty's level")
     assertEqual(topBar.crumb.text, loc("menu_challenge") .. "  ›", "The crumb, the menu it was opened from")
 
@@ -210,8 +220,8 @@ local function testANewGameAsksBeforeThrowingAwayTheUnfinishedRun()
     assertEqual(#started, 0, "The games started before the player confirms")
     assert(save:getRun(1) ~= nil, "the run is kept until the player confirms")
     assertEqual(rowTitles(), "challenge_discard_run_confirm,back", "The warning's rows")
-    assertEqual(GAME.navigationStack:getActiveScene().page.menu.selectedIndex, 2, "The row selected, back")
-    assertEqual(GAME.navigationStack:getActiveScene().page.card.children[1].text, "challenge_discard_run_warning", "The warning on the card")
+    assertEqual(shownMenuRows().menu.selectedIndex, 2, "The row selected, back")
+    assertEqual(shownCard().children[1].text, "challenge_discard_run_warning", "The warning on the card")
   end)
   logger.trace("passed test testANewGameAsksBeforeThrowingAwayTheUnfinishedRun")
 end
@@ -265,7 +275,7 @@ local function testTheCardShowsTheRunsStagesContinuesAndTime()
     save:saveRun(run)
   end, function(menu)
     openDifficulty(1)
-    local card = GAME.navigationStack:getActiveScene().page.card
+    local card = shownCard()
     assertEqual(card.heading.text, "challenge_difficulty_1", "The card's heading")
     assertEqual(card.status.text, "challenge_run_in_progress", "The difficulty's status")
     assertEqual(#card.pips, 10, "The pips, one a stage")
@@ -285,7 +295,7 @@ local function testWithoutARunTheCardShowsTheStatusAndTheBestsAlone()
     beatWithOneContinueIn250Frames(save, 2)
   end, function(menu)
     openDifficulty(2)
-    local card = GAME.navigationStack:getActiveScene().page.card
+    local card = shownCard()
     assertEqual(card.status.text, "challenge_cleared", "A beaten difficulty's status")
     assert(#card.pips == 0 and card.stageTile == nil, "no run, no pips or tiles")
     assertEqual(#card.children, 2, "The card's parts without a run, the title and the bests")
@@ -295,8 +305,8 @@ local function testWithoutARunTheCardShowsTheStatusAndTheBestsAlone()
                 "The best time")
     press(UIKeyPress.BACK)
     openDifficulty(3)
-    assertEqual(GAME.navigationStack:getActiveScene().page.card.status.text, "challenge_not_beaten", "A difficulty never beaten's status")
-    assertEqual(#GAME.navigationStack:getActiveScene().page.card.children, 1, "The card's parts without a run or a win, the title alone")
+    assertEqual(shownCard().status.text, "challenge_not_beaten", "A difficulty never beaten's status")
+    assertEqual(#shownCard().children, 1, "The card's parts without a run or a win, the title alone")
   end)
   logger.trace("passed test testWithoutARunTheCardShowsTheStatusAndTheBestsAlone")
 end
@@ -322,17 +332,27 @@ local function withSinglePlayer(prepareSave, test)
   prepareSave(save)
   local challengeModeSave, battleRoom = GAME.challengeModeSave, GAME.battleRoom
   GAME.challengeModeSave = save
-  local ok, err = pcall(SceneRecorder.runOnStack, MainMenuScene(), function(recording)
-    local stack = recording.stack --[[@as NavigationStack]]
+  local ok, err = pcall(SceneRecorder.runOnStack, MainMenuScene(), function(_, stack)
     SceneRecorder.openRowTitled(stack, "menu_single_player")
     test(stack, stack:getActiveScene(), save)
   end)
   if GAME.battleRoom and GAME.battleRoom ~= battleRoom then
-    GAME.battleRoom:shutdown()
+    assert(GAME.battleRoom):shutdown()
   end
   GAME.challengeModeSave, GAME.battleRoom = challengeModeSave, battleRoom
   removeSaveFiles()
   assert(ok, err)
+end
+
+-- Runs the action of the button under the element that shows the text
+---@param element UiElement
+---@param text string
+local function activateButton(element, text)
+  local button = TestScreen.findLabel(element, text)
+  while button and not button.activate do
+    button = button.parent
+  end
+  TestInput.activate(assert(button, "no button shows " .. text))
 end
 
 -- Continue goes on to the run's character select in place of Challenge's menus, so leaving it lands on Single Player, where
@@ -344,11 +364,11 @@ local function testBackFromTheCharacterSelectLandsWhereChallengeWasOpened()
     open("menu_challenge")
     openDifficulty(1)
     open("challenge_continue")
-    local characterSelect = stack:getActiveScene() --[[@as MatchSetupScene]]
+    local characterSelect = stack:getActiveScene()
     assertEqual(characterSelect.name, "MatchSetupScene", "The scene Continue goes on to")
     assertEqual(#stack.scenes, 3, "The scenes up to the character select: Home, Single Player and it")
 
-    characterSelect:leave()
+    activateButton(characterSelect.uiRoot, loc("leave"))
     SceneRecorder.settle()
 
     assert(stack:getActiveScene() == singlePlayer, "back from the character select lands on Single Player")
@@ -365,7 +385,7 @@ local function testTheEndOfARunStartedFromSinglePlayerLandsOnSinglePlayer()
     open("menu_challenge")
     openDifficulty(1)
     open("challenge_new_game")
-    local challengeMode = GAME.battleRoom --[[@as ChallengeMode]]
+    local challengeMode = GAME.battleRoom
     local recap = ChallengeModeRecapScene({challengeMode = challengeMode})
     stack:push(recap)
     recap.recapStartTime = love.timer.getTime() - recap.minDisplayTime

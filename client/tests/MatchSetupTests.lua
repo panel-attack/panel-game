@@ -115,7 +115,7 @@ end
 
 local function testChallengeNamesItsDifficultyAndStage()
   local room = ChallengeMode.create(2, ChallengeModeSave("matchSetupTests"))
-  local text = MatchSetup.getForMode(room.mode).getOpponentText(room)
+  local text = room:getOpponentText()
   room:shutdown()
   assert(text:find(loc("challenge_difficulty_2"), 1, true), "the opponent is of the difficulty: " .. text)
   assert(text:find(loc("challenge_stage_of", 1, #room.stages), 1, true), "on the first stage: " .. text)

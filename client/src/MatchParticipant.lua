@@ -29,7 +29,6 @@ local ModController = require("client.src.mods.ModController")
 ---@field human boolean if the participant is a human
 ---@field isLocal boolean if the participant is controlled by a local player
 ---@field playerNumber integer the (external) id for the player within the room; used to assign server messages to the correct player when spectating
----@field stack ClientStack?
 
 -- a match participant represents the minimum spec for a what constitutes a "player" in a battleRoom / match
 ---@class MatchParticipant : Signal
@@ -254,6 +253,18 @@ end
 ---@return StackSettings
 function MatchParticipant:getStackSettings()
   return {}
+end
+
+-- Gives up the input device the participant plays with, for one that plays with a device
+function MatchParticipant:unrestrictInputs()
+end
+
+-- Adds the engine stack the participant plays to the match
+---@param match Match
+---@param stackSettings StackSettings
+---@return BaseStack
+function MatchParticipant:createEngineStack(match, stackSettings)
+  error("Did not implement createEngineStack")
 end
 
 ---@param engineStack BaseStack

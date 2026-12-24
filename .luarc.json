@@ -33,13 +33,13 @@
         "code-after-break": "Any",
         "empty-block": "Any",
         "inject-field": "Any",
-        "need-check-nil": "None", // TODO: Remove once all warnings are fixed
+        "need-check-nil": "Any",
         "param-type-mismatch": "Any",
         "redefined-local": "Any",
         "redundant-return": "Any",
         "return-type-mismatch": "Any",
         "trailing-space": "None", // Just noise, we don't particularly care
-        "undefined-field": "None", // TODO: Remove once all warnings are fixed
+        "undefined-field": "Any",
         "unreachable-code": "Any",
         "unused-function": "Any",
         "unused-label": "Any",
@@ -52,8 +52,8 @@
 
     "runtime.plugin": "common/lib/luaLsPlugin.lua",
 
-    // to support mixin union types where a table is both types rather than just one
-    "type.weakUnionCheck": true,
+    // every type a value can have, nil included, has to fit where it goes
+    "type.weakUnionCheck": false,
 
     "workspace.checkThirdParty": false,
     "workspace.ignoreDir": [
@@ -65,6 +65,8 @@
         // TODO: We should probably just ignore those spots in the files so we get other check still
         "testLauncher.lua",
         "verificationLauncher.lua",
+        // TODO: remove once the script works with the current Match, see https://github.com/panel-attack/panel-game/issues/921
+        "client/tests/AttackFileGenerator.lua",
         // may want to include this to debug updater features
         "updater",
         "common/lib/socket.lua",
@@ -72,9 +74,11 @@
         "common/lib/csprng.lua",
         "common/lib/jprof/MessagePack.lua",
         "common/lib/import.lua",
-        "common/lib/luaLsPlugin.lua"
+        "common/lib/luaLsPlugin.lua",
+        "common/lib/luaLsNilChecks.lua"
     ],
     "workspace.library": [
-        ".vscode/love2d-12/library"
+        ".vscode/love2d-12/library",
+        "common/lib/socket.lua"
     ]
 }

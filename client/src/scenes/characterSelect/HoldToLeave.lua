@@ -137,10 +137,11 @@ end
 
 ---@return boolean
 function HoldToLeave:isStillHeld()
-  if not self.inputSource then
+  local inputSource = self.inputSource
+  if not inputSource then
     return self.isArrowHeld
   end
-  local startedThisFrame, secondsHeld = self.inputSource:readPress(UIKeyPress.BACK)
+  local startedThisFrame, secondsHeld = inputSource:readPress(UIKeyPress.BACK)
   return startedThisFrame or secondsHeld ~= nil
 end
 

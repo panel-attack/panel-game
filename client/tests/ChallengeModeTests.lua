@@ -132,7 +132,7 @@ end
 -- whichever game scene the platform uses, leaving it during a stage warns that it counts as a loss
 local function itsGamesWarnBeforeLeaving()
   withChallenge(DIFFICULTY, nil, function(challengeMode)
-    assert(challengeMode.sceneParameters.leaveWarning == "challenge_leave_warning")
+    assert(assert(challengeMode.sceneParameters).leaveWarning == "challenge_leave_warning")
   end)
 end
 
@@ -155,7 +155,7 @@ end
 local function aStageIsPlayedAtItsOwnLevel()
   TestEndlessSettings.with(nil, function()
     withChallenge(DIFFICULTY, nil, function(challengeMode)
-      local stack = ClientMatch.createFromBattleRoom(challengeMode).stacks[1] --[[@as PlayerStack]]
+      local stack = ClientMatch.createFromBattleRoom(challengeMode).stacks[1]
 
       local preset = LevelPresets.getStyleAndPreset(stack.engine.levelData)
       assert(preset and preset.style == GameModes.Styles.MODERN and preset.level == 2, "the stack plays at the stage's level")

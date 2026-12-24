@@ -14,8 +14,8 @@ local ACTIVE_DAYS_COUNTS = {7, 30, 90}
 -- line. It shows a window of the lines at a time, which follows the lines on the screen.
 ---@class LobbyLeaderboardTab
 ---@field netClient NetClient
----@field options MenuPageOptions the tab as the page shows it
----@field page MenuPage? the page showing the tab, nil until it is shown on one
+---@field options MenuRowsTabOptions the tab as the lobby's menu shows it
+---@field menuRows MenuRows? the lobby's menu, nil until it is made of the tabs
 ---@field leaderboard OnlineLeaderboard? nil before the server sent it
 ---@field lines LeaderboardLine[] the lines of the ranked players the filters let through, best first
 ---@field firstLine integer the place among the lines of the first line shown
@@ -41,14 +41,18 @@ function(self, netClient)
                   end}
 end)
 
----@param page MenuPage the page that shows the tab
-function LobbyLeaderboardTab:setPage(page)
-  self.page = page
+---@param menuRows MenuRows the lobby's menu, which has the tab
+function LobbyLeaderboardTab:setMenuRows(menuRows)
+  self.menuRows = menuRows
 end
 
----@return boolean # whether the page shows the tab's rows
-function LobbyLeaderboardTab:isShown()
-  return self.page ~= nil and self.page:getPickedTab() == self.options
+---@return MenuRows? # the lobby's menu while it shows the tab, nil while it shows another
+function LobbyLeaderboardTab:getShownMenuRows()
+  local menuRows = self.menuRows
+  if menuRows and menuRows.shown == self.options then
+    return menuRows
+  end
+  return nil
 end
 
 -- Returns the rows picking the league whose players the leaderboard shows, every league's or one's, when the server sent its
@@ -127,29 +131,34 @@ function LobbyLeaderboardTab:findOwnLine()
 end
 
 -- Shows the lines the filters let through: around the player's own, selected and in the middle of the screen, or from the first
--- when the filters leave it out
+-- when the filters leave it out. Does nothing until the server sent the leaderboard.
 function LobbyLeaderboardTab:showFiltered()
+  local leaderboard = self.leaderboard
+  if not leaderboard then
+    return
+  end
   local leagueName = nil
   if self.league ~= ALL_LEAGUES then
     leagueName = self.league
   end
-  self.lines = self.leaderboard:getLines(leagueName, getActiveDays())
+  self.lines = leaderboard:getLines(leagueName, getActiveDays())
   local ownPlace = self:findOwnLine()
   self:buildRowsAround(ownPlace or 1)
-  if not self:isShown() then
+  local menuRows = self:getShownMenuRows()
+  if not menuRows then
     return
   end
-  self.page:refresh()
+  menuRows:refresh()
   if #self.lines == 0 then
     return
   end
-  local menu = self.page.menu
+  local menu = menuRows.menu
   if ownPlace then
     local index = ownPlace - self.firstLine + 1
-    self.page:selectRowAt(index)
+    menuRows:selectRowAt(index)
     menu:setScroll(0, menu.layoutRect.height / 2 - (index - 0.5) * LINE_PITCH)
   else
-    self.page:selectRowAt(1)
+    menuRows:selectRowAt(1)
     menu:setScroll(0, 0)
   end
 end
@@ -163,8 +172,9 @@ function LobbyLeaderboardTab:showLeaderboard(leaderboard)
   self.options.fixedRows = self:createFilterRows()
   if not self.hasPickedLeague then
     self.league = ALL_LEAGUES
-    if leaderboard.ownPlayer and leaderboard.ownPlayer.leagueName then
-      self.league = leaderboard.ownPlayer.leagueName
+    local ownPlayer = leaderboard.ownPlayer
+    if ownPlayer and ownPlayer.leagueName then
+      self.league = ownPlayer.leagueName
     end
   end
   self:showFiltered()
@@ -174,10 +184,11 @@ end
 -- end of the lines shown, keeping them where they are on the screen. A selection the lines shown left behind moves onto the
 -- screen.
 function LobbyLeaderboardTab:update()
-  if not self.leaderboard or not self:isShown() then
+  local menuRows = self:getShownMenuRows()
+  if not self.leaderboard or not menuRows then
     return
   end
-  local menu = self.page.menu
+  local menu = menuRows.menu
   if not menu:hasCurrentLayout() then
     return
   end
@@ -193,7 +204,7 @@ function LobbyLeaderboardTab:update()
   end
   local selectedLine = util.bound(topScreenLine, firstLine + menu.selectedIndex - 1, bottomScreenLine)
   self:buildRowsAround(math.floor((topScreenLine + bottomScreenLine) / 2))
-  self.page:refresh()
+  menuRows:refresh()
   menu:setSelectedIndex(selectedLine - self.firstLine + 1)
   menu:setScroll(0, scrollY + (self.firstLine - firstLine) * LINE_PITCH)
 end

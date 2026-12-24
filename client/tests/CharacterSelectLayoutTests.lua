@@ -196,7 +196,8 @@ local function testAPlayerInPlacementShowsTheirProgressWithoutALeague()
 
     player:setRatingInfo({new = 0, placement_match_progress = "3/30 placement matches played.", league = "Provisional"}, LADDER)
 
-    assert(player.league == nil, "a player in placement is in " .. tostring(player.league and player.league.name))
+    local league = player.league
+    assert(league == nil, "a player in placement is in " .. tostring(league and league.name))
     local expected = loc("ss_rating") .. " " .. loc("ss_provisional")
     assert(playerInfo.leagueLabel.text == expected, "the league label writes " .. tostring(playerInfo.leagueLabel.text))
     assert(playerInfo.ratingLabel.text == "3/30 placement matches played.",

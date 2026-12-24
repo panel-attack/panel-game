@@ -5,6 +5,7 @@ local GraphicsUtil = require("client.src.graphics.graphics_util")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local Animator = require("client.src.graphics.Animator")
 local InputSource = require("client.src.input.InputSource")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 local MenuBackground = require("client.src.graphics.MenuBackground")
 local Signal = require("common.lib.signal")
 
@@ -14,18 +15,23 @@ local Signal = require("common.lib.signal")
 -- Base class for a container representing a single screen of PanelAttack.
 -- Each scene is named after its file, ending in Scene, in a field <Scene>.name = "<Scene>" (for identification in errors and debugging)
 -- Each scene must add its UiElements as children to its uiRoot property
----@class Scene
+---@class Scene : Signal
+---@field name string the scene's class name, for errors and logs
+---@field match ClientMatch? the match of a scene that plays one
 ---@field uiRoot UiElement
+---@field navigationStack NavigationStack the stack the scene is on, the game's own until it is put on one
 ---@field music SceneMusic what plays while the scene is the active one: the first of the labels the theme has a track for,
 --- "inherit" for what the nearest scene below it that names its own plays, or "none"
 ---@field animator Animator runs everything the scene shows, the navigation stack updates it while the scene is the active one
 ---@field sceneAnimation SceneAnimation? the scene's animation file, played on the scene's animator
 ---@field showsMenuBackground boolean whether the main menu's background, which the menu scenes share, is behind everything else
 ---@field acceptsDroppedReplay boolean whether a replay file dropped on the window opens while the scene, or a menu scene it owns, is
---- the active one
+--- the active one, by openDroppedReplay
 ---@field page MenuPage? the page of a scene that shows one, whose top bar the navigation stack names the scenes below on
+---@field menuRows MenuRows? the rows of a scene that is a menu, the content of its page
 ---@field hintRoomOnRight number? how far the hints stay from the screen's right edge, clear of something the scene shows beside
 --- them; the hint bar's own room when nil
+---@field showsSecrets boolean? true for a scene that shows what logs the player in, which a bug report then takes no screenshot of
 ---@overload fun(sceneParams: table): Scene
 local Scene = class(
 ---@param self Scene
@@ -43,6 +49,7 @@ local Scene = class(
     self.uiRoot.handlePress = function(uiRoot, inputSource, dt)
       return self:handlePress(inputSource, dt)
     end
+    self.navigationStack = GAME.navigationStack
     self.music = "none"
     self.animator = Animator()
     self.showsMenuBackground = false
@@ -67,8 +74,9 @@ end
 -- navigation stack calls it while the scene is the active one, and for both scenes of a transition.
 ---@param dt number seconds since the last update
 function Scene:updateAnimations(dt)
-  if self.sceneAnimation then
-    self.sceneAnimation:play(self.animator)
+  local sceneAnimation = self.sceneAnimation
+  if sceneAnimation then
+    sceneAnimation:play(self.animator)
   end
   self.animator:update(dt)
   if self.showsMenuBackground then
@@ -110,11 +118,16 @@ function Scene:dispatchPresses(dt)
 end
 
 -- Uses a press nothing the input source has focused in the scene's ui used; scenes override it for the presses that are
--- the scene's own
+-- the scene's own. A back does what the back arrow of the scene's page does.
 ---@param inputSource InputSource
 ---@param dt number seconds since the last frame
 ---@return boolean # true if the scene used a press
 function Scene:handlePress(inputSource, dt)
+  local page = self.page
+  if page and page.isEnabled and inputSource:isPressed(UIKeyPress.BACK) then
+    page:goBack()
+    return true
+  end
   return false
 end
 
@@ -155,7 +168,7 @@ end
 -- Writes the scene's texts again in the language now in use, its path too
 function Scene:refreshLocalization()
   self.uiRoot:refreshLocalization()
-  self:showPath(GAME.navigationStack:getPath(self))
+  self:showPath(self.navigationStack:getPath(self))
 end
 
 function Scene:drawCommunityMessage()
@@ -186,7 +199,7 @@ end
 -- Goes back to the previous scene with the cancel sound
 function Scene:pop()
   self:playCancelSfx()
-  GAME.navigationStack:pop()
+  self.navigationStack:pop()
 end
 
 -- Called when the navigation stack puts the scene on, once the scene is shown
@@ -222,24 +235,35 @@ end
 -- back leaves it; a scene with no way back names nothing below it. The navigation stack calls it whenever it shows the scene.
 ---@param namesBelow string[] the titles of the scenes below it, outermost first (NavigationStack:getPath)
 function Scene:showPath(namesBelow)
-  if self.page then
+  local page = self.page
+  if page then
     local isOfferingBack = self:isOfferingBack()
-    self.page:showPath(isOfferingBack and self:getCrumb(namesBelow) or NO_NAMES, self:getHeading(namesBelow), isOfferingBack)
+    page:showPath(isOfferingBack and self:getCrumb(namesBelow) or NO_NAMES, self:getHeading(namesBelow), isOfferingBack)
   end
 end
 
--- Puts the scene's page in its ui, and tells of the page's hints changing as the scene's own
-function Scene:showPage()
-  self.uiRoot:addChild(self.page)
-  self.page.onHintsChanged = function()
+-- Puts the page in the scene's ui as the scene's page, tells of its hints changing as the scene's own and puts the scenes its
+-- rows open on the scene's navigation stack
+---@param page MenuPage
+function Scene:showPage(page)
+  self.page = page
+  self.uiRoot:addChild(page)
+  page.onHintsChanged = function()
     self:tellHintsChanged()
+  end
+  local menuRows = self.menuRows
+  if menuRows then
+    menuRows.onOpenScene = function(scene)
+      self.navigationStack:push(scene)
+    end
   end
 end
 
 -- Returns what the player can do on the scene, for the hint bar naming the buttons: what its page offers, or nothing
 ---@return HintAction[]
 function Scene:getHintActions()
-  return self.page and self.page:getHintActions() or NO_ACTIONS
+  local page = self.page
+  return page and page:getHintActions() or NO_ACTIONS
 end
 
 -- Tells that what the scene offers, or the room its hints keep on the right, may have changed (see hintsChanged)
@@ -251,6 +275,13 @@ end
 ---@return Scene
 function Scene:getOwner()
   return self
+end
+
+-- Shows a replay dropped while the scene, or a menu scene it owns, is the active one; only for scenes with acceptsDroppedReplay
+---@param replay ReplayV3
+---@param fileName string
+function Scene:openDroppedReplay(replay, fileName)
+  error(self.name .. " doesn't take dropped replays")
 end
 
 -- Adds to a menu scene the scene owns what the scene shows over each of its menus, such as the main menu's version; nothing by

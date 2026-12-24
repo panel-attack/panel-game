@@ -25,7 +25,7 @@ function DiffLines.read(diff)
       path = text:match("^%+%+%+ b/(.+)$")
     elseif text:find("^@@ ") then
       isInFileHeader = false
-      line = tonumber(text:match("^@@ %-%d+,?%d* %+(%d+)"))
+      line = math.floor(assert(tonumber(text:match("^@@ %-%d+,?%d* %+(%d+)"))))
     elseif isInFileHeader then
       -- the --- line and the mode, index and rename lines say nothing a check needs
     elseif text:find("^%+") then

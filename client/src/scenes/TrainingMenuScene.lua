@@ -45,6 +45,7 @@ end
 ---@field patternRow MenuRow
 ---@field sizeRows MenuRow[] the width and height rows, set back while Custom isn't picked
 ---@field page MenuPage
+---@field menuRows MenuRows
 local TrainingMenuScene = class(
   function(self, sceneParams)
     self:setMenuBackground()
@@ -76,7 +77,8 @@ function TrainingMenuScene:getPickedAttackSettings()
   return self.patterns[self.patternIndex].attackSettings or createBasicAttackSettings(self.width, self.height)
 end
 
--- Shows the pattern at the index on the card, Custom with the sliders' size
+-- Shows the pattern at the index on the card, Custom with the sliders' size; the pattern row's open list shows each one it
+-- highlights, so it can be seen before it is picked
 ---@param index integer
 function TrainingMenuScene:showPattern(index)
   local pattern = self.patterns[index]
@@ -90,7 +92,7 @@ function TrainingMenuScene:takeBlockSizeOf(index)
   local attackSettings = self.patterns[index].attackSettings
   if attackSettings then
     local width, height = TrainingPatternCard.getOneBlockSize(attackSettings.attackPatterns)
-    if width then
+    if width and height then
       self.width = width
       self.height = math.min(height, MOST_CUSTOM_HEIGHT)
     end
@@ -103,11 +105,9 @@ end
 function TrainingMenuScene:pickPattern(index)
   self.patternIndex = index
   self:takeBlockSizeOf(index)
-  self.page:findItem(self.patternRow).picker:setSelectedIndex(index)
-  for i, field in ipairs({"width", "height"}) do
-    local item = self.page:findItem(self.sizeRows[i])
-    item.slider:setValue(self[field])
-    item:setSetBack(index ~= CUSTOM_PATTERN_INDEX)
+  self.menuRows:updateRow(self.patternRow)
+  for _, sizeRow in ipairs(self.sizeRows) do
+    self.menuRows:updateRow(sizeRow)
   end
   self:showPattern(self.patternIndex)
 end
@@ -128,10 +128,8 @@ function TrainingMenuScene:createSizeRow(title, field, most)
       self:pickPattern(CUSTOM_PATTERN_INDEX)
     end
   end)
-  local createSliderItem = row.createItem
-  row.createItem = function(options)
-    options.isSetBack = self.patternIndex ~= CUSTOM_PATTERN_INDEX
-    return createSliderItem(options)
+  row.isSetBack = function()
+    return self.patternIndex ~= CUSTOM_PATTERN_INDEX
   end
   return row
 end
@@ -180,33 +178,27 @@ function TrainingMenuScene:load(sceneParams)
     return self.patternIndex
   end, function(index)
     self:pickPattern(index)
+  end, function(index)
+    self:showPattern(index)
   end)
-  local createPickerItem = self.patternRow.createItem
-  self.patternRow.createItem = function(options)
-    local item = createPickerItem(options) --[[@as PopupPickerMenuItem]]
-    -- the card shows each pattern the open list highlights, so it can be seen before it is picked
-    item.picker.onHighlight = function(_, index)
-      self:showPattern(index)
-    end
-    return item
-  end
   self.sizeRows = {self:createSizeRow("width", "width", TrainingPatternPicture.BOARD_COLUMNS),
                    self:createSizeRow("height", "height", MOST_CUSTOM_HEIGHT)}
   self.card = TrainingPatternCard({})
   self:showPattern(self.patternIndex)
 
-  self.page = ui.MenuPage({title = "menu_training", card = self.card, rows = {
+  self.menuRows = ui.MenuRows({card = self.card, rows = {
     self.patternRow,
     self.sizeRows[1],
     self.sizeRows[2],
     {title = "go_", opens = function()
       return self:createCharacterSelect(self:getPickedAttackSettings())
     end},
-  }, onBack = function()
+  }})
+  local page = ui.MenuPage({content = self.menuRows, onBack = function()
     GAME.navigationStack:pop()
   end})
-  self:showPage()
-  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
+  self:showPage(page)
+  self.uiRoot:focusChild(page, InputSource.anyPlayer)
 end
 
 ---@return string

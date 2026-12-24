@@ -37,9 +37,8 @@ local READY_DRAW_STATES = {"default", "selected", "pressed", "ready", "readyPres
 ---@field toggleReady fun()
 
 -- Gives a row the size and the padding every row of a player's column has
----@generic T : MenuItem
----@param row T
----@return T
+---@param row MenuItem
+---@return MenuItem
 local function fitInColumn(row)
   row:setLayoutRule("sizing", ROW_SIZING)
   row:setLayoutRule("padding", ROW_PADDING)
@@ -47,7 +46,7 @@ local function fitInColumn(row)
   return row
 end
 
----@class ModRowOptions : ButtonMenuItemOptions
+---@class ModRowOptions : MenuItemOptions
 ---@field kind PickableModKind
 ---@field player Player
 ---@field animator Animator
@@ -59,8 +58,9 @@ end
 ---@field player Player
 ---@field animator Animator
 ---@field pictureHeight number
+---@field picture UiElement? nil until the pick is first shown
 ---@field pictureArea PopInElement holds the picture, which pops when another mod is picked
----@overload fun(options: ModRowOptions): ModRow
+---@overload fun(options: ModRowOptions, onClick: ButtonMenuItemAction): ModRow
 local ModRow = class(
 ---@param self ModRow
 ---@param options ModRowOptions
@@ -79,12 +79,14 @@ ModRow.TYPE = "ModRow"
 function ModRow:showPick()
   local id = self.player.settings[self.kind.settingName]
   local name, translate = PickableMods.getName(self.kind, id)
-  self.subtitle:setText(name, nil, translate)
-  if self.picture then
-    self.picture:detach()
+  self:setSubtitle(name, translate)
+  local previousPicture = self.picture
+  if previousPicture then
+    previousPicture:detach()
   end
-  self.picture = self.kind.createPicture(id, self.pictureHeight)
-  self.pictureArea:addChild(self.picture)
+  local picture = self.kind.createPicture(id, self.pictureHeight)
+  self.picture = picture
+  self.pictureArea:addChild(picture)
 end
 
 function ModRow:onPickChanged()
@@ -119,10 +121,10 @@ local function createModRow(kind, options)
     pictureHeight = CHARACTER_PICTURE_HEIGHT
   end
   return ModRow({title = kind.title, subtitle = "", leastWidth = 0, kind = kind, player = options.player, animator = options.animator,
-                 pictureHeight = pictureHeight, onClick = function(row)
-                   row:playValidationSfx()
-                   options.openPicker(kind)
-                 end})
+                 pictureHeight = pictureHeight}, function(row)
+    row:playValidationSfx()
+    options.openPicker(kind)
+  end)
 end
 
 ---@param options PlayerSettingRowOptions
@@ -140,7 +142,7 @@ local function createLevelRow(options)
     end
   end})
   player:connectSignal("levelChanged", slider, slider.setValue)
-  return ui.SliderMenuItem({title = "level", leastWidth = 0, slider = slider})
+  return ui.SliderMenuItem({title = "level", leastWidth = 0}, slider)
 end
 
 ---@param options PlayerSettingRowOptions
@@ -154,7 +156,7 @@ local function createSpeedRow(options)
     end
   end})
   player:connectSignal("startingSpeedChanged", slider, slider.setValue)
-  return ui.SliderMenuItem({title = "speed", leastWidth = 0, slider = slider})
+  return ui.SliderMenuItem({title = "speed", leastWidth = 0}, slider)
 end
 
 ---@param control MenuButtonGroup | PopupPicker
@@ -179,7 +181,7 @@ local function createStyleRow(options)
     end
   })
   player:connectSignal("styleChanged", group, showPickedValue)
-  return ui.ButtonGroupMenuItem({title = "ss_style", leastWidth = 0, buttonGroup = group})
+  return ui.ButtonGroupMenuItem({title = "ss_style", leastWidth = 0}, group)
 end
 
 ---@param options PlayerSettingRowOptions
@@ -197,7 +199,7 @@ local function createDifficultyRow(options)
                                    options.setup:setDifficulty(player, difficulty)
                                  end})
   player:connectSignal("difficultyChanged", picker, showPickedValue)
-  return ui.PopupPickerMenuItem({title = "difficulty", leastWidth = 0, picker = picker})
+  return ui.PopupPickerMenuItem({title = "difficulty", leastWidth = 0}, picker)
 end
 
 -- Returns the first reason short enough to read on the row and how many more there are, as the panel of opponents says them all
@@ -233,8 +235,8 @@ local function showRankedStatus(row, player, room)
       text = text .. ": " .. reasons
     end
   end
-  row.subtitle.textColor = color
-  row.subtitle:setText(text, nil, false)
+  row:setSubtitle(text, false)
+  row:setSubtitleColor(color)
 end
 
 ---@param options PlayerSettingRowOptions
@@ -245,7 +247,7 @@ local function createRankedRow(options)
     player:setWantsRanked(value)
   end})
   player:connectSignal("wantsRankedChanged", switch, switch.setValue)
-  local row = ui.SwitchMenuItem({title = "ss_ranked", subtitle = "ss_casual", leastWidth = 0, switch = switch})
+  local row = ui.SwitchMenuItem({title = "ss_ranked", subtitle = "ss_casual", leastWidth = 0}, switch)
   local function refresh(rankedRow)
     showRankedStatus(rankedRow, player, room)
   end
@@ -277,9 +279,9 @@ end
 ---@param device InputConfiguration?
 local function showDeviceName(row, device)
   if device and device.deviceName then
-    row.subtitle:setText(device.deviceName, nil, false)
+    row:setSubtitle(device.deviceName, false)
   else
-    row.subtitle:setText("ss_no_input")
+    row:setSubtitle("ss_no_input", true)
   end
 end
 
@@ -287,10 +289,10 @@ end
 ---@return ButtonMenuItem
 local function createInputRow(options)
   local player = options.player
-  local row = ui.ButtonMenuItem({title = "ss_input", subtitle = "ss_no_input", leastWidth = 0, onClick = function(row)
+  local row = ui.ButtonMenuItem({title = "ss_input", subtitle = "ss_no_input", leastWidth = 0}, function(row)
     row:playValidationSfx()
     options.openInputDevices()
-  end})
+  end)
   row:addChild(DevicePicture({player = player}))
   showDeviceName(row, player.inputConfiguration)
   player:connectSignal("inputConfigurationChanged", row, showDeviceName)
@@ -301,14 +303,13 @@ end
 ---@class ReadyRow : ButtonMenuItem
 ---@field isReady boolean
 ---@field note Label
----@overload fun(options: ButtonMenuItemOptions): ReadyRow
+---@overload fun(options: MenuItemOptions, onClick: ButtonMenuItemAction): ReadyRow
 local ReadyRow = class(
 ---@param self ReadyRow
 function(self)
   self.isReady = false
-  self.note = ui.Label({text = "", translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = NOTE_FONT_SIZE,
-                        textColorName = Theme.TEXT_COLOR_NAMES.PICKED, shrinksToFit = true,
-                        layoutRules = {padding = NOTE_PADDING_BESIDE_GEAR}})
+  self.note = ui.Label({text = "", translate = false, fontSize = NOTE_FONT_SIZE, shrinksToFit = true,
+                        layoutRules = {padding = NOTE_PADDING_BESIDE_GEAR}}, Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.PICKED)
   self:addChild(self.note)
 end, ui.ButtonMenuItem)
 ReadyRow.TYPE = "ReadyRow"
@@ -353,9 +354,7 @@ end
 ---@param options PlayerSettingRowOptions
 ---@return ReadyRow
 local function createReadyRow(options)
-  return ReadyRow({title = "ready", leastWidth = 0, onClick = function()
-    options.toggleReady()
-  end})
+  return ReadyRow({title = "ready", leastWidth = 0}, options.toggleReady)
 end
 
 ---@type table<PlayerSettingName, fun(options: PlayerSettingRowOptions): MenuItem>

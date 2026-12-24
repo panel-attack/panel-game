@@ -53,6 +53,7 @@ local LINE_SIZING = {horizontal = Layout.GROW, vertical = Layout.FIT}
 ---@field body UiElement holds the page shown
 ---@field page PopInElement the rows or a picker's page
 ---@field settingsPage PopInElement the page of the rows
+---@field picker ModPickerPage? the picker's page shown, nil while the rows are
 ---@field menu Menu the rows
 ---@field settingNames PlayerSettingName[] the settings the rows are of, in their order
 ---@field rows table<PlayerSettingName, MenuItem> every row made, kept for when a style lists its setting again
@@ -117,11 +118,11 @@ function PlayerColumn:createHeader()
     header:addChild(ui.ImageContainer({image = numberIcon, layoutRules = {sizing = Layout.fixedSize(27, 21)}}))
   end
   local texts = ui.UiElement({layoutRules = {sizing = LINE_SIZING, layoutDirection = "topToBottom"}})
-  texts:addChild(ui.Label({text = PlayerTexts.getName(player), translate = false, fontName = Theme.FONT_NAMES.HEADING,
-                           fontSize = NAME_FONT_SIZE, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL, shrinksToFit = true}))
+  texts:addChild(ui.Label({text = PlayerTexts.getName(player), translate = false, fontSize = NAME_FONT_SIZE, shrinksToFit = true},
+                          Theme.FONT_NAMES.HEADING, Theme.TEXT_COLOR_NAMES.NORMAL))
   local line = ui.UiElement({layoutRules = {sizing = LINE_SIZING, childGap = 10, childAlignment = Layout.CENTER_VERTICALLY}})
-  self.statsLabel = ui.Label({text = "", translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = STATS_FONT_SIZE,
-                              textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE, shrinksToFit = true})
+  self.statsLabel = ui.Label({text = "", translate = false, fontSize = STATS_FONT_SIZE, shrinksToFit = true},
+                             Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.SUBTITLE)
   line:addChild(self.statsLabel)
   if options.room.online then
     line:addChild(PingLabel({player = player, fontSize = STATS_FONT_SIZE}))
@@ -297,8 +298,8 @@ end
 
 function PlayerColumn:onReadyChanged()
   self:showReady()
-  if self.page ~= self.settingsPage then
-    self:showPage(self.settingsPage)
+  if self.picker then
+    self:showPicker(nil)
   else
     self:focusPage()
   end
@@ -344,12 +345,14 @@ end
 
 ---@return boolean # whether back leaves the room rather than going back within the column
 function PlayerColumn:isBackLeaving()
-  return self.page == self.settingsPage and not self.player.settings.wantsReady
+  return not self.picker and not self.player.settings.wantsReady
 end
 
--- Shows the page in place of the one shown, with a quick pop
----@param page PopInElement
-function PlayerColumn:showPage(page)
+-- Shows a picker's page, or the rows for nil, in place of the page shown, with a quick pop
+---@param picker ModPickerPage?
+function PlayerColumn:showPicker(picker)
+  local page = picker or self.settingsPage
+  self.picker = picker
   self.page:detach()
   self.page = page
   self.body:addChild(page)
@@ -371,32 +374,31 @@ end
 
 ---@param kind PickableModKind
 function PlayerColumn:openPicker(kind)
-  self:openFolder(kind, PickableMods.getTopFolder(kind), true, self.settingsPage)
+  self:openFolder(kind, PickableMods.getTopFolder(kind), nil)
 end
 
 ---@param kind PickableModKind
 ---@param folder PickableModFolder
----@param isTop boolean
----@param pageBelow PopInElement the page a back shows again
-function PlayerColumn:openFolder(kind, folder, isTop, pageBelow)
-  local page
-  page = ModPickerPage({
+---@param pickerBelow ModPickerPage? the page a back shows again, nil for the picker's first, which goes back to the rows
+function PlayerColumn:openFolder(kind, folder, pickerBelow)
+  local picker
+  picker = ModPickerPage({
     kind = kind,
     folder = folder,
-    isTop = isTop,
+    isTop = pickerBelow == nil,
     player = self.player,
     width = self.options.width,
     onPick = function(id, isSuperSelect)
       self:pick(kind, id, isSuperSelect)
     end,
     onOpenFolder = function(innerFolder)
-      self:openFolder(kind, innerFolder, false, page)
+      self:openFolder(kind, innerFolder, picker)
     end,
     onBack = function()
-      self:showPage(pageBelow)
+      self:showPicker(pickerBelow)
     end,
   })
-  self:showPage(page)
+  self:showPicker(picker)
 end
 
 -- Sets the picked mod, with what a super selected character brings, and shows the rows again
@@ -414,7 +416,7 @@ function PlayerColumn:pick(kind, id, isSuperSelect)
   else
     kind.pick(self.player, id)
   end
-  self:showPage(self.settingsPage)
+  self:showPicker(nil)
 end
 
 return PlayerColumn

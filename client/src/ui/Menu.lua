@@ -26,8 +26,9 @@ local Menu = class(
     self.TYPE = "VerticalScrollingButtonMenu"
 
     self.selectedIndex = 1
-    local widthSizing = self.layoutRules.sizing and self.layoutRules.sizing.horizontal
-    local heightSizing = self.layoutRules.sizing and self.layoutRules.sizing.vertical
+    local sizing = self.layoutRules.sizing
+    local widthSizing = sizing and sizing.horizontal
+    local heightSizing = sizing and sizing.vertical
     self.wrapsAround = options.wrapsAround ~= false
     self.supportsBackButton = true
     if options.supportsBackButton ~= nil and options.supportsBackButton == false then

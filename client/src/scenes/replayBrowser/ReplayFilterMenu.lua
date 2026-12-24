@@ -24,16 +24,16 @@ end
 -- Starts on the row picked, or else the first one past the row removing the filter, which is never selected by chance
 ---@return ReplayBrowserRow?
 function ReplayFilterMenu:getStartingRow()
-  local rows = self.page.shownRows
+  local rows = self.rows
   for _, row in ipairs(rows) do
     if row.isChecked == true then
-      return row --[[@as ReplayBrowserRow]]
+      return row
     end
   end
   if rows[1] == self.rowCache.remove and rows[2] then
-    return rows[2] --[[@as ReplayBrowserRow]]
+    return rows[2]
   end
-  return rows[1] --[[@as ReplayBrowserRow]]
+  return rows[1]
 end
 
 function ReplayFilterMenu:update()

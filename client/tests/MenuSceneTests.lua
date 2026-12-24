@@ -18,25 +18,30 @@ local logger = require("common.lib.logger")
 local assertEqual = TestUtils.assertEqual
 local settle = SceneRecorder.settle
 
+---@class TestHomeOptions : MenuRowsOptions
+---@field onBack fun()?
+
 -- A scene showing a menu page of its own, untranslated, as the main menu and the other scenes with menus do: named in the path
 -- by the title it is given, and offering back only when asked to
 ---@class TestHomeScene : Scene
 ---@field title string?
 ---@field isOfferingBackToo boolean
 ---@field page MenuPage
----@overload fun(options: MenuPageOptions, title: string?, isOfferingBack: boolean?): TestHomeScene
+---@field menuRows MenuRows
+---@overload fun(options: TestHomeOptions, title: string?, isOfferingBack: boolean?): TestHomeScene
 local HomeScene = class(
 ---@param self TestHomeScene
----@param options MenuPageOptions
+---@param options TestHomeOptions
 ---@param title string?
 ---@param isOfferingBack boolean?
 function(self, options, title, isOfferingBack)
   self.title = title
   self.isOfferingBackToo = isOfferingBack == true
   options.translate = false
-  self.page = ui.MenuPage(options)
-  self:showPage()
-  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
+  self.menuRows = ui.MenuRows(options)
+  local page = ui.MenuPage({content = self.menuRows, onBack = options.onBack})
+  self:showPage(page)
+  self.uiRoot:focusChild(page, InputSource.anyPlayer)
 end, Scene)
 
 HomeScene.name = "TestHomeScene"
@@ -52,7 +57,7 @@ function HomeScene:isOfferingBack()
 end
 
 function HomeScene:refresh()
-  self.page:refresh()
+  self.menuRows:refresh()
 end
 
 ---@param counts table<string, integer>
@@ -76,7 +81,7 @@ end
 
 -- Home, with Settings above it holding rows that open a menu or run an action
 ---@param counts table<string, integer>
----@return MenuPageOptions
+---@return TestHomeOptions
 local function createHomeOptions(counts)
   local audio = {title = "Audio", onLeave = counter(counts, "leftAudio"), rows = {
     {icon = "audio", title = "Music volume", open = counter(counts, "music")},
@@ -118,8 +123,8 @@ end
 ---@param home Scene
 ---@param test fun(stack: NavigationStack, recording: SceneRecording)
 local function withHomeOf(width, height, home, test)
-  SceneRecorder.runOnStack(home, function(recording)
-    test(recording.stack --[[@as NavigationStack]], recording)
+  SceneRecorder.runOnStack(home, function(recording, stack)
+    test(stack, recording)
   end, width, height)
 end
 
@@ -134,19 +139,19 @@ local function withHome(test)
 end
 
 -- Runs the test on Settings, opened from Home
----@param test fun(stack: NavigationStack, settings: MenuScene, counts: table<string, integer>)
+---@param test fun(stack: NavigationStack, settings: Scene, counts: table<string, integer>)
 local function withSettings(test)
   withHome(function(stack, home, counts)
-    home.page:openRow(home.page.shownRows[2])
+    home.menuRows:openRow(home.menuRows.shownRows[2])
     settle()
-    test(stack, stack:getActiveScene() --[[@as MenuScene]], counts)
+    test(stack, stack:getActiveScene(), counts)
   end)
 end
 
 ---@param stack NavigationStack
 ---@return MenuPage # the page of the scene shown
 local function shownPage(stack)
-  return stack:getActiveScene().page
+  return SceneRecorder.getPage(stack:getActiveScene())
 end
 
 -- Dispatches a frame in which every device makes the press to the scene shown, then settles
@@ -190,16 +195,16 @@ end
 
 local function testOpenGoesDeeperAndBackReturnsToTheSameRow()
   withHome(function(stack, home)
-    home.page.menu:setSelectedIndex(2)
+    home.menuRows.menu:setSelectedIndex(2)
     press(stack, UIKeyPress.SELECT)
     local settings = stack:getActiveScene()
     assertEqual(settings:getTitle(), "Settings", "The menu open goes into")
-    assertEqual(settings.page.menu.selectedIndex, 1, "The selected row of the new menu")
-    assertEqual(settings.page.topBar.heading.text, "Settings", "The heading")
+    assertEqual(SceneRecorder.getMenuRows(settings).menu.selectedIndex, 1, "The selected row of the new menu")
+    assertEqual(SceneRecorder.getPage(settings).topBar.heading.text, "Settings", "The heading")
     press(stack, UIKeyPress.BACK)
     assert(stack:getActiveScene() == home, "back returns to Home")
     assertEqual(#stack.scenes, 1, "The scenes on the stack after back, Home alone")
-    assertEqual(home.page.menu.selectedIndex, 2, "The selected row back returns to, the one it came from")
+    assertEqual(home.menuRows.menu.selectedIndex, 2, "The selected row back returns to, the one it came from")
   end)
   logger.trace("passed test testOpenGoesDeeperAndBackReturnsToTheSameRow")
 end
@@ -208,7 +213,7 @@ local function testBackOnHomeStaysOnHome()
   withHome(function(stack, home)
     press(stack, UIKeyPress.BACK)
     assert(stack:getActiveScene() == home, "back on Home stays on Home")
-    assertEqual(home.page.menu.selectedIndex, 1, "The selected row after back on Home")
+    assertEqual(home.menuRows.menu.selectedIndex, 1, "The selected row after back on Home")
   end)
   logger.trace("passed test testBackOnHomeStaysOnHome")
 end
@@ -221,7 +226,7 @@ local function testBackOnHomeDoesWhatItsPageWasGivenForIt()
     end
     press(stack, UIKeyPress.BACK)
     assertEqual(backs, 1, "The times back on Home did what its page was given for it")
-    home.page:openRow(home.page.shownRows[2])
+    home.menuRows:openRow(home.menuRows.shownRows[2])
     press(stack, UIKeyPress.BACK)
     assertEqual(backs, 1, "The times back above Home did it")
     assert(stack:getActiveScene() == home, "back above Home returns to it")
@@ -234,7 +239,7 @@ local function testBackOnHomeWithNothingGivenForItIsSilent()
   withHome(function(stack, home, _, recording)
     press(stack, UIKeyPress.BACK)
     assertEqual(cancelSounds(recording), 0, "The cancel sounds back on Home played")
-    home.page:openRow(home.page.shownRows[2])
+    home.menuRows:openRow(home.menuRows.shownRows[2])
     press(stack, UIKeyPress.BACK)
     assertEqual(cancelSounds(recording), 1, "The cancel sounds back above Home played")
   end)
@@ -246,7 +251,7 @@ end
 local function testASceneOpenedOverMenusNamesThemAboveItsHeading()
   withHome(function(stack, home)
     local backs = 0
-    home.page:openRow(home.page.shownRows[2])
+    home.menuRows:openRow(home.menuRows.shownRows[2])
     stack:push(MenuScene(home, {title = "Profile", translate = false, rows = plainRows(1)}))
     local name = HomeScene({rows = {{title = "Set name", open = function() end}}, onBack = function()
       backs = backs + 1
@@ -324,7 +329,7 @@ end
 
 local function testOpenRunsARowsAction()
   withHome(function(stack, home, counts)
-    home.page.menu:setSelectedIndex(3)
+    home.menuRows.menu:setSelectedIndex(3)
     press(stack, UIKeyPress.SELECT)
     assertEqual(counts.quit, 1, "The times the row's action ran")
   end)
@@ -334,7 +339,7 @@ end
 local function testHintsOfferBackOnlyAboveHome()
   withHome(function(stack, home)
     assertEqual(hintActions(stack), "open", "The hints on Home")
-    home.page:openRow(home.page.shownRows[2])
+    home.menuRows:openRow(home.menuRows.shownRows[2])
     settle()
     assertEqual(hintActions(stack), "back,open", "The hints on a menu above Home")
     press(stack, UIKeyPress.BACK)
@@ -361,15 +366,15 @@ local function testRowsShowTheirBadgeAndCheckAsTheyAreWhenShown()
     end},
   }})
   withHomeOf(1280, 720, home, function()
-    local rows = home.page.menu.menuItems
+    local rows = home.menuRows.menu.menuItems
     assertEqual(rows[1].badges[1].label.text, "English", "The badge's text")
     assert(rows[2].check and not rows[1].check and #rows[2].badges == 0, "only the checked row has a check")
     assert(rows[3].badges[1].isDashed and not rows[1].badges[1].isDashed, "only the row asking for it has a dashed badge")
     assertEqual(rows[4].badges[1].captionLabel.text, "Best", "The caption over the badge's value")
     assert(rows[1].badges[1].captionLabel == nil, "only the row with a caption has one")
     language = "Français"
-    home.page:refresh()
-    rows = home.page.menu.menuItems
+    home.menuRows:refresh()
+    rows = home.menuRows.menu.menuItems
     assertEqual(rows[1].badges[1].label.text, "Français", "The badge's text once shown again")
     assert(not rows[2].check, "a row no longer picked loses its check once shown again")
   end)
@@ -379,7 +384,7 @@ end
 local function testAListOfMoreRowsThanFitScrollsThem()
   local home = HomeScene({rows = plainRows(12)})
   withHomeOf(1280, 720, home, function()
-    local menu = home.page.menu
+    local menu = home.menuRows.menu
     assert(menu:hasContentPast("bottom") and not menu:hasContentPast("top"), "the list shows a cue below its rows only")
     menu:setSelectedIndex(12)
     settle()
@@ -392,7 +397,7 @@ end
 local function testDownFromTheLastWholeRowShowsTheNextOneWhole()
   local home = HomeScene({rows = plainRows(12)})
   withHomeOf(1280, 720, home, function(stack)
-    local menu = home.page.menu
+    local menu = home.menuRows.menu
     local _, listTop = menu:getScreenPos()
     local listBottom = listTop + menu.layoutRect.height
     local function isWhole(index)
@@ -415,31 +420,34 @@ local function testDownFromTheLastWholeRowShowsTheNextOneWhole()
 end
 
 local function testRefreshKeepsTheMenuAndRow()
-  withSettings(function(stack, settings)
-    settings.page.menu:setSelectedIndex(2)
-    local rows = settings.options.rows --[[@as MenuRow[] ]]
+  withHome(function(stack, home)
+    local rows = plainRows(4)
+    local menu = MenuScene(home, {title = "Settings", translate = false, rows = rows})
+    stack:push(menu)
+    settle()
+    menu.menuRows.menu:setSelectedIndex(2)
     rows[#rows + 1] = {icon = "about", title = "About"}
-    settings.page:refresh()
-    assert(stack:getActiveScene() == settings, "refreshing stays in the open menu")
-    assertEqual(settings.page.menu.selectedIndex, 2, "The selected row after refreshing")
-    assertEqual(#settings.page.menu.menuItems, 5, "The rows after refreshing")
+    menu.menuRows:refresh()
+    assert(stack:getActiveScene() == menu, "refreshing stays in the open menu")
+    assertEqual(menu.menuRows.menu.selectedIndex, 2, "The selected row after refreshing")
+    assertEqual(#menu.menuRows.menu.menuItems, 5, "The rows after refreshing")
   end)
   logger.trace("passed test testRefreshKeepsTheMenuAndRow")
 end
 
 local function testRefreshKeepsTheSelectionInsideFewerRows()
   withHome(function(_, home)
-    home.page.menu:setSelectedIndex(3)
-    home.page.options.rows[3] = nil
-    home.page:refresh()
-    assertEqual(home.page.menu.selectedIndex, 2, "The selected row once the selected one is gone, the last")
+    home.menuRows.menu:setSelectedIndex(3)
+    assert(home.menuRows.shown.rows)[3] = nil
+    home.menuRows:refresh()
+    assertEqual(home.menuRows.menu.selectedIndex, 2, "The selected row once the selected one is gone, the last")
   end)
   logger.trace("passed test testRefreshKeepsTheSelectionInsideFewerRows")
 end
 
 local function testRowsCanOptOutOfTranslation()
-  local page = ui.MenuPage({rows = {{icon = "online", title = "Beta Server", translate = false}}})
-  local title = page.menu.menuItems[1].title
+  local menuRows = ui.MenuRows({rows = {{icon = "online", title = "Beta Server", translate = false}}})
+  local title = menuRows.menu.menuItems[1].title
   assert(title.text == "Beta Server" and not title.translate, "a row that opts out keeps its text")
   logger.trace("passed test testRowsCanOptOutOfTranslation")
 end
@@ -448,12 +456,11 @@ local function testARowThatMakesItsItemShowsItAsTheOtherRows()
   local switch
   local row = {title = "Show FPS", createItem = function(options)
     switch = ui.MenuSwitch({startValue = false})
-    options.switch = switch
-    return ui.SwitchMenuItem(options)
+    return ui.SwitchMenuItem(options, switch)
   end}
   local home = HomeScene({rows = {row, {title = "Other"}}})
   withHomeOf(1280, 720, home, function()
-    local item = home.page.menu.menuItems[1]
+    local item = home.menuRows.menu.menuItems[1]
     assert(item.TYPE == "SwitchMenuItem" and item.switch == switch, "the row shows the item it made")
     assert(item.layoutRect.width == 436 and item.layoutRect.height == 56, "the item is sized as the other rows")
     assertEqual(item.title.fontSize, ui.MenuItem.MAIN_MENU_TEXT_SIZES.title, "The item's title size, the list's")
@@ -463,7 +470,7 @@ end
 
 local function testLeavingAMenuTellsIt()
   withSettings(function(stack, settings, counts)
-    settings.page.menu:setSelectedIndex(2)
+    SceneRecorder.getMenuRows(settings).menu:setSelectedIndex(2)
     press(stack, UIKeyPress.SELECT)
     press(stack, UIKeyPress.BACK)
     assertEqual(counts.leftAudio, 1, "The times the menu was told it was left")
@@ -476,11 +483,11 @@ local function testAMenuOpensScrolledToItsTop()
   local home = HomeScene({rows = {{title = "Long", opens = opensMenu({title = "Long", rows = plainRows(12)})}}})
   withHomeOf(1280, 720, home, function(stack)
     press(stack, UIKeyPress.SELECT)
-    shownPage(stack).menu:setSelectedIndex(12)
+    SceneRecorder.getShownMenuRows(stack).menu:setSelectedIndex(12)
     settle()
     press(stack, UIKeyPress.BACK)
     press(stack, UIKeyPress.SELECT)
-    assertEqual(shownPage(stack).menu.scrollY, 0, "The scroll of the menu opened again")
+    assertEqual(SceneRecorder.getShownMenuRows(stack).menu.scrollY, 0, "The scroll of the menu opened again")
   end)
   logger.trace("passed test testAMenuOpensScrolledToItsTop")
 end
@@ -490,9 +497,9 @@ end
 local function testThePageIsOneColumnBetweenTheTopBarAndTheHintBar()
   withHome(function(stack, home)
     local page = home.page
-    local topBar, menu, hints = page.topBar.layoutRect, page.menu.layoutRect, stack.hintBar.layoutRect
+    local topBar, menu, hints = page.topBar.layoutRect, home.menuRows.menu.layoutRect, stack.hintBar.layoutRect
     local topBarX, topBarY = page.topBar:getScreenPos()
-    local menuX, menuY = page.menu:getScreenPos()
+    local menuX, menuY = home.menuRows.menu:getScreenPos()
     assert(topBarX == 422 and topBarY == 14, "the top bar is 14 down in the middle, at " .. topBarX .. ", " .. topBarY)
     assert(topBar.width == 436 and topBar.height == 46, "the top bar is 436x46, got " .. topBar.width .. "x" .. topBar.height)
     assert(menuX == 422 and menuY == 72, "the rows start 12 under the top bar, at " .. menuX .. ", " .. menuY)
@@ -502,8 +509,8 @@ local function testThePageIsOneColumnBetweenTheTopBarAndTheHintBar()
   end)
   local narrowHome = HomeScene(createHomeOptions({}))
   withHomeOf(360, 780, narrowHome, function()
-    local x = narrowHome.page.menu:getScreenPos()
-    assert(x == 12 and narrowHome.page.menu.layoutRect.width == 336, "a narrow screen's column is 12 from its edges, at " .. x)
+    local x = narrowHome.menuRows.menu:getScreenPos()
+    assert(x == 12 and narrowHome.menuRows.menu.layoutRect.width == 336, "a narrow screen's column is 12 from its edges, at " .. x)
   end)
   logger.trace("passed test testThePageIsOneColumnBetweenTheTopBarAndTheHintBar")
 end
@@ -511,8 +518,8 @@ end
 -- Rows fill the column 8 apart from its top, 72 high with a subtitle and at least 56 without
 local function testRowsFillTheColumn8Apart()
   withHome(function(_, home)
-    local rows = home.page.menu.menuItems
-    local _, menuY = home.page.menu:getScreenPos()
+    local rows = home.menuRows.menu.menuItems
+    local _, menuY = home.menuRows.menu:getScreenPos()
     local _, firstY = rows[1]:getScreenPos()
     local _, secondY = rows[2]:getScreenPos()
     assertEqual(firstY, menuY, "The first row's top, the column's")
@@ -529,7 +536,7 @@ local function testAOneLineMenusRowsAre44High4Apart()
   local home = HomeScene({hasOneLineRows = true, textSizes = ui.MenuItem.TEXT_SIZES,
                           rows = {{title = "Rattles (1612)"}, {title = "Esme", badge = "8–4"}}})
   withHomeOf(1280, 720, home, function()
-    local rows = home.page.menu.menuItems
+    local rows = home.menuRows.menu.menuItems
     local _, firstY = rows[1]:getScreenPos()
     local _, secondY = rows[2]:getScreenPos()
     assertEqual(rows[1].layoutRect.height, Layout.TOUCH_TARGET_SIZE, "The height of a one-line row")
@@ -543,17 +550,17 @@ end
 local function testAMenuSetsItsRowsTextSizes()
   local home = HomeScene({textSizes = ui.MenuItem.TEXT_SIZES, rows = {{icon = "language", title = "Language"}}})
   withHomeOf(1280, 720, home, function()
-    assertEqual(home.page.menu.menuItems[1].title.fontSize, ui.MenuItem.TEXT_SIZES.title, "The title size of a row of the menu")
+    assertEqual(home.menuRows.menu.menuItems[1].title.fontSize, ui.MenuItem.TEXT_SIZES.title, "The title size of a row of the menu")
   end)
   logger.trace("passed test testAMenuSetsItsRowsTextSizes")
 end
 
 local function testTappingARowOpensIt()
   withHome(function(stack, home)
-    tapMiddle(home.page.menu.menuItems[2])
+    tapMiddle(home.menuRows.menu.menuItems[2])
     assertEqual(stack:getActiveScene():getTitle(), "Settings", "The menu tapping a row goes into")
     assertEqual(shownPage(stack).topBar.heading.text, "Settings", "The heading")
-    assertEqual(home.page.menu.selectedIndex, 2, "The selected row on Home, the one tapped, which back returns to")
+    assertEqual(home.menuRows.menu.selectedIndex, 2, "The selected row on Home, the one tapped, which back returns to")
   end)
   logger.trace("passed test testTappingARowOpensIt")
 end
@@ -571,8 +578,8 @@ end
 
 local function testTheWheelMovesTheSelection()
   withSettings(function(_, settings)
-    settings.page.menu:onScroll(0, -1)
-    assertEqual(settings.page.menu.selectedIndex, 2, "The selected row after the wheel")
+    SceneRecorder.getMenuRows(settings).menu:onScroll(0, -1)
+    assertEqual(SceneRecorder.getMenuRows(settings).menu.selectedIndex, 2, "The selected row after the wheel")
   end)
   logger.trace("passed test testTheWheelMovesTheSelection")
 end
@@ -585,7 +592,7 @@ local function testAMenusCardIsPinnedAboveItsRows()
   local home = HomeScene({card = card, rows = {{title = "Plain", opens = opensMenu(plain)}, {title = "Other"}}})
   withHomeOf(1280, 720, home, function(stack)
     local cardX, cardY = card:getScreenPos()
-    local _, firstRowY = home.page.menu.menuItems[1]:getScreenPos()
+    local _, firstRowY = home.menuRows.menu.menuItems[1]:getScreenPos()
     assertEqual(cardX, 422, "The card's left, the column's")
     assertEqual(cardY, 72, "The card's top, 12 under the top bar")
     assertEqual(card.layoutRect.width, 436, "The card's width, the column's")
@@ -593,13 +600,13 @@ local function testAMenusCardIsPinnedAboveItsRows()
     assertEqual(firstRowY, cardY + card.layoutRect.height + 24, "The first row's top, 24 under the card")
 
     press(stack, UIKeyPress.SELECT)
-    _, firstRowY = shownPage(stack).menu.menuItems[1]:getScreenPos()
-    assert(shownPage(stack).card == nil and not card:isOnScreen(), "a menu without a card shows none")
+    _, firstRowY = SceneRecorder.getShownMenuRows(stack).menu.menuItems[1]:getScreenPos()
+    assert(SceneRecorder.getShownMenuRows(stack).card == nil and not card:isOnScreen(), "a menu without a card shows none")
     assertEqual(firstRowY, 72, "The first row's top without a card, 12 under the top bar")
 
     press(stack, UIKeyPress.BACK)
     _, cardY = card:getScreenPos()
-    _, firstRowY = home.page.menu.menuItems[1]:getScreenPos()
+    _, firstRowY = home.menuRows.menu.menuItems[1]:getScreenPos()
     assert(card:isOnScreen(), "back shows the card again")
     assertEqual(firstRowY, cardY + card.layoutRect.height + 24, "The first row's top back under the card")
   end)
@@ -612,7 +619,7 @@ local function testAMenuCanSitItsRowsAtTheBottom()
   local home = HomeScene({card = card, rowsAlignment = "bottom", rows = plainRows(2)})
   withHomeOf(1280, 720, home, function(stack)
     local _, cardY = card:getScreenPos()
-    local lastRow = home.page.menu.menuItems[2]
+    local lastRow = home.menuRows.menu.menuItems[2]
     local _, lastRowY = lastRow:getScreenPos()
     local _, hintBarY = stack.hintBar:getScreenPos()
     assertEqual(cardY, 72, "The card's top, 12 under the top bar")
@@ -627,7 +634,7 @@ local function testAQuestionCentersItsCardAndRowsTogether()
   local home = HomeScene({card = card, rowsAlignment = "center", rows = plainRows(1)})
   withHomeOf(1280, 720, home, function(stack)
     local _, cardY = card:getScreenPos()
-    local row = home.page.menu.menuItems[1]
+    local row = home.menuRows.menu.menuItems[1]
     local _, rowY = row:getScreenPos()
     local _, hintBarY = stack.hintBar:getScreenPos()
     assertEqual(rowY, cardY + card.layoutRect.height + 32, "The row's top, 32 under the card")
@@ -652,7 +659,7 @@ local function testAFirstMenuOfferingBackIsNamedInThePathAboveIt()
     assertEqual(home.page.topBar.heading.text, "Panel Attack", "The heading on the first menu")
     assert(home.page.topBar.backButton.isVisible, "the first menu has the back arrow")
     assertEqual(hintActions(stack), "back,open", "The hints on the first menu")
-    home.page:openRow(home.page.shownRows[2])
+    home.menuRows:openRow(home.menuRows.shownRows[2])
     settle()
     assertEqual(shownPage(stack).topBar.crumb.text, "Panel Attack  ›", "The crumb above the first menu, which names it")
     assertEqual(shownPage(stack).topBar.heading.text, "Settings", "The heading above the first menu")
@@ -663,14 +670,28 @@ local function testAFirstMenuOfferingBackIsNamedInThePathAboveIt()
   logger.trace("passed test testAFirstMenuOfferingBackIsNamedInThePathAboveIt")
 end
 
-local function testFindItemReturnsTheItemShowingARow()
+-- Updating a row shows its changed title and whether it is set back on the item it has, and leaves another menu alone
+local function testUpdatingARowShowsItsChangesOnItsItem()
   withHome(function(stack, home)
-    local rows = home.page.shownRows
-    assert(home.page:findItem(rows[2]) == home.page.menu.menuItems[2], "the item of the second row is the second item")
-    home.page:openRow(rows[2])
-    assert(shownPage(stack):findItem(rows[2]) == nil, "a row of another menu has no item")
+    local rows = home.menuRows.shownRows
+    local item = home.menuRows.menu.menuItems[2]
+    rows[2].title = "Renamed"
+    rows[2].isSetBack = true
+    home.menuRows:updateRow(rows[2])
+    assert(home.menuRows.menu.menuItems[2] == item, "the row keeps its item")
+    assertEqual(assert(item.title).text, "Renamed", "The title of the updated row")
+    assert(item.isSetBack, "the updated row is set back")
+
+    rows[2].isSetBack = nil
+    home.menuRows:updateRow(rows[2])
+    assert(not item.isSetBack, "the row updated again is no longer set back")
+    home.menuRows:openRow(rows[2])
+    local otherMenuRows = SceneRecorder.getShownMenuRows(stack)
+    local otherTitle = assert(otherMenuRows.menu.menuItems[1].title).text
+    otherMenuRows:updateRow(rows[2])
+    assertEqual(assert(otherMenuRows.menu.menuItems[1].title).text, otherTitle, "The first title of a menu not showing the row")
   end)
-  logger.trace("passed test testFindItemReturnsTheItemShowingARow")
+  logger.trace("passed test testUpdatingARowShowsItsChangesOnItsItem")
 end
 
 -- A row's marks sit at its right after its title, 18 apart, the last 20 from the row's right, drawn in their own colors
@@ -680,7 +701,7 @@ local function testARowsMarksShowAtItsRightInTheirOwnColors()
     return {}
   end}}})
   withHomeOf(1280, 720, home, function()
-    local marked, unmarked = home.page.menu.menuItems[1], home.page.menu.menuItems[2]
+    local marked, unmarked = home.menuRows.menu.menuItems[1], home.menuRows.menu.menuItems[2]
     assertEqual(#marked.marks, 2, "The marks of the marked row")
     assertEqual(#unmarked.marks, 0, "The marks of a row whose marks work out to none")
     assert(marked.marks[1].image == solved and marked.marks[2].image == hint, "the marks are in the row's order")
@@ -727,7 +748,7 @@ local function testBackTellsOnlyTheRowItReturnsTo()
   withHomeOf(1280, 720, home, function(stack)
     press(stack, UIKeyPress.DOWN)
     press(stack, UIKeyPress.DOWN)
-    home.page:openRow(home.page.shownRows[3])
+    home.menuRows:openRow(home.menuRows.shownRows[3])
     selected = {}
     press(stack, UIKeyPress.BACK)
     assertEqual(table.concat(selected, ","), "3", "The rows told when back returns to the third")
@@ -745,17 +766,17 @@ local function testAMenuTakesPressesOnlyWhileItsOwnerDoes()
     end
     settle()
     assertEqual(#settings:getInputSources(), 0, "The input sources of the menu while its owner has none")
-    assert(not settings.page.isEnabled, "the menu takes no touches while its owner takes no presses")
+    assert(not SceneRecorder.getPage(settings).isEnabled, "the menu takes no touches while its owner takes no presses")
     ownersSources[1] = InputSource.anyPlayer
     settle()
-    assert(settings.page.isEnabled, "the menu takes touches again once its owner takes presses")
+    assert(SceneRecorder.getPage(settings).isEnabled, "the menu takes touches again once its owner takes presses")
   end)
   logger.trace("passed test testAMenuTakesPressesOnlyWhileItsOwnerDoes")
 end
 
 -- Online, a menu of three tabs: Players of three rows, Single Player of two, and Leaderboard of two that open nothing
 ---@param counts table<string, integer>
----@return MenuPageOptions
+---@return TestHomeOptions
 local function createTabbedOptions(counts)
   return {onBack = function() end, tabs = {
     {title = "Players", icon = "multiplayer", rows = {
@@ -772,7 +793,7 @@ local function createTabbedOptions(counts)
 end
 
 -- Runs the test on Online, a menu of tabs offering back
----@param options MenuPageOptions
+---@param options TestHomeOptions
 ---@param test fun(stack: NavigationStack, online: TestHomeScene)
 local function withTabs(options, test)
   local online = HomeScene(options, "Online", true)
@@ -787,11 +808,11 @@ local function goToRows(stack)
   press(stack, UIKeyPress.DOWN)
 end
 
----@param page MenuPage
+---@param menuRows MenuRows
 ---@return string # the titles of the rows shown, in their order
-local function rowTitles(page)
+local function rowTitles(menuRows)
   local titles = {}
-  for i, item in ipairs(page.menu.menuItems) do
+  for i, item in ipairs(menuRows.menu.menuItems) do
     titles[i] = item.title.text
   end
   return table.concat(titles, ",")
@@ -801,19 +822,18 @@ end
 -- A menu of tabs shows them 12 under the top bar, as wide as the column, with the picked tab's rows 12 under them
 local function testAMenuOfTabsShowsThemUnderTheTopBarOverThePickedTabsRows()
   withTabs(createTabbedOptions({}), function(_, online)
-    local tabs = online.page.tabsRow
-    ---@cast tabs -nil
+    local tabs = assert(online.menuRows.tabs).row
     local tabsX, tabsY = tabs:getScreenPos()
-    local _, firstRowY = online.page.menu.menuItems[1]:getScreenPos()
+    local _, firstRowY = online.menuRows.menu.menuItems[1]:getScreenPos()
     assertEqual(tabsX, 422, "The tabs' left, the column's")
     assertEqual(tabsY, 72, "The tabs' top, 12 under the top bar")
     assertEqual(tabs.layoutRect.width, 436, "The tabs' width, the column's")
     assertEqual(firstRowY, tabsY + tabs.layoutRect.height + 12, "The first row's top, 12 under the tabs")
     assertEqual(#tabs.buttonGroup.buttons, 3, "The tabs, one per tab")
-    assertEqual(tabs.buttonGroup.buttons[2].label.text, "Single Player", "The second tab's name")
+    assertEqual(assert(tabs.buttonGroup.buttons[2].label).text, "Single Player", "The second tab's name")
     assert(tabs.buttonGroup.buttons[1].icon ~= nil, "a tab has its icon over its name")
     assertEqual(tabs.buttonGroup.selectedIndex, 1, "The picked tab")
-    assertEqual(rowTitles(online.page), "Esme,Bones,Rattles", "The rows, the first tab's")
+    assertEqual(rowTitles(online.menuRows), "Esme,Bones,Rattles", "The rows, the first tab's")
     assertEqual(online.page.topBar.heading.text, "Online", "The heading, the menu's")
   end)
   logger.trace("passed test testAMenuOfTabsShowsThemUnderTheTopBarOverThePickedTabsRows")
@@ -824,15 +844,15 @@ local function testThePagePressesPickTheTabsAroundThePickedOne()
   local counts = {}
   withTabs(createTabbedOptions(counts), function(stack, online)
     press(stack, UIKeyPress.NEXT_PAGE)
-    assertEqual(rowTitles(online.page), "Endless,Time Attack", "The rows after a next page, the second tab's")
-    assertEqual(online.page.tabsRow.buttonGroup.selectedIndex, 2, "The picked tab after a next page")
+    assertEqual(rowTitles(online.menuRows), "Endless,Time Attack", "The rows after a next page, the second tab's")
+    assertEqual(assert(online.menuRows.tabs).buttonGroup.selectedIndex, 2, "The picked tab after a next page")
     assertEqual(counts.enteredSinglePlayer, 1, "The times the second tab was told it was picked")
     press(stack, UIKeyPress.NEXT_PAGE)
     press(stack, UIKeyPress.NEXT_PAGE)
-    assertEqual(rowTitles(online.page), "Esme,Bones,Rattles", "The rows after a next page on the last tab, the first tab's")
+    assertEqual(rowTitles(online.menuRows), "Esme,Bones,Rattles", "The rows after a next page on the last tab, the first tab's")
     press(stack, UIKeyPress.PREVIOUS_PAGE)
-    assertEqual(online.page.tabsRow.buttonGroup.selectedIndex, 3, "The picked tab after a previous page on the first, the last")
-    assertEqual(rowTitles(online.page), "Row 1,Row 2", "The rows on the last tab")
+    assertEqual(assert(online.menuRows.tabs).buttonGroup.selectedIndex, 3, "The picked tab after a previous page on the first, the last")
+    assertEqual(rowTitles(online.menuRows), "Row 1,Row 2", "The rows on the last tab")
   end)
   logger.trace("passed test testThePagePressesPickTheTabsAroundThePickedOne")
 end
@@ -844,18 +864,18 @@ local function testATabKeepsItsSelectedRow()
     press(stack, UIKeyPress.DOWN)
     press(stack, UIKeyPress.DOWN)
     press(stack, UIKeyPress.NEXT_PAGE)
-    assertEqual(online.page.menu.selectedIndex, 1, "The selected row of a tab not shown before")
+    assertEqual(online.menuRows.menu.selectedIndex, 1, "The selected row of a tab not shown before")
     press(stack, UIKeyPress.PREVIOUS_PAGE)
-    assertEqual(online.page.menu.selectedIndex, 3, "The selected row back on the first tab, the one selected when it was left")
+    assertEqual(online.menuRows.menu.selectedIndex, 3, "The selected row back on the first tab, the one selected when it was left")
   end)
   logger.trace("passed test testATabKeepsItsSelectedRow")
 end
 
 local function testTappingATabPicksIt()
   withTabs(createTabbedOptions({}), function(_, online)
-    tapMiddle(online.page.tabsRow.buttonGroup.buttons[2])
-    assertEqual(rowTitles(online.page), "Endless,Time Attack", "The rows after tapping the second tab")
-    assertEqual(online.page.tabsRow.buttonGroup.selectedIndex, 2, "The picked tab after tapping the second")
+    tapMiddle(assert(online.menuRows.tabs).buttonGroup.buttons[2])
+    assertEqual(rowTitles(online.menuRows), "Endless,Time Attack", "The rows after tapping the second tab")
+    assertEqual(assert(online.menuRows.tabs).buttonGroup.selectedIndex, 2, "The picked tab after tapping the second")
   end)
   logger.trace("passed test testTappingATabPicksIt")
 end
@@ -863,16 +883,16 @@ end
 -- The wheel over a tab's rows gives them the presses from the tabs, and the selection with them
 local function testTheWheelOverTheRowsGivesThemThePressesFromTheTabs()
   withTabs(createTabbedOptions({}), function(stack, online)
-    local firstRow = online.page.menu.menuItems[1]
+    local firstRow = online.menuRows.menu.menuItems[1]
     local x, y = firstRow:getScreenPos()
     touchHandler:scroll(x + firstRow.layoutRect.width / 2, y + firstRow.layoutRect.height / 2, 0, -1)
     settle()
-    assertEqual(online.page.focusedPart, "rows", "The part with the presses after the wheel over the rows")
-    assertEqual(online.page.menu.selectedIndex, 2, "The row the wheel selected")
-    assert(online.page.menu.menuItems[2].isSelected and not online.page.tabsRow.isSelected,
+    assertEqual(online.menuRows.focusedPart, online.menuRows.menu, "The part with the presses after the wheel over the rows")
+    assertEqual(online.menuRows.menu.selectedIndex, 2, "The row the wheel selected")
+    assert(online.menuRows.menu.menuItems[2].isSelected and not assert(online.menuRows.tabs).row.isSelected,
            "the selection shows on the row the wheel selected, not on the tabs")
     press(stack, UIKeyPress.DOWN)
-    assertEqual(online.page.menu.selectedIndex, 3, "The row a down selected after the wheel")
+    assertEqual(online.menuRows.menu.selectedIndex, 3, "The row a down selected after the wheel")
   end)
   logger.trace("passed test testTheWheelOverTheRowsGivesThemThePressesFromTheTabs")
 end
@@ -882,15 +902,15 @@ local function testAMenuATabsRowOpensShowsNoTabsUntilBack()
   withTabs(createTabbedOptions({}), function(stack, online)
     goToRows(stack)
     press(stack, UIKeyPress.SELECT)
-    local esme = shownPage(stack)
-    local _, firstRowY = esme.menu.menuItems[1]:getScreenPos()
-    assertEqual(esme.topBar.heading.text, "Esme", "The heading of the menu the row opened")
-    assert(esme.tabsRow == nil and not esme.tabsArea.isVisible, "a menu without tabs shows none")
+    local esmeRows = SceneRecorder.getShownMenuRows(stack)
+    local _, firstRowY = esmeRows.menu.menuItems[1]:getScreenPos()
+    assertEqual(shownPage(stack).topBar.heading.text, "Esme", "The heading of the menu the row opened")
+    assert(esmeRows.tabs == nil, "a menu without tabs shows none")
     assertEqual(firstRowY, 72, "The first row's top without tabs, 12 under the top bar")
     press(stack, UIKeyPress.BACK)
-    assert(online.page.tabsRow:isOnScreen(), "back shows the tabs again")
-    assertEqual(rowTitles(online.page), "Esme,Bones,Rattles", "The rows back on the tabs, the first tab's")
-    assertEqual(online.page.menu.selectedIndex, 1, "The selected row back on the tabs, the one opened")
+    assert(assert(online.menuRows.tabs).row:isOnScreen(), "back shows the tabs again")
+    assertEqual(rowTitles(online.menuRows), "Esme,Bones,Rattles", "The rows back on the tabs, the first tab's")
+    assertEqual(online.menuRows.menu.selectedIndex, 1, "The selected row back on the tabs, the one opened")
   end)
   logger.trace("passed test testAMenuATabsRowOpensShowsNoTabsUntilBack")
 end
@@ -898,8 +918,10 @@ end
 -- A menu of tabs offers changing tabs, and open only while the selected row opens something
 local function testHintsOfferTabsOnAMenuOfTabsAndOpenOnlyOnARowThatOpens()
   local options = createTabbedOptions({})
-  options.tabs[2].rows = {}
-  options.tabs[3].rows[2] = {title = "Line", createItem = function(itemOptions)
+  local tabs = assert(options.tabs)
+  tabs[2].rows = {}
+  local lastTabRows = assert(tabs[3].rows)
+  lastTabRows[2] = {title = "Line", createItem = function(itemOptions)
     return ui.MenuItem(itemOptions)
   end}
   withTabs(options, function(stack, online)
@@ -973,18 +995,18 @@ local function testAMenusHeadingShowsOverItsRowsAndWithoutThem()
     return message
   end})
   withHomeOf(1280, 720, home, function()
-    local heading = home.page.menu.children[1]
+    local heading = home.menuRows.menu.children[1]
     local _, headingY = heading:getScreenPos()
-    local _, firstRowY = home.page.menu.menuItems[1]:getScreenPos()
+    local _, firstRowY = home.menuRows.menu.menuItems[1]:getScreenPos()
     assertEqual(heading.label.text, message, "The heading's text")
     assertEqual(headingY, 72, "The heading's top, 12 under the top bar")
     assertEqual(firstRowY, headingY + heading.layoutRect.height + 8, "The first row's top, 8 under the heading")
     message = "You are all alone in the lobby :("
-    home.page.options.rows = {}
-    home.page:refresh()
+    home.menuRows.shown.rows = {}
+    home.menuRows:refresh()
     settle()
-    assertEqual(#home.page.menu.children, 1, "The rows' flow without rows, the heading alone")
-    assertEqual(home.page.menu.children[1].label.text, message, "The heading's text worked out again")
+    assertEqual(#home.menuRows.menu.children, 1, "The rows' flow without rows, the heading alone")
+    assertEqual(home.menuRows.menu.children[1].label.text, message, "The heading's text worked out again")
   end)
   logger.trace("passed test testAMenusHeadingShowsOverItsRowsAndWithoutThem")
 end
@@ -993,12 +1015,12 @@ end
 local function testARowsHeadingShowsRightAboveIt()
   local home = HomeScene({rows = {{title = "Esme"}, {title = "Madam Q vs Compass", heading = "Spectate"}}})
   withHomeOf(1280, 720, home, function()
-    home.page:refresh()
+    home.menuRows:refresh()
     settle()
-    local children = home.page.menu.children
+    local children = home.menuRows.menu.children
     assertEqual(#children, 3, "The rows' flow, the two rows and the heading")
     assertEqual(children[2].label.text, "Spectate", "The text of the heading, the second in the flow")
-    assert(children[3] == home.page.menu.menuItems[2], "the row with the heading is right under it")
+    assert(children[3] == home.menuRows.menu.menuItems[2], "the row with the heading is right under it")
   end)
   logger.trace("passed test testARowsHeadingShowsRightAboveIt")
 end
@@ -1008,7 +1030,7 @@ local function testARowsBadgeCanBeHighlighted()
   local home = HomeScene({rows = {{title = "Magellan", badge = "Wants to play", isBadgeHighlighted = true},
                                   {title = "Esme", badge = "Request sent", isBadgeDashed = true}}})
   withHomeOf(1280, 720, home, function()
-    local highlighted, dashed = home.page.menu.menuItems[1].badges[1], home.page.menu.menuItems[2].badges[1]
+    local highlighted, dashed = home.menuRows.menu.menuItems[1].badges[1], home.menuRows.menu.menuItems[2].badges[1]
     assertEqual(highlighted:getCurrentDrawState(), "highlighted", "The draw state of a highlighted badge")
     assert(highlighted.label.textColor == Theme.getTextColor(Theme.TEXT_COLOR_NAMES.PICKED), "a highlighted badge's value is in the picked color")
     assertEqual(dashed:getCurrentDrawState(), "dashed", "The draw state of a dashed badge")
@@ -1024,7 +1046,7 @@ local function testARowsItemOfAFixedHeightKeepsIt()
     return item
   end}}})
   withHomeOf(1280, 720, home, function()
-    assertEqual(home.page.menu.menuItems[1].layoutRect.height, 44, "The height of the item")
+    assertEqual(home.menuRows.menu.menuItems[1].layoutRect.height, 44, "The height of the item")
   end)
   logger.trace("passed test testARowsItemOfAFixedHeightKeepsIt")
 end
@@ -1064,7 +1086,7 @@ testAMenusCardIsPinnedAboveItsRows()
 testAFirstMenuOfferingBackIsNamedInThePathAboveIt()
 testAMenuCanSitItsRowsAtTheBottom()
 testAQuestionCentersItsCardAndRowsTogether()
-testFindItemReturnsTheItemShowingARow()
+testUpdatingARowShowsItsChangesOnItsItem()
 testARowsMarksShowAtItsRightInTheirOwnColors()
 testARowIsToldWhenItIsSelected()
 testBackTellsOnlyTheRowItReturnsTo()

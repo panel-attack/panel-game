@@ -98,12 +98,10 @@ end
 
 -- Builds the main UI elements for the overlay
 function InputDeviceOverlay:buildUi()
-  self.titleLabel = Label({text = "hold_button_device", fontName = Theme.FONT_NAMES.HEADING, fontSize = 28,
-                           textColorName = Theme.TEXT_COLOR_NAMES.NORMAL, wraps = true, textAlign = "center",
-                           layoutRules = {sizing = TEXT_SIZING}})
-  self.subtitleLabel = Label({text = "or_touch_player_slot", fontName = Theme.FONT_NAMES.STRONG, fontSize = 17,
-                              textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE, wraps = true, textAlign = "center",
-                              layoutRules = {sizing = TEXT_SIZING}})
+  self.titleLabel = Label({text = "hold_button_device", fontSize = 28, wraps = true, textAlign = "center",
+                           layoutRules = {sizing = TEXT_SIZING}}, Theme.FONT_NAMES.HEADING, Theme.TEXT_COLOR_NAMES.NORMAL)
+  self.subtitleLabel = Label({text = "or_touch_player_slot", fontSize = 17, wraps = true, textAlign = "center",
+                              layoutRules = {sizing = TEXT_SIZING}}, Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.SUBTITLE)
   self.slotsContainer = StackPanel({
     alignment = "left",
     layoutRules = {sizing = {vertical = Layout.fixed(PLAYER_SLOT_SIZE)}}
@@ -329,14 +327,16 @@ function InputDeviceOverlay:processTouchHold(dt, touchConfig)
   end
 
   -- Lock to initial slot where touch started
-  if not self.touchTargetSlot then
+  local touchTargetSlot = self.touchTargetSlot
+  if not touchTargetSlot then
     local slotUnderMouse = self:getPlayerSlotForTouch()
     if not slotUnderMouse then
       self:clearTouchTarget()
       return
     end
-    self.touchTargetSlot = slotUnderMouse
-    self.touchTargetSlot:setTouchTarget(true)
+    touchTargetSlot = slotUnderMouse
+    self.touchTargetSlot = touchTargetSlot
+    touchTargetSlot:setTouchTarget(true)
   end
 
   local state = self.deviceState[touchConfig.id]
@@ -349,10 +349,10 @@ function InputDeviceOverlay:processTouchHold(dt, touchConfig)
   self.escapeHoldTime = 0
 
   local progress = math.min(state.holdTime / self.holdThreshold, 1)
-  self.touchTargetSlot:setHoldProgress(progress, "touch")
+  touchTargetSlot:setHoldProgress(progress, "touch")
 
   if state.holdTime >= self.holdThreshold and not state.confirmTriggered then
-    self:assignTouchToSlot(touchConfig, self.touchTargetSlot)
+    self:assignTouchToSlot(touchConfig, touchTargetSlot)
     state.confirmTriggered = true
   elseif state.holdTime < self.holdThreshold then
     state.confirmTriggered = false
@@ -378,9 +378,10 @@ function InputDeviceOverlay:assignTouchToSlot(touchConfig, targetSlot)
 end
 
 function InputDeviceOverlay:clearTouchTarget()
-  if self.touchTargetSlot then
-    self.touchTargetSlot:setTouchTarget(false)
-    self.touchTargetSlot:setHoldProgress(0, nil)
+  local touchTargetSlot = self.touchTargetSlot
+  if touchTargetSlot then
+    touchTargetSlot:setTouchTarget(false)
+    touchTargetSlot:setHoldProgress(0, nil)
     self.touchTargetSlot = nil
   end
   local state = self.deviceState[self:getTouchDescriptor().id]
@@ -488,8 +489,9 @@ function InputDeviceOverlay:close()
   self:givePressesBack()
   inputManager:ignoreHeldKeysUntilReleased()
 
-  if self.onClose then
-    self.onClose()
+  local onClose = self.onClose
+  if onClose then
+    onClose()
   end
 end
 
@@ -502,8 +504,9 @@ end
 function InputDeviceOverlay:onBackPressed()
   self:playCancelSfx()
   self:close()
-  if self.onCancel then
-    self.onCancel()
+  local onCancel = self.onCancel
+  if onCancel then
+    onCancel()
   end
 end
 

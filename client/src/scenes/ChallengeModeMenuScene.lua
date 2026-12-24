@@ -26,7 +26,8 @@ end
 -- New Game, on a menu scene it owns.
 ---@class ChallengeModeMenuScene : Scene
 ---@field save ChallengeModeSave
----@field page MenuPage the difficulties
+---@field page MenuPage
+---@field menuRows MenuRows the difficulties
 local ChallengeModeMenuScene = class(
   function(self, sceneParams)
     self:setMenuBackground()
@@ -45,9 +46,10 @@ ChallengeModeMenuScene.name = "ChallengeModeMenuScene"
 ---@param run ChallengeRun?
 function ChallengeModeMenuScene:goToCharacterSelect(difficulty, run)
   local stack = GAME.navigationStack
-  GAME.battleRoom = ChallengeMode.create(difficulty, self.save, run)
-  GAME.battleRoom.openedFromScene = stack.scenes[stack:findScene(self) - 1]
-  stack:replaceFrom(self, MatchSetupScenes.createForRoom(GAME.battleRoom))
+  local challengeMode = ChallengeMode.create(difficulty, self.save, run)
+  GAME.battleRoom = challengeMode
+  challengeMode.openedFromScene = stack.scenes[stack:findScene(self) - 1]
+  stack:replaceFrom(self, MatchSetupScenes.createForRoom(challengeMode))
 end
 
 ---@return string
@@ -57,7 +59,7 @@ end
 
 -- Shows the difficulties again on coming back to them
 function ChallengeModeMenuScene:refresh()
-  self.page:refresh()
+  self.menuRows:refresh()
 end
 
 -- Returns the badges of the difficulty's row: its unfinished run's stage and continues, else its best beaten run's continues, none
@@ -90,9 +92,11 @@ function ChallengeModeMenuScene:createDiscardWarningScene(difficulty)
       self.save:discardRun(difficulty)
       self:goToCharacterSelect(difficulty)
     end},
-    {title = "back", backs = true},
-  }, onEnter = function(page)
-    page.menu:setSelectedIndex(WARNING_BACK_INDEX)
+    {title = "back", backs = true, open = function()
+      GAME.navigationStack:pop()
+    end},
+  }, onEnter = function(menuRows)
+    menuRows.menu:setSelectedIndex(WARNING_BACK_INDEX)
   end})
 end
 
@@ -141,12 +145,13 @@ function ChallengeModeMenuScene:load(sceneParams)
                           return self:createDifficultyScene(difficulty)
                         end}
   end
-  self.page = ui.MenuPage({title = "menu_challenge", rows = rows, onBack = function()
+  self.menuRows = ui.MenuRows({rows = rows})
+  local page = ui.MenuPage({content = self.menuRows, onBack = function()
     GAME.navigationStack:pop()
   end})
-  self.page.menu:setSelectedIndex(self.save:getLastDifficulty() or 1)
-  self:showPage()
-  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
+  self.menuRows.menu:setSelectedIndex(self.save:getLastDifficulty() or 1)
+  self:showPage(page)
+  self.uiRoot:focusChild(page, InputSource.anyPlayer)
 end
 
 return ChallengeModeMenuScene

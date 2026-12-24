@@ -144,9 +144,10 @@ function PlayerInputDeviceSlot:createDeviceIcon()
     local controllerImageVariant = nil
     local deviceNumber = nil
 
-    if self.assignedDevice then
-      controllerImageVariant = self.assignedDevice.controllerImageVariant
-      deviceNumber = self.assignedDevice.deviceNumber
+    local assignedDevice = self.assignedDevice
+    if assignedDevice then
+      controllerImageVariant = assignedDevice.controllerImageVariant
+      deviceNumber = assignedDevice.deviceNumber
     elseif self.pendingDeviceType and self.parentOverlay then
       for _, config in ipairs(inputManager:getAssignableDevices()) do
         if config.deviceType == self.pendingDeviceType then
@@ -172,8 +173,9 @@ end
 -- Shows the device icon for the assigned device, or the one being held, and hides it while there is neither
 function PlayerInputDeviceSlot:updateDeviceIcon()
   local deviceType = nil
-  if self.assignedDevice and self.assignedDevice.deviceType then
-    deviceType = self.assignedDevice.deviceType
+  local assignedDevice = self.assignedDevice
+  if assignedDevice and assignedDevice.deviceType then
+    deviceType = assignedDevice.deviceType
   elseif self.pendingDeviceType and self.holdProgress > 0 then
     deviceType = self.pendingDeviceType
   end

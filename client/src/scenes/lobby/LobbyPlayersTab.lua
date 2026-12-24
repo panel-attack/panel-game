@@ -52,8 +52,8 @@ end
 -- The lobby's tab of the players not in a room and the rooms, under a note from the lobby. Opening a player shows a card of
 -- what they can be challenged to over the lobby.
 ---@class LobbyPlayersTab
----@field options MenuPageOptions the tab as the page shows it
----@field page MenuPage? the page showing the tab, nil until it is shown on one
+---@field options MenuRowsTabOptions the tab as the lobby's menu shows it
+---@field menuRows MenuRows? the lobby's menu, nil until it is made of the tabs
 ---@field netClient NetClient
 ---@field localPlayer Player you, whose own row is among the players
 ---@field screen UiElement the root of the lobby's scene, which the challenges show over
@@ -79,14 +79,18 @@ function(self, netClient, localPlayer, screen)
                   end}
 end)
 
----@param page MenuPage the page that shows the tab
-function LobbyPlayersTab:setPage(page)
-  self.page = page
+---@param menuRows MenuRows the lobby's menu, which has the tab
+function LobbyPlayersTab:setMenuRows(menuRows)
+  self.menuRows = menuRows
 end
 
----@return boolean # whether the page shows the tab's rows
-function LobbyPlayersTab:isShown()
-  return self.page ~= nil and self.page:getPickedTab() == self.options
+---@return MenuRows? # the lobby's menu while it shows the tab, nil while it shows another
+function LobbyPlayersTab:getShownMenuRows()
+  local menuRows = self.menuRows
+  if menuRows and menuRows.shown == self.options then
+    return menuRows
+  end
+  return nil
 end
 
 -- Returns the row of a player in the lobby beside the picture of their league, their rating shimmering over its circle. Another
@@ -157,13 +161,15 @@ end
 ---@param lobbyData PersonalizedLobbyDataV2
 function LobbyPlayersTab:showLobby(lobbyData)
   self:buildLobbyRows(lobbyData)
-  if self:isShown() then
-    self.page:refresh()
+  local menuRows = self:getShownMenuRows()
+  if menuRows then
+    menuRows:refresh()
   end
-  if self:hasChallengesShowing() then
-    local player = lobbyData.players[self.challengeOverlay.publicId]
+  local challengeOverlay = self.challengeOverlay
+  if challengeOverlay and not challengeOverlay.isClosed then
+    local player = lobbyData.players[challengeOverlay.publicId]
     if player and not player.roomNumber then
-      self.challengeOverlay:showLobby(lobbyData)
+      challengeOverlay:showLobby(lobbyData)
     else
       self:closeChallenges()
     end
@@ -173,19 +179,22 @@ end
 -- Shows the card of what the player can be challenged to over the lobby until a back takes it away
 ---@param publicId PublicPlayerID
 function LobbyPlayersTab:showChallenges(publicId)
-  self.challengeOverlay = ChallengeOverlay(self.netClient, self.localPlayer, self.netClient.lobbyDataV2, publicId)
-  self.challengeOverlay:show(self.screen)
+  local challengeOverlay = ChallengeOverlay(self.netClient, self.localPlayer, self.netClient.lobbyDataV2, publicId)
+  self.challengeOverlay = challengeOverlay
+  challengeOverlay:show(self.screen)
 end
 
 ---@return boolean # whether a player's challenges show over the lobby
 function LobbyPlayersTab:hasChallengesShowing()
-  return self.challengeOverlay ~= nil and not self.challengeOverlay.isClosed
+  local challengeOverlay = self.challengeOverlay
+  return challengeOverlay ~= nil and not challengeOverlay.isClosed
 end
 
 -- Takes the challenges showing away, picking none
 function LobbyPlayersTab:closeChallenges()
-  if self:hasChallengesShowing() then
-    self.challengeOverlay:takeAway()
+  local challengeOverlay = self.challengeOverlay
+  if challengeOverlay and not challengeOverlay.isClosed then
+    challengeOverlay:takeAway()
   end
 end
 
@@ -216,8 +225,9 @@ function LobbyPlayersTab:showHeading()
   local heading = self:getHeading()
   if heading ~= self.shownHeading then
     self.shownHeading = heading
-    if self:isShown() then
-      self.page:refresh()
+    local menuRows = self:getShownMenuRows()
+    if menuRows then
+      menuRows:refresh()
     end
   end
 end
@@ -225,8 +235,9 @@ end
 -- Keeps the note over the players and the playing rooms' times current while the tab shows
 function LobbyPlayersTab:update()
   self:showHeading()
-  if self:isShown() then
-    self.roomRows:showTimes(self.page)
+  local menuRows = self:getShownMenuRows()
+  if menuRows then
+    self.roomRows:showTimes(menuRows)
   end
 end
 

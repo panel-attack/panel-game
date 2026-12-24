@@ -16,8 +16,6 @@ local function rollbackPastAttackTest()
   StackReplayTestingUtils:simulateMatchUntil(match, startClock)
   local stack1 = match.stacks[1]
   local stack2 = match.stacks[2]
-  ---@cast stack1 Stack
-  ---@cast stack2 Stack
   StackReplayTestingUtils:simulateStack(stack1, aheadTime)
 
   -- Simulate to a point P1 has sent an attack to P2
@@ -62,8 +60,6 @@ local function rollbackNotPastAttackTest()
   StackReplayTestingUtils:simulateMatchUntil(match, startClock)
   local stack1 = match.stacks[1]
   local stack2 = match.stacks[2]
-  ---@cast stack1 Stack
-  ---@cast stack2 Stack
   StackReplayTestingUtils:simulateStack(stack1, aheadTime)
 
   -- Simulate to a point P1 has sent an attack to P2
@@ -100,7 +96,6 @@ end
 local function rollbackFullyPastAttack()
   local match = StackReplayTestingUtils:setupReplayWithPath(testReplayFolder .. "v046-2023-02-01-05-38-16-vsSelf-L8.txt")
   local stack = match.stacks[1]
-  ---@cast stack Stack
   local outgoingGarbage = stack.outgoingGarbage
 
   StackReplayTestingUtils:simulateMatchUntil(match, 360)
@@ -140,33 +135,31 @@ local function rollbackFullyPastAttack()
 
   StackReplayTestingUtils:simulateMatchUntil(match, 637)
   local chainGarbage = outgoingGarbage.stagedGarbage[2]
-  ---@cast chainGarbage ChainGarbage
   assert(chainGarbage ~= nil)
   assert(chainGarbage.height == 3)
-  assert(chainGarbage.linkTimes[1] == 240)
-  assert(chainGarbage.linkTimes[2] == 311)
-  assert(chainGarbage.linkTimes[3] == 383)
+  assert(assert(chainGarbage.linkTimes)[1] == 240)
+  assert(assert(chainGarbage.linkTimes)[2] == 311)
+  assert(assert(chainGarbage.linkTimes)[3] == 383)
   assert(chainGarbage.finalizedClock == 448)
 
   match:debugRollbackAndCaptureState(570)
   chainGarbage = outgoingGarbage.stagedGarbage[2]
-  ---@cast chainGarbage ChainGarbage
   assert(chainGarbage ~= nil)
   assert(chainGarbage.height == 2)
-  assert(chainGarbage.linkTimes[1] == 240)
-  assert(chainGarbage.linkTimes[2] == 311)
-  assert(chainGarbage.linkTimes[3] == nil)
+  assert(assert(chainGarbage.linkTimes)[1] == 240)
+  assert(assert(chainGarbage.linkTimes)[2] == 311)
+  assert(assert(chainGarbage.linkTimes)[3] == nil)
   assert(chainGarbage.finalizedClock == nil)
 
   StackReplayTestingUtils:fullySimulateMatch(match)
   local t = outgoingGarbage.garbageInTransit[534]
   assert(t[1] ~= nil)
   assert(t[1].isChain)
-  ---@cast t ChainGarbage
   assert(t[1].height == 3)
-  assert(t[1].linkTimes[1] == 240)
-  assert(t[1].linkTimes[2] == 311)
-  assert(t[1].linkTimes[3] == 383)
+  local linkTimes = assert(t[1].linkTimes)
+  assert(linkTimes[1] == 240)
+  assert(linkTimes[2] == 311)
+  assert(linkTimes[3] == 383)
   assert(t[1].finalizedClock == 448)
   assert(not t[2].isChain and t[2].width == 3 and t[2].frameEarned == 156)
   assert(match ~= nil)
@@ -219,7 +212,6 @@ local function testRollbackDeterminism()
 
   StackReplayTestingUtils:simulateMatchUntil(match, startClock)
   local stack1 = match.stacks[1]
-  ---@cast stack1 Stack
   local outgoingGarbage = stack1.outgoingGarbage
 
   local function captureState()
@@ -367,7 +359,6 @@ local function testRollbackRestoresPreviousShakeTime()
 
   StackReplayTestingUtils:simulateMatchUntil(match, rollbackFrame - 1)
   local stack1 = match.stacks[1]
-  ---@cast stack1 Stack
   local shakeTimeOnPreviousFrame = stack1.shake_time
   assert(shakeTimeOnPreviousFrame > 0, "picked a frame the stack is not shaking on")
 
@@ -391,7 +382,6 @@ local function testDeinitReturnsPanelStorageToThePool()
   local match = StackReplayTestingUtils:setupReplayWithPath(testReplayFolder .. "v046-2023-01-28-02-39-32-JamBox-L10-vs-Galadic97-L10-Casual-P1wins.txt")
   StackReplayTestingUtils:simulateMatchUntil(match, 300)
   local stack1 = match.stacks[1]
-  ---@cast stack1 Stack
 
   local storedWithPanels = 0
   for i = 1, stack1.rollbackBuffer.size do
@@ -451,7 +441,6 @@ local function testDivergenceCheckCatchesATamperedBoard()
   local captureFrame = 500
   StackReplayTestingUtils:simulateMatchUntil(match, captureFrame)
   local stack1 = match.stacks[1]
-  ---@cast stack1 Stack
 
   match:debugRollbackAndCaptureState(captureFrame - 20)
   local panel = stack1.panels[1][1]
@@ -474,7 +463,6 @@ local function testDeinitClearsPanelStorageBeforePoolingIt()
   local match = StackReplayTestingUtils:setupReplayWithPath(testReplayFolder .. "v046-2023-01-28-02-39-32-JamBox-L10-vs-Galadic97-L10-Casual-P1wins.txt")
   StackReplayTestingUtils:simulateMatchUntil(match, 300)
   local stack1 = match.stacks[1]
-  ---@cast stack1 Stack
 
   local pooledPanel
   for i = 1, stack1.rollbackBuffer.size do
@@ -502,7 +490,6 @@ local function testCapturingStateDoesNotMutateTheStack()
   local match = StackReplayTestingUtils:setupReplayWithPath(testReplayFolder .. "v046-2023-01-28-02-39-32-JamBox-L10-vs-Galadic97-L10-Casual-P1wins.txt")
   StackReplayTestingUtils:simulateMatchUntil(match, 300)
   local stack1 = match.stacks[1]
-  ---@cast stack1 Stack
 
   local extraRow = #stack1.panels + 1
   stack1.panels[extraRow] = {}
@@ -527,7 +514,6 @@ local function testDebugCaptureSkipsAStackThatDoesNotRollBack()
   local clockGoal = 480
   StackReplayTestingUtils:simulateMatchUntil(match, 500)
   local stack2 = match.stacks[2]
-  ---@cast stack2 Stack
 
   assert(stack2:rollbackRewindToFrame(clockGoal, false), "could not put P2 on the rollback target")
   match:debugRollbackAndCaptureState(clockGoal)

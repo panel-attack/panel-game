@@ -67,14 +67,18 @@ local function markSubtreesDrawingNothing(node, parent, parents, isBaked)
   return drawsNothing
 end
 
+-- The part of the canvas a run's image covers
+---@class RunArea
+---@field x0 number
+---@field y0 number
+---@field x1 number
+---@field y1 number
+
 -- Returns the run's area on the canvas inside the shown area, on whole pixels at the given density, or nil if none of it shows
 ---@param run Drawable[]
 ---@param worlds table<Drawable, love.Transform>
 ---@param scale number
----@return number? x0
----@return number? y0
----@return number? x1
----@return number? y1
+---@return RunArea?
 local function runArea(run, worlds, scale)
   local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
   for _, node in ipairs(run) do
@@ -93,30 +97,30 @@ local function runArea(run, worlds, scale)
   if x1 <= x0 or y1 <= y0 then
     return nil
   end
-  return x0, y0, x1, y1
+  return {x0 = x0, y0 = y0, x1 = x1, y1 = y1}
 end
 
 -- Draws the run's parts into an image of their area at the given density, one pixel a unit
 ---@param run Drawable[]
 ---@param worlds table<Drawable, love.Transform>
 ---@param scale number
----@param x0 number
----@param y0 number
----@param x1 number
----@param y1 number
+---@param area RunArea
 ---@return love.Texture
-local function drawRun(run, worlds, scale, x0, y0, x1, y1)
-  local pixelWidth = math.round((x1 - x0) * scale)
-  local pixelHeight = math.round((y1 - y0) * scale)
+local function drawRun(run, worlds, scale, area)
+  local pixelWidth = math.round((area.x1 - area.x0) * scale)
+  local pixelHeight = math.round((area.y1 - area.y0) * scale)
   -- kept at one pixel a unit and scaled down where it's drawn, as LÖVE rounds an image's size in points to whole points
   return GraphicsUtil.renderToTexture(pixelWidth, pixelHeight, function()
     love.graphics.scale(scale)
-    love.graphics.translate(-x0, -y0)
+    love.graphics.translate(-area.x0, -area.y0)
     for _, node in ipairs(run) do
-      love.graphics.push()
-      love.graphics.applyTransform(worlds[node])
-      node:drawSelf()
-      love.graphics.pop()
+      local drawSelf = node.drawSelf
+      if drawSelf then
+        love.graphics.push()
+        love.graphics.applyTransform(worlds[node])
+        drawSelf(node)
+        love.graphics.pop()
+      end
     end
   end, 1, love.graphics.getDefaultFilter())
 end
@@ -127,8 +131,10 @@ end
 ---@return Drawable
 local function runAnchor(run, parents)
   local anchor = run[1]
-  while parents[anchor] and parents[anchor].drawsNothing do
-    anchor = parents[anchor]
+  local parent = parents[anchor]
+  while parent and parent.drawsNothing do
+    anchor = parent
+    parent = parents[anchor]
   end
   return anchor
 end
@@ -143,9 +149,9 @@ function AnimationBaker.bake(drawables, worlds, scale)
   local baked = {}
   local isBaked = {}
   for _, run in ipairs(AnimationBaker.findStillRuns(drawables)) do
-    local x0, y0, x1, y1 = runArea(run, worlds, scale)
-    if x0 then
-      baked[#baked + 1] = {run = run, texture = drawRun(run, worlds, scale, x0, y0, x1, y1), x = x0, y = y0}
+    local area = runArea(run, worlds, scale)
+    if area then
+      baked[#baked + 1] = {run = run, texture = drawRun(run, worlds, scale, area), x = area.x0, y = area.y0}
     end
     for _, node in ipairs(run) do
       node.texture = nil

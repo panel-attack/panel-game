@@ -5,6 +5,8 @@ local Label = require("client.src.ui.Label")
 local InputSource = require("client.src.input.InputSource")
 
 ---@class MessageTransition : Transition
+---@field message string the text shown, or its localization key when it is translated
+---@field label Label shows the message
 ---@overload fun(startTime: number, duration: number, message: string, translate: boolean?): table
 local MessageTransition = class(
 function(transition, startTime, duration, message, translate)
@@ -15,6 +17,8 @@ function(transition, startTime, duration, message, translate)
   transition.label = Label.createBody({text = message, translate = translate})
   transition.uiRoot:setLayoutRule("childAlignment", Layout.CENTER)
   transition.uiRoot:addChild(transition.label)
+  transition.uiRoot.isFocusRoot = true
+  transition.uiRoot:focusChild(transition.label, InputSource.anyPlayer)
   -- a select or a back skips the rest of the message
   transition.uiRoot.activate = function()
     transition.progress = 1

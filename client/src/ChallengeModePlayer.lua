@@ -47,6 +47,12 @@ local function characterForStageNumber(stageNumber)
   return character
 end
 
+---@param match Match
+---@return SimulatedStack
+function ChallengeModePlayer:createEngineStack(match)
+  return match:createSimulatedStackWithSettings(self.settings.attackEngineSettings, self.settings.healthSettings)
+end
+
 ---@param engineStack SimulatedStack
 ---@return ChallengeModePlayerStack
 function ChallengeModePlayer:createClientStack(engineStack)
@@ -60,9 +66,7 @@ function ChallengeModePlayer:createClientStack(engineStack)
     healthSettings = self.settings.healthSettings,
   }
 
-  self.stack = ChallengeModePlayerStack(args)
-
-  return self.stack
+  return ChallengeModePlayerStack(args)
 end
 
 function ChallengeModePlayer:setCharacterForStage(stageNumber)
@@ -75,7 +79,7 @@ function ChallengeModePlayer:setWantsReady(wantsReady)
   self:emitSignal("wantsReadyChanged", true)
 end
 
----@param stackMetadata SimulatedStackMetadata
+---@param stackMetadata StackMetadata
 ---@return ChallengeModePlayer
 function ChallengeModePlayer.createFromReplayMetadata(stackMetadata)
   local player = ChallengeModePlayer(stackMetadata.stackIndex)

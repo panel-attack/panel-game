@@ -109,13 +109,14 @@ end
 -- notification sound, or a single player mode the player asked for, which opens quietly
 local function openCreatedRoom(self, createRoomMessage)
   resetLobbyData(self)
-  GAME.battleRoom = BattleRoom.createFromServerMessage(createRoomMessage, self.leagueLadder)
-  self.room = GAME.battleRoom
-  if #self.room.players > 1 then
+  local room = BattleRoom.createFromServerMessage(createRoomMessage, self.leagueLadder)
+  GAME.battleRoom = room
+  self.room = room
+  if #room.players > 1 then
     love.window.requestAttention()
     SoundController:playSfx(themes[config.theme].sounds.notification)
   end
-  GAME.navigationStack:push(MatchSetupScenes.createForRoom(self.room))
+  GAME.navigationStack:push(MatchSetupScenes.createForRoom(room))
   self.state = states.ROOM
 end
 
@@ -127,11 +128,12 @@ end
 
 ---@param self NetClient
 local function processGameResultMessage(self, message)
-  if not self.room then
+  local room = self.room
+  if not room then
     return
   end
 
-  for _, roomPlayer in ipairs(self.room.players) do
+  for _, roomPlayer in ipairs(room.players) do
     local messagePlayer = message.gameResult[roomPlayer.playerNumber]
     roomPlayer:setWinCount(messagePlayer.winCount)
 
@@ -140,7 +142,7 @@ local function processGameResultMessage(self, message)
     end
   end
 
-  self.room:updateWinrates()
+  room:updateWinrates()
   self:setState(states.ROOM)
 end
 
@@ -178,28 +180,29 @@ local function processLeaveConfirmation(self, message)
 end
 
 local function processTauntMessage(self, message)
-  if not self.room then
+  local room = self.room
+  if not room then
     return
   end
 
-  local characterId = tableUtils.first(self.room.players, function(player)
+  local tauntingPlayer = assert(tableUtils.first(room.players, function(player)
     return player.playerNumber == message.player_number
-  end).settings.characterId
-  characters[characterId]:playTaunt(message.type, message.index)
+  end), "the server sent a taunt of a player who isn't in the room")
+  characters[tauntingPlayer.settings.characterId]:playTaunt(message.type, message.index)
 end
 
 ---@param self NetClient
 ---@param message { replay: ReplayV3, [string]: any }
 local function processMatchStartMessage(self, message)
-  if not self.room then
+  local room = self.room
+  if not room then
     return
   end
 
-  for j, player in ipairs(self.room.players) do
+  for j, player in ipairs(room.players) do
     for i, metadata in ipairs(message.replay.metadata.stacks) do
       if player.playerNumber == metadata.stackIndex then
         if player.human then
-          ---@cast metadata StackMetadata
           if metadata.level and metadata.level ~= player.settings.level then
             player:setLevel(metadata.level)
           end
@@ -227,19 +230,20 @@ local function processMatchStartMessage(self, message)
           end
 
           if player.isLocal then
+            local lastUsedInputConfiguration = player.lastUsedInputConfiguration
             if not player.inputConfiguration then
               -- fallback in case the player lost their input config while the server sent the message
               if player.settings.inputMethod == "touch" then
                 player:restrictInputs(GAME.input.getTouchInputConfiguration())
-              elseif player.lastUsedInputConfiguration then
-                if player.lastUsedInputConfiguration.deviceType == "touch" then
+              elseif lastUsedInputConfiguration then
+                if lastUsedInputConfiguration.deviceType == "touch" then
                   -- there is no configuration and the last one is a touch configuration
                   -- while we could assume that the player wanted to use touch after all, if the server reports the setting as controller, we can no longer change
                   -- because the other client already has us clocked as controller and the inputs have to match
                   -- there is no way to know which input configuration the player would want to use in this scenario so throw an error
                   error("Player's input configuration does not match input method " .. player.settings.inputMethod .. " sent by server.")
                 else
-                  player:restrictInputs(player.lastUsedInputConfiguration)
+                  player:restrictInputs(lastUsedInputConfiguration)
                 end
               end
             end
@@ -250,17 +254,17 @@ local function processMatchStartMessage(self, message)
     end
   end
 
-  if self.room.match then
+  if room.match then
     -- a match still in progress when receiving a match start means a spectator is behind on it or catching up to it
     -- deinit and nil to cancel it, and let go of its end so it can't end the new match should it still run to its end
-    self.room.match:disconnectSignal("matchEnded", self.room)
-    self.room.match:deinit()
-    self.room.match = nil
+    room.match:disconnectSignal("matchEnded", room)
+    room.match:deinit()
+    room.match = nil
 
     -- although the most important thing is replacing the on-going transition but startMatch already does that as a default
   end
 
-  local match = self.room:startMatch(message.replay)
+  local match = room:startMatch(message.replay)
   self:setState(states.INGAME)
   if match.supportsPause and match:hasLocalPlayer() then
     match:connectSignal("pauseChanged", self, self.sendPauseToggle)
@@ -269,7 +273,8 @@ end
 
 ---@param self NetClient
 local function processRankedStatusMessage(self, message)
-  if not self.room then
+  local room = self.room
+  if not room then
     return
   end
 
@@ -281,7 +286,7 @@ local function processRankedStatusMessage(self, message)
   if message.caveats then
     comments = comments .. table.concat(message.caveats, "\n")
   end
-  self.room:updateRankedStatus(rankedStatus, comments)
+  room:updateRankedStatus(rankedStatus, comments)
 end
 
 local function processMenuStateMessage(player, message)
@@ -298,9 +303,10 @@ end
 
 ---@param self NetClient
 local function processInputMessage(self, message)
-  if self.room and self.room.match then
+  local room = self.room
+  if room and room.match then
     for type, data in pairs(message) do
-      self.room.match:receiveInput(type, data)
+      room.match:receiveInput(type, data)
     end
   end
 end
@@ -325,38 +331,40 @@ local function spectate2pVsOnlineMatch(self, spectateRequestGrantedMessage)
   -- a grant that arrives after the request timed out still made the server count the client as a spectator, so it is taken too
   self.pendingResponses.spectateResponse = nil
   resetLobbyData(self)
-  GAME.battleRoom = BattleRoom.createFromServerMessage(spectateRequestGrantedMessage, self.leagueLadder)
-  self.room = GAME.battleRoom
-  if GAME.battleRoom.match then
+  local room = BattleRoom.createFromServerMessage(spectateRequestGrantedMessage, self.leagueLadder)
+  GAME.battleRoom = room
+  self.room = room
+  if room.match then
     self.state = states.INGAME
-    local vsScene = GameBaseScene({match = GAME.battleRoom.match})
+    local vsScene = GameBaseScene({match = room.match})
     vsScene:load()
-    GAME.battleRoom.matchScene = vsScene
+    room.matchScene = vsScene
     local catchUp = GameCatchUpScene(vsScene)
     -- character select goes under the match, so the pop on match end returns to it and not to the lobby; both pushes are
     -- done at once, so it isn't shown
-    GAME.navigationStack:push(MatchSetupScenes.createForRoom(self.room))
+    GAME.navigationStack:push(MatchSetupScenes.createForRoom(room))
     GAME.navigationStack:push(catchUp)
   else
     self.state = states.ROOM
-    GAME.navigationStack:push(MatchSetupScenes.createForRoom(self.room))
+    GAME.navigationStack:push(MatchSetupScenes.createForRoom(room))
   end
 end
 
 ---@param self NetClient
 local function handleGameAbort(self, gameAbortMessage)
-  if self.room and self.state == states.INGAME and not self.room.match then
+  local room = self.room
+  if room and self.state == states.INGAME and not room.match then
     -- the match already ended here and its game over screen returns to character select on its own,
     -- but the server sends no result for an aborted match
     self.state = states.ROOM
-  elseif self.room and self.state == states.INGAME then
+  elseif room and self.state == states.INGAME then
     -- we're ending the game via an abort so we don't want to enter the standard onMatchEnd callback
-    self.room.match:disconnectSignal("matchEnded", self.room)
+    room.match:disconnectSignal("matchEnded", room)
     -- instead we actively abort the match ourselves
-    self.room.match:abort()
-    self.room.match:deinit()
+    room.match:abort()
+    room.match:deinit()
     -- and return the room to character select the way the callback would have
-    self.room:endMatch()
+    room:endMatch()
     self.state = states.ROOM
     if gameAbortMessage.source ~= GAME.localPlayer.name then
       -- only pop if the local player is not the source of the abort, whom the server always names
@@ -597,8 +605,9 @@ end
 
 ---@param clientMatch ClientMatch
 function NetClient:sendPauseToggle(clientMatch)
-  if self:isConnected() and self.room and self.room.roomNumber then
-    self.tcpClient:sendRequest(ClientMessages.sendPauseToggle(self.room.roomNumber, clientMatch.isPaused))
+  local room = self.room
+  if self:isConnected() and room and room.roomNumber then
+    self.tcpClient:sendRequest(ClientMessages.sendPauseToggle(room.roomNumber, clientMatch.isPaused))
   end
 end
 
@@ -662,8 +671,9 @@ end
 ---@param rating number? a player's rating, nil for a player without one
 ---@return string? # the name of the rating's league, nil without a rating or without the league ladder the server sends at login
 function NetClient:getLeagueName(rating)
-  if self.leagueLadder then
-    return self.leagueLadder:getLeagueName(rating)
+  local leagueLadder = self.leagueLadder
+  if leagueLadder then
+    return leagueLadder:getLeagueName(rating)
   end
   return nil
 end
@@ -837,7 +847,8 @@ end
 ---@param publicId PublicPlayerID
 ---@return PingSummary?
 function NetClient:pingOf(publicId)
-  return self.pings and self.pings[publicId]
+  local pings = self.pings
+  return pings and pings[publicId]
 end
 
 ---@param state NetClientStates

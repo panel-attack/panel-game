@@ -35,6 +35,8 @@ local floor, min, max = math.floor, math.min, math.max
 ---@field analytic table
 ---@field player Player
 ---@field swapHint {row: integer, column: integer, swapCount: integer}? the pair a puzzle hint asks a touch player to swap, until their next swap
+---@field level integer? the level of a player in the modern style
+---@field difficulty integer? the difficulty of a player in the classic style
 ---@field difficultyPanel BackingPanel? the panel naming the classic difficulty, created when it is first drawn
 
 -- A client side stack that wraps an engine Stack
@@ -306,6 +308,24 @@ end
 ---------------------------------------------
 --- Overwrites for parent class functions ---
 ---------------------------------------------
+
+---@param stackIndex integer the index of the engine's stack in the replay
+---@return StackMetadata
+function PlayerStack:toReplayMetadata(stackIndex)
+  local metadata = ClientStack.toReplayMetadata(self, stackIndex)
+  metadata.name = self.player.name
+  metadata.publicId = self.player.publicId
+  if self.level then
+    metadata.level = self.level
+  else
+    metadata.difficulty = self.difficulty
+  end
+  local analytics = self.analytic.data
+  analytics.score = self.engine.score
+  analytics.rating = self.player.rating
+  metadata.analytics = analytics
+  return metadata
+end
 
 -- Should be called prior to clearing the stack.
 -- Consider recycling any memory that might leave around a lot of garbage.
@@ -1008,7 +1028,8 @@ end
 
 ---@return {row: integer, column: integer}? swapHint the pair to swap, nil once the player swapped after the hint was given
 function PlayerStack:currentSwapHint()
-  if self.swapHint and self.swapHint.swapCount ~= self.engine.swapCount then
+  local swapHint = self.swapHint
+  if swapHint and swapHint.swapCount ~= self.engine.swapCount then
     self.swapHint = nil
   end
   return self.swapHint
@@ -1116,11 +1137,12 @@ function PlayerStack:drawLevel()
   end
 end
 
--- Returns the panel naming the stack's difficulty, a tile of the menu's cards on the plate the menu puts under text over a picture
+-- Returns the panel naming the difficulty, a tile of the menu's cards on the plate the menu puts under text over a picture
+---@param difficulty integer
 ---@return BackingPanel
-function PlayerStack:createDifficultyPanel()
+function PlayerStack.createDifficultyPanel(difficulty)
   local panel = BackingPanel({layoutRules = {sizing = {horizontal = Layout.fixed(DIFFICULTY_PANEL_WIDTH), vertical = Layout.FIT}}})
-  local name = loc(LevelPresets.CLASSIC_DIFFICULTY_NAME_KEYS[self.difficulty])
+  local name = loc(LevelPresets.CLASSIC_DIFFICULTY_NAME_KEYS[difficulty])
   local tile = MenuCardTile({caption = "difficulty", value = name, centersText = true})
   tile:setLayoutRule("padding", MenuCardTile.NARROW_PADDING)
   panel:addChild(tile)
@@ -1129,17 +1151,18 @@ end
 
 -- Draws the difficulty's panel centered on where the level's label and number would be
 function PlayerStack:drawDifficulty()
-  self.difficultyPanel = self.difficultyPanel or self:createDifficultyPanel()
-  self.difficultyPanel:layOut()
+  local difficultyPanel = self.difficultyPanel or PlayerStack.createDifficultyPanel(self.difficulty)
+  self.difficultyPanel = difficultyPanel
+  difficultyPanel:layOut()
 
   local levelScale = self.theme.level_Scale
   local centerX = self:elementOriginXWithOffset(self.theme.level_Pos, false) + self.mirror_x * UNSCALED_LEVEL_WIDTH / 2 * levelScale
   local top = self:elementOriginYWithOffset(self.theme.levelLabel_Pos, false)
   local bottom = self:elementOriginYWithOffset(self.theme.level_Pos, false) + UNSCALED_LEVEL_HEIGHT * levelScale
-  local rect = self.difficultyPanel.layoutRect
+  local rect = difficultyPanel.layoutRect
   love.graphics.push("transform")
   love.graphics.translate(math.round(centerX - rect.width / 2), math.round((top + bottom - rect.height) / 2))
-  self.difficultyPanel:draw()
+  difficultyPanel:draw()
   love.graphics.pop()
 end
 
@@ -1437,7 +1460,8 @@ end
 local MAX_TAUNT_PER_10_SEC = 4
 
 function PlayerStack:can_taunt()
-  if GAME.battleRoom and GAME.battleRoom.gameScene and GAME.battleRoom.gameScene.shouldDisableTauntSounds and GAME.battleRoom.gameScene:shouldDisableTauntSounds() then
+  local battleRoom = GAME.battleRoom
+  if battleRoom and battleRoom.gameScene and battleRoom.gameScene.shouldDisableTauntSounds and battleRoom.gameScene:shouldDisableTauntSounds() then
     return false
   end
   return self.taunt_queue:len() < MAX_TAUNT_PER_10_SEC or self.taunt_queue:peek() + 10 < love.timer.getTime()

@@ -35,8 +35,7 @@ function ReplayRootMenu:createRowsAboveFolders()
     local row = ui.SettingRows.createConfigSwitchRow("rp_show_results", "show_replay_results", function()
       self:refresh()
     end)
-    row.translate = true
-    return row --[[@as ReplayBrowserRow]]
+    return {title = row.title, translate = true, createItem = row.createItem}
   end)
   return rows
 end

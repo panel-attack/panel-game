@@ -24,20 +24,20 @@ end
 ---@param screen LanguageSelectSetupScene
 ---@param languageCode LanguageCode
 local function highlight(screen, languageCode)
-  screen.page.menu:setSelectedIndex(Localization:getLanguageIndex(languageCode))
+  screen.menuRows.menu:setSelectedIndex(Localization:getLanguageIndex(languageCode))
 end
 
 -- A row for each language, named in its own language, at the bottom of the screen under a top bar asking for one
 local function testTheRowsNameEachLanguageInItself()
   withLanguageScreen(function(screen)
     local languages = Localization:getLanguages()
-    local items = screen.page.menu.menuItems
+    local items = screen.menuRows.menu.menuItems
     assertEqual(#items, #languages, "The rows")
     for i, language in ipairs(languages) do
       assertEqual(items[i].title.text, language.name, "The name of row " .. i)
       assert(not items[i].title.translate, "row " .. i .. "'s name is written as it is")
     end
-    assertEqual(screen.page.options.rowsAlignment, "bottom", "Where the rows sit")
+    assertEqual(screen.menuRows.shown.rowsAlignment, "bottom", "Where the rows sit")
     local topBar = screen.page.topBar
     assertEqual(topBar.heading.text, "Select your language", "The top bar's heading")
     assert(not topBar.backButton.isVisible, "the top bar has no back arrow")
@@ -52,7 +52,7 @@ local function testHighlightingALanguageTriesIt()
   withLanguageScreen(function(screen)
     highlight(screen, "FR")
     assertEqual(Localization:get_language(), "FR", "The language tried")
-    assert(screen.page.card == screen.card, "the card about the translation shows")
+    assert(screen.menuRows.card == screen.card, "the card about the translation shows")
     assertEqual(screen.disclaimer.shownText, loc("translation_disclaimer"), "The card's text, in French")
   end)
   logger.trace("passed test testHighlightingALanguageTriesIt")
@@ -64,7 +64,7 @@ local function testEnglishHasNoCard()
     highlight(screen, "FR")
     highlight(screen, "EN")
     assertEqual(Localization:get_language(), "EN", "The language tried")
-    assert(screen.page.card == nil, "English shows no card")
+    assert(screen.menuRows.card == nil, "English shows no card")
   end)
   logger.trace("passed test testEnglishHasNoCard")
 end
@@ -77,7 +77,7 @@ local function testChoosingALanguageKeepsIt()
       refreshes = refreshes + 1
     end}}
     highlight(screen, "FR")
-    screen.page.menu.menuItems[Localization:getLanguageIndex("FR")]:activate(TestInput.playerSource())
+    screen.menuRows.menu.menuItems[Localization:getLanguageIndex("FR")]:activate(TestInput.playerSource())
     assertEqual(config.language_code, "FR", "The language kept")
     assertEqual(recording.configWrites, 1, "The times the config was written")
     assertEqual(recording.pops, 1, "The times choosing left")

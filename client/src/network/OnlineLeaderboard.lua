@@ -31,7 +31,7 @@ function(self, report, leagueLadder, ownPublicPlayerID)
   self.players = {}
   local today = Time.getUTCToday()
   for rank, onlinePlayer in ipairs(report) do
-    local versusRating = onlinePlayer:getRating(GameModes.IDs.TWO_PLAYER_VS) --[[@as ModeRating]]
+    local versusRating = assert(onlinePlayer:getRating(GameModes.IDs.TWO_PLAYER_VS), "the server sent a ranked player without a versus rating")
     local player = {onlinePlayer = onlinePlayer, versusRating = versusRating, rank = rank,
                     isOwn = onlinePlayer.publicPlayerID ~= nil and onlinePlayer.publicPlayerID == ownPublicPlayerID,
                     daysSinceLastRankedGame = versusRating:getDaysSinceLastRankedGame(today)}

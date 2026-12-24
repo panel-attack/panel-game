@@ -64,8 +64,9 @@ function NavigationStack:endTransitionIfDone()
   local transition = self.transition
   if transition and transition.progress >= 1 then
     -- a popped scene is in neither the stack nor a transition once this one ends
-    if transition.oldScene then
-      transition.oldScene.uiRoot:setVisibility(false)
+    local oldScene = transition.oldScene
+    if oldScene then
+      oldScene.uiRoot:setVisibility(false)
     end
     local callback, scenesToEnter = self.callback, self.scenesToEnter
     self.callback = nil
@@ -111,24 +112,26 @@ function NavigationStack:finishShowingTopScene(callback, scenesToEnter)
 end
 
 -- Returns the music the scene on top of the scenes plays: its own, or when it inherits, that of the nearest scene below it naming
--- its own; none when no scene does
+-- its own; nil when that scene plays none or no scene names any
 ---@param scenes Scene[]
----@return MusicLabel[]|"none"
+---@return MusicLabel[]?
 local function findMusic(scenes)
   for i = #scenes, 1, -1 do
     local music = scenes[i].music
-    if music ~= "inherit" then
+    if type(music) == "table" then
       return music
+    elseif music == "none" then
+      return nil
     end
   end
-  return "none"
+  return nil
 end
 
 -- Returns the theme's track for the first of the labels it has one for, while menu music is on
----@param music MusicLabel[]|"none"
+---@param music MusicLabel[]?
 ---@return Music?
 local function findThemeTrack(music)
-  if music ~= "none" and config.enableMenuMusic then
+  if music and config.enableMenuMusic then
     for _, label in ipairs(music) do
       if GAME.theme.musics[label] then
         return GAME.theme.musics[label]
@@ -159,11 +162,18 @@ function NavigationStack:showHintsOfActiveScene()
   self.hintBar:setActions(scene:getHintActions())
 end
 
+-- Returns whether the hint bar is drawn: not while a scene in front of the stack has a focus, whose hints are then shown
+---@return boolean
+function NavigationStack:isShowingHints()
+  local focusRoot = self:getRoot():findFocusRoot()
+  return focusRoot == nil or focusRoot.parent == self
+end
+
 -- Names the scene's hints again when the scene telling they changed is the active one
 ---@param stack NavigationStack
 ---@param scene Scene
 local function onHintsChanged(stack, scene)
-  if scene == stack:getActiveScene() then
+  if not stack.transition and scene == stack:getActiveScene() then
     stack:showHintsOfActiveScene()
   end
 end
@@ -172,6 +182,7 @@ end
 ---@param scene Scene
 function NavigationStack:addScene(scene)
   self.scenes[#self.scenes + 1] = scene
+  scene.navigationStack = self
   scene:connectSignal("hintsChanged", self, onHintsChanged)
 end
 
@@ -236,7 +247,7 @@ end
 
 -- Goes back to the lowest scene of the class itself, not a subclass of it, or to the bottom scene if none is of it, with the
 -- transition if one is given; the callback runs once it is shown
----@param sceneClass table a Scene class
+---@param sceneClass ClassTable a Scene class
 ---@param transition Transition?
 ---@param callback function?
 function NavigationStack:popToLowest(sceneClass, transition, callback)
@@ -339,23 +350,21 @@ function NavigationStack:getPath(scene)
   return path
 end
 
+-- Returns the scene on top, which during a transition is the scene the stack is changing to
+---@return Scene
 function NavigationStack:getActiveScene()
-  if self.transition then
-    return nil
-  else
-    return self.scenes[#self.scenes]
-  end
+  return self.scenes[#self.scenes]
 end
 
 -- Returns whether the scene on top is of the class itself, not a subclass of it, during a transition too
----@param sceneClass table a Scene class
+---@param sceneClass ClassTable a Scene class
 ---@return boolean
 function NavigationStack:isTopScene(sceneClass)
   return getmetatable(self.scenes[#self.scenes]) == sceneClass
 end
 
 -- Returns whether a scene on the stack is of the class itself, not a subclass of it
----@param sceneClass table a Scene class
+---@param sceneClass ClassTable a Scene class
 ---@return boolean
 function NavigationStack:containsScene(sceneClass)
   for _, scene in ipairs(self.scenes) do
@@ -369,8 +378,9 @@ end
 -- Returns the scene drawn right now: the one the running transition draws, or else the scene on top
 ---@return Scene?
 function NavigationStack:getDrawnScene()
-  if self.transition then
-    return self.transition:getDrawnScene()
+  local transition = self.transition
+  if transition then
+    return transition:getDrawnScene()
   else
     return self.scenes[#self.scenes]
   end
@@ -391,9 +401,10 @@ function NavigationStack:showOnlyDrawnScene()
   for _, scene in ipairs(self.scenes) do
     showIfDrawn(scene, drawnScene)
   end
-  if self.transition then
-    showIfDrawn(self.transition.oldScene, drawnScene)
-    showIfDrawn(self.transition.newScene, drawnScene)
+  local transition = self.transition
+  if transition then
+    showIfDrawn(transition.oldScene, drawnScene)
+    showIfDrawn(transition.newScene, drawnScene)
   end
 end
 
@@ -404,8 +415,11 @@ function NavigationStack:attachDrawableRoots()
   local roots = {}
   local transition = self.transition
   if transition then
-    roots[#roots + 1] = transition.oldScene and transition.oldScene.uiRoot
-    roots[#roots + 1] = transition.newScene and transition.newScene.uiRoot
+    local oldScene = transition.oldScene
+    if oldScene then
+      roots[#roots + 1] = oldScene.uiRoot
+    end
+    roots[#roots + 1] = transition.newScene.uiRoot
     roots[#roots + 1] = transition.uiRoot
   elseif #self.scenes > 0 then
     roots[1] = self.scenes[#self.scenes].uiRoot
@@ -429,10 +443,11 @@ end
 -- roots that are shown, which the stack's update updates once each after this. A scene shown before this update began gets
 -- its presses from the next one.
 function NavigationStack:updateSelf(dt)
-  if self.transition then
-    self.transition:update(dt)
+  local transition = self.transition
+  if transition then
+    transition:update(dt)
     self:endTransitionIfDone()
-    if self.transition then
+    if transition then
       self:showOnlyDrawnScene()
     end
   else
@@ -445,7 +460,7 @@ function NavigationStack:updateSelf(dt)
       scene:dispatchPresses(dt)
     end
     -- a press can take the scene off the stack or show another over it, and only the active scene runs its logic
-    if self:getActiveScene() == scene then
+    if not self.transition and self:getActiveScene() == scene then
       scene:update(dt)
     end
   end
@@ -458,15 +473,18 @@ function NavigationStack:drawChildren()
 end
 
 function NavigationStack:drawSelf()
-  if self.transition then
-    self.transition:draw()
+  local transition = self.transition
+  if transition then
+    transition:draw()
   else
     if #self.scenes == 0 then
       error("There better be an active scene. We bricked.")
     end
     self.scenes[#self.scenes]:draw()
   end
-  self.hintBar:draw()
+  if self:isShowingHints() then
+    self.hintBar:draw()
+  end
 end
 
 return NavigationStack

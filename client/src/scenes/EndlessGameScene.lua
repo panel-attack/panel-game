@@ -17,8 +17,9 @@ end
 
 ---@param match ClientMatch
 function EndlessGameScene:onMatchEnded(match)
-  if match.players[1].stack.difficulty then
-    GAME.scores:saveEndlessScoreForLevel(match.players[1].stack.engine.score, match.players[1].stack.difficulty)
+  local stack = match.stacks[1]
+  if stack.difficulty then
+    GAME.scores:saveEndlessScoreForLevel(stack.engine.score, stack.difficulty)
   end
 end
 

@@ -8,6 +8,7 @@ local StageTrack = require("client.src.music.StageTrack")
 local CROSSFADE_DURATION = 60
 
 ---@class DynamicStageTrack
+---@field dangerMusic Music
 ---@overload fun(normalMusic: Music, dangerMusic: Music, volumeMultiplier: number?): DynamicStageTrack
 local DynamicStageTrack = class(
 ---@param stageTrack DynamicStageTrack

@@ -219,4 +219,13 @@ function ClientProtocol.sendErrorReport(errorData)
   }
 end
 
+-- A bug report the player wrote and reviewed, sent on a connection of its own as the server answers it without a login
+---@param bugReport table
+function ClientProtocol.sendBugReport(bugReport)
+  return {
+    messageType = msgTypes.jsonMessage,
+    messageText = {bug_report = bugReport},
+  }
+end
+
 return ClientProtocol

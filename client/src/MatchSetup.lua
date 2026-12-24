@@ -15,11 +15,16 @@ local LevelPresets = require("common.data.LevelPresets")
 ---@field canBeRanked boolean? whether its online matches can be ranked
 ---@field countsWins boolean? whether its players' wins against each other are counted
 ---@field getRecords (fun(settings: PlayerSettings): MatchRecords?)? the player's results at the settings, nil for settings without any
----@field getOpponentText (fun(room: BattleRoom): string)? already translated text naming who the player is up against
 
 -- What a mode's players set up before a match, and what follows from what they set. A screen that shows the setup asks this
 -- rather than the mode, so a new mode only describes itself here.
----@class MatchSetup : MatchSetupOptions
+---@class MatchSetup
+---@field title string localization key of the mode's name
+---@field getClassicLevelData (fun(difficulty: integer): LevelData)? the level data of a classic difficulty, nil for a mode that is
+--- always played with modern levels
+---@field canBeRanked boolean whether its online matches can be ranked
+---@field countsWins boolean whether its players' wins against each other are counted
+---@field getRecords fun(settings: PlayerSettings): MatchRecords? the player's results at the settings, nil for settings without any
 ---@overload fun(options: MatchSetupOptions): MatchSetup
 local MatchSetup = class(
 ---@param self MatchSetup
@@ -31,7 +36,6 @@ function(self, options)
   self.countsWins = options.countsWins == true
   self.getRecords = options.getRecords or function()
   end
-  self.getOpponentText = options.getOpponentText
 end)
 
 ---@param lastFunctionName string the method of the scores returning the last result
@@ -62,10 +66,7 @@ local SETUPS_BY_MODE_NAME = {
       return readScores("lastTimeAttack1PForLevel", "recordTimeAttack1PForLevel", "difficulty", settings)
     end
   end}),
-  challenge = MatchSetup({title = "menu_challenge", getOpponentText = function(room)
-    ---@cast room ChallengeMode
-    return room.difficultyName .. " · " .. loc("challenge_stage") .. " " .. loc("challenge_stage_of", room.run.stageIndex, #room.stages)
-  end}),
+  challenge = MatchSetup({title = "menu_challenge"}),
 }
 
 ---@param mode GameMode
@@ -130,9 +131,10 @@ end
 ---@param player Player
 ---@param difficulty integer
 function MatchSetup:setDifficulty(player, difficulty)
+  local getClassicLevelData = assert(self.getClassicLevelData, "a mode without classic levels has no difficulty to set")
   player:setStyle(GameModes.Styles.CLASSIC)
   player:setDifficulty(difficulty)
-  player:setLevelData(self.getClassicLevelData(difficulty))
+  player:setLevelData(getClassicLevelData(difficulty))
 end
 
 -- Sets the player's style and level or difficulty to the preset the level data is of, as the server sends only level data; custom

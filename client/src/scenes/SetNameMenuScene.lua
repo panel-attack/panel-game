@@ -17,6 +17,7 @@ local NO_INPUT_SOURCES = {}
 ---@field card MenuCard the prompt and the status
 ---@field status Label the card's text under the prompt: why the typed name is refused, or what the name is for while it is valid
 ---@field page MenuPage
+---@field menuRows MenuRows
 ---@field validatedName string? the name the status and the set name row were last shown for
 ---@field validatedRow MenuItem? the set name row last set back or not, a menu showing its rows again makes a new one
 ---@overload fun(sceneParams: SetNameMenuParams?): SetNameMenuScene
@@ -51,25 +52,21 @@ function SetNameMenuScene:load()
   self.status = ui.MenuCard.createParagraph({text = "menu_name_sub"})
   self.card:addChild(self.status)
 
-  self.page = ui.MenuPage({title = "menu_name", card = self.card, rows = {
+  self.menuRows = ui.MenuRows({card = self.card, rows = {
     {title = "menu_name", createItem = function(options)
-      ---@cast options FieldMenuItemOptions
-      options.field = self.nameField
-      options.showsLength = true
-      return ui.FieldMenuItem(options)
+      return ui.FieldMenuItem(options, self.nameField, {showsLength = true})
     end},
     {title = "mm_set_name", createItem = function(options)
-      ---@cast options ButtonMenuItemOptions
-      options.onClick = function()
+      return ui.ButtonMenuItem(options, function()
         self:confirmName()
-      end
-      return ui.ButtonMenuItem(options)
+      end)
     end},
-  }, onBack = function()
+  }})
+  local page = ui.MenuPage({content = self.menuRows, onBack = function()
     self:leave()
   end})
-  self:showPage()
-  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
+  self:showPage(page)
+  self.uiRoot:focusChild(page, InputSource.anyPlayer)
 
   self.nameField:startEditing()
   self:showValidation()
@@ -94,8 +91,9 @@ function SetNameMenuScene:confirmName()
     write_conf_file()
     GAME.localPlayer.name = config.name
     self.nameField:stopEditing()
-    if self.onNameSet then
-      self.onNameSet()
+    local onNameSet = self.onNameSet
+    if onNameSet then
+      onNameSet()
     else
       GAME.navigationStack:pop()
     end
@@ -106,7 +104,7 @@ end
 -- while it is refused
 function SetNameMenuScene:showValidation()
   self.validatedName = self.nameField.value
-  self.validatedRow = self.page.menu.menuItems[2]
+  self.validatedRow = self.menuRows.menu.menuItems[2]
   local isValid, invalidReason = playerName.validate(self.nameField.value)
   if isValid then
     self.status:setText("menu_name_sub", nil, true)
@@ -115,7 +113,7 @@ function SetNameMenuScene:showValidation()
   else
     self.status:setText(invalidReason, nil, false)
   end
-  self.page.menu.menuItems[2]:setSetBack(not isValid)
+  self.menuRows.menu.menuItems[2]:setSetBack(not isValid)
 end
 
 ---Nothing presses the menu while the field is typed into, as typing takes the keys the menu moves with
@@ -130,7 +128,7 @@ end
 ---@param dt number
 function SetNameMenuScene:updateSelf(dt)
   if self.nameField.isEditing and (self.nameField.value ~= self.validatedName or
-                                   self.page.menu.menuItems[2] ~= self.validatedRow) then
+                                   self.menuRows.menu.menuItems[2] ~= self.validatedRow) then
     self:showValidation()
   end
 end

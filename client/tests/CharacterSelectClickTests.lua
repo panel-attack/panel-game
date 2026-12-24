@@ -46,7 +46,7 @@ local function assertClicksActForNoOne(players)
   end)
 
   characterSelect.ui.readyButton:activate(InputSource.anyPlayer, 0)
-  characterButton:activate(InputSource.anyPlayer, 0)
+  assert(characterButton):activate(InputSource.anyPlayer, 0)
 
   local isLocalPlayerReadied = GAME.localPlayer.settings.wantsReady
   local isLocalPlayersCharacterKept = GAME.localPlayer.settings.selectedCharacterId == characterId

@@ -23,13 +23,13 @@ local FILLS = {horizontal = Layout.GROW, vertical = Layout.GROW}
 ---@return Label
 local function createTitle(kind, modId, mostWidth, mostHeight)
   local name, translate = PickableMods.getName(kind, modId)
-  local options = {text = name, translate = translate, fontName = Theme.FONT_NAMES.STRONG, fontSize = NAME_FONT_SIZE, wraps = true,
-                   textAlign = "center", textColorName = Theme.TEXT_COLOR_NAMES.NORMAL,
+  ---@type LabelOptions
+  local options = {text = name, translate = translate, fontSize = NAME_FONT_SIZE, wraps = true, textAlign = "center",
                    layoutRules = {sizing = {horizontal = Layout.fit(nil, mostWidth)}}}
-  local title = ui.Label(options)
+  local title = ui.Label(options, Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
   if title:measureContentHeight(mostWidth) > mostHeight then
     options.wraps, options.shrinksToFit = false, true
-    title = ui.Label(options)
+    title = ui.Label(options, Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
   end
   return title
 end
@@ -68,11 +68,11 @@ function(self, options)
   self:setLayoutRule("childAlignment", Layout.CENTER)
   self:setLayoutRule("childGap", PART_GAP)
   self:setLayoutRule("padding", PADDING)
-  self.picture = kind.createPicture(options.modId, kind.getTilePictureHeight(options.width))
+  local pictureHeight = kind.getTilePictureHeight(options.width)
+  self.picture = kind.createPicture(options.modId, pictureHeight)
   self:addChild(self.picture)
-  local pictureHeight = self.picture.layoutRules.sizing.vertical.max
   self.title = createTitle(kind, options.modId, options.width - PADDING.left - PADDING.right,
-                           height - PADDING.top - PADDING.bottom - PART_GAP - pictureHeight)
+                           height - PADDING.top - PADDING.bottom - PART_GAP - pictureHeight * kind.pictureHeightShare)
   self:addChild(self.title)
   if kind == PickableMods.character then
     self:addCharacterMarks(characters[options.modId])
@@ -101,27 +101,32 @@ function ModTile:addCharacterMarks(character)
   end
   if character:canSuperSelect() then
     local badgeWidth = SUPER_BADGE_HEIGHT * images.IMG_super:getWidth() / images.IMG_super:getHeight()
-    self.superBadge = ui.ImageContainer({image = images.IMG_super, layoutRules = {
+    local superBadge = ui.ImageContainer({image = images.IMG_super, layoutRules = {
       sizing = Layout.fixedSize(badgeWidth, SUPER_BADGE_HEIGHT), floating = Layout.floatAt("centerBottom", 0, -2)
     }})
-    self.picture:addChild(self.superBadge)
-    self.superSelectImage = SuperSelectImage.create({sizing = FILLS, childAlignment = Layout.CENTER,
-                                                     floating = Layout.floatAt("centerCenter")})
-    self:addChild(self.superSelectImage)
+    self.picture:addChild(superBadge)
+    local superSelectImage = SuperSelectImage.create({sizing = FILLS, childAlignment = Layout.CENTER,
+                                                      floating = Layout.floatAt("centerCenter")})
+    self:addChild(superSelectImage)
+    self.superBadge, self.superSelectImage = superBadge, superSelectImage
     self.onHold = ModTile.onTouchHeld
   end
 end
 
--- Sweeps the super picture over the character as far as the hold has come, in place of the badge
+-- Sweeps the super picture over a character with a super select as far as the hold has come, in place of the badge
 ---@param seconds number how long the character has been held, 0 once it is let go
 function ModTile:showSuperSelectHold(seconds)
-  self.superSelectImage:showHold(seconds)
-  self.superBadge:setVisibility(self.superSelectImage.progress == 0)
+  local superBadge, superSelectImage = self.superBadge, self.superSelectImage
+  if superBadge and superSelectImage then
+    superSelectImage:showHold(seconds)
+    superBadge:setVisibility(superSelectImage.progress == 0)
+  end
 end
 
 ---@return number # how far a hold on the tile has come to a super select, from 0 to 1
 function ModTile:getSuperSelectProgress()
-  return self.superSelectImage and self.superSelectImage.progress or 0
+  local superSelectImage = self.superSelectImage
+  return superSelectImage and superSelectImage.progress or 0
 end
 
 -- Shows the hold and super selects the character once it is full
@@ -147,7 +152,7 @@ end
 ---@param isPressed boolean
 function ModTile:setPressed(isPressed)
   ui.MenuItem.setPressed(self, isPressed)
-  if self.superSelectImage and not isPressed then
+  if not isPressed then
     self:showSuperSelectHold(0)
   end
 end
@@ -186,9 +191,7 @@ end
 ---@param inputSource InputSource
 function ModTile:onFocusLost(inputSource)
   self.secondsHeld[inputSource] = nil
-  if self.superSelectImage then
-    self:showSuperSelectHold(0)
-  end
+  self:showSuperSelectHold(0)
 end
 
 ---@return string[]

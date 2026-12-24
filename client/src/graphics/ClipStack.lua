@@ -17,13 +17,12 @@ end)
 
 -- The shape of one open clip: a rectangle, or whatever a function drew
 ---@class ClipEntry
----@field draw fun(entry: ClipEntry) draws the shape
+---@field drawShape fun(owner: any, node: any) draws the shape, given the entry's owner and node
 ---@field x number
 ---@field y number
 ---@field width number
 ---@field height number
----@field drawShape fun(owner: any, node: any)? draws the shape of a clip pushed with pushShape
----@field owner any
+---@field owner any what a clip pushed with pushShape was given, or the entry itself for a rectangle
 ---@field node any
 
 -- Draws a rectangle entry's area into the stencil
@@ -32,18 +31,12 @@ local function drawRectangle(entry)
   love.graphics.rectangle("fill", entry.x, entry.y, entry.width, entry.height)
 end
 
--- Draws the shape an entry was given into the stencil
----@param entry ClipEntry
-local function drawGivenShape(entry)
-  entry.drawShape(entry.owner, entry.node)
-end
-
 -- love.graphics.stencil on 11 takes a function without arguments, so the entry it draws is passed through here
 ---@type ClipEntry
 local entryBeingCounted
 -- The stencil function, which LÖVE calls without arguments
 local function drawEntryBeingCounted()
-  entryBeingCounted.draw(entryBeingCounted)
+  entryBeingCounted.drawShape(entryBeingCounted.owner, entryBeingCounted.node)
 end
 
 -- Adds one to or takes one from the stencil value of each pixel the entry's shape covers
@@ -57,7 +50,7 @@ local function countShape(action, entry, countedValue)
     local red, green, blue, alpha = love.graphics.getColorMask()
     love.graphics.setColorMask(false, false, false, false)
     love.graphics.setStencilState(action, "equal", countedValue)
-    entry.draw(entry)
+    entry.drawShape(entry.owner, entry.node)
     love.graphics.setColorMask(red, green, blue, alpha)
   else
     entryBeingCounted = entry
@@ -85,7 +78,7 @@ end
 function ClipStack:nextEntry()
   local entry = self.entries[self.depth + 1]
   if not entry then
-    entry = {draw = drawRectangle, x = 0, y = 0, width = 0, height = 0}
+    entry = {drawShape = drawRectangle, x = 0, y = 0, width = 0, height = 0}
     self.entries[self.depth + 1] = entry
   end
   return entry
@@ -106,7 +99,7 @@ end
 ---@param height number
 function ClipStack:pushRectangle(x, y, width, height)
   local entry = self:nextEntry()
-  entry.draw = drawRectangle
+  entry.drawShape, entry.owner = drawRectangle, entry
   entry.x, entry.y, entry.width, entry.height = x, y, width, height
   self:open(entry)
 end
@@ -118,7 +111,6 @@ end
 ---@param node any
 function ClipStack:pushShape(drawShape, owner, node)
   local entry = self:nextEntry()
-  entry.draw = drawGivenShape
   entry.drawShape, entry.owner, entry.node = drawShape, owner, node
   self:open(entry)
 end

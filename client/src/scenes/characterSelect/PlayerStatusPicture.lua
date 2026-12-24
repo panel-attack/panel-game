@@ -44,11 +44,12 @@ PlayerStatusPicture.TYPE = "PlayerStatusPicture"
 
 function PlayerStatusPicture:showStatus()
   local hasLoaded = self.player.hasLoaded
-  if self.loadingPicture then
-    self.loadingPicture:setHiddenAndFloating(hasLoaded)
+  local loadingPicture, readyPicture = self.loadingPicture, self.readyPicture
+  if loadingPicture then
+    loadingPicture:setHiddenAndFloating(hasLoaded)
   end
-  if self.readyPicture then
-    self.readyPicture:setHiddenAndFloating(not (hasLoaded and self.player.settings.wantsReady))
+  if readyPicture then
+    readyPicture:setHiddenAndFloating(not (hasLoaded and self.player.settings.wantsReady))
   end
 end
 

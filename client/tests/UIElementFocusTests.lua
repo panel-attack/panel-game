@@ -287,9 +287,9 @@ end
 local function createMenu(itemCount)
   local items = {}
   for i = 1, itemCount do
-    items[i] = ButtonMenuItem({title = "item" .. i, translate = false, onClick = function(row)
+    items[i] = ButtonMenuItem({title = "item" .. i, translate = false}, function(row)
       row.clicks = (row.clicks or 0) + 1
-    end})
+    end)
   end
   return Menu({menuItems = items}), items
 end
@@ -348,8 +348,8 @@ local function testAControlInAMenuItemGetsItsItemsPresses()
   local root = UIElement({})
   local slider = Slider({min = 1, max = 10, value = 5})
   local selector = MenuSwitch({})
-  local menu = Menu({menuItems = {SliderMenuItem({title = "slider", translate = false, slider = slider}),
-    SwitchMenuItem({title = "bool", translate = false, switch = selector})}})
+  local menu = Menu({menuItems = {SliderMenuItem({title = "slider", translate = false}, slider),
+    SwitchMenuItem({title = "bool", translate = false}, selector)}})
   root:focusChild(menu, source)
 
   TestInput.dispatch(root, source, UIKeyPress.RIGHT)

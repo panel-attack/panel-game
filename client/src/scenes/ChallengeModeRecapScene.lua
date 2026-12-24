@@ -29,15 +29,13 @@ function(self, sceneParams)
   self.recapPanel = ui.BackingPanel({layoutRules = {floating = Layout.floatAt("centerCenter"), layoutDirection = "topToBottom",
                                                     childAlignment = Layout.CENTER_HORIZONTALLY, padding = PANEL_PADDING,
                                                     childGap = PANEL_CHILD_GAP}})
-  self.recapPanel:addChild(ui.Label({text = "challenge_congratulations", fontName = Theme.FONT_NAMES.HEADING,
-                                     textColorName = Theme.TEXT_COLOR_NAMES.NORMAL, fontSize = CONGRATULATIONS_FONT_SIZE}))
+  self.recapPanel:addChild(ui.Label({text = "challenge_congratulations", fontSize = CONGRATULATIONS_FONT_SIZE},
+                                    Theme.FONT_NAMES.HEADING, Theme.TEXT_COLOR_NAMES.NORMAL))
   self.recapPanel:addChild(ui.Label({text = "challenge_beaten", replacements = {self.challengeMode.difficultyName},
-                                     fontName = Theme.FONT_NAMES.STRONG, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL,
-                                     fontSize = RESULT_FONT_SIZE}))
+                                     fontSize = RESULT_FONT_SIZE}, Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL))
   self.recapPanel:addChild(ui.Label.createDimmed({text = "challenge_continues"}))
   self.continuesLabel = ui.Label({text = tostring(self.challengeMode.run:getContinues()), translate = false,
-                                  fontName = Theme.FONT_NAMES.STRONG, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL,
-                                  fontSize = RESULT_FONT_SIZE})
+                                  fontSize = RESULT_FONT_SIZE}, Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
   self.recapPanel:addChild(self.continuesLabel)
   local splitsHeight = (self.challengeMode.run.stageIndex + 1) * ChallengeModeTimeSplitsUIElement.ROW_HEIGHT
   self.timeSplitElement = ChallengeModeTimeSplitsUIElement({layoutRules = {sizing = Layout.fixedSize(0, splitsHeight)}},

@@ -23,17 +23,16 @@ local READY_SHARE = 0.92
 local DRAW_STATES = {"default", "ready"}
 
 ---@class OpponentCardOptions : UiElementOptions
----@field player MatchParticipant
+---@field player Player
 ---@field room BattleRoom
 ---@field animator Animator
 ---@field isCompact boolean whether it is one line, without the stage and the panels, to fit many
 ---@field countsWins boolean
----@field getText (fun(room: BattleRoom): string)? already translated text to show in place of the player's stats
 
 -- What a player set up elsewhere, such as online, plays with: their name, league and stats, character, stage, panels and level,
 -- and whether they are ready.
 ---@class OpponentCard : UiElement
----@field player MatchParticipant
+---@field player Player
 ---@field options OpponentCardOptions
 ---@field leagueArea UiElement holds the picture of the player's league
 ---@field statsLabel Label
@@ -113,8 +112,7 @@ end
 ---@param colorName ThemeTextColorName
 ---@return Label
 local function createText(text, fontSize, colorName)
-  return ui.Label({text = text, translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = fontSize, textColorName = colorName,
-                   shrinksToFit = true})
+  return ui.Label({text = text, translate = false, fontSize = fontSize, shrinksToFit = true}, Theme.FONT_NAMES.STRONG, colorName)
 end
 
 -- Returns the player's level over their ping
@@ -128,7 +126,7 @@ function OpponentCard:createSettings(widthSizing)
   self.levelArea = ui.UiElement({})
   settings:addChild(self.levelArea)
   if self.options.room.online then
-    settings:addChild(PingLabel({player = self.player --[[@as Player]], fontSize = STATS_FONT_SIZE}))
+    settings:addChild(PingLabel({player = self.player, fontSize = STATS_FONT_SIZE}))
   end
   return settings
 end
@@ -214,8 +212,9 @@ function OpponentCard:showStats()
   local options = self.options
   local stats = PlayerTexts.listStats(self.player, options.room.online)
   local text = table.concat(stats, "\n")
-  if options.getText then
-    text = options.getText(options.room)
+  local opponentText = options.room:getOpponentText()
+  if opponentText then
+    text = opponentText
   elseif options.isCompact then
     text = stats[1]
   end
@@ -223,7 +222,7 @@ function OpponentCard:showStats()
 end
 
 function OpponentCard:showLevel()
-  local player = self.player --[[@as Player]]
+  local player = self.player
   local classicText = PlayerTexts.getClassicText(player)
   if classicText then
     showOnly(self.levelArea, createText(classicText, STATS_FONT_SIZE, Theme.TEXT_COLOR_NAMES.NORMAL))
@@ -239,10 +238,9 @@ function OpponentCard:showRating()
   local league = self.player.league
   local picture = league and GAME.theme:loadLeaguePicture(league.name)
   self.leagueArea:setHiddenAndFloating(not picture)
-  if not picture then
+  if not league or not picture then
     return
   end
-  ---@cast league League
   local size, fontSize = 52, 13
   if self.options.isCompact then
     size, fontSize = 40, 10

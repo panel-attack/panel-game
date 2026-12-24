@@ -68,8 +68,7 @@ end
 ---@param press UIKeyPress
 ---@param seconds number?
 local function pressButton(scene, player, press, seconds)
-  local device = player.inputConfiguration
-  ---@cast device InputConfiguration
+  local device = assert(player.inputConfiguration, "the player has no device to press")
   device.isDown[press.keyName] = true
   scene:dispatchPresses(FRAME)
   scene:updateSelf(FRAME)
@@ -85,6 +84,25 @@ local function pressButton(scene, player, press, seconds)
   scene:dispatchPresses(FRAME)
   scene:updateSelf(FRAME)
   scene:layOut()
+end
+
+---@param scene MatchSetupScene
+---@return OpponentsPanel
+local function getPanel(scene)
+  return assert(scene.opponentsPanel, "the scene has no panel of opponents")
+end
+
+---@param column PlayerColumn
+---@return ModPickerPage
+local function getPicker(column)
+  return assert(column.picker, "the column shows no picker")
+end
+
+---@param column PlayerColumn
+---@param name PlayerSettingName
+---@return Label
+local function getSubtitle(column, name)
+  return assert(column.rows[name].subtitle, "the row has no subtitle")
 end
 
 -- Moves the selection of the player's column onto the row of the setting
@@ -114,9 +132,10 @@ local function testEveryModeFitsTheCanvas()
       local scene = openScene(room)
       local name = case[1] .. " with " .. case[2] .. " local and " .. (case[3] or 0) .. " others at " .. size[1]
       assertIsOnCanvas(scene.lane, "everything of " .. name)
-      if scene.opponentsPanel then
-        assertIsOnCanvas(scene.opponentsPanel, "the panel of " .. name)
-        assert(scene.opponentsPanel.list.layoutRect.height >= OpponentCard.getHeight(true), "a card can be seen of " .. name)
+      local panel = scene.opponentsPanel
+      if panel then
+        assertIsOnCanvas(panel, "the panel of " .. name)
+        assert(panel.list.layoutRect.height >= OpponentCard.getHeight(true), "a card can be seen of " .. name)
       end
       for _, column in ipairs(scene.columns) do
         column:openPicker(PickableMods.panels)
@@ -146,12 +165,11 @@ end
 
 ---@param element UiElement
 ---@param image love.Texture
----@return ImageContainer?
+---@return UiElement?
 local function findShownPicture(element, image)
   if not element.isVisible then
     return nil
   elseif element.image == image then
-    ---@cast element ImageContainer
     return element
   end
   for _, child in ipairs(element.children) do
@@ -200,7 +218,7 @@ local function testAResizedCanvasMakesTheColumnsAgain()
   assert(toldCount > 0, "the hint bar is told that the picker closed")
   assertIsOnCanvas(scene.columns[1], "the new column")
   local _, columnY = scene.columns[1]:getScreenPos()
-  local _, panelY = scene.opponentsPanel:getScreenPos()
+  local _, panelY = getPanel(scene):getScreenPos()
   assert(panelY > columnY, "a portrait canvas has the opponent under the column")
   GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   closeRoom(room)
@@ -213,22 +231,22 @@ local function testPickingAStageShowsItOnTheRow()
   local column, player = scene.columns[1], room.players[1]
   selectRow(column, "stage")
   pressButton(scene, player, UIKeyPress.SELECT)
-  assert(column.page ~= column.settingsPage, "a select on the row opens the picker")
+  assert(column.picker, "a select on the row opens the picker")
   pressButton(scene, player, UIKeyPress.BACK)
-  assert(column.page == column.settingsPage, "a back closes it")
+  assert(not column.picker, "a back closes it")
   assert(not scene.holdToLeave.isShown, "without starting to leave")
 
   local stageId = visibleStages[#visibleStages]
   column:openPicker(PickableMods.stage)
   column:pick(PickableMods.stage, stageId, false)
   assert(player.settings.selectedStageId == stageId, "the stage is picked")
-  assert(column.rows.stage.subtitle.text == stages[stageId].display_name, "the row names it")
-  assert(column.page == column.settingsPage, "picking closes the picker")
+  assert(getSubtitle(column, "stage").text == stages[stageId].display_name, "the row names it")
+  assert(not column.picker, "picking closes the picker")
 
   player:setStage(visibleStages[1])
   pressButton(scene, player, UIKeyPress.LEFT)
   assert(player.settings.selectedStageId == consts.RANDOM_STAGE_SPECIAL_VALUE, "random is before the first stage")
-  assert(column.rows.stage.subtitle.translate, "random is named in the player's language")
+  assert(getSubtitle(column, "stage").translate, "random is named in the player's language")
   closeRoom(room)
   logger.trace("passed test testPickingAStageShowsItOnTheRow")
 end
@@ -257,13 +275,13 @@ end
 ---@return ModTile
 local function openFolderOf(column, id)
   while true do
-    local page = column.page --[[@as ModPickerPage]]
+    local page = getPicker(column)
     for _, line in ipairs(page.tileLines) do
-      for i, tile in ipairs(line.buttons) do
+      for i, tile in ipairs(line.tiles) do
         if tile.modId == id then
-          page.menu:setSelectedIndex(tableUtils.indexOf(page.menu.menuItems, line))
-          line:selectButton(i)
-          return tile --[[@as ModTile]]
+          page.menu:setSelectedIndex(tableUtils.indexOf(page.menu.menuItems, line.row))
+          line.row:selectButton(i)
+          return tile
         end
       end
     end
@@ -282,7 +300,7 @@ local function testHoldingACharacterPicksItsStageAndPanels()
     assert(player.settings.selectedCharacterId == character.id, "the character is picked")
     assert(player.settings.selectedStageId == character.stage, "with its stage")
     assert(player.settings.panelId == character.panels, "and its panels")
-    assert(column.page == column.settingsPage, "the picker closes")
+    assert(not column.picker, "the picker closes")
   end)
   logger.trace("passed test testHoldingACharacterPicksItsStageAndPanels")
 end
@@ -302,10 +320,11 @@ end
 local function testOnlyACharacterThatBringsSomethingOffersTheHold()
   withSuperSelectPicker(function(scene, column, _, character)
     local tile = openFolderOf(column, character.id)
-    local page = column.page --[[@as ModPickerPage]]
+    local page = getPicker(column)
     page:updateSelf()
-    assert(tile.superSelectImage and page.prompt.isVisible, "a character with a stage says it can be held")
-    assert(page.prompt.label.text == "ss_super_select_both", "and what for")
+    local prompt = assert(page.prompt, "the picker has a prompt")
+    assert(tile.superSelectImage and prompt.isVisible, "a character with a stage says it can be held")
+    assert(prompt.label.text == "ss_super_select_both", "and what for")
     character.stage, character.panels = nil, nil
     page.promptedTile = nil
   end)
@@ -315,10 +334,11 @@ local function testOnlyACharacterThatBringsSomethingOffersTheHold()
       local scene = openScene(room)
       scene.columns[1]:openPicker(PickableMods.character)
       local tile = openFolderOf(scene.columns[1], id)
-      local page = scene.columns[1].page --[[@as ModPickerPage]]
+      local page = getPicker(scene.columns[1])
       page:updateSelf()
       assert(not tile.superSelectImage, id .. " has nothing to hold for")
-      assert(not page.prompt or not page.prompt.isVisible, "and the picker doesn't say it has")
+      local prompt = page.prompt
+      assert(not prompt or not prompt.isVisible, "and the picker doesn't say it has")
       closeRoom(room)
       break
     end
@@ -336,7 +356,8 @@ local function testAPickerOpenedOnRandomOverFoldersOffersNoHold()
       onBack = function() end
     })
     assert(page.menu.selectedIndex == 1 and not page:getSelectedTile(), "it opens on the row of random")
-    assert(not page.prompt.isVisible, "random can't be held")
+    local prompt = assert(page.prompt, "the picker has a prompt")
+    assert(not prompt.isVisible, "random can't be held")
   end)
   logger.trace("passed test testAPickerOpenedOnRandomOverFoldersOffersNoHold")
 end
@@ -391,7 +412,7 @@ local function testAnotherPlayersTapDoesNotEndAHold()
   scene.leave = function()
     leaveCount = leaveCount + 1
   end
-  local first = room.players[1].inputConfiguration --[[@as InputConfiguration]]
+  local first = assert(room.players[1].inputConfiguration)
   first.isDown[UIKeyPress.BACK.keyName] = true
   scene:dispatchPresses(FRAME)
   first.isDown[UIKeyPress.BACK.keyName] = nil
@@ -421,7 +442,7 @@ local function testASpectatorHoldsBackToLeave()
   local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 0, 2)
   local scene = openScene(room)
   scene:showPath({"Online"})
-  assert(#scene.columns == 0 and #scene.opponentsPanel.cards == 2, "a spectator sees both players and has nothing to pick")
+  assert(#scene.columns == 0 and #getPanel(scene).cards == 2, "a spectator sees both players and has nothing to pick")
   assert(scene:getHintActions()[1] == "leave", "the hint bar says how to leave")
   TestInput.dispatchToScene(scene, UIKeyPress.BACK)
   assert(scene.holdToLeave.isShown and scene.holdToLeave.inputSource == InputSource.anyPlayer, "a back starts leaving")
@@ -432,7 +453,7 @@ end
 local function testAnOpponentsCardFollowsThem()
   local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
   local scene = openScene(room)
-  local opponent, card = room.players[2], scene.opponentsPanel.cards[1]
+  local opponent, card = room.players[2], getPanel(scene).cards[1]
   opponent:setLevelData(LevelPresets.getModern(9))
   assert(card.levelArea.children[1].image == themes[config.theme].images.IMG_levels[9], "the level the server sent is shown")
   opponent:setLevelData(LevelPresets.getClassic(3))
@@ -462,7 +483,7 @@ local function testASlowOpponentsCardFitsANarrowPhone()
   local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
   room.players[2]:setWinCount(128)
   local scene = openScene(room)
-  assertIsOnCanvas(scene.opponentsPanel.cards[1].levelArea, "the level of a slow opponent")
+  assertIsOnCanvas(getPanel(scene).cards[1].levelArea, "the level of a slow opponent")
   GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   GAME.netClient.pingOf = pingOf
   closeRoom(room)
@@ -473,7 +494,8 @@ end
 local function testTheWinsShowWhoIsAhead()
   local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
   local scene = openScene(room)
-  local mine, theirs = scene.columns[1].winsBadge.label, scene.opponentsPanel.cards[1].winsBadge.label
+  local mine = assert(scene.columns[1].winsBadge).label
+  local theirs = assert(getPanel(scene).cards[1].winsBadge).label
   local normal, accent = Theme.getTextColor(Theme.TEXT_COLOR_NAMES.NORMAL), Theme.getTextColor(Theme.TEXT_COLOR_NAMES.ACCENT)
   assert(mine.text == "0" and mine.textColor == normal and theirs.textColor == normal, "nobody is ahead at first")
   room.players[2]:setWinCount(3)
@@ -490,7 +512,7 @@ local function testAnOpponentsPanelsShowOnceTheyAreKnown()
   local opponent = room.players[2]
   opponent.settings.panelId = ""
   local scene = openScene(room)
-  local area = scene.opponentsPanel.cards[1].pictureAreas[PickableMods.panels]
+  local area = getPanel(scene).cards[1].pictureAreas[PickableMods.panels]
   assert(#area.children == 0, "nothing stands for the unknown panels")
   opponent:setPanels(visiblePanels[1])
   assert(#area.children == 1, "the panels show once they are known")
@@ -556,7 +578,7 @@ end
 local function testTheRankedRowSaysWhyTheMatchIsCasual()
   local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
   local scene = openScene(room)
-  local subtitle = scene.columns[1].rows.ranked.subtitle
+  local subtitle = getSubtitle(scene.columns[1], "ranked")
   room.players[1]:setWantsRanked(true)
   room:updateRankedStatus(false, "Levels don't match\nTouch input is not allowed")
   assert(subtitle.text == loc("ss_casual") .. ": Levels don't match (+1)", "the row says " .. subtitle.text)
@@ -580,7 +602,7 @@ local function testAPhoneShowsTheWholeReasonForACasualMatch()
   local scene = openScene(room)
   room:updateRankedStatus(false, "Neither player has finished enough placement matches against already ranked players")
   scene:layOut()
-  local list, note = scene.opponentsPanel.list, scene.opponentsPanel.rankedNote
+  local list, note = getPanel(scene).list, assert(getPanel(scene).rankedNote)
   local bottom = note.layoutRect.y + note.layoutRect.height
   closeRoom(room)
   GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
@@ -619,7 +641,7 @@ local function testALongNameFitsItsTile()
     column:openPicker(kind)
     openFolderOf(column, id)
     scene:layOut()
-    column:showPage(column.settingsPage)
+    column:showPicker(nil)
     mod.display_name = name
   end
   closeRoom(room)
@@ -630,8 +652,8 @@ end
 local function testChallengeShowsTheChallenger()
   local room = ChallengeMode.create(1, ChallengeModeSave("matchSetupSceneTests"))
   local scene = openScene(room)
-  assert(#scene.columns == 1 and #scene.opponentsPanel.cards == 1, "the player has a column and the challenger a card")
-  assert(scene.opponentsPanel.cards[1].statsLabel.text == scene.setup.getOpponentText(room), "the card says the stage")
+  assert(#scene.columns == 1 and #getPanel(scene).cards == 1, "the player has a column and the challenger a card")
+  assert(getPanel(scene).cards[1].statsLabel.text == room:getOpponentText(), "the card says the stage")
   assert(not scene.columns[1].rows.level, "the difficulty sets the level")
   local function assertShowsStagesLevel(index)
     local picture = scene.columns[1].roomLevelArea.children[1]
@@ -642,7 +664,7 @@ local function testChallengeShowsTheChallenger()
   room:setStage(#room.stages)
   scene:refresh()
   assertShowsStagesLevel(#room.stages)
-  assert(scene.opponentsPanel.cards[1].statsLabel.text == scene.setup.getOpponentText(room), "the card says the next stage")
+  assert(getPanel(scene).cards[1].statsLabel.text == room:getOpponentText(), "the card says the next stage")
   room:shutdown()
   logger.trace("passed test testChallengeShowsTheChallenger")
 end

@@ -29,8 +29,7 @@ local function withMenu(test)
   assert(battleRoom)
   battleRoom.players[1]:restrictInputs(input.inputConfigurations[1])
   local level, randomColors = config.puzzle_level, config.puzzle_randomColors
-  local ok, err = pcall(SceneRecorder.runOnStack, MainMenuScene(), function(recording)
-    local stack = recording.stack --[[@as NavigationStack]]
+  local ok, err = pcall(SceneRecorder.runOnStack, MainMenuScene(), function(_, stack)
     local menu = PuzzleMenuScene({battleRoom = battleRoom})
     local started = {}
     menu.startGame = function(_, puzzleSet, puzzleSetIterator)
@@ -52,33 +51,50 @@ local function press(press)
   settle()
 end
 
----@return MenuPage # the menu the stack shows, the root set's or one of the menus it owns
+---@return MenuPage # the page of the scene the stack shows
 local function shownPage()
   return GAME.navigationStack:getActiveScene().page
 end
 
--- Returns the indices of the first set below the root that has puzzles of its own, depth first
+---@return MenuRows # the rows of the scene the stack shows
+local function shownMenuRows()
+  return SceneRecorder.getShownMenuRows(GAME.navigationStack)
+end
+
+---@return UiElement # the card of the menu the stack shows
+local function shownCard()
+  return assert(shownMenuRows().card, "the menu shows a card")
+end
+
+-- Returns the indices of the first set from the set on that has puzzles of its own, depth first, nil when none has
 ---@param puzzleSet PuzzleSet
----@param indices integer[]
+---@param indices integer[] the set's own indices from the root
 ---@return integer[]?
-local function firstSetWithPuzzles(puzzleSet, indices)
+local function findSetWithPuzzles(puzzleSet, indices)
   if #indices > 0 and #puzzleSet.puzzles > 0 then
     return indices
   end
   for i, child in ipairs(puzzleSet.puzzleSets) do
     local childIndices = {unpack(indices)}
     childIndices[#childIndices + 1] = i
-    local found = firstSetWithPuzzles(child, childIndices)
+    local found = findSetWithPuzzles(child, childIndices)
     if found then
       return found
     end
   end
 end
 
+-- Returns the indices of the first set below the root that has puzzles of its own, depth first
+---@param rootPuzzleSet PuzzleSet
+---@return integer[]
+local function firstSetWithPuzzles(rootPuzzleSet)
+  return assert(findSetWithPuzzles(rootPuzzleSet, {}), "a set has puzzles of its own")
+end
+
 ---@return string the titles of the shown menu's rows, joined by commas
 local function rowTitles()
   local titles = {}
-  for i, row in ipairs(shownPage().shownRows) do
+  for i, row in ipairs(shownMenuRows().shownRows) do
     titles[i] = row.title
   end
   return table.concat(titles, ", ")
@@ -88,7 +104,7 @@ end
 ---@return integer index
 ---@return MenuRow
 local function rowTitled(title)
-  for i, row in ipairs(shownPage().shownRows) do
+  for i, row in ipairs(shownMenuRows().shownRows) do
     if row.title == title then
       return i, row
     end
@@ -99,14 +115,14 @@ end
 -- Selects the row of the title
 ---@param title string
 local function selectRow(title)
-  shownPage().menu:setSelectedIndex((rowTitled(title)))
+  shownMenuRows().menu:setSelectedIndex((rowTitled(title)))
   settle()
 end
 
 -- Opens the row of the title on the shown menu
 ---@param title string
 local function openRowTitled(title)
-  shownPage():openRow(select(2, rowTitled(title)))
+  shownMenuRows():openRow(select(2, rowTitled(title)))
   settle()
 end
 
@@ -139,7 +155,7 @@ end
 local function marksOf(title)
   local index = rowTitled(title)
   local images = {}
-  for i, mark in ipairs(shownPage().menu.menuItems[index].marks) do
+  for i, mark in ipairs(shownMenuRows().menu.menuItems[index].marks) do
     images[i] = mark.image
   end
   return images
@@ -148,7 +164,7 @@ end
 ---@param title string
 ---@return love.Texture? # the picture left of the title of the shown menu's row of the title, its complete or partial check
 local function iconOf(title)
-  local icon = shownPage().menu.menuItems[rowTitled(title)].icon
+  local icon = shownMenuRows().menu.menuItems[rowTitled(title)].icon
   return icon and icon.image
 end
 
@@ -167,7 +183,7 @@ end
 
 local function testASetListsStartItsSetsItsPuzzlesTrainingAndOptions()
   withMenu(function(menu)
-    local indices = firstSetWithPuzzles(menu.rootPuzzleSet, {})
+    local indices = firstSetWithPuzzles(menu.rootPuzzleSet)
     local puzzleSet = openSets(menu, indices)
 
     local expected = {loc("start")}
@@ -185,7 +201,7 @@ local function testASetListsStartItsSetsItsPuzzlesTrainingAndOptions()
     assertEqual(rowTitles(), table.concat(expected, ", "), "The set's rows")
     assertEqual(shownPage().topBar.heading.text, puzzleSet.localizedSetName, "The heading, the set's name")
     if trainingCount > 0 then
-      local training = shownPage().menu.menuItems[rowTitled(loc("puzzle_training"))]
+      local training = shownMenuRows().menu.menuItems[rowTitled(loc("puzzle_training"))]
       assertEqual(training.badges[1].label.text, tostring(trainingCount), "The training row's badge, how many it can pick from")
     end
   end)
@@ -194,13 +210,13 @@ end
 
 local function testOptionsOpensTheLevelAndRandomColorsSettings()
   withMenu(function(menu)
-    local puzzleSet = openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet, {}))
+    local puzzleSet = openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet))
 
     openOptions()
 
     assertEqual(rowTitles(), "level, randomColors", "The options' rows, localization keys")
     assertEqual(shownPage().topBar.heading.text, loc("mm_options"), "The heading")
-    local items = shownPage().menu.menuItems
+    local items = shownMenuRows().menu.menuItems
     assertEqual(items[1].title.text, "level", "The level row's title, a localization key")
     assertEqual(items[2].title.text, "randomColors", "The random colors row's title, a localization key")
     assert(items[1].slider.min == 1 and items[1].slider.max == #GAME.theme.images.IMG_levels, "the slider runs over the levels")
@@ -213,7 +229,7 @@ end
 
 local function testReturningFromAGameWithOptionsOpenKeepsThem()
   withMenu(function(menu)
-    openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet, {}))
+    openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet))
     openOptions()
 
     menu:refresh()
@@ -227,7 +243,7 @@ end
 local function testASetsPagePlaysSelectScreenAgainAfterAGame()
   TrackRecorder.run({"main", "select_screen"}, function()
     withMenu(function(menu, _, stack)
-      openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet, {}))
+      openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet))
       assertEqual(TrackRecorder.playingTrack(), "select_screen", "The track playing on a set's page")
       ---@class GameStandInScene : Scene
       local game = Scene({})
@@ -244,9 +260,9 @@ end
 
 local function testTheSettingsChangeThePuzzleConfig()
   withMenu(function(menu)
-    openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet, {}))
+    openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet))
     openOptions()
-    local items = shownPage().menu.menuItems
+    local items = shownMenuRows().menu.menuItems
     local randomColors = config.puzzle_randomColors == true
 
     items[1].slider:setValue(7, true)
@@ -260,7 +276,7 @@ end
 
 local function testStartPlaysTheWholeSetAndAPuzzlePlaysFromItself()
   withMenu(function(menu, started)
-    local indices = firstSetWithPuzzles(menu.rootPuzzleSet, {})
+    local indices = firstSetWithPuzzles(menu.rootPuzzleSet)
     local puzzleSet = openSets(menu, indices)
 
     openRowTitled(loc("start"))
@@ -278,13 +294,13 @@ end
 
 local function testBackGoesUpASetOntoTheSetItCameFrom()
   withMenu(function(menu)
-    local indices = firstSetWithPuzzles(menu.rootPuzzleSet, {})
+    local indices = firstSetWithPuzzles(menu.rootPuzzleSet)
     openSets(menu, indices)
-    local opened = menu.rootPuzzleSet:getPuzzleSetFromIndices(indices)
+    local opened = assert(menu.rootPuzzleSet:getPuzzleSetFromIndices(indices))
 
     press(UIKeyPress.BACK)
 
-    local selected = shownPage().shownRows[shownPage().menu.selectedIndex]
+    local selected = shownMenuRows().shownRows[shownMenuRows().menu.selectedIndex]
     assertEqual(selected.title, opened.localizedSetName, "The row back selects")
   end)
   logger.trace("passed test testBackGoesUpASetOntoTheSetItCameFrom")
@@ -306,7 +322,7 @@ end
 local function testAPlayerWithoutADeviceIsAskedForOneOverASetsMenu()
   withMenu(function(menu, _, stack)
     local openedFrom = stack.scenes[1]
-    openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet, {}))
+    openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet))
     menu.battleRoom.players[1]:unrestrictInputs()
 
     settle()
@@ -321,9 +337,9 @@ end
 
 local function testTheCardShowsTheBoardAndDescriptionWithEditOnlyForAPuzzle()
   withMenu(function(menu)
-    local indices = firstSetWithPuzzles(menu.rootPuzzleSet, {})
+    local indices = firstSetWithPuzzles(menu.rootPuzzleSet)
     local puzzleSet = openSets(menu, indices)
-    local card = shownPage().card --[[@as PuzzleCard]]
+    local card = shownCard()
     assertEqual(card.TYPE, "PuzzleCard", "The kind of card the set's menu shows")
 
     selectRow(puzzleTitle(1))
@@ -344,7 +360,7 @@ local function testTheCardShowsTheBoardAndDescriptionWithEditOnlyForAPuzzle()
     selectRow(loc("mm_options"))
     assertEqual(card.heading.text, puzzleSet.localizedSetName, "The heading of options, the set they are in")
     openOptions()
-    card = shownPage().card --[[@as PuzzleCard]]
+    card = shownCard()
     assertEqual(card.TYPE, "PuzzleCard", "The kind of card the options show")
     selectRow("level")
     assertEqual(card.heading.text, puzzleSet.localizedSetName, "The heading of a setting, the set it is in")
@@ -356,15 +372,15 @@ end
 -- A set's menu and its Options each show a card of their own, and back from the Options shows the set's again
 local function testEachMenuShowsACardOfItsOwn()
   withMenu(function(menu)
-    openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet, {}))
-    local setCard = shownPage().card --[[@as PuzzleCard]]
+    openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet))
+    local setCard = shownCard()
     selectRow(loc("mm_options"))
     openOptions()
-    local optionsCard = shownPage().card
-    assert(optionsCard ~= nil and optionsCard ~= setCard, "the options show a card of their own")
+    local optionsCard = shownCard()
+    assert(optionsCard ~= setCard, "the options show a card of their own")
     assert(setCard:getRoot() ~= GAME.uiRoot, "the set's card isn't shown with the options")
     press(UIKeyPress.BACK)
-    assert(shownPage().card == setCard and setCard:getRoot() == GAME.uiRoot, "back shows the set's card again")
+    assert(shownCard() == setCard and setCard:getRoot() == GAME.uiRoot, "back shows the set's card again")
   end)
   logger.trace("passed test testEachMenuShowsACardOfItsOwn")
 end
@@ -386,23 +402,23 @@ end
 
 local function testTheCardOfAPuzzleWithAHintDoesNotShowIt()
   withMenu(function(menu)
-    local indices = firstSetWithPuzzles(menu.rootPuzzleSet, {})
-    local puzzleSet = menu.rootPuzzleSet:getPuzzleSetFromIndices(indices)
+    local indices = firstSetWithPuzzles(menu.rootPuzzleSet)
+    local puzzleSet = assert(menu.rootPuzzleSet:getPuzzleSetFromIndices(indices))
     puzzleSet.puzzles[1].solution = ""
     openSets(menu, indices)
 
     selectRow(puzzleTitle(1))
 
-    assert(not showsAHint(shownPage().card), "the card shows no hint mark")
+    assert(not showsAHint(shownCard()), "the card shows no hint mark")
   end)
   logger.trace("passed test testTheCardOfAPuzzleWithAHintDoesNotShowIt")
 end
 
 local function testTheDescriptionWrapsBesideTheBoardClearOfTheEditButton()
   withMenu(function(menu)
-    openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet, {}))
+    openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet))
     selectRow(puzzleTitle(1))
-    local card = shownPage().card --[[@as PuzzleCard]]
+    local card = shownCard()
     card.description:setText(string.rep("a description that wraps ", 20), nil, false)
     card.description:setHiddenAndFloating(false)
 
@@ -424,8 +440,8 @@ end
 local function testMarksShowBeatenAndHintedPuzzlesAndTheirSets()
   withMenu(function(menu)
     local images = GAME.theme.images
-    local indices = firstSetWithPuzzles(menu.rootPuzzleSet, {})
-    local puzzleSet = menu.rootPuzzleSet:getPuzzleSetFromIndices(indices)
+    local indices = firstSetWithPuzzles(menu.rootPuzzleSet)
+    local puzzleSet = assert(menu.rootPuzzleSet:getPuzzleSetFromIndices(indices))
     for _, puzzle in ipairs(puzzleSet.puzzles) do
       puzzle.solution = nil
     end
@@ -453,7 +469,7 @@ end
 local function testReturningFromAGameRebuildsTheOpenSetsRows()
   withMenu(function(menu, _, stack)
     local images = GAME.theme.images
-    local indices = firstSetWithPuzzles(menu.rootPuzzleSet, {})
+    local indices = firstSetWithPuzzles(menu.rootPuzzleSet)
     local puzzleSet = openSets(menu, indices)
     ---@class GameStandInScene : Scene
     local game = Scene({})
@@ -494,10 +510,14 @@ local function withMenuOnSet(puzzleCount, test)
   assert(battleRoom)
   local player = battleRoom.players[1]
   player:restrictInputs(input.inputConfigurations[1])
-  local ok, err = pcall(SceneRecorder.runOnStack, MainMenuScene(), function(recording)
+  local ok, err = pcall(SceneRecorder.runOnStack, MainMenuScene(), function(_, stack)
+    local getDefaultPuzzleSet = PuzzleLibrary.getDefaultPuzzleSet
+    PuzzleLibrary.getDefaultPuzzleSet = function()
+      return rootSetWithPuzzles(puzzleCount)
+    end
     local menu = PuzzleMenuScene({battleRoom = battleRoom})
-    menu.rootPuzzleSet = rootSetWithPuzzles(puzzleCount)
-    recording.stack:push(menu)
+    PuzzleLibrary.getDefaultPuzzleSet = getDefaultPuzzleSet
+    stack:push(menu)
     settle()
     openSets(menu, {1})
     test(menu, player)
@@ -600,7 +620,7 @@ local function testSelectingAPuzzleWhileThePlayersCharacterLoadsShowsItsPortrait
     characters[neverLoadedCharacter.id] = nil
     assert(ok, err)
 
-    local character = shownPage().card.board.stack.character
+    local character = shownCard().board.stack.character
     assert(character == neverLoadedCharacter, "the card shows " .. character.id .. ", not the player's character")
     assert(character:portraitImage(1), "the card draws " .. character.id .. " before its portrait loaded")
   end)

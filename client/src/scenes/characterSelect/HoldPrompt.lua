@@ -35,11 +35,11 @@ function(self, options)
   self:setLayoutRule("childAlignment", Layout.CENTER_VERTICALLY)
   self:setLayoutRule("childGap", 8)
   local fontSize = options.fontSize or FONT_SIZE
-  self.nameLabel = ui.Label({text = "", translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = fontSize,
-                             textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE})
+  self.nameLabel = ui.Label({text = "", translate = false, fontSize = fontSize}, Theme.FONT_NAMES.STRONG,
+                            Theme.TEXT_COLOR_NAMES.SUBTITLE)
   self.glyph = ui.HintGlyph({})
-  self.label = ui.Label({text = options.text, fontName = Theme.FONT_NAMES.STRONG, fontSize = fontSize, shrinksToFit = true,
-                         textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
+  self.label = ui.Label({text = options.text, fontSize = fontSize, shrinksToFit = true}, Theme.FONT_NAMES.STRONG,
+                        Theme.TEXT_COLOR_NAMES.NORMAL)
   self:addChild(self.nameLabel)
   self:addChild(self.glyph)
   self:addChild(self.label)
@@ -52,11 +52,11 @@ HoldPrompt.uiStyle = "TopBarPath"
 ---@param configuration InputConfiguration? nil for a device without buttons
 ---@param playerName string? nil where only one player can hold
 function HoldPrompt:showPlayer(configuration, playerName)
-  local hasButton = configuration ~= nil and configuration[self.press.keyName] ~= nil
-  self.glyph:setHiddenAndFloating(not hasButton)
-  if hasButton then
-    ---@cast configuration InputConfiguration
+  if configuration and configuration[self.press.keyName] then
     self.glyph:showPress(configuration, self.press)
+    self.glyph:setHiddenAndFloating(false)
+  else
+    self.glyph:setHiddenAndFloating(true)
   end
   self.nameLabel:setHiddenAndFloating(playerName == nil)
   self.nameLabel:setText(playerName or "", nil, false)

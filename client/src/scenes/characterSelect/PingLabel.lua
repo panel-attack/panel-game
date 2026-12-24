@@ -26,8 +26,8 @@ function(self, options)
   local iconSize = options.fontSize + ICON_ROOM
   self.icon = ui.ImageContainer({image = GAME.theme.images.IMG_connectionWarning,
                                  layoutRules = {sizing = Layout.fixedSize(iconSize, iconSize)}})
-  self.label = ui.Label({text = "", translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = options.fontSize,
-                         textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE})
+  self.label = ui.Label({text = "", translate = false, fontSize = options.fontSize}, Theme.FONT_NAMES.STRONG,
+                        Theme.TEXT_COLOR_NAMES.SUBTITLE)
   self:addChild(self.icon)
   self:addChild(self.label)
   self:showPing(GAME.netClient:pingOf(self.player.publicId))

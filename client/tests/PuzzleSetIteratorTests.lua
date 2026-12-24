@@ -2,6 +2,7 @@ local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
 local PuzzleSet = require("client.src.PuzzleSet")
 local Puzzle = require("common.engine.Puzzle")
 local PuzzleLibrary = require("client.src.PuzzleLibrary")
+local Scores = require("client.src.scores")
 local class = require("common.lib.class")
 
 local PuzzleSetIteratorTests = class(function() end)
@@ -178,7 +179,7 @@ function PuzzleSetIteratorTests.testMakeTrainingOrderIterator()
   local puzzleSet = PuzzleSet("Training Set", "Training description", {puzzle1, puzzle2, puzzle3, puzzle4})
   
   -- Create a mock puzzle library to handle the training logic
-  local puzzleLibrary = PuzzleLibrary()
+  local puzzleLibrary = PuzzleLibrary(Scores())
   
   -- Create training order iterator
   local iterator = PuzzleSetIterator.makeTrainingOrderIterator(puzzleSet, {}, puzzleLibrary)

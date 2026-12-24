@@ -14,7 +14,6 @@ Localization = {
     ---@type LanguageCode[]
     codes = {},
     lang_index = 1,
-    init = false,
 }
 
 ---@type table<LanguageCode, { fontPath: string?, fontSize: integer }>
@@ -100,7 +99,6 @@ function Localization.csv_line(line, acc)
 end
 
 function Localization.init(self)
-  self.init = true
   local num_line = 1
   local tokens, leftover
   local i = 1
@@ -203,10 +201,7 @@ function Localization.localize(languageCode, textKey, ...)
   end
   assert(languageCode)
 
-  local ret = nil
-  if Localization.init then
-    ret = Localization.data[languageCode][textKey]
-  end
+  local ret = Localization.data[languageCode][textKey]
 
   if ret then
     for i = 1, select("#", ...) do

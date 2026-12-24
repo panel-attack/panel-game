@@ -26,14 +26,13 @@ function(self, sceneParams)
     layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}}
   })
   local text = self.describeInvalidMods(ModLoader.invalidMods) .. "\nWhat is mentioned above has been left out"
-  self.warningLabel = ui.Label({text = text, translate = false, wraps = true, breaksAfter = "/",
-                                fontName = Theme.FONT_NAMES.STRONG, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
+  self.warningLabel = ui.Label({text = text, translate = false, wraps = true, breaksAfter = "/"},
+                               Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
   self.scrollContainer:addChild(self.warningLabel)
   page:addChild(self.scrollContainer)
 
   self.continueButton = ui.TextButton({
-    label = ui.Label({text = "Continue", translate = false, fontName = Theme.FONT_NAMES.STRONG,
-                      textColorName = Theme.TEXT_COLOR_NAMES.NORMAL}),
+    label = ui.Label({text = "Continue", translate = false}, Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL),
     layoutRules = {sizing = {horizontal = Layout.fit(CONTINUE_BUTTON_WIDTH), vertical = Layout.fit(Layout.TOUCH_TARGET_SIZE)}},
     onClick = function()
       self:playValidationSfx()

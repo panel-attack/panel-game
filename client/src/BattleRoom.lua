@@ -372,7 +372,7 @@ function BattleRoom:startMatch(replay, options)
   scene:load()
   -- a match started while the last one is still showing, as a puzzle's retry or next puzzle, takes its place at once; any
   -- other fades in through black
-  if self.matchScene and GAME.navigationStack:getActiveScene() == self.matchScene then
+  if self.matchScene and not GAME.navigationStack.transition and GAME.navigationStack:getActiveScene() == self.matchScene then
     GAME.navigationStack:replace(scene)
   else
     GAME.navigationStack:push(scene, BlackFadeTransition(GAME.timer, 0.4, Easings.getSineIn()))
@@ -382,12 +382,13 @@ function BattleRoom:startMatch(replay, options)
   return match
 end
 
--- Returns the parameters the scene of the match is created with: the room's, and over them the ones for this match alone
+-- Returns the parameters the scene of the match is created with: the match and the room, the room's own parameters, and over
+-- them the ones for this match alone
 ---@param match ClientMatch
 ---@param matchSceneParameters table?
 ---@return table
 function BattleRoom:getSceneParameters(match, matchSceneParameters)
-  local sceneParams = {match = match}
+  local sceneParams = {match = match, battleRoom = self}
   for _, parameters in ipairs({self.sceneParameters or {}, matchSceneParameters or {}}) do
     for key, value in pairs(parameters) do
       sceneParams[key] = value
@@ -415,6 +416,11 @@ end
 ---@return boolean # whether the player picks the level they play at, rather than the room setting it or a computer having none
 function BattleRoom:isLevelPickedBy(player)
   return player:isHuman() and self.stackSettingOverrides[player] == nil
+end
+
+---@return string? # already translated text on what the players are up against, nil where their opponents' stats say it
+function BattleRoom:getOpponentText()
+  return nil
 end
 
 ---@param sceneParams table
@@ -580,7 +586,7 @@ function BattleRoom:onMatchEnded(match)
   if not match.engine.aborted then
     local winner = match:getSoleWinner()
     if winner then
-      winner.stack.character:playWinSfx()
+      match:getStackOfPlayer(winner).character:playWinSfx()
       -- in online play the win counts get updated by the server sending out the game result instead
       if not self.online then
         winner:incrementWinCount()

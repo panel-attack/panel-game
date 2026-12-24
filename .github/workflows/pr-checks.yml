@@ -84,6 +84,13 @@ jobs:
           mkdir "$RUNNER_TEMP/lua-language-server"
           tar -xzf "$archive" -C "$RUNNER_TEMP/lua-language-server"
 
+      - name: Test the nil checks
+        if: steps.changes.outputs.diagnostics == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y luajit
+          luajit tools/lint/LuaLsNilChecksTests.lua "$RUNNER_TEMP/lua-language-server/bin/lua-language-server"
+
       - name: Type Check and Lint
         id: typecheck
         if: steps.changes.outputs.diagnostics == 'true'
@@ -187,8 +194,8 @@ jobs:
           exit 1
 
   # Warns on each line a pull request adds that breaks a rule tools/lint checks, such as function names, the checks the
-  # pre-commit hook from tools/setup.sh runs; it never fails the pull request, as contributors without the hook only
-  # get told
+  # pre-commit hook from tools/setup.sh runs. Only a line that hides a nil or casts to a class fails the pull request, as
+  # it would hide a problem from the type check too; the others only tell contributors without the hook.
   lint:
     name: Lint
     if: github.event_name == 'pull_request'
@@ -204,9 +211,13 @@ jobs:
           sudo apt-get install -y luajit
 
       - name: Test the checks
-        run: luajit tools/lint/FunctionNameLintTests.lua && luajit tools/lint/LogicChainLintTests.lua
+        run: |
+          luajit tools/lint/FunctionNameLintTests.lua
+          luajit tools/lint/LogicChainLintTests.lua
+          luajit tools/lint/SilencedNilLintTests.lua
+          luajit tools/lint/ClassCastLintTests.lua
 
-      - name: Warn about new code that breaks the lint rules
+      - name: Check new code against the lint rules
         run: |
           git diff -U0 -M --diff-filter=AMR "origin/$GITHUB_BASE_REF...HEAD" -- '*.lua' \
             ':(exclude,attr:linguist-vendored)' ':(exclude,attr:linguist-generated)' \

@@ -17,8 +17,10 @@ local Theme = require("client.src.mods.Theme")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local TestInput = require("client.tests.TestInput")
 local SceneRecorder = require("client.tests.SceneRecorder")
+local TestScreen = require("client.tests.TestScreen")
 local touchHandler = require("client.src.ui.touchHandler")
 local logger = require("common.lib.logger")
+local Time = require("common.lib.Time")
 
 local assertEqual = require("common.tests.TestUtils").assertEqual
 
@@ -85,8 +87,7 @@ local function withLobbyInState(netState, test, width, height)
   client.state, client.loginState, client.loginTime = netState, "Logging in", GAME.timer
   client.lobbyDataV2 = lobbyDataWith({9001, 9002})
   client.leagueLadder = LEAGUE_LADDER
-  SceneRecorder.runOnStack(MainMenuScene(), function(recording)
-    local stack = recording.stack --[[@as NavigationStack]]
+  SceneRecorder.runOnStack(MainMenuScene(), function(_, stack)
     local lobby = LobbyScene({})
     stack:push(lobby)
     settle()
@@ -114,15 +115,20 @@ local function press(press)
   settle()
 end
 
----@return MenuPage # the menu the stack shows, the lobby's or a player's challenges
+---@return MenuPage # the page of the scene the stack shows
 local function shownPage()
   return GAME.navigationStack:getActiveScene().page
+end
+
+---@return MenuRows # the rows of the scene the stack shows
+local function shownMenuRows()
+  return SceneRecorder.getShownMenuRows(GAME.navigationStack)
 end
 
 ---@return string # the titles of the rows shown, in their order
 local function rowTitles()
   local titles = {}
-  for i, row in ipairs(shownPage().shownRows) do
+  for i, row in ipairs(shownMenuRows().shownRows) do
     titles[i] = row.title
   end
   return table.concat(titles, ",")
@@ -133,7 +139,7 @@ end
 ---@return MenuRow
 ---@return integer
 local function rowTitled(title)
-  for i, row in ipairs(shownPage().shownRows) do
+  for i, row in ipairs(shownMenuRows().shownRows) do
     if row.title == title then
       return row, i
     end
@@ -143,9 +149,9 @@ end
 
 -- Moves the presses from the tabs, which the lobby opens on, down to the rows, past the fixed rows of a tab with them
 local function goToRows()
-  local page = shownPage()
-  for _ = 1, #page.shownFixedRows + 1 do
-    if page.focusedPart ~= "rows" then
+  local menuRows = shownMenuRows()
+  for _ = 1, #menuRows.shownFixedRows + 1 do
+    if menuRows.focusedPart ~= menuRows.menu then
       press(UIKeyPress.DOWN)
     end
   end
@@ -156,7 +162,7 @@ end
 local function selectAndOpen(title)
   local _, index = rowTitled(title)
   goToRows()
-  shownPage().menu:setSelectedIndex(index)
+  shownMenuRows().menu:setSelectedIndex(index)
   settle()
   press(UIKeyPress.SELECT)
 end
@@ -202,7 +208,7 @@ end
 ---@param daysAgo integer
 ---@return string # the UTC day the given number of days before today, as the server writes it
 local function lastRankedGameDate(daysAgo)
-  return os.date("!%Y-%m-%d", os.time() - daysAgo * 24 * 60 * 60) --[[@as string]]
+  return Time.formatDate("!%Y-%m-%d", os.time() - daysAgo * 24 * 60 * 60)
 end
 
 -- Returns a player of the server's leaderboard with their versus rating and the day of their last ranked game, nil for none
@@ -240,11 +246,11 @@ end
 
 local function testTheLobbyIsTabsOfPlayersSinglePlayerAndTheLeaderboard()
   withLobby(function(lobby)
-    local tabs = shownPage().tabsRow.buttonGroup
+    local tabs = assert(shownMenuRows().tabs).buttonGroup
     assertEqual(#tabs.buttons, 3, "The tabs")
-    assertEqual(tabs.buttons[1].label.text, loc("lb_players"), "The first tab")
-    assertEqual(tabs.buttons[2].label.text, loc("menu_single_player"), "The second tab")
-    assertEqual(tabs.buttons[3].label.text, loc("lb_leaderboard"), "The third tab")
+    assertEqual(assert(tabs.buttons[1].label).text, loc("lb_players"), "The first tab")
+    assertEqual(assert(tabs.buttons[2].label).text, loc("menu_single_player"), "The second tab")
+    assertEqual(assert(tabs.buttons[3].label).text, loc("lb_leaderboard"), "The third tab")
     assertEqual(tabs.selectedIndex, 1, "The tab the lobby opens on")
     assertEqual(shownPage().topBar.heading.text, loc("menu_online"), "The heading")
     assert(shownPage().topBar.backButton.isVisible, "the top bar has the back arrow")
@@ -256,24 +262,25 @@ end
 -- row the tabs again, so a controller with no page buttons reaches every tab
 local function testTheTabsTakeThePressesUntilDownAndAgainOnUpFromTheFirstRow()
   withLobby(function()
-    local page = shownPage()
-    assert(page.focusedPart == "tabs" and page.tabsRow.isSelected, "the lobby opens with the tabs selected")
-    assert(not page.menu.menuItems[page.menu.selectedIndex].isSelected, "no row shows selected while the tabs are")
+    local menuRows = shownMenuRows()
+    local tabs = assert(menuRows.tabs)
+    assert(menuRows.focusedPart == tabs and tabs.row.isSelected, "the lobby opens with the tabs selected")
+    assert(not menuRows.menu.menuItems[menuRows.menu.selectedIndex].isSelected, "no row shows selected while the tabs are")
 
     press(UIKeyPress.RIGHT)
-    assertEqual(page.tabsRow.buttonGroup.selectedIndex, 2, "The tab after right on the tabs")
-    assertEqual(page.focusedPart, "tabs", "The part with the presses after changing the tab")
+    assertEqual(tabs:getPickedIndex(), 2, "The tab after right on the tabs")
+    assertEqual(menuRows.focusedPart, tabs, "The part with the presses after changing the tab")
     press(UIKeyPress.LEFT)
 
     press(UIKeyPress.DOWN)
-    assert(page.focusedPart == "rows" and not page.tabsRow.isSelected, "down from the tabs reaches the rows")
-    assertEqual(page.menu.selectedIndex, 1, "The row selected, the first")
-    assert(page.menu.menuItems[1].isSelected, "the first row shows selected")
+    assert(menuRows.focusedPart == menuRows.menu and not tabs.row.isSelected, "down from the tabs reaches the rows")
+    assertEqual(menuRows.menu.selectedIndex, 1, "The row selected, the first")
+    assert(menuRows.menu.menuItems[1].isSelected, "the first row shows selected")
     press(UIKeyPress.DOWN)
     press(UIKeyPress.UP)
-    assertEqual(page.focusedPart, "rows", "The part with the presses after up from the second row")
+    assertEqual(menuRows.focusedPart, menuRows.menu, "The part with the presses after up from the second row")
     press(UIKeyPress.UP)
-    assert(page.focusedPart == "tabs" and page.tabsRow.isSelected, "up from the first row reaches the tabs")
+    assert(menuRows.focusedPart == tabs and tabs.row.isSelected, "up from the first row reaches the tabs")
   end)
   logger.trace("passed test testTheTabsTakeThePressesUntilDownAndAgainOnUpFromTheFirstRow")
 end
@@ -305,7 +312,7 @@ local function testThePlayersTabListsTheOthersByRatingThenTheRoomsUnderAHeading(
     local versusRoom, endlessRoom = rowTitled(versusTitle), rowTitled("Player9005" .. playing)
     assertEqual(versusRoom.heading, loc("lb_spectate"), "The heading over the first room")
     assert(endlessRoom.heading == nil, "only the first room has the heading")
-    for _, row in ipairs(shownPage().shownRows) do
+    for _, row in ipairs(shownMenuRows().shownRows) do
       assert(row.icon == nil and row.subtitle == nil, "a row has no icon or subtitle, not " .. tostring(row.icon) .. " and "
              .. tostring(row.subtitle))
     end
@@ -348,7 +355,7 @@ local function testASelectedRoomStaysSelectedWhenTheLobbyChanges()
     settle()
     local _, index = rowTitled("Player9005 2 – 1 Player9006 · " .. loc("lb_room_playing"))
     goToRows()
-    shownPage().menu:setSelectedIndex(index)
+    shownMenuRows().menu:setSelectedIndex(index)
     settle()
 
     data.rooms[3] = nil
@@ -357,8 +364,8 @@ local function testASelectedRoomStaysSelectedWhenTheLobbyChanges()
     data.rooms[4].wins = {3, 1}
     updateLobby(lobby, data)
     settle()
-    local page = shownPage()
-    assertEqual(page.shownRows[page.menu.selectedIndex].title, "Player9005 3 – 1 Player9006 · " .. loc("lb_room_playing"),
+    local menuRows = shownMenuRows()
+    assertEqual(menuRows.shownRows[menuRows.menu.selectedIndex].title, "Player9005 3 – 1 Player9006 · " .. loc("lb_room_playing"),
                 "The row selected after the lobby changed")
   end)
   logger.trace("passed test testASelectedRoomStaysSelectedWhenTheLobbyChanges")
@@ -366,9 +373,9 @@ end
 
 -- Returns the time a room's game started, as the server sends it, for a game that has run the seconds
 ---@param seconds integer
----@return osdate
+---@return CalendarDate
 local function startedSecondsAgo(seconds)
-  return os.date("*t", to_UTC(os.time()) - GAME.netClient.serverTimeDelta - 3 - seconds) --[[@as osdate]]
+  return Time.getDate("*t", to_UTC(os.time()) - GAME.netClient.serverTimeDelta - 3 - seconds)
 end
 
 -- A playing room's line ends with how long its game has run, its time going on as the lobby is shown
@@ -382,13 +389,13 @@ local function testAPlayingRoomsLineShowsItsTimeGoingOn()
     updateLobby(lobby, data)
     settle()
     local prefix = "Player9003 2 – 1 Player9004 · " .. loc("lb_room_playing") .. " · "
-    local title = shownPage().menu.menuItems[1].title.text
+    local title = shownMenuRows().menu.menuItems[1].title.text
     assertEqual(title:sub(1, #prefix), prefix, "The room's line before its time")
     assert(title:sub(#prefix + 1) == "1:12" or title:sub(#prefix + 1) == "1:13", "the room's time should be 1:12, not " .. title)
     data.rooms[3].gameStartTime = startedSecondsAgo(200)
     lobby.playersTab.roomRows.timesShownAt = nil
     settle()
-    title = shownPage().menu.menuItems[1].title.text
+    title = shownMenuRows().menu.menuItems[1].title.text
     assert(title:sub(#prefix + 1) == "3:20" or title:sub(#prefix + 1) == "3:21", "the time should go on to 3:20, not " .. title)
   end)
   logger.trace("passed test testAPlayingRoomsLineShowsItsTimeGoingOn")
@@ -399,14 +406,14 @@ local function testThePlayersNoteIsTheWelcomeThenWhatToDo()
   withLobby(function(lobby)
     lobby:onLoginFinish({loggedIn = true, message = "Welcome back,\nPlayer"})
     settle()
-    assertEqual(shownPage().menu.children[1].label.text, "Welcome back, Player", "The note right after logging in")
+    assertEqual(shownMenuRows().menu.children[1].label.text, "Welcome back, Player", "The note right after logging in")
     GAME.netClient.loginTime = GAME.timer - 6
     settle()
-    assertEqual(shownPage().menu.children[1].label.text, loc("lb_select_player"), "The note a while later")
+    assertEqual(shownMenuRows().menu.children[1].label.text, loc("lb_select_player"), "The note a while later")
     updateLobby(lobby, lobbyDataWith({GAME.localPlayer.publicId}))
     settle()
-    assertEqual(shownPage().menu.children[1].label.text, loc("lb_alone"), "The note with no one else in the lobby")
-    assertEqual(#shownPage().menu.menuItems, 0, "The rows with no one else in the lobby")
+    assertEqual(shownMenuRows().menu.children[1].label.text, loc("lb_alone"), "The note with no one else in the lobby")
+    assertEqual(#shownMenuRows().menu.menuItems, 0, "The rows with no one else in the lobby")
   end)
   logger.trace("passed test testThePlayersNoteIsTheWelcomeThenWhatToDo")
 end
@@ -443,11 +450,12 @@ local function testAPlayersRowShowsTheirLeague()
     assert(diamond.iconImage == GAME.theme:loadLeaguePicture("Diamond"), "a 1750 rating shows Diamond's picture")
     assert(bronze.iconImage == GAME.theme:loadLeaguePicture("Bronze"), "a 1200 rating shows Bronze's picture")
     assert(unranked.iconImage == nil and unranked.keepsIconRoom, "a player without a rating has no picture and keeps its room")
-    local items = shownPage().menu.menuItems
+    local items = shownMenuRows().menu.menuItems
     assertEqual(items[1].title.layoutRect.x, items[3].title.layoutRect.x, "The left of the names with and without a picture")
     local caption = items[1].iconCaption
     local layout = GAME.theme:getLeaguePictureLayout("Diamond")
     assertEqual(caption.label.text, "1750", "The rating drawn over the picture")
+    assert(layout)
     assert(caption.colors == layout.textColors, "the rating is written in the theme's colors for Diamond's picture")
     assert(caption.label.textShader == LeagueRatingCaption.SHIMMER_SHADER, "the rating's letters shimmer")
     local outline = caption.label.outlineColor
@@ -483,7 +491,7 @@ local function testTheShineSweepsAcrossARating()
     updateLobby(lobby, data)
     settle()
     local _, rowIndex = rowTitled("Player9001")
-    local caption = shownPage().menu.menuItems[rowIndex].iconCaption
+    local caption = shownMenuRows().menu.menuItems[rowIndex].iconCaption
     local width = caption.label.drawable:getWidth()
     local start = caption:getShineX()
     caption:update(LeagueRatingCaption.SHINE_SWEEP_SECONDS / 2)
@@ -500,7 +508,7 @@ end
 ---@return string # the titles of the choices of the player's challenges showing over the lobby, in their order
 local function challengeTitles(lobby)
   local titles = {}
-  for i, item in ipairs(lobby.playersTab.challengeOverlay.menu.menuItems) do
+  for i, item in ipairs(assert(lobby.playersTab.challengeOverlay).menu.menuItems) do
     titles[i] = item.title.text
   end
   return table.concat(titles, ",")
@@ -511,7 +519,7 @@ end
 ---@return string? text the text of the action badge of the challenge's row
 ---@return MenuItemBadge? badge
 local function challengeAction(lobby, index)
-  local badge = lobby.playersTab.challengeOverlay.menu.menuItems[index].badges[1]
+  local badge = assert(lobby.playersTab.challengeOverlay).menu.menuItems[index].badges[1]
   return badge and badge.label.text, badge
 end
 
@@ -519,7 +527,7 @@ end
 ---@param index integer
 ---@return string # the line under the title of the challenge's row
 local function challengeLine(lobby, index)
-  return lobby.playersTab.challengeOverlay.menu.menuItems[index].subtitle.text
+  return assert(lobby.playersTab.challengeOverlay).menu.menuItems[index].subtitle.text
 end
 
 ---@param lobby LobbyScene
@@ -542,11 +550,11 @@ local function testYourOwnRowIsHighlightedAndNeverSelected()
     local ownRow, ownIndex = rowTitled(ownRowTitle())
     assert(ownRow.isOwn and not rowTitled("Player9001").isOwn, "your own row, and only yours, is highlighted")
     assertEqual(ownIndex, 2, "The place of your row, between the 1800 and the 1600")
-    local ownItem = shownPage().menu.menuItems[ownIndex]
+    local ownItem = shownMenuRows().menu.menuItems[ownIndex]
     assertEqual(ownItem:getCurrentDrawState(), "own", "Your row's look")
     assert(ownItem.title.textColor == Theme.getTextColor(Theme.TEXT_COLOR_NAMES.NORMAL), "your name is in the normal color")
     goToRows()
-    local menu = shownPage().menu
+    local menu = shownMenuRows().menu
     assertEqual(menu.selectedIndex, 1, "The row selected first, the 1800")
     press(UIKeyPress.DOWN)
     assertEqual(menu.selectedIndex, 3, "The row down selects, past your own")
@@ -577,24 +585,25 @@ end
 -- leaderboard's filters
 local function testThePlayersRowsAreOneLineAndTheLeaderboardATable()
   withLobby(function(lobby)
-    local page = shownPage()
-    local menu = page.menu
+    local menuRows = shownMenuRows()
+    local menu = menuRows.menu
     assertEqual(menu.menuItems[1].layoutRect.height, 44, "The height of a player's row")
     assertEqual(roomBetweenFirstRows(menu), 4, "The room between the players' rows")
-    assertEqual(page.rowsArea:getCurrentDrawState(), "default", "The players' rows area's draw state, no table")
+    assertEqual(menuRows.rowsArea:getCurrentDrawState(), "default", "The players' rows area's draw state, no table")
     press(UIKeyPress.PREVIOUS_PAGE)
     showLeaderboard(lobby, leaderboardOf(20, 3))
     settle()
     local lines = menu.menuItems
     assertEqual(lines[1].layoutRect.height, 44, "The height of a leaderboard line")
     assertEqual(roomBetweenFirstRows(menu), 0, "The room between the leaderboard's lines")
-    local _, headerY = page.card:getScreenPos()
+    local header = assert(menuRows.card, "the leaderboard has a header")
+    local _, headerY = header:getScreenPos()
     local _, firstLineY = lines[1]:getScreenPos()
-    assertEqual(firstLineY - headerY - page.card.layoutRect.height, 0, "The room between the header and the first line")
-    assertEqual(page.rowsArea:getCurrentDrawState(), "table", "The leaderboard's rows area's draw state, a table's plate")
+    assertEqual(firstLineY - headerY - header.layoutRect.height, 0, "The room between the header and the first line")
+    assertEqual(menuRows.rowsArea:getCurrentDrawState(), "table", "The leaderboard's rows area's draw state, a table's plate")
     assert(lines[1].isShaded ~= lines[2].isShaded and lines[1].isShaded == lines[3].isShaded,
            "every other leaderboard line is shaded")
-    local fixedMenu = shownPage().fixedMenu
+    local fixedMenu = shownMenuRows().fixedMenu
     assertEqual(fixedMenu.menuItems[1].layoutRect.height, 44, "The height of the league filter")
     assertEqual(fixedMenu.menuItems[2].layoutRect.height, 44, "The height of the activity filter")
     assertEqual(roomBetweenFirstRows(fixedMenu), 4, "The room between the filters")
@@ -613,8 +622,9 @@ local function testOpeningAPlayerShowsTheirChallengesOverTheLobby()
     selectAndOpen("Player9001")
     assert(areChallengesShowing(lobby), "the player's challenges show over the lobby")
     local overlay = lobby.playersTab.challengeOverlay
+    assert(overlay)
     assertEqual(overlay.nameLabel.text, "Player9001", "The name over the challenges")
-    assertEqual(overlay.ratingCaption.label.text, "1500", "The rating over the challenges")
+    assertEqual(assert(overlay.ratingCaption).label.text, "1500", "The rating over the challenges")
     assert(overlay.leaguePicture ~= nil, "the league's picture shows beside the name")
     assertEqual(challengeTitles(lobby), loc("menu_versus") .. "," .. loc("menu_time_attack"), "The challenges")
     assertEqual(challengeLine(lobby, 1), loc("menu_versus_sub"), "The line under versus")
@@ -633,9 +643,9 @@ end
 -- the modes, and left and right change no tab under them
 local function testTappingAPlayerGivesTheirChallengesThePresses()
   withLobby(function(lobby)
-    local page = shownPage()
-    local tabIndex = page.pickedTabIndex
-    local row = page.menu.menuItems[select(2, rowTitled("Player9001"))]
+    local menuRows = shownMenuRows()
+    local tabIndex = assert(menuRows.tabs):getPickedIndex()
+    local row = menuRows.menu.menuItems[select(2, rowTitled("Player9001"))]
     local x, y = row:getScreenPos()
     touchHandler:touch(x + 8, y + 8)
     touchHandler:release(x + 8, y + 8)
@@ -644,9 +654,9 @@ local function testTappingAPlayerGivesTheirChallengesThePresses()
     updateLobby(lobby, lobbyDataWith({9001, 9002, 9003}))
     settle()
     press(UIKeyPress.DOWN)
-    assertEqual(lobby.playersTab.challengeOverlay.menu.selectedIndex, 2, "The challenge selected after down, time attack")
+    assertEqual(assert(lobby.playersTab.challengeOverlay).menu.selectedIndex, 2, "The challenge selected after down, time attack")
     press(UIKeyPress.RIGHT)
-    assertEqual(page.pickedTabIndex, tabIndex, "The tab picked after right over the challenges")
+    assertEqual(assert(menuRows.tabs):getPickedIndex(), tabIndex, "The tab picked after right over the challenges")
     assert(areChallengesShowing(lobby), "the challenges still show")
   end)
   logger.trace("passed test testTappingAPlayerGivesTheirChallengesThePresses")
@@ -709,7 +719,7 @@ local function testAChallengeArrivingWhileOpenShowsThere()
     assertEqual(action, loc("lb_accept"), "What picking their challenge does")
     assert(badge and badge.isHighlighted, "accepting is drawn highlighted")
     assertEqual(challengeLine(lobby, 1), loc("lb_challenged_you", "Player9002"), "The line under their challenge")
-    local line = lobby.playersTab.challengeOverlay.menu.menuItems[1].subtitle
+    local line = assert(lobby.playersTab.challengeOverlay).menu.menuItems[1].subtitle
     assert(line.textColor == Theme.getTextColor(Theme.TEXT_COLOR_NAMES.ACCENT), "their challenge's line is in the accent color")
   end)
   logger.trace("passed test testAChallengeArrivingWhileOpenShowsThere")
@@ -734,7 +744,7 @@ end
 local function testTheBackArrowClosesTheChallenges()
   withLobby(function(lobby)
     selectAndOpen("Player9001")
-    lobby.playersTab.challengeOverlay.backButton:onClick()
+    assert(lobby.playersTab.challengeOverlay).backButton:onClick()
     settle()
     assert(not areChallengesShowing(lobby), "the back arrow takes the challenges away")
   end)
@@ -745,7 +755,7 @@ end
 local function testTheChallengesWarnWhileRollbackIsLikely()
   withLobby(function(lobby)
     selectAndOpen("Player9001")
-    local warning = lobby.playersTab.challengeOverlay.connectionWarning
+    local warning = assert(lobby.playersTab.challengeOverlay).connectionWarning
     assert(not warning.isVisible and warning.layoutRules.floating, "no warning while the connections are fine")
     GAME.netClient.pingOf = function(_, publicId)
       if publicId == 9001 then
@@ -764,7 +774,7 @@ end
 local function testTheChallengesFitAPhoneHeldUpright()
   withLobby(function(lobby)
     selectAndOpen("Player9001")
-    local card = lobby.playersTab.challengeOverlay.card
+    local card = assert(lobby.playersTab.challengeOverlay).card
     local x, y = card:getScreenPos()
     local rect = card.layoutRect
     assert(x >= 12 and x + rect.width <= 378, "the card is across the screen inside its edges, at " .. x .. " " .. rect.width .. " wide")
@@ -810,7 +820,7 @@ local function testBackClosesAPlayersChallengesThenLeaves()
     press(UIKeyPress.BACK)
 
     assert(not areChallengesShowing(lobby), "back takes the challenges away")
-    assertEqual(shownPage().menu.selectedIndex, 1, "The row selected, the player's")
+    assertEqual(shownMenuRows().menu.selectedIndex, 1, "The row selected, the player's")
     assert(lastRequest(requests, "logout") == nil, "the first back doesn't leave")
     press(UIKeyPress.BACK)
     assert(stack:getActiveScene() == home and lastRequest(requests, "logout"), "the next back logs out and leaves")
@@ -841,11 +851,11 @@ local function testTheSinglePlayerTabRequestsItsRooms()
     press(UIKeyPress.NEXT_PAGE)
     local titles = rowTitles()
     selectAndOpen(loc("menu_endless"))
-    local endlessRoom = lastRequest(requests, "requestRoom")[1].name
+    local endlessRoom = assert(lastRequest(requests, "requestRoom"))[1].name
     selectAndOpen(loc("menu_time_attack"))
-    local timeAttackRoom = lastRequest(requests, "requestRoom")[1].name
+    local timeAttackRoom = assert(lastRequest(requests, "requestRoom"))[1].name
     selectAndOpen(loc("menu_vs_yourself"))
-    local vsSelfRoom = lastRequest(requests, "requestRoom")[1].name
+    local vsSelfRoom = assert(lastRequest(requests, "requestRoom"))[1].name
     local isModern = GAME.localPlayer.settings.style == GameModes.Styles.MODERN
     GAME.localPlayer.settings.style = style
     assertEqual(titles, loc("menu_endless") .. "," .. loc("menu_time_attack") .. "," .. loc("menu_vs_yourself"), "The single player rows")
@@ -863,12 +873,12 @@ local function testTheLeaderboardTabAsksForItAndOpensOnYourLine()
     press(UIKeyPress.PREVIOUS_PAGE)
     local args = lastRequest(requests, "requestLeaderboard")
     assert(args and args[1] == GameModes.IDs.TWO_PLAYER_VS, "picking the leaderboard asks for versus's")
-    assertEqual(shownPage().menu.children[1].label.text, loc("lb_leaderboard_loading"), "The note until it arrives")
-    assert(shownPage().card ~= nil, "the column names show over the lines")
+    assertEqual(shownMenuRows().menu.children[1].label.text, loc("lb_leaderboard_loading"), "The note until it arrives")
+    assert(shownMenuRows().card ~= nil, "the column names show over the lines")
     showLeaderboard(lobby, leaderboardOf(40, 30))
     settle()
-    local items = shownPage().menu.menuItems
-    local selected = items[shownPage().menu.selectedIndex]
+    local items = shownMenuRows().menu.menuItems
+    local selected = items[shownMenuRows().menu.selectedIndex]
     assertEqual(#items, 40, "The rows of a short leaderboard, every line")
     assertEqual(selected.rankLabel.text, "30", "The rank of the line selected, the player's own")
     assertEqual(selected.title.text, "Ranked30", "The name on the player's own line")
@@ -890,11 +900,11 @@ local function testALongLeaderboardShowsTheLinesAroundTheSelection()
     press(UIKeyPress.PREVIOUS_PAGE)
     showLeaderboard(lobby, leaderboardOf(500, 200))
     settle()
-    local menu = shownPage().menu
+    local menu = shownMenuRows().menu
     assertEqual(#menu.menuItems, 60, "The rows shown of a long leaderboard, 60 lines")
     assertEqual(menu.menuItems[menu.selectedIndex].rankLabel.text, "200", "The rank selected")
     local _, selectedY = menu.menuItems[menu.selectedIndex]:getScreenPos()
-    local _, leagueRowY = shownPage().fixedMenu.menuItems[1]:getScreenPos()
+    local _, leagueRowY = shownMenuRows().fixedMenu.menuItems[1]:getScreenPos()
     local _, linesTop = menu:getScreenPos()
     assert(leagueRowY > 0 and leagueRowY < linesTop, "the league row shows over the lines")
     goToRows()
@@ -906,7 +916,7 @@ local function testALongLeaderboardShowsTheLinesAroundTheSelection()
     assertEqual(selected.rankLabel.text, "225", "The rank selected after going down 25 lines")
     assert(menu.menuItems[menu.selectedIndex + 10] ~= nil, "lines show past the selected one again")
     assert(movedY >= selectedY, "the selected line stays where it is on the screen or below")
-    local _, movedLeagueRowY = shownPage().fixedMenu.menuItems[1]:getScreenPos()
+    local _, movedLeagueRowY = shownMenuRows().fixedMenu.menuItems[1]:getScreenPos()
     assertEqual(movedLeagueRowY, leagueRowY, "The league row's top after the lines scrolled, where it was")
   end)
   logger.trace("passed test testALongLeaderboardShowsTheLinesAroundTheSelection")
@@ -918,7 +928,7 @@ local function testScrollingALongLeaderboardShowsTheLinesScrolledTo()
     press(UIKeyPress.PREVIOUS_PAGE)
     showLeaderboard(lobby, leaderboardOf(500, 200))
     settle()
-    local menu = shownPage().menu
+    local menu = shownMenuRows().menu
     for _ = 1, 40 do
       menu:scrollBy(0, -5 * Layout.TOUCH_TARGET_SIZE)
       settle()
@@ -952,13 +962,13 @@ local function testPickingALeagueShowsItsFirstLineOrYours()
     press(UIKeyPress.PREVIOUS_PAGE)
     local leaderboard = leaderboardOf(500, 200)
     for rank, player in ipairs(leaderboard) do
-      player:getRating(GameModes.IDs.TWO_PLAYER_VS).rating = 3000 - rank * 3
+      assert(player:getRating(GameModes.IDs.TWO_PLAYER_VS)).rating = 3000 - rank * 3
     end
     showLeaderboard(lobby, leaderboard)
     settle()
-    local page = shownPage()
-    local menu = page.menu
-    local picker = page.fixedMenu.menuItems[1].picker
+    local menuRows = shownMenuRows()
+    local menu = menuRows.menu
+    local picker = menuRows.fixedMenu.menuItems[1].picker
     assertEqual(picker.label.text, "Grandmaster", "The league picked, yours")
 
     picker:pick(3)
@@ -996,7 +1006,7 @@ end
 ---@return string # the names and ranks on the leaderboard's lines
 local function leaderboardLines()
   local lines = {}
-  for _, item in ipairs(shownPage().menu.menuItems) do
+  for _, item in ipairs(shownMenuRows().menu.menuItems) do
     lines[#lines + 1] = item.rankLabel.text .. " " .. item.title.text
   end
   return table.concat(lines, ",")
@@ -1013,11 +1023,11 @@ local function testTheLeaderboardShowsYourLeaguesPlayersOfTheLastDays()
     settle()
     local you = "Me"
     assertEqual(leaderboardLines(), "2 Brook,3 " .. you, "The lines of your league's active players")
-    local fixedMenu = shownPage().fixedMenu
+    local fixedMenu = shownMenuRows().fixedMenu
     assertEqual(fixedMenu.menuItems[1].picker.label.text, "Diamond", "The league picked, yours")
 
     press(UIKeyPress.DOWN)
-    assertEqual(shownPage().focusedPart, "fixedRows", "The part down from the tabs reaches, the filters")
+    assertEqual(shownMenuRows().focusedPart, shownMenuRows().fixedMenu, "The part down from the tabs reaches, the filters")
     press(UIKeyPress.DOWN)
     local days = fixedMenu.menuItems[2].picker
     assertEqual(days.label.text, loc("lb_last_days", 90), "The days picked")
@@ -1038,6 +1048,24 @@ local function testTheLeaderboardShowsYourLeaguesPlayersOfTheLastDays()
   logger.trace("passed test testTheLeaderboardShowsYourLeaguesPlayersOfTheLastDays")
 end
 
+-- The filters show before the server sent the leaderboard; one picked by then applies to the leaderboard once it arrives
+local function testAFilterPickedWhileTheLeaderboardLoadsAppliesOnceItArrives()
+  local activeDays = config.leaderboardActiveDays
+  config.leaderboardActiveDays = 90
+  withLobby(function(lobby)
+    press(UIKeyPress.PREVIOUS_PAGE)
+    shownMenuRows().fixedMenu.menuItems[1].picker:pick(2)
+    settle()
+    assertEqual(shownMenuRows().menu.children[1].label.text, loc("lb_leaderboard_loading"), "The note until the leaderboard arrives")
+
+    showLeaderboard(lobby, leaderboardOfLeagues())
+    settle()
+    assertEqual(leaderboardLines(), "1 Ace", "The lines of the highest league, the one picked")
+  end)
+  config.leaderboardActiveDays = activeDays
+  logger.trace("passed test testAFilterPickedWhileTheLeaderboardLoadsAppliesOnceItArrives")
+end
+
 -- A leaderboard line shows the picture of the player's league beside their name, the lowest league's too
 local function testALeaderboardLineShowsThePlayersLeague()
   withLobby(function(lobby)
@@ -1045,9 +1073,9 @@ local function testALeaderboardLineShowsThePlayersLeague()
     local leaderboard = leaderboardOfLeagues()
     leaderboard[#leaderboard + 1] = rankedPlayer("Newt", 0, 106, lastRankedGameDate(1))
     showLeaderboard(lobby, leaderboard)
-    shownPage().fixedMenu.menuItems[1].picker:pick(1)
+    shownMenuRows().fixedMenu.menuItems[1].picker:pick(1)
     settle()
-    local items = shownPage().menu.menuItems
+    local items = shownMenuRows().menu.menuItems
     assert(items[1].leaguePicture.image == GAME.theme:loadMenuImage("leagues/Grandmaster"), "a 2100 rating shows Grandmaster's")
     assert(items[4].leaguePicture.image == GAME.theme:loadMenuImage("leagues/Gold"), "a 1500 rating shows Gold's")
     assert(items[5].leaguePicture.image == GAME.theme:loadMenuImage("leagues/Copper"), "a 0 rating shows Copper's")
@@ -1068,16 +1096,16 @@ local function testWithoutALeagueLadderTheLeaderboardShowsEveryLeague()
     settle()
     assertEqual(leaderboardLines(), "1 Ace,2 Brook,3 Me,4 Dale",
                 "The lines of every league's active players")
-    assertEqual(#shownPage().shownFixedRows, 1, "The filters without a ladder, the days row alone")
-    assertEqual(shownPage().shownFixedRows[1].title, loc("lb_last_ranked_game"), "The filter without a ladder")
-    local items = shownPage().menu.menuItems
+    assertEqual(#shownMenuRows().shownFixedRows, 1, "The filters without a ladder, the days row alone")
+    assertEqual(shownMenuRows().shownFixedRows[1].title, loc("lb_last_ranked_game"), "The filter without a ladder")
+    local items = shownMenuRows().menu.menuItems
     assert(items[1].leaguePicture == nil, "a line shows no league picture")
     assertEqual(items[1].title.layoutRect.x, items[2].title.layoutRect.x, "The left of the names")
 
     GAME.netClient.leagueLadder = LEAGUE_LADDER
     showLeaderboard(lobby, leaderboardOfLeagues())
     settle()
-    local picker = shownPage().fixedMenu.menuItems[1].picker
+    local picker = shownMenuRows().fixedMenu.menuItems[1].picker
     assertEqual(#picker.choices, 6, "The league row's choices with a ladder, every league and the ladder's 5")
     assertEqual(picker.label.text, "Diamond", "The league picked, yours")
   end)
@@ -1105,10 +1133,10 @@ end
 local function testTheLobbyShowsTheLoginAndTakesNothingWhileLoggingIn()
   withLobbyInState(NetClient.STATES.LOGIN, function(lobby)
     settle()
-    assertEqual(shownPage().menu.children[1].label.text, "Logging in", "The note while logging in")
+    assertEqual(shownMenuRows().menu.children[1].label.text, "Logging in", "The note while logging in")
     press(UIKeyPress.NEXT_PAGE)
-    assertEqual(lobby.page.pickedTabIndex, 1, "The tab picked after a press for the next one while logging in")
-    local row = shownPage().menu.menuItems[select(2, rowTitled("Player9001"))]
+    assertEqual(assert(lobby.menuRows.tabs):getPickedIndex(), 1, "The tab picked after a press for the next one while logging in")
+    local row = shownMenuRows().menu.menuItems[select(2, rowTitled("Player9001"))]
     local x, y = row:getScreenPos()
     touchHandler:touch(x + 8, y + 8)
     touchHandler:release(x + 8, y + 8)
@@ -1117,7 +1145,7 @@ local function testTheLobbyShowsTheLoginAndTakesNothingWhileLoggingIn()
     GAME.netClient.state = NetClient.STATES.ONLINE
     settle()
     press(UIKeyPress.NEXT_PAGE)
-    assertEqual(lobby.page.pickedTabIndex, 2, "The tab picked after a press for the next one once logged in")
+    assertEqual(assert(lobby.menuRows.tabs):getPickedIndex(), 2, "The tab picked after a press for the next one once logged in")
   end)
   logger.trace("passed test testTheLobbyShowsTheLoginAndTakesNothingWhileLoggingIn")
 end
@@ -1148,10 +1176,9 @@ local function testAFailedLoginLeavesWithItsReason()
     local home = stack.scenes[1]
     selectAndOpen("Player9001")
     lobby:onLoginFinish({loggedIn = false, message = "Error: name is taken"})
-    local transition = stack.transition --[[@as MessageTransition]]
+    local transition = stack.transition
     assert(transition ~= nil and stack.scenes[#stack.scenes] == home, "a failed login leaves the lobby with a message")
-    assertEqual(transition.label.shownText, "Error: name is taken")
-    assert(not transition.label.translate, "the reason is shown as the login wrote it")
+    assert(TestScreen.findLabel(transition.uiRoot, "Error: name is taken"), "the reason is shown as the login wrote it")
   end)
   logger.trace("passed test testAFailedLoginLeavesWithItsReason")
 end
@@ -1162,9 +1189,9 @@ local function testALogoutByTheServerLeavesSayingWhy()
     local home = stack.scenes[1]
     selectAndOpen("Player9001")
     GAME.netClient:emitSignal("loggedOutByServer")
-    local transition = stack.transition --[[@as MessageTransition]]
+    local transition = stack.transition
     assert(transition ~= nil and stack.scenes[#stack.scenes] == home, "the lobby is left with a message")
-    assertEqual(transition.label.shownText, loc("lb_logged_in_elsewhere"))
+    assert(TestScreen.findLabel(transition.uiRoot, loc("lb_logged_in_elsewhere")), "the message says why")
     assert(lastRequest(requests, "login") == nil, "it doesn't log in again")
   end)
   logger.trace("passed test testALogoutByTheServerLeavesSayingWhy")
@@ -1247,6 +1274,7 @@ testALongLeaderboardShowsTheLinesAroundTheSelection()
 testScrollingALongLeaderboardShowsTheLinesScrolledTo()
 testPickingALeagueShowsItsFirstLineOrYours()
 testTheLeaderboardShowsYourLeaguesPlayersOfTheLastDays()
+testAFilterPickedWhileTheLeaderboardLoadsAppliesOnceItArrives()
 testALeaderboardLineShowsThePlayersLeague()
 testWithoutALeagueLadderTheLeaderboardShowsEveryLeague()
 testBackOnOnlineLogsOutAndLeaves()

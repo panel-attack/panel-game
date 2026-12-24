@@ -149,20 +149,21 @@ end
 
 -- Starts the thread reading the replays the browser asks for, sending it what was asked for already
 function ReplayLibrary:start()
-  self.requestChannel = love.thread.newChannel()
-  self.resultChannel = love.thread.newChannel()
-  self.thread = love.thread.newThread(THREAD_PATH)
-  self.thread:start(self.requestChannel, self.resultChannel)
+  local requestChannel, resultChannel = love.thread.newChannel(), love.thread.newChannel()
+  local thread = love.thread.newThread(THREAD_PATH)
+  self.requestChannel, self.resultChannel, self.thread = requestChannel, resultChannel, thread
+  thread:start(requestChannel, resultChannel)
   for _, request in ipairs(self.unsentRequests) do
-    self.requestChannel:push(request)
+    requestChannel:push(request)
   end
   self.unsentRequests = {}
 end
 
 -- Tells the thread to stop after the file it is reading; the entries read so far stay
 function ReplayLibrary:stop()
-  if self.requestChannel then
-    self.requestChannel:push({stop = true})
+  local requestChannel = self.requestChannel
+  if requestChannel then
+    requestChannel:push({stop = true})
   end
   self.thread = nil
   self.requestChannel = nil
@@ -175,8 +176,9 @@ function ReplayLibrary:sendRequest(request)
   self.requestCount = self.requestCount + 1
   self.readingChangeCount = self.readingChangeCount + 1
   request.id = self.requestCount
-  if self.requestChannel then
-    self.requestChannel:push(request)
+  local requestChannel = self.requestChannel
+  if requestChannel then
+    requestChannel:push(request)
   else
     self.unsentRequests[#self.unsentRequests + 1] = request
   end
@@ -221,10 +223,12 @@ end
 ---@param path string
 ---@return ReplayNamedFile[]
 function ReplayLibrary:listNamesNow(path)
-  if not self.namedFiles[path] then
-    self:setNamedFiles(path, fileUtils.getFilteredFilesRecursive(path, ".json"))
+  local files = self.namedFiles[path]
+  if not files then
+    files = fileUtils.getFilteredFilesRecursive(path, ".json")
+    self:setNamedFiles(path, files)
   end
-  return self.namedFiles[path] --[[@as ReplayNamedFile[] ]]
+  return files
 end
 
 -- Returns the folder a file is in past the folders of its year, month and day, "" for none, or nil for a file that isn't in a year's
@@ -441,23 +445,25 @@ end
 
 -- Takes what the thread sent, for a few milliseconds at most so a frame isn't held up, adding the entries it read
 function ReplayLibrary:update()
-  if not self.thread then
+  local thread, resultChannel = self.thread, self.resultChannel
+  if not thread or not resultChannel then
     return
   end
   local startTime = love.timer.getTime()
   local addedCount = 0
   while love.timer.getTime() - startTime <= MOST_SECONDS_READING_A_FRAME do
-    if self.pendingEntries then
-      local entry = ReplayEntry.restore(self.pendingEntries[self.pendingPosition])
+    local pendingEntries = self.pendingEntries
+    if pendingEntries then
+      local entry = ReplayEntry.restore(pendingEntries[self.pendingPosition])
       if self:addEntry(entry) then
         addedCount = addedCount + 1
       end
       self.pendingPosition = self.pendingPosition + 1
-      if self.pendingPosition > #self.pendingEntries then
+      if self.pendingPosition > #pendingEntries then
         self.pendingEntries = nil
       end
     else
-      local message = self.resultChannel:pop()
+      local message = resultChannel:pop()
       if message == nil then
         break
       elseif message.entries then
@@ -479,7 +485,7 @@ function ReplayLibrary:update()
       end
     end
   end
-  local threadError = self.thread:getError()
+  local threadError = thread:getError()
   if threadError then
     logger.error("The replay library stopped reading replays: " .. threadError)
     self:stop()

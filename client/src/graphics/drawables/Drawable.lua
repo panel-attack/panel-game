@@ -61,6 +61,7 @@ local placeFromParentAnchor
 ---@field quad love.Quad? the part of the texture a class that draws an image draws, its region of an atlas page for one
 ---@field bakedRun {texture: love.Texture, transform: love.Transform}? the image of a run of still parts AnimationBaker has it draw first
 ---@field drawsNothing boolean? set by AnimationBaker when neither it nor anything under it draws any more
+---@field super Drawable? the class its class extends, nil for Drawable itself
 ---@field refusals string[]? what is wrong with its node, each a problem the loader adds; a drawable with any isn't drawn
 ---@overload fun(data: table, parent: Drawable?): Drawable
 local Drawable = class(
@@ -117,8 +118,9 @@ end
 -- about.
 ---@param description string what is wrong with the drawable, written after its name
 function Drawable:refuse(description)
-  self.refusals = self.refusals or {}
-  self.refusals[#self.refusals + 1] = "The " .. self:describe() .. " " .. description
+  local refusals = self.refusals or {}
+  self.refusals = refusals
+  refusals[#refusals + 1] = "The " .. self:describe() .. " " .. description
 end
 
 -- Reads what every drawable with a drawSelf takes from its node: how opaque it is, how it blends and whether its siblings mask it
@@ -131,10 +133,10 @@ function Drawable:readDrawingFields(data)
 end
 
 -- Returns whether the parent has a size for a drawable to follow
----@param parent Drawable?
+---@param parent Drawable
 ---@return boolean
 local function hasSize(parent)
-  return parent ~= nil and parent.width ~= nil and parent.height ~= nil
+  return parent.width ~= nil and parent.height ~= nil
 end
 
 -- Takes from the parent's size as it is now what a drawable following it needs: the point its position is measured from, and its
@@ -163,11 +165,10 @@ function placeFromParentAnchor(drawable, parentAnchor, parent)
                       "fractions of the parent's width and height")
     return
   end
-  if not hasSize(parent) then
+  if not parent or not hasSize(parent) then
     drawable:refuse("has a parentAnchor, so it is placed in its parent's size, but it has no parent with a size")
     return
   end
-  ---@cast parent -nil
   drawable.parentAnchorX, drawable.parentAnchorY = parentAnchor[1], parentAnchor[2]
   followParent(drawable, parent)
 end
@@ -199,27 +200,25 @@ function Drawable:fillParentUnlessSized(data, parent)
     self:refuse("needs an inset of one number: how far inside its parent's sides it stays, or outside them when negative")
     return
   end
-  if not hasSize(parent) then
+  if not parent or not hasSize(parent) then
     self:refuse("has no size, so it fills its parent, but it has no parent with a size")
     return
   end
-  ---@cast parent -nil
   self.fillsParent = true
   self.inset = data.inset or 0
   self.parentAnchorX, self.parentAnchorY = self.parentAnchorX or 0, self.parentAnchorY or 0
   followParent(self, parent)
 end
 
--- Returns how far the anchor's point is from the drawable's top left corner
+-- Returns how far the anchor's point is from the drawable's top left corner, nothing for a container without a size
 ---@param anchor string
 ---@return number x
 ---@return number y
 function Drawable:anchorOffset(anchor)
-  if anchor == "topLeft" then
+  local w, h = self.width, self.height
+  if anchor == "topLeft" or not w or not h then
     return 0, 0
   end
-
-  local w, h = self.width, self.height
 
   if anchor == "topCenter" then
     return w/2, 0
@@ -287,9 +286,10 @@ end
 
 -- Draws the drawable's own picture in its blend mode, which it resets, only where its siblings before it drew if it uses a stencil,
 -- inside any clip already open
----@param drawable Drawable a drawable with a drawSelf
+---@param drawable Drawable
+---@param drawSelf fun(self: Drawable) the drawable's
 ---@param parent Drawable?
-local function drawSelfBlendedAndMasked(drawable, parent)
+local function drawSelfBlendedAndMasked(drawable, drawSelf, parent)
   local usesStencil = drawable.stencil
   local usesBlendAlphaMode = not GraphicsUtil.isDefaultBlendMode(drawable.blendMode, drawable.alphaMode)
 
@@ -302,7 +302,7 @@ local function drawSelfBlendedAndMasked(drawable, parent)
     love.graphics.setBlendMode(drawable.blendMode, drawable.alphaMode)
   end
 
-  drawable:drawSelf()
+  drawSelf(drawable)
 
   if usesBlendAlphaMode then
     love.graphics.setBlendMode("alpha", "alphamultiply")
@@ -317,11 +317,12 @@ end
 -- A drawable holding a baked run draws the run's image first, and one whose subtree draws nothing of its own draws nothing else.
 ---@param parent Drawable? the drawable it is a child of
 function Drawable:draw(parent)
-  if self.bakedRun then
+  local bakedRun = self.bakedRun
+  if bakedRun then
     -- the run's image holds its parts' color already multiplied by their alpha
     love.graphics.setBlendMode("alpha", "premultiplied")
     love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.draw(self.bakedRun.texture, self.bakedRun.transform)
+    love.graphics.draw(bakedRun.texture, bakedRun.transform)
     love.graphics.setBlendMode("alpha", "alphamultiply")
   end
   if self.drawsNothing then
@@ -335,8 +336,9 @@ function Drawable:draw(parent)
   love.graphics.push()
   love.graphics.applyTransform(self:writeTransformTo(sharedTransform))
 
-  if self.drawSelf then
-    drawSelfBlendedAndMasked(self, parent)
+  local drawSelf = self.drawSelf
+  if drawSelf then
+    drawSelfBlendedAndMasked(self, drawSelf, parent)
   end
 
   for _, child in ipairs(self.children) do

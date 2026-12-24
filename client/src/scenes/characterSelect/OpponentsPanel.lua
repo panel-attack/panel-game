@@ -20,7 +20,7 @@ local WARNING_HEIGHT = NOTE_HEIGHT + PART_GAP
 local HEIGHT_AROUND_LIST = PADDING.top + PADDING.bottom + HEADING_HEIGHT + PART_GAP
 
 ---@class OpponentsPanelOptions : UiElementOptions
----@field players MatchParticipant[]
+---@field players Player[]
 ---@field room BattleRoom
 ---@field setup MatchSetup
 ---@field animator Animator
@@ -31,14 +31,14 @@ local HEIGHT_AROUND_LIST = PADDING.top + PADDING.bottom + HEADING_HEIGHT + PART_
 -- fit, and what the connection to them means for the match and why it is ranked or not.
 ---@class OpponentsPanel : MenuCard
 ---@field options OpponentsPanelOptions
----@field players MatchParticipant[]
+---@field players Player[]
 ---@field countLabel Label how many are ready
 ---@field cards OpponentCard[]
 ---@field list UiElement holds the cards and the ranked note, scrolling where they don't fit
 ---@field mostListHeight number the list's most height while the warning is hidden
 ---@field warning UiElement? names the player whose connection makes rollback most likely, nil for an offline room
 ---@field warningLabel Label?
----@field slowestPlayer MatchParticipant? whom the warning names, nil while it is hidden
+---@field slowestPlayer Player? whom the warning names, nil while it is hidden
 ---@field rankedNote Label? whether the match is ranked and why, nil in a mode that can't be
 ---@overload fun(options: OpponentsPanelOptions): OpponentsPanel
 local OpponentsPanel = class(
@@ -66,8 +66,7 @@ OpponentsPanel.TYPE = "OpponentsPanel"
 ---@param colorName ThemeTextColorName
 ---@return Label
 local function createLabel(text, fontSize, colorName)
-  return ui.Label({text = text, translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = fontSize, textColorName = colorName,
-                   shrinksToFit = true})
+  return ui.Label({text = text, translate = false, fontSize = fontSize, shrinksToFit = true}, Theme.FONT_NAMES.STRONG, colorName)
 end
 
 ---@return UiElement
@@ -130,7 +129,7 @@ function OpponentsPanel:addCards()
   self.cards = {}
   for i, player in ipairs(self.players) do
     self.cards[i] = OpponentCard({player = player, room = options.room, animator = options.animator, isCompact = isCompact,
-                                  countsWins = options.setup.countsWins, getText = options.setup.getOpponentText})
+                                  countsWins = options.setup.countsWins})
     self.list:addChild(self.cards[i])
   end
   if showsRankedNote then
@@ -145,61 +144,57 @@ function OpponentsPanel:refreshStats()
 end
 
 function OpponentsPanel:addWarning()
-  self.warning = ui.UiElement({layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.fixed(NOTE_HEIGHT)}, childGap = 6,
-                                              childAlignment = Layout.CENTER_VERTICALLY}})
-  self.warning:addChild(ui.ImageContainer({image = GAME.theme.images.IMG_connectionWarning,
-                                           layoutRules = {sizing = Layout.fixedSize(WARNING_ICON_SIZE, WARNING_ICON_SIZE)}}))
-  self.warningLabel = createLabel("", NOTE_FONT_SIZE, Theme.TEXT_COLOR_NAMES.SUBTITLE)
-  self.warningLabel.textColor = ui.ConnectionWarning.WARNING_COLOR
-  self.warning:addChild(self.warningLabel)
-  self:addChild(self.warning)
+  local warning = ui.UiElement({layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.fixed(NOTE_HEIGHT)}, childGap = 6,
+                                               childAlignment = Layout.CENTER_VERTICALLY}})
+  warning:addChild(ui.ImageContainer({image = GAME.theme.images.IMG_connectionWarning,
+                                      layoutRules = {sizing = Layout.fixedSize(WARNING_ICON_SIZE, WARNING_ICON_SIZE)}}))
+  local label = createLabel("", NOTE_FONT_SIZE, Theme.TEXT_COLOR_NAMES.SUBTITLE)
+  label.textColor = ui.ConnectionWarning.WARNING_COLOR
+  warning:addChild(label)
+  self:addChild(warning)
+  self.warning, self.warningLabel = warning, label
   self:refreshWarning()
 end
 
----@return MatchParticipant? # the player with the highest ping of those whose connection makes rollback likely
+---@return Player? # the player with the highest ping of those whose connection makes rollback likely
 function OpponentsPanel:findSlowestPlayer()
   local slowest, highestAverage = nil, 0
   for _, player in ipairs(self.players) do
     local ping = GAME.netClient:pingOf(player.publicId)
-    if ui.ConnectionWarning.rollbackLikely(ping) and ping.average > highestAverage then
+    if ping and ui.ConnectionWarning.rollbackLikely(ping) and ping.average > highestAverage then
       slowest, highestAverage = player, ping.average
     end
   end
   return slowest
 end
 
+-- Shows the warning of an online room while a connection makes rollback likely, taking its room from the list
 function OpponentsPanel:refreshWarning()
+  local warning, label = self.warning, self.warningLabel
+  if not warning or not label then
+    return
+  end
   local slowest = self:findSlowestPlayer()
   if slowest ~= self.slowestPlayer then
     self.slowestPlayer = slowest
     local mostListHeight = self.mostListHeight
     if slowest then
-      self.warningLabel:setText(loc("ss_rollback_likely_with", PlayerTexts.getName(slowest)), nil, false)
+      label:setText(loc("ss_rollback_likely_with", PlayerTexts.getName(slowest)), nil, false)
       mostListHeight = mostListHeight - WARNING_HEIGHT
     end
     self.list:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = Layout.fit(nil, mostListHeight)})
   end
-  self.warning:setHiddenAndFloating(slowest == nil)
+  warning:setHiddenAndFloating(slowest == nil)
 end
 
 function OpponentsPanel:updateSelf()
-  if self.warning then
-    self:refreshWarning()
-  end
+  self:refreshWarning()
 end
 
-function OpponentsPanel:addRankedNote()
-  local room = self.options.room
-  self.rankedNote = ui.Label({text = "", translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = NOTE_FONT_SIZE,
-                              textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE, wraps = true, layoutRules = {sizing = NOTE_SIZING}})
-  self.list:addChild(self.rankedNote)
-  self:showRankedStatus(room.ranked, room.rankedComments)
-  room:connectSignal("rankedStatusChanged", self, OpponentsPanel.showRankedStatus)
-end
-
+---@param note Label
 ---@param isRanked boolean
 ---@param comments string? the server's reasons, one a line
-function OpponentsPanel:showRankedStatus(isRanked, comments)
+local function showRankedStatus(note, isRanked, comments)
   local text = loc("ss_casual")
   if isRanked then
     text = loc("ss_ranked")
@@ -207,7 +202,17 @@ function OpponentsPanel:showRankedStatus(isRanked, comments)
   if comments and comments ~= "" then
     text = text .. ": " .. comments
   end
-  self.rankedNote:setText(text, nil, false)
+  note:setText(text, nil, false)
+end
+
+function OpponentsPanel:addRankedNote()
+  local room = self.options.room
+  local note = ui.Label({text = "", translate = false, fontSize = NOTE_FONT_SIZE, wraps = true, layoutRules = {sizing = NOTE_SIZING}},
+                        Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.SUBTITLE)
+  self.rankedNote = note
+  self.list:addChild(note)
+  showRankedStatus(note, room.ranked, room.rankedComments)
+  room:connectSignal("rankedStatusChanged", note, showRankedStatus)
 end
 
 return OpponentsPanel

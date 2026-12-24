@@ -39,7 +39,7 @@ local PAUSE_MENU_GAP = 12
 ---@field frameInfo table
 ---@field droppedFrameCount integer
 ---@field match ClientMatch
----@field customDraw fun()?
+---@field customDraw (fun(self: GameBaseScene))?
 ---@field stage Stage
 ---@field stageBackground SceneAnimation the stage's animation, drawing its background image when it has none
 ---@field stageTrack StageTrack?
@@ -165,7 +165,8 @@ end
 -- Returns whether the game's stage track plays, which goes on whatever the game's music names
 ---@return boolean
 function GameBaseScene:isPlayingOwnTrack()
-  return self.stageTrack ~= nil and self.stageTrack:isPlaying()
+  local stageTrack = self.stageTrack
+  return stageTrack ~= nil and stageTrack:isPlaying()
 end
 
 -- unlike regular asset load, this function connects the used assets to the match so they cannot be unloaded
@@ -218,7 +219,7 @@ end
 -- Creates the pause menu, hidden until the game is paused
 function GameBaseScene:createPauseMenu()
   self.pauseMenuItems = {
-    ui.ButtonMenuItem({title = "pause_resume", onClick = function()
+    ui.ButtonMenuItem({title = "pause_resume"}, function()
       self:playValidationSfx()
       self.pauseMenu:setVisibility(false)
       self.pauseMenu:resignFocus(InputSource.anyPlayer)
@@ -227,17 +228,17 @@ function GameBaseScene:createPauseMenu()
         SoundController:playMusic(self.stageTrack)
       end
       self:initializeFrameInfo()
-    end}),
+    end),
   }
   tableUtils.appendToList(self.pauseMenuItems, self:customPauseMenuItems())
   if self.leaveWarning then
-    self.pauseMenuItems[#self.pauseMenuItems + 1] = ui.ButtonMenuItem({title = "leave", onClick = function()
+    self.pauseMenuItems[#self.pauseMenuItems + 1] = ui.ButtonMenuItem({title = "leave"}, function()
       self:showLeaveWarning()
-    end})
+    end)
   else
-    self.pauseMenuItems[#self.pauseMenuItems + 1] = ui.ButtonMenuItem({title = "back", onClick = function()
+    self.pauseMenuItems[#self.pauseMenuItems + 1] = ui.ButtonMenuItem({title = "back"}, function()
       self:leaveGame()
-    end})
+    end)
   end
 
   self.pauseMenu = ui.Menu({
@@ -263,16 +264,16 @@ function GameBaseScene:showLeaveWarning()
   self.pauseTitle = "warning"
   self.pauseSubtitle = self.leaveWarning
   self.pauseMenu:setMenuItems({
-    ui.ButtonMenuItem({title = "leave", onClick = function()
+    ui.ButtonMenuItem({title = "leave"}, function()
       self:leaveGame()
-    end}),
-    ui.ButtonMenuItem({title = "back", onClick = function()
+    end),
+    ui.ButtonMenuItem({title = "back"}, function()
       self:playCancelSfx()
       self.pauseTitle = "pause"
       self.pauseSubtitle = "pl_pause_help"
       self.pauseMenu:setMenuItems(self.pauseMenuItems)
       self.pauseMenu:setSelectedIndex(#self.pauseMenuItems)
-    end}),
+    end),
   })
   self.pauseMenu:setSelectedIndex(2)
 end
@@ -283,16 +284,18 @@ function GameBaseScene:pause()
   self.pauseMenu:setVisibility(true)
   self.uiRoot:focusChild(self.pauseMenu, InputSource.anyPlayer)
 
-  if self.stageTrack then
-    self.pauseState.musicWasPlaying = self.stageTrack:isPlaying()
+  local stageTrack = self.stageTrack
+  if stageTrack then
+    self.pauseState.musicWasPlaying = stageTrack:isPlaying()
     SoundController:pauseMusic()
   end
   self:playValidationSfx()
 end
 
--- Pauses a match that can pause when the game's window is no longer the focused one
-function GameBaseScene:pauseIfWindowLostFocus()
-  if not self.match.isPaused and self.match.supportsPause and not GAME.focused then
+-- Pauses a match that can pause while the player can't play it: the game's window isn't the focused one or an overlay is open
+function GameBaseScene:pauseIfUnattended()
+  local isUnattended = not GAME.focused or GAME.overlayStack:isOpen()
+  if isUnattended and not self.match.isPaused and self.match.supportsPause then
     self:pause()
   end
 end
@@ -404,7 +407,7 @@ function GameBaseScene:startNextScene()
 end
 
 function GameBaseScene:runGame(dt)
-  self:pauseIfWindowLostFocus()
+  self:pauseIfUnattended()
 
   if self.frameInfo.startTime == nil then
     self.frameInfo.startTime = love.timer.getTime()
@@ -458,8 +461,9 @@ function GameBaseScene:onGameStart()
 end
 
 function GameBaseScene:changeMusic(useDangerMusic)
-  if self.stageTrack and self:musicCanChange() then
-    self.stageTrack:changeMusic(useDangerMusic)
+  local stageTrack = self.stageTrack
+  if stageTrack and self:musicCanChange() then
+    stageTrack:changeMusic(useDangerMusic)
   end
 end
 
@@ -498,8 +502,9 @@ function GameBaseScene:draw()
     self:drawHUD()
     self:drawEndGameText()
     prof.pop("GameBaseScene:drawHUD")
-    if self.customDraw then
-      self:customDraw()
+    local customDraw = self.customDraw
+    if customDraw then
+      customDraw(self)
     end
     self:drawForegroundOverlay()
     prof.pop("GameBaseScene:draw")
@@ -562,8 +567,10 @@ function GameBaseScene:drawHUD()
       end
     end
 
-    if not DebugSettings.showStackDebugInfo() and GAME.battleRoom and GAME.battleRoom.spectatorString then -- this is printed in the same space as the debug details
-      GraphicsUtil.print(GAME.battleRoom.spectatorString, themes[config.theme].spectators_Pos[1], themes[config.theme].spectators_Pos[2])
+    local battleRoom = GAME.battleRoom
+    local isSpectatorSpaceFreeOfDebugInfo = not DebugSettings.showStackDebugInfo()
+    if isSpectatorSpaceFreeOfDebugInfo and battleRoom and battleRoom.spectatorString then
+      GraphicsUtil.print(battleRoom.spectatorString, themes[config.theme].spectators_Pos[1], themes[config.theme].spectators_Pos[2])
     end
 
     self:drawCommunityMessage()
@@ -605,10 +612,11 @@ end
 
 ---@param match ClientMatch
 function GameBaseScene:genericOnMatchEnded(match)
+  GAME.lastFinishedMatchReplay = match.replay
   self:setupGameOver()
   -- matches always sort players to have locals in front so if 1 isn't local, none is
   if match.players[1].isLocal then
-    analytics.game_ends(match.players[1].stack.analytic)
+    analytics.game_ends(match.stacks[1].analytic)
   end
 
   if self.saveReplay then

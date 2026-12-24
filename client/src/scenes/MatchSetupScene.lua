@@ -35,10 +35,11 @@ local LEAST_PICKER_HEIGHT = 400
 ---@field battleRoom BattleRoom
 ---@field setup MatchSetup
 ---@field localPlayers Player[] the players at this device, in the order of their columns
----@field otherPlayers MatchParticipant[]
+---@field otherPlayers Player[] everyone else, a computer opponent too
 ---@field columns PlayerColumn[]
 ---@field opponentsPanel OpponentsPanel?
 ---@field topBar TopBar
+---@field lane UiElement holds the columns and the panel
 ---@field holdToLeave HoldToLeave
 ---@field inputDeviceOverlay InputDeviceOverlay
 ---@field namesBelow string[] the titles of the scenes below, as the navigation stack last gave them
@@ -91,7 +92,6 @@ end
 function MatchSetupScene:startSettings()
   for _, player in ipairs(self.battleRoom.players) do
     if self.battleRoom:isLevelPickedBy(player) then
-      ---@cast player Player
       if player.isLocal then
         self.setup:startWithPlayersSettings(player)
       end
@@ -357,8 +357,9 @@ function MatchSetupScene:refresh()
     column:refreshRecords()
     column:refreshRoomLevel()
   end
-  if self.opponentsPanel then
-    self.opponentsPanel:refreshStats()
+  local opponentsPanel = self.opponentsPanel
+  if opponentsPanel then
+    opponentsPanel:refreshStats()
   end
   self.holdToLeave:cancel()
 end

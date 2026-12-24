@@ -186,7 +186,7 @@ folderFont:load()
 for _, fontName in ipairs({"heading", "body", "strong"}) do
   assert(folderFont:getFontPath(fontName) == folderFontPath .. "/A.otf", "the folder's first font should be the theme's " .. fontName)
 end
-local savedConfig = fileUtils.readJsonFile(folderFontPath .. "/config.json")
+local savedConfig = assert(fileUtils.readJsonFile(folderFontPath .. "/config.json"))
 assert(savedConfig.fonts and savedConfig.fonts.heading == "A.otf" and savedConfig.fonts.body == "A.otf" and savedConfig.fonts.strong == "A.otf",
        "the folder's first font should be saved to the config as each of the theme's fonts")
 assert(savedConfig.font_size == nil, "the saved config should leave font_size out")
@@ -261,9 +261,10 @@ assertCurrentTextColor(TEXT_COLOR_NAMES.SELECTED, {0.9647, 0.7804, 0.3686}, "the
 assertCurrentTextColor(TEXT_COLOR_NAMES.SUBTITLE, {0.7216, 0.7529, 0.8784}, "the default theme's subtitle text color")
 assertCurrentTextColor(TEXT_COLOR_NAMES.KEY_BINDING, {0.102, 0.1255, 0.2745}, "the default theme's key binding text color")
 assertCurrentTextColor(TEXT_COLOR_NAMES.PICKED, {0.1412, 0.0941, 0.2824}, "the default theme's picked text color")
-local unknownTextColorOk, unknownTextColorError = pcall(Theme.getTextColor, "caption")
+local unknownTextColorOk, unknownTextColorResult = pcall(Theme.getTextColor, "caption")
+local unknownTextColorError = tostring(unknownTextColorResult)
 assert(not unknownTextColorOk and unknownTextColorError:find("caption", 1, true),
-       "asking for a text color themes don't have should name it, got: " .. tostring(unknownTextColorError))
+       "asking for a text color themes don't have should name it, got: " .. unknownTextColorError)
 for _, name in pairs(TEXT_COLOR_NAMES) do
   assert(unknownTextColorError:find(name, 1, true),
          "asking for a text color themes don't have should name the ones they have, got: " .. unknownTextColorError)

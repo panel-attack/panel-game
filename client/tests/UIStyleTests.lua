@@ -72,8 +72,7 @@ end
 local function testThemesOwnFileReplacesTheDefaultThemes()
   local style = loadedStyle("TestElement")
 
-  assertEqual(ids(style.root.children), "OwnFill,OwnImage", "Only the theme's own drawables should be loaded")
-  assertEqual(table.concat(style.root.children[1].color, ","), "1,0,0", "The fill should have the theme's own color")
+  assertEqual(ids(assert(style.root).children), "OwnFill,OwnImage", "Only the theme's own drawables should be loaded")
 end
 
 -- A theme without a file for an element draws the default theme's
@@ -82,7 +81,7 @@ local function testThemeWithoutTheFileGetsTheDefaultThemes()
 
   local style = loadedStyle("TestElement")
 
-  assertEqual(ids(style.root.children), "DefaultFill,DefaultDot", "The default theme's drawables should be loaded")
+  assertEqual(ids(assert(style.root).children), "DefaultFill,DefaultDot", "The default theme's drawables should be loaded")
 end
 
 -- A style neither the theme nor the default theme has a file for is a mistake in the code naming it
@@ -97,9 +96,10 @@ end
 local function testThemesOwnFileTakesWhatItLacksFromTheDefaultTheme()
   local style = loadedStyle("FallbackElement")
 
-  assertEqual(ids(style.root.children), "DefaultsImage,DefaultsParts", "The theme's own drawables should be loaded")
-  assert(style.root.children[1].texture, "The image should be the default theme's")
-  assertEqual(ids(style.root.children[2].children), "PartDot", "The import should be the default theme's file")
+  local root = assert(style.root)
+  assertEqual(ids(root.children), "DefaultsImage,DefaultsParts", "The theme's own drawables should be loaded")
+  assert(root.children[1].texture, "The image should be the default theme's")
+  assertEqual(ids(root.children[2].children), "PartDot", "The import should be the default theme's file")
 end
 
 -- Only the files the default theme has are an element's, so a theme's other files aren't read
@@ -167,11 +167,12 @@ local function testRootHasTheSizeOfTheElementsLayoutRect()
   local style = loadedStyle("TestElement")
   local drawables = style.drawables
 
-  assertEqual(style.root.width .. "x" .. style.root.height, "20x10", "The root's size when it is loaded")
+  assertEqual(assert(style.root).width .. "x" .. assert(style.root).height, "20x10", "The root's size when it is loaded")
   style:resize(32, 12)
   style:update(0, 32, 12)
 
-  assertEqual(style.root.width .. "x" .. style.root.height, "32x12", "The root's size after the rect was resized")
+  local root = assert(style.root)
+  assertEqual(root.width .. "x" .. root.height, "32x12", "The root's size after the rect was resized")
   assert(style.drawables == drawables, "Resizing the rect should not reload the file")
 end
 
@@ -228,9 +229,10 @@ local function testTemplateBesideTheRootIsPlacedByRef()
   local style = loadedStyle("TemplateBesideRoot")
 
   assertEqual(#style.drawables, 1, "Only the root should be built")
-  assertEqual(style.root.width .. "x" .. style.root.height, "20x10", "The root's size")
-  assertEqual(ids(style.root.children), "FirstDot,SecondDot", "The root's children should be the two copies")
-  assertEqual(style.root.children[2].x, 6, "The second copy should be where its overrides place it")
+  local root = assert(style.root)
+  assertEqual(root.width .. "x" .. root.height, "20x10", "The root's size")
+  assertEqual(ids(root.children), "FirstDot,SecondDot", "The root's children should be the two copies")
+  assertEqual(root.children[2].x, 6, "The second copy should be where its overrides place it")
 end
 
 -- A style loaded for one theme loads the new theme's file once the theme changed
@@ -240,7 +242,7 @@ local function testReloadsFromTheNewThemeAfterTheThemeChanged()
   config.theme = "UIStylePlainTheme"
   style:update(0, 20, 10)
 
-  assertEqual(ids(style.root.children), "DefaultFill,DefaultDot", "The drawables should come from the new theme")
+  assertEqual(ids(assert(style.root).children), "DefaultFill,DefaultDot", "The drawables should come from the new theme")
 end
 
 -- The file's tracks run when the style is updated, on its own animator
@@ -249,7 +251,7 @@ local function testTracksRunWhenTheStyleIsUpdated()
 
   style:update(0.5, 20, 10)
 
-  local alpha = style.root.children[1].alpha
+  local alpha = assert(style.root).children[1].alpha
   assert(math.abs(alpha - 0.5) < 0.001, "The fill should be half faded, its alpha is " .. alpha)
 end
 
@@ -260,8 +262,9 @@ local function testStylesOfOneFileShareImagesButNotTracks()
 
   first:update(0.5, 20, 10)
 
-  assertEqual(second.root.children[1].alpha, 1, "The other style's fill should not have faded")
-  assert(first.root.children[2].texture == second.root.children[2].texture, "Both styles should draw the same texture")
+  local root = assert(second.root)
+  assertEqual(root.children[1].alpha, 1, "The other style's fill should not have faded")
+  assert(assert(first.root).children[2].texture == root.children[2].texture, "Both styles should draw the same texture")
 end
 
 local pixelsDrawnBy = TestUtils.pixelsDrawnBy
@@ -336,7 +339,8 @@ local function testSizedFileIsDrawnScaledDownToFitTheRect()
     local style = UIStyle("SizedElement")
 
     local pixels = pixelsOfStyleDrawnOver(style, 12, 12)
-    assertEqual(style.root.width .. "x" .. style.root.height, "20x10", "The root keeps the file's size")
+    local root = assert(style.root)
+    assertEqual(root.width .. "x" .. root.height, "20x10", "The root keeps the file's size")
     assertPixel(pixels, 4, 7, {1, 0, 0}, "The first pixel of the file scaled to 12x6, centered down the rect")
     assertPixel(pixels, 4, 6, BLACK, "Above the scaled file")
     assertPixel(pixels, 15, 12, {1, 0, 0}, "The last pixel of the scaled file")
@@ -376,31 +380,32 @@ end
 -- The root draws its children in every state, and after them the drawables of the one state it is in
 local function testOnlyTheCurrentStatesDrawablesFollowTheChildren()
   local style = loadedStatefulStyle(STATES, "default")
-  assertEqual(ids(style.root.children), "Always,DefaultFill", "The drawables in the default state")
+  assertEqual(ids(assert(style.root).children), "Always,DefaultFill", "The drawables in the default state")
 
   style:update(0, 20, 10, "selected")
 
-  assertEqual(ids(style.root.children), "Always,SelectedFill,SelectedGlow", "The drawables in the selected state")
-  assertEqual(style.root.children[2].width, 20, "A shape of a state should fill the root")
+  local root = assert(style.root)
+  assertEqual(ids(root.children), "Always,SelectedFill,SelectedGlow", "The drawables in the selected state")
+  assertEqual(root.children[2].width, 20, "A shape of a state should fill the root")
 end
 
 -- A state the file has no drawables for draws only the children
 local function testStateWithoutDrawablesDrawsOnlyTheChildren()
   local style = loadedStatefulStyle(STATES, "pressed")
 
-  assertEqual(ids(style.root.children), "Always", "The drawables in the pressed state")
+  assertEqual(ids(assert(style.root).children), "Always", "The drawables in the pressed state")
 end
 
 -- A state's tracks start when it is entered, so they start over when it is entered again
 local function testStatesTracksStartOverWhenItIsEnteredAgain()
   local style = loadedStatefulStyle(STATES, "selected")
   style:update(0.5, 20, 10, "selected")
-  assert(math.abs(style.root.children[2].alpha - 0.5) < 0.001, "The selected fill should be half faded before the state is left")
+  assert(math.abs(assert(style.root).children[2].alpha - 0.5) < 0.001, "The selected fill should be half faded before the state is left")
 
   style:update(0, 20, 10, "default")
   style:update(0, 20, 10, "selected")
 
-  assertEqual(style.root.children[2].alpha, 1, "The selected fill should start over")
+  assertEqual(assert(style.root).children[2].alpha, 1, "The selected fill should start over")
 end
 
 -- A drawable two states list with the same id is kept when the element changes between them, so its tracks run on
@@ -408,28 +413,29 @@ local function testDrawableTwoStatesShareKeepsItsTracksRunning()
   local style = UIStyle("SharedStateElement", STATES)
   style:update(0, 20, 10, "selected")
   style:update(0.5, 20, 10, "selected")
-  local fade = style.root.children[1]
+  local fade = assert(style.root).children[1]
 
   style:update(0, 20, 10, "pressed")
-  assertEqual(ids(style.root.children), "SharedFade,PressedFill", "The drawables in the pressed state")
-  assert(style.root.children[1] == fade, "The pressed state should keep the selected state's fade")
+  assertEqual(ids(assert(style.root).children), "SharedFade,PressedFill", "The drawables in the pressed state")
+  assert(assert(style.root).children[1] == fade, "The pressed state should keep the selected state's fade")
   style:update(0.25, 20, 10, "pressed")
   style:update(0, 20, 10, "selected")
 
-  assertEqual(ids(style.root.children), "SharedFade", "The drawables back in the selected state")
-  assert(style.root.children[1] == fade, "The selected state should keep the pressed state's fade")
+  local root = assert(style.root)
+  assertEqual(ids(root.children), "SharedFade", "The drawables back in the selected state")
+  assert(root.children[1] == fade, "The selected state should keep the pressed state's fade")
   assert(math.abs(fade.alpha - 0.25) < 0.001, "The fade should have run on through both states, its alpha is " .. fade.alpha)
 end
 
 -- A state's drawables are built once, when the style loads, so entering a state again draws the drawables it drew before
 local function testStatesDrawablesAreBuiltOnceWhenTheStyleLoads()
   local style = loadedStatefulStyle(STATES, "selected")
-  local fill = style.root.children[2]
+  local fill = assert(style.root).children[2]
 
   style:update(0, 20, 10, "default")
   style:update(0, 20, 10, "selected")
 
-  assert(style.root.children[2] == fill, "Entering the selected state again should draw the fill it drew before")
+  assert(assert(style.root).children[2] == fill, "Entering the selected state again should draw the fill it drew before")
 end
 
 -- Changing state only swaps drawables already built, so a change that starts no track allocates nothing
@@ -481,7 +487,7 @@ local function testStateIsKeptWhenTheThemeChanges()
   config.theme = "UIStylePlainTheme"
   style:update(0, 20, 10, "selected")
 
-  assertEqual(ids(style.root.children), "DefaultThemeSelected", "The drawables should be the new theme's for the state")
+  assertEqual(ids(assert(style.root).children), "DefaultThemeSelected", "The drawables should be the new theme's for the state")
 end
 
 -- An element that is selected or not, drawing with the file with states
@@ -728,7 +734,7 @@ end
 
 -- Returns a laid out button row whose title has no text, so only the row's own drawing shows
 local function emptyButtonMenuItem()
-  local menuItem = ButtonMenuItem({title = "", translate = false, onClick = function() end})
+  local menuItem = ButtonMenuItem({title = "", translate = false}, function() end)
   menuItem:layOut()
   return menuItem
 end

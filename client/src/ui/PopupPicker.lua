@@ -121,9 +121,9 @@ function(self, options)
   self:setLayoutRule("childGap", NAME_GAP)
   self:setLayoutRule("childAlignment", Layout.CENTER_VERTICALLY)
 
-  self.label = Label({text = "", translate = false, fontName = Theme.FONT_NAMES.STRONG,
-                      fontSize = NAME_FONT_SIZE, shrinksToFit = true, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL,
-                      layoutRules = {sizing = {horizontal = Layout.GROW}}})
+  self.label = Label({text = "", translate = false, fontSize = NAME_FONT_SIZE, shrinksToFit = true,
+                      layoutRules = {sizing = {horizontal = Layout.GROW}}},
+                     Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
   self:addChild(self.label)
   self.indicator = PopupPickerIndicator({})
   self:addChild(self.indicator)
@@ -208,9 +208,8 @@ end
 -- Returns how wide the list is to write every choice's name at its size: the widest name, its choice's padding and the list's
 ---@return number
 function PopupPicker:measureListWidth()
-  local choice = self.choices[1]
-  local padding = choice.layoutRules.padding
-  return choice:measureContentWidth() + padding.left + padding.right + 2 * PopupPickerList.PADDING
+  local padding = MenuButtonGroupChoice.NAME_PADDING
+  return self.choices[1]:measureContentWidth() + padding.left + padding.right + 2 * PopupPickerList.PADDING
 end
 
 -- Places the list beside the picker, as wide as its names or the picker (see PopupPickerList.placeBeside)

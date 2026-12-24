@@ -98,12 +98,16 @@ local ui = {
   MenuItemCheck = import("./MenuItemCheck"),
   ---@source MenuPage.lua
   MenuPage = import("./MenuPage"),
+  ---@source MenuRows.lua
+  MenuRows = import("./MenuRows"),
   ---@source MenuSectionHeading.lua
   MenuSectionHeading = import("./MenuSectionHeading"),
   ---@source MenuSlider.lua
   MenuSlider = import("./MenuSlider"),
   ---@source MenuSwitch.lua
   MenuSwitch = import("./MenuSwitch"),
+  ---@source MenuTabs.lua
+  MenuTabs = import("./MenuTabs"),
   ---@source ModMenuItem.lua
   ModMenuItem = import("./ModMenuItem"),
   ---@source MultiPlayerSelectionWrapper.lua

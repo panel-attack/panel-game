@@ -23,8 +23,8 @@ function(self, options)
   self:setLayoutRule("sizing", GLYPH_SIZING)
   self:setLayoutRule("padding", GLYPH_PADDING)
   self:setLayoutRule("childAlignment", Layout.CENTER)
-  self.label = Label({text = "", translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = GLYPH_FONT_SIZE,
-                      textColorName = Theme.TEXT_COLOR_NAMES.KEY_BINDING})
+  self.label = Label({text = "", translate = false, fontSize = GLYPH_FONT_SIZE},
+                     Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.KEY_BINDING)
   self:addChild(self.label)
 end, UIElement)
 HintGlyph.TYPE = "HintGlyph"

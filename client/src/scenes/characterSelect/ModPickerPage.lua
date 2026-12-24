@@ -31,11 +31,17 @@ local LEAST_WIDTH_FOR_ALL_TILES = 360
 ---@field onOpenFolder fun(folder: PickableModFolder)
 ---@field onBack fun()
 
+-- A row of tiles side by side
+---@class ModTileLine
+---@field row ButtonRowMenuItem
+---@field tiles ModTile[]
+
 -- One folder of the mods a player picks from: a row for each folder in it, then its mods as tiles.
 ---@class ModPickerPage : PopInElement
 ---@field options ModPickerPageOptions
 ---@field menu Menu
----@field tileLines ButtonRowMenuItem[] the lines of tiles, whose selections move sideways together
+---@field tileLines ModTileLine[] the lines of tiles, whose selections move sideways together
+---@field isMovingLines boolean whether the selections are being moved together right now
 ---@field prompt HoldPrompt? says what holding the selected character does, nil for a folder without a super select
 ---@field promptedTile ModTile? the tile the prompt was last written for
 ---@overload fun(options: ModPickerPageOptions): ModPickerPage
@@ -45,6 +51,7 @@ local ModPickerPage = class(
 function(self, options)
   self.options = options
   self.tileLines = {}
+  self.isMovingLines = false
   self:setLayoutRule("sizing", FILLS)
   self:setLayoutRule("layoutDirection", "topToBottom")
   self:setLayoutRule("childAlignment", Layout.CENTER_HORIZONTALLY)
@@ -54,11 +61,12 @@ function(self, options)
                        layoutRules = {sizing = FILLS, childGap = ROW_GAP, padding = LIST_PADDING}})
   self:addChild(self.menu)
   if self:hasSuperSelect() then
-    self.prompt = HoldPrompt({press = UIKeyPress.SELECT, text = "ss_super_select_both", height = PROMPT_HEIGHT,
-                              fontSize = PROMPT_FONT_SIZE})
-    self.prompt:showPlayer(options.player.inputConfiguration, nil)
-    self.prompt:setVisibility(false)
-    self:addChild(self.prompt)
+    local prompt = HoldPrompt({press = UIKeyPress.SELECT, text = "ss_super_select_both", height = PROMPT_HEIGHT,
+                               fontSize = PROMPT_FONT_SIZE})
+    prompt:showPlayer(options.player.inputConfiguration, nil)
+    prompt:setVisibility(false)
+    self:addChild(prompt)
+    self.prompt = prompt
   end
   self.menu:setSelectedIndex(selectedIndex)
   self:refreshPrompt()
@@ -80,8 +88,8 @@ function ModPickerPage:createHeading()
   heading:addChild(ui.RoundIconButton({image = GAME.theme:loadMenuImage("icons/back"), onClick = function()
     self:back()
   end}))
-  heading:addChild(ui.Label({text = name, translate = translate, fontName = Theme.FONT_NAMES.HEADING, fontSize = 24, shrinksToFit = true,
-                             textColorName = Theme.TEXT_COLOR_NAMES.NORMAL}))
+  heading:addChild(ui.Label({text = name, translate = translate, fontSize = 24, shrinksToFit = true},
+                            Theme.FONT_NAMES.HEADING, Theme.TEXT_COLOR_NAMES.NORMAL))
   return heading
 end
 
@@ -98,11 +106,11 @@ end
 ---@param onClick fun()
 ---@return ButtonMenuItem
 function ModPickerPage:createRow(title, translate, subtitle, pictures, onClick)
-  local row = ui.ButtonMenuItem({title = title, translate = translate, subtitle = subtitle, translateSubtitle = false, leastWidth = 0,
-                                 onClick = function(item)
-                                   item:playValidationSfx()
-                                   onClick()
-                                 end})
+  local row = ui.ButtonMenuItem({title = title, translate = translate, subtitle = subtitle, translateSubtitle = false, leastWidth = 0},
+                                function(item)
+                                  item:playValidationSfx()
+                                  onClick()
+                                end)
   row:setLayoutRule("sizing", FOLDER_ROW_SIZING)
   row:setLayoutRule("padding", FOLDER_ROW_PADDING)
   row:setLayoutRule("childGap", 6)
@@ -184,13 +192,13 @@ function ModPickerPage:addTileLines(items, ids)
         pickedLine, pickedPlace = #items + 1, #tiles
       end
     end
-    local line = ui.ButtonRowMenuItem.createWrapping(tiles, 1, function(place)
+    local row = ui.ButtonRowMenuItem.createWrapping(tiles, 1, function(place)
       self:selectPlaceInEveryLine(place)
     end)
-    line:setLayoutRule("wraps", nil)
-    line:setLayoutRule("padding", nil)
-    self.tileLines[#self.tileLines + 1] = line
-    items[#items + 1] = line
+    row:setLayoutRule("wraps", nil)
+    row:setLayoutRule("padding", nil)
+    self.tileLines[#self.tileLines + 1] = {row = row, tiles = tiles}
+    items[#items + 1] = row
   end
   if pickedPlace then
     self:selectPlaceInEveryLine(pickedPlace)
@@ -206,9 +214,9 @@ function ModPickerPage:selectPlaceInEveryLine(place)
   end
   self.isMovingLines = true
   for _, line in ipairs(self.tileLines) do
-    local placeInLine = math.min(place, #line.buttons)
-    if line.selectedButtonIndex ~= placeInLine then
-      line:selectButton(placeInLine)
+    local placeInLine = math.min(place, #line.tiles)
+    if line.row.selectedButtonIndex ~= placeInLine then
+      line.row:selectButton(placeInLine)
     end
   end
   self.isMovingLines = false
@@ -227,8 +235,10 @@ end
 ---@return ModTile? # the tile the selection is on, nil while it is on a folder's row
 function ModPickerPage:getSelectedTile()
   local item = self.menu.menuItems[self.menu.selectedIndex]
-  if tableUtils.contains(self.tileLines, item) then
-    return item:getControl()
+  for _, line in ipairs(self.tileLines) do
+    if line.row == item then
+      return line.tiles[line.row.selectedButtonIndex]
+    end
   end
 end
 
@@ -246,21 +256,22 @@ end
 -- Shows what holding the selected character does and how far the hold has come, keeping the prompt's room for a character
 -- without a super select
 function ModPickerPage:refreshPrompt()
-  if not self.prompt then
+  local prompt = self.prompt
+  if not prompt then
     return
   end
   local tile = self:getSelectedTile()
   if tile ~= self.promptedTile then
     self.promptedTile = tile
-    local canSuperSelect = tile ~= nil and tile.superSelectImage ~= nil
-    self.prompt:setVisibility(canSuperSelect)
-    if canSuperSelect then
-      ---@cast tile ModTile
-      self.prompt.label:setText(getSuperSelectText(characters[tile.modId]))
+    if tile and tile.superSelectImage then
+      prompt.label:setText(getSuperSelectText(characters[tile.modId]))
+      prompt:setVisibility(true)
+    else
+      prompt:setVisibility(false)
     end
   end
   if tile then
-    self.prompt.progress = tile:getSuperSelectProgress()
+    prompt.progress = tile:getSuperSelectProgress()
   end
 end
 

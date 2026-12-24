@@ -170,6 +170,8 @@ function ServerMessages.sanitizeServerMessage(message)
     ---@type LobbyState
     local lobbyState = {players = players, rooms = content.rooms}
     return { lobbyStateV2 = true, content = lobbyState }
+  elseif message.type == "bugReportResult" then
+    return { bugReportResult = {saved = type(message.content) == "table" and message.content.saved == true} }
   elseif message.type == "leaderboardReport" then
     local players = {}
     for i, player in ipairs(message.players) do

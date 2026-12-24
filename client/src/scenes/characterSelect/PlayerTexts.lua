@@ -22,8 +22,9 @@ function PlayerTexts.getRatingText(player)
     return nil
   end
   local text = tostring(player.rating)
-  if player.league then
-    text = player.league.name .. " " .. text
+  local league = player.league
+  if league then
+    text = league.name .. " " .. text
   elseif player:isInPlacement() then
     text = loc("ss_provisional") .. " " .. (text:match("%d+/%d+") or text)
   end
@@ -35,13 +36,12 @@ function PlayerTexts.getRatingText(player)
 end
 
 -- Returns the player's win rate, after their rating online
----@param player MatchParticipant
+---@param player Player
 ---@param isOnline boolean
 ---@return string[]
 function PlayerTexts.listStats(player, isOnline)
   local parts = {}
   if isOnline then
-    ---@cast player Player
     parts[1] = PlayerTexts.getRatingText(player)
   end
   parts[#parts + 1] = loc("ss_winrate") .. " " .. player.winrate .. "%"

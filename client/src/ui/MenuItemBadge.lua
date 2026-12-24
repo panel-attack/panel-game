@@ -56,17 +56,16 @@ function(self, options)
   self:setLayoutRule("layoutDirection", "topToBottom")
   self:setLayoutRule("childAlignment", Layout.CENTER)
   if options.caption then
-    self.captionLabel = Label({text = options.caption, translate = false, fontName = Theme.FONT_NAMES.STRONG,
-                               fontSize = CAPTION_FONT_SIZE, textColorName = self:getCaptionColorName(false)})
+    self.captionLabel = Label({text = options.caption, translate = false, fontSize = CAPTION_FONT_SIZE},
+                              Theme.FONT_NAMES.STRONG, self:getCaptionColorName(false))
     self:addChild(self.captionLabel)
   end
   local defaultFontSize = BOX_VALUE_FONT_SIZE
   if self.isPill then
     defaultFontSize = PILL_VALUE_FONT_SIZE
   end
-  self.label = Label({text = options.value, translate = false, fontName = Theme.FONT_NAMES.STRONG,
-                      fontSize = options.valueFontSize or defaultFontSize,
-                      textColorName = self:getValueColorName(false)})
+  self.label = Label({text = options.value, translate = false, fontSize = options.valueFontSize or defaultFontSize},
+                     Theme.FONT_NAMES.STRONG, self:getValueColorName(false))
   self:addChild(self.label)
 end, UIElement)
 
@@ -109,8 +108,9 @@ end
 -- Writes the texts in the dimmed color, as for a row set back, or in their own colors again
 ---@param isDimmed boolean
 function MenuItemBadge:setDimmed(isDimmed)
-  if self.captionLabel then
-    self.captionLabel:setTextColorName(self:getCaptionColorName(isDimmed))
+  local captionLabel = self.captionLabel
+  if captionLabel then
+    captionLabel:setTextColorName(self:getCaptionColorName(isDimmed))
   end
   self.label:setTextColorName(self:getValueColorName(isDimmed))
 end
