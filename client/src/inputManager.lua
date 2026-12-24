@@ -45,7 +45,7 @@ local inputManager = {
   unconfiguredJoysticksCache = nil
 }
 inputManager.mappedKeys = inputManager.allKeys
--- keys that were held when ignoreHeldKeysUntilReleased got called, mapped to true until they are released
+---@type table<string, boolean> true by key until the key is released
 inputManager.ignoredKeys = {}
 
 -- Represents the state of love.run while the key in isDown/isUp is active
@@ -347,6 +347,20 @@ function inputManager:ignoreHeldKeysUntilReleased()
   end
 end
 
+-- Ignores a configuration's Up until it is released once it is held along with Start, as holding both opens a bug report and
+-- would otherwise move through the menu under it
+function inputManager:ignoreUpWhileStartIsHeld()
+  local allKeys = self.allKeys
+  for _, configuration in ipairs(self.inputConfigurations) do
+    local up, start = configuration["Up"], configuration["Start"]
+    local isUpHeld = allKeys.isDown[up] or allKeys.isPressed[up]
+    local isStartHeld = allKeys.isDown[start] or allKeys.isPressed[start]
+    if isUpHeld and isStartHeld then
+      self.ignoredKeys[up] = true
+    end
+  end
+end
+
 -- Rebuilds mappedKeys from allKeys, leaving out ignored keys and forgetting the ones that got released
 function inputManager:updateMappedKeys()
   if next(self.ignoredKeys) == nil then
@@ -374,6 +388,7 @@ function inputManager:update(dt)
   self:dPadToButtons()
   self:updateKeyStates(dt, self.allKeys)
   self:updateKeyStates(dt, self.mouse)
+  self:ignoreUpWhileStartIsHeld()
   self:updateMappedKeys()
   self:updateKeyMaps()
   self:updateSystemKeys()
