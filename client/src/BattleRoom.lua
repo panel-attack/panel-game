@@ -382,12 +382,13 @@ function BattleRoom:startMatch(replay, options)
   return match
 end
 
--- Returns the parameters the scene of the match is created with: the room's, and over them the ones for this match alone
+-- Returns the parameters the scene of the match is created with: the match and the room, the room's own parameters, and over
+-- them the ones for this match alone
 ---@param match ClientMatch
 ---@param matchSceneParameters table?
 ---@return table
 function BattleRoom:getSceneParameters(match, matchSceneParameters)
-  local sceneParams = {match = match}
+  local sceneParams = {match = match, battleRoom = self}
   for _, parameters in ipairs({self.sceneParameters or {}, matchSceneParameters or {}}) do
     for key, value in pairs(parameters) do
       sceneParams[key] = value

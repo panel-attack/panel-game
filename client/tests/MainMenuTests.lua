@@ -761,10 +761,11 @@ local function openRowIn(menuTitle, title)
     scene = rowIn(rows, title).opens()
     assertEqual(#recording.pushed, 0, "The scenes opening " .. title .. " pushed besides the one it opens")
   end)
-  if GAME.battleRoom ~= battleRoom then
-    gameSceneName = GAME.battleRoom and GAME.battleRoom.gameScene.name
-    if GAME.battleRoom then
-      assert(GAME.battleRoom):shutdown()
+  local openedRoom = GAME.battleRoom
+  if openedRoom ~= battleRoom then
+    if openedRoom then
+      gameSceneName = openedRoom.gameScene.name
+      openedRoom:shutdown()
     end
     GAME.battleRoom = battleRoom
   end

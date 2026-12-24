@@ -173,6 +173,15 @@ function ChallengeMode:startMatch(replay, options)
   return match
 end
 
+---@param match ClientMatch
+---@param matchSceneParameters table?
+---@return table
+function ChallengeMode:getSceneParameters(match, matchSceneParameters)
+  local sceneParams = BattleRoom.getSceneParameters(self, match, matchSceneParameters)
+  sceneParams.challengeMode = self
+  return sceneParams
+end
+
 -- Saves the stage as lost before it can be played, so that quitting the game during it cannot avoid the continue
 ---@param match ClientMatch
 function ChallengeMode:recordStageStart(match)

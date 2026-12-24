@@ -28,6 +28,7 @@ local HINT_BUTTON_HEIGHT = 48
 
 -- Scene for a puzzle mode instance of the game
 ---@class PuzzleGameScene : GameBaseScene
+---@field battleRoom BattleRoom
 ---@field player Player
 ---@field puzzleSet PuzzleSet?
 ---@field puzzleSetIterator PuzzleSetIterator?
@@ -46,6 +47,7 @@ local HINT_BUTTON_HEIGHT = 48
 ---@field playerStack PlayerStack? Player stack associated with the current puzzle run
 local PuzzleGameScene = class(
   function (self, sceneParams)
+    self.battleRoom = sceneParams.battleRoom
     self.music = "inherit"
     self.fadeOutMusicOnGameOver = false
     self.saveReplay = false
@@ -123,7 +125,7 @@ end
 
 function PuzzleGameScene:customLoad()
   -- we cache the player's input configuration here so that only inputs from this config can start the next puzzle
-  self.player = GAME.battleRoom.players[1]
+  self.player = self.battleRoom.players[1]
   local playerStack = self.match:getStackOfPlayer(self.player)
   self.playerStack = playerStack
 
@@ -410,7 +412,7 @@ function PuzzleGameScene:customGameOverSetup()
     self:savePuzzleRecordResult(not self.hintUsed)
     self:recordPuzzleSolution()
 
-    local puzzleIndices = PuzzleGameScene.setupNextPuzzle(GAME.battleRoom, self.puzzleSetIterator, self.puzzleSet, not self.hintUsed)
+    local puzzleIndices = PuzzleGameScene.setupNextPuzzle(self.battleRoom, self.puzzleSetIterator, self.puzzleSet, not self.hintUsed)
     if puzzleIndices then
     else
       self.puzzleSetIterator = nil
@@ -495,9 +497,9 @@ function PuzzleGameScene:restartAtCurrentPuzzle(matchOptions)
   -- Abort the current match to properly end it and reset BattleRoom state to Setup
   self.match:abort()
 
-  PuzzleGameScene.setupNextPuzzle(GAME.battleRoom, self.puzzleSetIterator, self.puzzleSet, false)
+  PuzzleGameScene.setupNextPuzzle(self.battleRoom, self.puzzleSetIterator, self.puzzleSet, false)
 
-  GAME.battleRoom:startMatch(nil, matchOptions)
+  self.battleRoom:startMatch(nil, matchOptions)
 end
 
 -- Execute a single hint (position cursor and swap)

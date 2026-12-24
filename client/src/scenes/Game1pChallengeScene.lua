@@ -6,10 +6,14 @@ local ChallengeStatusPanel = require("client.src.scenes.components.ChallengeStat
 local STATUS_PANEL_Y = 110
 
 -- Scene for one battle in a challenge mode game
+---@class Game1pChallengeScene : GameBaseScene
+---@field challengeMode ChallengeMode
+---@field statusPanel ChallengeStatusPanel
 local Game1pChallengeScene = class(function(self, sceneParams)
+  self.challengeMode = sceneParams.challengeMode
   self.statusPanel = ChallengeStatusPanel({
-    challengeMode = GAME.battleRoom,
-    stageIndex = GAME.battleRoom.run.stageIndex,
+    challengeMode = self.challengeMode,
+    stageIndex = self.challengeMode.run.stageIndex,
     layoutRules = {floating = {attachTo = "parent", attachPoints = {element = "centerTop", parent = "centerTop"},
                                offset = {x = 0, y = STATUS_PANEL_Y}}}
   })
@@ -20,14 +24,13 @@ Game1pChallengeScene.name = "Game1pChallengeScene"
 
 
 function Game1pChallengeScene:customLoad()
-  self.match:connectSignal("matchEnded", self, self.onMatchEnded)
   self.match:connectSignal("pauseChanged", self, self.pauseChanged)
 end
 
 function Game1pChallengeScene:startNextScene()
   -- match:deinit is the responsibility of the one switching out of the game scene
-  if GAME.battleRoom.run.complete then
-    GAME.navigationStack:replace(ChallengeModeRecapScene({challengeMode = GAME.battleRoom}), nil, function() self.match:deinit() end)
+  if self.challengeMode.run.complete then
+    GAME.navigationStack:replace(ChallengeModeRecapScene({challengeMode = self.challengeMode}), nil, function() self.match:deinit() end)
   else
     GAME.navigationStack:pop(nil, function() self.match:deinit() end)
   end
@@ -39,7 +42,7 @@ function Game1pChallengeScene:pauseChanged(match)
 end
 
 function Game1pChallengeScene:drawHUD()
-  if GAME.battleRoom and not self.match.isPaused then
+  if not self.match.isPaused then
     for i, stack in ipairs(self.match.stacks) do
       if stack.player and stack.player.human then
         if config.show_ingame_infos then
