@@ -24,10 +24,11 @@ end
 ---@param index integer the input configuration's
 ---@param inputConfiguration InputConfiguration
 local function keepFrameBeforeStartWentDown(index, inputConfiguration)
-  if inputConfiguration.isDown["Start"] then
+  local startKey = inputConfiguration["Start"]
+  if input.allKeys.isDown[startKey] then
     releaseFrameBeforeStartWentDown(index)
     frameBeforeStartWentDown[index] = BugReport.copyFrame(GAME.globalCanvas)
-  elseif not inputConfiguration.isPressed["Start"] then
+  elseif not input.allKeys.isPressed[startKey] then
     releaseFrameBeforeStartWentDown(index)
   end
 end
@@ -135,12 +136,13 @@ local function modifyWinCounts(functionIndex)
   end
 end
 
--- Opens a bug report about the scene the player is in once a configuration has held Up and Start long enough, once per hold
+-- Opens a bug report about the scene the player is in once a configuration has held Up and Start long enough, once per hold.
+-- Reads allKeys, as a configuration ignores the press that picked the player's device until it is let go.
 local function openBugReportOnHold()
   for i, inputConfiguration in ipairs(input.inputConfigurations) do
     keepFrameBeforeStartWentDown(i, inputConfiguration)
-    local upSeconds = inputConfiguration.isPressed["Up"] or 0
-    local startSeconds = inputConfiguration.isPressed["Start"] or 0
+    local upSeconds = input.allKeys.isPressed[inputConfiguration["Up"]] or 0
+    local startSeconds = input.allKeys.isPressed[inputConfiguration["Start"]] or 0
     local heldSeconds = math.min(upSeconds, startSeconds)
     if heldSeconds < BUG_REPORT_HOLD_SECONDS then
       bugReportOpenedByHold[i] = nil

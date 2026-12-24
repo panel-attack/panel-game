@@ -125,11 +125,13 @@ local function recordingOverlay(activeScene)
   return overlay
 end
 
--- Runs the shortcuts once with the first input configuration holding Up and Start for the given seconds
+-- Runs the shortcuts once with the first input configuration's Up and Start keys held for the given seconds. The configuration
+-- itself holds nothing, as after a press that picked the player's device, which is ignored until it is let go.
 local function holdUpAndStart(overlay, upSeconds, startSeconds)
-  local configurations = {{isDown = {}, isPressed = {Up = upSeconds, Start = startSeconds}}, {isDown = {}, isPressed = {}}}
+  local configurations = {{Up = "up", Start = "return", isDown = {}, isPressed = {}}, {isDown = {}, isPressed = {}}}
   withShortcutState({}, {
     {target = input, key = "inputConfigurations", value = configurations},
+    {target = input.allKeys, key = "isPressed", value = {up = upSeconds, ["return"] = startSeconds}},
     {target = GAME, key = "navigationStack", value = overlay.gameStack},
     {target = GAME, key = "overlayStack", value = overlay},
   }, function()
@@ -189,14 +191,15 @@ local function frameCopy()
   return copy
 end
 
--- Runs the shortcuts once with the first input configuration in the given state and the frames copied and read
--- recorded
+-- Runs the shortcuts once with the keys of an input configuration in the given state and the frames copied and read recorded
 ---@param overlay table
----@param configuration {isDown: table, isPressed: table}
+---@param keys {isDown: table<string, boolean>, isPressed: table<string, number>} by key, up for Up and return for Start
 ---@param frames {copies: table[], read: table[]}
-local function runShortcutsRecordingFrames(overlay, configuration, frames)
+local function runShortcutsRecordingFrames(overlay, keys, frames)
   withShortcutState({}, {
-    {target = input, key = "inputConfigurations", value = {configuration}},
+    {target = input, key = "inputConfigurations", value = {{Up = "up", Start = "return", isDown = {}, isPressed = {}}}},
+    {target = input.allKeys, key = "isDown", value = keys.isDown},
+    {target = input.allKeys, key = "isPressed", value = keys.isPressed},
     {target = GAME, key = "navigationStack", value = overlay.gameStack},
     {target = GAME, key = "overlayStack", value = overlay},
     {target = BugReport, key = "copyFrame", value = function()
@@ -216,9 +219,9 @@ local function testABugReportOpenedByHoldShowsTheFrameFromBeforeStartWentDown()
   local overlay = recordingOverlay({name = "GameBaseScene"})
   local frames = {copies = {}, read = {}}
 
-  runShortcutsRecordingFrames(overlay, {isDown = {Start = true}, isPressed = {Up = 1}}, frames)
+  runShortcutsRecordingFrames(overlay, {isDown = {["return"] = true}, isPressed = {up = 1}}, frames)
   assert(#frames.copies == 1, "Start going down should copy the frame, copied " .. #frames.copies)
-  runShortcutsRecordingFrames(overlay, {isDown = {}, isPressed = {Up = 3.5, Start = 3.0}}, frames)
+  runShortcutsRecordingFrames(overlay, {isDown = {}, isPressed = {up = 3.5, ["return"] = 3.0}}, frames)
 
   assert(#overlay.opened == 1, "The hold should open a bug report")
   assert(frames.read[1] == frames.copies[1], "The screenshot should be of the frame copied when Start went down")
@@ -230,8 +233,8 @@ local function testLettingGoOfStartReleasesTheCopiedFrame()
   local overlay = recordingOverlay({name = "GameBaseScene"})
   local frames = {copies = {}, read = {}}
 
-  runShortcutsRecordingFrames(overlay, {isDown = {Start = true}, isPressed = {}}, frames)
-  runShortcutsRecordingFrames(overlay, {isDown = {}, isPressed = {Start = 0.5}}, frames)
+  runShortcutsRecordingFrames(overlay, {isDown = {["return"] = true}, isPressed = {}}, frames)
+  runShortcutsRecordingFrames(overlay, {isDown = {}, isPressed = {["return"] = 0.5}}, frames)
   assert(not frames.copies[1].released, "The copy should be kept while Start is held")
   runShortcutsRecordingFrames(overlay, {isDown = {}, isPressed = {}}, frames)
 
