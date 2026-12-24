@@ -40,6 +40,21 @@ local function anEmptyFieldInARowIsALineHigh()
   logger.trace("passed test anEmptyFieldInARowIsALineHigh")
 end
 
+-- A field that wraps has all the room beside the title before anything is written in it, so typing never widens it
+local function aWrappingFieldIsAsWideEmptyAsFull()
+  local widths = {}
+  for i, value in ipairs({"", string.rep("word ", 60)}) do
+    local row = FieldMenuItem({title = "Name", translate = false, field = InputField({value = value, charLimit = 1000, wrapsText = true})})
+    local parent = UiElement({layoutRules = {sizing = Layout.fixedSize(760, 400)}})
+    row:setLayoutRule("sizing", {horizontal = Layout.GROW})
+    parent:addChild(row)
+    parent:layOut()
+    widths[i] = row.field.layoutRect.width
+  end
+  assertEqual(widths[1], widths[2], "The empty field's width beside the full one's")
+  logger.trace("passed test aWrappingFieldIsAsWideEmptyAsFull")
+end
+
 local function selectingAFieldRowStartsTypingIntoItsField()
   local row = layOutNameRow()
   local source = TestInput.playerSource()
@@ -165,6 +180,7 @@ end
 logger.info("running FieldMenuItemTests")
 aFieldRowHasItsTitleLeftAndItsFieldRight()
 anEmptyFieldInARowIsALineHigh()
+aWrappingFieldIsAsWideEmptyAsFull()
 selectingAFieldRowStartsTypingIntoItsField()
 aTapOnAFieldRowsTitleStartsTypingIntoItsField()
 aFieldRowShowsTheLengthOfItsValue()

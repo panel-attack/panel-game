@@ -368,6 +368,20 @@ function ServerProtocol.denyLogin(reason, banDuration, isAccountInUse)
   }
 end
 
+-- Whether the server stored the bug report the client sent
+---@param saved boolean
+---@return {messageType: table, messageText: ServerMessage}
+function ServerProtocol.sendBugReportResult(saved)
+  return {
+    messageType = msgTypes.jsonMessage,
+    messageText = {
+      sender = "server",
+      type = "bugReportResult",
+      content = {saved = saved},
+    },
+  }
+end
+
 -- Asks a client to log out because its account is logging in on another one; only for clients that understand logout requests
 ---@return {messageType: table, messageText: ServerMessage}
 function ServerProtocol.requestLogout()

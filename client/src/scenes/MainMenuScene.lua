@@ -168,8 +168,8 @@ function MainMenuScene:createSettingsScene()
     {icon = "mods", title = "menu_mods", subtitle = "menu_mods_sub", opens = function()
       return ModManagementScene()
     end},
-    {icon = "about", title = "op_about", subtitle = "menu_about_sub", opens = function()
-      return SettingsPages.createAboutScene(self)
+    {icon = "about", title = "op_help", subtitle = "menu_help_sub", opens = function()
+      return SettingsPages.createHelpScene(self)
     end},
     {icon = "developer", title = "menu_developer", subtitle = "menu_developer_sub", badge = function()
       return loc("menu_debug_only")

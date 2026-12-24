@@ -1,3 +1,5 @@
+local consts = require("common.engine.consts")
+
 local system = {}
 
 ---@return boolean
@@ -107,6 +109,26 @@ end
 ---@return string
 function system.getOsInfo()
   return "OS: " .. (love.system.getOS() or "Unknown")
+end
+
+-- The player, the game's versions and the system it runs on, which every error and bug report carries
+---@return table
+function system.getReportInfo()
+  local systemInfo = system.getOsInfo()
+  local loveVersion = system.loveVersionString()
+  local username = config.name or "Unknown"
+  local name, version, vendor, device = love.graphics.getRendererInfo()
+  local rendererInfo = name .. ";" .. version .. ";" .. vendor .. ";" .. device
+
+  return {
+    name = username,
+    engine_version = consts.ENGINE_VERSION,
+    release_version = GAME:releaseVersionName(),
+    operating_system = systemInfo,
+    love_version = loveVersion,
+    rendererInfo = rendererInfo,
+    theme = config.theme
+  }
 end
 
 return system

@@ -27,6 +27,7 @@ function(self, sceneParams)
 end, Scene)
 
 SetUserIdMenuScene.name = "SetUserIdMenuScene"
+SetUserIdMenuScene.showsSecrets = true
 
 -- Returns the servers whose user id the player can set: the main server, so an existing id can be entered before the first login on
 -- a new device, then every other server the player has an id saved for

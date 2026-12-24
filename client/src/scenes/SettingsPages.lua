@@ -7,6 +7,7 @@ local SetNameMenuScene = require("client.src.scenes.SetNameMenuScene")
 local SetUserIdMenuScene = require("client.src.scenes.SetUserIdMenuScene")
 local SystemInfo = require("client.src.SystemInfo")
 local SystemInfoScene = require("client.src.scenes.SystemInfoScene")
+local BugReportScene = require("client.src.scenes.BugReportScene")
 local MenuScene = require("client.src.scenes.MenuScene")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local DebugMenu = require("client.src.debug.DebugMenu")
@@ -347,10 +348,10 @@ function SettingsPages.openGuide(page)
   love.system.openURL(GUIDES_URL .. page)
 end
 
--- Returns About: the guides, each opening its webpage, then the system's information
+-- Returns Help: the guides, each opening its webpage, then the system's information and reporting a bug
 ---@param owner Scene the scene that opens Settings
 ---@return MenuScene
-function SettingsPages.createAboutScene(owner)
+function SettingsPages.createHelpScene(owner)
   local rows = {}
   for i, guide in ipairs(GUIDES) do
     rows[i] = {title = guide.title, subtitle = "menu_guide_sub", open = function()
@@ -360,11 +361,16 @@ function SettingsPages.createAboutScene(owner)
   rows[#rows + 1] = {title = "menu_system_info", subtitle = "menu_system_info_sub", opens = function()
     return SystemInfoScene({entries = SystemInfo.getEntries()})
   end}
-  return MenuScene(owner, {title = "op_about", textSizes = PAGE_TEXT_SIZES, rows = rows})
+  local helpScene
+  rows[#rows + 1] = {title = "op_report_bug", subtitle = "op_report_bug_sub", opens = function()
+    return BugReportScene({reportedScene = helpScene})
+  end}
+  helpScene = MenuScene(owner, {title = "op_help", textSizes = PAGE_TEXT_SIZES, rows = rows})
+  return helpScene
 end
 
--- Returns Developer: the debug settings, each named in English as the debug menu names it
----@param owner Scene the scene that opens Settings
+-- Returns Developer: the debug settings, each named in English
+---@param owner Scene the scene that opens it
 ---@return MenuScene
 function SettingsPages.createDeveloperScene(owner)
   local rows = {}

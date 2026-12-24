@@ -15,6 +15,8 @@ function(transition, startTime, duration, message, translate)
   transition.label = Label.createBody({text = message, translate = translate})
   transition.uiRoot:setLayoutRule("childAlignment", Layout.CENTER)
   transition.uiRoot:addChild(transition.label)
+  transition.uiRoot.isFocusRoot = true
+  transition.uiRoot:focusChild(transition.label, InputSource.anyPlayer)
   -- a select or a back skips the rest of the message
   transition.uiRoot.activate = function()
     transition.progress = 1

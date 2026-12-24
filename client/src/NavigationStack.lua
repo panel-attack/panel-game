@@ -159,6 +159,13 @@ function NavigationStack:showHintsOfActiveScene()
   self.hintBar:setActions(scene:getHintActions())
 end
 
+-- Returns whether the hint bar is drawn: not while a scene in front of the stack has a focus, whose hints are then shown
+---@return boolean
+function NavigationStack:isShowingHints()
+  local focusRoot = self:getRoot():findFocusRoot()
+  return focusRoot == nil or focusRoot.parent == self
+end
+
 -- Names the scene's hints again when the scene telling they changed is the active one
 ---@param stack NavigationStack
 ---@param scene Scene
@@ -172,6 +179,7 @@ end
 ---@param scene Scene
 function NavigationStack:addScene(scene)
   self.scenes[#self.scenes + 1] = scene
+  scene.navigationStack = self
   scene:connectSignal("hintsChanged", self, onHintsChanged)
 end
 
@@ -466,7 +474,9 @@ function NavigationStack:drawSelf()
     end
     self.scenes[#self.scenes]:draw()
   end
-  self.hintBar:draw()
+  if self:isShowingHints() then
+    self.hintBar:draw()
+  end
 end
 
 return NavigationStack

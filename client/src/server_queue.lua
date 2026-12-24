@@ -46,10 +46,21 @@ function ServerQueue.to_short_string(self)
 end
 
 
+-- Returns the message as the log shows it: without the user id the server gives a new player (see Request.toLoggedText)
+---@param message table
+---@return string
+local function toLoggedText(message)
+  if message.new_user_id ~= nil then
+    message = shallowcpy(message)
+    message.new_user_id = "(hidden)"
+  end
+  return table_to_string(message)
+end
+
 -- push a server message in queue
 function ServerQueue.push(self, msg)
   if not msg[NetworkProtocol.serverMessageTypes.opponentInput.prefix] and not msg[NetworkProtocol.serverMessageTypes.secondOpponentInput.prefix] then
-    logger.debug("message received:\n" .. table_to_string(msg))
+    logger.debug("message received:\n" .. toLoggedText(msg))
   end
   local last = self.last + 1
   self.last = last

@@ -244,21 +244,27 @@ local function testTappingTheTopBarsBackArrowGoesBack()
   logger.trace("passed test testTappingTheTopBarsBackArrowGoesBack")
 end
 
+-- Presses and releases the key, then updates twice so later tests don't find it down
+---@param key string
+local function tapKey(key)
+  inputManager:keyPressed(key, key, false)
+  inputManager:keyReleased(key, key)
+  inputManager:update(1 / 60)
+  inputManager:update(1 / 60)
+end
+
 local function testTheDeviceAndConfigurationUsedLastAreKnown()
   withLastDevice(nil, nil, function()
     inputManager:mouseMoved(10, 10)
     assertEqual(inputManager.lastDeviceType, "touch", "The device used last after moving the mouse")
-    inputManager:keyPressed("f13", "f13", false)
-    inputManager:keyReleased("f13", "f13")
+    tapKey("f13")
     assertEqual(inputManager.lastDeviceType, "keyboard", "The device used last after pressing a key")
   end)
   withLastDevice(nil, nil, function()
     withSwapsBound("f14", "f15", function()
-      inputManager:keyPressed("f14", "f14", false)
-      inputManager:keyReleased("f14", "f14")
+      tapKey("f14")
       assertEqual(inputManager.lastConfigurationIndex, 1, "The configuration used last after pressing a key it binds")
-      inputManager:keyPressed("f13", "f13", false)
-      inputManager:keyReleased("f13", "f13")
+      tapKey("f13")
       assertEqual(inputManager.lastConfigurationIndex, 1, "The configuration used last after pressing a key none binds")
     end)
   end)
@@ -283,12 +289,10 @@ local function testAnOnScreenKeyboardsKeysLeaveTouchTheDeviceUsedLast()
   end
   local typeWhileTyping, typeAfterTyping
   withLastDevice("touch", nil, function()
-    inputManager:keyPressed("f13", "f13", false)
-    inputManager:keyReleased("f13", "f13")
+    tapKey("f13")
     typeWhileTyping = inputManager.lastDeviceType
     isTyping = false
-    inputManager:keyPressed("f13", "f13", false)
-    inputManager:keyReleased("f13", "f13")
+    tapKey("f13")
     typeAfterTyping = inputManager.lastDeviceType
   end)
   love.keyboard.hasScreenKeyboard, love.keyboard.hasTextInput = hasScreenKeyboard, hasTextInput
