@@ -131,13 +131,17 @@ function LobbyLeaderboardTab:findOwnLine()
 end
 
 -- Shows the lines the filters let through: around the player's own, selected and in the middle of the screen, or from the first
--- when the filters leave it out
+-- when the filters leave it out. Does nothing until the server sent the leaderboard.
 function LobbyLeaderboardTab:showFiltered()
+  local leaderboard = self.leaderboard
+  if not leaderboard then
+    return
+  end
   local leagueName = nil
   if self.league ~= ALL_LEAGUES then
     leagueName = self.league
   end
-  self.lines = self.leaderboard:getLines(leagueName, getActiveDays())
+  self.lines = leaderboard:getLines(leagueName, getActiveDays())
   local ownPlace = self:findOwnLine()
   self:buildRowsAround(ownPlace or 1)
   local menuRows = self:getShownMenuRows()

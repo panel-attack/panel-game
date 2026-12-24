@@ -1046,6 +1046,24 @@ local function testTheLeaderboardShowsYourLeaguesPlayersOfTheLastDays()
   logger.trace("passed test testTheLeaderboardShowsYourLeaguesPlayersOfTheLastDays")
 end
 
+-- The filters show before the server sent the leaderboard; one picked by then applies to the leaderboard once it arrives
+local function testAFilterPickedWhileTheLeaderboardLoadsAppliesOnceItArrives()
+  local activeDays = config.leaderboardActiveDays
+  config.leaderboardActiveDays = 90
+  withLobby(function(lobby)
+    press(UIKeyPress.PREVIOUS_PAGE)
+    shownMenuRows().fixedMenu.menuItems[1].picker:pick(2)
+    settle()
+    assertEqual(shownMenuRows().menu.children[1].label.text, loc("lb_leaderboard_loading"), "The note until the leaderboard arrives")
+
+    showLeaderboard(lobby, leaderboardOfLeagues())
+    settle()
+    assertEqual(leaderboardLines(), "1 Ace", "The lines of the highest league, the one picked")
+  end)
+  config.leaderboardActiveDays = activeDays
+  logger.trace("passed test testAFilterPickedWhileTheLeaderboardLoadsAppliesOnceItArrives")
+end
+
 -- A leaderboard line shows the picture of the player's league beside their name, the lowest league's too
 local function testALeaderboardLineShowsThePlayersLeague()
   withLobby(function(lobby)
@@ -1254,6 +1272,7 @@ testALongLeaderboardShowsTheLinesAroundTheSelection()
 testScrollingALongLeaderboardShowsTheLinesScrolledTo()
 testPickingALeagueShowsItsFirstLineOrYours()
 testTheLeaderboardShowsYourLeaguesPlayersOfTheLastDays()
+testAFilterPickedWhileTheLeaderboardLoadsAppliesOnceItArrives()
 testALeaderboardLineShowsThePlayersLeague()
 testWithoutALeagueLadderTheLeaderboardShowsEveryLeague()
 testBackOnOnlineLogsOutAndLeaves()
