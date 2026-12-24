@@ -89,9 +89,10 @@ local function testTurningMenuMusicOffOnAudioStopsIt()
     SceneRecorder.openRowTitled(stack, "menu_settings")
     SceneRecorder.openRowTitled(stack, "op_audio")
     local audio = stack:getActiveScene()
-    for i, row in ipairs(audio.menuRows.shownRows) do
+    local menuRows = SceneRecorder.getMenuRows(audio)
+    for i, row in ipairs(menuRows.shownRows) do
       if row.title == "op_menu_music" then
-        audio.menuRows.menu:setSelectedIndex(i)
+        menuRows.menu:setSelectedIndex(i)
       end
     end
     TestInput.dispatchToScene(audio, UIKeyPress.SELECT)

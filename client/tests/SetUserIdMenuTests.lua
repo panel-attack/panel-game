@@ -49,7 +49,7 @@ local function testConfirmingAnIdReturnsToProfileListingItsServer()
     assert(save.read_user_id_file(serverIp) == "12345", "the id is saved")
     assert(GAME.navigationStack:getActiveScene() == profile, "Profile is shown again")
     local listsTheServer = false
-    for _, item in ipairs(profile.menuRows.menu.menuItems) do
+    for _, item in ipairs(SceneRecorder.getMenuRows(profile).menu.menuItems) do
       if item.subtitle ~= nil and item.subtitle.text == serverIp then
         listsTheServer = true
       end

@@ -260,8 +260,9 @@ function PuzzleTests.testNewPuzzleWithPuzzleString()
   assert(newPuzzle.panelBuffer == originalPuzzle.panelBuffer)
   assert(newPuzzle.garbageBuffer == originalPuzzle.garbageBuffer)
   local cursorStartLeft = assert(newPuzzle.cursorStartLeft)
-  assert(cursorStartLeft.row == assert(originalPuzzle.cursorStartLeft).row)
-  assert(cursorStartLeft.column == originalPuzzle.cursorStartLeft.column)
+  local originalCursorStartLeft = assert(originalPuzzle.cursorStartLeft)
+  assert(cursorStartLeft.row == originalCursorStartLeft.row)
+  assert(cursorStartLeft.column == originalCursorStartLeft.column)
 end
 
 function PuzzleTests.testNewPuzzleWithPuzzleStringMinimal()

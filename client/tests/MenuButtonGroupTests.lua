@@ -148,14 +148,14 @@ local function aChoiceWithAnImageHasItOverItsName()
   local nameX, nameY = label:getPositionRelativeToElement(choice)
 
   assertEqual(icon.layoutRect.width, 24, "The image's width")
-  assertEqual(choice.icon.layoutRect.height, 24, "The image's height")
+  assertEqual(icon.layoutRect.height, 24, "The image's height")
   assertEqual(iconY, 6, "The image's distance from the choice's top")
   assertEqual(nameY, iconY + 24 + 2, "The name's distance from the choice's top")
   assertEqual(choice.layoutRect.height, nameY + label.layoutRect.height + 6, "The choice's height")
   assertEqual(iconX, LayoutSolver.toEvenPoints((choice.layoutRect.width - 24) / 2), "The image's distance from the choice's left")
   assertEqual(nameX, LayoutSolver.toEvenPoints((choice.layoutRect.width - label.layoutRect.width) / 2),
               "The name's distance from the choice's left")
-  assertEqual(choice.icon.color, Theme.getTextColor(Theme.TEXT_COLOR_NAMES.PICKED), "The picked choice's image color")
+  assertEqual(icon.color, Theme.getTextColor(Theme.TEXT_COLOR_NAMES.PICKED), "The picked choice's image color")
 end
 
 -- A tabs row lays its group across its whole width, every tab an equal share of it, and highlights it while it is selected

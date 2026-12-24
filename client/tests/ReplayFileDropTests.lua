@@ -17,6 +17,7 @@ local ReplayV3 = require("common.data.ReplayV3")
 local FileUtils = require("client.src.FileUtils")
 local ReleaseBuild = require("client.tests.ReleaseBuild")
 local TestScreen = require("client.tests.TestScreen")
+local SceneRecorder = require("client.tests.SceneRecorder")
 
 local originalNavigation = GAME.navigationStack
 local originalRoom = GAME.battleRoom
@@ -163,7 +164,7 @@ local function testDropShowsDetailsBeforePlaying()
   assert(#scenes == 2 and scenes[1] == menu, "the browser opens over the menu")
   assertDisplayed(browser, "test-replay.json")
   assertDisplayed(browser, loc("rp_level", 5))
-  assert(browser.menuRows.card ~= nil, "the card shows the dropped replay")
+  assert(SceneRecorder.getMenuRows(browser).card ~= nil, "the card shows the dropped replay")
   assert(cancelSounds == 0)
 
   confirmReplay(browser)
@@ -487,7 +488,8 @@ local function testBrowserUsesSharedLoading()
   for _, contents in ipairs(invalidContents) do
     browser = openReplaysFolder(contents)
     assertDisplayed(browser, "test.json · " .. loc("rp_unreadable"))
-    browser.menuRows:openRow(browser.menuRows.shownRows[browser.menuRows.menu.selectedIndex])
+    local menuRows = SceneRecorder.getMenuRows(browser)
+    menuRows:openRow(menuRows.shownRows[menuRows.menu.selectedIndex])
     assert(GAME.navigationStack:getActiveScene() == browser, "Invalid replays should be listed but not start")
     assert(cancelSounds == 1, "Opening an invalid replay plays the cancel sound")
   end

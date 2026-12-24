@@ -77,7 +77,7 @@ local function testTheTopBarNamesItInSettingsAudio()
     SceneRecorder.openRowTitled(stack, "mm_music_test")
     local soundTest = stack:getActiveScene()
     assertEqual(soundTest.name, "SoundTestScene", "The scene Music test opens")
-    local topBar = soundTest.page.topBar
+    local topBar = SceneRecorder.getPage(soundTest).topBar
     assertEqual(topBar.crumb.text, loc("menu_settings") .. "  ›  " .. loc("op_audio") .. "  ›", "The crumb")
     assertEqual(topBar.heading.text, loc("mm_music_test"), "The heading")
     topBar.backButton:onClick()
@@ -216,7 +216,7 @@ local function testPlayPlaysThePickedSound()
       return path
     end
     local ok, err = pcall(function()
-      rowOf(soundTest, 6):activate(TestInput.playerSource())
+      TestInput.activate(rowOf(soundTest, 6))
     end)
     love.audio.newSource = newSource
     assert(ok, err)

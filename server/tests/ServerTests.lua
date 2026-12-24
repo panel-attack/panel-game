@@ -130,7 +130,7 @@ local function testGameplay()
   assert(message.content.players and tableUtils.length(message.content.players) == 3)
   assert(tableUtils.length(message.content.rooms) == 1)
   local roomNumber, lobbyRoomV2 = next(message.content.rooms)
-  assert(lobbyRoomV2.state == "playing" and lobbyRoomV2.roomNumber == 1)
+  assert(lobbyRoomV2 and lobbyRoomV2.state == "playing" and lobbyRoomV2.roomNumber == 1)
 
   local matchStart = alice.connection.outgoingMessageQueue:pop().messageText
   assert(matchStart.type == "matchStart")
@@ -286,6 +286,7 @@ local function testLobbyDataComposition()
   end
 
   local roomNumber, lobbyRoom = next(message.rooms)
+  assert(lobbyRoom, "the lobby lists the room")
   assert(lobbyRoom.roomNumber == roomNumber)
   assert(#lobbyRoom.players == 2 and #lobbyRoom.spectators == 1)
   -- in the new lobby data spectators are not invisible anymore!

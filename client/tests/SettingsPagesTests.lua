@@ -68,24 +68,31 @@ end
 ---@param scene Scene a scene showing a page
 ---@param title string
 ---@return MenuRow? # the page's row with the title, nil if it has none
-local function rowTitled(scene, title)
-  for _, row in ipairs(scene.menuRows.shownRows) do
+local function findRow(scene, title)
+  for _, row in ipairs(SceneRecorder.getMenuRows(scene).shownRows) do
     if row.title == title then
       return row
     end
   end
 end
 
+---@param scene Scene a scene showing a page
+---@param title string
+---@return MenuRow # the page's row with the title
+local function rowTitled(scene, title)
+  return assert(findRow(scene, title), "no row titled " .. title)
+end
+
 -- Returns the menu item the row makes, as a menu showing the row makes it
 ---@param row MenuRow
 ---@return MenuItem
 local function createItemOf(row)
-  return row.createItem({title = row.title, translate = false})
+  return assert(row.createItem, "the row makes its own item")({title = row.title, translate = false})
 end
 
 local function testWithoutAnUpdaterGeneralHasNoReleaseStream()
   withUpdater(nil, function()
-    assert(rowTitled(SettingsPages.createGeneralScene(createOwner(), {}), "Release stream") == nil,
+    assert(findRow(SettingsPages.createGeneralScene(createOwner(), {}), "Release stream") == nil,
            "General offers no release stream without an updater")
   end)
   logger.trace("passed test testWithoutAnUpdaterGeneralHasNoReleaseStream")
@@ -97,7 +104,7 @@ local function testGeneralOffersTheUpdatersReleaseStreamsOnTheLaunchedOne()
   withUpdater(updater, function()
     local general = SettingsPages.createGeneralScene(createOwner(), {})
     local row = rowTitled(general, "Release stream")
-    assert(row and row.translate == false, "General has a release stream row, named as is")
+    assert(row.translate == false, "General has a release stream row, named as is")
     local item = createItemOf(row)
     assertEqual(table.concat(item.buttonGroup.values, ","), "stable,beta", "The streams, in the updater's order")
     assertEqual(item.buttonGroup.value, "stable", "The stream picked, the launched one")

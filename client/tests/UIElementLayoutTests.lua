@@ -318,7 +318,7 @@ local function testSettingARuleLeavesTheGivenRulesAsTheyWere()
   first:setFixedSize(80, 10)
 
   assert(given.childGap == 4 and assert(given.sizing.horizontal).min == 50, "rules given to many elements, like a layout file's, stay as they were")
-  assert(second.layoutRules.sizing == given.sizing and assert(first.layoutRules.sizing.horizontal).min == 80)
+  assert(second.layoutRules.sizing == given.sizing and assert(assert(first.layoutRules.sizing).horizontal).min == 80)
   logger.trace("passed test testSettingARuleLeavesTheGivenRulesAsTheyWere")
 end
 
@@ -326,12 +326,11 @@ local function testSettingTheSameFixedSizeChangesNothing()
   local root = element({})
   root:setFixedSize(40, 30)
   root:layOut()
-  local sizing = root.layoutRules.sizing
+  local sizing = assert(root.layoutRules.sizing)
   root:setFixedSize(40, 30)
   assert(not root.layoutDirty, "the same size marks no change")
   root:setFixedSize(50, 30)
-  assert(sizing)
-  assert(root.layoutDirty and root.layoutRules.sizing ~= sizing and sizing.horizontal.min == 40, "a new size replaces the sizing")
+  assert(root.layoutDirty and root.layoutRules.sizing ~= sizing and assert(sizing.horizontal).min == 40, "a new size replaces the sizing")
   logger.trace("passed test testSettingTheSameFixedSizeChangesNothing")
 end
 

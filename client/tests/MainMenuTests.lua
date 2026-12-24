@@ -263,9 +263,8 @@ end
 ---@param title string
 ---@return MenuRow[] # the rows of the menu that the row with the title opens, made without opening it
 local function menuRowsOf(rows, title)
-  local scene = rowIn(rows, title).opens()
-  assert(scene and scene.menuRows, title .. " opens a menu")
-  return scene.menuRows.shownRows
+  local opens = assert(rowIn(rows, title).opens, title .. " opens a scene")
+  return SceneRecorder.getMenuRows(assert(opens(), title .. " opens a menu")).shownRows
 end
 
 ---@param stack NavigationStack
@@ -434,8 +433,9 @@ local function itemTypesOf(rows)
   local types = {}
   for i, row in ipairs(rows) do
     types[i] = "open"
-    if row.createItem then
-      types[i] = row.createItem({title = row.title, translate = false}).TYPE
+    local createItem = row.createItem
+    if createItem then
+      types[i] = createItem({title = row.title, translate = false}).TYPE
     end
   end
   return table.concat(types, ",")
@@ -524,12 +524,12 @@ local function testLanguageIsPickedOnItsPage()
           press(stack, UIKeyPress.SELECT)
           assert(config.language_code == "FR" and Localization:getCurrentLanguageCode() == "FR", "select picked French")
           local language = stack:getActiveScene()
-          local menu = language.menuRows.menu
+          local menu = SceneRecorder.getMenuRows(language).menu
           assertEqual(language:getTitle(), loc("op_language"), "The page after picking a language, still Language")
           assertEqual(menu.menuItems[menu.selectedIndex].title.text, "Français", "The language still selected")
           assertEqual(itemTitlesOf(stack), "English,Français*,Português,日本語,Español,Deutsch,Italiano,ภาษาไทย",
                       "The languages after picking French")
-          assertEqual(language.page.topBar.crumb.text, loc("menu_settings") .. "  ›", "The crumb, in French")
+          assertEqual(SceneRecorder.getPage(language).topBar.crumb.text, loc("menu_settings") .. "  ›", "The crumb, in French")
           press(stack, UIKeyPress.BACK)
           assertEqual(listItemTitled(stack, "op_language").badges[1].label.text, "Français", "The language the badge names now")
           assertEqual(shownMenuRows(stack).menu.menuItems[1].title.shownText, "Général", "General's title in French")
@@ -557,12 +557,12 @@ local function testProfileEditsTheNameAndEachOnlineId()
         press(stack, UIKeyPress.SELECT)
         local nameMenu = stack:getActiveScene()
         assertEqual(nameMenu.name, "SetNameMenuScene", "The scene Name opens")
-        assertEqual(nameMenu.page.topBar.crumb.text, loc("menu_settings") .. "  ›  " .. loc("menu_profile") .. "  ›",
+        assertEqual(SceneRecorder.getPage(nameMenu).topBar.crumb.text, loc("menu_settings") .. "  ›  " .. loc("menu_profile") .. "  ›",
                     "The name screen's crumb, the menus it was opened from")
-        nameMenu.page.topBar.backButton:onClick()
+        SceneRecorder.getPage(nameMenu).topBar.backButton:onClick()
         settle()
         press(stack, UIKeyPress.DOWN)
-        local onlineId = profile.menuRows.menu.menuItems[2]
+        local onlineId = SceneRecorder.getMenuRows(profile).menu.menuItems[2]
         assertEqual(onlineId.title.text, "menu_edit_online_id", "The second row of Profile")
         assert(onlineId.subtitle.text == consts.SERVER_LOCATION and not onlineId.subtitle.translate,
                "the first online ID is the main server's, named under the row as is")
@@ -570,11 +570,12 @@ local function testProfileEditsTheNameAndEachOnlineId()
         press(stack, UIKeyPress.SELECT)
         local idMenu = stack:getActiveScene()
         assertEqual(idMenu.name, "SetUserIdMenuScene", "The scene Edit Online ID opens")
-        assertEqual(idMenu.menuRows.menu.menuItems[1].title.text, consts.SERVER_LOCATION, "The server whose ID it edits")
-        idMenu.page.topBar.backButton:onClick()
+        assertEqual(SceneRecorder.getMenuRows(idMenu).menu.menuItems[1].title.text, consts.SERVER_LOCATION, "The server whose ID it edits")
+        SceneRecorder.getPage(idMenu).topBar.backButton:onClick()
         settle()
         config.name = ""
-        assert(rowIn(profile.menuRows.shownRows, "menu_name").badge() == nil, "Name has no badge before a name is set")
+        local getBadge = assert(rowIn(SceneRecorder.getMenuRows(profile).shownRows, "menu_name").badge)
+        assert(getBadge() == nil, "Name has no badge before a name is set")
       end)
     end)
   end)
@@ -594,7 +595,7 @@ local function testProfileListsTheServersWithAnOnlineIdOnComingBack()
       end
       stack:push(SystemInfoScene({entries = {}}))
       stack:pop()
-      local rows = profile.menuRows.shownRows
+      local rows = SceneRecorder.getMenuRows(profile).shownRows
       assertEqual(#rows, 3, "Profile's rows: Name and an online ID for each server")
       assertEqual(rows[3].subtitle, "other.example", "The server the last online ID is on")
     end)
@@ -612,8 +613,8 @@ local function testModsOpensModManagement()
       openRow(stack, "menu_mods")
       local modManagement = stack:getActiveScene()
       assertEqual(modManagement.name, "ModManagementScene", "The scene Mods opens")
-      assertEqual(modManagement.page.topBar.crumb.text, loc("menu_settings") .. "  ›", "Mod management's crumb")
-      assertEqual(modManagement.page.topBar.heading.text, loc("menu_mods"), "Mod management's heading, Mods")
+      assertEqual(SceneRecorder.getPage(modManagement).topBar.crumb.text, loc("menu_settings") .. "  ›", "Mod management's crumb")
+      assertEqual(SceneRecorder.getPage(modManagement).topBar.heading.text, loc("menu_mods"), "Mod management's heading, Mods")
     end)
   end)
   logger.trace("passed test testModsOpensModManagement")
@@ -639,14 +640,14 @@ local function testAboutListsTheGuidesAndSystemInfo()
       press(stack, UIKeyPress.SELECT)
       assertEqual(opened, "https://github.com/panel-attack/panel-game/blob/beta/docs/characters.md", "The guide's webpage")
       assert(stack:getActiveScene() == about, "a guide opens no scene")
-      local menu = about.menuRows.menu
+      local menu = SceneRecorder.getMenuRows(about).menu
       while menu.selectedIndex < #rows do
         press(stack, UIKeyPress.DOWN)
       end
       press(stack, UIKeyPress.SELECT)
       local systemInfo = stack:getActiveScene()
       assertEqual(systemInfo.name, "SystemInfoScene", "The scene System info opens")
-      assertEqual(systemInfo.page.topBar.crumb.text, loc("menu_settings") .. "  ›  " .. loc("op_about") .. "  ›",
+      assertEqual(SceneRecorder.getPage(systemInfo).topBar.crumb.text, loc("menu_settings") .. "  ›  " .. loc("op_about") .. "  ›",
                   "System info's crumb, the menus it was opened from")
     end)
     love.system.openURL = openURL
@@ -718,7 +719,7 @@ local function testPickingAThemeOpensTheMenusAgainInIt()
       assertEqual(#stack.scenes, 3, "The menus open, Home, Settings and Graphics")
       for i, scene in ipairs(stack.scenes) do
         assert(scene ~= oldScenes[i], "each open menu is made again")
-        local backButton = scene.page.topBar.backButton
+        local backButton = SceneRecorder.getPage(scene).topBar.backButton
         assert(backButton.imageContainer.image == otherTheme:loadMenuImage("icons/back"), "each open menu has the new back arrow")
       end
       assertEqual(selectedTitle(stack), "op_theme", "The row selected after picking")
@@ -758,7 +759,8 @@ local function openRowIn(menuTitle, title)
     if menuTitle then
       rows = menuRowsOf(rows, menuTitle)
     end
-    scene = rowIn(rows, title).opens()
+    local opens = assert(rowIn(rows, title).opens, title .. " opens a scene")
+    scene = opens()
     assertEqual(#recording.pushed, 0, "The scenes opening " .. title .. " pushed besides the one it opens")
   end)
   local openedRoom = GAME.battleRoom
@@ -821,14 +823,14 @@ local function testAModeOpenedFromSinglePlayerNamesItInItsCrumb()
       openRow(stack, "menu_challenge")
       local challenge = stack:getActiveScene()
       assertEqual(challenge.name, "ChallengeModeMenuScene", "The scene Challenge opens")
-      assertEqual(challenge.page.topBar.crumb.text, loc("menu_single_player") .. "  ›", "Challenge's crumb")
-      assertEqual(challenge.page.topBar.heading.text, loc("menu_challenge"), "Challenge's heading")
+      assertEqual(SceneRecorder.getPage(challenge).topBar.crumb.text, loc("menu_single_player") .. "  ›", "Challenge's crumb")
+      assertEqual(SceneRecorder.getPage(challenge).topBar.heading.text, loc("menu_challenge"), "Challenge's heading")
       press(stack, UIKeyPress.BACK)
       openRow(stack, "menu_training")
       local training = stack:getActiveScene()
       assertEqual(training.name, "TrainingMenuScene", "The scene Training opens")
-      assertEqual(training.page.topBar.crumb.text, loc("menu_single_player") .. "  ›", "Training's crumb")
-      assertEqual(training.page.topBar.heading.text, loc("menu_training"), "Training's heading")
+      assertEqual(SceneRecorder.getPage(training).topBar.crumb.text, loc("menu_single_player") .. "  ›", "Training's crumb")
+      assertEqual(SceneRecorder.getPage(training).topBar.heading.text, loc("menu_training"), "Training's heading")
     end)
   end)
   logger.trace("passed test testAModeOpenedFromSinglePlayerNamesItInItsCrumb")
@@ -911,8 +913,8 @@ local function testOnlineOpensTheLobbyOrFirstAsksForAValidName()
           openRow(stack, "menu_online")
           local nameMenu = stack:getActiveScene()
           assertEqual(nameMenu.name, "SetNameMenuScene", "The scene menu_online opened")
-          assert(not nameMenu.page.topBar.crumb.isVisible, "the name screen opened from Home names no menus below it")
-          nameMenu.page.topBar.backButton:onClick()
+          assert(not SceneRecorder.getPage(nameMenu).topBar.crumb.isVisible, "the name screen opened from Home names no menus below it")
+          SceneRecorder.getPage(nameMenu).topBar.backButton:onClick()
         end)
       end)
     end)

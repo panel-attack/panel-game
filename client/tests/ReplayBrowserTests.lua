@@ -135,7 +135,7 @@ end
 
 ---@return MenuPage # the page of the scene the stack shows
 local function shownPage()
-  return GAME.navigationStack:getActiveScene().page
+  return SceneRecorder.getPage(GAME.navigationStack:getActiveScene())
 end
 
 ---@return MenuRows # the rows of the scene the stack shows
@@ -657,7 +657,8 @@ local function testAddFilterAddsWithItsAddRow()
     openRowTitled(loc("rp_add_filter"))
     openRowTitled(loc("rp_filter_length"))
     assertList(rowTitles(), {"rp_least", "rp_most", loc("rp_add")})
-    assertEqual(shownMenuRows().shown.heading(), loc("rp_match_one"), "The heading counting the replays the filters find")
+    local getHeading = assert(shownMenuRows().shown.heading)
+    assertEqual(getHeading(), loc("rp_match_one"), "The heading counting the replays the filters find")
     shownMenuRows().menu.menuItems[1].slider:setValue(60, true)
     finishReading(assert(lastOpenedBrowser))
     back()

@@ -137,10 +137,22 @@ function SceneRecorder.runOnStack(firstScene, testFunction, width, height)
   end
 end
 
+---@param scene Scene a scene that is a menu
+---@return MenuRows # its rows
+function SceneRecorder.getMenuRows(scene)
+  return assert(scene.menuRows, "the scene is no menu")
+end
+
+---@param scene Scene a scene that shows a page
+---@return MenuPage # its page
+function SceneRecorder.getPage(scene)
+  return assert(scene.page, "the scene shows no page")
+end
+
 ---@param stack NavigationStack
 ---@return MenuRows # the rows of the scene the stack shows
 function SceneRecorder.getShownMenuRows(stack)
-  return assert(stack:getActiveScene().menuRows, "the scene shown is no menu")
+  return SceneRecorder.getMenuRows(stack:getActiveScene())
 end
 
 -- Opens the row with the title in the menu the stack shows, as a select on it does

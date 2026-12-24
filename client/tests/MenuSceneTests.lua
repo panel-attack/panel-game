@@ -151,7 +151,7 @@ end
 ---@param stack NavigationStack
 ---@return MenuPage # the page of the scene shown
 local function shownPage(stack)
-  return stack:getActiveScene().page
+  return SceneRecorder.getPage(stack:getActiveScene())
 end
 
 -- Dispatches a frame in which every device makes the press to the scene shown, then settles
@@ -199,8 +199,8 @@ local function testOpenGoesDeeperAndBackReturnsToTheSameRow()
     press(stack, UIKeyPress.SELECT)
     local settings = stack:getActiveScene()
     assertEqual(settings:getTitle(), "Settings", "The menu open goes into")
-    assertEqual(settings.menuRows.menu.selectedIndex, 1, "The selected row of the new menu")
-    assertEqual(settings.page.topBar.heading.text, "Settings", "The heading")
+    assertEqual(SceneRecorder.getMenuRows(settings).menu.selectedIndex, 1, "The selected row of the new menu")
+    assertEqual(SceneRecorder.getPage(settings).topBar.heading.text, "Settings", "The heading")
     press(stack, UIKeyPress.BACK)
     assert(stack:getActiveScene() == home, "back returns to Home")
     assertEqual(#stack.scenes, 1, "The scenes on the stack after back, Home alone")
@@ -470,7 +470,7 @@ end
 
 local function testLeavingAMenuTellsIt()
   withSettings(function(stack, settings, counts)
-    settings.menuRows.menu:setSelectedIndex(2)
+    SceneRecorder.getMenuRows(settings).menu:setSelectedIndex(2)
     press(stack, UIKeyPress.SELECT)
     press(stack, UIKeyPress.BACK)
     assertEqual(counts.leftAudio, 1, "The times the menu was told it was left")
@@ -578,8 +578,8 @@ end
 
 local function testTheWheelMovesTheSelection()
   withSettings(function(_, settings)
-    settings.menuRows.menu:onScroll(0, -1)
-    assertEqual(settings.menuRows.menu.selectedIndex, 2, "The selected row after the wheel")
+    SceneRecorder.getMenuRows(settings).menu:onScroll(0, -1)
+    assertEqual(SceneRecorder.getMenuRows(settings).menu.selectedIndex, 2, "The selected row after the wheel")
   end)
   logger.trace("passed test testTheWheelMovesTheSelection")
 end
@@ -766,10 +766,10 @@ local function testAMenuTakesPressesOnlyWhileItsOwnerDoes()
     end
     settle()
     assertEqual(#settings:getInputSources(), 0, "The input sources of the menu while its owner has none")
-    assert(not settings.page.isEnabled, "the menu takes no touches while its owner takes no presses")
+    assert(not SceneRecorder.getPage(settings).isEnabled, "the menu takes no touches while its owner takes no presses")
     ownersSources[1] = InputSource.anyPlayer
     settle()
-    assert(settings.page.isEnabled, "the menu takes touches again once its owner takes presses")
+    assert(SceneRecorder.getPage(settings).isEnabled, "the menu takes touches again once its owner takes presses")
   end)
   logger.trace("passed test testAMenuTakesPressesOnlyWhileItsOwnerDoes")
 end
@@ -918,8 +918,10 @@ end
 -- A menu of tabs offers changing tabs, and open only while the selected row opens something
 local function testHintsOfferTabsOnAMenuOfTabsAndOpenOnlyOnARowThatOpens()
   local options = createTabbedOptions({})
-  assert(options.tabs)[2].rows = {}
-  assert(options.tabs)[3].rows[2] = {title = "Line", createItem = function(itemOptions)
+  local tabs = assert(options.tabs)
+  tabs[2].rows = {}
+  local lastTabRows = assert(tabs[3].rows)
+  lastTabRows[2] = {title = "Line", createItem = function(itemOptions)
     return ui.MenuItem(itemOptions)
   end}
   withTabs(options, function(stack, online)

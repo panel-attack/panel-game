@@ -107,7 +107,7 @@ end
 local function testMissingConfiguredPanelSetPicksTheFirstEntryOverPacci()
   local tree = PanelLoader.tree
   local pacciNode = assert(tree:getNodeOfMod(allPanels["pacci"]))
-  local folderKey = pacciNode.parent.key
+  local folderKey = assert(pacciNode.parent).key
   local previousFolderEntry = tree.settings:copyEntry(tree.saveDir, folderKey)
   local previousConfigPanels = config.panels
 

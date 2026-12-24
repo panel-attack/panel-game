@@ -5,7 +5,6 @@ local ChallengeModeSave = require("client.src.ChallengeModeSave")
 local ChallengeMode = require("client.src.ChallengeMode")
 local ChallengeRun = require("client.src.ChallengeRun")
 local UIKeyPress = require("client.src.input.UIKeyPress")
-local InputSource = require("client.src.input.InputSource")
 local logger = require("common.lib.logger")
 local TestInput = require("client.tests.TestInput")
 local SceneRecorder = require("client.tests.SceneRecorder")
@@ -58,6 +57,11 @@ end
 ---@return MenuItem[] # the rows of the page the stack shows
 local function items()
   return shownMenuRows().menu.menuItems
+end
+
+---@return UiElement # the card of the menu the stack shows
+local function shownCard()
+  return assert(shownMenuRows().card, "the menu shows a card")
 end
 
 ---@return string the titles of the rows shown, joined by commas
@@ -180,7 +184,7 @@ local function testWithoutAnUnfinishedRunNewGameStartsANewRunWithoutAsking()
   withMenu(nil, function(menu, _, started)
     openDifficulty(2)
     assertEqual(rowTitles(), "challenge_new_game", "The rows of a difficulty without a run")
-    local topBar = GAME.navigationStack:getActiveScene().page.topBar
+    local topBar = SceneRecorder.getPage(GAME.navigationStack:getActiveScene()).topBar
     assertEqual(topBar.heading.text, loc("challenge_difficulty_short_2"), "The heading, the difficulty's level")
     assertEqual(topBar.crumb.text, loc("menu_challenge") .. "  ›", "The crumb, the menu it was opened from")
 
@@ -217,7 +221,7 @@ local function testANewGameAsksBeforeThrowingAwayTheUnfinishedRun()
     assert(save:getRun(1) ~= nil, "the run is kept until the player confirms")
     assertEqual(rowTitles(), "challenge_discard_run_confirm,back", "The warning's rows")
     assertEqual(shownMenuRows().menu.selectedIndex, 2, "The row selected, back")
-    assertEqual(shownMenuRows().card.children[1].text, "challenge_discard_run_warning", "The warning on the card")
+    assertEqual(shownCard().children[1].text, "challenge_discard_run_warning", "The warning on the card")
   end)
   logger.trace("passed test testANewGameAsksBeforeThrowingAwayTheUnfinishedRun")
 end
@@ -271,7 +275,7 @@ local function testTheCardShowsTheRunsStagesContinuesAndTime()
     save:saveRun(run)
   end, function(menu)
     openDifficulty(1)
-    local card = shownMenuRows().card
+    local card = shownCard()
     assertEqual(card.heading.text, "challenge_difficulty_1", "The card's heading")
     assertEqual(card.status.text, "challenge_run_in_progress", "The difficulty's status")
     assertEqual(#card.pips, 10, "The pips, one a stage")
@@ -291,7 +295,7 @@ local function testWithoutARunTheCardShowsTheStatusAndTheBestsAlone()
     beatWithOneContinueIn250Frames(save, 2)
   end, function(menu)
     openDifficulty(2)
-    local card = shownMenuRows().card
+    local card = shownCard()
     assertEqual(card.status.text, "challenge_cleared", "A beaten difficulty's status")
     assert(#card.pips == 0 and card.stageTile == nil, "no run, no pips or tiles")
     assertEqual(#card.children, 2, "The card's parts without a run, the title and the bests")
@@ -301,8 +305,8 @@ local function testWithoutARunTheCardShowsTheStatusAndTheBestsAlone()
                 "The best time")
     press(UIKeyPress.BACK)
     openDifficulty(3)
-    assertEqual(shownMenuRows().card.status.text, "challenge_not_beaten", "A difficulty never beaten's status")
-    assertEqual(#shownMenuRows().card.children, 1, "The card's parts without a run or a win, the title alone")
+    assertEqual(shownCard().status.text, "challenge_not_beaten", "A difficulty never beaten's status")
+    assertEqual(#shownCard().children, 1, "The card's parts without a run or a win, the title alone")
   end)
   logger.trace("passed test testWithoutARunTheCardShowsTheStatusAndTheBestsAlone")
 end
@@ -348,8 +352,7 @@ local function activateButton(element, text)
   while button and not button.activate do
     button = button.parent
   end
-  assert(button, "no button shows " .. text)
-  button:activate(InputSource.anyPlayer)
+  TestInput.activate(assert(button, "no button shows " .. text))
 end
 
 -- Continue goes on to the run's character select in place of Challenge's menus, so leaving it lands on Single Player, where

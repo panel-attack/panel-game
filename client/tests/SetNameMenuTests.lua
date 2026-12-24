@@ -123,7 +123,7 @@ end
 local function testTheSetNameRowSavesTheNameWithTheValidationSound()
   withMenu(nil, function(menu, recording)
     menu.nameField.value = "tester"
-    rowOf(menu, 2):activate(TestInput.playerSource())
+    TestInput.activate(rowOf(menu, 2))
     assert(config.name == "tester" and recording.pops == 1, "the row saves the name and leaves")
     assertEqual(table.concat(recording.sounds, ","), "validation", "The sounds Set name played")
   end)
@@ -137,7 +137,7 @@ local function testARefusedNameShowsWhyAndSetsBackTheSetNameRow()
     menu:updateSelf(0)
     assertEqual(menu.status.shownText, loc("username_blank_warning"), "The card's text for a blank name")
     assert(rowOf(menu, 2).isSetBack, "the set name row is set back")
-    rowOf(menu, 2):activate(TestInput.playerSource())
+    TestInput.activate(rowOf(menu, 2))
     assert(recording.pops == 0 and #recording.sounds == 0, "the set back row does nothing")
 
     menu.nameField.value = "anonymous"
