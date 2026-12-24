@@ -345,7 +345,7 @@ local function testRepeatedImageKeepsItsOwnTexture()
   local results = AnimationLoader.loadFromFile({testPath}, testPath .. "twoImages.json", Animator(), DRAW_SCALE)
 
   assert(results[3].texture ~= results[1].texture, "The repeated image should not draw from the page")
-  assertEqual(results[3].texture:getWrap(), "repeat", "The repeated image's texture should repeat")
+  assertEqual(assert(results[3].texture):getWrap(), "repeat", "The repeated image's texture should repeat")
 end
 
 -- Wrap is set on the shared image, so one file can't be both repeated and clamped
@@ -380,7 +380,7 @@ local function testRepeatedImageScrollsByWholePixels()
 
   AnimationLoader.drawDrawables({image})
 
-  local x, y = image.quad:getViewport()
+  local x, y = assert(image.quad):getViewport()
   assertEqual(x, 10, "The image should scroll across by whole pixels")
   assertEqual(y, -4, "The image should scroll down by whole pixels")
 end

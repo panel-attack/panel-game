@@ -97,11 +97,12 @@ end
 local function aKeyRowWithASubtitleShowsItUnderTheName()
   local row = KeyBindingMenuItem({keyName = "Swap1", subtitle = "swap1_sub", bindingText = "z", onActivate = function() end})
   row:layOut()
-  local _, subtitleY = row.subtitle:getPositionRelativeToElement(row)
+  local subtitle = assert(row.subtitle)
+  local _, subtitleY = subtitle:getPositionRelativeToElement(row)
 
   assertEqual(row.title.text, "swap1", "The title's localization key")
-  assertEqual(row.subtitle.text, "swap1_sub", "The subtitle's localization key")
-  assertEqual(row.layoutRect.height, subtitleY + row.subtitle.layoutRect.height + 8, "The row's height, its texts and the room below them")
+  assertEqual(subtitle.text, "swap1_sub", "The subtitle's localization key")
+  assertEqual(row.layoutRect.height, subtitleY + subtitle.layoutRect.height + 8, "The row's height, its texts and the room below them")
 end
 
 -- Rows of a column bound to keys of short and long names have their pills as wide and as far in, so the pills form one column

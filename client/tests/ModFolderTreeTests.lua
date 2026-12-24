@@ -24,8 +24,8 @@ end
 
 local function modIds(tree)
   local ids = {}
-  for _, node in ipairs(tree:getModNodesInOrder()) do
-    ids[#ids + 1] = node.mod.id
+  for _, mod in ipairs(tree:getModsInOrder()) do
+    ids[#ids + 1] = mod.id
   end
   return table.concat(ids, ",")
 end
@@ -125,14 +125,14 @@ local function testModInsideAModFolderComesAfterIt()
   local tree = buildFolderTree(mods)
 
   assertEqual(modIds(tree), "bundle,sub", "the mod order")
-  assertEqual(tree:getNodeByKey("bundle/sub").parent, tree:getNodeByKey("bundle"), "the sub mod's folder")
+  assertEqual(assert(tree:getNodeByKey("bundle/sub")).parent, tree:getNodeByKey("bundle"), "the sub mod's folder")
 end
 
 local function testNodeIsFoundByItsMod()
   local mods = installedCharacters()
   local tree = buildFolderTree(mods)
 
-  assertEqual(tree:getNodeOfMod(mods[3]).key, "PPL/Gym Leaders/Misty", "misty's key")
+  assertEqual(assert(tree:getNodeOfMod(mods[3])).key, "PPL/Gym Leaders/Misty", "misty's key")
 end
 
 local function rowKeys(rows)

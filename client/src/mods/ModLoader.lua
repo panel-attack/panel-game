@@ -33,7 +33,8 @@ end
 ---@param mod Mod
 ---@return boolean
 function ModLoader.isLoadingOrQueued(mod)
-  return (ModLoader.loading_mod and ModLoader.loading_mod[1] == mod) or ModLoader.loading_queue:contains(mod)
+  local loading_mod = ModLoader.loading_mod
+  return (loading_mod and loading_mod[1] == mod) or ModLoader.loading_queue:contains(mod)
 end
 
 ---@return boolean # if there is still data to load
@@ -58,9 +59,10 @@ function ModLoader.update()
     }
   end
 
-  if ModLoader.loading_mod then
-    if ModLoader.loading_mod[2]() == "done" then
-      logger.debug("finished loading mod " .. ModLoader.loading_mod[1].id)
+  local loading_mod = ModLoader.loading_mod
+  if loading_mod then
+    if loading_mod[2]() == "done" then
+      logger.debug("finished loading mod " .. loading_mod[1].id)
       ModLoader.loading_mod = nil
       return ModLoader.loading_queue:len() > 0
     else
@@ -81,9 +83,10 @@ end
 -- cancels loading the mod if it is currently being loaded or queued for it
 ---@param mod Mod
 function ModLoader.cancelLoad(mod)
-  if ModLoader.loading_mod and not ModLoader.cancellationList[mod] then
+  local loading_mod = ModLoader.loading_mod
+  if loading_mod and not ModLoader.cancellationList[mod] then
     logger.debug("cancelling load for mod " .. mod.id)
-    if ModLoader.loading_mod[1] == mod then
+    if loading_mod[1] == mod then
       ModLoader.loading_mod = nil
       logger.debug("Mod was currently being loaded, directly cancelled")
     elseif ModLoader.loading_queue:peek() == mod then
@@ -189,11 +192,13 @@ end
 -- Returns the player's mod settings, reading them on first use
 ---@return ModSettings
 function ModLoader.getModSettings()
-  if not ModLoader.settings then
-    ModLoader.settings = ModSettings()
-    ModLoader.settings:load()
+  local settings = ModLoader.settings
+  if not settings then
+    settings = ModSettings()
+    settings:load()
+    ModLoader.settings = settings
   end
-  return ModLoader.settings
+  return settings
 end
 
 -- Builds the folder tree of the valid mods with the player's settings, importing blacklist.txt if there are none yet

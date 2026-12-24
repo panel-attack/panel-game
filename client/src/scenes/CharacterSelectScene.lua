@@ -845,8 +845,9 @@ end
 ---@param player Player
 ---@return string
 local function getLeagueText(player)
-  if player.league then
-    return loc("ss_rating") .. " " .. player.league.name
+  local league = player.league
+  if league then
+    return loc("ss_rating") .. " " .. league.name
   elseif player:isInPlacement() then
     return loc("ss_rating") .. " " .. loc("ss_provisional")
   elseif player.rating then

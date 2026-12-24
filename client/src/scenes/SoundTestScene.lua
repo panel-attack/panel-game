@@ -36,9 +36,10 @@ local function playMusic(source, id, musicType)
     musicSource = stages[id]
   end
 
-  if musicSource.stageTrack then
-    musicSource.stageTrack:changeMusic(musicType == "danger_music")
-    SoundController:playMusic(musicSource.stageTrack)
+  local stageTrack = musicSource.stageTrack
+  if stageTrack then
+    stageTrack:changeMusic(musicType == "danger_music")
+    SoundController:playMusic(stageTrack)
   else
     SoundController:stopMusic()
   end

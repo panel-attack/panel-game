@@ -59,7 +59,7 @@ end
 local function rowTitles()
   local titles = {}
   for i, item in ipairs(items()) do
-    titles[i] = item.title.text
+    titles[i] = assert(item.title).text
   end
   return table.concat(titles, ",")
 end
@@ -68,7 +68,7 @@ end
 ---@param title string
 local function open(title)
   for i, item in ipairs(items()) do
-    if item.title.text == title then
+    if assert(item.title).text == title then
       GAME.navigationStack:getActiveScene().page.menu:setSelectedIndex(i)
       press(UIKeyPress.SELECT)
       return
@@ -89,7 +89,7 @@ end
 ---@param badge MenuItemBadge
 ---@return string the badge's value and caption
 local function badgeText(badge)
-  return badge.label.text .. " " .. badge.captionLabel.text
+  return badge.label.text .. " " .. assert(badge.captionLabel).text
 end
 
 -- Returns a run of the difficulty's 10 stages on its second, the first won
@@ -161,12 +161,12 @@ local function testADifficultysRowIsMarkedByHowFarItWasPlayed()
     save:saveRun(runOnStageTwo(4))
   end, function(menu)
     local inProgress, beaten, notStarted, beatenWithRun = items()[1], items()[2], items()[3], items()[4]
-    assert(beaten.icon.image == GAME.theme.images.complete, "a beaten difficulty is marked complete")
-    assert(beatenWithRun.icon.image == GAME.theme.images.complete, "a beaten difficulty with a new run is still marked complete")
-    assert(inProgress.icon.image == GAME.theme.images.partial, "a difficulty with a run that was never beaten is marked partial")
+    assert(assert(beaten.icon).image == GAME.theme.images.complete, "a beaten difficulty is marked complete")
+    assert(assert(beatenWithRun.icon).image == GAME.theme.images.complete, "a beaten difficulty with a new run is still marked complete")
+    assert(assert(inProgress.icon).image == GAME.theme.images.partial, "a difficulty with a run that was never beaten is marked partial")
     assert(not beaten.isIconTinted, "the mark is drawn in its own colors")
     assert(notStarted.icon == nil, "a difficulty not started is unmarked")
-    assertEqual(notStarted.title:getScreenPos(), beaten.title:getScreenPos(), "The title of an unmarked row, lined up with a marked row's")
+    assertEqual(assert(notStarted.title):getScreenPos(), assert(beaten.title):getScreenPos(), "The title of an unmarked row, lined up with a marked row's")
   end)
   logger.trace("passed test testADifficultysRowIsMarkedByHowFarItWasPlayed")
 end
@@ -328,7 +328,7 @@ local function withSinglePlayer(prepareSave, test)
     test(stack, stack:getActiveScene(), save)
   end)
   if GAME.battleRoom and GAME.battleRoom ~= battleRoom then
-    GAME.battleRoom:shutdown()
+    assert(GAME.battleRoom):shutdown()
   end
   GAME.challengeModeSave, GAME.battleRoom = challengeModeSave, battleRoom
   removeSaveFiles()

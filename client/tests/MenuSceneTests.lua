@@ -433,7 +433,7 @@ end
 local function testRefreshKeepsTheSelectionInsideFewerRows()
   withHome(function(_, home)
     home.page.menu:setSelectedIndex(3)
-    home.page.options.rows[3] = nil
+    assert(home.page.options.rows)[3] = nil
     home.page:refresh()
     assertEqual(home.page.menu.selectedIndex, 2, "The selected row once the selected one is gone, the last")
   end)
@@ -812,7 +812,7 @@ local function testAMenuOfTabsShowsThemUnderTheTopBarOverThePickedTabsRows()
     assertEqual(tabs.layoutRect.width, 436, "The tabs' width, the column's")
     assertEqual(firstRowY, tabsY + tabs.layoutRect.height + 12, "The first row's top, 12 under the tabs")
     assertEqual(#tabs.buttonGroup.buttons, 3, "The tabs, one per tab")
-    assertEqual(tabs.buttonGroup.buttons[2].label.text, "Single Player", "The second tab's name")
+    assertEqual(assert(tabs.buttonGroup.buttons[2].label).text, "Single Player", "The second tab's name")
     assert(tabs.buttonGroup.buttons[1].icon ~= nil, "a tab has its icon over its name")
     assertEqual(tabs.buttonGroup.selectedIndex, 1, "The picked tab")
     assertEqual(rowTitles(online.page), "Esme,Bones,Rattles", "The rows, the first tab's")
@@ -900,8 +900,8 @@ end
 -- A menu of tabs offers changing tabs, and open only while the selected row opens something
 local function testHintsOfferTabsOnAMenuOfTabsAndOpenOnlyOnARowThatOpens()
   local options = createTabbedOptions({})
-  options.tabs[2].rows = {}
-  options.tabs[3].rows[2] = {title = "Line", createItem = function(itemOptions)
+  assert(options.tabs)[2].rows = {}
+  assert(options.tabs)[3].rows[2] = {title = "Line", createItem = function(itemOptions)
     return ui.MenuItem(itemOptions)
   end}
   withTabs(options, function(stack, online)

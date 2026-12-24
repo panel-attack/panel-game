@@ -103,8 +103,9 @@ function MenuScene:refresh()
 end
 
 function MenuScene:onLeave()
-  if self.options.onLeave then
-    self.options.onLeave()
+  local onLeave = self.options.onLeave
+  if onLeave then
+    onLeave()
   end
 end
 

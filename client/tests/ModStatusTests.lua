@@ -218,7 +218,7 @@ end
 
 local function testHidingACharacterTakesItOutOfRandom()
   local character = characters[visibleCharacters[1]]
-  local node = CharacterLoader.tree:getNodeOfMod(character)
+  local node = assert(CharacterLoader.tree:getNodeOfMod(character))
   local settings = CharacterLoader.tree.settings
   local previousEntry = settings:copyEntry("characters", node.key)
 
@@ -243,7 +243,7 @@ end
 
 local function testHiddenConfiguredStageStaysSelectedInTheCarousel()
   local stageId = visibleStages[1]
-  local node = StageLoader.tree:getNodeOfMod(stages[stageId])
+  local node = assert(StageLoader.tree:getNodeOfMod(stages[stageId]))
   local settings = StageLoader.tree.settings
   local previousEntry = settings:copyEntry("stages", node.key)
   local previousConfigStage = config.stage

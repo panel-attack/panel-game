@@ -435,7 +435,7 @@ local function testClassicStackDrawsItsDifficultyName()
   for difficulty, name in ipairs({"easy", "normal", "hard", "ss_ex_mode"}) do
     local stack = createClassicStack(difficulty)
     stack:drawLevel()
-    local tile = stack.difficultyPanel.children[1]
+    local tile = assert(stack.difficultyPanel).children[1]
     assert(tile.captionLabel.shownText == loc("difficulty"))
     assert(tile.valueLabel.shownText == loc(name), "expected " .. loc(name) .. ", got " .. tile.valueLabel.shownText)
   end

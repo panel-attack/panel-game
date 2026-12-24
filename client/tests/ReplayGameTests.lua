@@ -155,7 +155,7 @@ end
 -- Start held does nothing after the pause it made
 local function testAHeldStartDoesNotToggleThePauseAgain()
   local player = TestInput.playerWithDevice()
-  player.inputConfiguration.isPressed[UIKeyPress.PAUSE.keyName] = 1
+  assert(player.inputConfiguration).isPressed[UIKeyPress.PAUSE.keyName] = 1
   local replay = replayWithAStandInMatch(true)
   replay:handlePress(player.inputSource, 0)
   assert(not replay.frameAdvance, "a held start doesn't advance frames")

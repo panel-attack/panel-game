@@ -9,7 +9,7 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 ---@field multiBarFrameCount integer
 ---@field difficultyQuads love.Quad[]
 ---@field stackHeightQuad love.Quad
----@field player ChallengeModePlayer?
+---@field player ChallengeModePlayer
 
 ---@class ChallengeModePlayerStack
 ---@overload fun(args: table): ChallengeModePlayerStack

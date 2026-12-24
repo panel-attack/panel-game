@@ -20,6 +20,10 @@ local Signal = require("common.lib.signal")
 ---@field links table<integer, {rowEarned: integer, colEarned: integer}>? all individual chain links by clock with the position they were earned at
 ---@field linkTimes integer[]? array of the clock times the chain links were achieved at (iterate and access links with the value)
 
+---@class ChainGarbage : Garbage a chain the queue grows link by link
+---@field links table<integer, {rowEarned: integer, colEarned: integer}>
+---@field linkTimes integer[]
+
 -- +1 to compensate for a compensation someone made
 -- the original thought was probably that the attack animation should only start on the frame AFTER the garbage gets queued
 -- so all garbage got queued for a clock time 1 frame later than  the actual frame it was earned
@@ -100,7 +104,7 @@ end
 --- for easier access and order sensitive iteration <br>
 --- all calls to Queue functions should be done via access to the class function: Queue.func(self.transitTimers, args) <br>
 --- that is in order to avoid having to rollback copy the metatable along with the actual content
----@field currentChain Garbage? the chain garbage that is currently being grown
+---@field currentChain ChainGarbage? the chain garbage that is currently being grown
 ---@field illegalStuffIsAllowed boolean? illegal stuff means that chains may be queued as combos instead
 ---@field treatMetalAsCombo boolean?
 ---@overload fun(allowIllegalStuff: boolean?, treatMetalAsCombo: boolean?): GarbageQueue
@@ -335,9 +339,11 @@ end
 ---@param frameEarned integer
 ---@param row integer
 ---@param column integer
+---@return ChainGarbage currentChain the chain the link was added to
 function GarbageQueue:addChainLink(frameEarned, row, column)
-  if self.currentChain == nil then
-    self.currentChain = {
+  local currentChain = self.currentChain
+  if currentChain == nil then
+    currentChain = {
       width = 6,
       height = 1,
       isMetal = false,
@@ -352,18 +358,20 @@ function GarbageQueue:addChainLink(frameEarned, row, column)
       },
       linkTimes = {frameEarned}
     }
-    self:push(self.currentChain)
+    self.currentChain = currentChain
+    self:push(currentChain)
   else
     -- currentChain is always part of the queue already (see push in branch above)
-    self.currentChain.height = self.currentChain.height + 1
-    self.currentChain.frameEarned = frameEarned
-    self.currentChain.links[frameEarned] = {
+    currentChain.height = currentChain.height + 1
+    currentChain.frameEarned = frameEarned
+    currentChain.links[frameEarned] = {
       rowEarned = row,
       colEarned = column,
     }
-    self.currentChain.linkTimes[#self.currentChain.linkTimes+1] = frameEarned
+    currentChain.linkTimes[#currentChain.linkTimes+1] = frameEarned
   end
-  self:emitSignal("newChainLink", self.currentChain)
+  self:emitSignal("newChainLink", currentChain)
+  return currentChain
 end
 
 -- returns the index of the first garbage block matching the requested type and size, or where it would go if it was in the Garbage_Queue.
@@ -387,9 +395,10 @@ end
 
 ---@param clock integer
 function GarbageQueue:finalizeCurrentChain(clock)
-  self.currentChain.finalized = true
-  self.currentChain.finalizedClock = clock
-  self:emitSignal("chainEnded", self.currentChain)
+  local currentChain = assert(self.currentChain, "there is no chain to finalize")
+  currentChain.finalized = true
+  currentChain.finalizedClock = clock
+  self:emitSignal("chainEnded", currentChain)
   self.currentChain = nil
 end
 

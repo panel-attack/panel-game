@@ -147,8 +147,8 @@ function AttackEngine.run(self)
           else
             local garbage = self.attackPatterns[i].garbage
             if garbage.isChain then
-              self.outgoingGarbage:addChainLink(self.stopWatch, math.random(1, 11), math.random(1, 6))
-              self.chainSizeSent = #self.outgoingGarbage.currentChain.linkTimes + 1
+              local currentChain = self.outgoingGarbage:addChainLink(self.stopWatch, math.random(1, 11), math.random(1, 6))
+              self.chainSizeSent = #currentChain.linkTimes + 1
             else
               garbage.frameEarned = self.stopWatch
               -- we need a coordinate for the origin of the attack animation

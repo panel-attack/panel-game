@@ -255,8 +255,9 @@ function Server:lobbyStateV2()
       wins = {},
     }
 
-    if room.game then
-      lobbyRoom.gameStartTime = os.date("*t", to_UTC(room.game.creationTime))
+    local game = room.game
+    if game then
+      lobbyRoom.gameStartTime = os.date("*t", to_UTC(game.creationTime))
     end
 
     for i, player in ipairs(room.players) do

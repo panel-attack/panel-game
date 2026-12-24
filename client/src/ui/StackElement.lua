@@ -21,43 +21,47 @@ UiElement)
 -- may draw it this frame
 ---@param stack PlayerStack?
 function StackElement:setStack(stack)
-  if self.stack then
-    self.stack:deinit()
+  local previousStack = self.stack
+  if previousStack then
+    previousStack:deinit()
   end
   
   self.stack = stack
-  if self.stack then
-    if not self.stack.character.fullyLoaded then
-      ModController:loadModFor(self.stack.character, self.stack, true)
+  if stack then
+    if not stack.character.fullyLoaded then
+      ModController:loadModFor(stack.character, stack, true)
     end
-    self.stack.gfxScale = self.scale
-    self:setFixedSize(self.stack.baseWidth * self.scale, self.stack.baseHeight * self.scale)
+    stack.gfxScale = self.scale
+    self:setFixedSize(stack.baseWidth * self.scale, stack.baseHeight * self.scale)
     self:refreshPosition()
   end
 end
 
 function StackElement:refreshPosition()
-  if self.stack then
-    self.stack:moveToPosition(0, 0)
+  local stack = self.stack
+  if stack then
+    stack:moveToPosition(0, 0)
   end
 end
 
 function StackElement:setScale(scale)
   self.scale = scale
-  if self.stack then
-    self.stack.gfxScale = self.scale
+  local stack = self.stack
+  if stack then
+    stack.gfxScale = self.scale
     self:refreshPosition()
   end
 end
 
 -- Draws the stack and its effects at the element's layout rect, telling the stack its screen position
 function StackElement:draw()
-  if self.stack then
+  local stack = self.stack
+  if stack then
     local x, y = self:getScreenPos()
     love.graphics.push("transform")
     love.graphics.translate(self.layoutRect.x, self.layoutRect.y)
-    self.stack:render(false, x, y)
-    self.stack:renderEffects()
+    stack:render(false, x, y)
+    stack:renderEffects()
     love.graphics.pop()
   end
 end

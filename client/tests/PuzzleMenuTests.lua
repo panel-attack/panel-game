@@ -284,7 +284,7 @@ local function testBackGoesUpASetOntoTheSetItCameFrom()
   withMenu(function(menu)
     local indices = firstSetWithPuzzles(menu.rootPuzzleSet, {})
     openSets(menu, indices)
-    local opened = menu.rootPuzzleSet:getPuzzleSetFromIndices(indices)
+    local opened = assert(menu.rootPuzzleSet:getPuzzleSetFromIndices(indices))
 
     press(UIKeyPress.BACK)
 
@@ -391,7 +391,7 @@ end
 local function testTheCardOfAPuzzleWithAHintDoesNotShowIt()
   withMenu(function(menu)
     local indices = firstSetWithPuzzles(menu.rootPuzzleSet, {})
-    local puzzleSet = menu.rootPuzzleSet:getPuzzleSetFromIndices(indices)
+    local puzzleSet = assert(menu.rootPuzzleSet:getPuzzleSetFromIndices(indices))
     puzzleSet.puzzles[1].solution = ""
     openSets(menu, indices)
 
@@ -429,7 +429,7 @@ local function testMarksShowBeatenAndHintedPuzzlesAndTheirSets()
   withMenu(function(menu)
     local images = GAME.theme.images
     local indices = firstSetWithPuzzles(menu.rootPuzzleSet, {})
-    local puzzleSet = menu.rootPuzzleSet:getPuzzleSetFromIndices(indices)
+    local puzzleSet = assert(menu.rootPuzzleSet:getPuzzleSetFromIndices(indices))
     for _, puzzle in ipairs(puzzleSet.puzzles) do
       puzzle.solution = nil
     end
@@ -499,8 +499,12 @@ local function withMenuOnSet(puzzleCount, test)
   local player = battleRoom.players[1]
   player:restrictInputs(input.inputConfigurations[1])
   local ok, err = pcall(SceneRecorder.runOnStack, MainMenuScene(), function(_, stack)
+    local getDefaultPuzzleSet = PuzzleLibrary.getDefaultPuzzleSet
+    PuzzleLibrary.getDefaultPuzzleSet = function()
+      return rootSetWithPuzzles(puzzleCount)
+    end
     local menu = PuzzleMenuScene({battleRoom = battleRoom})
-    menu.rootPuzzleSet = rootSetWithPuzzles(puzzleCount)
+    PuzzleLibrary.getDefaultPuzzleSet = getDefaultPuzzleSet
     stack:push(menu)
     settle()
     openSets(menu, {1})

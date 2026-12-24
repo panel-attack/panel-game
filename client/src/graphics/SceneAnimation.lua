@@ -109,8 +109,9 @@ end
 ---@param fallbackImage UpdatingImage?
 function SceneAnimation:setFallbackImage(fallbackImage)
   if self.fallbackImage ~= fallbackImage then
-    if self.fallbackImage then
-      self.fallbackImage:stop()
+    local previousImage = self.fallbackImage
+    if previousImage then
+      previousImage:stop()
     end
     self.fallbackImage = fallbackImage
   end

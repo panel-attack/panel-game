@@ -10,8 +10,9 @@ local LINES_ALIGNMENT = {x = "right"}
 
 ---@return string # the running version, or the update waiting for a restart
 local function getVersionText()
-  if GAME.isUpdateAvailable then
-    return "New " .. GAME.updater.activeReleaseStream.name .. " version available! Restart the game to download!"
+  local updater = GAME.updater
+  if updater and GAME.isUpdateAvailable then
+    return "New " .. updater.activeReleaseStream.name .. " version available! Restart the game to download!"
   elseif DEBUG_ENABLED then
     return "PA Version: debug"
   else

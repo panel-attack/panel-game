@@ -7,7 +7,7 @@ local tableUtils = require("common.lib.tableUtils")
 
 -- A puzzle collection is a set of all puzzles that can be queried and filtered for a subset.
 ---@class PuzzleLibrary
----@field puzzleResults Scores?
+---@field puzzleResults Scores
 ---@field problemsByFile table<string, string> why puzzles were left out of each file read, or why the file couldn't be read, by
 --- its path
 local PuzzleLibrary =

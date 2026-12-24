@@ -120,7 +120,8 @@ function stages_reload_graphics()
     end
     require("client.src.mods.StageLoader").loadBundleThumbnails()
 
-    local match = GAME.battleRoom and GAME.battleRoom.match
+    local battleRoom = GAME.battleRoom
+  local match = battleRoom and battleRoom.match
     if match and match.stageId then
       if stages[match.stageId] then
         stages[match.stageId]:graphics_init(true, false)

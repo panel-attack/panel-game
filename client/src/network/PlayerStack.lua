@@ -5,7 +5,7 @@ local KeyDataEncoding = require("common.data.KeyDataEncoding")
 
 function PlayerStack.handle_input_taunt(self)
   if self.inputMethod ~= "touch" then
-    local input = self.player.inputConfiguration
+    local input = self.player.inputSource:getDevice()
     if input.isDown["TauntUp"] and self:can_taunt() and self.character.sounds.taunt_up then
       self.taunt_up = math.random(#self.character.sounds.taunt_up.sources)
       GAME.netClient:sendTauntUp(self.taunt_up)
@@ -35,7 +35,7 @@ function PlayerStack:sendControls()
 
   local to_send
   if self.inputMethod == "controller" then
-    local input = self.player.inputConfiguration
+    local input = self.player.inputSource:getDevice()
     to_send = KeyDataEncoding.base64encode[
       ((input.isDown["Raise1"] or input.isDown["Raise2"] or input.isPressed["Raise1"] or input.isPressed["Raise2"]) and 32 or 0) +
       ((input.isDown["Swap1"] or input.isDown["Swap2"]) and 16 or 0) +

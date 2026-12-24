@@ -45,9 +45,10 @@ ChallengeModeMenuScene.name = "ChallengeModeMenuScene"
 ---@param run ChallengeRun?
 function ChallengeModeMenuScene:goToCharacterSelect(difficulty, run)
   local stack = GAME.navigationStack
-  GAME.battleRoom = ChallengeMode.create(difficulty, self.save, run)
-  GAME.battleRoom.openedFromScene = stack.scenes[stack:findScene(self) - 1]
-  stack:replaceFrom(self, CharacterSelectChallengeScene({battleRoom = GAME.battleRoom}))
+  local challengeMode = ChallengeMode.create(difficulty, self.save, run)
+  GAME.battleRoom = challengeMode
+  challengeMode.openedFromScene = stack.scenes[stack:findScene(self) - 1]
+  stack:replaceFrom(self, CharacterSelectChallengeScene({battleRoom = challengeMode}))
 end
 
 ---@return string

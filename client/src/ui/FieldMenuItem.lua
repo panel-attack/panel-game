@@ -90,8 +90,9 @@ function FieldMenuItem:handlePress(inputSource, dt)
   if direction == 0 or not isArrowUpOrDownKeyHeld() then
     return true
   end
-  if self:isShowingSuggestions() then
-    if self.suggestionList:moveHighlight(direction) then
+  local suggestionList = self.suggestionList
+  if suggestionList and self:isShowingSuggestions() then
+    if suggestionList:moveHighlight(direction) then
       self:playMoveSfx()
     end
     return true
@@ -102,7 +103,8 @@ end
 
 ---@return boolean # whether the field is typed into with something to suggest, so the suggestions are listed
 function FieldMenuItem:isShowingSuggestions()
-  return self.suggestionList ~= nil and self.field.isEditing and self.suggestionList:hasSuggestions()
+  local suggestionList = self.suggestionList
+  return suggestionList ~= nil and self.field.isEditing and suggestionList:hasSuggestions()
 end
 
 -- Returns what the hint bar names while the field is typed into, nil while it isn't
@@ -122,14 +124,16 @@ end
 function FieldMenuItem:updateSelf(dt)
   if self.wasEditing ~= self.field.isEditing then
     self.wasEditing = self.field.isEditing
-    if self.onHintsChanged then
-      self.onHintsChanged()
+    local onHintsChanged = self.onHintsChanged
+    if onHintsChanged then
+      onHintsChanged()
     end
   end
-  if self:isShowingSuggestions() then
-    self.suggestionList:showUnder(self)
-  elseif self.suggestionList then
-    self.suggestionList:hide()
+  local suggestionList = self.suggestionList
+  if suggestionList and self:isShowingSuggestions() then
+    suggestionList:showUnder(self)
+  elseif suggestionList then
+    suggestionList:hide()
   end
   if self.showsLength and self.shownLength ~= self.field.value:len() then
     self.shownLength = self.field.value:len()

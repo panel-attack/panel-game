@@ -100,7 +100,7 @@ local function testReloadFreesTheImagesItReplaces()
   end
   local animator = Animator()
   local animation = SceneAnimation("stillParts.json", nil, animator)
-  local runImage = animation.drawables[1].bakedRun.texture
+  local runImage = assert(animation.drawables[1].bakedRun).texture
 
   GAME.canvasXScale = GAME.canvasXScale + 1
   animation:play(animator)

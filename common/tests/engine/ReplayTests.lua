@@ -90,8 +90,9 @@ local function anOlderReplayKeepsItsPlayersStats()
   local version2Stats = ReplayV3.createFromTable(json.decode(version2), true).metadata.stacks[1].analytics
   assert(version2Stats and version2Stats.score == 65 and version2Stats.swap_count == 8, "the format 2 replay's stats")
   local legacyPlayers = ReplayV3.createFromTable(json.decode(legacy), true).metadata.stacks
-  assert(legacyPlayers[1].analytics and legacyPlayers[1].analytics.score == 1725, "the format 1 replay's first player's stats")
-  assert(legacyPlayers[2].analytics and legacyPlayers[2].analytics.sent_garbage_lines == 23,
+  assert(assert(legacyPlayers[1].analytics).score == 1725, "the format 1 replay's first player's stats")
+  local analytics = assert(legacyPlayers[2].analytics)
+  assert(analytics.sent_garbage_lines == 23,
          "the format 1 replay's second player's stats")
 end
 

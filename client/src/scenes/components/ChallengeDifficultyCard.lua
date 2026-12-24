@@ -130,10 +130,11 @@ end
 ---@param bestContinues integer
 ---@param bestTime integer
 function ChallengeDifficultyCard:addBests(bestContinues, bestTime)
-  self.bests = ui.UiElement({layoutRules = {sizing = GROWING_WIDTH_SIZING, childGap = BESTS_GAP}})
-  self.bests:addChild(createBest("challenge_best_continues", tostring(bestContinues)))
-  self.bests:addChild(createBest("challenge_best_time", frames_to_time_string(bestTime, true)))
-  self:addChild(self.bests)
+  local bests = ui.UiElement({layoutRules = {sizing = GROWING_WIDTH_SIZING, childGap = BESTS_GAP}})
+  bests:addChild(createBest("challenge_best_continues", tostring(bestContinues)))
+  bests:addChild(createBest("challenge_best_time", frames_to_time_string(bestTime, true)))
+  self.bests = bests
+  self:addChild(bests)
 end
 
 return ChallengeDifficultyCard

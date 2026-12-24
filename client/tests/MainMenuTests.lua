@@ -167,7 +167,7 @@ end
 local function testTheVersionSitsInTheBottomRightCornerRightOfTheHints()
   withUpdater(fakeUpdater(false), function()
     withMainMenu(function(stack, mainMenu)
-      local lines = versionLabelsOf(mainMenu).children
+      local lines = assert(versionLabelsOf(mainMenu)).children
       local label = lines[#lines]
       local x, y = label:getScreenPos()
       local rect = label.layoutRect
@@ -513,7 +513,7 @@ local function testLanguageIsPickedOnItsPage()
         config.language_code = "EN"
         withMainMenu(function(stack)
           local french = selectPageRow(stack, "op_language", "Français")
-          assert(not french.title.translate, "each language is named in itself")
+          assert(not assert(french.title).translate, "each language is named in itself")
           assertEqual(itemTitlesOf(stack), "English*,Français,Português,日本語,Español,Deutsch,Italiano,ภาษาไทย", "The languages")
           press(stack, UIKeyPress.SELECT)
           assert(config.language_code == "FR" and Localization:getCurrentLanguageCode() == "FR", "select picked French")
@@ -547,7 +547,7 @@ local function testProfileEditsTheNameAndEachOnlineId()
         local name = selectPageRow(stack, "menu_profile", "menu_name")
         local profile = stack:getActiveScene()
         assertEqual(name.badges[1].label.text, "Rattles", "The name the Name row shows")
-        assertEqual(name.subtitle.text, "menu_name_sub", "The line under Name")
+        assertEqual(assert(name.subtitle).text, "menu_name_sub", "The line under Name")
         press(stack, UIKeyPress.SELECT)
         local nameMenu = stack:getActiveScene()
         assertEqual(nameMenu.name, "SetNameMenuScene", "The scene Name opens")
@@ -629,7 +629,7 @@ local function testAboutListsTheGuidesAndSystemInfo()
       press(stack, UIKeyPress.BACK)
       local characters = selectPageRow(stack, "op_about", "mod_manage_characters")
       local about = stack:getActiveScene()
-      assertEqual(characters.subtitle.text, "menu_guide_sub", "The line under a guide")
+      assertEqual(assert(characters.subtitle).text, "menu_guide_sub", "The line under a guide")
       press(stack, UIKeyPress.SELECT)
       assertEqual(opened, "https://github.com/panel-attack/panel-game/blob/beta/docs/characters.md", "The guide's webpage")
       assert(stack:getActiveScene() == about, "a guide opens no scene")
@@ -758,7 +758,7 @@ local function openRowIn(menuTitle, title)
   if GAME.battleRoom ~= battleRoom then
     gameSceneName = GAME.battleRoom and GAME.battleRoom.gameScene.name
     if GAME.battleRoom then
-      GAME.battleRoom:shutdown()
+      assert(GAME.battleRoom):shutdown()
     end
     GAME.battleRoom = battleRoom
   end
@@ -950,11 +950,11 @@ local function testTheUpdateCheckRunsOnSinglePlayerAndItsVersionLineTellsOfIt()
     withMainMenu(function(stack)
       openRow(stack, "menu_single_player")
       local singlePlayer = stack:getActiveScene()
-      local lines = versionLabelsOf(singlePlayer).children
+      local lines = assert(versionLabelsOf(singlePlayer)).children
       assert(lines[#lines].text:find("^PA Version: "), "Single Player shows the version")
       GAME:checkForUpdates()
       settle()
-      lines = versionLabelsOf(singlePlayer).children
+      lines = assert(versionLabelsOf(singlePlayer)).children
       assertEqual(lines[#lines].text, "New stable version available! Restart the game to download!", "The version line")
     end)
   end)

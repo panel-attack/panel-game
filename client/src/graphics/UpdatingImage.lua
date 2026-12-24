@@ -60,8 +60,9 @@ function UpdatingImage:play(animator)
     return
   end
   local drawable = self.drawables[1]
-  if self.animator then
-    self.animator:stop(drawable)
+  local previousAnimator = self.animator
+  if previousAnimator then
+    previousAnimator:stop(drawable)
   end
   self.animator = animator
   for _, scroll in ipairs(self.scrolls) do
@@ -71,8 +72,9 @@ end
 
 -- Stops the scroll on the animator running it, where it is
 function UpdatingImage:stop()
-  if self.animator then
-    self.animator:stop(self.drawables[1])
+  local animator = self.animator
+  if animator then
+    animator:stop(self.drawables[1])
     self.animator = nil
   end
 end

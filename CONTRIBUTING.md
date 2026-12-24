@@ -141,6 +141,7 @@ end
 ```
 
 - **Nil would be a bug**: leave the `?` off and fix the source, so the value is always set there. Set a field in the constructor, and have the caller pass a value it already has or has checked rather than let the function look it up again. Don't check at each place that reads it. An `assert` is for the rare state the source can't rule out, see [Failures are loud](#failures-are-loud).
+- **In a test**, a part that is optional in the game but that the test set up can't be missing: assert it once, where you copy it to a local, as in `local label = assert(choice.label)`.
 - **Don't hide a nil** with `@cast`, `@as`, `@diagnostic disable` or a fallback such as `or {}`.
 
 ### Casting to a class

@@ -82,9 +82,10 @@ function PuzzleEditorScene:customLoad()
   if self.match.stacks[1] then
     self.match.stacks[1].engine.do_countdown = true
 
-    if self.originalPuzzle.cursorStartLeft then
-      self.match.stacks[1].engine.cur_row = self.originalPuzzle.cursorStartLeft.row
-      self.match.stacks[1].engine.cur_col = self.originalPuzzle.cursorStartLeft.column
+    local cursorStartLeft = self.originalPuzzle.cursorStartLeft
+    if cursorStartLeft then
+      self.match.stacks[1].engine.cur_row = cursorStartLeft.row
+      self.match.stacks[1].engine.cur_col = cursorStartLeft.column
     end
 
     -- Initialize garbage ID counter from stack's garbageCreatedCount to avoid ID collisions
@@ -681,8 +682,9 @@ end
 
 function PuzzleEditorScene:exitEditor()
   -- Clean up input configuration to prevent double claiming
-  if self.match and self.match.stacks[1] and self.match.stacks[1].player then
-    local player = self.match.stacks[1].player
+  local stack = self.match and self.match.stacks[1]
+  local player = stack and stack.player
+  if player then
     player:unrestrictInputs()
   end
   GAME.navigationStack:pop()

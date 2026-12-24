@@ -88,12 +88,12 @@ end
 -- The arrow of a folder row that shows whether the folder is open, from its theme's UI style file: a column as high as the
 -- row, so a tap anywhere up or down it opens or closes the folder.
 ---@class ModMenuItemChevron : UiElement
----@field row ModMenuItem the row whose folder it opens and closes
+---@field onToggleExpanded fun() opens or closes the row's folder
 ---@field isExpanded boolean whether the folder's rows are shown
 local ModMenuItemChevron = class(
 ---@param self ModMenuItemChevron
 function(self, options)
-  self.row = options.row
+  self.onToggleExpanded = options.onToggleExpanded
   self.isExpanded = options.isExpanded
   self:setLayoutRule("sizing", {horizontal = Layout.fixed(CHEVRON_WIDTH), vertical = Layout.GROW})
 end, UiElement)
@@ -114,7 +114,7 @@ end
 
 -- A tap opens or closes the folder
 function ModMenuItemChevron:activate()
-  self.row.onToggleExpanded()
+  self.onToggleExpanded()
 end
 
 ---@class ModMenuItemOptions : MenuItemOptions
@@ -151,7 +151,6 @@ end
 ---@field isMoving boolean whether the row is picked up to be moved
 ---@field dragStartY number? where the touch dragging the row by its grip landed, nil while no touch drags it
 ---@field dragOffsetY number how far the touch dragged the row down from its place, up when negative
----@field onToggleExpanded fun()?
 ---@field onMoveToggled fun()
 ---@field onMoveStep fun(offset: integer)
 ---@field onDragEnded fun(offsetY: number)
@@ -163,7 +162,6 @@ function(self, options)
   self.isDimmed = options.isDimmed or false
   self.isMoving = options.isMoving or false
   self.dragOffsetY = 0
-  self.onToggleExpanded = options.onToggleExpanded
   self.onMoveToggled = options.onMoveToggled
   self.onMoveStep = options.onMoveStep
   self.onDragEnded = options.onDragEnded
@@ -184,7 +182,7 @@ function(self, options)
     self:addChild(UiElement({layoutRules = {sizing = Layout.fixedSize(GRIP_WIDTH, 0)}}))
   end
   if options.isExpandable then
-    self.chevron = ModMenuItemChevron({row = self, isExpanded = options.isExpanded})
+    self.chevron = ModMenuItemChevron({onToggleExpanded = options.onToggleExpanded, isExpanded = options.isExpanded})
     self:addChild(self.chevron)
   end
   if options.icon then
@@ -247,10 +245,11 @@ end
 -- Colors the row as every row is colored, and tints the mod's icon, drawn in its own colors, dimmed while the row is faded
 function ModMenuItem:applySelectionColors()
   MenuItem.applySelectionColors(self)
-  if self.modIcon then
-    self.modIcon.color = nil
+  local modIcon = self.modIcon
+  if modIcon then
+    modIcon.color = nil
     if self:isFaded() then
-      self.modIcon.color = Theme.getTextColor(Theme.TEXT_COLOR_NAMES.DIMMED)
+      modIcon.color = Theme.getTextColor(Theme.TEXT_COLOR_NAMES.DIMMED)
     end
   end
 end
@@ -263,8 +262,9 @@ end
 -- A select or a tap on the row outside its picker and chevron opens its status picker
 ---@param inputSource InputSource
 function ModMenuItem:activate(inputSource)
-  if self.statusPicker then
-    self.statusPicker:activate(inputSource)
+  local statusPicker = self.statusPicker
+  if statusPicker then
+    statusPicker:activate(inputSource)
   end
 end
 
@@ -281,13 +281,14 @@ end
 ---@param dt number
 ---@return boolean
 function ModMenuItem:handlePress(inputSource, dt)
+  local chevron = self.chevron
   if inputSource:isPressedOrRepeating(UIKeyPress.RIGHT) then
-    if self.chevron and not self.chevron.isExpanded then
-      self.onToggleExpanded()
+    if chevron and not chevron.isExpanded then
+      chevron.onToggleExpanded()
     end
   elseif inputSource:isPressedOrRepeating(UIKeyPress.LEFT) then
-    if self.chevron and self.chevron.isExpanded then
-      self.onToggleExpanded()
+    if chevron and chevron.isExpanded then
+      chevron.onToggleExpanded()
     end
   elseif inputSource:isPressed(UIKeyPress.MOVE_ROW) then
     self.onMoveToggled()

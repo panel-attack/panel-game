@@ -153,8 +153,9 @@ function ButtonRowMenuItem:selectButton(index)
   for inputSource in pairs(self.focusedFrom) do
     self:focusChild(button, inputSource)
   end
-  if self.onButtonSelected then
-    self.onButtonSelected(index)
+  local onButtonSelected = self.onButtonSelected
+  if onButtonSelected then
+    onButtonSelected(index)
   end
 end
 

@@ -1028,7 +1028,8 @@ end
 
 ---@return {row: integer, column: integer}? swapHint the pair to swap, nil once the player swapped after the hint was given
 function PlayerStack:currentSwapHint()
-  if self.swapHint and self.swapHint.swapCount ~= self.engine.swapCount then
+  local swapHint = self.swapHint
+  if swapHint and swapHint.swapCount ~= self.engine.swapCount then
     self.swapHint = nil
   end
   return self.swapHint
@@ -1150,17 +1151,18 @@ end
 
 -- Draws the difficulty's panel centered on where the level's label and number would be
 function PlayerStack:drawDifficulty()
-  self.difficultyPanel = self.difficultyPanel or PlayerStack.createDifficultyPanel(self.difficulty)
-  self.difficultyPanel:layOut()
+  local difficultyPanel = self.difficultyPanel or PlayerStack.createDifficultyPanel(self.difficulty)
+  self.difficultyPanel = difficultyPanel
+  difficultyPanel:layOut()
 
   local levelScale = self.theme.level_Scale
   local centerX = self:elementOriginXWithOffset(self.theme.level_Pos, false) + self.mirror_x * UNSCALED_LEVEL_WIDTH / 2 * levelScale
   local top = self:elementOriginYWithOffset(self.theme.levelLabel_Pos, false)
   local bottom = self:elementOriginYWithOffset(self.theme.level_Pos, false) + UNSCALED_LEVEL_HEIGHT * levelScale
-  local rect = self.difficultyPanel.layoutRect
+  local rect = difficultyPanel.layoutRect
   love.graphics.push("transform")
   love.graphics.translate(math.round(centerX - rect.width / 2), math.round((top + bottom - rect.height) / 2))
-  self.difficultyPanel:draw()
+  difficultyPanel:draw()
   love.graphics.pop()
 end
 
@@ -1458,7 +1460,8 @@ end
 local MAX_TAUNT_PER_10_SEC = 4
 
 function PlayerStack:can_taunt()
-  if GAME.battleRoom and GAME.battleRoom.gameScene and GAME.battleRoom.gameScene.shouldDisableTauntSounds and GAME.battleRoom.gameScene:shouldDisableTauntSounds() then
+  local battleRoom = GAME.battleRoom
+  if battleRoom and battleRoom.gameScene and battleRoom.gameScene.shouldDisableTauntSounds and battleRoom.gameScene:shouldDisableTauntSounds() then
     return false
   end
   return self.taunt_queue:len() < MAX_TAUNT_PER_10_SEC or self.taunt_queue:peek() + 10 < love.timer.getTime()

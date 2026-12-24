@@ -58,8 +58,11 @@ end
 ---@return boolean # true if the sizing along both axes grows, so the layout gives the container its box
 function ImageContainer:grows()
   local sizing = self.layoutRules.sizing
-  return sizing ~= nil and sizing.horizontal ~= nil and sizing.horizontal.type == "grow" and sizing.vertical ~= nil
-         and sizing.vertical.type == "grow"
+  if not sizing then
+    return false
+  end
+  local horizontal, vertical = sizing.horizontal, sizing.vertical
+  return horizontal ~= nil and horizontal.type == "grow" and vertical ~= nil and vertical.type == "grow"
 end
 
 -- Fits the image into the box the last layout gave the container, keeping its aspect ratio

@@ -89,8 +89,9 @@ function SetNameMenuScene:confirmName()
     write_conf_file()
     GAME.localPlayer.name = config.name
     self.nameField:stopEditing()
-    if self.onNameSet then
-      self.onNameSet()
+    local onNameSet = self.onNameSet
+    if onNameSet then
+      onNameSet()
     else
       GAME.navigationStack:pop()
     end

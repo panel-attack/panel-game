@@ -112,12 +112,14 @@ function ChallengeOverlay:createHeader(player)
     end
     local pictureRoom = ui.UiElement({layoutRules = {sizing = Layout.fixedSize(LEAGUE_PICTURE_SIZE, LEAGUE_PICTURE_SIZE)}})
     if picture then
-      self.leaguePicture = ui.ImageContainer({image = picture,
+      local leaguePicture = ui.ImageContainer({image = picture,
                                               layoutRules = {sizing = Layout.fixedSize(LEAGUE_PICTURE_SIZE, LEAGUE_PICTURE_SIZE)}})
-      pictureRoom = self.leaguePicture
+      self.leaguePicture = leaguePicture
+      pictureRoom = leaguePicture
     end
-    self.ratingCaption = ui.LeagueRatingCaption({rating = rating, leagueName = leagueName, fontSize = RATING_FONT_SIZE})
-    pictureRoom:addChild(self.ratingCaption)
+    local ratingCaption = ui.LeagueRatingCaption({rating = rating, leagueName = leagueName, fontSize = RATING_FONT_SIZE})
+    self.ratingCaption = ratingCaption
+    pictureRoom:addChild(ratingCaption)
     header:addChild(pictureRoom)
   end
   return header

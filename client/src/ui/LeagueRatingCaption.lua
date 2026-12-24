@@ -82,8 +82,9 @@ function(self, options)
   self.shineSeconds = 0
   self.label = Label({text = tostring(options.rating), translate = false, fontSize = options.fontSize or FONT_SIZE},
                      Theme.FONT_NAMES.HEADING, Theme.TEXT_COLOR_NAMES.NORMAL)
-  if self.colors then
-    local outline = self.colors.outline
+  local colors = self.colors
+  if colors then
+    local outline = colors.outline
     self.label:setOutlineColor({outline[1], outline[2], outline[3], 1})
     self.label:setTextShader(SHIMMER_SHADER)
   else
@@ -146,10 +147,11 @@ end
 
 -- Gives the shimmer shader this text's colors and shine, as its label draws right after
 function LeagueRatingCaption:drawSelf()
-  if self.colors then
+  local colors = self.colors
+  if colors then
     local shader = SHIMMER_SHADER
-    shader:send("topColor", self.colors.top)
-    shader:send("bottomColor", self.colors.bottom)
+    shader:send("topColor", colors.top)
+    shader:send("bottomColor", colors.bottom)
     shader:send("textHeight", self.label.drawable:getHeight())
     shader:send("shineX", self:getShineX())
   end

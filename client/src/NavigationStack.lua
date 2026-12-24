@@ -163,7 +163,7 @@ end
 ---@param stack NavigationStack
 ---@param scene Scene
 local function onHintsChanged(stack, scene)
-  if scene == stack:getActiveScene() then
+  if not stack.transition and scene == stack:getActiveScene() then
     stack:showHintsOfActiveScene()
   end
 end
@@ -339,12 +339,10 @@ function NavigationStack:getPath(scene)
   return path
 end
 
+-- Returns the scene on top, which during a transition is the scene the stack is changing to
+---@return Scene
 function NavigationStack:getActiveScene()
-  if self.transition then
-    return nil
-  else
-    return self.scenes[#self.scenes]
-  end
+  return self.scenes[#self.scenes]
 end
 
 -- Returns whether the scene on top is of the class itself, not a subclass of it, during a transition too
@@ -369,8 +367,9 @@ end
 -- Returns the scene drawn right now: the one the running transition draws, or else the scene on top
 ---@return Scene?
 function NavigationStack:getDrawnScene()
-  if self.transition then
-    return self.transition:getDrawnScene()
+  local transition = self.transition
+  if transition then
+    return transition:getDrawnScene()
   else
     return self.scenes[#self.scenes]
   end
@@ -391,9 +390,10 @@ function NavigationStack:showOnlyDrawnScene()
   for _, scene in ipairs(self.scenes) do
     showIfDrawn(scene, drawnScene)
   end
-  if self.transition then
-    showIfDrawn(self.transition.oldScene, drawnScene)
-    showIfDrawn(self.transition.newScene, drawnScene)
+  local transition = self.transition
+  if transition then
+    showIfDrawn(transition.oldScene, drawnScene)
+    showIfDrawn(transition.newScene, drawnScene)
   end
 end
 
@@ -429,10 +429,11 @@ end
 -- roots that are shown, which the stack's update updates once each after this. A scene shown before this update began gets
 -- its presses from the next one.
 function NavigationStack:updateSelf(dt)
-  if self.transition then
-    self.transition:update(dt)
+  local transition = self.transition
+  if transition then
+    transition:update(dt)
     self:endTransitionIfDone()
-    if self.transition then
+    if transition then
       self:showOnlyDrawnScene()
     end
   else
@@ -445,7 +446,7 @@ function NavigationStack:updateSelf(dt)
       scene:dispatchPresses(dt)
     end
     -- a press can take the scene off the stack or show another over it, and only the active scene runs its logic
-    if self:getActiveScene() == scene then
+    if not self.transition and self:getActiveScene() == scene then
       scene:update(dt)
     end
   end
@@ -458,8 +459,9 @@ function NavigationStack:drawChildren()
 end
 
 function NavigationStack:drawSelf()
-  if self.transition then
-    self.transition:draw()
+  local transition = self.transition
+  if transition then
+    transition:draw()
   else
     if #self.scenes == 0 then
       error("There better be an active scene. We bricked.")

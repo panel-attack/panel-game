@@ -74,12 +74,14 @@ MenuButtonGroupChoice.uiStyle = "MenuButtonGroupChoice"
 ---@return number natural
 ---@return number smallest
 function MenuButtonGroupChoice:measureNameWidth()
-  if not self.label then
+  local label = self.label
+  if not label then
     return ICON_SIZE, ICON_SIZE
   end
-  local natural, smallest = self.label:measureContentWidth()
-  if self.detailLabel then
-    local detailWidth = self.detailLabel:measureContentWidth()
+  local natural, smallest = label:measureContentWidth()
+  local detailLabel = self.detailLabel
+  if detailLabel then
+    local detailWidth = detailLabel:measureContentWidth()
     natural = natural + DETAIL_GAP + detailWidth
     smallest = smallest + DETAIL_GAP + detailWidth
   end
@@ -107,14 +109,17 @@ function MenuButtonGroupChoice:colorName()
   if self.isPicked then
     color = Theme.TEXT_COLOR_NAMES.PICKED
   end
-  if self.detailLabel then
-    self.detailLabel:setTextColorName(self.isPicked and Theme.TEXT_COLOR_NAMES.PICKED or Theme.TEXT_COLOR_NAMES.DIMMED)
+  local detailLabel = self.detailLabel
+  if detailLabel then
+    detailLabel:setTextColorName(self.isPicked and Theme.TEXT_COLOR_NAMES.PICKED or Theme.TEXT_COLOR_NAMES.DIMMED)
   end
-  if self.icon then
-    self.icon.color = Theme.getTextColor(color)
+  local icon = self.icon
+  if icon then
+    icon.color = Theme.getTextColor(color)
   end
-  if self.label then
-    self.label:setTextColorName(color)
+  local label = self.label
+  if label then
+    label:setTextColorName(color)
   end
 end
 

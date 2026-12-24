@@ -82,7 +82,7 @@ end
 ---@field focused boolean
 ---@field connected_server_ip string?
 ---@field connected_server_port integer?
----@field localPlayer Player?
+---@field localPlayer Player
 ---@field uiRoot UiElement holds everything the game draws, sized to the canvas
 ---@field notificationCenter NotificationCenter notifications shown above every scene, in uiRoot after the navigation stack
 ---@overload fun(): PanelAttack
@@ -146,9 +146,10 @@ function Game:load()
   PuzzleLibrary.cleanupDefaultPuzzles(consts.PUZZLES_SAVE_DIRECTORY)
 
   self.updater = GAME_UPDATER or nil
-  if self.updater then
+  local updater = self.updater
+  if updater then
     logger.debug("Launching game with updater")
-    local success = pcall(self.updater.init, self.updater)
+    local success = pcall(updater.init, updater)
     if not success then
       logger.debug("updater:init failed")
       self.updater = nil
@@ -192,11 +193,12 @@ local function detectHardwareProblems()
 end
 
 function Game:cleanupOldVersions()
-  if self.updater then
-    local activeReleaseStream = self.updater.activeReleaseStream
-    self.updater:getAvailableVersions(activeReleaseStream)
-    while self.updater.state ~= GAME_UPDATER_STATES.idle do
-      self.updater:update()
+  local updater = self.updater
+  if updater then
+    local activeReleaseStream = updater.activeReleaseStream
+    updater:getAvailableVersions(activeReleaseStream)
+    while updater.state ~= GAME_UPDATER_STATES.idle do
+      updater:update()
       coroutine.yield("Cleaning up old versions")
     end
     if activeReleaseStream.availableVersions and #activeReleaseStream.availableVersions > 0 then
@@ -206,14 +208,14 @@ function Game:cleanupOldVersions()
           return availableVersionInfo.version == installedVersionInfo.version
         end) then
           -- never remove the version that is running right now, the game still reads its files
-          if installedVersionInfo.version ~= self.updater.activeVersion.version then
+          if installedVersionInfo.version ~= updater.activeVersion.version then
             toBeCleared[#toBeCleared+1] = installedVersionInfo
           end
         end
       end
 
       for i, versionInfo in ipairs(toBeCleared) do
-        pcall(self.updater.removeInstalledVersion, self.updater, versionInfo)
+        pcall(updater.removeInstalledVersion, updater, versionInfo)
         coroutine.yield("Cleaning up old versions")
       end
     end
@@ -222,7 +224,8 @@ end
 
 -- this function writes configuration files to control updater behaviour on the next startup
 function Game:writeReleaseStreamDefinition()
-  if self.updater then
+  local updater = self.updater
+  if updater then
     local releaseStreamDefinition =
     {
       releaseStreams =
@@ -256,7 +259,7 @@ function Game:writeReleaseStreamDefinition()
     -- comment in / out as fit depending on release
     local retiredReleaseNames = {"canary"}
 
-    if tableUtils.contains(retiredReleaseNames, self.updater.activeReleaseStream.name) then
+    if tableUtils.contains(retiredReleaseNames, updater.activeReleaseStream.name) then
       local launchDefinition =
       {
         activeReleaseStream = releaseStreamDefinition.default
@@ -347,7 +350,7 @@ end
 
 -- Reads the player's puzzle files, so boot lists the puzzles they can't load on the mod validation screen
 function Game:reportHiddenPuzzles()
-  local puzzleLibrary = PuzzleLibrary()
+  local puzzleLibrary = PuzzleLibrary(self.scores)
   puzzleLibrary:puzzleSetFromPath(consts.PUZZLES_SAVE_DIRECTORY)
   ModLoader.setInvalidFiles("puzzles", puzzleLibrary.problemsByFile)
 end
@@ -411,7 +414,8 @@ end
 function Game:handleResize(newWidth, newHeight, scaleShownSeconds)
   local _, scaleChanged = self:updateCanvasPositionAndScale(newWidth, newHeight)
   if scaleChanged then
-    if self.battleRoom and self.battleRoom.match then
+    local battleRoom = self.battleRoom
+    if battleRoom and battleRoom.match then
       self.needsAssetReload = true
     else
       self:refreshCanvasAndImagesForNewScale()
@@ -431,7 +435,8 @@ function Game:onJoystickAdded(joystick)
 end
 
 function Game:hasOngoingMatch()
-  return not not (GAME.battleRoom and GAME.battleRoom.match ~= nil)
+  local battleRoom = GAME.battleRoom
+  return battleRoom ~= nil and battleRoom.match ~= nil
 end
 
 function Game:onJoystickRemoved(joystick)
@@ -442,7 +447,11 @@ end
 ---@param file love.File
 ---@return boolean accepted
 function Game:onFileDropped(file)
-  local activeScene = self.navigationStack and self.navigationStack:getActiveScene()
+  local navigationStack = self.navigationStack
+  local activeScene = nil
+  if navigationStack and not navigationStack.transition then
+    activeScene = navigationStack:getActiveScene()
+  end
   if not activeScene or not activeScene:getOwner().acceptsDroppedReplay
     or self.netClient.state ~= NetClient.STATES.OFFLINE or self.battleRoom then
     logger.warn("Could not open dropped replay: replays can only be dropped on a menu or the replay browser while offline")
@@ -491,8 +500,9 @@ function Game:update(dt)
   self.timer = love.timer.getTime()
 
   prof.push("battleRoom update")
-  if self.battleRoom then
-    self.battleRoom:update(dt)
+  local battleRoom = self.battleRoom
+  if battleRoom then
+    battleRoom:update(dt)
   end
   prof.pop("battleRoom update")
   self.netClient:update()
@@ -558,10 +568,11 @@ end
 -- reading the number back as local time recovers the file name's time on any machine.
 ---@return string
 function Game:releaseVersionName()
-  if not self.updater or not self.updater.activeVersion then
+  local updater = self.updater
+  local activeVersion = updater and updater.activeVersion
+  if not activeVersion then
     return "Unknown"
   end
-  local activeVersion = self.updater.activeVersion
   local versionName = tostring(activeVersion.version)
   if type(activeVersion.version) == "number" then
     versionName = os.date("%Y-%m-%d_%H-%M-%S", activeVersion.version)
@@ -573,10 +584,11 @@ end
 -- Windows with an AMD graphics card, the only systems 1.2's startup fix is for
 ---@return boolean
 function Game:isUpdaterOutdated()
-  if not self.updater then
+  local updater = self.updater
+  if not updater then
     return false
   end
-  local version = self.updater.version
+  local version = updater.version
   if system.meetsLoveVersionRequirement(12, 0) and version.major < 2 then
     return true
   elseif version.major == 1 and version.minor < 2 then

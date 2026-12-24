@@ -157,7 +157,7 @@ local function testDropShowsDetailsBeforePlaying()
   local file, calls = droppedFile(json.encode(makeReplayData()))
   assert(handleReplayFileDrop(file))
   assert(calls.opens == 1 and calls.reads == 1 and calls.closes == 1)
-  local browser = finishTransition()
+  local browser = assert(finishTransition())
   assert(GAME.navigationStack:isTopScene(ReplayBrowserScene), "A drop should show details, not immediately play")
   local scenes = GAME.navigationStack.scenes
   assert(#scenes == 2 and scenes[1] == menu, "the browser opens over the menu")
@@ -240,7 +240,7 @@ local function testADropOnSettingsOpensTheBrowser()
 
   assert(handleReplayFileDrop(droppedFile(json.encode(makeReplayData()))), "Settings takes a dropped replay")
 
-  local browser = finishTransition()
+  local browser = assert(finishTransition())
   local scenes = GAME.navigationStack.scenes
   assert(#scenes == 3 and scenes[2] == settings and browser.name == "ReplayBrowserScene",
          "a new browser over Settings shows the drop")
@@ -425,7 +425,7 @@ local function testUnavailableStatesDoNotReadTheFile()
     assert(not handleReplayFileDrop(file))
     assert(calls.opens == 0 and cancelSounds == 1)
     if GAME.battleRoom then
-      GAME.battleRoom:shutdown()
+      assert(GAME.battleRoom):shutdown()
     end
   end
 end
@@ -474,7 +474,7 @@ local function testBrowserUsesSharedLoading()
     return finishTransition()
   end
 
-  local browser = openReplaysFolder(json.encode(makeReplayData()))
+  local browser = assert(openReplaysFolder(json.encode(makeReplayData())))
   assertDisplayed(browser, "replayFileDropTests")
   assertDisplayed(browser, loc("rp_level", 5))
   assert(cancelSounds == 0)
@@ -558,7 +558,7 @@ end
 
 local success, err = xpcall(runTests, debug.traceback)
 if GAME.battleRoom and GAME.battleRoom ~= originalRoom then
-  GAME.battleRoom:shutdown()
+  assert(GAME.battleRoom):shutdown()
 end
 GAME.navigationStack = originalNavigation
 GAME.battleRoom = originalRoom

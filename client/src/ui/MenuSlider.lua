@@ -51,8 +51,9 @@ end
 
 -- Gives the style file the filled part's size, where the layout and its update give it the whole track's
 function MenuSliderFill:fitStyleToFilledPart()
-  if self.loadedUIStyle then
-    self.loadedUIStyle:resize(self:getFilledWidth(), self.layoutRect.height)
+  local loadedUIStyle = self.loadedUIStyle
+  if loadedUIStyle then
+    loadedUIStyle:resize(self:getFilledWidth(), self.layoutRect.height)
   end
 end
 

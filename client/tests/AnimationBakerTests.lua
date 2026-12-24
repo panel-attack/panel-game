@@ -227,7 +227,7 @@ end
 local function testRunIsCroppedToTheShownArea()
   local baked = AnimationLoader.loadFromFile({TEST_PATH}, TEST_PATH .. "runPastTheCanvas.json", Animator(), 1)
 
-  local run = baked[1].bakedRun.texture
+  local run = assert(baked[1].bakedRun).texture
   assertEqual(run:getPixelWidth(), consts.CANVAS_WIDTH - 1250, "The run should stop at the canvas's right edge")
 end
 

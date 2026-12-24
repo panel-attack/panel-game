@@ -156,7 +156,7 @@ local function testPingUpdatesAreHeardInRoomsAndMatches()
         netClient:update()
       end)
 
-      assert(netClient:pingOf(11).current == 30, "a ping update should be heard in state " .. state)
+      assert(assert(netClient:pingOf(11)).current == 30, "a ping update should be heard in state " .. state)
     end
   end)
 end
@@ -224,7 +224,7 @@ local function testAPlayerEntryMissingANumberIsDropped()
     end)
 
     assert(netClient:pingOf(11) == nil, "player 11's entry has no average or jitter, so it should be dropped")
-    assert(netClient:pingOf(12).average == 85, "player 12's complete entry should still count")
+    assert(assert(netClient:pingOf(12)).average == 85, "player 12's complete entry should still count")
   end)
 end
 
@@ -408,7 +408,7 @@ local function testTheServersPlayersComeBackAsOnlinePlayers()
   local lobbyPlayers = {[7] = {publicId = 7, name = "Amy", state = "lobby", ratings = {[VS] = 1650}, player = amy:toMessage()}}
   local lobby = ServerMessages.sanitizeMessage(json.decode(json.encode(ServerProtocol.lobbyStateV2(lobbyPlayers, {}).messageText)))
   local lobbyAmy = lobby.content.players[7].player
-  assert(lobbyAmy.publicPlayerID == 7 and lobbyAmy:getRating(VS).rating == 1650, "the lobby's player is an online player")
+  assert(lobbyAmy.publicPlayerID == 7 and assert(lobbyAmy:getRating(VS)).rating == 1650, "the lobby's player is an online player")
 
   local leaderboard = ServerMessages.sanitizeMessage(json.decode(json.encode(ServerProtocol.sendLeaderboard({}, {amy}).messageText)))
   local rankedAmy = leaderboard.leaderboardReport[1]

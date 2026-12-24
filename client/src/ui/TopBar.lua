@@ -53,8 +53,9 @@ function(self, options)
   self:setLayoutRule("childGap", BAR_GAP)
   self.backButton = RoundIconButton({image = GAME.theme:loadMenuImage("icons/back"), onClick = function()
     self:playCancelSfx()
-    if options.onBack then
-      options.onBack()
+    local onBack = options.onBack
+    if onBack then
+      onBack()
     end
   end})
   self.pathRow = TopBarPath({})

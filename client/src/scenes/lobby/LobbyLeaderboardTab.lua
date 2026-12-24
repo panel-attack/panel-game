@@ -163,8 +163,9 @@ function LobbyLeaderboardTab:showLeaderboard(leaderboard)
   self.options.fixedRows = self:createFilterRows()
   if not self.hasPickedLeague then
     self.league = ALL_LEAGUES
-    if leaderboard.ownPlayer and leaderboard.ownPlayer.leagueName then
-      self.league = leaderboard.ownPlayer.leagueName
+    local ownPlayer = leaderboard.ownPlayer
+    if ownPlayer and ownPlayer.leagueName then
+      self.league = ownPlayer.leagueName
     end
   end
   self:showFiltered()

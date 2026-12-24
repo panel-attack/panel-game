@@ -61,7 +61,8 @@ local function testEntriesAreReadFromTheFile()
   local entry = loadedSettings():getEntries("characters")["PPL/Gym Leaders"]
 
   assert(entry.status == "hidden", "expected hidden, got " .. tostring(entry.status))
-  assert(entry.order[1] == "Misty" and entry.order[2] == "Brock", "the order is kept as written")
+  local order = assert(entry.order)
+  assert(order[1] == "Misty" and order[2] == "Brock", "the order is kept as written")
 end
 
 local function testUnknownStatusIsDroppedButTheOrderStays()
@@ -70,7 +71,7 @@ local function testUnknownStatusIsDroppedButTheOrderStays()
   local entry = loadedSettings():getEntries("characters").Chocola
 
   assert(entry.status == nil, "a status outside the enum is ignored")
-  assert(entry.order[1] == "a")
+  assert(assert(entry.order)[1] == "a")
 end
 
 local function testOrderKeepsOnlyNames()
@@ -78,6 +79,7 @@ local function testOrderKeepsOnlyNames()
 
   local order = loadedSettings():getEntries("stages")[""].order
 
+  assert(order)
   assert(#order == 2 and order[1] == "a" and order[2] == "b", "values that are not names are dropped from an order")
 end
 
@@ -195,7 +197,7 @@ local function testSettingStatusKeepsTheOrder()
   settings:setStatus("characters", "", "hidden")
 
   local entry = settings:getEntries("characters")[""]
-  assert(entry.status == "hidden" and entry.order[1] == "b", "changing the status leaves the order alone")
+  assert(entry.status == "hidden" and assert(entry.order)[1] == "b", "changing the status leaves the order alone")
 end
 
 local function testSettingOrderKeepsTheStatus()

@@ -306,8 +306,9 @@ end
 ---@return string name
 ---@return boolean translate
 local function getName(node)
-  if node.mod then
-    return node.mod.display_name or node.mod.name or node.mod.id, false
+  local mod = node.mod
+  if mod then
+    return mod.display_name or mod.name or mod.id, false
   elseif node.key == ModFolderTree.BUILTIN then
     return "mod_manage_builtin", true
   end
@@ -370,13 +371,14 @@ function ModManagementScene:createRow(tree, row)
   local node = row.node
   local status = tree:getEffectiveStatus(node)
   local name, translateName = getName(node)
-  local isMoving = self.movingNode ~= nil
+  local movingNode = self.movingNode
+  local isMoving = movingNode ~= nil
   local isOutsideMovingFolder = false
-  if isMoving then
-    isOutsideMovingFolder = row.linkedFrom ~= nil or not ModFolderTree.isInside(node, self.movingNode.parent)
+  if movingNode then
+    isOutsideMovingFolder = row.linkedFrom ~= nil or not ModFolderTree.isInside(node, movingNode.parent)
   end
   -- a sub mod listed under a bundle in another folder is listed again in its own, the row that moves
-  local isMovingRow = node == self.movingNode and row.linkedFrom == nil
+  local isMovingRow = node == movingNode and row.linkedFrom == nil
   local options = {
     title = name,
     translate = translateName,
@@ -435,8 +437,9 @@ function ModManagementScene:showDetails(row)
   self.details:setVisibility(true)
   if node.mod then
     local image = self.tab.getIcon(node.mod)
-    if self.detailsImage then
-      self.detailsImage:setImage(image)
+    local detailsImage = self.detailsImage
+    if detailsImage then
+      detailsImage:setImage(image)
     else
       self.detailsImage = ui.ImageContainer({
         image = image,

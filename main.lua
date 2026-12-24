@@ -257,9 +257,10 @@ function love.quit()
   write_conf_file()
   pcall(love.filesystem.write, "debug.log", tostring(logger.messageBuffer))
 
-  if GAME.updater then
-    while GAME.updater.state ~= GAME_UPDATER_STATES.idle do
-      GAME.updater:update()
+  local updater = GAME.updater
+  if updater then
+    while updater.state ~= GAME_UPDATER_STATES.idle do
+      updater:update()
     end
   end
 end
@@ -286,9 +287,10 @@ function love.errorhandler(msg)
 
   -- if we crashed during a match that is likely cause of the issue
   -- we want it logged in a digestable form
-  if GAME.battleRoom and GAME.battleRoom.match then
+  local battleRoom = GAME.battleRoom
+  if battleRoom and battleRoom.match then
     pcall(function()
-      local match = GAME.battleRoom.match
+      local match = battleRoom.match
       match.engine.aborted = true
       ReplayV3.finalizeReplay(match.engine, match.replay)
       logger.info("Replay of match during crash:\n" .. json.encode(match.replay))

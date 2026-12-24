@@ -37,12 +37,7 @@ local function takeScreenshot()
 end
 
 local function handleCopy()
-  local activeScene = GAME.navigationStack:getActiveScene()
-  if not activeScene then
-    return
-  end
-
-  local match = activeScene.match
+  local match = GAME.navigationStack:getActiveScene().match
   if match and match.stacks[1] then
     local stacks = {}
 
@@ -72,17 +67,13 @@ local function handlePaste()
 end
 
 local function handleDumpAttackPattern(playerNumber)
-  local activeScene = GAME.navigationStack:getActiveScene()
-  if not activeScene then
-    return
-  end
-
-  local match = activeScene.match
+  local match = GAME.navigationStack:getActiveScene().match
   if match then
     local player = match.players[playerNumber]
 
-    if player and player.stack then
-      local data, state = player.stack:getAttackPatternData()
+    local stack = player and player.stack
+    if stack then
+      local data, state = stack:getAttackPatternData()
       if data then
         FileUtils.writeJson("training", data.extraInfo.dateGenerated .. "_" .. data.extraInfo.playerName .. "_" .. data.extraInfo.gpm .. "gpm.json", data, state)
       else
@@ -94,8 +85,9 @@ local function handleDumpAttackPattern(playerNumber)
 end
 
 local function modifyWinCounts(functionIndex)
-  if GAME.battleRoom then
-    local players = GAME.battleRoom.players
+  local battleRoom = GAME.battleRoom
+  if battleRoom then
+    local players = battleRoom.players
     if players[1] then
       if functionIndex == 1 then -- Add to P1's win count
         players[1].modifiedWins = math.max(0, players[1].modifiedWins + 1)

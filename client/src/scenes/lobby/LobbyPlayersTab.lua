@@ -160,10 +160,11 @@ function LobbyPlayersTab:showLobby(lobbyData)
   if self:isShown() then
     self.page:refresh()
   end
-  if self:hasChallengesShowing() then
-    local player = lobbyData.players[self.challengeOverlay.publicId]
+  local challengeOverlay = self.challengeOverlay
+  if challengeOverlay and not challengeOverlay.isClosed then
+    local player = lobbyData.players[challengeOverlay.publicId]
     if player and not player.roomNumber then
-      self.challengeOverlay:showLobby(lobbyData)
+      challengeOverlay:showLobby(lobbyData)
     else
       self:closeChallenges()
     end
@@ -173,19 +174,22 @@ end
 -- Shows the card of what the player can be challenged to over the lobby until a back takes it away
 ---@param publicId PublicPlayerID
 function LobbyPlayersTab:showChallenges(publicId)
-  self.challengeOverlay = ChallengeOverlay(self.netClient, self.localPlayer, self.netClient.lobbyDataV2, publicId)
-  self.challengeOverlay:show(self.screen)
+  local challengeOverlay = ChallengeOverlay(self.netClient, self.localPlayer, self.netClient.lobbyDataV2, publicId)
+  self.challengeOverlay = challengeOverlay
+  challengeOverlay:show(self.screen)
 end
 
 ---@return boolean # whether a player's challenges show over the lobby
 function LobbyPlayersTab:hasChallengesShowing()
-  return self.challengeOverlay ~= nil and not self.challengeOverlay.isClosed
+  local challengeOverlay = self.challengeOverlay
+  return challengeOverlay ~= nil and not challengeOverlay.isClosed
 end
 
 -- Takes the challenges showing away, picking none
 function LobbyPlayersTab:closeChallenges()
-  if self:hasChallengesShowing() then
-    self.challengeOverlay:takeAway()
+  local challengeOverlay = self.challengeOverlay
+  if challengeOverlay and not challengeOverlay.isClosed then
+    challengeOverlay:takeAway()
   end
 end
 

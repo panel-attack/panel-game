@@ -48,7 +48,8 @@ local function aButtonGroupRowHasItsTitleLeftAndItsGroupRight()
   local groupX, groupY = group:getPositionRelativeToElement(row)
   local off = group.buttons[1]
   local offX, offY = off:getPositionRelativeToElement(group)
-  local _, nameY = off.label:getPositionRelativeToElement(off)
+  local label = assert(off.label)
+  local _, nameY = label:getPositionRelativeToElement(off)
 
   assertEqual(row.title.fontName, "strong", "The title's font")
   assertEqual(row.title:getPositionRelativeToElement(row), 20, "The title's distance from the row's left")
@@ -59,9 +60,9 @@ local function aButtonGroupRowHasItsTitleLeftAndItsGroupRight()
   assertEqual(offY, 2, "The first choice's distance from the group's top")
   assertEqual(group.layoutRect.height, off.layoutRect.height + 4, "The group's height, its choices' and 2 above and below them")
   assertEqual(nameY, 6, "The name's distance from its choice's top")
-  assertEqual(off.layoutRect.height, off.label.layoutRect.height + 12, "A choice's height, its name's and 6 above and below it")
-  assertEqual(off.label.fontName, "strong", "A choice's font")
-  assertEqual(off.label.fontSize, 16, "A choice's font size")
+  assertEqual(off.layoutRect.height, label.layoutRect.height + 12, "A choice's height, its name's and 6 above and below it")
+  assertEqual(label.fontName, "strong", "A choice's font")
+  assertEqual(label.fontSize, 16, "A choice's font size")
 end
 
 -- Every choice of a group is as wide as its widest, so a short name sits in as wide a slot as a long one
@@ -88,17 +89,17 @@ local function thePickedChoiceIsWrittenInThePickedColor()
   local off, on = row.buttonGroup.buttons[1], row.buttonGroup.buttons[2]
   local picked = Theme.getTextColor(Theme.TEXT_COLOR_NAMES.PICKED)
   local normal = Theme.getTextColor(Theme.TEXT_COLOR_NAMES.NORMAL)
-  assertEqual(off.label.textColor, picked, "The picked choice's color")
-  assertEqual(on.label.textColor, normal, "The color of a choice that isn't picked")
+  assertEqual(assert(off.label).textColor, picked, "The picked choice's color")
+  assertEqual(assert(on.label).textColor, normal, "The color of a choice that isn't picked")
 
   row:setSelected(true)
-  assertEqual(off.label.textColor, picked, "The picked choice's color while the row is selected")
-  assertEqual(on.label.textColor, normal, "The color of a choice that isn't picked while the row is selected")
+  assertEqual(assert(off.label).textColor, picked, "The picked choice's color while the row is selected")
+  assertEqual(assert(on.label).textColor, normal, "The color of a choice that isn't picked while the row is selected")
 
   row:setSelected(false)
   row.buttonGroup:choose(2)
-  assertEqual(on.label.textColor, picked, "The newly picked choice's color")
-  assertEqual(off.label.textColor, normal, "The color of the choice no longer picked")
+  assertEqual(assert(on.label).textColor, picked, "The newly picked choice's color")
+  assertEqual(assert(off.label).textColor, normal, "The color of the choice no longer picked")
 end
 
 -- A button group row too narrow for its title and its group at their sizes shrinks both, the wider first, keeping the choices
@@ -113,25 +114,25 @@ local function aRowTooNarrowShrinksItsTitleAndItsChoicesNames()
     selectedIndex = 1
   })
   local row = ButtonGroupMenuItem({title = "Renderer (after restart)", translate = false}, group)
-  row:setLayoutRule("sizing", {horizontal = Layout.fixed(366), vertical = row.layoutRules.sizing.vertical})
+  row:setLayoutRule("sizing", {horizontal = Layout.fixed(366), vertical = assert(row.layoutRules.sizing).vertical})
   row:layOut()
   local automatic, openGL = group.buttons[1], group.buttons[2]
   local titleX = row.title:getPositionRelativeToElement(row)
   local groupX = group:getPositionRelativeToElement(row)
 
   assert(row.title.shownFontSize < row.title.fontSize, "The title should be written smaller, at " .. row.title.shownFontSize)
-  assert(automatic.label.shownFontSize < 16, "Automatic, the longer name, should be written smaller, at " .. automatic.label.shownFontSize)
-  assert(openGL.label.shownFontSize >= automatic.label.shownFontSize, "OpenGL, the shorter name, should be no smaller than Automatic")
+  assert(assert(automatic.label).shownFontSize < 16, "Automatic, the longer name, should be written smaller, at " .. assert(automatic.label).shownFontSize)
+  assert(assert(openGL.label).shownFontSize >= assert(automatic.label).shownFontSize, "OpenGL, the shorter name, should be no smaller than Automatic")
   for _, choice in ipairs(group.buttons) do
-    local label = choice.label
+    local label = assert(choice.label)
     local room = label.layoutRect.width - label.paddingLeft - label.paddingRight
     assert(label.shownFontSize == label.fontSize or label:getFont(label.shownFontSize + 1):getWidth(label.text) > room,
            label.text .. " should be written in the largest size that fits its choice, not " .. label.shownFontSize)
   end
   assert(math.abs(automatic.layoutRect.width - openGL.layoutRect.width) <= 2, "Automatic and OpenGL should be equally wide, not "
          .. automatic.layoutRect.width .. " and " .. openGL.layoutRect.width)
-  assertEqual(automatic.label.shownText, "Automatic", "The name's text, never cut short")
-  assert(automatic.label.drawable:getWidth() <= automatic.label.layoutRect.width, "The longer name should fit in its width")
+  assertEqual(assert(automatic.label).shownText, "Automatic", "The name's text, never cut short")
+  assert(assert(automatic.label).drawable:getWidth() <= assert(automatic.label).layoutRect.width, "The longer name should fit in its width")
   assertEqual(groupX + group.layoutRect.width, 366 - 20, "The group's right edge in the row")
   assert(titleX + row.title.layoutRect.width <= groupX - 18, "The title should end 18 short of the group")
 end
@@ -141,16 +142,18 @@ local function aChoiceWithAnImageHasItOverItsName()
   local choice = MenuButtonGroupChoice({text = "1 Player", translate = false, image = GAME.theme:loadMenuImage("icons/singlePlayer")})
   local group = MenuButtonGroup({buttons = {choice}, values = {1}, selectedIndex = 1})
   group:layOut()
-  local iconX, iconY = choice.icon:getPositionRelativeToElement(choice)
-  local nameX, nameY = choice.label:getPositionRelativeToElement(choice)
+  local icon = assert(choice.icon)
+  local iconX, iconY = icon:getPositionRelativeToElement(choice)
+  local label = assert(choice.label)
+  local nameX, nameY = label:getPositionRelativeToElement(choice)
 
-  assertEqual(choice.icon.layoutRect.width, 24, "The image's width")
+  assertEqual(icon.layoutRect.width, 24, "The image's width")
   assertEqual(choice.icon.layoutRect.height, 24, "The image's height")
   assertEqual(iconY, 6, "The image's distance from the choice's top")
   assertEqual(nameY, iconY + 24 + 2, "The name's distance from the choice's top")
-  assertEqual(choice.layoutRect.height, nameY + choice.label.layoutRect.height + 6, "The choice's height")
+  assertEqual(choice.layoutRect.height, nameY + label.layoutRect.height + 6, "The choice's height")
   assertEqual(iconX, LayoutSolver.toEvenPoints((choice.layoutRect.width - 24) / 2), "The image's distance from the choice's left")
-  assertEqual(nameX, LayoutSolver.toEvenPoints((choice.layoutRect.width - choice.label.layoutRect.width) / 2),
+  assertEqual(nameX, LayoutSolver.toEvenPoints((choice.layoutRect.width - label.layoutRect.width) / 2),
               "The name's distance from the choice's left")
   assertEqual(choice.icon.color, Theme.getTextColor(Theme.TEXT_COLOR_NAMES.PICKED), "The picked choice's image color")
 end
@@ -255,8 +258,8 @@ local function aChoiceDrawnAsAnIconIsTintedAsANameIsWritten()
   local row = ButtonGroupMenuItem({title = "Configuration", translate = false}, keyboardControllerGroup())
   local keyboard, controller = row.buttonGroup.buttons[1], row.buttonGroup.buttons[2]
   assert(keyboard.label == nil, "A choice drawn as an icon should have no name")
-  assertEqual(keyboard.icon.color, Theme.getTextColor(Theme.TEXT_COLOR_NAMES.PICKED), "The picked icon's color")
-  assertEqual(controller.icon.color, Theme.getTextColor(Theme.TEXT_COLOR_NAMES.NORMAL), "The color of an icon that isn't picked")
+  assertEqual(assert(keyboard.icon).color, Theme.getTextColor(Theme.TEXT_COLOR_NAMES.PICKED), "The picked icon's color")
+  assertEqual(assert(controller.icon).color, Theme.getTextColor(Theme.TEXT_COLOR_NAMES.NORMAL), "The color of an icon that isn't picked")
 end
 
 -- A group given a height is that high, its choices 2 in from its edges
@@ -282,8 +285,8 @@ local function settingTheChoicesDividesAndColorsTheNewOnes()
   assert(group.children[2].choiceBefore == keyboard and group.children[4].choiceAfter == add,
          "The dividers should be between the new choices")
   assertEqual(group.value, 2, "The group's value")
-  assertEqual(controller.icon.color, Theme.getTextColor(Theme.TEXT_COLOR_NAMES.PICKED), "The picked new choice's color")
-  assertEqual(add.icon.color, Theme.getTextColor(Theme.TEXT_COLOR_NAMES.NORMAL), "The color of a new choice that isn't picked")
+  assertEqual(assert(controller.icon).color, Theme.getTextColor(Theme.TEXT_COLOR_NAMES.PICKED), "The picked new choice's color")
+  assertEqual(assert(add.icon).color, Theme.getTextColor(Theme.TEXT_COLOR_NAMES.NORMAL), "The color of a new choice that isn't picked")
 end
 
 aChoiceDrawnAsAnIconIsTintedAsANameIsWritten()

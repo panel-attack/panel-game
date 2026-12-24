@@ -216,8 +216,9 @@ function UIElement:onLayoutSized(width, height)
   if self.resizePending or width ~= self.sizedWidth or height ~= self.sizedHeight then
     self.sizedWidth, self.sizedHeight = width, height
     self.resizePending = false
-    if self.loadedUIStyle then
-      self.loadedUIStyle:resize(width, height)
+    local loadedUIStyle = self.loadedUIStyle
+    if loadedUIStyle then
+      loadedUIStyle:resize(width, height)
     end
     self:resizeScrollCues()
     self:onResize()
@@ -556,10 +557,12 @@ end
 ---@param dt number seconds since the last update
 function UIElement:updateUIStyle(dt)
   if self.uiStyle then
-    if not self.loadedUIStyle then
-      self.loadedUIStyle = UIStyle(self.uiStyle, self:getAllDrawStates())
+    local loadedUIStyle = self.loadedUIStyle
+    if not loadedUIStyle then
+      loadedUIStyle = UIStyle(self.uiStyle, self:getAllDrawStates())
+      self.loadedUIStyle = loadedUIStyle
     end
-    self.loadedUIStyle:update(dt, self.layoutRect.width, self.layoutRect.height, self:getCurrentDrawState())
+    loadedUIStyle:update(dt, self.layoutRect.width, self.layoutRect.height, self:getCurrentDrawState())
   end
 end
 
@@ -611,12 +614,13 @@ function UIElement:updateScrollCues(dt)
   if not self.layoutRules.clip then
     return
   end
-  self.scrollCueStyles = self.scrollCueStyles or {}
+  local scrollCueStyles = self.scrollCueStyles or {}
+  self.scrollCueStyles = scrollCueStyles
   for _, side in ipairs(SCROLL_CUE_SIDES) do
-    local style = self.scrollCueStyles[side]
+    local style = scrollCueStyles[side]
     if not style then
       style = UIStyle("ScrollCue", SCROLL_CUE_SIDES)
-      self.scrollCueStyles[side] = style
+      scrollCueStyles[side] = style
     end
     local _, _, width, height = self:getScrollCueRect(side)
     style:update(dt, width, height, side)
@@ -636,7 +640,8 @@ end
 
 -- Draws the cue on each side the content continues past, over the children in the flow
 function UIElement:drawScrollCues()
-  if not self.scrollCueStyles then
+  local scrollCueStyles = self.scrollCueStyles
+  if not scrollCueStyles then
     return
   end
   for _, side in ipairs(SCROLL_CUE_SIDES) do
@@ -644,7 +649,7 @@ function UIElement:drawScrollCues()
       local x, y = self:getScrollCueRect(side)
       love.graphics.push("transform")
       love.graphics.translate(x, y)
-      self.scrollCueStyles[side]:draw()
+      scrollCueStyles[side]:draw()
       love.graphics.pop()
     end
   end
@@ -694,13 +699,14 @@ end
 -- Draws the UI style file the element's class names over its layout rect, as the element's last update left it. Drawn before the
 -- first update or layout loads the file, it stops a debug build and draws nothing in a player's build.
 function UIElement:drawUIStyle()
-  if not self.loadedUIStyle then
+  local loadedUIStyle = self.loadedUIStyle
+  if not loadedUIStyle then
     if DEBUG_ENABLED then
       error("A " .. self.uiStyle .. " element is drawn before its first update and layout, which load its UI style file")
     end
     return
   end
-  self.loadedUIStyle:draw()
+  loadedUIStyle:draw()
 end
 
 -- Draws the children; an element that clips draws the children in its flow scrolled inside its rect with a cue on each side
@@ -806,12 +812,14 @@ local function offerPresses(element, inputSource, dt)
   if element:handlePress(inputSource, dt) then
     return true
   end
-  if element.activate and inputSource:isPressed(UIKeyPress.SELECT) then
-    element:activate(inputSource)
+  local activate = element.activate
+  if activate and inputSource:isPressed(UIKeyPress.SELECT) then
+    activate(element, inputSource)
     return true
   end
-  if element.back and inputSource:isPressed(UIKeyPress.BACK) then
-    element:back(inputSource)
+  local back = element.back
+  if back and inputSource:isPressed(UIKeyPress.BACK) then
+    back(element, inputSource)
     return true
   end
   return false

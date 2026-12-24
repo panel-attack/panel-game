@@ -25,7 +25,7 @@ local function testTheCardAsksWhetherToKeepTheRenderer()
   withPrompt(function(prompt)
     local page = prompt.page
     assert(page.card == prompt.card, "the page shows the card")
-    assertEqual(prompt.message.replacementTable[1], "OpenGL", "The renderer the message names")
+    assertEqual(assert(prompt.message.replacementTable)[1], "OpenGL", "The renderer the message names")
     assertEqual(page.topBar.heading.text, "Panel Attack", "The top bar's heading")
     assert(not page.topBar.backButton.isVisible, "the top bar has no back arrow")
     assertEqual(prompt.answers.buttons[1].title.text, "renderer_fallback_try_again", "The left answer")

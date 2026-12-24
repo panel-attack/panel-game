@@ -52,9 +52,9 @@ function(self, roomNumber, players, gameMode, leaderboard)
     player:connectSignal("settingsUpdated", self, self.onPlayerSettingsUpdate)
     player:addToRoom(self)
     self.win_counts[i] = 0
-    if self.leaderboard then
-      local rating = ModeRating.getShownRating(self.leaderboard:getRating(player) or 0)
-      local placementProgress = self.leaderboard:getPlacementProgress(player)
+    if leaderboard then
+      local rating = ModeRating.getShownRating(leaderboard:getRating(player) or 0)
+      local placementProgress = leaderboard:getPlacementProgress(player)
       self.ratings[i] = {
         old = rating,
         new = rating,
@@ -62,9 +62,9 @@ function(self, roomNumber, players, gameMode, leaderboard)
         placement_match_progress = placementProgress
       }
       if placementProgress then
-        self.ratings[i].league = self.leaderboard:getLeagueName(nil)
+        self.ratings[i].league = leaderboard:getLeagueName(nil)
       else
-        self.ratings[i].league = self.leaderboard:getLeagueName(rating)
+        self.ratings[i].league = leaderboard:getLeagueName(rating)
       end
     end
     player.cursor = "__Ready"
@@ -122,8 +122,9 @@ function Room:start_match()
   local stageIndex = math.random(1, #self.players)
   self.stageId = self.players[stageIndex].stage
 
-  self.game = ServerGame.createFromRoomState(self)
-  local replay = self.game:getPartialReplay(false)
+  local game = ServerGame.createFromRoomState(self)
+  self.game = game
+  local replay = game:getPartialReplay(false)
   -- games generated via createFromRoomState always have a replay
   ---@cast replay -nil
   local message = ServerProtocol.startMatch(self.roomNumber, replay)
@@ -171,8 +172,9 @@ function Room:add_spectator(newSpectator)
   logger.debug(newSpectator.name .. " joined " .. self.name .. " as a spectator")
 
   local replay
-  if self.game then
-    replay = self.game:getPartialReplay(COMPRESS_REPLAYS_ENABLED)
+  local game = self.game
+  if game then
+    replay = game:getPartialReplay(COMPRESS_REPLAYS_ENABLED)
   end
 
   local message = ServerProtocol.spectateRequestGranted(self, replay)
@@ -246,20 +248,19 @@ end
 ---@param input string
 ---@param sender ServerPlayer
 function Room:broadcastInput(input, sender)
-  if not self.game then
-    if self.recentGameAbort then
-      -- there is latency for one player to receive the abort so they'll keep sending their inputs for a bit, just ignore them
-      return
-    else
+  local game = self.game
+  if not game then
+    -- there is latency for one player to receive the abort so they'll keep sending their inputs for a bit, just ignore them
+    if not self.recentGameAbort then
       pcall(function()
         logger.warn(self.roomNumber .. ": Unexpected input received from " .. sender.userId .. " " .. sender.name .. " in state " .. sender.state)
         logger.warn("Room Info: " .. self:toString())
       end)
-      return
     end
+    return
   end
 
-  self.game:receiveInput(sender, input)
+  game:receiveInput(sender, input)
 
   local inputMessage = NetworkProtocol.markedMessageForTypeAndBody(NetworkProtocol.serverMessageTypes.opponentInput.prefix, input)
 
@@ -295,7 +296,8 @@ end
 ---@return boolean # if the players may play ranked
 ---@return string[] reasons why or why not they may play ranked or what caveats apply to playing ranked
 function Room:rating_adjustment_approved()
-  if not self.leaderboard then
+  local leaderboard = self.leaderboard
+  if not leaderboard then
     return false, {"Room has no leaderboard"}
   end
 
@@ -305,7 +307,7 @@ function Room:rating_adjustment_approved()
     end
   end
 
-  return self.leaderboard:rating_adjustment_approved(self.players)
+  return leaderboard:rating_adjustment_approved(self.players)
 end
 
 ---@return string

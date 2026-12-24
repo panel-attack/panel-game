@@ -68,8 +68,9 @@ SlicedImageDrawable.DEFAULT_PIVOT = "center"
 function SlicedImageDrawable:cutPieces()
   local texture = self.texture
   local imageX, imageY = 0, 0
-  if self.quad then
-    imageX, imageY = self.quad:getViewport()
+  local quad = self.quad
+  if quad then
+    imageX, imageY = quad:getViewport()
   end
   local textureWidth, textureHeight = texture:getDimensions()
   local shownWidths, shownHeights = self.shownWidths, self.shownHeights

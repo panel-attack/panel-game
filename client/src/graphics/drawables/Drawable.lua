@@ -118,8 +118,9 @@ end
 -- about.
 ---@param description string what is wrong with the drawable, written after its name
 function Drawable:refuse(description)
-  self.refusals = self.refusals or {}
-  self.refusals[#self.refusals + 1] = "The " .. self:describe() .. " " .. description
+  local refusals = self.refusals or {}
+  self.refusals = refusals
+  refusals[#refusals + 1] = "The " .. self:describe() .. " " .. description
 end
 
 -- Reads what every drawable with a drawSelf takes from its node: how opaque it is, how it blends and whether its siblings mask it
@@ -318,11 +319,12 @@ end
 -- A drawable holding a baked run draws the run's image first, and one whose subtree draws nothing of its own draws nothing else.
 ---@param parent Drawable? the drawable it is a child of
 function Drawable:draw(parent)
-  if self.bakedRun then
+  local bakedRun = self.bakedRun
+  if bakedRun then
     -- the run's image holds its parts' color already multiplied by their alpha
     love.graphics.setBlendMode("alpha", "premultiplied")
     love.graphics.setColor(1, 1, 1, 1)
-    love.graphics.draw(self.bakedRun.texture, self.bakedRun.transform)
+    love.graphics.draw(bakedRun.texture, bakedRun.transform)
     love.graphics.setBlendMode("alpha", "alphamultiply")
   end
   if self.drawsNothing then

@@ -75,9 +75,10 @@ end
 ---@param axis "horizontal"|"vertical"
 ---@return number?
 function Layout.fixedLength(rules, axis)
-  local sizing = rules.sizing and rules.sizing[axis]
-  if sizing and sizing.type == "fixed" then
-    return sizing.min
+  local sizing = rules.sizing
+  local axisSizing = sizing and sizing[axis]
+  if axisSizing and axisSizing.type == "fixed" then
+    return axisSizing.min
   end
 end
 

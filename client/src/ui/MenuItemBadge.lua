@@ -107,8 +107,9 @@ end
 -- Writes the texts in the dimmed color, as for a row set back, or in their own colors again
 ---@param isDimmed boolean
 function MenuItemBadge:setDimmed(isDimmed)
-  if self.captionLabel then
-    self.captionLabel:setTextColorName(self:getCaptionColorName(isDimmed))
+  local captionLabel = self.captionLabel
+  if captionLabel then
+    captionLabel:setTextColorName(self:getCaptionColorName(isDimmed))
   end
   self.label:setTextColorName(self:getValueColorName(isDimmed))
 end

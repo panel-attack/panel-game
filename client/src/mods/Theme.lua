@@ -38,7 +38,7 @@ local flags = {
 ---@field version ThemeVersion
 ---@field images table
 ---@field fontMaps table<string, PixelFontMap | PixelFontMap[]>
----@field sounds table<string, (love.Source | table | nil)>
+---@field sounds table<string, (love.Source | table)>
 ---@field musics table<string, Music>
 ---@field fontFiles table<ThemeFontName, string> the theme's own font files by font name, relative to its folder
 ---@field fontPathsByLanguage table<string, table<ThemeFontName, {fontPath: string, fallbackPaths: string[]}>> see getFontPathWithFallbacks
@@ -1310,13 +1310,15 @@ end
 ---@param leagueName string
 ---@return LeaguePictureLayout?
 function Theme:getLeaguePictureLayout(leagueName)
-  if not self.leaguePictureLayouts then
-    self.leaguePictureLayouts = readLeaguePictureLayouts(self.path)
+  local leaguePictureLayouts = self.leaguePictureLayouts
+  if not leaguePictureLayouts then
+    leaguePictureLayouts = readLeaguePictureLayouts(self.path)
+    self.leaguePictureLayouts = leaguePictureLayouts
   end
   if not defaultLeaguePictureLayouts then
     defaultLeaguePictureLayouts = readLeaguePictureLayouts(Theme.defaultThemeDirectoryPath)
   end
-  return self.leaguePictureLayouts[leagueName] or defaultLeaguePictureLayouts[leagueName]
+  return leaguePictureLayouts[leagueName] or defaultLeaguePictureLayouts[leagueName]
 end
 
 -- Returns the named UI style file, which the theme reads the first time it is asked for: the theme's own, or else the default
@@ -1685,12 +1687,7 @@ function Theme:reload()
   self:json_init()
   self:graphics_init()
 
-  local activeScene = GAME.navigationStack:getActiveScene()
-  if not activeScene then
-    return
-  end
-
-  local match = activeScene.match
+  local match = GAME.navigationStack:getActiveScene().match
   if match then
     for i, stack in ipairs(match.stacks) do
       stack:assignAssets(self:getIngameAssetPack(stack.renderIndex))

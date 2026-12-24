@@ -87,7 +87,7 @@ local function processMessages(dataBuffer, messageTypePrefix)
       if not decoded then
         corruptedCount = corruptedCount + 1
         logger.error(" Message #" .. messageCount .. " - JSON decode returned nil!")
-        logger.error("  Raw data preview: " .. message:sub(1, 100):gsub("\n", "\\n"))
+        logger.error("  Raw data preview: " .. assert(message):sub(1, 100):gsub("\n", "\\n"))
         break
       end
     end

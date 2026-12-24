@@ -60,12 +60,13 @@ function ImageDrawable:drawSelf()
     return
   end
   love.graphics.setColor(self.tint[1], self.tint[2], self.tint[3], self.alpha)
-  if self.quad then
+  local quad = self.quad
+  if quad then
     if self.isRepeated then
       -- whole pixels, so the scrolling image's edges stay sharp
-      self.quad:setViewport(math.floor(self.scrollX), math.floor(self.scrollY), self.width, self.height)
+      quad:setViewport(math.floor(self.scrollX), math.floor(self.scrollY), self.width, self.height)
     end
-    love.graphics.draw(self.texture, self.quad, 0, 0)
+    love.graphics.draw(self.texture, quad, 0, 0)
   else
     love.graphics.draw(self.texture, 0, 0)
   end

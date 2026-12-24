@@ -258,13 +258,14 @@ function ReplayV2.createFromLegacyReplay(legacyReplay, timestamp, winnerIndex)
     -- presence of V2 means level and vs
     p2:setBehaviours(StackBehaviours.getV048Default())
     p2:setLevel(v1r.P2_level)
-    p2:setLevelData(LevelPresets.getModern(v1r.P2_level))
-    p2:setAllowAdjacentColors(v1r.P2_level < 8)
+    local levelData = LevelPresets.getModern(v1r.P2_level)
     if v1r.P2_level < 8 then
-      p2.settings.levelData.adjacentDenialFrequency = 0
+      levelData.adjacentDenialFrequency = 0
     else
-      p2.settings.levelData.adjacentDenialFrequency = 1
+      levelData.adjacentDenialFrequency = 1
     end
+    p2:setLevelData(levelData)
+    p2:setAllowAdjacentColors(v1r.P2_level < 8)
 
     p2.analytics = playerStats[2]
 

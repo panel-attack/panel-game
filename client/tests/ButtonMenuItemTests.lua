@@ -47,10 +47,11 @@ end
 -- A row's icon is left of its title, centered on the row's height
 local function aRowsIconIsLeftOfItsTitle()
   local row = layOutRow({icon = "endless"})
-  local iconX, iconY = row.icon:getPositionRelativeToElement(row)
+  local icon = assert(row.icon)
+  local iconX, iconY = icon:getPositionRelativeToElement(row)
 
-  assertEqual(row.icon.layoutRect.width, 26, "The icon's width")
-  assertEqual(row.icon.layoutRect.height, 26, "The icon's height")
+  assertEqual(icon.layoutRect.width, 26, "The icon's width")
+  assertEqual(icon.layoutRect.height, 26, "The icon's height")
   assertEqual(iconX, 20, "The icon's distance from the row's left")
   assertEqual(iconY, 10, "The icon's distance from the row's top")
   assertEqual(row.title:getPositionRelativeToElement(row), 64, "The title's distance from the row's left, past the icon")
@@ -60,14 +61,15 @@ end
 local function aRowsSubtitleIsUnderItsTitle()
   local row = layOutRow({subtitle = "Play until you top out"})
   local titleX, titleY = row.title:getPositionRelativeToElement(row)
-  local subtitleX, subtitleY = row.subtitle:getPositionRelativeToElement(row)
+  local subtitle = assert(row.subtitle)
+  local subtitleX, subtitleY = subtitle:getPositionRelativeToElement(row)
 
   assertEqual(subtitleX, titleX, "The subtitle's distance from the row's left")
   assertEqual(subtitleY, titleY + row.title.layoutRect.height + 2, "The subtitle's distance from the row's top")
-  assertEqual(row.subtitle.fontName, "strong", "The subtitle's font")
-  assertEqual(row.subtitle.fontSize, MenuItem.TEXT_SIZES.subtitle, "The subtitle's font size")
-  assert(row.subtitle.textColor == Theme.getTextColor(TEXT_COLOR_NAMES.SUBTITLE), "The subtitle should be in the subtitle color")
-  local textsBottom = subtitleY + row.subtitle.layoutRect.height
+  assertEqual(subtitle.fontName, "strong", "The subtitle's font")
+  assertEqual(subtitle.fontSize, MenuItem.TEXT_SIZES.subtitle, "The subtitle's font size")
+  assert(subtitle.textColor == Theme.getTextColor(TEXT_COLOR_NAMES.SUBTITLE), "The subtitle should be in the subtitle color")
+  local textsBottom = subtitleY + subtitle.layoutRect.height
   -- the layout rounds edges to even points, so the room above the texts and the room below can differ by 2
   assertEqual(titleY, 8, "The room above the title")
   assertEqual(row.layoutRect.height - textsBottom, 8, "The room below the subtitle")
@@ -84,16 +86,16 @@ end
 local function theSelectedRowsTitleAndIconAreInTheSelectedColor()
   local row = layOutRow({icon = "endless"})
   local normal, selected = Theme.getTextColor(TEXT_COLOR_NAMES.NORMAL), Theme.getTextColor(TEXT_COLOR_NAMES.SELECTED)
-  assert(row.title.textColor == normal and row.icon.color == normal, "A row should start in the normal color")
+  assert(row.title.textColor == normal and assert(row.icon).color == normal, "A row should start in the normal color")
 
   row:setSelected(true)
 
   assert(row.title.textColor == selected, "The selected row's title should be in the selected color")
-  assert(row.icon.color == selected, "The selected row's icon should be in the selected color")
+  assert(assert(row.icon).color == selected, "The selected row's icon should be in the selected color")
 
   row:setSelected(false)
 
-  assert(row.title.textColor == normal and row.icon.color == normal, "A row no longer selected should be in the normal color")
+  assert(row.title.textColor == normal and assert(row.icon).color == normal, "A row no longer selected should be in the normal color")
 end
 
 -- A row of the main menu's sizes has the larger title, subtitle and icon, and is as high as they are and their padding
@@ -101,12 +103,13 @@ local function aMainMenuRowHasTheLargerSizes()
   local row = ButtonMenuItem({title = "Endless", translate = false, icon = "endless", subtitle = "Play until you top out",
                               textSizes = MenuItem.MAIN_MENU_TEXT_SIZES}, function() end)
   row:layOut()
-  local _, subtitleY = row.subtitle:getPositionRelativeToElement(row)
+  local subtitle = assert(row.subtitle)
+  local _, subtitleY = subtitle:getPositionRelativeToElement(row)
 
   assertEqual(row.title.fontSize, 24, "The title's font size")
-  assertEqual(row.subtitle.fontSize, 16, "The subtitle's font size")
-  assertEqual(row.icon.layoutRect.width, 32, "The icon's width")
-  assertEqual(row.layoutRect.height, subtitleY + row.subtitle.layoutRect.height + 8, "The row's height, its texts and the room below them")
+  assertEqual(subtitle.fontSize, 16, "The subtitle's font size")
+  assertEqual(assert(row.icon).layoutRect.width, 32, "The icon's width")
+  assertEqual(row.layoutRect.height, subtitleY + subtitle.layoutRect.height + 8, "The row's height, its texts and the room below them")
 end
 
 -- A button for a row of buttons is as wide as its title and a little room and a touch target high, its title centered in it
@@ -119,7 +122,7 @@ local function aButtonForARowIsAsWideAsItsTitle()
   assertEqual(titleX, 8, "The title's distance from the button's left")
   assertEqual(row.layoutRect.height, Layout.TOUCH_TARGET_SIZE, "The button's height")
 
-  row:setLayoutRule("sizing", {horizontal = Layout.fixed(200), vertical = row.layoutRules.sizing.vertical})
+  row:setLayoutRule("sizing", {horizontal = Layout.fixed(200), vertical = assert(row.layoutRules.sizing).vertical})
   row:layOut()
   local widenedTitleX = row.title:getPositionRelativeToElement(row)
   local roomRight = 200 - widenedTitleX - row.title.layoutRect.width
@@ -157,7 +160,7 @@ local function aSetBackRowIsDrawnFadedInTheDimmedColor()
   row:setSetBack(true)
 
   assertEqual(row:getCurrentDrawState(), "setBack", "The set back row's draw state")
-  assert(row.title.textColor == dimmed and row.icon.color == dimmed, "The set back row should be in the dimmed color")
+  assert(row.title.textColor == dimmed and assert(row.icon).color == dimmed, "The set back row should be in the dimmed color")
 
   row:setSetBack(false)
 
@@ -172,7 +175,7 @@ local function aRowTooNarrowForItsTitleShrinksIt()
   local row = layOutRow({icon = "endless", title = title})
   assertEqual(row.title.shownFontSize, MenuItem.TEXT_SIZES.title, "The size of the title of a row widened to hold it")
 
-  row:setLayoutRule("sizing", {horizontal = Layout.fixed(MenuItem.WIDTH), vertical = row.layoutRules.sizing.vertical})
+  row:setLayoutRule("sizing", {horizontal = Layout.fixed(MenuItem.WIDTH), vertical = assert(row.layoutRules.sizing).vertical})
   row:layOut()
   local titleX = row.title:getPositionRelativeToElement(row)
 
@@ -208,18 +211,19 @@ end
 local function aBadgesCaptionIsOverItsValue()
   local row = layOutRow({subtitle = "Play until you top out"}, {value = "24,310", caption = "Best"})
   local badge = row.badges[1]
-  local captionX, captionY = badge.captionLabel:getPositionRelativeToElement(badge)
+  local captionLabel = assert(badge.captionLabel)
+  local captionX, captionY = captionLabel:getPositionRelativeToElement(badge)
   local valueX, valueY = badge.label:getPositionRelativeToElement(badge)
 
-  assertEqual(badge.captionLabel.text, "Best", "The badge's caption")
-  assertEqual(badge.captionLabel.fontName, "strong", "The caption's font")
-  assertEqual(badge.captionLabel.fontSize, 13, "The caption's font size")
-  assert(badge.captionLabel.textColor == Theme.getTextColor(TEXT_COLOR_NAMES.SUBTITLE), "The caption should be in the subtitle color")
-  assertEqual(valueY, captionY + badge.captionLabel.layoutRect.height, "The value's distance from the badge's top, under the caption")
+  assertEqual(captionLabel.text, "Best", "The badge's caption")
+  assertEqual(captionLabel.fontName, "strong", "The caption's font")
+  assertEqual(captionLabel.fontSize, 13, "The caption's font size")
+  assert(captionLabel.textColor == Theme.getTextColor(TEXT_COLOR_NAMES.SUBTITLE), "The caption should be in the subtitle color")
+  assertEqual(valueY, captionY + captionLabel.layoutRect.height, "The value's distance from the badge's top, under the caption")
   local roomBelow = badge.layoutRect.height - valueY - badge.label.layoutRect.height
   assert(math.abs(captionY - roomBelow) <= 2, "The texts should be centered on the badge's height, " .. captionY .. " above and "
          .. roomBelow .. " below")
-  assertCenteredIn(captionX, badge.layoutRect.width, badge.captionLabel.layoutRect.width, "The caption's distance from the left")
+  assertCenteredIn(captionX, badge.layoutRect.width, captionLabel.layoutRect.width, "The caption's distance from the left")
   assertCenteredIn(valueX, badge.layoutRect.width, badge.label.layoutRect.width, "The value's distance from the left")
 end
 
@@ -260,7 +264,7 @@ local function aSecondBadgeIsRightOfTheFirst()
   assertEqual(secondX + second.layoutRect.width, MenuItem.WIDTH - 20, "The second badge's right, 20 short of the row's")
   assertEqual(secondX, firstX + first.layoutRect.width + 18, "The second badge's left, 18 past the first's right")
   assertEqual(secondY, 8, "The second badge's distance from the row's top")
-  assertEqual(second.captionLabel.text, "Continues", "The second badge's caption")
+  assertEqual(assert(second.captionLabel).text, "Continues", "The second badge's caption")
 
   row:setSetBack(true)
 
@@ -293,10 +297,11 @@ local function aCheckedRowHasACheckAtItsRight()
   local row = layOutRow({})
   row:addCheck()
   row:layOut()
-  local checkX, checkY = row.check:getPositionRelativeToElement(row)
+  local check = assert(row.check)
+  local checkX, checkY = check:getPositionRelativeToElement(row)
 
-  assertEqual(checkX + row.check.layoutRect.width, MenuItem.WIDTH - 20, "The check's right, 20 short of the row's")
-  assertEqual(checkY, (row.layoutRect.height - row.check.layoutRect.height) / 2, "The check's distance from the row's top")
+  assertEqual(checkX + check.layoutRect.width, MenuItem.WIDTH - 20, "The check's right, 20 short of the row's")
+  assertEqual(checkY, (row.layoutRect.height - check.layoutRect.height) / 2, "The check's distance from the row's top")
   assert(layOutRow({}).check == nil, "A row not checked should have no check")
 end
 

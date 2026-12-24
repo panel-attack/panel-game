@@ -73,11 +73,11 @@ end
 -- The line under the title shows how much of its limit the field's value takes, following what is typed
 local function aFieldRowShowsTheLengthOfItsValue()
   local row = layOutNameRow(true)
-  assertEqual(row.subtitle.text, "(2/16)", "The length shown")
+  assertEqual(assert(row.subtitle).text, "(2/16)", "The length shown")
   row.field:startEditing()
   row.field:textInput("c")
   row:update(0)
-  assertEqual(row.subtitle.text, "(3/16)", "The length shown after typing")
+  assertEqual(assert(row.subtitle).text, "(3/16)", "The length shown after typing")
   row.field:stopEditing()
   logger.trace("passed test aFieldRowShowsTheLengthOfItsValue")
 end

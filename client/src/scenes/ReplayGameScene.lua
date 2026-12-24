@@ -42,11 +42,12 @@ end
 function ReplayGameScene:togglePause()
   self.match:togglePause()
   self:playValidationSfx()
-  if self.musicSource then
+  local musicSource = self.musicSource
+  if musicSource then
     if self.match.isPaused then
       SoundController:pauseMusic()
     else
-      SoundController:playMusic(self.musicSource.stageTrack)
+      SoundController:playMusic(musicSource.stageTrack)
     end
   end
 end

@@ -131,7 +131,7 @@ local function abortTest2()
 
   -- expectation is that the match did not end
   assert(room.game)
-  assert(room.game.complete ~= true)
+  assert(assert(room.game).complete ~= true)
   assert(gameCatcher.game == nil)
 
   assert(p2.connection.outgoingMessageQueue:len() == 0)

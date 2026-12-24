@@ -242,9 +242,9 @@ local function testTheLobbyIsTabsOfPlayersSinglePlayerAndTheLeaderboard()
   withLobby(function(lobby)
     local tabs = shownPage().tabsRow.buttonGroup
     assertEqual(#tabs.buttons, 3, "The tabs")
-    assertEqual(tabs.buttons[1].label.text, loc("lb_players"), "The first tab")
-    assertEqual(tabs.buttons[2].label.text, loc("menu_single_player"), "The second tab")
-    assertEqual(tabs.buttons[3].label.text, loc("lb_leaderboard"), "The third tab")
+    assertEqual(assert(tabs.buttons[1].label).text, loc("lb_players"), "The first tab")
+    assertEqual(assert(tabs.buttons[2].label).text, loc("menu_single_player"), "The second tab")
+    assertEqual(assert(tabs.buttons[3].label).text, loc("lb_leaderboard"), "The third tab")
     assertEqual(tabs.selectedIndex, 1, "The tab the lobby opens on")
     assertEqual(shownPage().topBar.heading.text, loc("menu_online"), "The heading")
     assert(shownPage().topBar.backButton.isVisible, "the top bar has the back arrow")
@@ -448,6 +448,7 @@ local function testAPlayersRowShowsTheirLeague()
     local caption = items[1].iconCaption
     local layout = GAME.theme:getLeaguePictureLayout("Diamond")
     assertEqual(caption.label.text, "1750", "The rating drawn over the picture")
+    assert(layout)
     assert(caption.colors == layout.textColors, "the rating is written in the theme's colors for Diamond's picture")
     assert(caption.label.textShader == LeagueRatingCaption.SHIMMER_SHADER, "the rating's letters shimmer")
     local outline = caption.label.outlineColor
@@ -500,7 +501,7 @@ end
 ---@return string # the titles of the choices of the player's challenges showing over the lobby, in their order
 local function challengeTitles(lobby)
   local titles = {}
-  for i, item in ipairs(lobby.playersTab.challengeOverlay.menu.menuItems) do
+  for i, item in ipairs(assert(lobby.playersTab.challengeOverlay).menu.menuItems) do
     titles[i] = item.title.text
   end
   return table.concat(titles, ",")
@@ -511,7 +512,7 @@ end
 ---@return string? text the text of the action badge of the challenge's row
 ---@return MenuItemBadge? badge
 local function challengeAction(lobby, index)
-  local badge = lobby.playersTab.challengeOverlay.menu.menuItems[index].badges[1]
+  local badge = assert(lobby.playersTab.challengeOverlay).menu.menuItems[index].badges[1]
   return badge and badge.label.text, badge
 end
 
@@ -519,7 +520,7 @@ end
 ---@param index integer
 ---@return string # the line under the title of the challenge's row
 local function challengeLine(lobby, index)
-  return lobby.playersTab.challengeOverlay.menu.menuItems[index].subtitle.text
+  return assert(lobby.playersTab.challengeOverlay).menu.menuItems[index].subtitle.text
 end
 
 ---@param lobby LobbyScene
@@ -613,6 +614,7 @@ local function testOpeningAPlayerShowsTheirChallengesOverTheLobby()
     selectAndOpen("Player9001")
     assert(areChallengesShowing(lobby), "the player's challenges show over the lobby")
     local overlay = lobby.playersTab.challengeOverlay
+    assert(overlay)
     assertEqual(overlay.nameLabel.text, "Player9001", "The name over the challenges")
     assertEqual(overlay.ratingCaption.label.text, "1500", "The rating over the challenges")
     assert(overlay.leaguePicture ~= nil, "the league's picture shows beside the name")
@@ -644,7 +646,7 @@ local function testTappingAPlayerGivesTheirChallengesThePresses()
     updateLobby(lobby, lobbyDataWith({9001, 9002, 9003}))
     settle()
     press(UIKeyPress.DOWN)
-    assertEqual(lobby.playersTab.challengeOverlay.menu.selectedIndex, 2, "The challenge selected after down, time attack")
+    assertEqual(assert(lobby.playersTab.challengeOverlay).menu.selectedIndex, 2, "The challenge selected after down, time attack")
     press(UIKeyPress.RIGHT)
     assertEqual(page.pickedTabIndex, tabIndex, "The tab picked after right over the challenges")
     assert(areChallengesShowing(lobby), "the challenges still show")
@@ -709,7 +711,7 @@ local function testAChallengeArrivingWhileOpenShowsThere()
     assertEqual(action, loc("lb_accept"), "What picking their challenge does")
     assert(badge and badge.isHighlighted, "accepting is drawn highlighted")
     assertEqual(challengeLine(lobby, 1), loc("lb_challenged_you", "Player9002"), "The line under their challenge")
-    local line = lobby.playersTab.challengeOverlay.menu.menuItems[1].subtitle
+    local line = assert(lobby.playersTab.challengeOverlay).menu.menuItems[1].subtitle
     assert(line.textColor == Theme.getTextColor(Theme.TEXT_COLOR_NAMES.ACCENT), "their challenge's line is in the accent color")
   end)
   logger.trace("passed test testAChallengeArrivingWhileOpenShowsThere")
@@ -734,7 +736,7 @@ end
 local function testTheBackArrowClosesTheChallenges()
   withLobby(function(lobby)
     selectAndOpen("Player9001")
-    lobby.playersTab.challengeOverlay.backButton:onClick()
+    assert(lobby.playersTab.challengeOverlay).backButton:onClick()
     settle()
     assert(not areChallengesShowing(lobby), "the back arrow takes the challenges away")
   end)
@@ -745,7 +747,7 @@ end
 local function testTheChallengesWarnWhileRollbackIsLikely()
   withLobby(function(lobby)
     selectAndOpen("Player9001")
-    local warning = lobby.playersTab.challengeOverlay.connectionWarning
+    local warning = assert(lobby.playersTab.challengeOverlay).connectionWarning
     assert(not warning.isVisible and warning.layoutRules.floating, "no warning while the connections are fine")
     GAME.netClient.pingOf = function(_, publicId)
       if publicId == 9001 then
@@ -764,7 +766,7 @@ end
 local function testTheChallengesFitAPhoneHeldUpright()
   withLobby(function(lobby)
     selectAndOpen("Player9001")
-    local card = lobby.playersTab.challengeOverlay.card
+    local card = assert(lobby.playersTab.challengeOverlay).card
     local x, y = card:getScreenPos()
     local rect = card.layoutRect
     assert(x >= 12 and x + rect.width <= 378, "the card is across the screen inside its edges, at " .. x .. " " .. rect.width .. " wide")
@@ -841,11 +843,11 @@ local function testTheSinglePlayerTabRequestsItsRooms()
     press(UIKeyPress.NEXT_PAGE)
     local titles = rowTitles()
     selectAndOpen(loc("menu_endless"))
-    local endlessRoom = lastRequest(requests, "requestRoom")[1].name
+    local endlessRoom = assert(lastRequest(requests, "requestRoom"))[1].name
     selectAndOpen(loc("menu_time_attack"))
-    local timeAttackRoom = lastRequest(requests, "requestRoom")[1].name
+    local timeAttackRoom = assert(lastRequest(requests, "requestRoom"))[1].name
     selectAndOpen(loc("menu_vs_yourself"))
-    local vsSelfRoom = lastRequest(requests, "requestRoom")[1].name
+    local vsSelfRoom = assert(lastRequest(requests, "requestRoom"))[1].name
     local isModern = GAME.localPlayer.settings.style == GameModes.Styles.MODERN
     GAME.localPlayer.settings.style = style
     assertEqual(titles, loc("menu_endless") .. "," .. loc("menu_time_attack") .. "," .. loc("menu_vs_yourself"), "The single player rows")
@@ -952,7 +954,7 @@ local function testPickingALeagueShowsItsFirstLineOrYours()
     press(UIKeyPress.PREVIOUS_PAGE)
     local leaderboard = leaderboardOf(500, 200)
     for rank, player in ipairs(leaderboard) do
-      player:getRating(GameModes.IDs.TWO_PLAYER_VS).rating = 3000 - rank * 3
+      assert(player:getRating(GameModes.IDs.TWO_PLAYER_VS)).rating = 3000 - rank * 3
     end
     showLeaderboard(lobby, leaderboard)
     settle()

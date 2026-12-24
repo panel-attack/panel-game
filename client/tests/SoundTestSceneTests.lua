@@ -58,7 +58,7 @@ local function testTheRowsPickWhatToHearAndPlayIt()
     local titles = {"character", "stage", "op_music_type", "Background", "op_music_sfx", "op_music_play"}
     assertEqual(#soundTest.page.menu.menuItems, #titles, "The rows")
     for i, title in ipairs(titles) do
-      assertEqual(rowOf(soundTest, i).title.text, title, "The title of row " .. i)
+      assertEqual(assert(rowOf(soundTest, i).title).text, title, "The title of row " .. i)
     end
     local musicType = rowOf(soundTest, 3)
     local background = rowOf(soundTest, 4)

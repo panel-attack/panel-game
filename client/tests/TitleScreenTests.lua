@@ -71,8 +71,9 @@ end
 ---@param titleScreen TitleScreenScene
 ---@return number x, number y, number width, number height
 local function drawnLogoRect(titleScreen)
-  local style = titleScreen.logo.loadedUIStyle
-  local x, y = titleScreen.logo:getScreenPos()
+  local logo = assert(titleScreen.logo)
+  local style = assert(logo.loadedUIStyle)
+  local x, y = logo:getScreenPos()
   local offsetX, offsetY, scale = style:getSizedFilePlacement()
   return x + offsetX, y + offsetY, style.file.size.width * scale, style.file.size.height * scale
 end
@@ -95,7 +96,7 @@ end
 -- On a screen of the canvas's shape the logo is at its size, centered across the screen, as the title scene draws it
 local function testAtTheCanvasSizeTheLogoIsAtItsSize()
   withTitleScreenAt(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT, function(titleScreen)
-    local _, _, scale = titleScreen.logo.loadedUIStyle:getSizedFilePlacement()
+    local _, _, scale = assert(titleScreen.logo).loadedUIStyle:getSizedFilePlacement()
     assertEqual(scale, 1, "The logo's scale")
     local logoX, _, logoWidth = drawnLogoRect(titleScreen)
     assertEqual(logoX + logoWidth / 2, consts.CANVAS_WIDTH / 2, "The middle of the logo")

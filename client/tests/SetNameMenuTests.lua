@@ -101,8 +101,8 @@ local function testTheFieldIsTheFirstRowWithItsLengthAndIsTypedIntoAtOnce()
     assertEqual(menu.nameField.offset, utf8.len(menu.nameField.value), "The characters before the cursor at first")
     menu.nameField.value = "abc"
     menu.uiRoot:update(0)
-    assertEqual(fieldRow.subtitle.text, "(3/" .. NAME_LENGTH_LIMIT .. ")", "The length shown")
-    assertEqual(rowOf(menu, 2).title.text, "mm_set_name", "The second row's title")
+    assertEqual(assert(fieldRow.subtitle).text, "(3/" .. NAME_LENGTH_LIMIT .. ")", "The length shown")
+    assertEqual(assert(rowOf(menu, 2).title).text, "mm_set_name", "The second row's title")
   end)
   logger.trace("passed test testTheFieldIsTheFirstRowWithItsLengthAndIsTypedIntoAtOnce")
 end

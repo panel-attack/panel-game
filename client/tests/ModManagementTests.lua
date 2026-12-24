@@ -54,6 +54,7 @@ local function testEveryRowsPickerOffersTheStatusesItsFolderAllows()
   local tree = scene.tab.loader.tree
   for i, row in ipairs(scene.rows) do
     local picker = scene.rowItems[i].statusPicker
+    assert(picker)
     local offered = table.concat(picker.values, ",")
     local allowed = table.concat(ModManagementScene.getAllowedStatuses(tree, row.node), ",")
     assert(offered == allowed, "row " .. i .. " offers " .. offered .. ", its folder allows " .. allowed)
@@ -125,7 +126,8 @@ end
 ---@return integer
 local function firstRowWithALowerStatus(scene)
   for i, rowItem in ipairs(scene.rowItems) do
-    if rowItem.statusPicker and rowItem.statusPicker.selectedIndex > 1 then
+    local statusPicker = rowItem.statusPicker
+    if statusPicker and statusPicker.selectedIndex > 1 then
       return i
     end
   end
@@ -159,21 +161,24 @@ local function testSwap1OnAModsRowOpensItsStatusPicker()
     local picker = scene.rowItems[index].statusPicker
 
     pressKey(scene, "Swap1")
+    assert(picker)
     assert(picker.isOpen, "Swap 1 on a mod's row didn't open its status picker")
     assertEqual(picker.popup.parent, scene.uiRoot, "The element the status list is put on")
 
     pressKey(scene, "Swap2")
+    assert(picker)
     assert(not picker.isOpen, "Swap 2 didn't close the status picker")
     assertEqual(#calls, 0, "The changes asked for after Swap 2")
 
     pressKey(scene, "Swap1")
+    assert(picker)
     pressKey(scene, picker.selectedIndex > 1 and "Up" or "Down")
     local highlighted = picker.values[picker.popup.list.highlightedIndex]
     pressKey(scene, "Swap1")
 
     assert(#calls == 1 and calls[1].name == "status", "the pick asked for " .. #calls .. " changes")
     assert(calls[1].node == row.node and calls[1].value == highlighted, "the pick asked for " .. tostring(calls[1].value))
-    assert(not scene.rowItems[index].statusPicker.isOpen, "the rebuilt row's picker is open")
+    assert(not assert(scene.rowItems[index].statusPicker).isOpen, "the rebuilt row's picker is open")
   end)
 end
 
@@ -187,7 +192,7 @@ local function testSwap1OnAFoldersRowOpensItsStatusPicker()
 
     pressKey(scene, "Swap1")
 
-    assert(scene.rowItems[index].statusPicker.isOpen, "Swap 1 on a folder's row didn't open its status picker")
+    assert(assert(scene.rowItems[index].statusPicker).isOpen, "Swap 1 on a folder's row didn't open its status picker")
     assert(not scene.collapsedKeys[scene.tab][folder.node.key], "Swap 1 closed the folder")
     assertEqual(#calls, 0, "The changes Swap 1 asked for")
   end)
@@ -260,9 +265,9 @@ local function testDraggingARowByItsGripMovesItPastTheRowsItPassed()
     local item = scene.rowItems[index]
     local rowStep = scene.rowItems[index + 1].layoutRect.y - item.layoutRect.y
 
-    item.grip:onTouch(0, 100)
-    item.grip:onDrag(0, 100 + rowStep)
-    item.grip:onRelease(0, 100 + 2.5 * rowStep)
+    assert(item.grip):onTouch(0, 100)
+    assert(item.grip):onDrag(0, 100 + rowStep)
+    assert(item.grip):onRelease(0, 100 + 2.5 * rowStep)
 
     assert(#calls == 1 and calls[1].name == "move", "the drop asked for " .. #calls .. " changes")
     assert(calls[1].node == row.node and calls[1].value == 2, "the drop asked to move by " .. tostring(calls[1].value))
@@ -400,7 +405,7 @@ end
 ---@return string
 local function pickerNames(item)
   local names = {}
-  for i, choice in ipairs(item.statusPicker.choiceTexts) do
+  for i, choice in ipairs(assert(item.statusPicker).choiceTexts) do
     names[i] = choice.text
   end
   return table.concat(names, ", ")
@@ -422,7 +427,7 @@ local function testAModInABundleNamesItsStatusesByTheBundle()
 
     scene:toggleMoving(scene.rows[ownIndex])
 
-    assertEqual(scene.rowItems[linkedIndex].statusLabel.text, "mod_manage_also_shown", "Solo's status under Duo while it moves")
+    assertEqual(assert(scene.rowItems[linkedIndex].statusLabel).text, "mod_manage_also_shown", "Solo's status under Duo while it moves")
   end)
 end
 
@@ -597,9 +602,10 @@ local function testATouchAboveTheGripInItsRowDragsTheRow()
       assert(row.siblingCount - row.position >= 2, "the row has fewer than two rows below it in its folder")
       local item = scene.rowItems[index]
       local rowStep = scene.rowItems[index + 1].layoutRect.y - item.layoutRect.y
-      local gripX = item.grip:getScreenPos()
+      local grip = assert(item.grip)
+      local gripX = grip:getScreenPos()
       local _, rowY = item:getScreenPos()
-      local x, y = gripX + item.grip.layoutRect.width / 2, rowY + 2
+      local x, y = gripX + grip.layoutRect.width / 2, rowY + 2
 
       touchHandler:touch(x, y)
       assert(item:isBeingMoved(), "the touch above the grip didn't pick the row up")
@@ -621,7 +627,7 @@ local function testATapOnAModsRowBesideItsPickerOpensIt()
 
       tap(titleX + 2, titleY + 2)
 
-      assert(item.statusPicker.isOpen, "the tap on the mod's name didn't open its status picker")
+      assert(assert(item.statusPicker).isOpen, "the tap on the mod's name didn't open its status picker")
       assertEqual(#calls, 0, "The changes the tap asked for")
     end)
   end)
@@ -634,7 +640,7 @@ local function testATapOnAFoldersChevronClosesIt()
     selectRow(scene, index)
     GAME.uiRoot:layOut()
     local folder = scene.rows[index]
-    local chevron = scene.rowItems[index].chevron
+    local chevron = assert(scene.rowItems[index].chevron)
     local x, y = chevron:getScreenPos()
 
     tap(x + chevron.layoutRect.width / 2, y + chevron.layoutRect.height / 2)
@@ -653,7 +659,7 @@ local function testATapOnAFoldersRowBesideItsChevronOpensItsPicker()
 
     tap(titleX + 2, titleY + 2)
 
-    assert(item.statusPicker.isOpen, "the tap on the folder's name didn't open its status picker")
+    assert(assert(item.statusPicker).isOpen, "the tap on the folder's name didn't open its status picker")
     assert(not scene.collapsedKeys[scene.tab][folder.node.key], "the tap on the folder's name closed it")
   end)
 end
@@ -759,10 +765,11 @@ local function testOnAPhoneThePartsAreOneColumnInsideTheScreen()
     local titleX = item.title:getScreenPos()
     assert(titleX + item.title.drawable:getWidth() <= itemX + item.layoutRect.width,
            "the name " .. item.title.text .. " runs out of its row")
-    local pickerX = item.statusPicker:getScreenPos()
-    assert(pickerX + item.statusPicker.layoutRect.width <= itemX + item.layoutRect.width,
+    local statusPicker = assert(item.statusPicker)
+    local pickerX = statusPicker:getScreenPos()
+    assert(pickerX + statusPicker.layoutRect.width <= itemX + item.layoutRect.width,
            "the status of " .. item.title.text .. " runs out of its row")
-    assertEqual(item.statusPicker.label.shownFontSize, 16, "The size of the status of " .. item.title.text)
+    assertEqual(statusPicker.label.shownFontSize, 16, "The size of the status of " .. item.title.text)
   end
 end
 
@@ -773,7 +780,7 @@ local function testAtTheCanvasSizeTheColumnIs720Wide()
   assertOneColumn(scene, (consts.CANVAS_WIDTH - 720) / 2, 720)
   for _, item in ipairs(scene.rowItems) do
     assertEqual(item.title.shownFontSize, 18, "The size of the name " .. item.title.text)
-    assertEqual(item.statusPicker.label.shownFontSize, 16, "The size of the status of " .. item.title.text)
+    assertEqual(assert(item.statusPicker).label.shownFontSize, 16, "The size of the status of " .. item.title.text)
   end
 end
 

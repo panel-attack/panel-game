@@ -132,7 +132,7 @@ end
 -- whichever game scene the platform uses, leaving it during a stage warns that it counts as a loss
 local function itsGamesWarnBeforeLeaving()
   withChallenge(DIFFICULTY, nil, function(challengeMode)
-    assert(challengeMode.sceneParameters.leaveWarning == "challenge_leave_warning")
+    assert(assert(challengeMode.sceneParameters).leaveWarning == "challenge_leave_warning")
   end)
 end
 

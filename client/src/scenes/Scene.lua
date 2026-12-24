@@ -69,8 +69,9 @@ end
 -- navigation stack calls it while the scene is the active one, and for both scenes of a transition.
 ---@param dt number seconds since the last update
 function Scene:updateAnimations(dt)
-  if self.sceneAnimation then
-    self.sceneAnimation:play(self.animator)
+  local sceneAnimation = self.sceneAnimation
+  if sceneAnimation then
+    sceneAnimation:play(self.animator)
   end
   self.animator:update(dt)
   if self.showsMenuBackground then

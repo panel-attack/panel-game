@@ -311,7 +311,8 @@ end
 ---@return number? # the widest the label's width sizing lets it be with its padding, nil without a cap
 function Label:getWidthCap()
   local sizing = self.layoutRules.sizing
-  return sizing and sizing.horizontal and sizing.horizontal.max
+  local horizontal = sizing and sizing.horizontal
+  return horizontal and horizontal.max
 end
 
 -- The width the layout leaves the text and its padding inside the label's layout padding, which a label rarely has
@@ -503,12 +504,12 @@ end
 
 function Label:drawSelf()
   local width, height = self.layoutRect.width, self.layoutRect.height
-  if self.fillColors then
-    local fill = self.fillColors
+  local fill = self.fillColors
+  if fill then
     GraphicsUtil.drawRectangle("fill", 0, 0, width, height, fill[1], fill[2], fill[3], fill[4])
   end
-  if self.strokeColors then
-    local stroke = self.strokeColors
+  local stroke = self.strokeColors
+  if stroke then
     GraphicsUtil.drawRectangle("line", 0, 0, width, height, stroke[1], stroke[2], stroke[3], stroke[4])
   end
 
@@ -517,8 +518,8 @@ function Label:drawSelf()
   if self.isCut then
     GraphicsUtil.clipStack:pushRectangle(0, 0, width, height)
   end
-  if self.outlineColor then
-    local outline = self.outlineColor
+  local outline = self.outlineColor
+  if outline then
     GraphicsUtil.setColor(outline[1], outline[2], outline[3], outline[4] * self.opacity)
     for _, offset in ipairs(OUTLINE_RING_OFFSETS) do
       GraphicsUtil.draw(self.drawable, textX + offset[1], textY + offset[2])

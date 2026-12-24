@@ -186,7 +186,7 @@ folderFont:load()
 for _, fontName in ipairs({"heading", "body", "strong"}) do
   assert(folderFont:getFontPath(fontName) == folderFontPath .. "/A.otf", "the folder's first font should be the theme's " .. fontName)
 end
-local savedConfig = fileUtils.readJsonFile(folderFontPath .. "/config.json")
+local savedConfig = assert(fileUtils.readJsonFile(folderFontPath .. "/config.json"))
 assert(savedConfig.fonts and savedConfig.fonts.heading == "A.otf" and savedConfig.fonts.body == "A.otf" and savedConfig.fonts.strong == "A.otf",
        "the folder's first font should be saved to the config as each of the theme's fonts")
 assert(savedConfig.font_size == nil, "the saved config should leave font_size out")

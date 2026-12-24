@@ -174,7 +174,8 @@ local function prepareTracks(drawable, problems)
     return
   end
   local tracks = {}
-  drawable.trackStartValues = {}
+  local trackStartValues = {}
+  drawable.trackStartValues = trackStartValues
   for _, track in ipairs(drawable.animationTracks) do
     local problem = validateTrack(drawable, track)
     if problem then
@@ -183,7 +184,7 @@ local function prepareTracks(drawable, problems)
       tracks[#tracks + 1] = track
       for _, step in ipairs(track.steps) do
         for property in pairs(step.animateProperties) do
-          drawable.trackStartValues[property] = drawable[property]
+          trackStartValues[property] = drawable[property]
         end
       end
     end
@@ -820,8 +821,9 @@ function AnimationLoader.releaseImages(drawables)
     texture:release()
   end
   forEachNode(drawables, function(node)
-    if node.bakedRun then
-      node.bakedRun.texture:release()
+    local bakedRun = node.bakedRun
+    if bakedRun then
+      bakedRun.texture:release()
     end
   end)
 end

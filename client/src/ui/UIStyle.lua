@@ -237,10 +237,12 @@ end
 -- Puts the drawables of the state the element is in as the last of the root's children, in place of those of the state it was in.
 -- A drawable both states share stays with its tracks running on; the others of the state it was in stop their tracks, and the
 -- others of the new state start theirs over.
-function UIStyle:replaceStateDrawables()
-  local children = self.root.children
+---@param root Drawable
+---@param drawablesByState table<string, Drawable[]>
+function UIStyle:replaceStateDrawables(root, drawablesByState)
+  local children = root.children
   local leftDrawables = self.stateDrawables
-  local stateDrawables = self.drawablesByState[self.state] or NO_DRAWABLES
+  local stateDrawables = drawablesByState[self.state] or NO_DRAWABLES
   for _ = 1, #leftDrawables do
     children[#children] = nil
   end
@@ -267,16 +269,18 @@ function UIStyle:load(width, height)
     AnimationLoader.stopTracks(self.root, self.animator)
   end
   self.themePath = themes[config.theme].path
-  self.file = themes[config.theme]:getUIStyleFile(self.name)
-  validateStates(self.file, self.states)
+  local file = themes[config.theme]:getUIStyleFile(self.name)
+  self.file = file
+  validateStates(file, self.states)
   local problems = {}
-  self.drawables = buildDrawables(self.file, width, height, self.animator, problems)
-  self.root = self.drawables[1]
-  self.drawablesByState = buildStateDrawables(self.file, self.root, problems)
-  AnimationLoader.assertNoProblems(problems, self.file.path)
+  local drawables = buildDrawables(file, width, height, self.animator, problems)
+  local root = drawables[1]
+  local drawablesByState = buildStateDrawables(file, root, problems)
+  self.drawables, self.root, self.drawablesByState = drawables, root, drawablesByState
+  AnimationLoader.assertNoProblems(problems, file.path)
   self.stateDrawables = NO_DRAWABLES
   if self.state then
-    self:replaceStateDrawables()
+    self:replaceStateDrawables(root, drawablesByState)
   end
 end
 
@@ -293,8 +297,9 @@ function UIStyle:setState(state)
             table.concat(self.states, ", "))
   end
   self.state = state
-  if self.root then
-    self:replaceStateDrawables()
+  local root, drawablesByState = self.root, self.drawablesByState
+  if root and drawablesByState then
+    self:replaceStateDrawables(root, drawablesByState)
   end
 end
 
@@ -326,8 +331,9 @@ end
 ---@param height number
 function UIStyle:resize(width, height)
   self.width, self.height = width, height
-  if self.root and not self.file.size then
-    self.root.width, self.root.height = width, height
+  local root, file = self.root, self.file
+  if root and file and not file.size then
+    root.width, root.height = width, height
   end
 end
 
@@ -345,7 +351,8 @@ end
 -- Draws the file over the element's layout rect, whose top left is the origin, with the drawables of the state the element is in,
 -- as the last update and layout left it. A sized file is drawn scaled to fit the rect, see getSizedFilePlacement.
 function UIStyle:draw()
-  if self.file and self.file.size then
+  local file = self.file
+  if file and file.size then
     local x, y, scale = self:getSizedFilePlacement()
     love.graphics.push()
     love.graphics.translate(x, y)

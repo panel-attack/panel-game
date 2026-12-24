@@ -177,8 +177,9 @@ local function aQuestionsAnswersAreRoomierWithTheLastSelected()
   assertEqual(keep:getPositionRelativeToElement(answers), cancel.layoutRect.width + 24, "The second answer's left, 24 past the first")
   assertEqual(cancel.layoutRect.height, 60, "An answer's height")
   assertEqual(cancel.title.fontSize, 22, "An answer's title size")
-  assertEqual(cancel.layoutRules.padding.left, 20, "The room at an answer's left, clear of its gears")
-  assertEqual(cancel.layoutRules.padding.right, 20, "The room at an answer's right, clear of its gears")
+  local padding = assert(cancel.layoutRules.padding)
+  assertEqual(padding.left, 20, "The room at an answer's left, clear of its gears")
+  assertEqual(padding.right, 20, "The room at an answer's right, clear of its gears")
   assertEqual(answers.selectedButtonIndex, 2, "The answer selected")
 end
 

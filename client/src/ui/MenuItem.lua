@@ -126,25 +126,27 @@ function MenuItem:addIconAndTexts(options)
   self:setLayoutRule("sizing", {horizontal = Layout.grow(leastWidth), vertical = Layout.fit(Layout.TOUCH_TARGET_SIZE)})
 
   self.isIconTinted = options.iconImage == nil
+  local createIconCaption = options.createIconCaption
   if options.icon or options.iconImage then
     local iconColor = nil
     if self.isIconTinted then
       iconColor = Theme.getTextColor(Theme.TEXT_COLOR_NAMES.NORMAL)
     end
-    self.icon = ImageContainer({
+    local icon = ImageContainer({
       image = options.iconImage or GAME.theme:loadMenuImage("icons/" .. options.icon),
       color = iconColor,
       layoutRules = {sizing = Layout.fixedSize(textSizes.icon, textSizes.icon)}
     })
-    self:addChild(self.icon)
-    if options.createIconCaption then
-      self.iconCaption = options.createIconCaption()
-      self.icon:addChild(self.iconCaption)
+    self.icon = icon
+    self:addChild(icon)
+    if createIconCaption then
+      self.iconCaption = createIconCaption()
+      icon:addChild(self.iconCaption)
     end
   elseif options.keepsIconRoom then
     local iconRoom = UiElement({layoutRules = {sizing = Layout.fixedSize(textSizes.icon, textSizes.icon)}})
-    if options.createIconCaption then
-      self.iconCaption = options.createIconCaption()
+    if createIconCaption then
+      self.iconCaption = createIconCaption()
       iconRoom:addChild(self.iconCaption)
     end
     self:addChild(iconRoom)
@@ -207,8 +209,9 @@ end
 ---@param secondsHeld number?
 function MenuItem:activateControl(inputSource, secondsHeld)
   local control = self:getControl()
-  if control and control.activate then
-    control:activate(inputSource, secondsHeld)
+  local activate = control and control.activate
+  if activate then
+    activate(control, inputSource, secondsHeld)
   end
 end
 
@@ -227,19 +230,22 @@ end
 -- Writes the title, and tints an icon that isn't drawn in its own colors, in the row's text color (see getTextColorName), dims
 -- the badges' texts with them, and has a control that colors itself for the row's selection do so
 function MenuItem:applySelectionColors()
-  if not self.title then
+  local title = self.title
+  if not title then
     return
   end
   local colorName = self:getTextColorName()
-  self.title:setTextColorName(colorName)
-  if self.icon and self.isIconTinted then
-    self.icon.color = Theme.getTextColor(colorName)
+  title:setTextColorName(colorName)
+  local icon = self.icon
+  if icon and self.isIconTinted then
+    icon.color = Theme.getTextColor(colorName)
   end
   for _, badge in ipairs(self.badges) do
     badge:setDimmed(colorName == Theme.TEXT_COLOR_NAMES.DIMMED)
   end
-  if self.control and self.control.applyRowSelectionColors then
-    self.control:applyRowSelectionColors(self.isSelected)
+  local control = self.control
+  if control and control.applyRowSelectionColors then
+    control:applyRowSelectionColors(self.isSelected)
   end
 end
 
@@ -248,8 +254,9 @@ end
 function MenuItem:setSelected(selected)
   self.isSelected = selected
   self:applySelectionColors()
-  if selected and self.onSelectedFunction then
-    self.onSelectedFunction()
+  local onSelectedFunction = self.onSelectedFunction
+  if selected and onSelectedFunction then
+    onSelectedFunction()
   end
 end
 

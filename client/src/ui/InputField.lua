@@ -186,15 +186,17 @@ end
 
 -- Runs onConfirm, for return pressed while the field is edited
 function InputField:confirm()
-  if self.onConfirm then
-    self.onConfirm()
+  local onConfirm = self.onConfirm
+  if onConfirm then
+    onConfirm()
   end
 end
 
 -- Runs onCancel, for escape pressed while the field is edited
 function InputField:cancel()
-  if self.onCancel then
-    self.onCancel()
+  local onCancel = self.onCancel
+  if onCancel then
+    onCancel()
   end
 end
 
@@ -254,8 +256,9 @@ function InputField:setValue(value)
 end
 
 function InputField:tellValueChanged()
-  if self.onValueChange then
-    self.onValueChange(self.value)
+  local onValueChange = self.onValueChange
+  if onValueChange then
+    onValueChange(self.value)
   end
 end
 

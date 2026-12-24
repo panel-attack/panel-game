@@ -39,7 +39,7 @@ local PAUSE_MENU_GAP = 12
 ---@field frameInfo table
 ---@field droppedFrameCount integer
 ---@field match ClientMatch
----@field customDraw fun()?
+---@field customDraw (fun(self: GameBaseScene))?
 ---@field stage Stage
 ---@field stageBackground SceneAnimation the stage's animation, drawing its background image when it has none
 ---@field stageTrack StageTrack?
@@ -165,7 +165,8 @@ end
 -- Returns whether the game's stage track plays, which goes on whatever the game's music names
 ---@return boolean
 function GameBaseScene:isPlayingOwnTrack()
-  return self.stageTrack ~= nil and self.stageTrack:isPlaying()
+  local stageTrack = self.stageTrack
+  return stageTrack ~= nil and stageTrack:isPlaying()
 end
 
 -- unlike regular asset load, this function connects the used assets to the match so they cannot be unloaded
@@ -283,8 +284,9 @@ function GameBaseScene:pause()
   self.pauseMenu:setVisibility(true)
   self.uiRoot:focusChild(self.pauseMenu, InputSource.anyPlayer)
 
-  if self.stageTrack then
-    self.pauseState.musicWasPlaying = self.stageTrack:isPlaying()
+  local stageTrack = self.stageTrack
+  if stageTrack then
+    self.pauseState.musicWasPlaying = stageTrack:isPlaying()
     SoundController:pauseMusic()
   end
   self:playValidationSfx()
@@ -458,8 +460,9 @@ function GameBaseScene:onGameStart()
 end
 
 function GameBaseScene:changeMusic(useDangerMusic)
-  if self.stageTrack and self:musicCanChange() then
-    self.stageTrack:changeMusic(useDangerMusic)
+  local stageTrack = self.stageTrack
+  if stageTrack and self:musicCanChange() then
+    stageTrack:changeMusic(useDangerMusic)
   end
 end
 
@@ -498,8 +501,9 @@ function GameBaseScene:draw()
     self:drawHUD()
     self:drawEndGameText()
     prof.pop("GameBaseScene:drawHUD")
-    if self.customDraw then
-      self:customDraw()
+    local customDraw = self.customDraw
+    if customDraw then
+      customDraw(self)
     end
     self:drawForegroundOverlay()
     prof.pop("GameBaseScene:draw")
@@ -562,8 +566,10 @@ function GameBaseScene:drawHUD()
       end
     end
 
-    if not DebugSettings.showStackDebugInfo() and GAME.battleRoom and GAME.battleRoom.spectatorString then -- this is printed in the same space as the debug details
-      GraphicsUtil.print(GAME.battleRoom.spectatorString, themes[config.theme].spectators_Pos[1], themes[config.theme].spectators_Pos[2])
+    local battleRoom = GAME.battleRoom
+    local isSpectatorSpaceFreeOfDebugInfo = not DebugSettings.showStackDebugInfo()
+    if isSpectatorSpaceFreeOfDebugInfo and battleRoom and battleRoom.spectatorString then
+      GraphicsUtil.print(battleRoom.spectatorString, themes[config.theme].spectators_Pos[1], themes[config.theme].spectators_Pos[2])
     end
 
     self:drawCommunityMessage()
