@@ -44,9 +44,10 @@ local function handleCopy()
     for i = 1, #match.players do
       local player = match.players[i]
       local engineStack = match.stacks[i].engine
-      if engineStack.toPuzzleInfo then
-        stacks["P" .. i] = engineStack:toPuzzleInfo()
-        stacks["P" .. i]["Player"] = player.name
+      local puzzleInfo = engineStack:toPuzzleInfo()
+      if puzzleInfo then
+        puzzleInfo["Player"] = player.name
+        stacks["P" .. i] = puzzleInfo
       end
     end
 

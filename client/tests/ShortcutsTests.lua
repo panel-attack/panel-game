@@ -1,5 +1,7 @@
+local ChallengeModePlayerStack = require("client.src.ChallengeModePlayerStack")
 local handleShortcuts = require("client.src.Shortcuts")
 local input = require("client.src.inputManager")
+local FileUtils = require("client.src.FileUtils")
 local NotificationCenter = require("client.src.ui.NotificationCenter")
 
 -- Runs test with the given keys held, a fresh notification center and the given stand-ins for love and the game in place,
@@ -102,3 +104,20 @@ local function testCopyingOutsideAMatchShowsNoNotification()
 end
 
 testCopyingOutsideAMatchShowsNoNotification()
+
+local function testExportingAComputerPlayersAttacksWritesNothing()
+  local written = {}
+  local stack = setmetatable({}, {__index = ChallengeModePlayerStack})
+  local scene = {match = {players = {{name = "Player"}, {name = "Stage 1"}}, stacks = {{}, stack}}}
+  local standIns = {
+    {target = FileUtils, key = "writeJson", value = function(_, fileName) written[#written + 1] = fileName end},
+    {target = GAME.navigationStack, key = "getActiveScene", value = function() return scene end},
+  }
+  withShortcutState({allKeys = {"2"}, pressed = {"Ctrl"}}, standIns, function()
+    handleShortcuts()
+
+    assert(#written == 0, "ctrl+2 on a computer player's stack should write no attack file, but wrote " .. #written)
+  end)
+end
+
+testExportingAComputerPlayersAttacksWritesNothing()

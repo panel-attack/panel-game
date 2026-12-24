@@ -224,6 +224,12 @@ function BaseStack:toReplayStack()
   error("did not implement toReplayStack")
 end
 
+-- Returns the board, stop time and shake time as a puzzle writes them, nil for a stack without a board
+---@return table?
+function BaseStack:toPuzzleInfo()
+  return nil
+end
+
 -- Gives back what the stack took from pools shared with other stacks, once its match is over
 function BaseStack:deinit()
 end

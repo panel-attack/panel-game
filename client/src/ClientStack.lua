@@ -562,6 +562,13 @@ function ClientStack:render(matchEnded)
   error("did not implement render")
 end
 
+-- Returns the attacks the stack sent as an attack file writes them, nil when it sent none or isn't a player's
+---@return table? attackSettings
+---@return table? state how the file is written, see FileUtils.writeJson
+function ClientStack:getAttackPatternData()
+  return nil
+end
+
 -- Draws what belongs above the stack and above anything flying over it, such as pop effects and cards.
 -- The match calls it after every stack and telegraph has been drawn.
 function ClientStack:renderEffects()
