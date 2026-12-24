@@ -122,7 +122,7 @@ local function aButtonForARowIsAsWideAsItsTitle()
   assertEqual(titleX, 8, "The title's distance from the button's left")
   assertEqual(row.layoutRect.height, Layout.TOUCH_TARGET_SIZE, "The button's height")
 
-  row:setLayoutRule("sizing", {horizontal = Layout.fixed(200), vertical = assert(row.layoutRules.sizing).vertical})
+  row:setHorizontalSizing(Layout.fixed(200))
   row:layOut()
   local widenedTitleX = row.title:getPositionRelativeToElement(row)
   local roomRight = 200 - widenedTitleX - row.title.layoutRect.width
@@ -175,7 +175,7 @@ local function aRowTooNarrowForItsTitleShrinksIt()
   local row = layOutRow({icon = "endless", title = title})
   assertEqual(row.title.shownFontSize, MenuItem.TEXT_SIZES.title, "The size of the title of a row widened to hold it")
 
-  row:setLayoutRule("sizing", {horizontal = Layout.fixed(MenuItem.WIDTH), vertical = assert(row.layoutRules.sizing).vertical})
+  row:setHorizontalSizing(Layout.fixed(MenuItem.WIDTH))
   row:layOut()
   local titleX = row.title:getPositionRelativeToElement(row)
 

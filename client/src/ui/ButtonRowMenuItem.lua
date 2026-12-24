@@ -68,7 +68,7 @@ function ButtonRowMenuItem.createForQuestion(answers, cancel)
   for i, answer in ipairs(answers) do
     local button = ButtonMenuItem.createForButtonRow({title = answer.title, translate = answer.translate,
                                                       textSizes = ANSWER_TEXT_SIZES}, answer.onClick)
-    button:setLayoutRule("sizing", {horizontal = button.layoutRules.sizing.horizontal, vertical = Layout.fit(ANSWER_LEAST_HEIGHT)})
+    button:setVerticalSizing(Layout.fit(ANSWER_LEAST_HEIGHT))
     button:setLayoutRule("padding", ANSWER_PADDING)
     buttons[i] = button
   end
@@ -100,7 +100,7 @@ end
 -- them alike
 function ButtonRowMenuItem:makeButtonsEquallyWide()
   for _, button in ipairs(self.buttons) do
-    button:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = button.layoutRules.sizing.vertical})
+    button:setHorizontalSizing(Layout.GROW)
     button.measureContentWidth = function()
       return self:measureWidestTitle()
     end

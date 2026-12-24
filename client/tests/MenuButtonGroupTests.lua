@@ -114,7 +114,7 @@ local function aRowTooNarrowShrinksItsTitleAndItsChoicesNames()
     selectedIndex = 1
   })
   local row = ButtonGroupMenuItem({title = "Renderer (after restart)", translate = false}, group)
-  row:setLayoutRule("sizing", {horizontal = Layout.fixed(366), vertical = assert(row.layoutRules.sizing).vertical})
+  row:setHorizontalSizing(Layout.fixed(366))
   row:layOut()
   local automatic, openGL = group.buttons[1], group.buttons[2]
   local titleX = row.title:getPositionRelativeToElement(row)

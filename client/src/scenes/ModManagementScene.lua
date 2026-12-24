@@ -141,7 +141,7 @@ function ModManagementScene:createButtonRow(title, onClick)
   item.onSelectedFunction = function()
     self.details:setVisibility(false)
   end
-  item:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = item.layoutRules.sizing.vertical})
+  item:setHorizontalSizing(Layout.GROW)
   return item
 end
 
@@ -418,7 +418,7 @@ function ModManagementScene:createRow(tree, row)
     end
   end
   local item = ui.ModMenuItem(options)
-  item:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = item.layoutRules.sizing.vertical})
+  item:setHorizontalSizing(Layout.GROW)
   item.onDragEnded = function(offsetY)
     self:dropDraggedRow(item, row, offsetY)
   end

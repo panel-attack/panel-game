@@ -34,11 +34,9 @@ local TabsMenuItem = class(
 function(self, options)
   assert(options.buttonGroup ~= nil, "A tabs row needs a button group")
   self.buttonGroup = options.buttonGroup
-  local sizing = self.layoutRules.sizing or {}
-  self:setLayoutRule("sizing", {horizontal = sizing.horizontal, vertical = Layout.fit(Layout.TOUCH_TARGET_SIZE)})
+  self:setVerticalSizing(Layout.fit(Layout.TOUCH_TARGET_SIZE))
   self:setLayoutRule("childAlignment", Layout.CENTER_VERTICALLY)
-  local groupSizing = options.buttonGroup.layoutRules.sizing
-  options.buttonGroup:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = groupSizing.vertical})
+  options.buttonGroup:setHorizontalSizing(Layout.GROW)
   self:addControl(options.buttonGroup)
   self.frame = TabsMenuItemFrame({})
   self:addChild(self.frame)

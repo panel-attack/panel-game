@@ -227,7 +227,7 @@ function Label:limitWidth(most)
   local sizing = self.layoutRules.sizing or NO_SIZING
   local width = sizing.horizontal or Layout.FIT
   if width.type ~= "fixed" and width.max ~= most then
-    self:setLayoutRule("sizing", {horizontal = {type = width.type, min = width.min, max = most}, vertical = sizing.vertical})
+    self:setHorizontalSizing({type = width.type, min = width.min, max = most})
   end
 end
 

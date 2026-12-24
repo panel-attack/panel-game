@@ -204,6 +204,20 @@ function UIElement:setFixedSize(width, height)
   end
 end
 
+-- Sizes the element's width, keeping how its height is sized
+---@param horizontal LayoutSizing
+function UIElement:setHorizontalSizing(horizontal)
+  local sizing = self.layoutRules.sizing
+  self:setLayoutRule("sizing", {horizontal = horizontal, vertical = sizing and sizing.vertical})
+end
+
+-- Sizes the element's height, keeping how its width is sized
+---@param vertical LayoutSizing
+function UIElement:setVerticalSizing(vertical)
+  local sizing = self.layoutRules.sizing
+  self:setLayoutRule("sizing", {horizontal = sizing and sizing.horizontal, vertical = vertical})
+end
+
 -- overridable function to define extra behaviour to the element itself on resize
 function UIElement:onResize()
 end
