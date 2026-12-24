@@ -20,7 +20,8 @@ local MenuScene = require("client.src.scenes.MenuScene")
 -- Picks puzzles to play: a menu for each puzzle set listing its sets and puzzles, with rows that play or train on the
 -- whole set and one opening its Options, under a card showing the selected puzzle's board.
 ---@class PuzzleMenuScene : Scene
----@field page MenuPage the root set's menu
+---@field page MenuPage
+---@field menuRows MenuRows the root set's rows
 ---@field puzzleLibrary PuzzleLibrary
 ---@field battleRoom BattleRoom
 ---@field rootPuzzleSet PuzzleSet
@@ -96,7 +97,7 @@ end
 
 -- Shows the root set's rows again, made from the puzzles' statistics as they are, as after a game
 function PuzzleMenuScene:refresh()
-  self.page:refresh()
+  self.menuRows:refresh()
 end
 
 ---@return string
@@ -105,11 +106,10 @@ function PuzzleMenuScene:getTitle()
 end
 
 function PuzzleMenuScene:load(sceneParams)
-  local options = self:createSetOptions(self.rootPuzzleSet, {})
-  options.onBack = function()
+  self.menuRows = ui.MenuRows(self:createSetOptions(self.rootPuzzleSet, {}))
+  self.page = ui.MenuPage({content = self.menuRows, onBack = function()
     self:exit()
-  end
-  self.page = ui.MenuPage(options)
+  end})
   self:showPage()
   self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
   self:createInputDeviceOverlay()

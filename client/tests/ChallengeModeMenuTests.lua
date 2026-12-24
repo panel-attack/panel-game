@@ -50,9 +50,14 @@ local function press(press)
   SceneRecorder.settle()
 end
 
+---@return MenuRows # the rows of the scene the stack shows, the difficulties or a menu opened from them
+local function shownMenuRows()
+  return SceneRecorder.getShownMenuRows(GAME.navigationStack)
+end
+
 ---@return MenuItem[] # the rows of the page the stack shows
 local function items()
-  return GAME.navigationStack:getActiveScene().page.menu.menuItems
+  return shownMenuRows().menu.menuItems
 end
 
 ---@return string the titles of the rows shown, joined by commas
@@ -69,7 +74,7 @@ end
 local function open(title)
   for i, item in ipairs(items()) do
     if assert(item.title).text == title then
-      GAME.navigationStack:getActiveScene().page.menu:setSelectedIndex(i)
+      shownMenuRows().menu:setSelectedIndex(i)
       press(UIKeyPress.SELECT)
       return
     end
@@ -126,10 +131,10 @@ local function testTheMenuOpensOnTheLastPlayedDifficulty()
   withMenu(function(save)
     save:saveRun(runOnStageTwo(3))
   end, function(menu)
-    assertEqual(menu.page.menu.selectedIndex, 3, "The row selected, the last played difficulty's")
+    assertEqual(menu.menuRows.menu.selectedIndex, 3, "The row selected, the last played difficulty's")
   end)
   withMenu(nil, function(menu)
-    assertEqual(menu.page.menu.selectedIndex, 1, "The row selected without a played difficulty, the easiest")
+    assertEqual(menu.menuRows.menu.selectedIndex, 1, "The row selected without a played difficulty, the easiest")
   end)
   logger.trace("passed test testTheMenuOpensOnTheLastPlayedDifficulty")
 end
@@ -211,8 +216,8 @@ local function testANewGameAsksBeforeThrowingAwayTheUnfinishedRun()
     assertEqual(#started, 0, "The games started before the player confirms")
     assert(save:getRun(1) ~= nil, "the run is kept until the player confirms")
     assertEqual(rowTitles(), "challenge_discard_run_confirm,back", "The warning's rows")
-    assertEqual(GAME.navigationStack:getActiveScene().page.menu.selectedIndex, 2, "The row selected, back")
-    assertEqual(GAME.navigationStack:getActiveScene().page.card.children[1].text, "challenge_discard_run_warning", "The warning on the card")
+    assertEqual(shownMenuRows().menu.selectedIndex, 2, "The row selected, back")
+    assertEqual(shownMenuRows().card.children[1].text, "challenge_discard_run_warning", "The warning on the card")
   end)
   logger.trace("passed test testANewGameAsksBeforeThrowingAwayTheUnfinishedRun")
 end
@@ -266,7 +271,7 @@ local function testTheCardShowsTheRunsStagesContinuesAndTime()
     save:saveRun(run)
   end, function(menu)
     openDifficulty(1)
-    local card = GAME.navigationStack:getActiveScene().page.card
+    local card = shownMenuRows().card
     assertEqual(card.heading.text, "challenge_difficulty_1", "The card's heading")
     assertEqual(card.status.text, "challenge_run_in_progress", "The difficulty's status")
     assertEqual(#card.pips, 10, "The pips, one a stage")
@@ -286,7 +291,7 @@ local function testWithoutARunTheCardShowsTheStatusAndTheBestsAlone()
     beatWithOneContinueIn250Frames(save, 2)
   end, function(menu)
     openDifficulty(2)
-    local card = GAME.navigationStack:getActiveScene().page.card
+    local card = shownMenuRows().card
     assertEqual(card.status.text, "challenge_cleared", "A beaten difficulty's status")
     assert(#card.pips == 0 and card.stageTile == nil, "no run, no pips or tiles")
     assertEqual(#card.children, 2, "The card's parts without a run, the title and the bests")
@@ -296,8 +301,8 @@ local function testWithoutARunTheCardShowsTheStatusAndTheBestsAlone()
                 "The best time")
     press(UIKeyPress.BACK)
     openDifficulty(3)
-    assertEqual(GAME.navigationStack:getActiveScene().page.card.status.text, "challenge_not_beaten", "A difficulty never beaten's status")
-    assertEqual(#GAME.navigationStack:getActiveScene().page.card.children, 1, "The card's parts without a run or a win, the title alone")
+    assertEqual(shownMenuRows().card.status.text, "challenge_not_beaten", "A difficulty never beaten's status")
+    assertEqual(#shownMenuRows().card.children, 1, "The card's parts without a run or a win, the title alone")
   end)
   logger.trace("passed test testWithoutARunTheCardShowsTheStatusAndTheBestsAlone")
 end

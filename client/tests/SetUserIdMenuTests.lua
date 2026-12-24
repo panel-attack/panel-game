@@ -49,7 +49,7 @@ local function testConfirmingAnIdReturnsToProfileListingItsServer()
     assert(save.read_user_id_file(serverIp) == "12345", "the id is saved")
     assert(GAME.navigationStack:getActiveScene() == profile, "Profile is shown again")
     local listsTheServer = false
-    for _, item in ipairs(profile.page.menu.menuItems) do
+    for _, item in ipairs(profile.menuRows.menu.menuItems) do
       if item.subtitle ~= nil and item.subtitle.text == serverIp then
         listsTheServer = true
       end
@@ -97,7 +97,7 @@ end
 -- The first row names the server and holds the field, typed into at once, over Go!
 local function testTheFieldIsTheFirstRowAndIsTypedIntoAtOnce()
   withMenu(function(menu)
-    local items = menu.page.menu.menuItems
+    local items = menu.menuRows.menu.menuItems
     local fieldRow = items[1]
     assert(fieldRow.TYPE == "FieldMenuItem" and fieldRow.field == menu.idInputField, "the first row holds the field")
     assertEqual(fieldRow.title.text, serverIp, "The field row's title")
@@ -113,7 +113,7 @@ end
 local function testTheCardAsksForTheIdAndWarns()
   withMenu(function(menu)
     local page = menu.page
-    assert(page.card == menu.card, "the page shows the card")
+    assert(menu.menuRows.card == menu.card, "the page shows the card")
     assertEqual(menu.prompt.text, "online_id_prompt", "The card's heading, translated")
     assertEqual(menu.warning.text, "online_id_warning", "The card's warning, translated")
     local warning = loc("online_id_warning")
@@ -131,7 +131,7 @@ end
 local function testGoSavesADigitOnlyIdAndLeaves()
   withMenu(function(menu, recording, written)
     menu.idInputField.value = "12345"
-    menu.page.menu.menuItems[2]:activate(TestInput.playerSource())
+    menu.menuRows.menu.menuItems[2]:activate(TestInput.playerSource())
     assertEqual(written[1], "12345", "The ID saved")
     assertEqual(recording.pops, 1, "The times Go left")
     assertEqual(table.concat(recording.sounds, ","), "validation", "The sounds Go played")

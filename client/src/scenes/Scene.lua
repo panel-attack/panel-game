@@ -5,6 +5,7 @@ local GraphicsUtil = require("client.src.graphics.graphics_util")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local Animator = require("client.src.graphics.Animator")
 local InputSource = require("client.src.input.InputSource")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 local MenuBackground = require("client.src.graphics.MenuBackground")
 local Signal = require("common.lib.signal")
 
@@ -26,6 +27,7 @@ local Signal = require("common.lib.signal")
 ---@field acceptsDroppedReplay boolean whether a replay file dropped on the window opens while the scene, or a menu scene it owns, is
 --- the active one, by openDroppedReplay
 ---@field page MenuPage? the page of a scene that shows one, whose top bar the navigation stack names the scenes below on
+---@field menuRows MenuRows? the rows of a scene that is a menu, the content of its page
 ---@field hintRoomOnRight number? how far the hints stay from the screen's right edge, clear of something the scene shows beside
 --- them; the hint bar's own room when nil
 ---@overload fun(sceneParams: table): Scene
@@ -113,11 +115,16 @@ function Scene:dispatchPresses(dt)
 end
 
 -- Uses a press nothing the input source has focused in the scene's ui used; scenes override it for the presses that are
--- the scene's own
+-- the scene's own. A back does what the back arrow of the scene's page does.
 ---@param inputSource InputSource
 ---@param dt number seconds since the last frame
 ---@return boolean # true if the scene used a press
 function Scene:handlePress(inputSource, dt)
+  local page = self.page
+  if page and page.isEnabled and inputSource:isPressed(UIKeyPress.BACK) then
+    page:goBack()
+    return true
+  end
   return false
 end
 

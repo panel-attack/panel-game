@@ -69,7 +69,7 @@ end
 ---@param title string
 ---@return MenuRow? # the page's row with the title, nil if it has none
 local function rowTitled(scene, title)
-  for _, row in ipairs(scene.page.shownRows) do
+  for _, row in ipairs(scene.menuRows.shownRows) do
     if row.title == title then
       return row
     end
@@ -168,13 +168,13 @@ end
 ---@param title string
 ---@param presses UIKeyPress[]
 local function pressOnRow(stack, title, presses)
-  local page = stack:getActiveScene().page
-  for i, row in ipairs(page.shownRows) do
+  local menuRows = SceneRecorder.getShownMenuRows(stack)
+  for i, row in ipairs(menuRows.shownRows) do
     if row.title == title then
-      page.menu:setSelectedIndex(i)
+      menuRows.menu:setSelectedIndex(i)
     end
   end
-  assertEqual(page.shownRows[page.menu.selectedIndex].title, title, "The row selected")
+  assertEqual(menuRows.shownRows[menuRows.menu.selectedIndex].title, title, "The row selected")
   for _, press in ipairs(presses) do
     TestInput.dispatchToScene(stack:getActiveScene(), press)
     SceneRecorder.settle()
@@ -246,11 +246,11 @@ end
 
 -- The sliders step as the options' sliders did: volumes and portrait darkness by 1, the fixed scale by 0.01, shake by 5
 local function testTheSlidersStepAsTheOptionsDid()
-  local steps = sliderStepsOf(SettingsPages.createAudioScene(createOwner()).page.shownRows)
+  local steps = sliderStepsOf(SettingsPages.createAudioScene(createOwner()).menuRows.shownRows)
   local scaleType = config.gameScaleType
   config.gameScaleType = "fixed"
   local ok, rows = pcall(function()
-    return SettingsPages.createGraphicsScene(createOwner(), function() end).page.shownRows
+    return SettingsPages.createGraphicsScene(createOwner(), function() end).menuRows.shownRows
   end)
   config.gameScaleType = scaleType
   assert(ok, rows)
@@ -319,10 +319,10 @@ local function testPickingARendererAsksFirst()
   local ok, err = pcall(function()
     local rowsShown = 0
     local graphics = SettingsPages.createGraphicsScene(createOwner(), function() end)
-    local refresh = graphics.page.refresh
-    graphics.page.refresh = function(page)
+    local refresh = graphics.menuRows.refresh
+    graphics.menuRows.refresh = function(menuRows)
       rowsShown = rowsShown + 1
-      refresh(page)
+      refresh(menuRows)
     end
     -- Returns the warning a pick of OpenGL in Graphics' rows as they are shows over the page
     local function pickOpenGL()

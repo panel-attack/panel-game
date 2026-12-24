@@ -175,7 +175,7 @@ end
 ---@return MenuRow[]
 local function createGraphicsRows(getScene, onThemePicked)
   local function showRowsAgain()
-    getScene().page:refresh()
+    getScene().menuRows:refresh()
   end
   local themeChoices = {}
   for i, themeId in ipairs(themeIds) do
@@ -306,11 +306,11 @@ function SettingsPages.createLanguageScene(owner)
   for i, language in ipairs(Localization:getLanguages()) do
     rows[i] = {title = language.name, translate = false, isChecked = function()
       return Localization:getCurrentLanguageCode() == language.code
-    end, open = function(page)
+    end, open = function(menuRows)
       config.language_code = language.code
       GAME:setLanguage(language.code)
       refreshOpenScenes()
-      page:refresh()
+      menuRows:refresh()
     end}
   end
   return MenuScene(owner, {title = "op_language", textSizes = PAGE_TEXT_SIZES, rows = rows})

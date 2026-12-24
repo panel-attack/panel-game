@@ -199,6 +199,7 @@ local allTests = {
   "client.tests.MenuCardTests",
   "client.tests.MenuPageTests",
   "client.tests.MenuPartsTests",
+  "client.tests.MenuRowsTests",
   "client.tests.MenuSceneTests",
   "client.tests.TrainingMenuTests",
   "client.tests.GameBaseLeaveWarningTests",

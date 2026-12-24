@@ -11,7 +11,8 @@ local LobbyLeaderboardTab = require("client.src.scenes.lobby.LobbyLeaderboardTab
 -- It logs in when it opens and again when the connection drops, passes what the server sends to its tabs, and logs out when it
 -- is left.
 ---@class LobbyScene : Scene
----@field page MenuPage the tabs
+---@field page MenuPage
+---@field menuRows MenuRows the tabs
 ---@field playersTab LobbyPlayersTab
 ---@field leaderboardTab LobbyLeaderboardTab
 ---@field isReconnectPending boolean? if the connection dropped unintentionally and the lobby logs back in on its next update
@@ -23,13 +24,13 @@ function(self, sceneParams)
   self.playersTab = LobbyPlayersTab(GAME.netClient, GAME.localPlayer, self.uiRoot)
   self.leaderboardTab = LobbyLeaderboardTab(GAME.netClient)
   local singlePlayerTab = LobbySinglePlayerTab.createOptions(GAME.netClient, GAME.localPlayer)
-  self.page = ui.MenuPage({title = "menu_online", translate = false,
-                           tabs = {self.playersTab.options, singlePlayerTab, self.leaderboardTab.options},
-                           onBack = function()
-                             self:exit()
-                           end})
-  self.playersTab:setPage(self.page)
-  self.leaderboardTab:setPage(self.page)
+  self.menuRows = ui.MenuRows({translate = false,
+                               tabs = {self.playersTab.options, singlePlayerTab, self.leaderboardTab.options}})
+  self.playersTab:setMenuRows(self.menuRows)
+  self.leaderboardTab:setMenuRows(self.menuRows)
+  self.page = ui.MenuPage({content = self.menuRows, onBack = function()
+    self:exit()
+  end})
   self:showPage()
   self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
   self:load(sceneParams)
@@ -44,7 +45,7 @@ end
 
 -- Shows the lobby as it is now on coming back to it
 function LobbyScene:refresh()
-  self.page:refresh()
+  self.menuRows:refresh()
 end
 
 -- Logs in unless the net client is connected already, listens to the server, and lists who is in the lobby

@@ -133,9 +133,14 @@ local function withReplaysFolder(test, playerName)
   removeReplays()
 end
 
----@return MenuPage # the menu the stack shows
+---@return MenuPage # the page of the scene the stack shows
 local function shownPage()
   return GAME.navigationStack:getActiveScene().page
+end
+
+---@return MenuRows # the rows of the scene the stack shows
+local function shownMenuRows()
+  return SceneRecorder.getShownMenuRows(GAME.navigationStack)
 end
 
 -- Runs a frame of the scene the stack shows, as the game does, and lays it out
@@ -222,7 +227,7 @@ end
 ---@return string[]
 local function rowTitles()
   local titles = {}
-  for i, row in ipairs(shownPage().shownRows) do
+  for i, row in ipairs(shownMenuRows().shownRows) do
     titles[i] = row.title
   end
   return titles
@@ -246,15 +251,15 @@ end
 
 ---@return UiElement # the card of the menu the stack shows
 local function shownCard()
-  return assert(shownPage().card, "the menu shows a card")
+  return assert(shownMenuRows().card, "the menu shows a card")
 end
 
 -- Opens the row of the title on the menu the stack shows, then waits for the browser to read what the menu it opens asks for
 ---@param title string
 local function openRowTitled(title)
-  for _, row in ipairs(shownPage().shownRows) do
+  for _, row in ipairs(shownMenuRows().shownRows) do
     if row.title == title then
-      shownPage():openRow(row)
+      shownMenuRows():openRow(row)
       settle()
       if lastOpenedBrowser then
         finishReading(assert(lastOpenedBrowser))
@@ -281,13 +286,13 @@ end
 -- Returns the field typing into the search the stack shows
 ---@return InputField
 local function searchField()
-  return (shownPage().menu.menuItems[1]).field
+  return (shownMenuRows().menu.menuItems[1]).field
 end
 
 -- Returns the texts the search the stack shows suggests for its field's text, its list's highlighted one first
 ---@return string[]
 local function suggestionTexts()
-  local list = (shownPage().menu.menuItems[1]).suggestionList
+  local list = (shownMenuRows().menu.menuItems[1]).suggestionList
   local texts = {}
   for i, suggestion in ipairs(list.suggestions) do
     texts[i] = suggestion.text
@@ -298,9 +303,9 @@ end
 -- Returns the row of pills of the filters the search the stack shows uses, nil when it uses none
 ---@return ButtonRowMenuItem?
 local function filtersRow()
-  for i, row in ipairs(shownPage().shownRows) do
+  for i, row in ipairs(shownMenuRows().shownRows) do
     if row.title == "rp_filters" then
-      return shownPage().menu.menuItems[i]
+      return shownMenuRows().menu.menuItems[i]
     end
   end
 end
@@ -339,7 +344,7 @@ local function testTheRootSearchesThenListsTheReplaysFolder()
     assertEqual(selectedRow().title, loc("rp_go_to_latest"), "The row selected on opening")
     assertEqual(shownPage().topBar.heading.text, loc("menu_replays"), "The heading on the browser's first menu")
     assert(shownPage().topBar.backButton.isVisible, "the back arrow leaves the browser")
-    assert(shownPage().card == nil, "a menu without replays has no card")
+    assert(shownMenuRows().card == nil, "a menu without replays has no card")
   end)
   logger.trace("passed test testTheRootSearchesThenListsTheReplaysFolder")
 end
@@ -354,16 +359,16 @@ local function testAFolderListsItsReplaysOldestFirst()
     openNovember15()
     local older, newest = entryOf(versusReplayData(0)), entryOf(versusReplayData(5))
     assertList(rowTitles(), {loc("rp_search"), ReplayTextFormatter.getTitle(older, true), ReplayTextFormatter.getTitle(newest, true)})
-    local newestRow = shownPage().shownRows[3]
+    local newestRow = shownMenuRows().shownRows[3]
     assertEqual(newestRow.badge, "3–1", "The newest replay's score, the wins once it ended")
     assertEqual(newestRow.icon, nil, "A folder of one mode's replays shows no mode icon")
     assertEqual(shownPage().topBar.heading.text, NOVEMBER_15, "The heading on a day's folder, its day")
-    assertEqual(shownPage().menu.selectedIndex, 3, "The selected row, the newest replay's")
+    assertEqual(shownMenuRows().menu.selectedIndex, 3, "The selected row, the newest replay's")
     assertEqual(shownCard().lineLabel.text, ReplayTextFormatter.getCardLine(newest), "The card shows the newest replay")
     writeReplays(DAY_FOLDER, {["v049-2026-11-15-18-30-00-endless.json"] = json.encode(endlessReplayData(30))})
     openBrowser()
     openNovember15()
-    assertEqual(shownPage().shownRows[4].icon, "endless", "A folder of several modes' replays shows their icons")
+    assertEqual(shownMenuRows().shownRows[4].icon, "endless", "A folder of several modes' replays shows their icons")
   end)
   logger.trace("passed test testAFolderListsItsReplaysOldestFirst")
 end
@@ -380,7 +385,7 @@ local function testTheSimilarPressSearchesTheModeAndOpponent()
     local esmeGames = {ReplayTextFormatter.getTitle(entryOf(versusReplayData(0)), true),
                        ReplayTextFormatter.getTitle(entryOf(versusReplayData(0, nil, 16)), true)}
     local browser = GAME.navigationStack:getActiveScene()
-    shownPage().menu:setSelectedIndex(2)
+    shownMenuRows().menu:setSelectedIndex(2)
     settle()
     TestInput.dispatchToScene(browser, UIKeyPress.SHOW_SIMILAR_REPLAYS)
     settle()
@@ -390,7 +395,7 @@ local function testTheSimilarPressSearchesTheModeAndOpponent()
     assertEqual(shownPage().topBar.heading.text, loc("rp_similar"), "The search's title")
     assertList(filterPillTitles(), {loc("rp_filter_value", loc("rp_filter_player"), "Esme"),
                                     loc("rp_filter_value", loc("rp_filter_mode"), loc("menu_versus"))})
-    assertEqual(shownPage().shownRows[4].heading, loc("rp_matches", 2), "The heading over the results")
+    assertEqual(shownMenuRows().shownRows[4].heading, loc("rp_matches", 2), "The heading over the results")
     assertEqual(selectedRow().title, esmeGames[1], "The replay the similar ones are of, selected")
   end, "Rattles")
   logger.trace("passed test testTheSimilarPressSearchesTheModeAndOpponent")
@@ -406,19 +411,19 @@ local function testASearchFindsInItsFolder()
     openBrowser()
     openRowTitled("v049")
     openRowTitled(loc("rp_search"))
-    assertEqual(shownPage().shownRows[3].heading, loc("rp_matches", 2), "The replays in the version's folder")
+    assertEqual(shownMenuRows().shownRows[3].heading, loc("rp_matches", 2), "The replays in the version's folder")
     searchField():stopEditing()
     back()
     openRows({"2026", NOVEMBER})
     openRowTitled(loc("rp_search"))
     assertList(filterPillTitles(), {loc("rp_filter_value", loc("rp_filter_dates"), NOVEMBER)})
-    assertEqual(shownPage().shownRows[4].heading, loc("rp_matches", 2), "The replays of the month")
+    assertEqual(shownMenuRows().shownRows[4].heading, loc("rp_matches", 2), "The replays of the month")
     searchField():stopEditing()
     back()
     openRowTitled(NOVEMBER_15)
     openRowTitled(loc("rp_search"))
     assertList(filterPillTitles(), {loc("rp_filter_value", loc("rp_filter_dates"), NOVEMBER_15)})
-    assertEqual(shownPage().shownRows[4].heading, loc("rp_match_one"), "The replays of one day")
+    assertEqual(shownMenuRows().shownRows[4].heading, loc("rp_match_one"), "The replays of one day")
   end)
   logger.trace("passed test testASearchFindsInItsFolder")
 end
@@ -436,16 +441,16 @@ local function testTypingListsSuggestionsAndReturnPicksTheHighlighted()
     openRowTitled(loc("rp_search"))
     local field = searchField()
     assert(field.isEditing, "the search starts typing, the keyboard used last")
-    assertEqual(shownPage().shownRows[2].title, loc("rp_add_filter"), "The row under the field without filters")
-    assertEqual(shownPage().shownRows[3].heading, loc("rp_matches", 4), "The heading over every replay")
+    assertEqual(shownMenuRows().shownRows[2].title, loc("rp_add_filter"), "The row under the field without filters")
+    assertEqual(shownMenuRows().shownRows[3].heading, loc("rp_matches", 4), "The heading over every replay")
     field:setValue("es")
     local esme = loc("rp_filter_value", loc("rp_filter_player"), "Esme") .. " · 2"
     assertList(suggestionTexts(), {esme})
     updateThenLayOut()
     runFrame()
-    local list = (shownPage().menu.menuItems[1]).suggestionList
+    local list = (shownMenuRows().menu.menuItems[1]).suggestionList
     assert(list.parent == GAME.navigationStack:getActiveScene().uiRoot, "the suggestions are listed over the search")
-    assertEqual(list.layoutRect.width, shownPage().menu.menuItems[1].layoutRect.width, "The list's width, the field row's")
+    assertEqual(list.layoutRect.width, shownMenuRows().menu.menuItems[1].layoutRect.width, "The list's width, the field row's")
     field:stopEditing()
     runFrame()
     assertEqual(field.value, "", "The field once typing stops, as its text only finds suggestions")
@@ -489,7 +494,7 @@ local function testAModeTheOtherFiltersRuleOutIsStillOffered()
     openRowTitled(loc("rp_add_filter"))
     openRowTitled(loc("rp_filter_mode"))
     assertList(rowTitles(), {loc("menu_versus"), loc("menu_endless"), loc("rp_add")})
-    assertList({shownPage().shownRows[1].badge, shownPage().shownRows[2].badge}, {"1", "0"})
+    assertList({shownMenuRows().shownRows[1].badge, shownMenuRows().shownRows[2].badge}, {"1", "0"})
   end, "Rattles")
   logger.trace("passed test testAModeTheOtherFiltersRuleOutIsStillOffered")
 end
@@ -526,7 +531,7 @@ local function testGoToLatestIsSetBackWithoutReplays()
     local latest = selectedRow()
     assertEqual(latest.title, loc("rp_go_to_latest"), "The row selected")
     assert(latest.isSetBack, "Go to Latest is set back")
-    shownPage():openRow(latest)
+    shownMenuRows():openRow(latest)
     settle()
     assertEqual(#browser.menus, 1, "The menus open, as it opens nothing")
   end)
@@ -602,7 +607,7 @@ local function testPickingAPlayerAddsThemBesideTheOthers()
     assertList(suggestionTexts(), {})
     field:setValue("rat")
     assertList(suggestionTexts(), {loc("rp_filter_value", player, "Rattles") .. " · 2"})
-    local list = (shownPage().menu.menuItems[1]).suggestionList
+    local list = (shownMenuRows().menu.menuItems[1]).suggestionList
     assertEqual(list.suggestions[1].detail, "#1", "The player's public id beside them")
     field:confirm()
     runFrame()
@@ -611,13 +616,13 @@ local function testPickingAPlayerAddsThemBesideTheOthers()
     openFilterPill(1)
     assertEqual(rowTitles()[2], loc("rp_remove_filter"), "The player editor, under its field")
     local esmeRow
-    for _, row in ipairs(shownPage().shownRows) do
+    for _, row in ipairs(shownMenuRows().shownRows) do
       if row.title == "Esme" then
         esmeRow = row
       end
     end
     assert(esmeRow.isChecked, "Esme is checked")
-    shownPage():openRow(esmeRow)
+    shownMenuRows():openRow(esmeRow)
     settle()
     runFrame()
     assertList(filterPillTitles(), {loc("rp_filter_value", player, "Rattles")})
@@ -639,10 +644,10 @@ local function testAddFilterAddsWithItsAddRow()
                              loc("rp_filter_apm"), loc("rp_filter_gpm"), loc("rp_filter_dates")})
     openRowTitled(loc("rp_filter_mode"))
     assertList(rowTitles(), {loc("menu_versus"), loc("menu_endless"), loc("rp_add")})
-    assert(shownPage().shownRows[3].isSetBack, "Add is set back until a mode is picked")
+    assert(shownMenuRows().shownRows[3].isSetBack, "Add is set back until a mode is picked")
     openRowTitled(loc("menu_endless"))
     assertEqual(shownPage().topBar.heading.text, loc("rp_filter_mode"), "Picking a mode stays on its editor")
-    assert(shownPage().shownRows[2].isChecked, "the mode picked is checked")
+    assert(shownMenuRows().shownRows[2].isChecked, "the mode picked is checked")
     assertEqual(selectedRow().title, loc("rp_add"), "The row selected once a mode is picked")
     assertEqual(selectedRow().badge, loc("rp_match_one"), "The replays the filter would find")
     openRowTitled(loc("rp_add"))
@@ -652,8 +657,8 @@ local function testAddFilterAddsWithItsAddRow()
     openRowTitled(loc("rp_add_filter"))
     openRowTitled(loc("rp_filter_length"))
     assertList(rowTitles(), {"rp_least", "rp_most", loc("rp_add")})
-    assertEqual(shownPage().options.heading(), loc("rp_match_one"), "The heading counting the replays the filters find")
-    shownPage().menu.menuItems[1].slider:setValue(60, true)
+    assertEqual(shownMenuRows().shown.heading(), loc("rp_match_one"), "The heading counting the replays the filters find")
+    shownMenuRows().menu.menuItems[1].slider:setValue(60, true)
     finishReading(assert(lastOpenedBrowser))
     back()
     assertEqual(shownPage().topBar.heading.text, loc("rp_search"), "Back from an editor returns to the search")
@@ -676,7 +681,7 @@ local function testTheFoldersAreListedAsOnDisk()
     openNovember15()
     local entry = entryOf(data)
     assertList(rowTitles(), {loc("rp_search"), ReplayTextFormatter.getTitle(entry, true)})
-    assertEqual(shownPage().menu.selectedIndex, 2, "The selected row, the replay's")
+    assertEqual(shownMenuRows().menu.selectedIndex, 2, "The selected row, the replay's")
     assertEqual(shownCard().lineLabel.text, ReplayTextFormatter.getCardLine(entry), "The card's line")
     local watched
     browser.playReplay = function(_, watchedReplay)
@@ -717,7 +722,7 @@ local function testTheCardShowsTheSelectedReplay()
                               ["v049-2026-11-15-18-01-00-endless.json"] = json.encode(endlessReplayData(1))})
     openBrowser()
     openNovember15()
-    shownPage().menu:setSelectedIndex(2)
+    shownMenuRows().menu:setSelectedIndex(2)
     local data = endlessReplayData(0)
     local date = DateFormat.toLocalDate(data.metadata.timestamp)
     local card = shownCard()
@@ -813,7 +818,7 @@ local function testTheSwitchOnTheFirstMenuHidesLengthAndWins()
     local data = versusReplayData(0)
     writeReplays(DAY_FOLDER, {["v049-2026-11-15-18-00-00-vs-Esme.json"] = json.encode(data)})
     openBrowser()
-    local items = shownPage().menu.menuItems
+    local items = shownMenuRows().menu.menuItems
     assertEqual(rowTitles()[3], "rp_show_results", "The first menu's third row")
     local switch = items[3].switch
     switch:activate(InputSource.anyPlayer)
@@ -822,7 +827,7 @@ local function testTheSwitchOnTheFirstMenuHidesLengthAndWins()
     local entry = entryOf(data)
     assertList(rowTitles(), {loc("rp_search"), ReplayTextFormatter.getTitle(entry, false)})
     local card = shownCard()
-    assert(shownPage().shownRows[2].badge == nil, "the score isn't shown")
+    assert(shownMenuRows().shownRows[2].badge == nil, "the score isn't shown")
     assertEqual(card.lineLabel.text, ReplayTextFormatter.getCardLine(entry), "The card's line, the same without them")
     assertList(playerDetails(card), {loc("rp_level", 10), loc("rp_level", 10)})
     local winner = card.players.children[1]
@@ -867,7 +872,7 @@ local function testALongListSplitsByDate()
     openBrowser()
     openRowTitled("mine")
     assertList(rowTitles(), {loc("rp_search"), "Nov 14th 2026", "Nov 15th 2026"})
-    assertEqual(shownPage().shownRows[3].badge, "2", "The replays of the later day")
+    assertEqual(shownMenuRows().shownRows[3].badge, "2", "The replays of the later day")
     openRowTitled("Nov 15th 2026")
     assertEqual(#rowTitles(), 2, "The later day's replays")
     ReplayListMenu.MOST_REPLAY_ROWS = mostRows
@@ -1014,7 +1019,7 @@ end
 -- Returns how many of the browser's rows are wholly shown under its card
 ---@return integer
 local function wholeRowsShown()
-  local menu = shownPage().menu
+  local menu = shownMenuRows().menu
   local _, menuTop = menu:getScreenPos()
   local menuBottom = menuTop + menu.layoutRect.height
   local count = 0
@@ -1060,16 +1065,16 @@ local function testAControllerPressLeavesTheField()
     TestInput.dispatchToScene(GAME.navigationStack:getActiveScene(), UIKeyPress.DOWN)
     settle()
     assert(not field.isEditing, "a controller's press stops the typing")
-    assertEqual(shownPage().menu.selectedIndex, 2, "The row the press moves to, under the field")
+    assertEqual(shownMenuRows().menu.selectedIndex, 2, "The row the press moves to, under the field")
     inputManager.lastDeviceType = "keyboard"
-    shownPage().menu:setSelectedIndex(1)
+    shownMenuRows().menu:setSelectedIndex(1)
     searchField():startEditing()
     inputManager.allKeys.isDown.down = 1
     TestInput.dispatchToScene(GAME.navigationStack:getActiveScene(), UIKeyPress.DOWN)
     inputManager.allKeys.isDown.down = nil
     settle()
     assert(not searchField().isEditing, "the arrow key down stops the typing")
-    assertEqual(shownPage().menu.selectedIndex, 2, "The row the arrow key moves to")
+    assertEqual(shownMenuRows().menu.selectedIndex, 2, "The row the arrow key moves to")
     back()
     inputManager.lastDeviceType = "controller"
     openRowTitled(loc("rp_search"))
@@ -1087,7 +1092,7 @@ local function testADragOnASliderGoesOnWhileTheCountChanges()
     searchField():stopEditing()
     openRowTitled(loc("rp_add_filter"))
     openRowTitled(loc("rp_filter_length"))
-    local bar = shownPage().menu.menuItems[1].slider.bar
+    local bar = shownMenuRows().menu.menuItems[1].slider.bar
     local x, y = bar:getScreenPos()
     local width, middleY = bar.layoutRect.width, y + bar.layoutRect.height / 2
     touchHandler:touch(x, middleY)
@@ -1098,9 +1103,9 @@ local function testADragOnASliderGoesOnWhileTheCountChanges()
     touchHandler:release(x + width * 0.75, middleY)
     finishReading(assert(lastOpenedBrowser))
 
-    assertEqual(shownPage().menu.menuItems[1].slider.value, 450, "The seconds the slider was dragged to, three quarters of 10:00")
+    assertEqual(shownMenuRows().menu.menuItems[1].slider.value, 450, "The seconds the slider was dragged to, three quarters of 10:00")
     assertEqual(rowTitles()[3], loc("rp_add"), "The last row")
-    assert(not shownPage().shownRows[3].isSetBack, "the range can be added once the finger is off")
+    assert(not shownMenuRows().shownRows[3].isSetBack, "the range can be added once the finger is off")
   end)
   logger.trace("passed test testADragOnASliderGoesOnWhileTheCountChanges")
 end
@@ -1136,26 +1141,26 @@ local function testARangesBoundsMoveEachOtherAlong()
     searchField():stopEditing()
     openRowTitled(loc("rp_add_filter"))
     openRowTitled(loc("rp_filter_length"))
-    local items = shownPage().menu.menuItems
+    local items = shownMenuRows().menu.menuItems
     local least, most = items[1].slider, items[2].slider
     most:setValue(60, true)
     least:setValue(120, true)
     finishReading(assert(lastOpenedBrowser))
-    items = shownPage().menu.menuItems
+    items = shownMenuRows().menu.menuItems
     assertEqual(items[2].slider.value, 120, "The most, moved up to the least")
     items[1].slider:setValue(30, true)
     finishReading(assert(lastOpenedBrowser))
-    assertEqual(shownPage().menu.menuItems[2].slider.value, 120, "The most, kept above the least")
-    shownPage().menu.menuItems[2].slider:setValue(20, true)
+    assertEqual(shownMenuRows().menu.menuItems[2].slider.value, 120, "The most, kept above the least")
+    shownMenuRows().menu.menuItems[2].slider:setValue(20, true)
     finishReading(assert(lastOpenedBrowser))
-    assertEqual(shownPage().menu.menuItems[1].slider.value, 20, "The least, moved down to the most")
-    shownPage().menu.menuItems[1].slider:setValue(600, true)
-    shownPage().menu.menuItems[1].slider:setValue(30, true)
+    assertEqual(shownMenuRows().menu.menuItems[1].slider.value, 20, "The least, moved down to the most")
+    shownMenuRows().menu.menuItems[1].slider:setValue(600, true)
+    shownMenuRows().menu.menuItems[1].slider:setValue(30, true)
     finishReading(assert(lastOpenedBrowser))
-    assertEqual(shownPage().menu.menuItems[2].slider.value, 600, "The most, moved along to its end, Any")
-    shownPage().menu.menuItems[2].slider:setValue(20, true)
+    assertEqual(shownMenuRows().menu.menuItems[2].slider.value, 600, "The most, moved along to its end, Any")
+    shownMenuRows().menu.menuItems[2].slider:setValue(20, true)
     finishReading(assert(lastOpenedBrowser))
-    shownPage().menu:setSelectedIndex(1)
+    shownMenuRows().menu:setSelectedIndex(1)
     TestInput.dispatchToScene(GAME.navigationStack:getActiveScene(), UIKeyPress.SELECT)
     settle()
     assertEqual(selectedRow().title, loc("rp_add"), "A select on a slider moves on to Add")
@@ -1164,7 +1169,7 @@ local function testARangesBoundsMoveEachOtherAlong()
     assertList(filterPillTitles(), {loc("rp_filter_value", loc("rp_filter_length"), ReplayFilterKind.LENGTH.formatValue(20))})
     openFilterPill(1)
     assertEqual(rowTitles()[1], loc("rp_remove_filter"), "The first row of the editor of a filter in use")
-    shownPage().menu.menuItems[3].slider:setValue(600, true)
+    shownMenuRows().menu.menuItems[3].slider:setValue(600, true)
     finishReading(assert(lastOpenedBrowser))
     back()
     assertList(filterPillTitles(), {loc("rp_filter_value", loc("rp_filter_length"),
@@ -1200,7 +1205,7 @@ local function testASearchFindingNothingSaysSo()
     openSearch(browser, {players = {{name = "Nobody"}}})
     local titles = rowTitles()
     assertEqual(titles[#titles], loc("rp_no_matches"), "The last row")
-    assertEqual(shownPage().shownRows[#titles].heading, loc("rp_matches", 0), "The heading over it")
+    assertEqual(shownMenuRows().shownRows[#titles].heading, loc("rp_matches", 0), "The heading over it")
   end)
   logger.trace("passed test testASearchFindingNothingSaysSo")
 end
@@ -1213,7 +1218,7 @@ local function testTheSimilarPressOfAnotherPlayersGame()
     openBrowser()
     openNovember15()
     local browser = GAME.navigationStack:getActiveScene()
-    shownPage().menu:setSelectedIndex(2)
+    shownMenuRows().menu:setSelectedIndex(2)
     TestInput.dispatchToScene(browser, UIKeyPress.SHOW_SIMILAR_REPLAYS)
     settle()
     finishReading(assert(lastOpenedBrowser))
@@ -1221,7 +1226,7 @@ local function testTheSimilarPressOfAnotherPlayersGame()
                                     loc("rp_filter_value", loc("rp_filter_player"), "Esme"),
                                     loc("rp_filter_value", loc("rp_filter_mode"), loc("menu_versus"))})
     back()
-    shownPage().menu:setSelectedIndex(3)
+    shownMenuRows().menu:setSelectedIndex(3)
     TestInput.dispatchToScene(browser, UIKeyPress.SHOW_SIMILAR_REPLAYS)
     settle()
     finishReading(assert(lastOpenedBrowser))

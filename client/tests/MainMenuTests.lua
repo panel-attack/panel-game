@@ -110,6 +110,12 @@ local function shownPage(stack)
   return stack:getActiveScene().page
 end
 
+---@param stack NavigationStack
+---@return MenuRows # the rows of the scene shown
+local function shownMenuRows(stack)
+  return SceneRecorder.getShownMenuRows(stack)
+end
+
 -- Dispatches a frame in which every device makes the press to the scene shown, then settles
 ---@param stack NavigationStack
 ---@param press UIKeyPress
@@ -212,8 +218,8 @@ end
 ---@param stack NavigationStack
 ---@return string # the title of the row selected in the menu the player is in
 local function selectedTitle(stack)
-  local page = shownPage(stack)
-  return page.shownRows[page.menu.selectedIndex].title
+  local menuRows = shownMenuRows(stack)
+  return menuRows.shownRows[menuRows.menu.selectedIndex].title
 end
 
 ---@param rows MenuRow[]
@@ -242,14 +248,14 @@ end
 ---@param title string
 ---@return MenuRow # the row of the menu the player is in with the title
 local function rowTitled(stack, title)
-  return rowIn(shownPage(stack).shownRows, title)
+  return rowIn(shownMenuRows(stack).shownRows, title)
 end
 
 -- Opens the row of the menu the player is in with the title, as a select on it does
 ---@param stack NavigationStack
 ---@param title string
 local function openRow(stack, title)
-  shownPage(stack):openRow(rowTitled(stack, title))
+  shownMenuRows(stack):openRow(rowTitled(stack, title))
   settle()
 end
 
@@ -258,15 +264,15 @@ end
 ---@return MenuRow[] # the rows of the menu that the row with the title opens, made without opening it
 local function menuRowsOf(rows, title)
   local scene = rowIn(rows, title).opens()
-  assert(scene and scene.page, title .. " opens a menu")
-  return scene.page.shownRows
+  assert(scene and scene.menuRows, title .. " opens a menu")
+  return scene.menuRows.shownRows
 end
 
 ---@param stack NavigationStack
 ---@param title string
 ---@return MenuRow[] # the rows of the page that the row of the menu the player is in opens
 local function pageRowsOf(stack, title)
-  return menuRowsOf(shownPage(stack).shownRows, title)
+  return menuRowsOf(shownMenuRows(stack).shownRows, title)
 end
 
 -- Opens Settings, then the page of its row with the title, and selects the page's row with the title, as down presses do
@@ -278,7 +284,7 @@ local function selectPageRow(stack, pageTitle, rowTitle)
   openRow(stack, "menu_settings")
   openRow(stack, pageTitle)
   assertEqual(stack:getActiveScene():getTitle(), loc(pageTitle), "The page open goes into")
-  local menu = shownPage(stack).menu
+  local menu = shownMenuRows(stack).menu
   while selectedTitle(stack) ~= rowTitle do
     press(stack, UIKeyPress.DOWN)
   end
@@ -311,7 +317,7 @@ end
 local function testHomeHasTheSixTopLevelRows()
   withDebugRows(false, function()
     local mainMenu = MainMenuScene()
-    assertEqual(titlesOf(mainMenu.page.shownRows),
+    assertEqual(titlesOf(mainMenu.menuRows.shownRows),
                 "menu_single_player,menu_multiplayer,menu_online,menu_replays,menu_settings,mm_quit", "Home's rows")
   end)
   logger.trace("passed test testHomeHasTheSixTopLevelRows")
@@ -321,7 +327,7 @@ local function testSinglePlayerHoldsTheOnePlayerModes()
   withDebugRows(false, function()
     withMainMenu(function(stack)
       openRow(stack, "menu_single_player")
-      assertEqual(titlesOf(shownPage(stack).shownRows),
+      assertEqual(titlesOf(shownMenuRows(stack).shownRows),
                   "menu_challenge,menu_missions,menu_endless,menu_time_attack,menu_vs_yourself,menu_training", "Single Player's rows")
     end)
   end)
@@ -332,7 +338,7 @@ local function testMultiplayerHoldsTheLocalModes()
   withDebugRows(false, function()
     withMainMenu(function(stack)
       openRow(stack, "menu_multiplayer")
-      assertEqual(titlesOf(shownPage(stack).shownRows), "menu_versus,menu_time_attack", "Multiplayer's rows")
+      assertEqual(titlesOf(shownMenuRows(stack).shownRows), "menu_versus,menu_time_attack", "Multiplayer's rows")
     end)
   end)
   logger.trace("passed test testMultiplayerHoldsTheLocalModes")
@@ -343,7 +349,7 @@ local function testSettingsHoldsThePagesAndTheOtherScreens()
   withDebugRows(false, function()
     withMainMenu(function(stack)
       openRow(stack, "menu_settings")
-      assertEqual(titlesOf(shownPage(stack).shownRows), "op_general,op_graphics,op_audio,op_language,menu_controls,menu_profile," ..
+      assertEqual(titlesOf(shownMenuRows(stack).shownRows), "op_general,op_graphics,op_audio,op_language,menu_controls,menu_profile," ..
                   "menu_mods,op_about,menu_developer", "Settings' rows")
     end)
   end)
@@ -354,7 +360,7 @@ end
 -- it
 local function testEveryRowShowsItsIconAndItsLine()
   withDebugRows(false, function()
-    local home = MainMenuScene().page.shownRows
+    local home = MainMenuScene().menuRows.shownRows
     for _, rows in ipairs({home, menuRowsOf(home, "menu_single_player"), menuRowsOf(home, "menu_multiplayer"),
                            menuRowsOf(home, "menu_settings")}) do
       for _, row in ipairs(rows) do
@@ -370,7 +376,7 @@ end
 
 local function testDebugServersFollowOnline()
   withDebugRows(true, function()
-    assertEqual(titlesOf(MainMenuScene().page.shownRows),
+    assertEqual(titlesOf(MainMenuScene().menuRows.shownRows),
                 "menu_single_player,menu_multiplayer,menu_online,Beta Server,Localhost Server,menu_replays,menu_settings,mm_quit",
                 "Home's rows with the debug servers")
   end)
@@ -387,7 +393,7 @@ local function testHomeFollowsTheDebugSettingsOnComingBack()
       assertEqual(stack:getActiveScene():getTitle(), loc("menu_settings"), "The menu the player stays in")
       press(stack, UIKeyPress.BACK)
       assert(stack:getActiveScene() == mainMenu, "back from Settings returns Home")
-      assertEqual(#mainMenu.page.shownRows, 8, "Home's rows with the debug servers turned on meanwhile")
+      assertEqual(#mainMenu.menuRows.shownRows, 8, "Home's rows with the debug servers turned on meanwhile")
     end)
   end)
   logger.trace("passed test testHomeFollowsTheDebugSettingsOnComingBack")
@@ -412,8 +418,8 @@ end
 local function testRefreshingHomeKeepsTheSelectedRowAfterItsRowsChanged()
   withDebugRows(false, function()
     withMainMenu(function(stack, mainMenu)
-      mainMenu.page.menu:setSelectedIndex(4)
-      assertEqual(mainMenu.page.shownRows[4].title, "menu_replays", "The fourth row")
+      mainMenu.menuRows.menu:setSelectedIndex(4)
+      assertEqual(mainMenu.menuRows.shownRows[4].title, "menu_replays", "The fourth row")
       DebugSettings.setShowDebugServers(true)
       mainMenu:refresh()
       assertEqual(selectedTitle(stack), "menu_replays", "The row selected after refreshing")
@@ -484,15 +490,15 @@ end
 ---@param title string
 ---@return MenuItem # the item of the list's row with the title, in the menu the player is in
 local function listItemTitled(stack, title)
-  local page = shownPage(stack)
-  return page.menu.menuItems[tableUtils.indexOf(page.shownRows, rowTitled(stack, title))]
+  local menuRows = shownMenuRows(stack)
+  return menuRows.menu.menuItems[tableUtils.indexOf(menuRows.shownRows, rowTitled(stack, title))]
 end
 
 ---@param stack NavigationStack
 ---@return string # the title of each item of the menu the player is in, marked with a * when it has a check
 local function itemTitlesOf(stack)
   local titles = {}
-  for i, item in ipairs(shownPage(stack).menu.menuItems) do
+  for i, item in ipairs(shownMenuRows(stack).menu.menuItems) do
     local title = item.title.text
     if item.check then
       title = title .. "*"
@@ -518,7 +524,7 @@ local function testLanguageIsPickedOnItsPage()
           press(stack, UIKeyPress.SELECT)
           assert(config.language_code == "FR" and Localization:getCurrentLanguageCode() == "FR", "select picked French")
           local language = stack:getActiveScene()
-          local menu = language.page.menu
+          local menu = language.menuRows.menu
           assertEqual(language:getTitle(), loc("op_language"), "The page after picking a language, still Language")
           assertEqual(menu.menuItems[menu.selectedIndex].title.text, "Français", "The language still selected")
           assertEqual(itemTitlesOf(stack), "English,Français*,Português,日本語,Español,Deutsch,Italiano,ภาษาไทย",
@@ -526,7 +532,7 @@ local function testLanguageIsPickedOnItsPage()
           assertEqual(language.page.topBar.crumb.text, loc("menu_settings") .. "  ›", "The crumb, in French")
           press(stack, UIKeyPress.BACK)
           assertEqual(listItemTitled(stack, "op_language").badges[1].label.text, "Français", "The language the badge names now")
-          assertEqual(shownPage(stack).menu.menuItems[1].title.shownText, "Général", "General's title in French")
+          assertEqual(shownMenuRows(stack).menu.menuItems[1].title.shownText, "Général", "General's title in French")
         end)
       end)
       GAME:setLanguage(originalCode)
@@ -556,7 +562,7 @@ local function testProfileEditsTheNameAndEachOnlineId()
         nameMenu.page.topBar.backButton:onClick()
         settle()
         press(stack, UIKeyPress.DOWN)
-        local onlineId = profile.page.menu.menuItems[2]
+        local onlineId = profile.menuRows.menu.menuItems[2]
         assertEqual(onlineId.title.text, "menu_edit_online_id", "The second row of Profile")
         assert(onlineId.subtitle.text == consts.SERVER_LOCATION and not onlineId.subtitle.translate,
                "the first online ID is the main server's, named under the row as is")
@@ -564,11 +570,11 @@ local function testProfileEditsTheNameAndEachOnlineId()
         press(stack, UIKeyPress.SELECT)
         local idMenu = stack:getActiveScene()
         assertEqual(idMenu.name, "SetUserIdMenuScene", "The scene Edit Online ID opens")
-        assertEqual(idMenu.page.menu.menuItems[1].title.text, consts.SERVER_LOCATION, "The server whose ID it edits")
+        assertEqual(idMenu.menuRows.menu.menuItems[1].title.text, consts.SERVER_LOCATION, "The server whose ID it edits")
         idMenu.page.topBar.backButton:onClick()
         settle()
         config.name = ""
-        assert(rowIn(profile.page.shownRows, "menu_name").badge() == nil, "Name has no badge before a name is set")
+        assert(rowIn(profile.menuRows.shownRows, "menu_name").badge() == nil, "Name has no badge before a name is set")
       end)
     end)
   end)
@@ -588,7 +594,7 @@ local function testProfileListsTheServersWithAnOnlineIdOnComingBack()
       end
       stack:push(SystemInfoScene({entries = {}}))
       stack:pop()
-      local rows = profile.page.shownRows
+      local rows = profile.menuRows.shownRows
       assertEqual(#rows, 3, "Profile's rows: Name and an online ID for each server")
       assertEqual(rows[3].subtitle, "other.example", "The server the last online ID is on")
     end)
@@ -633,7 +639,7 @@ local function testAboutListsTheGuidesAndSystemInfo()
       press(stack, UIKeyPress.SELECT)
       assertEqual(opened, "https://github.com/panel-attack/panel-game/blob/beta/docs/characters.md", "The guide's webpage")
       assert(stack:getActiveScene() == about, "a guide opens no scene")
-      local menu = about.page.menu
+      local menu = about.menuRows.menu
       while menu.selectedIndex < #rows do
         press(stack, UIKeyPress.DOWN)
       end
@@ -661,13 +667,13 @@ local function testFixedScaleShowsItsSliderOnlyWhenPicked()
         press(stack, UIKeyPress.RIGHT)
         press(stack, UIKeyPress.RIGHT)
         assertEqual(config.gameScaleType, "fixed", "The scale after stepping right twice from auto")
-        local page = shownPage(stack)
-        local fixedValue = page.menu.menuItems[3]
-        assert(page.shownRows[3].title == "op_scale_fixed_value" and fixedValue.TYPE == "SliderMenuItem",
+        local menuRows = shownMenuRows(stack)
+        local fixedValue = menuRows.menu.menuItems[3]
+        assert(menuRows.shownRows[3].title == "op_scale_fixed_value" and fixedValue.TYPE == "SliderMenuItem",
                "a fixed scale shows the slider for it under the scale")
-        assertEqual(page.menu.selectedIndex, 2, "The row selected, still the scale's")
+        assertEqual(menuRows.menu.selectedIndex, 2, "The row selected, still the scale's")
         press(stack, UIKeyPress.LEFT)
-        assert(not string.find(titlesOf(page.shownRows), "op_scale_fixed_value", 1, true), "another scale hides it again")
+        assert(not string.find(titlesOf(menuRows.shownRows), "op_scale_fixed_value", 1, true), "another scale hides it again")
       end)
       rawset(GAME, "applyScaleSettings", applyScaleSettings)
       assert(ok, err)
@@ -748,7 +754,7 @@ local function openRowIn(menuTitle, title)
   end
   local scene, gameSceneName
   local ok, err = pcall(SceneRecorder.run, function(recording)
-    local rows = MainMenuScene().page.shownRows
+    local rows = MainMenuScene().menuRows.shownRows
     if menuTitle then
       rows = menuRowsOf(rows, menuTitle)
     end
@@ -863,7 +869,7 @@ local function testLeavingDeveloperShowsHomeForTheDebugSettings()
       assert(DebugSettings.showDebugServers(), "select on the row turned the debug servers on")
       press(stack, UIKeyPress.BACK)
       press(stack, UIKeyPress.BACK)
-      assertEqual(titlesOf(mainMenu.page.shownRows),
+      assertEqual(titlesOf(mainMenu.menuRows.shownRows),
                   "menu_single_player,menu_multiplayer,menu_online,Beta Server,Localhost Server,menu_replays,menu_settings,mm_quit",
                   "Home's rows after turning the debug servers on")
     end)
@@ -919,8 +925,8 @@ end
 ---@param title string
 ---@return integer
 local function validationSoundsOpening(stack, recording, title)
-  local page = shownPage(stack)
-  page.menu:setSelectedIndex(tableUtils.indexOf(page.shownRows, rowTitled(stack, title)))
+  local menuRows = shownMenuRows(stack)
+  menuRows.menu:setSelectedIndex(tableUtils.indexOf(menuRows.shownRows, rowTitled(stack, title)))
   local soundsBefore = #recording.sounds
   press(stack, UIKeyPress.SELECT)
   local count = 0

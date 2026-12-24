@@ -17,6 +17,7 @@ local NO_INPUT_SOURCES = {}
 ---@field prompt Label the card's heading asking for the id
 ---@field warning Label the card's warning about what the id is
 ---@field page MenuPage
+---@field menuRows MenuRows
 ---@overload fun(sceneParams: {serverIp: string}): SetUserIdMenuScene
 local SetUserIdMenuScene = class(
 ---@param self SetUserIdMenuScene
@@ -63,7 +64,7 @@ function SetUserIdMenuScene:load(sceneParams)
   self.warning = ui.MenuCard.createWarning({text = "online_id_warning"})
   self.card:addChild(self.warning)
 
-  self.page = ui.MenuPage({title = "menu_edit_online_id", card = self.card, rows = {
+  self.menuRows = ui.MenuRows({card = self.card, rows = {
     {title = self.serverIp, translate = false, createItem = function(options)
       return ui.FieldMenuItem(options, self.idInputField)
     end},
@@ -72,7 +73,8 @@ function SetUserIdMenuScene:load(sceneParams)
         self:confirmId()
       end)
     end},
-  }, onBack = function()
+  }})
+  self.page = ui.MenuPage({content = self.menuRows, onBack = function()
     self:leave()
   end})
   self:showPage()

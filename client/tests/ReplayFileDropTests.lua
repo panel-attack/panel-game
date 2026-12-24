@@ -163,7 +163,7 @@ local function testDropShowsDetailsBeforePlaying()
   assert(#scenes == 2 and scenes[1] == menu, "the browser opens over the menu")
   assertDisplayed(browser, "test-replay.json")
   assertDisplayed(browser, loc("rp_level", 5))
-  assert(browser.page.card ~= nil, "the card shows the dropped replay")
+  assert(browser.menuRows.card ~= nil, "the card shows the dropped replay")
   assert(cancelSounds == 0)
 
   confirmReplay(browser)
@@ -259,7 +259,7 @@ local function testADropInsideAReplayFolderShowsItInThatBrowser()
     local browser = ReplayBrowserScene({basePath = basePath})
     GAME.navigationStack:push(browser)
     finishTransition()
-    browser.page:openRow(browser.page.shownRows[1])
+    browser.menuRows:openRow(browser.menuRows.shownRows[1])
     assert(finishTransition() == browser and #browser.menus == 2, "a folder of the browser is shown")
     local opened = browser.menus[2]
 
@@ -470,7 +470,7 @@ local function testBrowserUsesSharedLoading()
     local browser = ReplayBrowserScene({})
     GAME.navigationStack:push(browser)
     finishTransition()
-    browser.page:openRow(browser.menus[1].rowCache.latest)
+    browser.menuRows:openRow(browser.menus[1].rowCache.latest)
     return finishTransition()
   end
 
@@ -487,7 +487,7 @@ local function testBrowserUsesSharedLoading()
   for _, contents in ipairs(invalidContents) do
     browser = openReplaysFolder(contents)
     assertDisplayed(browser, "test.json · " .. loc("rp_unreadable"))
-    browser.page:openRow(browser.page.shownRows[browser.page.menu.selectedIndex])
+    browser.menuRows:openRow(browser.menuRows.shownRows[browser.menuRows.menu.selectedIndex])
     assert(GAME.navigationStack:getActiveScene() == browser, "Invalid replays should be listed but not start")
     assert(cancelSounds == 1, "Opening an invalid replay plays the cancel sound")
   end

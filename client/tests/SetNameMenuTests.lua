@@ -29,7 +29,7 @@ end
 ---@param index integer
 ---@return MenuItem
 local function rowOf(menu, index)
-  return menu.page.menu.menuItems[index]
+  return menu.menuRows.menu.menuItems[index]
 end
 
 local function testConfirmWithoutCallbackReturnsToPreviousScene()

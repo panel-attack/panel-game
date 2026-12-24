@@ -50,13 +50,13 @@ end
 ---@param index integer
 ---@return MenuItem
 local function rowOf(soundTest, index)
-  return soundTest.page.menu.menuItems[index]
+  return soundTest.menuRows.menu.menuItems[index]
 end
 
 local function testTheRowsPickWhatToHearAndPlayIt()
   withSoundTest(function(soundTest)
     local titles = {"character", "stage", "op_music_type", "Background", "op_music_sfx", "op_music_play"}
-    assertEqual(#soundTest.page.menu.menuItems, #titles, "The rows")
+    assertEqual(#soundTest.menuRows.menu.menuItems, #titles, "The rows")
     for i, title in ipairs(titles) do
       assertEqual(assert(rowOf(soundTest, i).title).text, title, "The title of row " .. i)
     end
@@ -166,7 +166,7 @@ local function testARefreshedScreenShowsWhatWasPicked()
     local sfxRow = rowOf(soundTest, 5)
     sfxRow.picker:choose(2)
     local sfx = sfxRow.picker.value
-    soundTest.page:refresh()
+    soundTest.menuRows:refresh()
     assertEqual((rowOf(soundTest, 1)).picker.value, soundTest.characterId, "The character shown")
     local refreshedSfxRow = rowOf(soundTest, 5)
     assertEqual(#refreshedSfxRow.picker.values, #SoundTestScene.getCharacterSfxFiles(soundTest.characterId), "The sounds listed")

@@ -137,14 +137,20 @@ function SceneRecorder.runOnStack(firstScene, testFunction, width, height)
   end
 end
 
--- Opens the row with the title on the page of the scene the stack shows, as a select on it does
+---@param stack NavigationStack
+---@return MenuRows # the rows of the scene the stack shows
+function SceneRecorder.getShownMenuRows(stack)
+  return assert(stack:getActiveScene().menuRows, "the scene shown is no menu")
+end
+
+-- Opens the row with the title in the menu the stack shows, as a select on it does
 ---@param stack NavigationStack
 ---@param title string
 function SceneRecorder.openRowTitled(stack, title)
-  local page = stack:getActiveScene().page
-  for _, row in ipairs(page.shownRows) do
+  local menuRows = SceneRecorder.getShownMenuRows(stack)
+  for _, row in ipairs(menuRows.shownRows) do
     if row.title == title then
-      page:openRow(row)
+      menuRows:openRow(row)
       SceneRecorder.settle()
       return
     end

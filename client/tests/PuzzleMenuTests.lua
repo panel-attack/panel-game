@@ -51,14 +51,19 @@ local function press(press)
   settle()
 end
 
----@return MenuPage # the menu the stack shows, the root set's or one of the menus it owns
+---@return MenuPage # the page of the scene the stack shows
 local function shownPage()
   return GAME.navigationStack:getActiveScene().page
 end
 
+---@return MenuRows # the rows of the scene the stack shows
+local function shownMenuRows()
+  return SceneRecorder.getShownMenuRows(GAME.navigationStack)
+end
+
 ---@return UiElement # the card of the menu the stack shows
 local function shownCard()
-  return assert(shownPage().card, "the menu shows a card")
+  return assert(shownMenuRows().card, "the menu shows a card")
 end
 
 -- Returns the indices of the first set below the root that has puzzles of its own, depth first
@@ -82,7 +87,7 @@ end
 ---@return string the titles of the shown menu's rows, joined by commas
 local function rowTitles()
   local titles = {}
-  for i, row in ipairs(shownPage().shownRows) do
+  for i, row in ipairs(shownMenuRows().shownRows) do
     titles[i] = row.title
   end
   return table.concat(titles, ", ")
@@ -92,7 +97,7 @@ end
 ---@return integer index
 ---@return MenuRow
 local function rowTitled(title)
-  for i, row in ipairs(shownPage().shownRows) do
+  for i, row in ipairs(shownMenuRows().shownRows) do
     if row.title == title then
       return i, row
     end
@@ -103,14 +108,14 @@ end
 -- Selects the row of the title
 ---@param title string
 local function selectRow(title)
-  shownPage().menu:setSelectedIndex((rowTitled(title)))
+  shownMenuRows().menu:setSelectedIndex((rowTitled(title)))
   settle()
 end
 
 -- Opens the row of the title on the shown menu
 ---@param title string
 local function openRowTitled(title)
-  shownPage():openRow(select(2, rowTitled(title)))
+  shownMenuRows():openRow(select(2, rowTitled(title)))
   settle()
 end
 
@@ -143,7 +148,7 @@ end
 local function marksOf(title)
   local index = rowTitled(title)
   local images = {}
-  for i, mark in ipairs(shownPage().menu.menuItems[index].marks) do
+  for i, mark in ipairs(shownMenuRows().menu.menuItems[index].marks) do
     images[i] = mark.image
   end
   return images
@@ -152,7 +157,7 @@ end
 ---@param title string
 ---@return love.Texture? # the picture left of the title of the shown menu's row of the title, its complete or partial check
 local function iconOf(title)
-  local icon = shownPage().menu.menuItems[rowTitled(title)].icon
+  local icon = shownMenuRows().menu.menuItems[rowTitled(title)].icon
   return icon and icon.image
 end
 
@@ -189,7 +194,7 @@ local function testASetListsStartItsSetsItsPuzzlesTrainingAndOptions()
     assertEqual(rowTitles(), table.concat(expected, ", "), "The set's rows")
     assertEqual(shownPage().topBar.heading.text, puzzleSet.localizedSetName, "The heading, the set's name")
     if trainingCount > 0 then
-      local training = shownPage().menu.menuItems[rowTitled(loc("puzzle_training"))]
+      local training = shownMenuRows().menu.menuItems[rowTitled(loc("puzzle_training"))]
       assertEqual(training.badges[1].label.text, tostring(trainingCount), "The training row's badge, how many it can pick from")
     end
   end)
@@ -204,7 +209,7 @@ local function testOptionsOpensTheLevelAndRandomColorsSettings()
 
     assertEqual(rowTitles(), "level, randomColors", "The options' rows, localization keys")
     assertEqual(shownPage().topBar.heading.text, loc("mm_options"), "The heading")
-    local items = shownPage().menu.menuItems
+    local items = shownMenuRows().menu.menuItems
     assertEqual(items[1].title.text, "level", "The level row's title, a localization key")
     assertEqual(items[2].title.text, "randomColors", "The random colors row's title, a localization key")
     assert(items[1].slider.min == 1 and items[1].slider.max == #GAME.theme.images.IMG_levels, "the slider runs over the levels")
@@ -250,7 +255,7 @@ local function testTheSettingsChangeThePuzzleConfig()
   withMenu(function(menu)
     openSets(menu, firstSetWithPuzzles(menu.rootPuzzleSet, {}))
     openOptions()
-    local items = shownPage().menu.menuItems
+    local items = shownMenuRows().menu.menuItems
     local randomColors = config.puzzle_randomColors == true
 
     items[1].slider:setValue(7, true)
@@ -288,7 +293,7 @@ local function testBackGoesUpASetOntoTheSetItCameFrom()
 
     press(UIKeyPress.BACK)
 
-    local selected = shownPage().shownRows[shownPage().menu.selectedIndex]
+    local selected = shownMenuRows().shownRows[shownMenuRows().menu.selectedIndex]
     assertEqual(selected.title, opened.localizedSetName, "The row back selects")
   end)
   logger.trace("passed test testBackGoesUpASetOntoTheSetItCameFrom")

@@ -168,8 +168,8 @@ function ReplayListMenu:getReplayRow(entry, showsModeIcon)
     newRow.onSelect = function()
       self:showOnCard(entry)
     end
-    newRow.open = function(page)
-      self.browser:playRow(newRow, page)
+    newRow.open = function()
+      self.browser:playRow(newRow)
     end
     return newRow
   end)
@@ -186,10 +186,10 @@ function ReplayListMenu:getReplayRow(entry, showsModeIcon)
   return row
 end
 
--- Returns the page's rows, with the card over them while some are replays, on the replay it showed or else the newest
+-- Returns the rows shown, with the card over them while some are replays, on the replay it showed or else the newest
 ---@return ReplayBrowserRow[]
-function ReplayListMenu:createPageRows()
-  local rows = ReplayMenu.createPageRows(self)
+function ReplayListMenu:createShownRows()
+  local rows = ReplayMenu.createShownRows(self)
   local shownEntry
   for i = #rows, 1, -1 do
     local entry = rows[i].entry
@@ -199,10 +199,10 @@ function ReplayListMenu:createPageRows()
       break
     end
   end
-  self.pageOptions.card = nil
+  self.menuRows.shown.card = nil
   if shownEntry then
     self:showOnCard(shownEntry)
-    self.pageOptions.card = self.card
+    self.menuRows.shown.card = self.card
   end
   return rows
 end

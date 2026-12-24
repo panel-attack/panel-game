@@ -791,6 +791,23 @@ function UIElement:handlePress(inputSource, dt)
   return false
 end
 
+-- Returns what the hint bar names on a page showing the element, given what the page itself offers. Elements that offer something
+-- of their own, such as a menu's rows, override it to add that.
+---@param pageActions HintAction[]
+---@return HintAction[]
+function UIElement:getHintActionsWith(pageActions)
+  return pageActions
+end
+
+-- Tells the elements this one is in that what the player can do on it may have changed, up to the page, which has the hint bar
+-- name it again
+function UIElement:tellHintsChanged()
+  local parent = self.parent
+  if parent then
+    parent:tellHintsChanged()
+  end
+end
+
 ---Called when the element gets the input source's focus. Elements with a selection override it to focus what they
 ---have selected.
 ---@param inputSource InputSource

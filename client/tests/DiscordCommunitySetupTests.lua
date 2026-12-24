@@ -31,7 +31,7 @@ end
 local function testTheCardWelcomesOverNextAndJoining()
   withInvitation(function(invitation)
     local page = invitation.page
-    assert(page.card == invitation.card, "the page shows the card")
+    assert(invitation.menuRows.card == invitation.card, "the page shows the card")
     assertEqual(invitation.heading.text, "discord_welcome_title", "The card's heading")
     assertEqual(#invitation.paragraphs, 3, "The card's paragraphs")
     assertEqual(page.topBar.heading.text, "Panel Attack", "The top bar's heading")

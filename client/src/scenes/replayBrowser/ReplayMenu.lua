@@ -15,9 +15,10 @@ local SEPARATOR = " · "
 ---@class ReplayMenu
 ---@field browser ReplayBrowserScene
 ---@field library ReplayLibrary the browser's
----@field page MenuPage? made when the menu is first shown
----@field pageOptions MenuPageOptions
----@field rows ReplayBrowserRow[] the rows the page shows
+---@field menuRows MenuRows shows the rows, none until the menu is first shown
+---@field page MenuPage
+---@field wasShown boolean
+---@field rows ReplayBrowserRow[] the rows the menu shows
 ---@field rowCache table<any, ReplayBrowserRow> the rows made, by what each shows, kept so the selected row stays the same row as
 --- the rows are worked out again
 ---@field followsLastRow boolean whether a selection on the last row moves along as rows are added after it
@@ -35,6 +36,11 @@ function(self, browser, options)
   self.rowCache = {}
   self.followsLastRow = false
   self.shownChangeCount = -1
+  self.wasShown = false
+  self.menuRows = ui.MenuRows({rows = self.rows, translate = false, textSizes = ui.MenuItem.TEXT_SIZES, hasOneLineRows = true})
+  self.page = ui.MenuPage({content = self.menuRows, onBack = function()
+    self.browser:closeMenu()
+  end})
 end)
 
 ---@return string # already translated
@@ -82,9 +88,9 @@ end
 function ReplayMenu:onHidden()
 end
 
--- Returns the page's rows, one saying there are none in place of no rows
+-- Returns the rows to show, one saying there are none in place of no rows
 ---@return ReplayBrowserRow[]
-function ReplayMenu:createPageRows()
+function ReplayMenu:createShownRows()
   self.shownChangeCount = self:getChangeCount()
   local rows = self:createRows()
   if #rows == 0 then
@@ -105,32 +111,29 @@ function ReplayMenu:getHeading()
   return self.shownReadingHeading or rowsHeading
 end
 
--- Makes the menu's page, on its starting row
-function ReplayMenu:createPage()
-  self.pageOptions = {title = self:getTitle(), translate = false, textSizes = ui.MenuItem.TEXT_SIZES, hasOneLineRows = true,
-                      onBack = function()
-                        self.browser:closeMenu()
-                      end,
-                      rows = function()
-                        return self:createPageRows()
-                      end,
-                      heading = function()
-                        return self:getHeading()
-                      end}
-  self.page = ui.MenuPage(self.pageOptions)
+-- Shows the menu's rows from now on, on its starting row
+function ReplayMenu:showFirstTime()
+  self.wasShown = true
+  self.menuRows.shown.rows = function()
+    return self:createShownRows()
+  end
+  self.menuRows.shown.heading = function()
+    return self:getHeading()
+  end
+  self.menuRows:refresh()
   self:selectRow(self:getStartingRow())
 end
 
 -- Shows the menu's rows as they are now, keeping the selected row, or the last row when the menu follows it
 function ReplayMenu:refresh()
-  if not self.page then
-    self:createPage()
+  if not self.wasShown then
+    self:showFirstTime()
     return
   end
-  local isOnLastRow = self.page.menu.selectedIndex == #self.rows
-  self.page:refresh()
+  local isOnLastRow = self.menuRows.menu.selectedIndex == #self.rows
+  self.menuRows:refresh()
   if self.followsLastRow and isOnLastRow then
-    self.page.menu:setSelectedIndex(#self.rows)
+    self.menuRows.menu:setSelectedIndex(#self.rows)
   end
 end
 
@@ -139,11 +142,11 @@ function ReplayMenu:refreshIfChanged()
   if self:getChangeCount() ~= self.shownChangeCount then
     self:refresh()
   elseif self.shownReadingHeading ~= self.browser:getReadingHeading() then
-    self.page:refreshHeading()
+    self.menuRows:refreshHeading()
   end
 end
 
--- Selects the row if the page shows it
+-- Selects the row if the menu shows it
 ---@param row ReplayBrowserRow?
 ---@return boolean # whether it is shown
 function ReplayMenu:selectRow(row)
@@ -151,13 +154,13 @@ function ReplayMenu:selectRow(row)
   if not index then
     return false
   end
-  self.page.menu:setSelectedIndex(index)
+  self.menuRows.menu:setSelectedIndex(index)
   return true
 end
 
 ---@return ReplayBrowserRow?
 function ReplayMenu:getSelectedRow()
-  return self.rows[self.page.menu.selectedIndex]
+  return self.rows[self.menuRows.menu.selectedIndex]
 end
 
 -- Returns the replay whose row is selected, nil for another row

@@ -74,6 +74,7 @@ end
 ---@field sfx string? the file of the character's sound the sound row is on, nil for a character without sounds
 ---@field sfxRow MenuRow the row picking one of the character's sounds, whose picker is refilled for another character
 ---@field page MenuPage
+---@field menuRows MenuRows
 ---@overload fun(sceneParams: table?): SoundTestScene
 local SoundTestScene = class(
   ---@param self SoundTestScene
@@ -131,7 +132,7 @@ function SoundTestScene:load()
     self.sfx = value
   end)
 
-  self.page = ui.MenuPage({title = "mm_music_test", textSizes = ui.MenuItem.TEXT_SIZES, rows = {
+  self.menuRows = ui.MenuRows({textSizes = ui.MenuItem.TEXT_SIZES, rows = {
     ui.SettingRows.createPickerRow("character", characterChoices, function()
       return self.characterId
     end, function(value)
@@ -160,7 +161,8 @@ function SoundTestScene:load()
         self:playSfx()
       end)
     end},
-  }, onBack = function()
+  }})
+  self.page = ui.MenuPage({content = self.menuRows, onBack = function()
     self:leave()
   end})
   self:showPage()
@@ -178,7 +180,7 @@ function SoundTestScene:pickCharacter(characterId)
   fillSfxChoices(self.sfxChoices, characterId)
   self.sfx = self.sfxChoices[1] and self.sfxChoices[1].value
   local names, values = ui.SettingRows.splitChoices(self.sfxChoices)
-  local sfxItem = self.page:findItem(self.sfxRow)
+  local sfxItem = self.menuRows:findItem(self.sfxRow)
   sfxItem.picker:setChoices(names, values, 1)
   if self.backgroundMusic == "character" then
     self:playBackgroundMusic()

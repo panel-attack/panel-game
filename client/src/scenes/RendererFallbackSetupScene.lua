@@ -11,6 +11,7 @@ local RendererSetting = require("client.src.graphics.RendererSetting")
 ---@field message Label the card's message naming the renderer the game restarted on
 ---@field answers ButtonRowMenuItem trying Vulkan again, then keeping the renderer
 ---@field page MenuPage
+---@field menuRows MenuRows
 ---@overload fun(sceneParams: {rendererName: string}): RendererFallbackSetupScene
 local RendererFallbackSetupScene = class(
 ---@param self RendererFallbackSetupScene
@@ -24,10 +25,10 @@ function(self, sceneParams)
   self.message = ui.MenuCard.createParagraph({text = "renderer_fallback_message", replacements = {sceneParams.rendererName}})
   self.card:addChild(self.message)
 
-  self.page = ui.MenuPage({title = "renderer_fallback_title", card = self.card, rowsAlignment = "center",
-                                                rows = {{title = "renderer_fallback_keep", createItem = function()
+  self.menuRows = ui.MenuRows({card = self.card, rowsAlignment = "center", rows = {{title = "renderer_fallback_keep", createItem = function()
     return self:createAnswers()
-  end}}, onBack = function()
+  end}}})
+  self.page = ui.MenuPage({content = self.menuRows, onBack = function()
     self.answers:goBackToCancelAnswer()
   end})
   self:showPage()

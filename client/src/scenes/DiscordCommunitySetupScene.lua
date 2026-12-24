@@ -18,6 +18,7 @@ local PARAGRAPHS = {"discord_message_line1", "discord_message_line2", "discord_m
 ---@field paragraphs Label[] the card's message
 ---@field answers ButtonRowMenuItem Next, then joining the server
 ---@field page MenuPage
+---@field menuRows MenuRows
 ---@overload fun(sceneParams: table?): DiscordCommunitySetupScene
 local DiscordCommunitySetupScene = class(
 ---@param self DiscordCommunitySetupScene
@@ -38,10 +39,10 @@ function(self, sceneParams)
     self.card:addChild(self.paragraphs[i])
   end
 
-  self.page = ui.MenuPage({title = "discord_welcome_title", card = self.card, rowsAlignment = "center",
-                                                rows = {{title = "discord_join_link", createItem = function()
+  self.menuRows = ui.MenuRows({card = self.card, rowsAlignment = "center", rows = {{title = "discord_join_link", createItem = function()
     return self:createAnswers()
-  end}}, onBack = function()
+  end}}})
+  self.page = ui.MenuPage({content = self.menuRows, onBack = function()
     self.answers:goBackToCancelAnswer()
   end})
   self:showPage()

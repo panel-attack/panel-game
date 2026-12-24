@@ -95,10 +95,10 @@ function LobbyRoomRows:createRows(lobbyData)
   return rows
 end
 
--- Writes the playing rooms' lines on the page again once a second, as their games' times go on, the only part of a line that
+-- Writes the playing rooms' lines on the lobby's menu again once a second, as their games' times go on, the only part of a line that
 -- changes without new lobby data
----@param page MenuPage
-function LobbyRoomRows:showTimes(page)
+---@param menuRows MenuRows
+function LobbyRoomRows:showTimes(menuRows)
   local now = os.time()
   if now == self.timesShownAt then
     return
@@ -108,7 +108,7 @@ function LobbyRoomRows:showTimes(page)
     local room = self.rooms[roomNumber]
     if room.state == "playing" then
       row.title = createRoomLine(room, self.players, self.netClient.serverTimeDelta)
-      local item = page:findItem(row)
+      local item = menuRows:findItem(row)
       if item then
         item.title:setText(row.title, nil, false)
       end
