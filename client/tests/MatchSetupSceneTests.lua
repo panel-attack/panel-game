@@ -3,6 +3,7 @@ local ChallengeMode = require("client.src.ChallengeMode")
 local ChallengeModeSave = require("client.src.ChallengeModeSave")
 local Player = require("client.src.Player")
 local GameModes = require("common.data.GameModes")
+local LeagueLadder = require("common.data.LeagueLadder")
 local LevelPresets = require("common.data.LevelPresets")
 local consts = require("common.engine.consts")
 local logger = require("common.lib.logger")
@@ -105,6 +106,29 @@ local function getSubtitle(column, name)
   return assert(column.rows[name].subtitle, "the row has no subtitle")
 end
 
+---@param column PlayerColumn
+---@param id string
+---@return ModTile
+local function openFolderOf(column, id)
+  while true do
+    local page = getPicker(column)
+    for _, line in ipairs(page.tileLines) do
+      for i, tile in ipairs(line.tiles) do
+        if tile.modId == id then
+          page.menu:setSelectedIndex(tableUtils.indexOf(page.menu.menuItems, line.row))
+          line.row:selectButton(i)
+          return tile
+        end
+      end
+    end
+    local folder = tableUtils.first(page.options.folder.folders, function(inner)
+      return tableUtils.contains(inner.allIds, id)
+    end)
+    assert(folder, "a folder holds " .. id)
+    page.options.onOpenFolder(folder)
+  end
+end
+
 -- Moves the selection of the player's column onto the row of the setting
 ---@param column PlayerColumn
 ---@param name PlayerSettingName
@@ -146,6 +170,113 @@ local function testEveryModeFitsTheCanvas()
   end
   GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   logger.trace("passed test testEveryModeFitsTheCanvas")
+end
+
+-- An element that doesn't fit its parent stops a debug build, so laying the overlay out is the check
+local function testTheInputDevicesOfTwoPlayersFitAPhone()
+  for _, size in ipairs({{375, 667}, {320, 568}}) do
+    GAME:setCanvasSize(size[1], size[2])
+    local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 2)
+    local scene = openScene(room)
+    local overlay = scene.inputDeviceOverlay
+    overlay:open()
+    scene:layOut()
+    for i, slot in ipairs(overlay.playerSlots) do
+      assertIsOnCanvas(slot, "the slot of player " .. i .. " on a canvas " .. size[1] .. " wide")
+    end
+    overlay:close()
+    closeRoom(room)
+  end
+  GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  logger.trace("passed test testTheInputDevicesOfTwoPlayersFitAPhone")
+end
+
+-- Opens a room with an opponent in which everyone has a long rating that just changed, a ping and wins, and is ready
+---@param test fun(scene: MatchSetupScene)
+local function withLongStats(test)
+  local pingOf = GAME.netClient.pingOf
+  GAME.netClient.pingOf = function()
+    return {average = 145, jitter = 5}
+  end
+  local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
+  local ladder = LeagueLadder({{name = "Grandmaster"}})
+  for _, player in ipairs(room.players) do
+    player:setRatingInfo({new = 2040}, ladder)
+    player:setRatingInfo({new = 2052}, ladder)
+    player:setWinCount(12)
+    player:setWinrate(100)
+    player:setWantsReady(true)
+    player:setLoaded(true)
+  end
+  test(openScene(room))
+  GAME.netClient.pingOf = pingOf
+  closeRoom(room)
+end
+
+---@param label Label
+---@param name string
+local function assertIsReadable(label, name)
+  assert(not label.isCut, name .. " is cut: " .. label.fittedText)
+  assert(label.shownFontSize >= 11, name .. " is shrunk to " .. label.shownFontSize)
+  assert(label.drawable:getWidth() <= label.layoutRect.width, name .. " is wider than its label")
+end
+
+local function testLongStatsCanBeRead()
+  for _, size in ipairs({{consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT}, {375, 667}}) do
+    GAME:setCanvasSize(size[1], size[2])
+    withLongStats(function(scene)
+      assertIsReadable(scene.columns[1].statsLabel, "the header at " .. size[1])
+      assertIsReadable(getPanel(scene).cards[1].statsLabel, "the opponent's card at " .. size[1])
+    end)
+  end
+  GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  logger.trace("passed test testLongStatsCanBeRead")
+end
+
+local function testTheRatingIsOnlyOnTheLeaguePicture()
+  withLongStats(function(scene)
+    local card = getPanel(scene).cards[1]
+    assert(not card.leagueArea.hidden, "the picture of the league shows")
+    assert(not card.statsLabel.text:find("2052", 1, true), "the rating is in the stats too: " .. card.statsLabel.text)
+    assert(card.statsLabel.text:find("Grandmaster (+12)", 1, true), "the league and the change are in " .. card.statsLabel.text)
+  end)
+  logger.trace("passed test testTheRatingIsOnlyOnTheLeaguePicture")
+end
+
+---@param pictures UiElement
+---@param player Player
+---@param name string
+local function assertShowsPanelsOfLevel(pictures, player, name)
+  local count = player.settings.levelData.colors + 1
+  assert(#pictures.children == count, name .. " shows " .. #pictures.children .. " panels rather than " .. count)
+end
+
+local function testThePanelsShowEveryColorOfTheLevel()
+  for _, size in ipairs({{consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT}, {375, 667}}) do
+    GAME:setCanvasSize(size[1], size[2])
+    local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
+    local scene = openScene(room)
+    local column, card = scene.columns[1], getPanel(scene).cards[1]
+    for _, level in ipairs({10, 5}) do
+      for _, player in ipairs(room.players) do
+        player:setLevelData(LevelPresets.getModern(level))
+      end
+      scene:layOut()
+      local name = " at level " .. level .. " and a width of " .. size[1]
+      assertShowsPanelsOfLevel(column.rows.panels.picture, room.players[1], "the row" .. name)
+      if not card.options.isCompact then
+        assertShowsPanelsOfLevel(card.pictureAreas[PickableMods.panels].children[1], room.players[2], "the card" .. name)
+      end
+      column:openPicker(PickableMods.panels)
+      local tile = openFolderOf(column, visiblePanels[1])
+      scene:layOut()
+      assertShowsPanelsOfLevel(tile.picture, room.players[1], "the picker" .. name)
+      column:showPicker(nil)
+    end
+    closeRoom(room)
+  end
+  GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  logger.trace("passed test testThePanelsShowEveryColorOfTheLevel")
 end
 
 local function testFourLocalPlayersFitALandscapeCanvas()
@@ -270,29 +401,6 @@ local function withSuperSelectPicker(test)
   closeRoom(room)
 end
 
----@param column PlayerColumn
----@param id string
----@return ModTile
-local function openFolderOf(column, id)
-  while true do
-    local page = getPicker(column)
-    for _, line in ipairs(page.tileLines) do
-      for i, tile in ipairs(line.tiles) do
-        if tile.modId == id then
-          page.menu:setSelectedIndex(tableUtils.indexOf(page.menu.menuItems, line.row))
-          line.row:selectButton(i)
-          return tile
-        end
-      end
-    end
-    local folder = tableUtils.first(page.options.folder.folders, function(inner)
-      return tableUtils.contains(inner.allIds, id)
-    end)
-    assert(folder, "a folder holds " .. id)
-    page.options.onOpenFolder(folder)
-  end
-end
-
 local function testHoldingACharacterPicksItsStageAndPanels()
   withSuperSelectPicker(function(scene, column, player, character)
     openFolderOf(column, character.id)
@@ -352,8 +460,8 @@ local function testAPickerOpenedOnRandomOverFoldersOffersNoHold()
     local top = PickableMods.getTopFolder(PickableMods.character)
     local page = ModPickerPage({
       kind = PickableMods.character, folder = {node = top.node, folders = {top}, modIds = {visibleCharacters[1]}, allIds = top.allIds},
-      isTop = true, player = player, width = column.options.width, onPick = function() end, onOpenFolder = function() end,
-      onBack = function() end
+      isTop = true, player = player, colorCount = 5, width = column.options.width, onPick = function() end,
+      onOpenFolder = function() end, onBack = function() end
     })
     assert(page.menu.selectedIndex == 1 and not page:getSelectedTile(), "it opens on the row of random")
     local prompt = assert(page.prompt, "the picker has a prompt")
@@ -727,6 +835,10 @@ local function testTheSettingPicksTheScene()
 end
 
 testEveryModeFitsTheCanvas()
+testTheInputDevicesOfTwoPlayersFitAPhone()
+testLongStatsCanBeRead()
+testTheRatingIsOnlyOnTheLeaguePicture()
+testThePanelsShowEveryColorOfTheLevel()
 testFourLocalPlayersFitALandscapeCanvas()
 testTheLoadingPictureIsAsLargeInANarrowColumn()
 testAResizedCanvasMakesTheColumnsAgain()

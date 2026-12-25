@@ -49,6 +49,7 @@ end
 ---@class ModRowOptions : MenuItemOptions
 ---@field kind PickableModKind
 ---@field player Player
+---@field room BattleRoom
 ---@field animator Animator
 ---@field pictureHeight number
 
@@ -56,6 +57,7 @@ end
 ---@class ModRow : ButtonMenuItem
 ---@field kind PickableModKind
 ---@field player Player
+---@field room BattleRoom
 ---@field animator Animator
 ---@field pictureHeight number
 ---@field picture UiElement? nil until the pick is first shown
@@ -67,12 +69,16 @@ local ModRow = class(
 function(self, options)
   self.kind = options.kind
   self.player = options.player
+  self.room = options.room
   self.animator = options.animator
   self.pictureHeight = options.pictureHeight
   self.pictureArea = PopInElement({})
   self:addChild(self.pictureArea)
   self:showPick()
   self.player:connectSignal(self.kind.changedSignal, self, self.onPickChanged)
+  if self.kind == PickableMods.panels then
+    self.player:connectSignal("levelDataChanged", self, self.showPick)
+  end
 end, ui.ButtonMenuItem)
 ModRow.TYPE = "ModRow"
 
@@ -84,7 +90,7 @@ function ModRow:showPick()
   if previousPicture then
     previousPicture:detach()
   end
-  local picture = self.kind.createPicture(id, self.pictureHeight)
+  local picture = self.kind.createPicture(id, self.pictureHeight, self.room:getPanelColorCount(self.player))
   self.picture = picture
   self.pictureArea:addChild(picture)
 end
@@ -120,8 +126,8 @@ local function createModRow(kind, options)
   elseif kind == PickableMods.character then
     pictureHeight = CHARACTER_PICTURE_HEIGHT
   end
-  return ModRow({title = kind.title, subtitle = "", leastWidth = 0, kind = kind, player = options.player, animator = options.animator,
-                 pictureHeight = pictureHeight}, function(row)
+  return ModRow({title = kind.title, subtitle = "", leastWidth = 0, kind = kind, player = options.player, room = options.room,
+                 animator = options.animator, pictureHeight = pictureHeight}, function(row)
     row:playValidationSfx()
     options.openPicker(kind)
   end)

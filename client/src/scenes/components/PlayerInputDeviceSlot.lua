@@ -6,7 +6,7 @@ local inputManager = require("client.src.inputManager")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local InputPromptRenderer = require("client.src.graphics.InputPromptRenderer")
 
-local PLAYER_SLOT_SIZE = 150
+local SIZING = {horizontal = Layout.grow(100, 150), vertical = Layout.fixed(150)}
 local DEVICE_ICON_SIZE = 64
 local CORNER_RADIUS = 16
 local BORDER_WIDTH = 2
@@ -38,7 +38,7 @@ local PlayerInputDeviceSlot = class(function(self, options)
   self.maxPopScale = 1.12
   self.popAnimationSpeed = 1
 
-  self:setFixedSize(PLAYER_SLOT_SIZE, PLAYER_SLOT_SIZE)
+  self:setLayoutRule("sizing", SIZING)
 
   self:createPlayerNumberImage()
   self:createDeviceIcon()

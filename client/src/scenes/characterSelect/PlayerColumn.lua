@@ -26,7 +26,7 @@ local SELECTION_FRAME_REACH = 18
 local CLIPPED_MENU_PADDING = {left = 0, right = 0, top = SELECTION_FRAME_REACH, bottom = SELECTION_FRAME_REACH}
 local CLIPPED_MENU_CLIP = {vertical = true}
 local FILLS = {horizontal = Layout.GROW, vertical = Layout.GROW}
-local LEAST_WIDTH_FOR_READY_BESIDE_NAME = 360
+local LEAST_WIDTH_FOR_READY_BESIDE_NAME = 400
 local LINE_SIZING = {horizontal = Layout.GROW, vertical = Layout.FIT}
 
 ---@class PlayerColumnOptions : UiElementOptions
@@ -149,11 +149,18 @@ function PlayerColumn:createHeader()
   return header
 end
 
+-- Shows the player's rating and win rate, or only the rating where they don't both fit
 function PlayerColumn:refreshStats()
   local countsWins = self.options.setup.countsWins
   self.statsLabel:setHiddenAndFloating(not countsWins)
   if countsWins then
-    self.statsLabel:setText(PlayerTexts.join(PlayerTexts.listStats(self.player, self.options.room.online)), nil, false)
+    local player = self.player
+    local ratingText, ratingWithLeague
+    if self.options.room.online then
+      ratingText = PlayerTexts.getRatingText(player)
+      ratingWithLeague = PlayerTexts.addLeague(player, ratingText)
+    end
+    self.statsLabel:setTextOrShorter(PlayerTexts.join(PlayerTexts.listStats(player, ratingWithLeague)), {ratingWithLeague, ratingText})
   end
 end
 
@@ -387,6 +394,7 @@ function PlayerColumn:openFolder(kind, folder, pickerBelow)
     folder = folder,
     isTop = pickerBelow == nil,
     player = self.player,
+    colorCount = self.options.room:getPanelColorCount(self.player),
     width = self.options.width,
     onPick = function(id, isSuperSelect)
       self:pick(kind, id, isSuperSelect)

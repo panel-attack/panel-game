@@ -26,6 +26,7 @@ local LEAST_WIDTH_FOR_ALL_TILES = 360
 ---@field folder PickableModFolder
 ---@field isTop boolean whether the page is the picker's first, which offers random
 ---@field player Player
+---@field colorCount integer how many colors the player's level has
 ---@field width number
 ---@field onPick fun(id: string, isSuperSelect: boolean)
 ---@field onOpenFolder fun(folder: PickableModFolder)
@@ -126,7 +127,7 @@ function ModPickerPage:createFolderRow(folder)
   local kind = self.options.kind
   local pictures = {}
   for i = 1, math.min(kind.picturesPerFolder, #folder.allIds) do
-    pictures[i] = kind.createPicture(folder.allIds[i], FOLDER_PICTURE_HEIGHT)
+    pictures[i] = kind.createPicture(folder.allIds[i], FOLDER_PICTURE_HEIGHT, self.options.colorCount)
   end
   pictures[#pictures + 1] = ui.ImageContainer({image = GAME.theme:loadMenuImage("ArrowRight"),
                                                layoutRules = {sizing = Layout.fixedSize(20, 20)}})
@@ -154,7 +155,8 @@ function ModPickerPage:createItems()
     table.insert(tileIds, 1, randomId)
   elseif randomId then
     local name, translate = PickableMods.getName(options.kind, randomId)
-    items[1] = self:createRow(name, translate, nil, {options.kind.createPicture(randomId, FOLDER_PICTURE_HEIGHT)}, function()
+    local picture = options.kind.createPicture(randomId, FOLDER_PICTURE_HEIGHT, options.colorCount)
+    items[1] = self:createRow(name, translate, nil, {picture}, function()
       options.onPick(randomId, false)
     end)
   end
@@ -184,7 +186,8 @@ function ModPickerPage:addTileLines(items, ids)
   for first = 1, #ids, perLine do
     local tiles = {}
     for i = first, math.min(first + perLine - 1, #ids) do
-      tiles[#tiles + 1] = ModTile({kind = options.kind, modId = ids[i], width = tileWidth, isPicked = ids[i] == pickedId,
+      tiles[#tiles + 1] = ModTile({kind = options.kind, modId = ids[i], colorCount = options.colorCount, width = tileWidth,
+                                   isPicked = ids[i] == pickedId,
                                    onPick = function(tile, isSuperSelect)
                                      options.onPick(tile.modId, isSuperSelect)
                                    end})

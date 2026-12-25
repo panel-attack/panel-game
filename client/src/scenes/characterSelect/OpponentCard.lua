@@ -100,6 +100,9 @@ function OpponentCard:connectToPlayer()
   if not player:isHuman() then
     return
   end
+  if not self.options.isCompact then
+    player:connectSignal("levelDataChanged", self, showPanels)
+  end
   for _, signalName in ipairs({"levelChanged", "styleChanged", "difficultyChanged", "startingSpeedChanged"}) do
     player:connectSignal(signalName, self, OpponentCard.showLevel)
   end
@@ -204,21 +207,55 @@ function OpponentCard:showPick(kind)
   elseif kind == PickableMods.panels then
     height = PANELS_HEIGHT
   end
-  showOnly(self.pictureAreas[kind], kind.createPicture(id, height))
+  showOnly(self.pictureAreas[kind], kind.createPicture(id, height, self.options.room:getPanelColorCount(self.player)))
 end
 
--- Shows the player's stats a line each, or only the first of them on a compact card
-function OpponentCard:showStats()
-  local options = self.options
-  local stats = PlayerTexts.listStats(self.player, options.room.online)
-  local text = table.concat(stats, "\n")
-  local opponentText = options.room:getOpponentText()
-  if opponentText then
-    text = opponentText
-  elseif options.isCompact then
-    text = stats[1]
+---@return love.Texture? # the picture of the player's league, nil without a league or where the theme has none
+function OpponentCard:getLeaguePicture()
+  local league = self.player.league
+  return league and GAME.theme:loadLeaguePicture(league.name)
+end
+
+-- Returns what the stats say of the player's rating and a shorter text for where that doesn't fit, nil offline. The picture of the
+-- league already has the rating on it, so beside one they say only the league and how the rating changed.
+---@return string? text
+---@return string? shorterText
+function OpponentCard:getRatingTexts()
+  local player = self.player
+  local league = player.league
+  if not self.options.room.online then
+    return nil, nil
+  elseif league and self:getLeaguePicture() then
+    local change = PlayerTexts.getRatingChange(player)
+    if change then
+      return PlayerTexts.addLeague(player, change), change
+    end
+    return league.name, league.name
   end
-  self.statsLabel:setText(text, nil, false)
+  local ratingText = PlayerTexts.getRatingText(player)
+  return PlayerTexts.addLeague(player, ratingText), ratingText
+end
+
+-- Returns the player's stats a line each, or only the first of them on a compact card
+---@param ratingText string?
+---@return string
+function OpponentCard:getStatsText(ratingText)
+  local stats = PlayerTexts.listStats(self.player, ratingText)
+  if self.options.isCompact then
+    return stats[1]
+  end
+  return table.concat(stats, "\n")
+end
+
+-- Shows what the room says of its opponent, or else the player's stats
+function OpponentCard:showStats()
+  local opponentText = self.options.room:getOpponentText()
+  if opponentText then
+    self.statsLabel:setText(opponentText, nil, false)
+  else
+    local ratingText, shorterRatingText = self:getRatingTexts()
+    self.statsLabel:setTextOrShorter(self:getStatsText(ratingText), {self:getStatsText(shorterRatingText)})
+  end
 end
 
 function OpponentCard:showLevel()
@@ -232,11 +269,11 @@ function OpponentCard:showLevel()
   end
 end
 
--- Shows the rating in the stats and over the picture of its league, where the theme has one
+-- Shows the rating over the picture of its league, or in the stats where there is no picture
 function OpponentCard:showRating()
   self:showStats()
   local league = self.player.league
-  local picture = league and GAME.theme:loadLeaguePicture(league.name)
+  local picture = self:getLeaguePicture()
   self.leagueArea:setHiddenAndFloating(not picture)
   if not league or not picture then
     return

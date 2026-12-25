@@ -37,6 +37,7 @@ end
 ---@class ModTileOptions : MenuItemOptions
 ---@field kind PickableModKind
 ---@field modId string
+---@field colorCount integer how many colors the player's level has
 ---@field width number
 ---@field isPicked boolean whether the player has the mod
 ---@field onPick fun(tile: ModTile, isSuperSelect: boolean)
@@ -68,8 +69,8 @@ function(self, options)
   self:setLayoutRule("childAlignment", Layout.CENTER)
   self:setLayoutRule("childGap", PART_GAP)
   self:setLayoutRule("padding", PADDING)
-  local pictureHeight = kind.getTilePictureHeight(options.width)
-  self.picture = kind.createPicture(options.modId, pictureHeight)
+  local pictureHeight = kind.getTilePictureHeight(options.width, options.colorCount)
+  self.picture = kind.createPicture(options.modId, pictureHeight, options.colorCount)
   self:addChild(self.picture)
   self.title = createTitle(kind, options.modId, options.width - PADDING.left - PADDING.right,
                            height - PADDING.top - PADDING.bottom - PART_GAP - pictureHeight * kind.pictureHeightShare)

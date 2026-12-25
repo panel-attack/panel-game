@@ -2,6 +2,7 @@ local logger = require("common.lib.logger")
 local Player = require("client.src.Player")
 local tableUtils = require("common.lib.tableUtils")
 local GameModes = require("common.data.GameModes")
+local LevelPresets = require("common.data.LevelPresets")
 local class = require("common.lib.class")
 local Signal = require("common.lib.signal")
 local MessageTransition = require("client.src.scenes.Transitions.MessageTransition")
@@ -140,7 +141,7 @@ function BattleRoom.createFromServerMessage(message, leagueLadder)
     end
   end
 
-  battleRoom:updateRankedStatus(message.ranked)
+  battleRoom:updateRankedStatus(message.ranked, table.concat(message.reasons or {}, "\n"))
 
   battleRoom:restoreInputConfigurations()
   GAME.netClient:registerPlayerUpdates(battleRoom)
@@ -413,6 +414,13 @@ function BattleRoom:getStackSettings(player, matchOverrides)
 end
 
 ---@param player MatchParticipant
+---@return integer # how many colors, without shock, the player's panels have; a challenger, who has no level, has the first level's
+function BattleRoom:getPanelColorCount(player)
+  local levelData = self:getStackSettings(player).levelData or LevelPresets.getModern(1)
+  return levelData.colors
+end
+
+---@param player MatchParticipant
 ---@return boolean # whether the player picks the level they play at, rather than the room setting it or a computer having none
 function BattleRoom:isLevelPickedBy(player)
   return player:isHuman() and self.stackSettingOverrides[player] == nil
@@ -581,9 +589,8 @@ end
 -- may get unregistered from the match in case of abortion
 ---@param match ClientMatch
 function BattleRoom:onMatchEnded(match)
-  self.matchesPlayed = self.matchesPlayed + 1
-
   if not match.engine.aborted then
+    self.matchesPlayed = self.matchesPlayed + 1
     local winner = match:getSoleWinner()
     if winner then
       match:getStackOfPlayer(winner).character:playWinSfx()
@@ -591,6 +598,9 @@ function BattleRoom:onMatchEnded(match)
       if not self.online then
         winner:incrementWinCount()
       end
+    end
+    if not self.online then
+      self:updateWinrates()
     end
     if self.online and match:hasLocalPlayer() then
       GAME.netClient:reportLocalGameResult(match:getWinners(), match.engine.gameOverClock)

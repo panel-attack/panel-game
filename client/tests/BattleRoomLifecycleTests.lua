@@ -912,6 +912,46 @@ end
 
 testOpeningYourOwnSinglePlayerRoomIsQuiet()
 
+local function testASpectatorHearsWhyTheRoomIsCasual()
+  whileOnline(function()
+    local t = aliceInARoomWithBen()
+    local room = t.server.playerToRoom[t.alice]
+    room.ranked, room.rankedReasons = false, {"Levels don't match", "Players' ratings are too far apart"}
+    local granted = json.decode(json.encode(ServerProtocol.spectateRequestGranted(room).messageText))
+    local watched = BattleRoom.createFromServerMessage(ServerMessages.sanitizeServerMessage(granted))
+    releaseAliceInARoomWithBen(t, {})
+    assertEqual(watched.rankedComments, "Levels don't match\nPlayers' ratings are too far apart", "the reasons")
+  end)
+end
+
+testASpectatorHearsWhyTheRoomIsCasual()
+
+local function testAnOfflineMatchChangesTheWinRates()
+  local room = BattleRoom(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS))
+  local first, second = Player("First", 1, true), Player("Second", 2, true)
+  room:addPlayer(first)
+  room:addPlayer(second)
+  ---@param winner Player?
+  ---@param isAborted boolean
+  local function endMatch(winner, isAborted)
+    ---@diagnostic disable-next-line: missing-fields
+    room:onMatchEnded({
+      ---@diagnostic disable-next-line: missing-fields
+      engine = {aborted = isAborted},
+      getSoleWinner = function() return winner end,
+      getStackOfPlayer = function() return {character = {playWinSfx = function() end}} end,
+    })
+  end
+  endMatch(first, false)
+  assert(first.winrate == 100 and second.winrate == 0, "after a win they are " .. first.winrate .. " and " .. second.winrate)
+  endMatch(nil, true)
+  assert(first.winrate == 100, "a match that was left counts for nobody, but the winner is at " .. first.winrate)
+  endMatch(second, false)
+  assert(first.winrate == 50 and second.winrate == 50, "after a win each they are " .. first.winrate .. " and " .. second.winrate)
+end
+
+testAnOfflineMatchChangesTheWinRates()
+
 -- The tests above stand in for the connection, the server and the navigation stack. Nothing of that may outlive them:
 -- the next test file runs in the same game.
 local function testEverythingTheTestsTouchedIsBack()

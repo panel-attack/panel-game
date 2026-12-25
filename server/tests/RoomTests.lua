@@ -2,6 +2,7 @@
 local Room = require("server.Room")
 local ClientMessages = require("server.ClientMessages")
 local ClientProtocol = require("common.network.ClientProtocol")
+local ServerProtocol = require("common.network.ServerProtocol")
 local ServerTesting = require("server.tests.ServerTesting")
 local GameModes = require("common.data.GameModes")
 
@@ -395,6 +396,39 @@ local function testTurningRankedOffIsTold()
   queue:clear()
 end
 
+local function testAPlayersChoiceIsToldInARoomThatIsCasualAnyway()
+  local p1, p2 = ServerTesting.players[1], ServerTesting.players[2]
+  p1:updateSettings({level = 10, wants_ranked_match = true, wants_ready = false})
+  p2:updateSettings({level = 10, wants_ranked_match = true, wants_ready = false})
+  local leaderboard = {
+    getRating = function() return 1500 end,
+    getPlacementProgress = function() end,
+    getLeagueName = function() return "Gold" end,
+    rating_adjustment_approved = function() return false, {"Levels don't match"} end,
+  }
+  local room = Room(1, {p1, p2}, GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), leaderboard)
+  local queue = p2.connection.outgoingMessageQueue
+  queue:clear()
+  p1:updateSettings({wants_ranked_match = false})
+  assert(takeLastRankedStatus(queue) == false, "the opponent should be told of the change")
+  assert(room.rankedReasons[1] == p1.name .. " doesn't want ranked", "the reason is still " .. room.rankedReasons[1])
+  room:close()
+  p1.connection.outgoingMessageQueue:clear()
+  queue:clear()
+end
+
+local function testJoiningARoomTellsWhyItIsCasual()
+  local room, p1, p2 = getRoom()
+  room.rankedReasons = {"Levels don't match"}
+  for _, message in ipairs({ServerProtocol.createRoom(room), ServerProtocol.spectateRequestGranted(room)}) do
+    local content = message.messageText.content
+    assert(content.reasons and content.reasons[1] == "Levels don't match", message.messageText.type .. " leaves the reason out")
+  end
+  room:close()
+  p1.connection.outgoingMessageQueue:clear()
+  p2.connection.outgoingMessageQueue:clear()
+end
+
 basicTest()
 replayWinnerTest()
 anonymousReplayTest()
@@ -409,4 +443,6 @@ testGamesEndingOnTheSameFrameAreNotADesync()
 testAClientThatSendsNoFrameIsNotADesync()
 testDisagreeingOutcomesAreLoggedAsADesyncWithTheirFrames()
 testTurningRankedOffIsTold()
+testAPlayersChoiceIsToldInARoomThatIsCasualAnyway()
+testJoiningARoomTellsWhyItIsCasual()
 testAGameOverClockThatIsNotAWholeNumberIsDropped()

@@ -8,7 +8,6 @@ local StageLoader = require("client.src.mods.StageLoader")
 local PanelLoader = require("client.src.mods.PanelLoader")
 
 local SHOCK_PANEL_COLOR = 8
-local SHOWN_PANEL_COLORS = {1, 2, 3, 4, 5, SHOCK_PANEL_COLOR}
 local PANEL_GAP = 2
 
 ---@param image love.Texture
@@ -31,8 +30,9 @@ end
 ---@field getMods fun(): table<string, table> every mod by id
 ---@field getVisibleIds fun(): string[] the mods offered, in the player's order
 ---@field getTree fun(): ModFolderTree
----@field createPicture fun(id: string, height: number): UiElement its height fixed: the given one, or half of it for panels
----@field getTilePictureHeight fun(tileWidth: number): number the height to give createPicture for a tile
+---@field createPicture fun(id: string, height: number, colorCount: integer): UiElement its height fixed: the given one, or half of
+--- it for panels, which show as many colors and shock
+---@field getTilePictureHeight fun(tileWidth: number, colorCount: integer): number the height to give createPicture for a tile
 ---@field pictureHeightShare number how much of the height createPicture is given its picture takes
 ---@field pick fun(player: Player, id: string)
 
@@ -117,17 +117,19 @@ PickableMods.panels = {
   getTree = function()
     return PanelLoader.tree
   end,
-  createPicture = function(id, height)
+  createPicture = function(id, height, colorCount)
     local pictures = ui.UiElement({layoutRules = {sizing = {horizontal = Layout.FIT, vertical = Layout.fixed(height / 2)},
                                                   childGap = PANEL_GAP}})
-    for _, color in ipairs(SHOWN_PANEL_COLORS) do
-      pictures:addChild(createPicture(panels[id].displayIcons[color], height / 2, height / 2))
+    local icons = panels[id].displayIcons
+    for color = 1, colorCount do
+      pictures:addChild(createPicture(icons[color], height / 2, height / 2))
     end
+    pictures:addChild(createPicture(icons[SHOCK_PANEL_COLOR], height / 2, height / 2))
     return pictures
   end,
-  getTilePictureHeight = function(tileWidth)
-    local count = #SHOWN_PANEL_COLORS
-    local fittingWidth = math.floor((tileWidth - 8 - (count - 1) * PANEL_GAP) / count)
+  getTilePictureHeight = function(tileWidth, colorCount)
+    local panelCount = colorCount + 1
+    local fittingWidth = math.floor((tileWidth - 8 - colorCount * PANEL_GAP) / panelCount)
     return 2 * math.min(28, fittingWidth)
   end,
   pick = function(player, id)

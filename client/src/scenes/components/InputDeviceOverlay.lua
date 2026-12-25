@@ -3,7 +3,6 @@ local UiElement = require("client.src.ui.UIElement")
 local Layout = require("client.src.ui.Layout")
 local Label = require("client.src.ui.Label")
 local PillMenuItem = require("client.src.ui.PillMenuItem")
-local StackPanel = require("client.src.ui.StackPanel")
 local PlayerInputDeviceSlot = require("client.src.scenes.components.PlayerInputDeviceSlot")
 local inputManager = require("client.src.inputManager")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
@@ -14,12 +13,12 @@ local Theme = require("client.src.mods.Theme")
 
 local HOLD_THRESHOLD = 0.25
 local AUTO_CLOSE_DELAY = 0.25
-local PLAYER_SLOT_SIZE = 150
 local CARD_PADDING = 26
 local CARD_GAP = 18
+local SLOT_GAP = 20
 local LEAST_CARD_MARGIN = 12
 local MOST_CARD_WIDTH = 712
-local TEXT_SIZING = {horizontal = Layout.GROW, vertical = Layout.FIT}
+local LINE_SIZING = {horizontal = Layout.GROW, vertical = Layout.FIT}
 
 -- Modal overlay that blocks game start until all local players have assigned input devices using hold-to-confirm interaction
 ---@class InputDeviceOverlay : UiElement
@@ -35,7 +34,7 @@ local TEXT_SIZING = {horizontal = Layout.GROW, vertical = Layout.FIT}
 ---@field onCancel fun()? Callback invoked when user cancels overlay
 ---@field titleLabel Label Title text element
 ---@field subtitleLabel Label Subtitle text element
----@field slotsContainer StackPanel Container for player slots
+---@field slotsContainer UiElement Container for player slots
 ---@field backButton PillMenuItem Button to exit input configuration
 ---@field card UiElement holds everything the overlay shows
 ---@field cancelHintLabel Label Hint text for escape key to cancel
@@ -99,13 +98,10 @@ end
 -- Builds the main UI elements for the overlay
 function InputDeviceOverlay:buildUi()
   self.titleLabel = Label({text = "hold_button_device", fontSize = 28, wraps = true, textAlign = "center",
-                           layoutRules = {sizing = TEXT_SIZING}}, Theme.FONT_NAMES.HEADING, Theme.TEXT_COLOR_NAMES.NORMAL)
+                           layoutRules = {sizing = LINE_SIZING}}, Theme.FONT_NAMES.HEADING, Theme.TEXT_COLOR_NAMES.NORMAL)
   self.subtitleLabel = Label({text = "or_touch_player_slot", fontSize = 17, wraps = true, textAlign = "center",
-                              layoutRules = {sizing = TEXT_SIZING}}, Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.SUBTITLE)
-  self.slotsContainer = StackPanel({
-    alignment = "left",
-    layoutRules = {sizing = {vertical = Layout.fixed(PLAYER_SLOT_SIZE)}}
-  })
+                              layoutRules = {sizing = LINE_SIZING}}, Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.SUBTITLE)
+  self.slotsContainer = UiElement({layoutRules = {sizing = LINE_SIZING, childGap = SLOT_GAP, childAlignment = Layout.CENTER}})
   self.backButton = PillMenuItem.create(loc("leave"), function()
     self:onBackPressed()
   end)
@@ -157,11 +153,6 @@ function InputDeviceOverlay:buildPlayerSlots()
     local slot = PlayerInputDeviceSlot({playerNumber = i, parentOverlay = self})
     self.playerSlots[i] = slot
     self.slotsContainer:addChild(slot)
-
-    if i < #players then
-      local spacer = UiElement({layoutRules = {sizing = Layout.fixedSize(20, PLAYER_SLOT_SIZE)}})
-      self.slotsContainer:addChild(spacer)
-    end
 
     local assignedInputConfig = player.inputConfiguration
     if assignedInputConfig then

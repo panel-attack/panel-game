@@ -75,7 +75,7 @@ function(self, roomNumber, players, gameMode, leaderboard)
     self.ranked, self.rankedReasons = self:rating_adjustment_approved()
   else
     self.ranked = false
-    self.rankedReasons = { "No leaderboard attached to the room" }
+    self.rankedReasons = {}
   end
 
   self:prepare_character_select()
@@ -94,11 +94,9 @@ end
 function Room:onPlayerSettingsUpdate(player)
   if self:state() == "character select" then
     if self.leaderboard then
-      if self.ranked or player.wants_ranked_match then
-        logger.debug("about to check for rating_adjustment_approval for " .. player.name)
-        self.ranked, self.rankedReasons = self:rating_adjustment_approved()
-        self:broadcastJson(ServerProtocol.updateRankedStatus(self.roomNumber, self.ranked, self.rankedReasons))
-      end
+      logger.debug("about to check for rating_adjustment_approval for " .. player.name)
+      self.ranked, self.rankedReasons = self:rating_adjustment_approved()
+      self:broadcastJson(ServerProtocol.updateRankedStatus(self.roomNumber, self.ranked, self.rankedReasons))
     end
 
     if tableUtils.trueForAll(self.players, ServerPlayer.isReady) then
