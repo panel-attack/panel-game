@@ -208,6 +208,13 @@ function BattleRoom:updateWinrates()
   end
 end
 
+-- Counts a match that has a result, once the players' wins include it. Online that is up to the server, which counts some aborts
+-- as losses.
+function BattleRoom:countPlayedMatch()
+  self.matchesPlayed = self.matchesPlayed + 1
+  self:updateWinrates()
+end
+
 -- returns the total amount of games played, derived from the sum of wins across all players
 -- (this means draws don't count as games, reference BattleRoom.matchesPlayed if you want draws included)
 function BattleRoom:totalGames()
@@ -590,7 +597,6 @@ end
 ---@param match ClientMatch
 function BattleRoom:onMatchEnded(match)
   if not match.engine.aborted then
-    self.matchesPlayed = self.matchesPlayed + 1
     local winner = match:getSoleWinner()
     if winner then
       match:getStackOfPlayer(winner).character:playWinSfx()
@@ -600,7 +606,7 @@ function BattleRoom:onMatchEnded(match)
       end
     end
     if not self.online then
-      self:updateWinrates()
+      self:countPlayedMatch()
     end
     if self.online and match:hasLocalPlayer() then
       GAME.netClient:reportLocalGameResult(match:getWinners(), match.engine.gameOverClock)

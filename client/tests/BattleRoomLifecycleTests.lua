@@ -952,6 +952,43 @@ end
 
 testAnOfflineMatchChangesTheWinRates()
 
+-- Ben wins a match, then Alice aborts one without having fallen behind, which the server counts as another win for Ben
+local function testAnAbortTheServerCountsAsALossCountsInTheWinRates()
+  whileOnline(function(sent)
+    local t = aliceInARoomWithBen()
+    GAME.navigationStack.pop = function() end
+    local function replaceAlicesReportWithBensWin()
+      table.clear(sent)
+      ServerTesting.receiveMessage(t.alice, ClientProtocol.reportLocalGameResult(t.ben.player_number).messageText)
+    end
+    local matches = {}
+    for i, endMatch in ipairs({endTheMatch, ClientMatch.abort}) do
+      bothReadyUp(t)
+      deliverToClient(t.socket, t.alice)
+      GAME.netClient:update()
+      matches[i] = t.room.match
+      ServerTesting.clearOutgoingMessages({t.alice, t.ben})
+      table.clear(sent)
+
+      endMatch(matches[i])
+      if endMatch == endTheMatch then
+        replaceAlicesReportWithBensWin()
+      end
+      ServerTesting.receiveMessage(t.ben, ClientProtocol.reportLocalGameResult(t.ben.player_number).messageText)
+      deliverToServer(sent, t.server, t.alice)
+      deliverToClient(t.socket, t.alice)
+      GAME.netClient:update()
+    end
+
+    releaseAliceInARoomWithBen(t, matches)
+    assertEqual(t.remotePlayer.wins, 2, "Ben's wins")
+    assertEqual(t.remotePlayer.winrate, 100, "Ben's win rate")
+    assertEqual(t.localPlayer.winrate, 0, "Alice's win rate")
+  end)
+end
+
+testAnAbortTheServerCountsAsALossCountsInTheWinRates()
+
 -- The tests above stand in for the connection, the server and the navigation stack. Nothing of that may outlive them:
 -- the next test file runs in the same game.
 local function testEverythingTheTestsTouchedIsBack()
