@@ -9,6 +9,7 @@ local UIKeyPress = require("client.src.input.UIKeyPress")
 local InputPromptRenderer = require("client.src.graphics.InputPromptRenderer")
 local PickableMods = require("client.src.scenes.characterSelect.PickableMods")
 local PopInElement = require("client.src.scenes.characterSelect.PopInElement")
+local RankedReasons = require("client.src.scenes.characterSelect.RankedReasons")
 local ReadyCheck = require("client.src.scenes.characterSelect.ReadyCheck")
 
 local ROW_HEIGHT = 56
@@ -32,7 +33,6 @@ local CHOICES_HEIGHT = 40
 local DEVICE_PICTURE_SIZE = 40
 local NOTE_FONT_SIZE = 15
 local NOTE_PADDING_BESIDE_GEAR = {left = 0, right = 12, top = 0, bottom = 0}
-local LONGEST_REASON_ON_ROW = 40
 local READY_DRAW_STATES = {"default", "selected", "pressed", "ready", "readyPressed"}
 
 ---@class PlayerSettingRowOptions
@@ -260,22 +260,19 @@ local function createDifficultyRow(options)
   return ui.PopupPickerMenuItem({title = "difficulty", leastWidth = 0}, picker)
 end
 
--- Returns the first reason short enough to read on the row and how many more there are, as the panel of opponents says them all
+-- Returns the first reason short enough to read on the row and how many more there are, as the note under the opponents says them all
 ---@param comments string? the server's reasons, one a line
 ---@return string? # nil without a short enough reason
 local function summarizeReasons(comments)
-  local shortReason
-  local count = 0
-  for reason in (comments or ""):gmatch("[^\n]+") do
-    count = count + 1
-    if not shortReason and #reason <= LONGEST_REASON_ON_ROW then
-      shortReason = reason
+  local reasons = RankedReasons.split(comments)
+  for _, reason in ipairs(reasons) do
+    if RankedReasons.canFitOnRow(reason) then
+      if #reasons > 1 then
+        return reason .. " (+" .. #reasons - 1 .. ")"
+      end
+      return reason
     end
   end
-  if shortReason and count > 1 then
-    return shortReason .. " (+" .. count - 1 .. ")"
-  end
-  return shortReason
 end
 
 -- Says under the title whether the room's next match is ranked, warning a player who wants it to be that it isn't, and why

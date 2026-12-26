@@ -22,9 +22,8 @@ local ROOM_LEVEL_SIZE = 30
 local LEAST_WIDTH_FOR_NUMBER_ICON = 290
 local LEAST_WIDTH_FOR_WIN_RATE = 180
 local LEAST_WIDTH_FOR_WIN_RATE_AND_PING = 340
-local COMPACT_HEADER_PADDING = {left = 14, right = 12, top = 0, bottom = 0}
+local COMPACT_HEADER_PADDING = {left = 12, right = 10, top = 0, bottom = 0}
 local COMPACT_HEADER_GAP = 6
-local COMPACT_WINS_PADDING = {left = 4, right = 4, top = 0, bottom = 0}
 local SELECTION_FRAME_REACH = 18
 local CLIPPED_MENU_PADDING = {left = 0, right = 0, top = SELECTION_FRAME_REACH, bottom = SELECTION_FRAME_REACH}
 local CLIPPED_MENU_CLIP = {vertical = true}
@@ -137,12 +136,8 @@ function PlayerColumn:createHeader()
                                               padding = RECORDS_PADDING}})
   header:addChild(self.records)
   if options.setup.countsWins then
-    local winsBadge = WinsBadge.create(player, options.room)
-    if self.isCompact then
-      winsBadge:setLayoutRule("padding", COMPACT_WINS_PADDING)
-    end
-    self.winsBadge = winsBadge
-    header:addChild(winsBadge)
+    self.winsBadge = WinsBadge.create(player, options.room)
+    header:addChild(self.winsBadge)
   end
   return header
 end

@@ -8,6 +8,7 @@ local LoadingPicture = require("client.src.scenes.characterSelect.LoadingPicture
 local PlayerLeagueRating = require("client.src.scenes.characterSelect.PlayerLeagueRating")
 local PlayerNameplate = require("client.src.scenes.characterSelect.PlayerNameplate")
 local PlayerTexts = require("client.src.scenes.characterSelect.PlayerTexts")
+local ReadyMark = require("client.src.scenes.characterSelect.ReadyMark")
 local ReadyStatus = require("client.src.scenes.characterSelect.ReadyStatus")
 local WinsBadge = require("client.src.scenes.characterSelect.WinsBadge")
 
@@ -24,11 +25,10 @@ local LOADING_HEIGHT = 60
 local ROW_HEIGHT = 56
 local ROW_PADDING = {left = 8, right = 14, top = 0, bottom = 0}
 local ROW_PART_GAP = 10
-local NARROW_ROW_PADDING = {left = 8, right = 10, top = 0, bottom = 0}
-local NARROW_ROW_PART_GAP = 6
+local NARROW_ROW_PADDING = {left = 6, right = 8, top = 0, bottom = 0}
+local NARROW_ROW_PART_GAP = 4
 local ICON_SIZE = 44
 local ICON_LOADING_HEIGHT = 40
-local STATUS_WIDTH_SHARE = 0.25
 local DRAW_STATES = {"card", "row", "readyRow"}
 local PLATE_DRAW_STATES = {"default", "ready"}
 
@@ -62,7 +62,7 @@ function ReadyPlate:getCurrentDrawState()
 end
 
 -- A player who sets up their match elsewhere, such as online: who they are, their league, level and wins, the character and stage
--- they picked and whether they are ready. As a row it leaves out the wins and the stage.
+-- they picked and whether they are ready. A row leaves out the stage.
 ---@class OpponentCard : UiElement
 ---@field player Player
 ---@field options OpponentCardOptions
@@ -71,8 +71,8 @@ end
 ---@field nameplate PlayerNameplate
 ---@field leagueRating PlayerLeagueRating? nil in an offline room
 ---@field levelPicture LevelPicture? nil for a computer opponent, who has no level
----@field winsBadge WinsBadge? nil on a row and in a mode that doesn't count wins
----@field readyStatus ReadyStatus
+---@field winsBadge WinsBadge? nil in a mode that doesn't count wins
+---@field readyStatus ReadyStatus | ReadyMark a mark on a row
 ---@overload fun(options: OpponentCardOptions): OpponentCard
 local OpponentCard = class(
 ---@param self OpponentCard
@@ -108,21 +108,24 @@ function OpponentCard:addCharacterPicture(picture, loadingHeight)
   self:addChild(picture)
 end
 
--- Adds the name, the league with the rating and the level to the line
+-- Adds the name, the league with the rating, the level and the wins to the line
 ---@param line UiElement
 function OpponentCard:addPlayerParts(line)
   local player, room = self.player, self.options.room
   self.nameplate = PlayerNameplate({player = player, room = room})
   line:addChild(self.nameplate)
-  if not player:isHuman() then
-    return
+  if player:isHuman() then
+    if room.online then
+      self.leagueRating = PlayerLeagueRating.create(player)
+      line:addChild(self.leagueRating)
+    end
+    self.levelPicture = LevelPicture.create(player)
+    line:addChild(self.levelPicture)
   end
-  if room.online then
-    self.leagueRating = PlayerLeagueRating.create(player)
-    line:addChild(self.leagueRating)
+  if self.options.countsWins then
+    self.winsBadge = WinsBadge.create(player, room)
+    line:addChild(self.winsBadge)
   end
-  self.levelPicture = LevelPicture.create(player)
-  line:addChild(self.levelPicture)
 end
 
 -- Lays the card out as the art at the left and beside it a line on the player over the plate saying whether they are ready
@@ -139,10 +142,6 @@ function OpponentCard:addCardParts()
     childGap = PART_GAP, childAlignment = Layout.CENTER_VERTICALLY
   }})
   self:addPlayerParts(line)
-  if options.countsWins then
-    self.winsBadge = WinsBadge.create(self.player, options.room)
-    line:addChild(self.winsBadge)
-  end
   self:addChild(line)
   local plateWidth = textWidth + PLATE_REACH
   local plate = ReadyPlate({player = self.player, layoutRules = {
@@ -155,8 +154,7 @@ function OpponentCard:addCardParts()
 end
 
 function OpponentCard:addRowParts()
-  local width = self.options.width
-  local isNarrow = width < LEAST_WIDTH
+  local isNarrow = self.options.width < LEAST_WIDTH
   self:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = Layout.fixed(ROW_HEIGHT)})
   self:setLayoutRule("padding", isNarrow and NARROW_ROW_PADDING or ROW_PADDING)
   self:setLayoutRule("childGap", isNarrow and NARROW_ROW_PART_GAP or ROW_PART_GAP)
@@ -164,7 +162,7 @@ function OpponentCard:addRowParts()
   self:addCharacterPicture(CharacterIcon({player = self.player, layoutRules = {sizing = Layout.fixedSize(ICON_SIZE, ICON_SIZE)}}),
                            ICON_LOADING_HEIGHT)
   self:addPlayerParts(self)
-  self.readyStatus = ReadyStatus({player = self.player, mostWidth = width * STATUS_WIDTH_SHARE})
+  self.readyStatus = ReadyMark({player = self.player})
   self:addChild(self.readyStatus)
 end
 

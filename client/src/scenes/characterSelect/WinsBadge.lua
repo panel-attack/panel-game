@@ -5,6 +5,7 @@ local Layout = require("client.src.ui.Layout")
 local Theme = require("client.src.mods.Theme")
 
 local SIZING = {horizontal = Layout.FIT, vertical = Layout.fixed(44)}
+local PADDING = {left = 6, right = 6, top = 1, bottom = 0}
 
 ---@class WinsBadgeOptions : MenuItemBadgeOptions
 ---@field player MatchParticipant
@@ -22,6 +23,7 @@ function(self, options)
   self.player = options.player
   self.room = options.room
   self:setLayoutRule("sizing", SIZING)
+  self:setLayoutRule("padding", PADDING)
   self:showWins()
   for _, participant in ipairs(options.room.players) do
     participant:connectSignal("winsChanged", self, self.showWins)
@@ -33,7 +35,14 @@ WinsBadge.TYPE = "WinsBadge"
 ---@param room BattleRoom
 ---@return WinsBadge
 function WinsBadge.create(player, room)
-  return WinsBadge({player = player, room = room, value = "", caption = loc("ss_win_count"), valueFontSize = 22})
+  return WinsBadge({player = player, room = room, value = "", caption = loc("ss_win_count"), valueFontSize = 20})
+end
+
+-- Returns no least width, so the room at the badge's left and right is the same as over and under its texts
+---@return number natural
+---@return number smallest
+function WinsBadge:measureContentWidth()
+  return 0, 0
 end
 
 ---@return boolean

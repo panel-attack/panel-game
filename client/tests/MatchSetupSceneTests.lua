@@ -333,7 +333,7 @@ end
 ---@return string # where each part of the card is and how large it is
 local function describeParts(card)
   local parts = {}
-  for _, element in ipairs({card.nameplate, card.leagueRating, card.levelPicture, card.readyStatus}) do
+  for _, element in ipairs({card.nameplate, card.leagueRating, card.levelPicture, card.winsBadge, card.readyStatus}) do
     local x, y = element:getScreenPos()
     parts[#parts + 1] = table.concat({x, y, element.layoutRect.width, element.layoutRect.height}, " ")
   end
@@ -356,8 +356,13 @@ local function testNothingMovesWhenAnOpponentGetsReady()
         local before = describeParts(card)
         card.player:setWantsReady(false)
         scene:layOut()
-        assert(status.label.text == loc("ss_not_ready") and not status.check.isReady, "the card says they aren't ready" .. name)
-        assertIsReadable(status.label, "not ready" .. name)
+        assert(not status.check.isReady, "the check is gone" .. name)
+        if card.isRow then
+          assert(not status.label.isVisible, "a row says nothing of a player who isn't ready" .. name)
+        else
+          assert(status.label.text == loc("ss_not_ready"), "the card says they aren't ready" .. name)
+          assertIsReadable(status.label, "not ready" .. name)
+        end
         assert(describeParts(card) == before, "a part moved" .. name .. " from " .. before .. " to " .. describeParts(card))
       end)
     end
@@ -805,9 +810,9 @@ local function testAnOpponentsCardFollowsThem()
     assert(card.characterPicture:getImage() == picture, "the character is shown")
     opponent:setRating(1500)
     assert(assert(assert(card.leagueRating).caption).label.text == "1500", "the rating is shown")
-    assert(card.readyStatus.label.text == loc("ss_not_ready"), "they aren't ready")
+    assert(not card.readyStatus.check.isVisible, "they aren't ready")
     opponent:setWantsReady(true)
-    assert(card.readyStatus.label.text == loc("ready"), "they are ready")
+    assert(card.readyStatus.check.isVisible and card.readyStatus.label.text == loc("ready"), "they are ready")
     scene:layOut()
     closeRoom(room)
   end
@@ -848,6 +853,26 @@ local function testASlowOpponentsCardFitsANarrowPhone()
   GAME.netClient.pingOf = pingOf
   closeRoom(room)
   logger.trace("passed test testASlowOpponentsCardFitsANarrowPhone")
+end
+
+-- The name keeps a readable size beside the wins on a row, in every language
+local function testARowHasRoomForTheNameBesideTheWins()
+  local languageCode = Localization:getCurrentLanguageCode()
+  for _, size in ipairs({{320, 568}, {375, 667}, {390, 844}}) do
+    setCanvasSize(size[1], size[2])
+    for _, code in ipairs(Localization:get_list_codes()) do
+      GAME:setLanguage(code)
+      local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 7)
+      room.players[2]:setWinCount(12)
+      local card = getOpponentList(openScene(room)).cards[1]
+      assert(card.isRow and assert(card.winsBadge).label.text == "12", "the row shows the wins")
+      assertIsReadable(card.nameplate.nameLabel, "the name in " .. code .. " at " .. size[1])
+      closeRoom(room)
+    end
+  end
+  GAME:setLanguage(languageCode)
+  setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  logger.trace("passed test testARowHasRoomForTheNameBesideTheWins")
 end
 
 -- Whoever has won the most has their wins in the accent color, and nobody while it is a tie
@@ -968,6 +993,25 @@ local function testASpectatorReadsWhetherTheMatchIsRanked()
   assert(note.isVisible and note.label.text == loc("ss_ranked"), "the note says " .. note.label.text)
   closeRoom(room)
   logger.trace("passed test testASpectatorReadsWhetherTheMatchIsRanked")
+end
+
+local function testTheNoteSaysOnlyWhatTheRankedRowCannot()
+  local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
+  local note = assert(getOpponentList(openScene(room)).rankedNote)
+  room.players[1]:setWantsRanked(true)
+  room:updateRankedStatus(false, "Levels don't match")
+  assert(not note.isVisible, "the player's own row says the only reason")
+  local longReason = "Neither player has finished enough placement matches against already ranked players"
+  room:updateRankedStatus(false, longReason)
+  assert(note.isVisible and note.label.text == loc("ss_casual") .. ": " .. longReason, "the note says " .. note.label.text)
+  room:updateRankedStatus(false, "Levels don't match\nPlayers' ratings are too far apart")
+  local expected = loc("ss_casual") .. "\n• Levels don't match\n• Players' ratings are too far apart"
+  assert(note.isVisible and note.label.text == expected, "each reason has a bullet, but the note says " .. note.label.text)
+  local caveat = "Note: Rating adjustments for these matches will be processed when the newcomer finishes placement."
+  room:updateRankedStatus(true, caveat)
+  assert(note.isVisible and note.label.text == loc("ss_ranked") .. ": " .. caveat, "the note says " .. note.label.text)
+  closeRoom(room)
+  logger.trace("passed test testTheNoteSaysOnlyWhatTheRankedRowCannot")
 end
 
 local function testAClosedRoomLetsGoOfItsRankedRow()
@@ -1103,6 +1147,7 @@ testASpectatorHoldsBackToLeave()
 testAnOpponentsCardFollowsThem()
 testARandomPickStaysASecret()
 testASlowOpponentsCardFitsANarrowPhone()
+testARowHasRoomForTheNameBesideTheWins()
 testTheWinsShowWhoIsAhead()
 testTheStyleChangesTheRowsAndTheRecords()
 testTheRowsScrollOnlyWhereTheyDoNotFit()
@@ -1110,6 +1155,7 @@ testTheDifficultyIsPickedFromItsList()
 testTheRankedRowSaysWhyTheMatchIsCasual()
 testAPhoneShowsTheWholeReasonForACasualMatch()
 testASpectatorReadsWhetherTheMatchIsRanked()
+testTheNoteSaysOnlyWhatTheRankedRowCannot()
 testAClosedRoomLetsGoOfItsRankedRow()
 testALongNameFitsItsTile()
 testChallengeShowsTheChallenger()
