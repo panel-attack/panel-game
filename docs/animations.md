@@ -67,7 +67,7 @@ The elements drawn from a UI style file, and the states each can be in:
 | `ModMenuItemChevron.json` | The arrow of a mod management folder row | `default` (the folder is closed), `expanded` (it is open) |
 | `MenuItemBadge.json` | The badge at a menu row's right with a short text in it: a box as high as the row for a value, such as a best score, or a pill as high as its text for a note | `default` (a box), `dashed` (a pill noting what the row is for, such as Developer's "Debug only" or a challenge sent), `highlighted` (a pill for something the player is asked to answer, such as a player who wants to play) |
 | `MenuItemCheck.json` | The check at a menu row's right marking it the picked one of the rows beside it, such as the language in use | none |
-| `TopBarPath.json` | The pill behind the names of the menus above the current one and its heading, at the top of a menu screen | none |
+| `TopBarPath.json` | The pill behind the names of the menus above the current one and its heading, at the top of a menu screen, and behind a prompt that names what holding a button does | none |
 | `MenuCard.json` | The panel pinned between a menu screen's top bar and its rows showing what the open menu is about, such as Training's pattern | none |
 | `MenuCardTile.json` | The tile behind one number of a menu screen's card, its caption over its value | none |
 | `ChallengeStagePip.json` | One stage of a Challenge run on an opened difficulty's card | `won`, `current` (the stage the run is on), `ahead` |
@@ -94,6 +94,11 @@ The elements drawn from a UI style file, and the states each can be in:
 | `PopupPickerList.json` | The panel behind an open picker's list of choices | none |
 | `HintBar.json` | The bar along the screen's bottom, over every scene, naming the buttons that do what the scene shown offers | `default`, `hidden` (the player last used a device it names no buttons for, such as touch) |
 | `HintGlyph.json` | One key or controller button on the hint bar, its name on it | `keycap` (a key), `controllerButton` (a controller's button) |
+| `InputDeviceCard.json` | The card asking the players at this device to hold a button of what they play with | none |
+| `ReadyMenuItem.json` | The row of a player's character select column that makes them ready | `default`, `selected`, `pressed`, `ready` (the player is ready), `readyPressed` (ready, and a touch or click is holding it down) |
+| `ReadyCheck.json` | The check after the title of that row | `default`, `ready` (the player is ready) |
+| `ModTile.json` | One character, stage or set of panels of a character select picker | `default`, `picked` (the player has it), `selected` (the selection is on it), `pressed` |
+| `OpponentCard.json` | One player on the character select's panel of everyone who sets up their match elsewhere | `default`, `ready` (the player is ready) |
 | `RoundIconButton.json` | A round button showing a menu icon, such as the top bar's back arrow for mouse and touch | as `Button.json`'s |
 | `ScreenBar.json` | A bar across the screen holding what stays put while a list scrolls behind it, such as the input configuration's buttons over its key rows | none |
 | `ScrollCue.json` | The cue drawn along a side of a list that has more past that side | `top`, `bottom`, `left`, `right` (the side more continues past) |
@@ -104,8 +109,6 @@ The elements drawn from a UI style file, and the states each can be in:
 A row's file draws only the row; the picker, group of choices, slider, switch or key on a setting row draw themselves. A row is `pressed` only while a touch holds the row itself, outside its control. Button, key binding, switch, picker, field and mod rows take a tap on themselves, so they are pressed; slider, group and tabs rows take none, so they never are. The default theme's setting row files import the button row's art with `{"ref": "UIStyles/ButtonMenuItem.json#Root"}`, so every row of its menus looks the same. A ref is read from the theme of the file it is in, so a theme with only its own `ButtonMenuItem.json` still has the default theme's setting rows. A theme that gives all its rows a new look writes each row's file, and its setting row files can import its own `ButtonMenuItem.json` with the same ref.
 
 A `Button.json` that leaves out `picked` or `pickedPressed` draws only its `children` on a button in that state, so a theme with its own file writes all four.
-
-The game still draws some buttons itself, in colors it picks: the outlined buttons of character selection. `Button.json` doesn't draw those.
 
 An element is in one state at a time, such as `default` or `selected`; the game decides which, and each kind of element has its own list of states. The top-level drawable can hold drawables for each state in `states`. Its `children` are drawn in every state, and after them the drawables of the state the element is in. A state's animation tracks start from their first step each time the element enters the state and stop when it leaves, except for a drawable two states share: one written the same, with the same `id`, in both states' lists is kept as it is when the element changes between them, so its tracks keep running. The same `id` written differently in two states is an error naming the file, the id and the states. A state can be left out, and then only the `children` are drawn in it. Drawables for a state the element doesn't have stop with an error naming the file and the state.
 

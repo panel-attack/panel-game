@@ -284,33 +284,32 @@ local function drawSiblingsBefore(parent, drawable)
   love.graphics.setShader()
 end
 
--- Draws the drawable's own picture in its blend mode, which it resets, only where its siblings before it drew if it uses a stencil,
--- inside any clip already open
+-- Draws the drawable's own picture in its blend mode, which it resets
 ---@param drawable Drawable
 ---@param drawSelf fun(self: Drawable) the drawable's
----@param parent Drawable?
-local function drawSelfBlendedAndMasked(drawable, drawSelf, parent)
-  local usesStencil = drawable.stencil
+local function drawSelfBlended(drawable, drawSelf)
   local usesBlendAlphaMode = not GraphicsUtil.isDefaultBlendMode(drawable.blendMode, drawable.alphaMode)
-
-  if usesStencil then
-    assert(parent, "To use a stencil you need siblings")
-    GraphicsUtil.clipStack:pushShape(drawSiblingsBefore, parent, drawable)
-  end
-
   if usesBlendAlphaMode then
     love.graphics.setBlendMode(drawable.blendMode, drawable.alphaMode)
   end
-
   drawSelf(drawable)
-
   if usesBlendAlphaMode then
     love.graphics.setBlendMode("alpha", "alphamultiply")
   end
+end
 
-  if usesStencil then
-    GraphicsUtil.clipStack:pop()
-  end
+-- Draws the drawable's own picture only where its siblings before it drew, inside any clip already open. It runs in the parent's
+-- space, which the siblings are placed in, so the mask stays where they are while the drawable moves.
+---@param drawable Drawable
+---@param drawSelf fun(self: Drawable) the drawable's
+---@param parent Drawable
+local function drawSelfMasked(drawable, drawSelf, parent)
+  GraphicsUtil.clipStack:pushShape(drawSiblingsBefore, parent, drawable)
+  love.graphics.push()
+  love.graphics.applyTransform(drawable:writeTransformTo(sharedTransform))
+  drawSelfBlended(drawable, drawSelf)
+  love.graphics.pop()
+  GraphicsUtil.clipStack:pop()
 end
 
 -- Draws the drawable and its children, from the default blend mode and leaving it set.
@@ -333,12 +332,16 @@ function Drawable:draw(parent)
     followParent(self, parent)
   end
 
+  local drawSelf = self.drawSelf
+  if drawSelf and self.stencil then
+    drawSelfMasked(self, drawSelf, assert(parent, "To use a stencil you need siblings"))
+  end
+
   love.graphics.push()
   love.graphics.applyTransform(self:writeTransformTo(sharedTransform))
 
-  local drawSelf = self.drawSelf
-  if drawSelf then
-    drawSelfBlendedAndMasked(self, drawSelf, parent)
+  if drawSelf and not self.stencil then
+    drawSelfBlended(self, drawSelf)
   end
 
   for _, child in ipairs(self.children) do

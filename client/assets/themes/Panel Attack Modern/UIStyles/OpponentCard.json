@@ -1,0 +1,15 @@
+{
+  "drawables": [
+    {
+      "children": [
+        {"id": "OpponentFill", "type": "Rectangle", "cornerRadius": 12, "color": [1, 1, 1], "alpha": 0.07}
+      ],
+      "states": {
+        "default": [],
+        "ready": [
+          {"type": "Rectangle", "lineWidth": 2, "inset": 1, "cornerRadius": 11, "color": [0.839, 0.659, 0.235]}
+        ]
+      }
+    }
+  ]
+}

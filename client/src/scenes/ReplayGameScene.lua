@@ -8,6 +8,7 @@ local GraphicsUtil = require("client.src.graphics.graphics_util")
 local prof = require("common.lib.zoneProfiler")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local UIKeyPress = require("client.src.input.UIKeyPress")
+local PauseScreen = require("client.src.scenes.components.PauseScreen")
 
 -- Plays a replay back at a chosen speed, forward or backward, and a frame at a time while paused
 ---@class ReplayGameScene : GameBaseScene
@@ -37,6 +38,11 @@ function ReplayGameScene.createFromReplay(replay)
   match.supportsPause = true
   match:start()
   return ReplayGameScene({match = match})
+end
+
+-- A paused replay stays visible behind the heading, with no menu as presses of its own resume and leave it
+function ReplayGameScene:createPauseScreen()
+  self:addPauseScreen(PauseScreen({showsMatch = true}))
 end
 
 function ReplayGameScene:togglePause()
@@ -87,7 +93,7 @@ function ReplayGameScene:runGame()
         self:rewindToFrame(self.match.engine.clock - 1)
       end
       self.frameAdvance = false
-      self.match.isPaused = true
+      self.match:togglePause()
     end
   end
 

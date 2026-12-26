@@ -1,9 +1,8 @@
 local Scene = require("client.src.scenes.Scene")
 local ui = require("client.src.ui")
 local class = require("common.lib.class")
-local CharacterSelectVsSelfScene = require("client.src.scenes.CharacterSelectVsSelfScene")
+local MatchSetupScene = require("client.src.scenes.MatchSetupScene")
 local GameModes = require("common.data.GameModes")
-local GameBaseScene = require("client.src.scenes.GameBaseScene")
 local save = require("client.src.save")
 local InputSource = require("client.src.input.InputSource")
 local TrainingPatternCard = require("client.src.scenes.components.TrainingPatternCard")
@@ -65,10 +64,10 @@ TrainingMenuScene.name = "TrainingMenuScene"
 ---@param attackSettings table
 ---@return Scene?
 function TrainingMenuScene:createCharacterSelect(attackSettings)
-  GAME.battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_TRAINING), GameBaseScene)
+  GAME.battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_TRAINING))
   if GAME.battleRoom then
     GAME.localPlayer:setAttackEngineSettings(attackSettings)
-    return CharacterSelectVsSelfScene({battleRoom = GAME.battleRoom})
+    return MatchSetupScene({battleRoom = GAME.battleRoom})
   end
 end
 

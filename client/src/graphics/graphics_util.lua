@@ -298,14 +298,6 @@ function GraphicsUtil.drawRectangle(mode, x, y, w, h, r, g, b, a, rx, ry)
   GraphicsUtil.setColor(1, 1, 1, 1)
 end
 
-function GraphicsUtil.drawStraightLine(x1, y1, x2, y2, r, g, b, a)
-  a = a or 1
-
-  GraphicsUtil.setColor(r, g, b, a)
-  love.graphics.line(x1, y1, x2, y2)
-  GraphicsUtil.setColor(1, 1, 1, 1)
-end
-
 local FONT_HINTING = "normal"
 
 -- Returns the font file's contents, read once for all its sizes

@@ -6,6 +6,7 @@ local GameModes = require("common.data.GameModes")
 local MockPersistence = require("server.tests.MockPersistence")
 local ServerTesting = require("server.tests.ServerTesting")
 local ServerProtocol = require("common.network.ServerProtocol")
+local JsonSafePrecision = require("common.data.JsonSafePrecision")
 
 local leaderboard = Leaderboard(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), MockPersistence)
 leaderboard.consts.PLACEMENT_MATCH_COUNT_REQUIREMENT = 2
@@ -156,11 +157,21 @@ local function testImpossibleGameProcessing()
   assert(#ratingChanges == 0)
 end
 
+---@param ratingChanges table[]
+local function assertCanBeSent(ratingChanges)
+  for i, rating in ipairs(ratingChanges) do
+    for _, name in ipairs({"old", "new", "difference"}) do
+      assert(rating[name] == JsonSafePrecision.toSafePrecision(rating[name]), name .. " of player " .. i .. " loses precision when it is sent")
+    end
+  end
+end
+
 local function testPlacementGameProcessing()
   local game = ServerGame({p4, p5})
   game.winnerId = p5.publicPlayerID
 
   local ratingChanges = leaderboard:processGameResult(game)
+  assertCanBeSent(ratingChanges)
 
   assert(ratingChanges[2].difference == 0)
   assert(not ratingChanges[2].placement_match_progress)
@@ -184,6 +195,7 @@ local function testPlacementGameProcessing()
   -- and then the leaderboard can save the ID and verify if it has processed the same game already
   -- in realistic terms though, we just discard the game after it was processed so whatever
   ratingChanges = leaderboard:processGameResult(game)
+  assertCanBeSent(ratingChanges)
 
   -- getting more than usually possible in one game due to placement finishing
   assert(ratingChanges[2].difference > 10)

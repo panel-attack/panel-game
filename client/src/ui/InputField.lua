@@ -226,7 +226,7 @@ end
 ---@return boolean
 function InputField:isTypedIntoTouching(element)
   while element do
-    if element == self or tableUtils.contains(self.typingAreas, element) then
+    if element == self or tableUtils.indexOf(self.typingAreas, element) then
       return true
     end
     element = element.parent

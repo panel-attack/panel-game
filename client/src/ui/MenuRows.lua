@@ -357,7 +357,7 @@ end
 ---@param child UiElement
 ---@param inputSource InputSource
 function MenuRows:onChildFocused(child, inputSource)
-  if child ~= self.focusedPart and tableUtils.contains(self:getFocusableParts(), child) then
+  if child ~= self.focusedPart and tableUtils.indexOf(self:getFocusableParts(), child) then
     self.focusedPart = child
     self:showSelectionOnFocusedPart()
     self:tellHintsChanged()

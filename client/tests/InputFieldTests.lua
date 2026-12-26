@@ -1,4 +1,5 @@
 local InputField = require("client.src.ui.InputField")
+local UiElement = require("client.src.ui.UIElement")
 local Layout = require("client.src.ui.Layout")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local inputFieldManager = require("client.src.ui.inputFieldManager")
@@ -295,6 +296,17 @@ local function testAWrappingFieldGrowsWithItsLines()
   logger.trace("passed test testAWrappingFieldGrowsWithItsLines")
 end
 
+-- Two elements with the same contents are still two elements; comparing contents also never ends for elements that hold each other
+local function testOnlyATouchOnATypingAreaItselfGoesOnTyping()
+  local field = InputField({})
+  local area, lookalike = UiElement({}), UiElement({})
+  lookalike.id = area.id
+  field.typingAreas = {area}
+  assert(field:isTypedIntoTouching(area), "a touch on the typing area goes on typing")
+  assert(not field:isTypedIntoTouching(lookalike), "a touch on another element like it ends the typing")
+  logger.trace("passed test testOnlyATouchOnATypingAreaItselfGoesOnTyping")
+end
+
 testDefaultFilterIsAlphanumeric()
 testNumericFilter()
 testNoFilter()
@@ -307,3 +319,4 @@ testEscapeCancelsTheEditedField()
 testWrappedCursorFollowsTheWordToTheNextLine()
 testWrappedCursorMovesBetweenTheLines()
 testAWrappingFieldGrowsWithItsLines()
+testOnlyATouchOnATypingAreaItselfGoesOnTyping()

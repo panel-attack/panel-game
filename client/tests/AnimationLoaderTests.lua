@@ -545,6 +545,23 @@ local function testStencilMasksDontLeakIntoLaterMasks()
   assertEqual(r .. "," .. g .. "," .. b, "1,1,1", "The second masked node should not draw inside the first node's mask")
 end
 
+-- A masked node that is placed away from its siblings still draws only where they drew
+local function testStencilMaskStaysWhereTheSiblingsAre()
+  if not love.graphics.isActive() then
+    return
+  end
+  local group = {children = {solidNode(2, 2, {1, 1, 1}, 0, 0, false), solidNode(4, 4, {1, 0, 0}, 1, 1, true)}}
+  local drawables = AnimationLoader.loadFromData({}, {drawables = {group}})
+
+  local pixels = TestUtils.pixelsDrawnBy(4, 4, function()
+    AnimationLoader.drawDrawables(drawables)
+  end)
+
+  TestUtils.assertPixel(pixels, 0, 0, {1, 1, 1}, "The mask left of the masked node")
+  TestUtils.assertPixel(pixels, 1, 1, {1, 0, 0}, "The masked node inside the mask")
+  TestUtils.assertPixel(pixels, 2, 2, TestUtils.BLACK, "The masked node outside the mask")
+end
+
 -- Run all tests
 -- Returns the alpha of a node whose track fades it from 0 to 1 over a second, a quarter second after the track's first pass ends
 local function alphaAfterOneTrackPass(fileName)
@@ -1270,6 +1287,7 @@ local function runAllTests()
   testRefWithParentFolderErrors()
   testImportsResolveFromTheRootFolder()
   testStencilMasksDontLeakIntoLaterMasks()
+  testStencilMaskStaysWhereTheSiblingsAre()
   testTrackWithoutRepeatPlaysOnce()
   testRepeatLoopStartsOver()
   testRepeatYoyoPlaysBackwards()

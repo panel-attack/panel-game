@@ -863,6 +863,39 @@ end
 
 testASpectatorWhoJoinedMidMatchHasTheNextMatchReplaceTheWatchedOne()
 
+-- Bob joins while Alice plays Vs Yourself, and catches up to her match in the scene that mode is played in
+local function testASpectatorWhoJoinedMidMatchWatchesItInTheModesScene()
+  whileOnline(function(sent)
+    local server = ServerTesting.getTestServer()
+    local alice = ServerTesting.login(server, ServerTesting.players[2])
+    local bob = ServerTesting.login(server, ServerTesting.players[1])
+    ServerTesting.receiveMessage(alice, ClientProtocol.sendRoomRequest(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_VS_SELF)).messageText)
+    server:update()
+    sendSettings(server, alice, playerWithConfigMods("Alice", alice.publicPlayerID, false), true)
+    ServerTesting.clearOutgoingMessages({alice, bob})
+    local pushed = {}
+    GAME.navigationStack.push = function(_, scene)
+      pushed[#pushed + 1] = scene
+    end
+    GAME.netClient:setState(NetClient.STATES.ONLINE)
+    GAME.netClient:requestSpectate(server.playerToRoom[alice].roomNumber)
+    GAME.netClient:update()
+    deliverToServer(sent, server, bob)
+    deliverToClient(GAME.netClient.tcpClient.socket, bob)
+    GAME.netClient:update()
+
+    local room = assert(GAME.netClient.room, "the spectate request should put the client in the room")
+    local match = assert(room.match, "the match should be in progress")
+    local hasLocalPlayer = match:hasLocalPlayer()
+    room:shutdown()
+    match:deinit()
+    assert(not hasLocalPlayer, "a watched match has no player of this computer, whose records its result would go to")
+    assertEqual(pushed[#pushed].vsScene.name, "VsSelfGameScene", "The scene the match is watched in")
+  end)
+end
+
+testASpectatorWhoJoinedMidMatchWatchesItInTheModesScene()
+
 local function testDisconnectingAMissingCallbackKeepsTheOthers()
   local emitter = {}
   Signal.turnIntoEmitter(emitter)
@@ -911,6 +944,83 @@ local function testOpeningYourOwnSinglePlayerRoomIsQuiet()
 end
 
 testOpeningYourOwnSinglePlayerRoomIsQuiet()
+
+local function testASpectatorHearsWhyTheRoomIsCasual()
+  whileOnline(function()
+    local t = aliceInARoomWithBen()
+    local room = t.server.playerToRoom[t.alice]
+    room.ranked, room.rankedReasons = false, {"Levels don't match", "Players' ratings are too far apart"}
+    local granted = json.decode(json.encode(ServerProtocol.spectateRequestGranted(room).messageText))
+    local watched = BattleRoom.createFromServerMessage(ServerMessages.sanitizeServerMessage(granted))
+    releaseAliceInARoomWithBen(t, {})
+    assertEqual(watched.rankedComments, "Levels don't match\nPlayers' ratings are too far apart", "the reasons")
+  end)
+end
+
+testASpectatorHearsWhyTheRoomIsCasual()
+
+local function testAnOfflineMatchChangesTheWinRates()
+  local room = BattleRoom(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS))
+  local first, second = Player("First", 1, true), Player("Second", 2, true)
+  room:addPlayer(first)
+  room:addPlayer(second)
+  ---@param winner Player?
+  ---@param isAborted boolean
+  local function endMatch(winner, isAborted)
+    ---@diagnostic disable-next-line: missing-fields
+    room:onMatchEnded({
+      ---@diagnostic disable-next-line: missing-fields
+      engine = {aborted = isAborted},
+      getSoleWinner = function() return winner end,
+      getStackOfPlayer = function() return {character = {playWinSfx = function() end}} end,
+    })
+  end
+  endMatch(first, false)
+  assert(first.winrate == 100 and second.winrate == 0, "after a win they are " .. first.winrate .. " and " .. second.winrate)
+  endMatch(nil, true)
+  assert(first.winrate == 100, "a match that was left counts for nobody, but the winner is at " .. first.winrate)
+  endMatch(second, false)
+  assert(first.winrate == 50 and second.winrate == 50, "after a win each they are " .. first.winrate .. " and " .. second.winrate)
+end
+
+testAnOfflineMatchChangesTheWinRates()
+
+-- Ben wins a match, then Alice aborts one without having fallen behind, which the server counts as another win for Ben
+local function testAnAbortTheServerCountsAsALossCountsInTheWinRates()
+  whileOnline(function(sent)
+    local t = aliceInARoomWithBen()
+    GAME.navigationStack.pop = function() end
+    local function replaceAlicesReportWithBensWin()
+      table.clear(sent)
+      ServerTesting.receiveMessage(t.alice, ClientProtocol.reportLocalGameResult(t.ben.player_number).messageText)
+    end
+    local matches = {}
+    for i, endMatch in ipairs({endTheMatch, ClientMatch.abort}) do
+      bothReadyUp(t)
+      deliverToClient(t.socket, t.alice)
+      GAME.netClient:update()
+      matches[i] = t.room.match
+      ServerTesting.clearOutgoingMessages({t.alice, t.ben})
+      table.clear(sent)
+
+      endMatch(matches[i])
+      if endMatch == endTheMatch then
+        replaceAlicesReportWithBensWin()
+      end
+      ServerTesting.receiveMessage(t.ben, ClientProtocol.reportLocalGameResult(t.ben.player_number).messageText)
+      deliverToServer(sent, t.server, t.alice)
+      deliverToClient(t.socket, t.alice)
+      GAME.netClient:update()
+    end
+
+    releaseAliceInARoomWithBen(t, matches)
+    assertEqual(t.remotePlayer.wins, 2, "Ben's wins")
+    assertEqual(t.remotePlayer.winrate, 100, "Ben's win rate")
+    assertEqual(t.localPlayer.winrate, 0, "Alice's win rate")
+  end)
+end
+
+testAnAbortTheServerCountsAsALossCountsInTheWinRates()
 
 -- The tests above stand in for the connection, the server and the navigation stack. Nothing of that may outlive them:
 -- the next test file runs in the same game.

@@ -459,7 +459,7 @@ end
 function love.resize(newWidth, newHeight)
   if GAME then
     logger.debug("Updating canvas scale from love.resize")
-    GAME:handleResize(newWidth, newHeight)
+    GAME:onWindowResize(newWidth, newHeight)
   end
 end
 

@@ -311,7 +311,7 @@ function PuzzleGameScene:customPauseMenuItems()
   end
 
   return {
-    ui.ButtonMenuItem({title = "pause_skip_puzzle"}, function()
+    ui.ButtonMenuItem({title = "pause_skip_puzzle", leastWidth = 0}, function()
       self:playValidationSfx()
       self:skipPuzzle()
     end),

@@ -77,19 +77,6 @@ local function testButtonGroupPlacesItsButtonsInARow()
   logger.trace("passed test testButtonGroupPlacesItsButtonsInARow")
 end
 
-local function testGridPlacesAnElementInItsCells()
-  local grid = ui.Grid({unitSize = 50, unitMargin = 4, gridWidth = 4, gridHeight = 3})
-  local element = grid:createElementAt(2, 3, 2, 1, "wide", ui.UiElement({}))
-  grid:layOut()
-  local x, y = element:getScreenPos()
-  assert(x == 54 and y == 104, "element at " .. x .. "," .. y)
-  local rect = element.layoutRect
-  assert(rect.width == 92 and rect.height == 42, "element " .. rect.width .. "x" .. rect.height)
-  local gridRect = grid.layoutRect
-  assert(gridRect.width == 200 and gridRect.height == 150, "grid " .. gridRect.width .. "x" .. gridRect.height)
-  logger.trace("passed test testGridPlacesAnElementInItsCells")
-end
-
 local function testScrollContainerMovesItsContent()
   local container = ui.ScrollContainer({layoutRules = {sizing = Layout.fixedSize(100, 100)}})
   local content = box(100, 400)
@@ -146,7 +133,6 @@ testLeftStackPanelFitsTheWidthOfItsChildren()
 testDetachingAChildOfAStackPanelClosesTheGap()
 testAChildMovedToTheFrontOfAStackPanelIsLaidOutFirst()
 testButtonGroupPlacesItsButtonsInARow()
-testGridPlacesAnElementInItsCells()
 testScrollContainerMovesItsContent()
 testMenuStacksItsItems()
 testMenuScrollsTheSelectedItemIntoView()

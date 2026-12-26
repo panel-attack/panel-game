@@ -172,14 +172,14 @@ local function testRestartingKeepsTheInputConfigurationThePlayerHolds()
   logger.trace("passed test testRestartingKeepsTheInputConfigurationThePlayerHolds")
 end
 
--- The scene's root draws its children in order, so the pause menu, drawn last, covers the goal and help boxes
-local function testThePauseMenuDrawsOverThePuzzleGoals()
+-- The scene's root draws its children in order, so the pause screen, drawn last, covers the goal and help boxes
+local function testThePauseScreenDrawsOverThePuzzleGoals()
   withPuzzleGame(clearPuzzleWithSolution(), 3, function(game)
     assert(game.puzzleGoalDisplay, "the puzzle shows its goal")
     local children = game.uiRoot.children
-    assert(children[#children] == game.pauseMenu, "the pause menu is the last of the scene's elements drawn")
+    assert(children[#children] == game.pauseScreen, "the pause screen is the last of the scene's elements drawn")
   end)
-  logger.trace("passed test testThePauseMenuDrawsOverThePuzzleGoals")
+  logger.trace("passed test testThePauseScreenDrawsOverThePuzzleGoals")
 end
 
 -- Returns whether the element and every element above it up to the scene's root are visible
@@ -274,7 +274,7 @@ testRestartingKeepsTheInputConfigurationThePlayerHolds()
 testAPuzzlePlaysAtThePuzzleLevelAndLeavesThePlayersLevelAlone()
 testPlayingTheSolutionLeavesThePlayersSettingsAlone()
 testResettingAfterThePlaybackPlaysThePuzzleAtThePuzzleLevel()
-testThePauseMenuDrawsOverThePuzzleGoals()
+testThePauseScreenDrawsOverThePuzzleGoals()
 testPausingHidesTheGoalAndHelpBoxes()
 testAPuzzleWithoutHelpHidesItsHelpBox()
 testRetryingLeavesOneGameAboveThePuzzleMenu()

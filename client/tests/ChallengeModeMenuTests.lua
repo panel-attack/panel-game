@@ -365,7 +365,7 @@ local function testBackFromTheCharacterSelectLandsWhereChallengeWasOpened()
     openDifficulty(1)
     open("challenge_continue")
     local characterSelect = stack:getActiveScene()
-    assertEqual(characterSelect.name, "CharacterSelectChallengeScene", "The scene Continue goes on to")
+    assertEqual(characterSelect.name, "MatchSetupScene", "The scene Continue goes on to")
     assertEqual(#stack.scenes, 3, "The scenes up to the character select: Home, Single Player and it")
 
     activateButton(characterSelect.uiRoot, loc("leave"))

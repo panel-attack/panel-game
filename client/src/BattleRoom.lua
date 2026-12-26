@@ -2,6 +2,7 @@ local logger = require("common.lib.logger")
 local Player = require("client.src.Player")
 local tableUtils = require("common.lib.tableUtils")
 local GameModes = require("common.data.GameModes")
+local LevelPresets = require("common.data.LevelPresets")
 local class = require("common.lib.class")
 local Signal = require("common.lib.signal")
 local MessageTransition = require("client.src.scenes.Transitions.MessageTransition")
@@ -140,7 +141,7 @@ function BattleRoom.createFromServerMessage(message, leagueLadder)
     end
   end
 
-  battleRoom:updateRankedStatus(message.ranked)
+  battleRoom:updateRankedStatus(message.ranked, table.concat(message.reasons or {}, "\n"))
 
   battleRoom:restoreInputConfigurations()
   GAME.netClient:registerPlayerUpdates(battleRoom)
@@ -205,6 +206,13 @@ function BattleRoom:updateWinrates()
       player:setWinrate(0)
     end
   end
+end
+
+-- Counts a match that has a result, once the players' wins include it. Online that is up to the server, which counts some aborts
+-- as losses.
+function BattleRoom:countPlayedMatch()
+  self.matchesPlayed = self.matchesPlayed + 1
+  self:updateWinrates()
 end
 
 -- returns the total amount of games played, derived from the sum of wins across all players
@@ -412,6 +420,24 @@ function BattleRoom:getStackSettings(player, matchOverrides)
   return stackSettings
 end
 
+---@param player MatchParticipant
+---@return integer # how many colors, without shock, the player's panels have; a challenger, who has no level, has the first level's
+function BattleRoom:getPanelColorCount(player)
+  local levelData = self:getStackSettings(player).levelData or LevelPresets.getModern(1)
+  return levelData.colors
+end
+
+---@param player MatchParticipant
+---@return boolean # whether the player picks the level they play at, rather than the room setting it or a computer having none
+function BattleRoom:isLevelPickedBy(player)
+  return player:isHuman() and self.stackSettingOverrides[player] == nil
+end
+
+---@return string? # already translated text on what the players are up against, nil where their opponents' stats say it
+function BattleRoom:getOpponentText()
+  return nil
+end
+
 ---@param sceneParams table
 function BattleRoom:createScene(sceneParams)
   -- for touch android players load a different scene
@@ -488,20 +514,6 @@ function BattleRoom:getLocalHumanPlayers()
   return localPlayers
 end
 
--- Returns who a press, click or tap in the room acts for: the player the input source belongs to, or for the any-player source
--- the room's only local human player
----@param inputSource InputSource
----@return Player? # nil when the any-player source could be any of several local players, or the room has none
-function BattleRoom:getActingPlayer(inputSource)
-  if inputSource.player then
-    return inputSource.player
-  end
-  local localPlayers = self:getLocalHumanPlayers()
-  if #localPlayers == 1 then
-    return localPlayers[1]
-  end
-end
-
 -- Claims an input device for a specific player
 function BattleRoom:claimDeviceForPlayer(player, device)
   assert(player, "player is required")
@@ -570,8 +582,6 @@ end
 -- may get unregistered from the match in case of abortion
 ---@param match ClientMatch
 function BattleRoom:onMatchEnded(match)
-  self.matchesPlayed = self.matchesPlayed + 1
-
   if not match.engine.aborted then
     local winner = match:getSoleWinner()
     if winner then
@@ -580,6 +590,9 @@ function BattleRoom:onMatchEnded(match)
       if not self.online then
         winner:incrementWinCount()
       end
+    end
+    if not self.online then
+      self:countPlayedMatch()
     end
     if self.online and match:hasLocalPlayer() then
       GAME.netClient:reportLocalGameResult(match:getWinners(), match.engine.gameOverClock)

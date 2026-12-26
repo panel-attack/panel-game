@@ -7,13 +7,9 @@ local tableUtils = require("common.lib.tableUtils")
 local NetworkProtocol = require("common.network.NetworkProtocol")
 local logger = require("common.lib.logger")
 local Signal = require("common.lib.signal")
-local CharacterSelect2pScene = require("client.src.scenes.CharacterSelect2pScene")
-local EndlessMenuScene = require("client.src.scenes.EndlessMenuScene")
-local TimeAttackMenuScene = require("client.src.scenes.TimeAttackMenuScene")
-local CharacterSelectVsSelfScene = require("client.src.scenes.CharacterSelectVsSelfScene")
+local MatchSetupScene = require("client.src.scenes.MatchSetupScene")
 local SoundController = require("client.src.music.SoundController")
 local GameCatchUpScene = require("client.src.scenes.GameCatchUpScene")
-local GameBaseScene = require("client.src.scenes.GameBaseScene")
 local LoginRoutine = require("client.src.network.LoginRoutine")
 local LeagueLadder = require("common.data.LeagueLadder")
 local OnlineLeaderboard = require("client.src.network.OnlineLeaderboard")
@@ -108,20 +104,6 @@ local function processLogoutRequest(self)
   self:emitSignal("loggedOutByServer")
 end
 
----@param room BattleRoom
-local function getSceneFromRoom(room)
-  -- this is so hacky oh my god
-  if room.mode.name == "VS" or room.mode.name == "2p_timeattack" then
-    return CharacterSelect2pScene({battleRoom = room})
-  elseif room.mode.name == "endless" then
-    return EndlessMenuScene({battleRoom = room})
-  elseif room.mode.name == "timeattack" then
-    return TimeAttackMenuScene({battleRoom = room})
-  elseif room.mode.name == "vsSelf" then
-    return CharacterSelectVsSelfScene({battleRoom = room})
-  end
-end
-
 -- Opens the room the server made: a match with another player, which calls for the player's attention with the window and the
 -- notification sound, or a single player mode the player asked for, which opens quietly
 local function openCreatedRoom(self, createRoomMessage)
@@ -133,7 +115,7 @@ local function openCreatedRoom(self, createRoomMessage)
     love.window.requestAttention()
     SoundController:playSfx(themes[config.theme].sounds.notification)
   end
-  GAME.navigationStack:push(getSceneFromRoom(room))
+  GAME.navigationStack:push(MatchSetupScene({battleRoom = room}))
   self.state = states.ROOM
 end
 
@@ -159,7 +141,7 @@ local function processGameResultMessage(self, message)
     end
   end
 
-  room:updateWinrates()
+  room:countPlayedMatch()
   self:setState(states.ROOM)
 end
 
@@ -343,8 +325,8 @@ local function processChallengeUpdate(self, challengeUpdateMessage)
   end
 end
 
--- starts to spectate a 2p vs online match
-local function spectate2pVsOnlineMatch(self, spectateRequestGrantedMessage)
+-- Opens the online room the server let the client watch, catching up to its match if one is in progress
+local function openWatchedRoom(self, spectateRequestGrantedMessage)
   -- a grant that arrives after the request timed out still made the server count the client as a spectator, so it is taken too
   self.pendingResponses.spectateResponse = nil
   resetLobbyData(self)
@@ -353,17 +335,17 @@ local function spectate2pVsOnlineMatch(self, spectateRequestGrantedMessage)
   self.room = room
   if room.match then
     self.state = states.INGAME
-    local vsScene = GameBaseScene({match = room.match})
-    vsScene:load()
-    room.matchScene = vsScene
-    local catchUp = GameCatchUpScene(vsScene)
+    local matchScene = room:createScene(room:getSceneParameters(room.match))
+    matchScene:load()
+    room.matchScene = matchScene
+    local catchUp = GameCatchUpScene(matchScene)
     -- character select goes under the match, so the pop on match end returns to it and not to the lobby; both pushes are
     -- done at once, so it isn't shown
-    GAME.navigationStack:push(getSceneFromRoom(room))
+    GAME.navigationStack:push(MatchSetupScene({battleRoom = room}))
     GAME.navigationStack:push(catchUp)
   else
     self.state = states.ROOM
-    GAME.navigationStack:push(getSceneFromRoom(room))
+    GAME.navigationStack:push(MatchSetupScene({battleRoom = room}))
   end
 end
 
@@ -420,7 +402,7 @@ local function createListeners(self)
   messageListeners.create_room = createListener(self, "create_room", openCreatedRoom)
   messageListeners.lobbyStateV2 = createListener(self, "lobbyStateV2", updateLobbyStateV2)
   messageListeners.challengeUpdate = createListener(self, "challengeUpdate", processChallengeUpdate)
-  messageListeners.spectate_request_granted = createListener(self, "spectate_request_granted", spectate2pVsOnlineMatch)
+  messageListeners.spectate_request_granted = createListener(self, "spectate_request_granted", openWatchedRoom)
   messageListeners.ranked_match_approved = createListener(self, "ranked_match_approved", processRankedStatusMessage)
   messageListeners.leave_room = createListener(self, "leave_room", processLeaveRoomMessage)
   messageListeners.leaveConfirmation = createListener(self, "leave_room", processLeaveConfirmation)

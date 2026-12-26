@@ -1,5 +1,6 @@
 local class = require("common.lib.class")
 local logger = require("common.lib.logger")
+local JsonSafePrecision = require("common.data.JsonSafePrecision")
 local LeagueLadder = require("common.data.LeagueLadder")
 local ModeRating = require("common.data.ModeRating")
 local OnlinePlayer = require("common.data.OnlinePlayer")
@@ -359,6 +360,14 @@ end
 
 ---@alias RatingUpdate {old: number, new: number, difference: number, ranked_games_played: integer, ranked_games_won: integer, userId: privateUserId, placement_match_progress: string, league: string}
 
+-- Sets the new rating and how far it is from the old one, in the precision that JSON keeps
+---@param update RatingUpdate
+---@param newRating number
+local function setNewRating(update, newRating)
+  update.new = JsonSafePrecision.toSafePrecision(newRating)
+  update.difference = JsonSafePrecision.toSafePrecision(newRating - update.old)
+end
+
 ---@param game ServerGame
 ---@return RatingUpdate[] # The rating changes for each player in the game
 function Leaderboard:processGameResult(game)
@@ -385,7 +394,7 @@ function Leaderboard:processGameResult(game)
   local placementPlayer = self:getPlacementPlayer(game)
   for i, player in ipairs(game.players) do
     local rating = {}
-    rating.old = self:getRating(player)
+    rating.old = JsonSafePrecision.toSafePrecision(self:getRating(player))
     ratings[i] = rating
   end
 
@@ -414,17 +423,14 @@ function Leaderboard:processGameResult(game)
       ratings[placementIndex].placement_match_progress = reason
     end
     for i, player in ipairs(game.players) do
-      ratings[i].new = self:getRating(player)
-      ratings[i].difference = ratings[i].new - ratings[i].old
+      setNewRating(ratings[i], self:getRating(player))
     end
   else
     local Oa = (game.winnerId == game.players[1].publicPlayerID) and 1 or 0
-    ratings[1].new = self:calculate_rating_adjustment(ratings[1].old, ratings[2].old, Oa, self:getK(game.players[1]))
-    ratings[1].difference = ratings[1].new - ratings[1].old
+    setNewRating(ratings[1], self:calculate_rating_adjustment(ratings[1].old, ratings[2].old, Oa, self:getK(game.players[1])))
 
     Oa = (Oa == 1 and 0 or 1)
-    ratings[2].new = self:calculate_rating_adjustment(ratings[2].old, ratings[1].old, Oa, self:getK(game.players[2]))
-    ratings[2].difference = ratings[2].new - ratings[2].old
+    setNewRating(ratings[2], self:calculate_rating_adjustment(ratings[2].old, ratings[1].old, Oa, self:getK(game.players[2])))
   end
 
   local gameTime = os.time()
