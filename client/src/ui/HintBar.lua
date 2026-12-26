@@ -55,7 +55,7 @@ function(self, options)
     self.glyphs[i] = HintGlyph({})
     self:addChild(self.glyphs[i])
   end
-  self.label = Label({text = ACTION_NAMES[options.action], fontSize = NAME_FONT_SIZE},
+  self.label = Label({text = ACTION_NAMES[options.action], fontSize = NAME_FONT_SIZE, shrinksToFit = true},
                      Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
   self:addChild(self.label)
 end, UIElement)
