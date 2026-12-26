@@ -7,11 +7,20 @@ local system = require("client.src.system")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local Layout = require("client.src.ui.Layout")
 
+local TOUCHED_STACK_SCALE_AT_720_WIDE = 5
+local MAX_RAISE_BUTTON_WIDTH = 70
+
 local PortraitGameScene = class(function(self, sceneParams)
 end,
 GameBaseScene)
 
 PortraitGameScene.name = "PortraitGameScene"
+
+---@param player Player
+---@return boolean
+local function isPlayedByTouch(player)
+  return player.isLocal and player.human and player.settings.inputMethod == "touch"
+end
 
 ---@param match ClientMatch
 local function getTimer(match)
@@ -169,7 +178,7 @@ function PortraitGameScene:draw()
     else
       message = loc("ss_draw")
     end
-    GraphicsUtil.printf(message, pos.x, pos.y, consts.CANVAS_WIDTH, "center")
+    GraphicsUtil.printf(message, 0, pos[2], (GAME:getCanvasSize()), "center")
   end
 
   if self.match.isPaused then
@@ -178,65 +187,90 @@ function PortraitGameScene:draw()
   self.uiRoot:draw()
 end
 
+-- Gives the match an upright canvas and lays it out on it. A canvas that follows the window keeps its size, as the phone is
+-- turned by the player instead.
 function PortraitGameScene:flipToPortrait()
-  GAME:setCanvasSize(consts.CANVAS_HEIGHT, consts.CANVAS_WIDTH)
+  if not DebugSettings.doesCanvasMatchWindow() then
+    GAME:setCanvasSize(consts.CANVAS_HEIGHT, consts.CANVAS_WIDTH)
 
-  local width, height, _ = love.window.getMode()
-  if system.isMobileOS() or DebugSettings.simulateMobileOS() then
-    love.window.updateMode(height, width, {})
-    love.window.setFullscreen(true)
+    local width, height, _ = love.window.getMode()
+    if system.isMobileOS() or DebugSettings.simulateMobileOS() then
+      love.window.updateMode(height, width, {})
+      love.window.setFullscreen(true)
+    end
   end
 
   for _, player in ipairs(self.match.players) do
-    if player.isLocal and player.human and player.settings.inputMethod == "touch" then
-      -- modify the stack to use a higher gfxScale instead of the usual 3
-      local stack = self.match:getStackOfPlayer(player)
-      stack.gfxScale = 5
-      local frameX = (GAME.globalCanvas:getWidth() / 2 - stack:canvasWidth() / 2)
-      local frameY = (GAME.globalCanvas:getHeight() - stack:canvasHeight())
-      stack:moveToPosition(frameX, frameY)
+    if isPlayedByTouch(player) then
+      self:addRaiseButton(self.match:getStackOfPlayer(player))
+    end
+  end
+  self:layOutStacks()
+end
 
-      local raiseButton = ui.TextButton({
-        label = ui.Label.createBody({text = "raise", fontSize = 20}),
-        -- the stack raises while the button is touched, so a tap is nothing more
-        onClick = function() end,
-        layoutRules = {
-          sizing = Layout.fixedSize(70, stack:canvasHeight() / 2),
-          floating = Layout.floatAt("rightBottom")
-        }
-      })
-      raiseButton.onTouch = function(button, x, y)
-        stack.touchInputDetector.touchingRaise = true
-      end
-      raiseButton.onDrag = function(button, x, y)
-        stack.touchInputDetector.touchingRaise = button:inBounds(x, y)
-      end
-      ---@diagnostic disable-next-line: duplicate-set-field
-      raiseButton.onRelease = function(button, x, y, timeHeld)
-        stack.touchInputDetector.touchingRaise = false
-      end
-      self.uiRoot.raiseButton = raiseButton
-      self.uiRoot:addChild(raiseButton)
+---@param stack PlayerStack
+function PortraitGameScene:addRaiseButton(stack)
+  local raiseButton = ui.TextButton({
+    label = ui.Label.createBody({text = "raise", fontSize = 20}),
+    -- the stack raises while the button is touched, so a tap is nothing more
+    onClick = function() end,
+    layoutRules = {floating = Layout.floatAt("rightBottom")}
+  })
+  raiseButton.onTouch = function(button, x, y)
+    stack.touchInputDetector.touchingRaise = true
+  end
+  raiseButton.onDrag = function(button, x, y)
+    stack.touchInputDetector.touchingRaise = button:inBounds(x, y)
+  end
+  ---@diagnostic disable-next-line: duplicate-set-field
+  raiseButton.onRelease = function(button, x, y, timeHeld)
+    stack.touchInputDetector.touchingRaise = false
+  end
+  self.uiRoot.raiseButton = raiseButton
+  self.uiRoot:addChild(raiseButton)
+end
+
+-- Fits the touched stack to the canvas's width, at the bottom, with the raise button right of it and other stacks small at the
+-- top right
+function PortraitGameScene:layOutStacks()
+  local canvasWidth, canvasHeight = GAME:getCanvasSize()
+  self.laidOutWidth, self.laidOutHeight = canvasWidth, canvasHeight
+  local canvasScale = math.min(canvasWidth / consts.CANVAS_HEIGHT, canvasHeight / consts.CANVAS_WIDTH)
+
+  for _, player in ipairs(self.match.players) do
+    local stack = self.match:getStackOfPlayer(player)
+    if isPlayedByTouch(player) then
+      stack.gfxScale = TOUCHED_STACK_SCALE_AT_720_WIDE * canvasScale
+      local frameX = (canvasWidth - stack:canvasWidth()) / 2
+      stack:moveToPosition(frameX, canvasHeight - stack:canvasHeight())
+      self.uiRoot.raiseButton:setLayoutRule("sizing", Layout.fixedSize(math.min(frameX, MAX_RAISE_BUTTON_WIDTH), stack:canvasHeight() / 2))
     else
-      local stack = self.match:getStackOfPlayer(player)
       stack.gfxScale = 1
       stack.canvas = true
-      local frameX = (GAME.globalCanvas:getWidth() - stack:canvasWidth()) - 12
-      local frameY = 10
-      stack:moveToPosition(frameX, frameY)
+      stack:moveToPosition(canvasWidth - stack:canvasWidth() - 12, 10)
     end
   end
 end
 
+function PortraitGameScene:update(dt)
+  local canvasWidth, canvasHeight = GAME:getCanvasSize()
+  if canvasWidth ~= self.laidOutWidth or canvasHeight ~= self.laidOutHeight then
+    self:layOutStacks()
+  end
+  GameBaseScene.update(self, dt)
+end
+
 function PortraitGameScene:returnToLandscape()
-  GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
-  local width, height, _ = love.window.getMode()
-  if system.isMobileOS() or DebugSettings.simulateMobileOS() then
-    love.window.updateMode(height, width, {})
-    love.window.setFullscreen(false)
+  if not DebugSettings.doesCanvasMatchWindow() then
+    GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+    local width, height, _ = love.window.getMode()
+    if system.isMobileOS() or DebugSettings.simulateMobileOS() then
+      love.window.updateMode(height, width, {})
+      love.window.setFullscreen(false)
+    end
   end
   for _, player in ipairs(self.match.players) do
-    if player.isLocal and player.human and player.settings.inputMethod == "touch" then
+    if isPlayedByTouch(player) then
       self.match:getStackOfPlayer(player).gfxScale = 3
     end
   end

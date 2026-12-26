@@ -237,6 +237,7 @@ local allTests = {
   "client.tests.PlayerSettingsTests",
   "client.tests.MatchSetupTests",
   "client.tests.MatchSetupSceneTests",
+  "client.tests.PortraitGameSceneTests",
   "client.tests.CharacterSelectSoundTests",
   "client.tests.CharacterSelectSpectatorTests",
   "client.tests.CharacterSelectClickTests",

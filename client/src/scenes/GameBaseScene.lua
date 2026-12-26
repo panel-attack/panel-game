@@ -25,6 +25,7 @@ local ClientMatch = require("client.src.ClientMatch")
 local LobbyScene = require("client.src.scenes.LobbyScene")
 
 local PAUSE_MENU_GAP = 12
+local PAUSE_MENU_MARGIN = 16
 
 -- Scene template for running any type of game instance (endless, vs-self, replays, etc.)
 ---@class GameBaseScene : Scene
@@ -216,10 +217,16 @@ function GameBaseScene:load()
   self:createPauseMenu()
 end
 
+-- Returns how wide the pause menu's rows are: as in other menus, or what a phone held upright leaves
+---@return number
+local function getPauseRowWidth()
+  return math.min(ui.MenuItem.WIDTH, GAME:getCanvasSize() - 2 * PAUSE_MENU_MARGIN)
+end
+
 -- Creates the pause menu, hidden until the game is paused
 function GameBaseScene:createPauseMenu()
   self.pauseMenuItems = {
-    ui.ButtonMenuItem({title = "pause_resume"}, function()
+    ui.ButtonMenuItem({title = "pause_resume", leastWidth = getPauseRowWidth()}, function()
       self:playValidationSfx()
       self.pauseMenu:setVisibility(false)
       self.pauseMenu:resignFocus(InputSource.anyPlayer)
@@ -232,11 +239,11 @@ function GameBaseScene:createPauseMenu()
   }
   tableUtils.appendToList(self.pauseMenuItems, self:customPauseMenuItems())
   if self.leaveWarning then
-    self.pauseMenuItems[#self.pauseMenuItems + 1] = ui.ButtonMenuItem({title = "leave"}, function()
+    self.pauseMenuItems[#self.pauseMenuItems + 1] = ui.ButtonMenuItem({title = "leave", leastWidth = getPauseRowWidth()}, function()
       self:showLeaveWarning()
     end)
   else
-    self.pauseMenuItems[#self.pauseMenuItems + 1] = ui.ButtonMenuItem({title = "back"}, function()
+    self.pauseMenuItems[#self.pauseMenuItems + 1] = ui.ButtonMenuItem({title = "back", leastWidth = getPauseRowWidth()}, function()
       self:leaveGame()
     end)
   end
@@ -264,10 +271,10 @@ function GameBaseScene:showLeaveWarning()
   self.pauseTitle = "warning"
   self.pauseSubtitle = self.leaveWarning
   self.pauseMenu:setMenuItems({
-    ui.ButtonMenuItem({title = "leave"}, function()
+    ui.ButtonMenuItem({title = "leave", leastWidth = getPauseRowWidth()}, function()
       self:leaveGame()
     end),
-    ui.ButtonMenuItem({title = "back"}, function()
+    ui.ButtonMenuItem({title = "back", leastWidth = getPauseRowWidth()}, function()
       self:playCancelSfx()
       self.pauseTitle = "pause"
       self.pauseSubtitle = "pl_pause_help"
