@@ -18,12 +18,6 @@ local VersionLabels = require("client.src.scenes.components.VersionLabels")
 local playerName = require("common.lib.playerName")
 local InputSource = require("client.src.input.InputSource")
 
-local TimeAttackGameScene = require("client.src.scenes.TimeAttackGameScene")
-local EndlessGameScene = require("client.src.scenes.EndlessGameScene")
-local VsSelfGameScene = require("client.src.scenes.VsSelfGameScene")
-local PuzzleGameScene = require("client.src.scenes.PuzzleGameScene")
-local GameBaseScene = require("client.src.scenes.GameBaseScene")
-
 -- Scene for the main menu: Home, whose rows open the menus below it, each a menu scene it owns, over the menu background, with
 -- the version in the bottom right corner of each
 ---@class MainMenuScene : Scene
@@ -55,16 +49,22 @@ function MainMenuScene:openDroppedReplay(replay, fileName)
   GAME.navigationStack:push(ReplayBrowserScene({replay = replay, filename = fileName}))
 end
 
--- Makes a local battle room of the mode's preset, played in the game scene, and returns the scene that sets it up
----@param gameModeId string the preset's id in GameModes.IDs
----@param gameScene table the scene class the battle room plays its games in
----@param createSetupScene (fun(room: BattleRoom): Scene)? makes the scene that sets the battle room up, the mode's match setup when nil
+-- Makes a local battle room of the mode's preset and returns the scene that sets up its matches
+---@param gameModeId GameModeID
 ---@return Scene? # nil when the battle room couldn't be made
-local function startLocalMode(gameModeId, gameScene, createSetupScene)
-  GAME.battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(gameModeId), gameScene)
+local function startLocalMode(gameModeId)
+  GAME.battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(gameModeId))
   if GAME.battleRoom then
-    createSetupScene = createSetupScene or OldOrNewCharacterSelect.createScene
-    return createSetupScene(GAME.battleRoom)
+    return OldOrNewCharacterSelect.createScene(GAME.battleRoom)
+  end
+end
+
+-- Makes a local battle room for puzzles and returns the menu they are picked in
+---@return Scene? # nil when the battle room couldn't be made
+local function startMissions()
+  GAME.battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_PUZZLE))
+  if GAME.battleRoom then
+    return PuzzleMenuScene({battleRoom = GAME.battleRoom})
   end
 end
 
@@ -117,19 +117,15 @@ function MainMenuScene:createSinglePlayerScene()
     {icon = "challenge", title = "menu_challenge", subtitle = "menu_challenge_sub", opens = function()
       return ChallengeModeMenuScene()
     end},
-    {icon = "missions", title = "menu_missions", subtitle = "menu_missions_sub", opens = function()
-      return startLocalMode(GameModes.IDs.ONE_PLAYER_PUZZLE, PuzzleGameScene, function(room)
-        return PuzzleMenuScene({battleRoom = room})
-      end)
-    end},
+    {icon = "missions", title = "menu_missions", subtitle = "menu_missions_sub", opens = startMissions},
     {icon = "endless", title = "menu_endless", subtitle = "menu_endless_sub", opens = function()
-      return startLocalMode(GameModes.IDs.ONE_PLAYER_ENDLESS, EndlessGameScene)
+      return startLocalMode(GameModes.IDs.ONE_PLAYER_ENDLESS)
     end},
     {icon = "timeAttack", title = "menu_time_attack", subtitle = "menu_time_attack_sub", opens = function()
-      return startLocalMode(GameModes.IDs.ONE_PLAYER_TIME_ATTACK, TimeAttackGameScene)
+      return startLocalMode(GameModes.IDs.ONE_PLAYER_TIME_ATTACK)
     end},
     {icon = "vsYourself", title = "menu_vs_yourself", subtitle = "menu_vs_yourself_sub", opens = function()
-      return startLocalMode(GameModes.IDs.ONE_PLAYER_VS_SELF, VsSelfGameScene)
+      return startLocalMode(GameModes.IDs.ONE_PLAYER_VS_SELF)
     end},
     {icon = "training", title = "menu_training", subtitle = "menu_training_sub", opens = function()
       return TrainingMenuScene()
@@ -141,10 +137,10 @@ end
 function MainMenuScene:createMultiplayerScene()
   return MenuScene(self, {title = "menu_multiplayer", rows = {
     {icon = "versus", title = "menu_versus", subtitle = "menu_versus_sub", opens = function()
-      return startLocalMode(GameModes.IDs.TWO_PLAYER_VS, GameBaseScene)
+      return startLocalMode(GameModes.IDs.TWO_PLAYER_VS)
     end},
     {icon = "timeAttack", title = "menu_time_attack", subtitle = "menu_time_attack_2p_sub", opens = function()
-      return startLocalMode(GameModes.IDs.TWO_PLAYER_TIME_ATTACK, TimeAttackGameScene)
+      return startLocalMode(GameModes.IDs.TWO_PLAYER_TIME_ATTACK)
     end},
   }})
 end

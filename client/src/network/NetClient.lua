@@ -10,7 +10,6 @@ local Signal = require("common.lib.signal")
 local OldOrNewCharacterSelect = require("client.src.scenes.OldOrNewCharacterSelect")
 local SoundController = require("client.src.music.SoundController")
 local GameCatchUpScene = require("client.src.scenes.GameCatchUpScene")
-local GameBaseScene = require("client.src.scenes.GameBaseScene")
 local LoginRoutine = require("client.src.network.LoginRoutine")
 local LeagueLadder = require("common.data.LeagueLadder")
 local OnlineLeaderboard = require("client.src.network.OnlineLeaderboard")
@@ -326,8 +325,8 @@ local function processChallengeUpdate(self, challengeUpdateMessage)
   end
 end
 
--- starts to spectate a 2p vs online match
-local function spectate2pVsOnlineMatch(self, spectateRequestGrantedMessage)
+-- Opens the online room the server let the client watch, catching up to its match if one is in progress
+local function openWatchedRoom(self, spectateRequestGrantedMessage)
   -- a grant that arrives after the request timed out still made the server count the client as a spectator, so it is taken too
   self.pendingResponses.spectateResponse = nil
   resetLobbyData(self)
@@ -336,10 +335,10 @@ local function spectate2pVsOnlineMatch(self, spectateRequestGrantedMessage)
   self.room = room
   if room.match then
     self.state = states.INGAME
-    local vsScene = GameBaseScene({match = room.match})
-    vsScene:load()
-    room.matchScene = vsScene
-    local catchUp = GameCatchUpScene(vsScene)
+    local matchScene = room:createScene(room:getSceneParameters(room.match))
+    matchScene:load()
+    room.matchScene = matchScene
+    local catchUp = GameCatchUpScene(matchScene)
     -- character select goes under the match, so the pop on match end returns to it and not to the lobby; both pushes are
     -- done at once, so it isn't shown
     GAME.navigationStack:push(OldOrNewCharacterSelect.createScene(room))
@@ -403,7 +402,7 @@ local function createListeners(self)
   messageListeners.create_room = createListener(self, "create_room", openCreatedRoom)
   messageListeners.lobbyStateV2 = createListener(self, "lobbyStateV2", updateLobbyStateV2)
   messageListeners.challengeUpdate = createListener(self, "challengeUpdate", processChallengeUpdate)
-  messageListeners.spectate_request_granted = createListener(self, "spectate_request_granted", spectate2pVsOnlineMatch)
+  messageListeners.spectate_request_granted = createListener(self, "spectate_request_granted", openWatchedRoom)
   messageListeners.ranked_match_approved = createListener(self, "ranked_match_approved", processRankedStatusMessage)
   messageListeners.leave_room = createListener(self, "leave_room", processLeaveRoomMessage)
   messageListeners.leaveConfirmation = createListener(self, "leave_room", processLeaveConfirmation)

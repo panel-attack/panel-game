@@ -17,7 +17,7 @@ end
 ---@param match ClientMatch
 function VsSelfGameScene:onMatchEnded(match)
   local P1 = match.stacks[1]
-  if P1.level then
+  if match:hasLocalPlayer() and P1.level then
     GAME.scores:saveVsSelfScoreForLevel(P1.analytic.data.sent_garbage_lines, P1.level)
   end
 end

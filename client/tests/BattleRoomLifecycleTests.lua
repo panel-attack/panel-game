@@ -863,6 +863,39 @@ end
 
 testASpectatorWhoJoinedMidMatchHasTheNextMatchReplaceTheWatchedOne()
 
+-- Bob joins while Alice plays Vs Yourself, and catches up to her match in the scene that mode is played in
+local function testASpectatorWhoJoinedMidMatchWatchesItInTheModesScene()
+  whileOnline(function(sent)
+    local server = ServerTesting.getTestServer()
+    local alice = ServerTesting.login(server, ServerTesting.players[2])
+    local bob = ServerTesting.login(server, ServerTesting.players[1])
+    ServerTesting.receiveMessage(alice, ClientProtocol.sendRoomRequest(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_VS_SELF)).messageText)
+    server:update()
+    sendSettings(server, alice, playerWithConfigMods("Alice", alice.publicPlayerID, false), true)
+    ServerTesting.clearOutgoingMessages({alice, bob})
+    local pushed = {}
+    GAME.navigationStack.push = function(_, scene)
+      pushed[#pushed + 1] = scene
+    end
+    GAME.netClient:setState(NetClient.STATES.ONLINE)
+    GAME.netClient:requestSpectate(server.playerToRoom[alice].roomNumber)
+    GAME.netClient:update()
+    deliverToServer(sent, server, bob)
+    deliverToClient(GAME.netClient.tcpClient.socket, bob)
+    GAME.netClient:update()
+
+    local room = assert(GAME.netClient.room, "the spectate request should put the client in the room")
+    local match = assert(room.match, "the match should be in progress")
+    local hasLocalPlayer = match:hasLocalPlayer()
+    room:shutdown()
+    match:deinit()
+    assert(not hasLocalPlayer, "a watched match has no player of this computer, whose records its result would go to")
+    assertEqual(pushed[#pushed].vsScene.name, "VsSelfGameScene", "The scene the match is watched in")
+  end)
+end
+
+testASpectatorWhoJoinedMidMatchWatchesItInTheModesScene()
+
 local function testDisconnectingAMissingCallbackKeepsTheOthers()
   local emitter = {}
   Signal.turnIntoEmitter(emitter)
