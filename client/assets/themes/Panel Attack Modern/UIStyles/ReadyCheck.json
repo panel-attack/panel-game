@@ -1,0 +1,26 @@
+{
+  "drawables": [
+    {
+      "states": {
+        "ready": [
+          {"position": {"x": 5, "y": 12.5}, "rotation": 0.7854, "xScale": 0,
+           "animationTracks": [
+             {"steps": [{"durationSeconds": 0.07, "delaySeconds": 0.08, "easeType": "linear", "animateProperties": {"xScale": 1}}]}
+           ],
+           "children": [
+             {"type": "Rectangle", "position": {"x": -1.5, "y": -1.5}, "size": {"width": 10, "height": 3}, "cornerRadius": 1.5,
+              "color": [0.949, 0.78, 0.361]}
+           ]},
+          {"position": {"x": 10, "y": 17.5}, "rotation": -0.8353, "xScale": 0,
+           "animationTracks": [
+             {"steps": [{"durationSeconds": 0.13, "delaySeconds": 0.15, "easeType": "quadout", "animateProperties": {"xScale": 1}}]}
+           ],
+           "children": [
+             {"type": "Rectangle", "position": {"x": -1.5, "y": -1.5}, "size": {"width": 17, "height": 3}, "cornerRadius": 1.5,
+              "color": [0.949, 0.78, 0.361]}
+           ]}
+        ]
+      }
+    }
+  ]
+}

@@ -96,6 +96,7 @@ The elements drawn from a UI style file, and the states each can be in:
 | `HintGlyph.json` | One key or controller button on the hint bar, its name on it | `keycap` (a key), `controllerButton` (a controller's button) |
 | `InputDeviceCard.json` | The card asking the players at this device to hold a button of what they play with | none |
 | `ReadyMenuItem.json` | The row of a player's character select column that makes them ready | `default`, `selected`, `pressed`, `ready` (the player is ready), `readyPressed` (ready, and a touch or click is holding it down) |
+| `ReadyCheck.json` | The check after the title of that row | `default`, `ready` (the player is ready) |
 | `ModTile.json` | One character, stage or set of panels of a character select picker | `default`, `picked` (the player has it), `selected` (the selection is on it), `pressed` |
 | `OpponentCard.json` | One player on the character select's panel of everyone who sets up their match elsewhere | `default`, `ready` (the player is ready) |
 | `RoundIconButton.json` | A round button showing a menu icon, such as the top bar's back arrow for mouse and touch | as `Button.json`'s |

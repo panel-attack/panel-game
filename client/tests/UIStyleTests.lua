@@ -659,7 +659,8 @@ local function isAnythingDrawn(pixels)
 end
 
 -- Every UI style file of the default theme loads and draws over a rect in each state it has drawables for, whatever its art is,
--- and draws something in one of them at least. A state can draw nothing, as a choice that isn't picked shows its group's well.
+-- and draws something in one of them at least, once a second passed for art that draws itself in. A state can draw nothing, as a
+-- choice that isn't picked shows its group's well.
 local function testEveryDefaultThemeFileDrawsInEachOfItsStates()
   local fileNames = love.filesystem.getDirectoryItems(Theme.defaultThemeDirectoryPath .. "/" .. UIStyle.FOLDER)
   table.sort(fileNames)
@@ -672,6 +673,7 @@ local function testEveryDefaultThemeFileDrawsInEachOfItsStates()
       for _, state in ipairs(states) do
         style:update(0, 120, 40, state)
         style:resize(120, 40)
+        style:update(1, 120, 40, state)
         local pixels = pixelsDrawnBy(120, 40, function()
           style:draw()
         end)

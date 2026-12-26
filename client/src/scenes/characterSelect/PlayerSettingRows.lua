@@ -33,6 +33,9 @@ local NOTE_FONT_SIZE = 15
 local NOTE_PADDING_BESIDE_GEAR = {left = 0, right = 12, top = 0, bottom = 0}
 local LONGEST_REASON_ON_ROW = 40
 local READY_DRAW_STATES = {"default", "selected", "pressed", "ready", "readyPressed"}
+local READY_CHECK_DRAW_STATES = {"default", "ready"}
+local READY_CHECK_SIZE = 24
+local READY_CHECK_GAP = 6
 
 ---@class PlayerSettingRowOptions
 ---@field player Player whose setting it is
@@ -356,27 +359,64 @@ local function createInputRow(options)
   return row
 end
 
--- The row that makes the player ready, filled while they are, with a note on what the match is waiting for.
+-- The check after the ready row's title, which draws itself when the player gets ready.
+---@class ReadyCheck : UiElement
+---@field isReady boolean
+---@overload fun(options: UiElementOptions): ReadyCheck
+local ReadyCheck = class(
+---@param self ReadyCheck
+---@param options UiElementOptions
+function(self, options)
+  self.isReady = false
+  self:setLayoutRule("sizing", Layout.fixedSize(READY_CHECK_SIZE, READY_CHECK_SIZE))
+end, ui.UiElement)
+ReadyCheck.TYPE = "ReadyCheck"
+ReadyCheck.uiStyle = "ReadyCheck"
+
+---@return string[]
+function ReadyCheck:getAllDrawStates()
+  return READY_CHECK_DRAW_STATES
+end
+
+---@return string
+function ReadyCheck:getCurrentDrawState()
+  return self.isReady and "ready" or "default"
+end
+
+-- The row that makes the player ready, checked while they are, with a note on what the match is waiting for.
 ---@class ReadyRow : ButtonMenuItem
 ---@field isReady boolean
+---@field readyCheck ReadyCheck
 ---@field note Label
 ---@overload fun(options: MenuItemOptions, onClick: ButtonMenuItemAction): ReadyRow
 local ReadyRow = class(
 ---@param self ReadyRow
 function(self)
   self.isReady = false
+  self:addCheckAfterTitle()
   self.note = ui.Label({text = "", translate = false, fontSize = NOTE_FONT_SIZE, shrinksToFit = true,
-                        layoutRules = {padding = NOTE_PADDING_BESIDE_GEAR}}, Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.PICKED)
+                        layoutRules = {padding = NOTE_PADDING_BESIDE_GEAR}}, Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.SUBTITLE)
   self.note:setHiddenAndFloating(true)
   self:addChild(self.note)
 end, ui.ButtonMenuItem)
 ReadyRow.TYPE = "ReadyRow"
 ReadyRow.uiStyle = "ReadyMenuItem"
 
+function ReadyRow:addCheckAfterTitle()
+  local title = assert(self.title)
+  local texts = title.parent
+  title:detach()
+  local line = ui.UiElement({layoutRules = {childGap = READY_CHECK_GAP, childAlignment = Layout.CENTER_VERTICALLY}})
+  self.readyCheck = ReadyCheck({})
+  line:addChild(title)
+  line:addChild(self.readyCheck)
+  texts:addChild(line)
+end
+
 ---@param isReady boolean
 function ReadyRow:showReady(isReady)
   self.isReady = isReady
-  self:applySelectionColors()
+  self.readyCheck.isReady = isReady
 end
 
 ---@param note string already translated
@@ -385,14 +425,6 @@ function ReadyRow:showNote(note)
     self.note:setText(note, nil, false)
     self.note:setHiddenAndFloating(note == "")
   end
-end
-
----@return ThemeTextColorName
-function ReadyRow:getTextColorName()
-  if self.isReady then
-    return Theme.TEXT_COLOR_NAMES.PICKED
-  end
-  return ui.ButtonMenuItem.getTextColorName(self)
 end
 
 ---@return string[]

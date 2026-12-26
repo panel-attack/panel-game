@@ -2,7 +2,9 @@
   "drawables": [
     {"id": "ReadyFrame", "templateOnly": true, "type": "SlicedImage", "filePath": "menu/SelectionFrame", "slice": [38, 38, 38, 38],
      "inset": -18},
-    {"id": "ReadyFill", "templateOnly": true, "type": "Rectangle", "inset": 1, "cornerRadius": 13, "color": [0.839, 0.659, 0.235]},
+    {"id": "ReadyGlint", "templateOnly": true, "filePath": "menu/Glint", "stencil": true, "anchor": "center", "parentAnchor": [0, 0.5],
+     "position": {"x": -42, "y": 0}, "tint": [1, 0.94, 0.77], "alpha": 0.32,
+     "animationTracks": [{"steps": [{"durationSeconds": 0.24, "easeType": "linear", "animateProperties": {"x": 480}}]}]},
     {"id": "ReadyPressedFill", "templateOnly": true, "type": "Rectangle", "cornerRadius": 14, "color": [1, 1, 1], "alpha": 0.15},
     {"id": "ReadyLeftGear", "templateOnly": true, "ref": "UIStyles/ButtonMenuItem.json#Gear",
      "overrides": {"parentAnchor": [0, 0.5], "position": {"x": 10, "y": 0}}},
@@ -14,28 +16,28 @@
           {"type": "SlicedImage", "filePath": "menu/Row", "slice": [16, 16, 16, 16]}
         ],
         "selected": [
-          {"ref": "ReadyFrame"},
-          {"ref": "ReadyLeftGear"},
-          {"ref": "ReadyRightGear"}
+          {"id": "SharedReadyFrame", "ref": "ReadyFrame"},
+          {"id": "SharedReadyLeftGear", "ref": "ReadyLeftGear"},
+          {"id": "SharedReadyRightGear", "ref": "ReadyRightGear"}
         ],
         "pressed": [
-          {"ref": "ReadyFrame"},
+          {"id": "SharedReadyFrame", "ref": "ReadyFrame"},
           {"ref": "ReadyPressedFill"},
-          {"ref": "ReadyLeftGear"},
-          {"ref": "ReadyRightGear"}
+          {"id": "SharedReadyLeftGear", "ref": "ReadyLeftGear"},
+          {"id": "SharedReadyRightGear", "ref": "ReadyRightGear"}
         ],
         "ready": [
-          {"ref": "ReadyFrame"},
-          {"ref": "ReadyFill"},
-          {"ref": "ReadyLeftGear"},
-          {"ref": "ReadyRightGear"}
+          {"id": "SharedReadyFrame", "ref": "ReadyFrame"},
+          {"id": "SharedReadyGlint", "ref": "ReadyGlint"},
+          {"id": "SharedReadyLeftGear", "ref": "ReadyLeftGear"},
+          {"id": "SharedReadyRightGear", "ref": "ReadyRightGear"}
         ],
         "readyPressed": [
-          {"ref": "ReadyFrame"},
-          {"ref": "ReadyFill"},
+          {"id": "SharedReadyFrame", "ref": "ReadyFrame"},
+          {"id": "SharedReadyGlint", "ref": "ReadyGlint"},
           {"ref": "ReadyPressedFill"},
-          {"ref": "ReadyLeftGear"},
-          {"ref": "ReadyRightGear"}
+          {"id": "SharedReadyLeftGear", "ref": "ReadyLeftGear"},
+          {"id": "SharedReadyRightGear", "ref": "ReadyRightGear"}
         ]
       }
     }
