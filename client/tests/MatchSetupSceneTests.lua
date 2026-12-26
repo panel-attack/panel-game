@@ -16,7 +16,6 @@ local MessageTransition = require("client.src.scenes.Transitions.MessageTransiti
 local Scene = require("client.src.scenes.Scene")
 local HoldToLeave = require("client.src.scenes.characterSelect.HoldToLeave")
 local PickableMods = require("client.src.scenes.characterSelect.PickableMods")
-local OpponentCard = require("client.src.scenes.characterSelect.OpponentCard")
 local ModPickerPage = require("client.src.scenes.characterSelect.ModPickerPage")
 local Theme = require("client.src.mods.Theme")
 local Layout = require("client.src.ui.Layout")
@@ -99,9 +98,9 @@ local function pressButton(scene, player, press, seconds)
 end
 
 ---@param scene MatchSetupScene
----@return OpponentsPanel
-local function getPanel(scene)
-  return assert(scene.opponentsPanel, "the scene has no panel of opponents")
+---@return OpponentList
+local function getOpponentList(scene)
+  return assert(scene.opponentList, "the scene has no list of opponents")
 end
 
 ---@param column PlayerColumn
@@ -178,10 +177,10 @@ local function testEveryModeFitsTheCanvas()
       local name = case[1] .. " with " .. case[2] .. " local and " .. (case[3] or 0) .. " others at " .. size[1]
       assertIsOnCanvas(scene.lane, "everything of " .. name)
       assertNothingScrollsSideways(scene.lane, name)
-      local panel = scene.opponentsPanel
-      if panel then
-        assertIsOnCanvas(panel, "the panel of " .. name)
-        assert(panel.list.layoutRect.height >= OpponentCard.getHeight(true), "a card can be seen of " .. name)
+      local list = scene.opponentList
+      if list then
+        assertIsOnCanvas(list, "the opponents of " .. name)
+        assert(list.layoutRect.height >= list.cards[1].layoutRect.height, "a whole card can be seen of " .. name)
       end
       for _, column in ipairs(scene.columns) do
         assertIsOnCanvas(column, "a column of " .. name)
@@ -251,48 +250,143 @@ local function testLongStatsCanBeRead()
   for _, size in ipairs(CANVAS_SIZES) do
     setCanvasSize(size[1], size[2])
     withLongStats(function(scene)
-      assertIsReadable(scene.columns[1].statsLabel, "the header at " .. size[1])
-      assertIsReadable(getPanel(scene).cards[1].statsLabel, "the opponent's card at " .. size[1])
+      local card = getOpponentList(scene).cards[1]
+      assertIsReadable(scene.columns[1].nameplate.detailLabel, "the header at " .. size[1])
+      assertIsReadable(assert(card.nameplate.pingLabel).label, "the opponent's ping at " .. size[1])
+      assertIsReadable(card.nameplate.nameLabel, "the opponent's name at " .. size[1])
     end)
   end
   setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   logger.trace("passed test testLongStatsCanBeRead")
 end
 
--- A player in placement has no league, so their stats say how far along they are, readable in every language
+-- A player in placement has no league, so their progress stands where its picture would
 local function testAPlayerInPlacementShowsTheirProgress()
-  local languageCode = Localization:getCurrentLanguageCode()
   for _, size in ipairs({{consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT}, {320, 568}}) do
+    setCanvasSize(size[1], size[2])
+    withLongStats(function(scene)
+      for _, player in ipairs(scene.battleRoom.players) do
+        player:setRatingInfo({new = 0, placement_match_progress = "29/30 placement matches played."},
+                             LeagueLadder({{name = "Grandmaster"}}))
+      end
+      scene:layOut()
+      for name, owner in pairs({header = scene.columns[1], card = getOpponentList(scene).cards[1]}) do
+        local leagueRating = assert(owner.leagueRating)
+        local label = assert(leagueRating.caption).label
+        assert(label.text == "29/30", "the " .. name .. " says the progress, not " .. label.text)
+        assert(not leagueRating.picture, "the " .. name .. " has no picture of a league")
+        assert(label.layoutRect.width <= leagueRating.layoutRect.width, "the progress fits its room in the " .. name)
+      end
+    end)
+  end
+  setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  logger.trace("passed test testAPlayerInPlacementShowsTheirProgress")
+end
+
+local function testTheRatingIsOnTheLeaguePictureAtEverySize()
+  for _, size in ipairs(CANVAS_SIZES) do
+    setCanvasSize(size[1], size[2])
+    withLongStats(function(scene)
+      for name, owner in pairs({header = scene.columns[1], card = getOpponentList(scene).cards[1]}) do
+        local leagueRating = assert(owner.leagueRating)
+        assert(leagueRating.picture, "the " .. name .. " shows the picture of the league at " .. size[1])
+        assert(assert(leagueRating.caption).label.text == "2052", "the rating is on it")
+        local detail = owner.nameplate.detailLabel.text
+        assert(not detail:find("2052", 1, true), "the rating is under the name too: " .. detail)
+      end
+      assert(scene.columns[1].nameplate.detailLabel.text:find("(+12)", 1, true), "the player reads how their rating changed")
+    end)
+  end
+  setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  logger.trace("passed test testTheRatingIsOnTheLeaguePictureAtEverySize")
+end
+
+-- An offline player's rating of an earlier online match has nothing to do with the room
+local function testAnOfflineRoomShowsNoRating()
+  local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 2)
+  room.players[1]:setRatingInfo({new = 1500}, LeagueLadder({{name = "Grandmaster"}}))
+  local scene = openScene(room)
+  assert(not scene.columns[1].leagueRating, "the header has no rating")
+  closeRoom(room)
+  logger.trace("passed test testAnOfflineRoomShowsNoRating")
+end
+
+-- Whole cards show while everyone's fit, and one line each otherwise, so all opponents look alike
+local function testOpponentsAreWholeCardsWhileTheyFit()
+  for count = 1, 7 do
+    local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, count)
+    local scene = openScene(room)
+    local list = getOpponentList(scene)
+    assert(#list.cards == count, "each opponent has a card")
+    for _, card in ipairs(list.cards) do
+      assert(card.isRow == (count > 4), "a card of " .. count .. " is in the wrong size")
+      assertIsOnCanvas(card, "a card of " .. count)
+    end
+    local lastCard = list.cards[count]
+    assert(lastCard.layoutRect.y + lastCard.layoutRect.height <= list.layoutRect.height, count .. " cards fit without scrolling")
+    closeRoom(room)
+  end
+  logger.trace("passed test testOpponentsAreWholeCardsWhileTheyFit")
+end
+
+---@param card OpponentCard
+---@return string # where each part of the card is and how large it is
+local function describeParts(card)
+  local parts = {}
+  for _, element in ipairs({card.nameplate, card.leagueRating, card.levelPicture, card.readyStatus}) do
+    local x, y = element:getScreenPos()
+    parts[#parts + 1] = table.concat({x, y, element.layoutRect.width, element.layoutRect.height}, " ")
+  end
+  return table.concat(parts, ", ")
+end
+
+-- The room for the ready text is the same whether the opponent is ready, in every language and size
+local function testNothingMovesWhenAnOpponentGetsReady()
+  local languageCode = Localization:getCurrentLanguageCode()
+  for _, size in ipairs({{consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT}, {844, 390}, {568, 320}, {375, 667}, {320, 568}}) do
     setCanvasSize(size[1], size[2])
     for _, code in ipairs(Localization:get_list_codes()) do
       GAME:setLanguage(code)
       withLongStats(function(scene)
-        for _, player in ipairs(scene.battleRoom.players) do
-          player:setRatingInfo({new = 0, placement_match_progress = "29/30 placement matches played."},
-                               LeagueLadder({{name = "Grandmaster"}}))
-        end
-        scene:refresh()
+        local card = getOpponentList(scene).cards[1]
+        local status = card.readyStatus
+        local name = " in " .. code .. " at " .. size[1]
+        assert(status.label.text == loc("ready") and status.check.isReady, "the card says they are ready" .. name)
+        assertIsReadable(status.label, "ready" .. name)
+        local before = describeParts(card)
+        card.player:setWantsReady(false)
         scene:layOut()
-        for name, label in pairs({column = scene.columns[1].statsLabel, card = getPanel(scene).cards[1].statsLabel}) do
-          assert(label.text:find("29/30", 1, true), "the " .. name .. " says the progress in " .. code .. ": " .. label.text)
-          assertIsReadable(label, "the " .. name .. " in " .. code .. " at " .. size[1])
-        end
+        assert(status.label.text == loc("ss_not_ready") and not status.check.isReady, "the card says they aren't ready" .. name)
+        assertIsReadable(status.label, "not ready" .. name)
+        assert(describeParts(card) == before, "a part moved" .. name .. " from " .. before .. " to " .. describeParts(card))
       end)
     end
   end
   GAME:setLanguage(languageCode)
   setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
-  logger.trace("passed test testAPlayerInPlacementShowsTheirProgress")
+  logger.trace("passed test testNothingMovesWhenAnOpponentGetsReady")
 end
 
-local function testTheRatingIsOnlyOnTheLeaguePicture()
-  withLongStats(function(scene)
-    local card = getPanel(scene).cards[1]
-    assert(not card.leagueArea.hidden, "the picture of the league shows")
-    assert(not card.statsLabel.text:find("2052", 1, true), "the rating is in the stats too: " .. card.statsLabel.text)
-    assert(card.statsLabel.text:find("(+12)", 1, true), "the change is in " .. card.statsLabel.text)
-  end)
-  logger.trace("passed test testTheRatingIsOnlyOnTheLeaguePicture")
+-- An element that doesn't fit its parent stops a debug build, so laying the headers out checks the rest of them
+local function testTheHeadersOfTwoPlayersFitInEveryLanguage()
+  local languageCode = Localization:getCurrentLanguageCode()
+  for _, size in ipairs({{320, 568}, {375, 667}, {568, 320}}) do
+    setCanvasSize(size[1], size[2])
+    for _, code in ipairs(Localization:get_list_codes()) do
+      GAME:setLanguage(code)
+      local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 2)
+      for _, player in ipairs(room.players) do
+        player:setWinrate(100)
+        player:setLoaded(false)
+      end
+      local detailLabel = openScene(room).columns[1].nameplate.detailLabel
+      assert(not detailLabel.isVisible or not detailLabel.isCut, "the win rate is cut in " .. code .. " at " .. size[1])
+      closeRoom(room)
+    end
+  end
+  GAME:setLanguage(languageCode)
+  setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  logger.trace("passed test testTheHeadersOfTwoPlayersFitInEveryLanguage")
 end
 
 ---@param pictures UiElement
@@ -308,7 +402,7 @@ local function testThePanelsShowEveryColorOfTheLevel()
     setCanvasSize(size[1], size[2])
     local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
     local scene = openScene(room)
-    local column, card = scene.columns[1], getPanel(scene).cards[1]
+    local column = scene.columns[1]
     for _, level in ipairs({10, 5}) do
       for _, player in ipairs(room.players) do
         player:setLevelData(LevelPresets.getModern(level))
@@ -316,9 +410,6 @@ local function testThePanelsShowEveryColorOfTheLevel()
       scene:layOut()
       local name = " at level " .. level .. " and a width of " .. size[1]
       assertShowsPanelsOfLevel(column.rows.panels.picture, room.players[1], "the row" .. name)
-      if not card.options.isCompact then
-        assertShowsPanelsOfLevel(card.pictureAreas[PickableMods.panels].children[1], room.players[2], "the card" .. name)
-      end
       column:openPicker(PickableMods.panels)
       local tile = openFolderOf(column, visiblePanels[1])
       scene:layOut()
@@ -482,7 +573,7 @@ local function testAResizedCanvasMakesTheColumnsAgain()
   assert(scene.columns[1].settingNames[scene.columns[1].menu.selectedIndex] == "stage", "the selection stays on its row")
   assertIsOnCanvas(scene.columns[1], "the new column")
   local _, columnY = scene.columns[1]:getScreenPos()
-  local _, panelY = getPanel(scene):getScreenPos()
+  local _, panelY = getOpponentList(scene):getScreenPos()
   assert(panelY > columnY, "a portrait canvas has the opponent under the column")
   setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   closeRoom(room)
@@ -686,7 +777,7 @@ local function testASpectatorHoldsBackToLeave()
   local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 0, 2)
   local scene = openScene(room)
   scene:showPath({"Online"})
-  assert(#scene.columns == 0 and #getPanel(scene).cards == 2, "a spectator sees both players and has nothing to pick")
+  assert(#scene.columns == 0 and #getOpponentList(scene).cards == 2, "a spectator sees both players and has nothing to pick")
   assert(scene:getHintActions()[1] == "leave", "the hint bar says how to leave")
   TestInput.dispatchToScene(scene, UIKeyPress.BACK)
   assert(scene.holdToLeave.isShown and scene.holdToLeave.inputSource == InputSource.anyPlayer, "a back starts leaving")
@@ -695,27 +786,51 @@ local function testASpectatorHoldsBackToLeave()
 end
 
 local function testAnOpponentsCardFollowsThem()
+  for _, count in ipairs({1, 7}) do
+    local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, count)
+    local scene = openScene(room)
+    local opponent, card = room.players[2], getOpponentList(scene).cards[1]
+    local levelPicture = assert(card.levelPicture)
+    opponent:setLevelData(LevelPresets.getModern(9))
+    assert(levelPicture.image == themes[config.theme].images.IMG_levels[9], "the level the server sent is shown")
+    opponent:setLevelData(LevelPresets.getClassic(3))
+    assert(not levelPicture.isVisible, "classic has no level")
+    assert(card.nameplate.detailLabel.text:find(loc("hard"), 1, true), "classic is shown by its difficulty")
+    opponent:setCharacter(visibleCharacters[2])
+    local character = characters[visibleCharacters[2]]
+    local picture = character.images.icon
+    if character.fullyLoaded and not card.isRow then
+      picture = character:portraitImage(1)
+    end
+    assert(card.characterPicture:getImage() == picture, "the character is shown")
+    opponent:setRating(1500)
+    assert(assert(assert(card.leagueRating).caption).label.text == "1500", "the rating is shown")
+    assert(card.readyStatus.label.text == loc("ss_not_ready"), "they aren't ready")
+    opponent:setWantsReady(true)
+    assert(card.readyStatus.label.text == loc("ready"), "they are ready")
+    scene:layOut()
+    closeRoom(room)
+  end
+  logger.trace("passed test testAnOpponentsCardFollowsThem")
+end
+
+-- A random pick stays a secret, so the mods it turned out to be are never shown before the match
+local function testARandomPickStaysASecret()
   local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
   local scene = openScene(room)
-  local opponent, card = room.players[2], getPanel(scene).cards[1]
-  opponent:setLevelData(LevelPresets.getModern(9))
-  assert(card.levelArea.children[1].image == themes[config.theme].images.IMG_levels[9], "the level the server sent is shown")
-  opponent:setLevelData(LevelPresets.getClassic(3))
-  assert(card.levelArea.children[1].text:find(loc("hard"), 1, true), "classic is shown by its difficulty")
-  opponent:setCharacter(visibleCharacters[1])
-  assert(card.pictureAreas[PickableMods.character].children[1].image == characters[visibleCharacters[1]].images.icon,
-         "the character is shown")
-  opponent:setRating(1500)
-  opponent:setWinCount(3)
-  assert(card.statsLabel.text:find("1500", 1, true), "the rating is shown: " .. card.statsLabel.text)
-  assert(card:getCurrentDrawState() == "default", "they aren't ready")
-  opponent:setLoaded(true)
-  opponent:setWantsReady(true)
-  assert(card:getCurrentDrawState() == "ready", "they are ready")
-  assert(getPanel(scene).countLabel.text == loc("ready"), "the heading says so")
-  scene:layOut()
+  local opponent, picture = room.players[2], getOpponentList(scene).cards[1].characterPicture
+  opponent:setCharacter(consts.RANDOM_CHARACTER_SPECIAL_VALUE)
+  opponent:setStage(consts.RANDOM_STAGE_SPECIAL_VALUE)
+  local character = characters[opponent.settings.characterId]
+  local wasLoaded, portrait = character.fullyLoaded, character.images.portrait
+  character.fullyLoaded, character.images.portrait = true, character.images.icon
+  local shown, stagePicture = picture:getImage(), picture:getStagePicture()
+  local showsPortrait = picture:canShowPortrait()
+  character.fullyLoaded, character.images.portrait = wasLoaded, portrait
+  assert(shown == characters[consts.RANDOM_CHARACTER_SPECIAL_VALUE].images.icon and not showsPortrait, "the character shows as random")
+  assert(not stagePicture, "no stage shows")
   closeRoom(room)
-  logger.trace("passed test testAnOpponentsCardFollowsThem")
+  logger.trace("passed test testARandomPickStaysASecret")
 end
 
 -- An element that doesn't fit its parent stops a debug build, so laying the card out is the check
@@ -728,7 +843,7 @@ local function testASlowOpponentsCardFitsANarrowPhone()
   local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
   room.players[2]:setWinCount(128)
   local scene = openScene(room)
-  assertIsOnCanvas(getPanel(scene).cards[1].levelArea, "the level of a slow opponent")
+  assertIsOnCanvas(getOpponentList(scene).cards[1].levelPicture, "the level of a slow opponent")
   setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   GAME.netClient.pingOf = pingOf
   closeRoom(room)
@@ -740,7 +855,7 @@ local function testTheWinsShowWhoIsAhead()
   local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
   local scene = openScene(room)
   local mine = assert(scene.columns[1].winsBadge).label
-  local theirs = assert(getPanel(scene).cards[1].winsBadge).label
+  local theirs = assert(getOpponentList(scene).cards[1].winsBadge).label
   local normal, accent = Theme.getTextColor(Theme.TEXT_COLOR_NAMES.NORMAL), Theme.getTextColor(Theme.TEXT_COLOR_NAMES.ACCENT)
   assert(mine.text == "0" and mine.textColor == normal and theirs.textColor == normal, "nobody is ahead at first")
   room.players[2]:setWinCount(3)
@@ -749,20 +864,6 @@ local function testTheWinsShowWhoIsAhead()
   assert(mine.text == "4" and mine.textColor == accent and theirs.textColor == normal, "the player overtakes them")
   closeRoom(room)
   logger.trace("passed test testTheWinsShowWhoIsAhead")
-end
-
--- A player who just joined online has told nothing of their panels yet
-local function testAnOpponentsPanelsShowOnceTheyAreKnown()
-  local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
-  local opponent = room.players[2]
-  opponent.settings.panelId = ""
-  local scene = openScene(room)
-  local area = getPanel(scene).cards[1].pictureAreas[PickableMods.panels]
-  assert(#area.children == 0, "nothing stands for the unknown panels")
-  opponent:setPanels(visiblePanels[1])
-  assert(#area.children == 1, "the panels show once they are known")
-  closeRoom(room)
-  logger.trace("passed test testAnOpponentsPanelsShowOnceTheyAreKnown")
 end
 
 local function testTheStyleChangesTheRowsAndTheRecords()
@@ -845,14 +946,28 @@ local function testAPhoneShowsTheWholeReasonForACasualMatch()
   setCanvasSize(390, 844)
   local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
   local scene = openScene(room)
+  local list = getOpponentList(scene)
+  local note = assert(list.rankedNote)
+  assert(not note.isVisible and not list.cards[1].isRow, "a whole card fits without a reason to show")
   room:updateRankedStatus(false, "Neither player has finished enough placement matches against already ranked players")
   scene:layOut()
-  local list, note = getPanel(scene).list, assert(getPanel(scene).rankedNote)
+  assert(note.isVisible and list.cards[1].isRow, "the reason shows under a row, as it doesn't fit under a whole card")
   local bottom = note.layoutRect.y + note.layoutRect.height
+  assert(bottom <= list.layoutRect.height, "the reason ends at " .. bottom .. " in a list " .. list.layoutRect.height .. " high")
+  room:updateRankedStatus(true, "")
+  assert(not note.isVisible and not list.cards[1].isRow, "the player's own row says a match is ranked")
   closeRoom(room)
   setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
-  assert(bottom <= list.layoutRect.height, "the reason ends at " .. bottom .. " in a list " .. list.layoutRect.height .. " high")
   logger.trace("passed test testAPhoneShowsTheWholeReasonForACasualMatch")
+end
+
+local function testASpectatorReadsWhetherTheMatchIsRanked()
+  local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 0, 2)
+  room:updateRankedStatus(true, "")
+  local note = assert(getOpponentList(openScene(room)).rankedNote)
+  assert(note.isVisible and note.label.text == loc("ss_ranked"), "the note says " .. note.label.text)
+  closeRoom(room)
+  logger.trace("passed test testASpectatorReadsWhetherTheMatchIsRanked")
 end
 
 local function testAClosedRoomLetsGoOfItsRankedRow()
@@ -897,8 +1012,8 @@ end
 local function testChallengeShowsTheChallenger()
   local room = ChallengeMode.create(1, ChallengeModeSave("matchSetupSceneTests"))
   local scene = openScene(room)
-  assert(#scene.columns == 1 and #getPanel(scene).cards == 1, "the player has a column and the challenger a card")
-  assert(getPanel(scene).cards[1].statsLabel.text == room:getOpponentText(), "the card says the stage")
+  assert(#scene.columns == 1 and #getOpponentList(scene).cards == 1, "the player has a column and the challenger a card")
+  assert(getOpponentList(scene).cards[1].nameplate.detailLabel.text == room:getOpponentText(), "the card says the stage")
   assert(not scene.columns[1].rows.level, "the difficulty sets the level")
   local function assertShowsStagesLevel(index)
     local picture = scene.columns[1].roomLevelArea.children[1]
@@ -909,7 +1024,7 @@ local function testChallengeShowsTheChallenger()
   room:setStage(#room.stages)
   scene:refresh()
   assertShowsStagesLevel(#room.stages)
-  assert(getPanel(scene).cards[1].statsLabel.text == room:getOpponentText(), "the card says the next stage")
+  assert(getOpponentList(scene).cards[1].nameplate.detailLabel.text == room:getOpponentText(), "the card says the next stage")
   room:shutdown()
   logger.trace("passed test testChallengeShowsTheChallenger")
 end
@@ -962,7 +1077,11 @@ testEveryModeFitsTheCanvas()
 testTheInputDevicesOfTwoPlayersFitAPhone()
 testLongStatsCanBeRead()
 testAPlayerInPlacementShowsTheirProgress()
-testTheRatingIsOnlyOnTheLeaguePicture()
+testTheRatingIsOnTheLeaguePictureAtEverySize()
+testAnOfflineRoomShowsNoRating()
+testOpponentsAreWholeCardsWhileTheyFit()
+testNothingMovesWhenAnOpponentGetsReady()
+testTheHeadersOfTwoPlayersFitInEveryLanguage()
 testThePanelsShowEveryColorOfTheLevel()
 testFourLocalPlayersFitALandscapeCanvas()
 testTheLoadingPictureIsAsLargeInANarrowColumn()
@@ -982,14 +1101,15 @@ testAnotherPlayersTapDoesNotEndAHold()
 testAMatchEndsAHold()
 testASpectatorHoldsBackToLeave()
 testAnOpponentsCardFollowsThem()
+testARandomPickStaysASecret()
 testASlowOpponentsCardFitsANarrowPhone()
 testTheWinsShowWhoIsAhead()
-testAnOpponentsPanelsShowOnceTheyAreKnown()
 testTheStyleChangesTheRowsAndTheRecords()
 testTheRowsScrollOnlyWhereTheyDoNotFit()
 testTheDifficultyIsPickedFromItsList()
 testTheRankedRowSaysWhyTheMatchIsCasual()
 testAPhoneShowsTheWholeReasonForACasualMatch()
+testASpectatorReadsWhetherTheMatchIsRanked()
 testAClosedRoomLetsGoOfItsRankedRow()
 testALongNameFitsItsTile()
 testChallengeShowsTheChallenger()

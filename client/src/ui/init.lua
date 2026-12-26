@@ -66,6 +66,8 @@ local ui = {
   LeaderboardMenuItem = import("./LeaderboardMenuItem"),
   ---@source LeagueRatingCaption.lua
   LeagueRatingCaption = import("./LeagueRatingCaption"),
+  ---@source LeagueRatingPicture.lua
+  LeagueRatingPicture = import("./LeagueRatingPicture"),
   ---@source LevelSlider.lua
   LevelSlider = import("./LevelSlider"),
   ---@source Menu.lua

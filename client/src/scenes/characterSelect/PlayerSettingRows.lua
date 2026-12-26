@@ -9,6 +9,7 @@ local UIKeyPress = require("client.src.input.UIKeyPress")
 local InputPromptRenderer = require("client.src.graphics.InputPromptRenderer")
 local PickableMods = require("client.src.scenes.characterSelect.PickableMods")
 local PopInElement = require("client.src.scenes.characterSelect.PopInElement")
+local ReadyCheck = require("client.src.scenes.characterSelect.ReadyCheck")
 
 local ROW_HEIGHT = 56
 local ROW_SIZING = {horizontal = Layout.GROW, vertical = Layout.fixed(ROW_HEIGHT)}
@@ -33,9 +34,6 @@ local NOTE_FONT_SIZE = 15
 local NOTE_PADDING_BESIDE_GEAR = {left = 0, right = 12, top = 0, bottom = 0}
 local LONGEST_REASON_ON_ROW = 40
 local READY_DRAW_STATES = {"default", "selected", "pressed", "ready", "readyPressed"}
-local READY_CHECK_DRAW_STATES = {"default", "ready"}
-local READY_CHECK_SIZE = 24
-local READY_CHECK_GAP = 6
 
 ---@class PlayerSettingRowOptions
 ---@field player Player whose setting it is
@@ -359,30 +357,6 @@ local function createInputRow(options)
   return row
 end
 
--- The check after the ready row's title, which draws itself when the player gets ready.
----@class ReadyCheck : UiElement
----@field isReady boolean
----@overload fun(options: UiElementOptions): ReadyCheck
-local ReadyCheck = class(
----@param self ReadyCheck
----@param options UiElementOptions
-function(self, options)
-  self.isReady = false
-  self:setLayoutRule("sizing", Layout.fixedSize(READY_CHECK_SIZE, READY_CHECK_SIZE))
-end, ui.UiElement)
-ReadyCheck.TYPE = "ReadyCheck"
-ReadyCheck.uiStyle = "ReadyCheck"
-
----@return string[]
-function ReadyCheck:getAllDrawStates()
-  return READY_CHECK_DRAW_STATES
-end
-
----@return string
-function ReadyCheck:getCurrentDrawState()
-  return self.isReady and "ready" or "default"
-end
-
 -- The row that makes the player ready, checked while they are, with a note on what the match is waiting for.
 ---@class ReadyRow : ButtonMenuItem
 ---@field isReady boolean
@@ -406,7 +380,7 @@ function ReadyRow:addCheckAfterTitle()
   local title = assert(self.title)
   local texts = title.parent
   title:detach()
-  local line = ui.UiElement({layoutRules = {childGap = READY_CHECK_GAP, childAlignment = Layout.CENTER_VERTICALLY}})
+  local line = ui.UiElement({layoutRules = {childGap = ReadyCheck.GAP_AFTER_TEXT, childAlignment = Layout.CENTER_VERTICALLY}})
   self.readyCheck = ReadyCheck({})
   line:addChild(title)
   line:addChild(self.readyCheck)

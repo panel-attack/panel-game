@@ -1,0 +1,15 @@
+{
+  "drawables": [
+    {
+      "states": {
+        "default": [
+          {"id": "ReadyPlateBox", "type": "SlicedImage", "filePath": "menu/Row", "slice": [16, 16, 16, 16]}
+        ],
+        "ready": [
+          {"id": "ReadyPlateBox", "type": "SlicedImage", "filePath": "menu/Row", "slice": [16, 16, 16, 16]},
+          {"ref": "UIStyles/ReadyMenuItem.json#ReadyGlint"}
+        ]
+      }
+    }
+  ]
+}

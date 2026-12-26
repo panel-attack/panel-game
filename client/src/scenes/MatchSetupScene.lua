@@ -10,15 +10,15 @@ local UIKeyPress = require("client.src.input.UIKeyPress")
 local InputDeviceOverlay = require("client.src.scenes.components.InputDeviceOverlay")
 local HoldToLeave = require("client.src.scenes.characterSelect.HoldToLeave")
 local PlayerColumn = require("client.src.scenes.characterSelect.PlayerColumn")
-local OpponentsPanel = require("client.src.scenes.characterSelect.OpponentsPanel")
+local OpponentList = require("client.src.scenes.characterSelect.OpponentList")
 local PlayerTexts = require("client.src.scenes.characterSelect.PlayerTexts")
 
 local COLUMN_MOST_WIDTH = 436
-local PANEL_LEAST_WIDTH = 300
+local LIST_LEAST_WIDTH = 300
 local COLUMN_GAP = 40
 local NARROW_COLUMN_GAP = 12
 local LEAST_WIDTH_FOR_FULL_GAP = 800
-local PORTRAIT_GAP = 20
+local PORTRAIT_GAP = 8
 local SIDE_PADDING = 12
 local TOP_PADDING = 14
 local PORTRAIT_TOP_PADDING = 40
@@ -30,7 +30,7 @@ local LEAST_PICKER_HEIGHT = 400
 ---@class MatchSetupSceneParams
 ---@field battleRoom BattleRoom
 
--- Where the players of a room set up their next match: a column of rows for each local player, and one panel for everyone else.
+-- Where the players of a room set up their next match: a column of rows for each local player, and a list of everyone else.
 -- What there is to set comes from the mode's MatchSetup.
 ---@class MatchSetupScene : Scene
 ---@field battleRoom BattleRoom
@@ -38,9 +38,9 @@ local LEAST_PICKER_HEIGHT = 400
 ---@field localPlayers Player[] the players at this device, in the order of their columns
 ---@field otherPlayers Player[] everyone else, a computer opponent too
 ---@field columns PlayerColumn[]
----@field opponentsPanel OpponentsPanel?
+---@field opponentList OpponentList?
 ---@field topBar TopBar
----@field lane UiElement holds the columns and the panel
+---@field lane UiElement holds the columns and the list
 ---@field holdToLeave HoldToLeave
 ---@field inputDeviceOverlay InputDeviceOverlay
 ---@field namesBelow string[] the titles of the scenes below, as the navigation stack last gave them
@@ -112,13 +112,13 @@ function MatchSetupScene:onLevelDataChanged(levelData, player)
   MatchSetup.showPresetOfLevelData(player, levelData)
 end
 
--- Makes the top bar, the columns and the panel for the canvas's size, in place of the ones made for another
+-- Makes the top bar, the columns and the list for the canvas's size, in place of the ones made for another
 function MatchSetupScene:buildColumns()
   for _, element in ipairs({self.topBar, self.lane}) do
     element:detach()
   end
   self.columns = {}
-  self.opponentsPanel = nil
+  self.opponentList = nil
   local width, height = GAME:getCanvasSize()
   self.canvasWidth, self.canvasHeight = width, height
   local isPortrait = height > width
@@ -155,16 +155,16 @@ local function getColumnWidth(mostWidth, count, gap)
   return math.min(COLUMN_MOST_WIDTH, math.floor((mostWidth - (count - 1) * gap) / count))
 end
 
--- Puts the columns side by side, the panel of everyone else after them, returning the width they take. The columns give up width
--- before the panel does, as their rows can put a control under its title.
+-- Puts the columns side by side, the list of everyone else after them, returning the width they take. The columns give up width
+-- before the list does, as their rows can put a control under its title.
 ---@param mostWidth number
 ---@param height number
 ---@return number
 function MatchSetupScene:buildLandscapeLane(mostWidth, height)
-  local hasPanel = #self.otherPlayers > 0
+  local hasList = #self.otherPlayers > 0
   local columnCount = #self.localPlayers
   local count = columnCount
-  if hasPanel then
+  if hasList then
     count = count + 1
   end
   local gap = COLUMN_GAP
@@ -172,37 +172,37 @@ function MatchSetupScene:buildLandscapeLane(mostWidth, height)
     gap = NARROW_COLUMN_GAP
   end
   local columnWidth = getColumnWidth(mostWidth, count, gap)
-  local panelWidth = columnWidth
-  if hasPanel and columnWidth < PANEL_LEAST_WIDTH and columnCount > 0 then
-    panelWidth = PANEL_LEAST_WIDTH
-    columnWidth = getColumnWidth(mostWidth - panelWidth - gap, columnCount, gap)
+  local listWidth = columnWidth
+  if hasList and columnWidth < LIST_LEAST_WIDTH and columnCount > 0 then
+    listWidth = LIST_LEAST_WIDTH
+    columnWidth = getColumnWidth(mostWidth - listWidth - gap, columnCount, gap)
   end
   local bodyHeight = height - PlayerColumn.HEADER_HEIGHT - PlayerColumn.ROW_GAP
   self.lane = ui.UiElement({layoutRules = {childGap = gap}})
   self:addColumns(columnWidth, bodyHeight, self.lane)
-  self:addOpponentsPanel(panelWidth, height)
+  self:addOpponentList(listWidth, height)
   local laneWidth = columnCount * (columnWidth + gap) - gap
-  if hasPanel then
-    laneWidth = laneWidth + gap + panelWidth
+  if hasList then
+    laneWidth = laneWidth + gap + listWidth
   end
   return laneWidth
 end
 
--- Puts the panel of everyone else under the columns, returning the width they take
+-- Puts the list of everyone else under the columns, returning the width they take
 ---@param mostWidth number
 ---@param height number
 ---@return number
 function MatchSetupScene:buildPortraitLane(mostWidth, height)
   local columnWidth = getColumnWidth(mostWidth, math.max(1, #self.localPlayers), NARROW_COLUMN_GAP)
   self.lane = ui.UiElement({layoutRules = {layoutDirection = "topToBottom", childGap = PORTRAIT_GAP}})
-  local laneWidth, panelHeight = columnWidth, height
+  local laneWidth, listHeight = columnWidth, height
   if #self.localPlayers > 0 then
     local bodyHeight = height - PlayerColumn.HEADER_HEIGHT - PlayerColumn.ROW_GAP
     if #self.otherPlayers > 0 then
       local rowCount = #self.setup:listSettings(self.battleRoom, self.localPlayers[1])
-      local mostRowsHeight = bodyHeight - PORTRAIT_GAP - OpponentsPanel.getLeastHeight(self.battleRoom)
+      local mostRowsHeight = bodyHeight - PORTRAIT_GAP - OpponentList.LEAST_HEIGHT
       local rowsHeight = math.min(mostRowsHeight, math.max(LEAST_PICKER_HEIGHT, PlayerColumn.getRowsHeight(rowCount)))
-      panelHeight = bodyHeight - rowsHeight - PORTRAIT_GAP
+      listHeight = bodyHeight - rowsHeight - PORTRAIT_GAP
       bodyHeight = rowsHeight
     end
     local columnLane = ui.UiElement({layoutRules = {childGap = NARROW_COLUMN_GAP}})
@@ -210,7 +210,7 @@ function MatchSetupScene:buildPortraitLane(mostWidth, height)
     laneWidth = #self.columns * (columnWidth + NARROW_COLUMN_GAP) - NARROW_COLUMN_GAP
     self.lane:addChild(columnLane)
   end
-  self:addOpponentsPanel(laneWidth, panelHeight)
+  self:addOpponentList(math.min(laneWidth, COLUMN_MOST_WIDTH), listHeight)
   return laneWidth
 end
 
@@ -247,13 +247,13 @@ end
 
 ---@param width number
 ---@param mostHeight number
-function MatchSetupScene:addOpponentsPanel(width, mostHeight)
+function MatchSetupScene:addOpponentList(width, mostHeight)
   if #self.otherPlayers == 0 then
     return
   end
-  self.opponentsPanel = OpponentsPanel({players = self.otherPlayers, room = self.battleRoom, setup = self.setup,
+  self.opponentList = OpponentList({players = self.otherPlayers, room = self.battleRoom, setup = self.setup,
                                         width = width, mostHeight = mostHeight})
-  self.lane:addChild(self.opponentsPanel)
+  self.lane:addChild(self.opponentList)
 end
 
 -- Takes the prompt of the player's hold away once back does something else for them
@@ -358,9 +358,9 @@ function MatchSetupScene:refresh()
     column:refreshRecords()
     column:refreshRoomLevel()
   end
-  local opponentsPanel = self.opponentsPanel
-  if opponentsPanel then
-    opponentsPanel:refreshStats()
+  local opponentList = self.opponentList
+  if opponentList then
+    opponentList:refreshDetails()
   end
   self.holdToLeave:cancel()
 end

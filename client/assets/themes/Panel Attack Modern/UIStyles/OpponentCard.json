@@ -1,13 +1,17 @@
 {
   "drawables": [
     {
-      "children": [
-        {"id": "OpponentFill", "type": "Rectangle", "cornerRadius": 12, "color": [1, 1, 1], "alpha": 0.07}
-      ],
       "states": {
-        "default": [],
-        "ready": [
-          {"type": "Rectangle", "lineWidth": 2, "inset": 1, "cornerRadius": 11, "color": [0.839, 0.659, 0.235]}
+        "card": [
+          {"ref": "UIStyles/MenuCard.json#Fill"},
+          {"ref": "UIStyles/MenuCard.json#Edge"}
+        ],
+        "row": [
+          {"id": "OpponentRowPlate", "type": "SlicedImage", "filePath": "menu/Row", "slice": [16, 16, 16, 16]}
+        ],
+        "readyRow": [
+          {"id": "OpponentRowPlate", "type": "SlicedImage", "filePath": "menu/Row", "slice": [16, 16, 16, 16]},
+          {"ref": "UIStyles/ReadyMenuItem.json#ReadyGlint"}
         ]
       }
     }

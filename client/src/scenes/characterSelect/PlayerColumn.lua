@@ -2,34 +2,33 @@ local class = require("common.lib.class")
 local tableUtils = require("common.lib.tableUtils")
 local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
-local Theme = require("client.src.mods.Theme")
 local PopInElement = require("client.src.scenes.characterSelect.PopInElement")
 local PickableMods = require("client.src.scenes.characterSelect.PickableMods")
 local ModPickerPage = require("client.src.scenes.characterSelect.ModPickerPage")
 local PlayerSettingRows = require("client.src.scenes.characterSelect.PlayerSettingRows")
 local LoadingPicture = require("client.src.scenes.characterSelect.LoadingPicture")
 local PlayerTexts = require("client.src.scenes.characterSelect.PlayerTexts")
-local PingLabel = require("client.src.scenes.characterSelect.PingLabel")
+local PlayerNameplate = require("client.src.scenes.characterSelect.PlayerNameplate")
+local PlayerLeagueRating = require("client.src.scenes.characterSelect.PlayerLeagueRating")
 local WinsBadge = require("client.src.scenes.characterSelect.WinsBadge")
 
 local ROW_GAP = 8
 local HEADER_HEIGHT = 60
 local HEADER_PADDING = {left = 18, right = 20, top = 0, bottom = 0}
 local RECORDS_PADDING = {left = 0, right = 0, top = 8, bottom = 8}
-local NAME_FONT_SIZE = 20
-local STATS_FONT_SIZE = 13
 local LOADING_HEIGHT = 40
 local COMPACT_LOADING_HEIGHT = 24
 local ROOM_LEVEL_SIZE = 30
 local LEAST_WIDTH_FOR_NUMBER_ICON = 290
-local LEAST_WIDTH_FOR_RATING_AND_WIN_RATE = 340
+local LEAST_WIDTH_FOR_WIN_RATE = 180
+local LEAST_WIDTH_FOR_WIN_RATE_AND_PING = 340
 local COMPACT_HEADER_PADDING = {left = 14, right = 12, top = 0, bottom = 0}
 local COMPACT_HEADER_GAP = 6
+local COMPACT_WINS_PADDING = {left = 4, right = 4, top = 0, bottom = 0}
 local SELECTION_FRAME_REACH = 18
 local CLIPPED_MENU_PADDING = {left = 0, right = 0, top = SELECTION_FRAME_REACH, bottom = SELECTION_FRAME_REACH}
 local CLIPPED_MENU_CLIP = {vertical = true}
 local FILLS = {horizontal = Layout.GROW, vertical = Layout.GROW}
-local LINE_SIZING = {horizontal = Layout.GROW, vertical = Layout.FIT}
 
 ---@class PlayerColumnOptions : UiElementOptions
 ---@field player Player a local player
@@ -49,7 +48,8 @@ local LINE_SIZING = {horizontal = Layout.GROW, vertical = Layout.FIT}
 ---@field isCompact boolean whether the header has no room for the number icon, with less room between its parts
 ---@field player Player
 ---@field options PlayerColumnOptions
----@field statsLabel Label
+---@field nameplate PlayerNameplate
+---@field leagueRating PlayerLeagueRating? nil in an offline room
 ---@field winsBadge WinsBadge? nil in a mode that doesn't count wins
 ---@field roomLevelArea UiElement holds the picture of the level the room sets, hidden where the player picks theirs
 ---@field records UiElement holds the last and best result at the picked settings
@@ -100,7 +100,7 @@ function PlayerColumn:connectToPlayers()
   player:connectSignal("wantsReadyChanged", self, PlayerColumn.onReadyChanged)
   player:connectSignal("styleChanged", self, PlayerColumn.refreshRows)
   player:connectSignal("levelDataChanged", self, PlayerColumn.refreshRecords)
-  for _, signalName in ipairs({"ratingChanged", "leagueChanged", "winrateChanged"}) do
+  for _, signalName in ipairs({"ratingChanged", "winrateChanged"}) do
     player:connectSignal(signalName, self, PlayerColumn.refreshStats)
   end
   for _, participant in ipairs(self.options.room.players) do
@@ -124,47 +124,45 @@ function PlayerColumn:createHeader()
   if numberIcon and not self.isCompact then
     header:addChild(ui.ImageContainer({image = numberIcon, layoutRules = {sizing = Layout.fixedSize(27, 21)}}))
   end
-  local texts = ui.UiElement({layoutRules = {sizing = LINE_SIZING, layoutDirection = "topToBottom"}})
-  texts:addChild(ui.Label({text = PlayerTexts.getName(player), translate = false, fontSize = NAME_FONT_SIZE, shrinksToFit = true},
-                          Theme.FONT_NAMES.HEADING, Theme.TEXT_COLOR_NAMES.NORMAL))
-  local line = ui.UiElement({layoutRules = {sizing = LINE_SIZING, childGap = 10, childAlignment = Layout.CENTER_VERTICALLY}})
-  self.statsLabel = ui.Label({text = "", translate = false, fontSize = STATS_FONT_SIZE, shrinksToFit = true},
-                             Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.SUBTITLE)
-  line:addChild(self.statsLabel)
-  if options.room.online then
-    line:addChild(PingLabel({player = player, fontSize = STATS_FONT_SIZE}))
-  end
-  texts:addChild(line)
-  header:addChild(texts)
+  self.nameplate = PlayerNameplate({player = player, room = options.room})
+  header:addChild(self.nameplate)
   header:addChild(LoadingPicture.create(player, self.isCompact and COMPACT_LOADING_HEIGHT or LOADING_HEIGHT))
   self.roomLevelArea = ui.UiElement({})
   header:addChild(self.roomLevelArea)
+  if options.room.online then
+    self.leagueRating = PlayerLeagueRating.create(player)
+    header:addChild(self.leagueRating)
+  end
   self.records = ui.UiElement({layoutRules = {sizing = {horizontal = Layout.FIT, vertical = Layout.GROW}, childGap = 8,
                                               padding = RECORDS_PADDING}})
   header:addChild(self.records)
   if options.setup.countsWins then
-    self.winsBadge = WinsBadge.create(player, options.room)
-    header:addChild(self.winsBadge)
+    local winsBadge = WinsBadge.create(player, options.room)
+    if self.isCompact then
+      winsBadge:setLayoutRule("padding", COMPACT_WINS_PADDING)
+    end
+    self.winsBadge = winsBadge
+    header:addChild(winsBadge)
   end
   return header
 end
 
--- Shows the player's rating and win rate, or in a narrow column only the rating of a player who has one
+-- Shows how the last match changed the player's rating, and their win rate where the column has room for it
 function PlayerColumn:refreshStats()
-  local countsWins = self.options.setup.countsWins
-  self.statsLabel:setHiddenAndFloating(not countsWins)
-  if countsWins then
-    local ratingText
-    if self.options.room.online then
-      ratingText = PlayerTexts.getRatingText(self.player)
-    end
-    local stats = PlayerTexts.listStats(self.player, ratingText)
-    local text = PlayerTexts.join(stats)
-    if self.options.width < LEAST_WIDTH_FOR_RATING_AND_WIN_RATE then
-      text = stats[1]
-    end
-    self.statsLabel:setText(text, nil, false)
+  local options = self.options
+  if not options.setup.countsWins then
+    return
   end
+  local stats = {}
+  local leastWidthForWinRate = LEAST_WIDTH_FOR_WIN_RATE
+  if options.room.online then
+    stats[1] = PlayerTexts.getRatingChange(self.player)
+    leastWidthForWinRate = LEAST_WIDTH_FOR_WIN_RATE_AND_PING
+  end
+  if options.width >= leastWidthForWinRate then
+    stats[#stats + 1] = PlayerTexts.getWinRate(self.player)
+  end
+  self.nameplate:showDetail(#stats > 0 and PlayerTexts.join(stats) or nil)
 end
 
 function PlayerColumn:refreshRecords()

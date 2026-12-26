@@ -34,33 +34,10 @@ function PlayerTexts.getPlacementProgress(player)
   return text:match("%d+/%d+") or text
 end
 
--- Returns the player's rating with how the last match changed it, or their placement progress, nil for a player without a rating
 ---@param player Player
----@return string?
-function PlayerTexts.getRatingText(player)
-  if not player.rating then
-    return nil
-  end
-  local text = tostring(player.rating)
-  local progress = PlayerTexts.getPlacementProgress(player)
-  if progress then
-    text = loc("ss_provisional") .. " " .. progress
-  end
-  local change = PlayerTexts.getRatingChange(player)
-  if change then
-    text = text .. " " .. change
-  end
-  return text
-end
-
--- Returns the player's win rate, after the text on their rating if there is one
----@param player Player
----@param ratingText string?
----@return string[]
-function PlayerTexts.listStats(player, ratingText)
-  local stats = {ratingText}
-  stats[#stats + 1] = loc("ss_winrate") .. " " .. player.winrate .. "%"
-  return stats
+---@return string
+function PlayerTexts.getWinRate(player)
+  return loc("ss_winrate") .. " " .. player.winrate .. "%"
 end
 
 -- Returns the speed and difficulty of a player on classic, nil for one on a modern level
