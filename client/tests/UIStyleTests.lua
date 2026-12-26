@@ -684,6 +684,32 @@ local function testEveryDefaultThemeFileDrawsInEachOfItsStates()
   end
 end
 
+-- Returns what the default theme's ready row draws over a rect of the given width in the state, with room around it, the given
+-- seconds after it got into the state
+---@param width number
+---@param state string
+---@param seconds number
+---@return love.ImageData
+local function pixelsOfReadyRow(width, state, seconds)
+  local style = UIStyle("ReadyMenuItem", {"default", "selected", "pressed", "ready", "readyPressed"})
+  style:update(0, width, 56, state)
+  style:resize(width, 56)
+  style:update(seconds, width, 56, state)
+  return pixelsDrawnBy(800, 96, function()
+    love.graphics.translate(80, 20)
+    style:draw()
+  end)
+end
+
+-- Nothing is left of the glint that crosses a row whose player got ready once it has crossed, up to the widest column
+local function testReadyGlintLeavesNothing()
+  for _, width in ipairs({160, 300, 436}) do
+    local selected = pixelsOfReadyRow(width, "selected", 1)
+    local difference = TestUtils.largestPixelDifference(pixelsOfReadyRow(width, "ready", 1), selected)
+    assert(difference < 0.01, "A ready row " .. width .. " wide still differs by " .. difference .. " once its glint has crossed")
+  end
+end
+
 -- Every kind of element the UI offers that is drawn from a UI style file can be in each state the default theme's file draws, as
 -- a file with a state its element is never in can't be used
 local function testEveryElementCanBeInEachStateOfItsDefaultThemeFile()
@@ -971,6 +997,7 @@ local function runAllTests()
   if love.graphics.isActive() then
     withRealDefaultTheme(consts.DEFAULT_THEME_ID, testEveryDefaultThemeFileDrawsInEachOfItsStates)
     withRealDefaultTheme("UIStylePlainTheme", testEveryDefaultThemeFileDrawsInEachOfItsStates)
+    withRealDefaultTheme(consts.DEFAULT_THEME_ID, testReadyGlintLeavesNothing)
     withRealDefaultTheme(consts.DEFAULT_THEME_ID, testEveryElementCanBeInEachStateOfItsDefaultThemeFile)
     withTestThemes(testDrawablesPlacedFromTheRectFollowItsSize)
     withTestThemes(testSizedFileIsDrawnScaledDownToFitTheRect)
