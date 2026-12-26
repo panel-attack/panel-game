@@ -21,11 +21,10 @@ local MatchRules = require("common.data.MatchRules")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local InputSource = require("client.src.input.InputSource")
 local UIKeyPress = require("client.src.input.UIKeyPress")
-local ClientMatch = require("client.src.ClientMatch")
 local LobbyScene = require("client.src.scenes.LobbyScene")
+local PauseScreen = require("client.src.scenes.components.PauseScreen")
 
-local PAUSE_MENU_GAP = 12
-local PAUSE_MENU_MARGIN = 16
+local PAUSE_MENU_SIZING = {horizontal = Layout.grow(0, ui.MenuItem.WIDTH)}
 
 -- Scene template for running any type of game instance (endless, vs-self, replays, etc.)
 ---@class GameBaseScene : Scene
@@ -45,8 +44,7 @@ local PAUSE_MENU_MARGIN = 16
 ---@field stageBackground SceneAnimation the stage's animation, drawing its background image when it has none
 ---@field stageTrack StageTrack?
 ---@field leaveWarning string? localization key of a warning the pause menu shows before leaving the game
----@field pauseTitle string localization key of the heading drawn while paused
----@field pauseSubtitle string localization key of the smaller line under the pause heading
+---@field pauseScreen PauseScreen covers the scene while the match is paused
 ---@field pauseMenu Menu
 ---@field pauseMenuItems MenuItem[]
 local GameBaseScene = class(
@@ -73,8 +71,6 @@ local GameBaseScene = class(
 
     self.match = sceneParams.match
     self.leaveWarning = sceneParams.leaveWarning
-    self.pauseTitle = "pause"
-    self.pauseSubtitle = "pl_pause_help"
   end,
   Scene
 )
@@ -214,21 +210,14 @@ function GameBaseScene:load()
 
   self:customLoad()
 
-  self:createPauseMenu()
+  self:createPauseScreen()
 end
 
--- Returns how wide the pause menu's rows are: as in other menus, or what a phone held upright leaves
----@return number
-local function getPauseRowWidth()
-  return math.min(ui.MenuItem.WIDTH, GAME:getCanvasSize() - 2 * PAUSE_MENU_MARGIN)
-end
-
--- Creates the pause menu, hidden until the game is paused
-function GameBaseScene:createPauseMenu()
+-- Creates the pause screen with its menu, shown while the match is paused
+function GameBaseScene:createPauseScreen()
   self.pauseMenuItems = {
-    ui.ButtonMenuItem({title = "pause_resume", leastWidth = getPauseRowWidth()}, function()
+    ui.ButtonMenuItem({title = "pause_resume", leastWidth = 0}, function()
       self:playValidationSfx()
-      self.pauseMenu:setVisibility(false)
       self.pauseMenu:resignFocus(InputSource.anyPlayer)
       self.match:togglePause()
       if self.stageTrack and self.pauseState.musicWasPlaying then
@@ -239,23 +228,31 @@ function GameBaseScene:createPauseMenu()
   }
   tableUtils.appendToList(self.pauseMenuItems, self:customPauseMenuItems())
   if self.leaveWarning then
-    self.pauseMenuItems[#self.pauseMenuItems + 1] = ui.ButtonMenuItem({title = "leave", leastWidth = getPauseRowWidth()}, function()
+    self.pauseMenuItems[#self.pauseMenuItems + 1] = ui.ButtonMenuItem({title = "leave", leastWidth = 0}, function()
       self:showLeaveWarning()
     end)
   else
-    self.pauseMenuItems[#self.pauseMenuItems + 1] = ui.ButtonMenuItem({title = "back", leastWidth = getPauseRowWidth()}, function()
+    self.pauseMenuItems[#self.pauseMenuItems + 1] = ui.ButtonMenuItem({title = "back", leastWidth = 0}, function()
       self:leaveGame()
     end)
   end
 
   self.pauseMenu = ui.Menu({
     menuItems = self.pauseMenuItems,
-    layoutRules = {
-      floating = Layout.floatAt("centerTop", 0, ClientMatch.PAUSE_SUBTITLE_Y + GraphicsUtil.getGlobalFont():getHeight() + PAUSE_MENU_GAP)
-    }
+    layoutRules = {sizing = PAUSE_MENU_SIZING}
   })
-  self.pauseMenu:setVisibility(false)
-  self.uiRoot:addChild(self.pauseMenu)
+  self:addPauseScreen(PauseScreen({menu = self.pauseMenu}))
+end
+
+-- Puts the pause screen over what the scene shows, visible whenever the match is paused
+---@param pauseScreen PauseScreen
+function GameBaseScene:addPauseScreen(pauseScreen)
+  self.pauseScreen = pauseScreen
+  self.uiRoot:addChild(pauseScreen)
+  pauseScreen:setVisibility(self.match.isPaused)
+  self.match:connectSignal("pauseChanged", pauseScreen, function(shownPauseScreen, match)
+    shownPauseScreen:setVisibility(match.isPaused)
+  end)
 end
 
 -- Aborts the match and leaves the game scene
@@ -268,16 +265,14 @@ end
 -- Replaces the pause heading with the leave warning and the pause menu with a choice between leaving and going back to it
 function GameBaseScene:showLeaveWarning()
   self:playValidationSfx()
-  self.pauseTitle = "warning"
-  self.pauseSubtitle = self.leaveWarning
+  self.pauseScreen:setHeading("warning", self.leaveWarning)
   self.pauseMenu:setMenuItems({
-    ui.ButtonMenuItem({title = "leave", leastWidth = getPauseRowWidth()}, function()
+    ui.ButtonMenuItem({title = "leave", leastWidth = 0}, function()
       self:leaveGame()
     end),
-    ui.ButtonMenuItem({title = "back", leastWidth = getPauseRowWidth()}, function()
+    ui.ButtonMenuItem({title = "back", leastWidth = 0}, function()
       self:playCancelSfx()
-      self.pauseTitle = "pause"
-      self.pauseSubtitle = "pl_pause_help"
+      self.pauseScreen:setHeading("pause", "pl_pause_help")
       self.pauseMenu:setMenuItems(self.pauseMenuItems)
       self.pauseMenu:setSelectedIndex(#self.pauseMenuItems)
     end),
@@ -288,7 +283,6 @@ end
 -- Pauses the match and shows the pause menu, which the any-player source is then on
 function GameBaseScene:pause()
   self.match:togglePause()
-  self.pauseMenu:setVisibility(true)
   self.uiRoot:focusChild(self.pauseMenu, InputSource.anyPlayer)
 
   local stageTrack = self.stageTrack
@@ -517,10 +511,6 @@ function GameBaseScene:draw()
     prof.pop("GameBaseScene:draw")
   end
 
-  if self.match.isPaused then
-    self.match:draw_pause(self.pauseTitle, self.pauseSubtitle)
-  end
-  
   self.uiRoot:draw()
 
   if config.show_fps then

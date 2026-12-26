@@ -50,11 +50,11 @@ local function testTheFieldAndTheRaiseButtonFitACanvasThatFollowsTheWindow()
   local uprightWidth = GAME:getCanvasSize()
   assert(uprightWidth == 410, "the match made the canvas " .. uprightWidth .. " wide")
   assertFieldAndRaiseButtonFit(scene, match.stacks[1])
-  scene.pauseMenu:setVisibility(true)
+  match:togglePause()
   scene.uiRoot:layOut()
   local pauseMenuWidth = scene.pauseMenu.layoutRect.width
   assert(pauseMenuWidth > 0 and pauseMenuWidth <= uprightWidth, "the pause menu is " .. pauseMenuWidth .. " wide")
-  scene.pauseMenu:setVisibility(false)
+  match:togglePause()
 
   GAME:setCanvasSize(868, 362)
   scene:update(1 / 60)

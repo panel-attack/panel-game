@@ -181,9 +181,6 @@ function PortraitGameScene:draw()
     GraphicsUtil.printf(message, 0, pos[2], (GAME:getCanvasSize()), "center")
   end
 
-  if self.match.isPaused then
-    self.match:draw_pause(self.pauseTitle, self.pauseSubtitle)
-  end
   self.uiRoot:draw()
 end
 

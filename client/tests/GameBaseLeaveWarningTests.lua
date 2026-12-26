@@ -1,14 +1,17 @@
 local GameBaseScene = require("client.src.scenes.GameBaseScene")
 local tableUtils = require("common.lib.tableUtils")
+local Signal = require("common.lib.signal")
 
 -- a game scene with only its pause menu, recording whether the match was aborted and the scene left
 ---@param leaveWarning string?
 local function pausedGame(leaveWarning)
   local state = {aborted = false, left = false}
-  local match = {abort = function() state.aborted = true end}
+  local match = {isPaused = true, abort = function() state.aborted = true end}
+  Signal.turnIntoEmitter(match)
+  match:createSignal("pauseChanged")
   local scene = GameBaseScene({match = match, leaveWarning = leaveWarning})
   scene.startNextScene = function() state.left = true end
-  scene:createPauseMenu()
+  scene:createPauseScreen()
   return scene, state
 end
 
@@ -52,8 +55,9 @@ local function pickingLeaveShowsTheWarningInPlaceOfThePauseHeading()
   press(scene, "leave")
 
   assert(not state.aborted and not state.left, "the game keeps going until the player confirms")
-  assert(scene.pauseTitle == "warning", tostring(scene.pauseTitle))
-  assert(scene.pauseSubtitle == "challenge_leave_warning", tostring(scene.pauseSubtitle))
+  local pauseScreen = scene.pauseScreen
+  assert(pauseScreen.title.text == "warning", pauseScreen.title.text)
+  assert(pauseScreen.subtitle.text == "challenge_leave_warning", pauseScreen.subtitle.text)
 end
 
 local function theWarningOffersOnlyLeaveAndBack()
@@ -82,7 +86,7 @@ local function backingOutOfTheWarningReturnsToThePauseMenu()
 
   assert(not state.aborted and not state.left)
   assert(tableUtils.contains(itemTexts(scene), "pause_resume"))
-  assert(scene.pauseTitle == "pause" and scene.pauseSubtitle == "pl_pause_help")
+  assert(scene.pauseScreen.title.text == "pause" and scene.pauseScreen.subtitle.text == "pl_pause_help")
 end
 
 withoutAWarningBackLeavesTheGame()

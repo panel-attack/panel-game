@@ -81,9 +81,6 @@ end)
 
 local countdownEnd = consts.COUNTDOWN_START + consts.COUNTDOWN_LENGTH
 
-ClientMatch.PAUSE_TITLE_Y = 260
-ClientMatch.PAUSE_SUBTITLE_Y = 290
-
 ---@param players MatchParticipant[]
 ---@param stackSettings table<MatchParticipant, StackSettings>
 ---@param gameMode GameMode
@@ -660,25 +657,6 @@ function ClientMatch:removeCanvases()
   for i = 1, #self.players do
     self.stacks[i].canvas = nil
   end
-end
-
--- Draws the pause screen with its heading and the smaller line under it
----@param title string localization key of the heading
----@param subtitle string localization key of the line under the heading
-function ClientMatch:draw_pause(title, subtitle)
-  local canvasWidth, canvasHeight = GAME:getCanvasSize()
-  if not self.renderDuringPause then
-    local image = themes[config.theme].images.pause
-    local scale = math.max(canvasWidth, canvasHeight) / math.max(image:getWidth(), image:getHeight())
-    local x = canvasWidth / 2
-    local y = canvasHeight / 2
-    local xOffset = math.floor(image:getWidth() * 0.5)
-    local yOffset = math.floor(image:getHeight() * 0.5)
-
-    GraphicsUtil.draw(image, x, y, 0, scale, scale, xOffset, yOffset)
-  end
-  GraphicsUtil.printf(loc(title), 0, ClientMatch.PAUSE_TITLE_Y, canvasWidth, "center", nil, 1, 10)
-  GraphicsUtil.printf(loc(subtitle), 0, ClientMatch.PAUSE_SUBTITLE_Y, canvasWidth, "center", nil, 1)
 end
 
 -- Returns the stack the player plays on in this match, once it has started
