@@ -14,9 +14,10 @@ local OpponentsPanel = require("client.src.scenes.characterSelect.OpponentsPanel
 local PlayerTexts = require("client.src.scenes.characterSelect.PlayerTexts")
 
 local COLUMN_MOST_WIDTH = 436
-local COLUMN_LEAST_WIDTH = 300
+local PANEL_LEAST_WIDTH = 300
 local COLUMN_GAP = 40
-local GAP_OF_MORE_THAN_TWO_COLUMNS = 12
+local NARROW_COLUMN_GAP = 12
+local LEAST_WIDTH_FOR_FULL_GAP = 800
 local PORTRAIT_GAP = 20
 local SIDE_PADDING = 12
 local TOP_PADDING = 14
@@ -67,6 +68,10 @@ function(self, sceneParams)
     self:tellHintsChanged()
   end})
   self.uiRoot:addChild(self.inputDeviceOverlay)
+  self.uiRoot.update = function(uiRoot, dt)
+    self:rebuildIfCanvasChanged()
+    ui.UiElement.update(uiRoot, dt)
+  end
 end, Scene)
 
 MatchSetupScene.name = "MatchSetupScene"
@@ -141,40 +146,46 @@ function MatchSetupScene:buildColumns()
   self:focusColumns()
 end
 
--- Makes a lane wider than the most width scroll sideways, returning the width it takes
----@param lane UiElement
----@param width number
+-- Returns the width of each of so many columns sharing the most width
 ---@param mostWidth number
+---@param count integer
+---@param gap number
 ---@return number
-local function clipSidewaysAt(lane, width, mostWidth)
-  if width <= mostWidth then
-    return width
-  end
-  lane:setLayoutRule("sizing", {horizontal = Layout.fixed(mostWidth), vertical = Layout.FIT})
-  lane:setLayoutRule("clip", {horizontal = true})
-  return mostWidth
+local function getColumnWidth(mostWidth, count, gap)
+  return math.min(COLUMN_MOST_WIDTH, math.floor((mostWidth - (count - 1) * gap) / count))
 end
 
--- Puts the columns side by side, the panel of everyone else after them, returning the width they take. They scroll sideways where
--- they don't all fit.
+-- Puts the columns side by side, the panel of everyone else after them, returning the width they take. The columns give up width
+-- before the panel does, as their rows can put a control under its title.
 ---@param mostWidth number
 ---@param height number
 ---@return number
 function MatchSetupScene:buildLandscapeLane(mostWidth, height)
-  local count = #self.localPlayers
-  if #self.otherPlayers > 0 then
+  local hasPanel = #self.otherPlayers > 0
+  local columnCount = #self.localPlayers
+  local count = columnCount
+  if hasPanel then
     count = count + 1
   end
   local gap = COLUMN_GAP
-  if count > 2 then
-    gap = GAP_OF_MORE_THAN_TWO_COLUMNS
+  if count > 2 or mostWidth < LEAST_WIDTH_FOR_FULL_GAP then
+    gap = NARROW_COLUMN_GAP
   end
-  local columnWidth = self:getColumnWidth(mostWidth, count, gap)
+  local columnWidth = getColumnWidth(mostWidth, count, gap)
+  local panelWidth = columnWidth
+  if hasPanel and columnWidth < PANEL_LEAST_WIDTH and columnCount > 0 then
+    panelWidth = PANEL_LEAST_WIDTH
+    columnWidth = getColumnWidth(mostWidth - panelWidth - gap, columnCount, gap)
+  end
   local bodyHeight = height - PlayerColumn.HEADER_HEIGHT - PlayerColumn.ROW_GAP
   self.lane = ui.UiElement({layoutRules = {childGap = gap}})
   self:addColumns(columnWidth, bodyHeight, self.lane)
-  self:addOpponentsPanel(columnWidth, height)
-  return clipSidewaysAt(self.lane, count * (columnWidth + gap) - gap, mostWidth)
+  self:addOpponentsPanel(panelWidth, height)
+  local laneWidth = columnCount * (columnWidth + gap) - gap
+  if hasPanel then
+    laneWidth = laneWidth + gap + panelWidth
+  end
+  return laneWidth
 end
 
 -- Puts the panel of everyone else under the columns, returning the width they take
@@ -182,7 +193,7 @@ end
 ---@param height number
 ---@return number
 function MatchSetupScene:buildPortraitLane(mostWidth, height)
-  local columnWidth = self:getColumnWidth(mostWidth, math.max(1, #self.localPlayers), GAP_OF_MORE_THAN_TWO_COLUMNS)
+  local columnWidth = getColumnWidth(mostWidth, math.max(1, #self.localPlayers), NARROW_COLUMN_GAP)
   self.lane = ui.UiElement({layoutRules = {layoutDirection = "topToBottom", childGap = PORTRAIT_GAP}})
   local laneWidth, panelHeight = columnWidth, height
   if #self.localPlayers > 0 then
@@ -194,23 +205,13 @@ function MatchSetupScene:buildPortraitLane(mostWidth, height)
       panelHeight = bodyHeight - rowsHeight - PORTRAIT_GAP
       bodyHeight = rowsHeight
     end
-    local columnLane = ui.UiElement({layoutRules = {childGap = GAP_OF_MORE_THAN_TWO_COLUMNS}})
+    local columnLane = ui.UiElement({layoutRules = {childGap = NARROW_COLUMN_GAP}})
     self:addColumns(columnWidth, bodyHeight, columnLane)
-    local width = #self.columns * (columnWidth + GAP_OF_MORE_THAN_TWO_COLUMNS) - GAP_OF_MORE_THAN_TWO_COLUMNS
-    laneWidth = clipSidewaysAt(columnLane, width, mostWidth)
+    laneWidth = #self.columns * (columnWidth + NARROW_COLUMN_GAP) - NARROW_COLUMN_GAP
     self.lane:addChild(columnLane)
   end
   self:addOpponentsPanel(laneWidth, panelHeight)
   return laneWidth
-end
-
----@param mostWidth number
----@param count integer
----@param gap number
----@return number
-function MatchSetupScene:getColumnWidth(mostWidth, count, gap)
-  local sharedWidth = math.floor((mostWidth - (count - 1) * gap) / count)
-  return math.max(COLUMN_LEAST_WIDTH, math.min(COLUMN_MOST_WIDTH, sharedWidth))
 end
 
 ---@param width number
@@ -251,7 +252,7 @@ function MatchSetupScene:addOpponentsPanel(width, mostHeight)
     return
   end
   self.opponentsPanel = OpponentsPanel({players = self.otherPlayers, room = self.battleRoom, setup = self.setup,
-                                        animator = self.animator, width = width, mostHeight = mostHeight})
+                                        width = width, mostHeight = mostHeight})
   self.lane:addChild(self.opponentsPanel)
 end
 
@@ -364,22 +365,24 @@ function MatchSetupScene:refresh()
   self.holdToLeave:cancel()
 end
 
--- Makes everything again for a canvas of another size, each player's selection staying on its setting
-function MatchSetupScene:rebuildForCanvas()
-  local selectedSettings = tableUtils.map(self.columns, PlayerColumn.getSelectedSetting)
+-- Makes everything again for a canvas of another size, such as a phone turned on its side, each player staying where they are.
+-- Every update of the ui does it, as a transition lays the scene out too, even one that only shows a message.
+function MatchSetupScene:rebuildIfCanvasChanged()
+  local width, height = GAME:getCanvasSize()
+  if width == self.canvasWidth and height == self.canvasHeight then
+    return
+  end
+  local previousColumns = self.columns
   self:buildColumns()
   for i, column in ipairs(self.columns) do
-    column:selectSetting(selectedSettings[i])
+    column:showSameAs(previousColumns[i])
   end
+  self.inputDeviceOverlay:fitCanvas()
   self:tellHintsChanged()
 end
 
 ---@param dt number
 function MatchSetupScene:updateSelf(dt)
-  local width, height = GAME:getCanvasSize()
-  if width ~= self.canvasWidth or height ~= self.canvasHeight then
-    self:rebuildForCanvas()
-  end
   local wasActive = self.inputDeviceOverlay:isActive()
   self.inputDeviceOverlay:openInputDeviceOverlayIfNeeded()
   self.inputDeviceOverlay:openIfUnassignedDeviceUsed()

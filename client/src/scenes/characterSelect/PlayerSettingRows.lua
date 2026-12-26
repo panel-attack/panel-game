@@ -12,11 +12,19 @@ local PopInElement = require("client.src.scenes.characterSelect.PopInElement")
 
 local ROW_HEIGHT = 56
 local ROW_SIZING = {horizontal = Layout.GROW, vertical = Layout.fixed(ROW_HEIGHT)}
+local STACKED_ALIGNMENT = {x = "left", y = "center"}
 local ROW_PADDING = {left = 20, right = 20, top = 0, bottom = 0}
 local ROW_PART_GAP = 10
+local STACKED_ROW_PART_GAP = 2
+local LEAST_WIDTH_FOR_FULL_SIZE = 360
+local LEAST_WIDTH_FOR_CONTROL_BESIDE_TITLE = 290
+---@type MenuItemTextSizes
+local COMPACT_TEXT_SIZES = {title = 16, subtitle = 12, icon = 26}
 local CHARACTER_PICTURE_HEIGHT = 48
 local PICTURE_HEIGHT = 44
 local NARROW_PICTURE_HEIGHT = 36
+local COMPACT_PICTURE_HEIGHT = 28
+local MOST_COLORS = 6
 local LEVEL_WIDTH = 23
 local NARROW_LEVEL_WIDTH = 17
 local CHOICES_HEIGHT = 40
@@ -31,19 +39,36 @@ local READY_DRAW_STATES = {"default", "selected", "pressed", "ready", "readyPres
 ---@field setup MatchSetup
 ---@field room BattleRoom
 ---@field animator Animator
----@field isNarrow boolean whether the column is too narrow for pictures at their full size
+---@field width number the width of the player's column
 ---@field openPicker fun(kind: PickableModKind)
 ---@field openInputDevices fun()
 ---@field toggleReady fun()
 
--- Gives a row the size and the padding every row of a player's column has
+---@param options PlayerSettingRowOptions
+---@return boolean # whether the column has no room for a level slider or the panels beside a title, so they go under it
+local function isCompact(options)
+  return options.width < LEAST_WIDTH_FOR_CONTROL_BESIDE_TITLE
+end
+
+-- Returns the width a row has inside its padding
+---@param options PlayerSettingRowOptions
+---@return number
+local function getInnerWidth(options)
+  return options.width - ROW_PADDING.left - ROW_PADDING.right
+end
+
+---@param options PlayerSettingRowOptions
+---@return MenuItemTextSizes
+local function getTextSizes(options)
+  return isCompact(options) and COMPACT_TEXT_SIZES or ui.MenuItem.TEXT_SIZES
+end
+
+-- Puts what a row has beside its title under it
 ---@param row MenuItem
----@return MenuItem
-local function fitInColumn(row)
-  row:setLayoutRule("sizing", ROW_SIZING)
-  row:setLayoutRule("padding", ROW_PADDING)
-  row:setLayoutRule("childGap", ROW_PART_GAP)
-  return row
+local function putUnderTitle(row)
+  row:setLayoutRule("layoutDirection", "topToBottom")
+  row:setLayoutRule("childAlignment", STACKED_ALIGNMENT)
+  row:setLayoutRule("childGap", STACKED_ROW_PART_GAP)
 end
 
 ---@class ModRowOptions : MenuItemOptions
@@ -116,21 +141,40 @@ function ModRow:handlePress(inputSource)
   return true
 end
 
+-- Returns the height of a mod's picture in a compact row, the one of the panels being as wide as the row with the most colors
+---@param kind PickableModKind
+---@param options PlayerSettingRowOptions
+---@return number
+local function getCompactPictureHeight(kind, options)
+  if kind == PickableMods.panels then
+    return math.min(NARROW_PICTURE_HEIGHT, kind.getTilePictureHeight(getInnerWidth(options), MOST_COLORS))
+  end
+  return COMPACT_PICTURE_HEIGHT
+end
+
 ---@param kind PickableModKind
 ---@param options PlayerSettingRowOptions
 ---@return ModRow
 local function createModRow(kind, options)
   local pictureHeight = PICTURE_HEIGHT
-  if options.isNarrow then
+  if isCompact(options) then
+    pictureHeight = getCompactPictureHeight(kind, options)
+  elseif options.width < LEAST_WIDTH_FOR_FULL_SIZE then
     pictureHeight = NARROW_PICTURE_HEIGHT
   elseif kind == PickableMods.character then
     pictureHeight = CHARACTER_PICTURE_HEIGHT
   end
-  return ModRow({title = kind.title, subtitle = "", leastWidth = 0, kind = kind, player = options.player, room = options.room,
-                 animator = options.animator, pictureHeight = pictureHeight}, function(row)
+  local modRow = ModRow({title = kind.title, subtitle = "", leastWidth = 0, textSizes = getTextSizes(options), kind = kind,
+                         player = options.player, room = options.room, animator = options.animator,
+                         pictureHeight = pictureHeight}, function(row)
     row:playValidationSfx()
     options.openPicker(kind)
   end)
+  if kind == PickableMods.panels and isCompact(options) then
+    putUnderTitle(modRow)
+    assert(modRow.subtitle):setHiddenAndFloating(true)
+  end
+  return modRow
 end
 
 ---@param options PlayerSettingRowOptions
@@ -138,7 +182,10 @@ end
 local function createLevelRow(options)
   local player = options.player
   local levelWidth = LEVEL_WIDTH
-  if options.isNarrow then
+  if isCompact(options) then
+    local levelCount = #themes[config.theme].images.IMG_levels
+    levelWidth = math.min(NARROW_LEVEL_WIDTH, math.floor(getInnerWidth(options) / levelCount))
+  elseif options.width < LEAST_WIDTH_FOR_FULL_SIZE then
     levelWidth = NARROW_LEVEL_WIDTH
   end
   local slider = ui.LevelSlider({tickLength = levelWidth, value = player.settings.level, onValueChange = function(slider)
@@ -148,7 +195,11 @@ local function createLevelRow(options)
     end
   end})
   player:connectSignal("levelChanged", slider, slider.setValue)
-  return ui.SliderMenuItem({title = "level", leastWidth = 0}, slider)
+  local row = ui.SliderMenuItem({title = "level", leastWidth = 0, textSizes = getTextSizes(options)}, slider)
+  if isCompact(options) then
+    putUnderTitle(row)
+  end
+  return row
 end
 
 ---@param options PlayerSettingRowOptions
@@ -253,7 +304,7 @@ local function createRankedRow(options)
     player:setWantsRanked(value)
   end})
   player:connectSignal("wantsRankedChanged", switch, switch.setValue)
-  local row = ui.SwitchMenuItem({title = "ss_ranked", subtitle = "ss_casual", leastWidth = 0}, switch)
+  local row = ui.SwitchMenuItem({title = "ss_ranked", subtitle = "ss_casual", leastWidth = 0, textSizes = getTextSizes(options)}, switch)
   local function refresh(rankedRow)
     showRankedStatus(rankedRow, player, room)
   end
@@ -295,7 +346,7 @@ end
 ---@return ButtonMenuItem
 local function createInputRow(options)
   local player = options.player
-  local row = ui.ButtonMenuItem({title = "ss_input", subtitle = "ss_no_input", leastWidth = 0}, function(row)
+  local row = ui.ButtonMenuItem({title = "ss_input", subtitle = "ss_no_input", leastWidth = 0, textSizes = getTextSizes(options)}, function(row)
     row:playValidationSfx()
     options.openInputDevices()
   end)
@@ -316,6 +367,7 @@ function(self)
   self.isReady = false
   self.note = ui.Label({text = "", translate = false, fontSize = NOTE_FONT_SIZE, shrinksToFit = true,
                         layoutRules = {padding = NOTE_PADDING_BESIDE_GEAR}}, Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.PICKED)
+  self.note:setHiddenAndFloating(true)
   self:addChild(self.note)
 end, ui.ButtonMenuItem)
 ReadyRow.TYPE = "ReadyRow"
@@ -331,6 +383,7 @@ end
 function ReadyRow:showNote(note)
   if note ~= self.note.text then
     self.note:setText(note, nil, false)
+    self.note:setHiddenAndFloating(note == "")
   end
 end
 
@@ -360,7 +413,11 @@ end
 ---@param options PlayerSettingRowOptions
 ---@return ReadyRow
 local function createReadyRow(options)
-  return ReadyRow({title = "ready", leastWidth = 0}, options.toggleReady)
+  local row = ReadyRow({title = "ready", leastWidth = 0, textSizes = getTextSizes(options)}, options.toggleReady)
+  if isCompact(options) then
+    putUnderTitle(row)
+  end
+  return row
 end
 
 ---@type table<PlayerSettingName, fun(options: PlayerSettingRowOptions): MenuItem>
@@ -391,7 +448,13 @@ local PlayerSettingRows = {HEIGHT = ROW_HEIGHT}
 ---@param options PlayerSettingRowOptions
 ---@return MenuItem
 function PlayerSettingRows.create(name, options)
-  return fitInColumn(ROW_CREATORS[name](options))
+  local row = ROW_CREATORS[name](options)
+  row:setLayoutRule("sizing", ROW_SIZING)
+  row:setLayoutRule("padding", ROW_PADDING)
+  if row.layoutRules.layoutDirection ~= "topToBottom" then
+    row:setLayoutRule("childGap", ROW_PART_GAP)
+  end
+  return row
 end
 
 return PlayerSettingRows

@@ -97,8 +97,6 @@ end
 ---@field translate boolean Whether the game looks for a localization for text or not
 ---@field replacementTable string[]? Additional strings to perform string format on a localized key with parts marked for replacement
 ---@field shownText string the text shown, translated when the label translates
----@field shorterTexts string[]? what may stand in for the shown text where it doesn't fit, longest first
----@field fittedText string? the one of the shown text and the shorter ones that shrinking text was last laid out with
 ---@field fontSize integer The size of the font
 ---@field fontName ThemeFontName The theme's font the text is written in
 ---@field wraps boolean true for text that wraps at the label's width
@@ -162,7 +160,6 @@ local Label = class(
 Label.TYPE = "Label"
 Label.SMALLEST_FONT_SIZE = 8
 Label.SHRINKING_TEXT_SMALLEST_WIDTH = 16
-Label.SMALLEST_FONT_SIZE_BEFORE_SHORTER_TEXT = 11
 
 -- Returns a label of running text, written in the theme's body font and normal text color
 ---@param options LabelOptions
@@ -211,7 +208,6 @@ function Label:setText(text, replacementTable, translate)
   else
     self.text = ""
   end
-  self.shorterTexts = nil
 
   if self.translate then
     -- always need a new text cause the font might have changed
@@ -222,16 +218,6 @@ function Label:setText(text, replacementTable, translate)
     end
   end
 
-  self:refreshFormatting()
-end
-
--- Shows the text, already translated, in a label that shrinks to fit, or the longest of the shorter ones where the text would
--- shrink too much to be read
----@param text string
----@param shorterTexts string[] longest first
-function Label:setTextOrShorter(text, shorterTexts)
-  self:setText(text, nil, false)
-  self.shorterTexts = shorterTexts
   self:refreshFormatting()
 end
 
@@ -363,9 +349,8 @@ function Label:formatAt(width)
     self.lineCount = #lines
     self.shownFontSize = self.fontSize
   elseif self.shrinksToFit then
-    self.fittedText = self:getTextFor(textWidth or math.huge)
-    self:setFittedText(self.fittedText, textWidth or math.huge)
-    self.lineCount = countLines(self.fittedText)
+    self:setFittedText(self.shownText, textWidth or math.huge)
+    self.lineCount = countLines(self.shownText)
   else
     self.drawable:set(self.shownText)
     self.lineCount = countLines(self.shownText)
@@ -398,8 +383,7 @@ function Label:measureText()
     end
     smallest = math.min(width, getWidestCharacterWidth(font, self.shownText) + paddingX)
   elseif self.shrinksToFit then
-    local text = self:getTextFor(textCap or math.huge)
-    width = self:fitFont(text, textCap or math.huge):getWidth(text) + paddingX
+    width = self:fitFont(self.shownText, textCap or math.huge):getWidth(self.shownText) + paddingX
     smallest = math.min(width, Label.SHRINKING_TEXT_SMALLEST_WIDTH + paddingX)
   else
     width = self.drawable:getWidth() + paddingX
@@ -415,22 +399,6 @@ end
 ---@return integer # the smallest size the text shrinks to: Label.SMALLEST_FONT_SIZE, or the label's size if that is smaller
 function Label:getSmallestFontSize()
   return math.min(self.fontSize, Label.SMALLEST_FONT_SIZE)
-end
-
--- Returns the longest of the shown text and the shorter ones that fits the limit in a size that can be read, the shortest if
--- none does
----@param limit number
----@return string
-function Label:getTextFor(limit)
-  local font = self:getFont(math.min(self.fontSize, Label.SMALLEST_FONT_SIZE_BEFORE_SHORTER_TEXT))
-  local text = self.shownText
-  for _, shorterText in ipairs(self.shorterTexts or {}) do
-    if font:getWidth(text) <= limit then
-      break
-    end
-    text = shorterText
-  end
-  return text
 end
 
 -- Returns the font of the largest size, from the label's down to the smallest, that the text fits the limit in, the smallest

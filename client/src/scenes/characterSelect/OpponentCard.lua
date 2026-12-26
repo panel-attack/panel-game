@@ -3,7 +3,7 @@ local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
 local Theme = require("client.src.mods.Theme")
 local PickableMods = require("client.src.scenes.characterSelect.PickableMods")
-local PlayerStatusPicture = require("client.src.scenes.characterSelect.PlayerStatusPicture")
+local LoadingPicture = require("client.src.scenes.characterSelect.LoadingPicture")
 local PlayerTexts = require("client.src.scenes.characterSelect.PlayerTexts")
 local PingLabel = require("client.src.scenes.characterSelect.PingLabel")
 local WinsBadge = require("client.src.scenes.characterSelect.WinsBadge")
@@ -12,22 +12,25 @@ local FULL_HEIGHT = 132
 local COMPACT_HEIGHT = 56
 local PADDING = {left = 14, right = 10, top = 6, bottom = 6}
 local PART_GAP = 12
+local NARROW_PART_GAP = 8
+local LEAST_WIDTH_FOR_LEAGUE_PICTURE = 320
 local LINE_SIZING = {horizontal = Layout.GROW, vertical = Layout.FIT}
 local STAGE_HEIGHT = 42
 local PANELS_HEIGHT = 42
+local NARROW_PANELS_HEIGHT = 24
 local MOD_LINE_GAP = 8
 local LEVEL_SIZE = 22
 local STATS_FONT_SIZE = 13
 local THREE_DIGIT_PING_WIDTH = 46
-local READY_SHARE = 0.92
+local LOADING_SHARE = 0.92
 local DRAW_STATES = {"default", "ready"}
 
 ---@class OpponentCardOptions : UiElementOptions
 ---@field player Player
 ---@field room BattleRoom
----@field animator Animator
 ---@field isCompact boolean whether it is one line, without the stage and the panels, to fit many
 ---@field countsWins boolean
+---@field panelWidth number the width of the panel the card is in
 
 -- What a player set up elsewhere, such as online, plays with: their name, league and stats, character, stage, panels and level,
 -- and whether they are ready.
@@ -40,6 +43,7 @@ local DRAW_STATES = {"default", "ready"}
 ---@field levelArea UiElement holds the picture of the player's level, or their classic speed and difficulty
 ---@field pictureAreas table<PickableModKind, UiElement> holds the picture of each mod shown
 ---@field characterSize number
+---@field isNarrow boolean whether there is no room for the picture of the league, so the rating is in the stats
 ---@overload fun(options: OpponentCardOptions): OpponentCard
 local OpponentCard = class(
 ---@param self OpponentCard
@@ -48,6 +52,7 @@ function(self, options)
   self.options = options
   self.player = options.player
   self.pictureAreas = {}
+  self.isNarrow = options.panelWidth < LEAST_WIDTH_FOR_LEAGUE_PICTURE
   self:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = Layout.fixed(self.getHeight(options.isCompact))})
   self:setLayoutRule("layoutDirection", "topToBottom")
   self:setLayoutRule("childAlignment", {x = "left", y = "center"})
@@ -138,7 +143,11 @@ end
 function OpponentCard:createMainLine()
   local player, options = self.player, self.options
   local isCompact = options.isCompact
-  local line = ui.UiElement({layoutRules = {sizing = LINE_SIZING, childGap = PART_GAP, childAlignment = Layout.CENTER_VERTICALLY}})
+  local gap = PART_GAP
+  if self.isNarrow then
+    gap = NARROW_PART_GAP
+  end
+  local line = ui.UiElement({layoutRules = {sizing = LINE_SIZING, childGap = gap, childAlignment = Layout.CENTER_VERTICALLY}})
   self.leagueArea = ui.UiElement({})
   line:addChild(self.leagueArea)
   local texts = ui.UiElement({layoutRules = {sizing = LINE_SIZING, layoutDirection = "topToBottom"}})
@@ -164,11 +173,9 @@ function OpponentCard:createMainLine()
   local characterArea = ui.UiElement({layoutRules = {sizing = Layout.fixedSize(self.characterSize, self.characterSize)}})
   self.pictureAreas[PickableMods.character] = ui.UiElement({})
   characterArea:addChild(self.pictureAreas[PickableMods.character])
-  local images = themes[config.theme].images
-  local readyHeight = self.characterSize * READY_SHARE * images.IMG_ready:getHeight() / images.IMG_ready:getWidth()
-  characterArea:addChild(PlayerStatusPicture({player = player, animator = options.animator, readyHeight = readyHeight,
-                                              loadingHeight = self.characterSize * READY_SHARE,
-                                              layoutRules = {floating = Layout.floatAt("centerCenter")}}))
+  local loadingArea = ui.UiElement({layoutRules = {floating = Layout.floatAt("centerCenter")}})
+  loadingArea:addChild(LoadingPicture.create(player, self.characterSize * LOADING_SHARE))
+  characterArea:addChild(loadingArea)
   line:addChild(characterArea)
   return line
 end
@@ -206,41 +213,38 @@ function OpponentCard:showPick(kind)
     height = STAGE_HEIGHT
   elseif kind == PickableMods.panels then
     height = PANELS_HEIGHT
+    if self.isNarrow then
+      height = NARROW_PANELS_HEIGHT
+    end
   end
   showOnly(self.pictureAreas[kind], kind.createPicture(id, height, self.options.room:getPanelColorCount(self.player)))
 end
 
----@return love.Texture? # the picture of the player's league, nil without a league or where the theme has none
+---@return love.Texture? # the picture of the player's league, nil without a league, on a narrow card or where the theme has none
 function OpponentCard:getLeaguePicture()
   local league = self.player.league
-  return league and GAME.theme:loadLeaguePicture(league.name)
+  if self.isNarrow or not league then
+    return nil
+  end
+  return GAME.theme:loadLeaguePicture(league.name)
 end
 
--- Returns what the stats say of the player's rating and a shorter text for where that doesn't fit, nil offline. The picture of the
--- league already has the rating on it, so beside one they say only the league and how the rating changed.
----@return string? text
----@return string? shorterText
-function OpponentCard:getRatingTexts()
-  local player = self.player
-  local league = player.league
+-- Returns what the stats say of the player's rating, nil offline. The picture of the league already has the rating on it, so
+-- beside one they say only how the rating changed.
+---@return string?
+function OpponentCard:getRatingText()
   if not self.options.room.online then
-    return nil, nil
-  elseif league and self:getLeaguePicture() then
-    local change = PlayerTexts.getRatingChange(player)
-    if change then
-      return PlayerTexts.addLeague(player, change), change
-    end
-    return league.name, league.name
+    return nil
+  elseif self:getLeaguePicture() then
+    return PlayerTexts.getRatingChange(self.player)
   end
-  local ratingText = PlayerTexts.getRatingText(player)
-  return PlayerTexts.addLeague(player, ratingText), ratingText
+  return PlayerTexts.getRatingText(self.player)
 end
 
 -- Returns the player's stats a line each, or only the first of them on a compact card
----@param ratingText string?
 ---@return string
-function OpponentCard:getStatsText(ratingText)
-  local stats = PlayerTexts.listStats(self.player, ratingText)
+function OpponentCard:getStatsText()
+  local stats = PlayerTexts.listStats(self.player, self:getRatingText())
   if self.options.isCompact then
     return stats[1]
   end
@@ -249,13 +253,7 @@ end
 
 -- Shows what the room says of its opponent, or else the player's stats
 function OpponentCard:showStats()
-  local opponentText = self.options.room:getOpponentText()
-  if opponentText then
-    self.statsLabel:setText(opponentText, nil, false)
-  else
-    local ratingText, shorterRatingText = self:getRatingTexts()
-    self.statsLabel:setTextOrShorter(self:getStatsText(ratingText), {self:getStatsText(shorterRatingText)})
-  end
+  self.statsLabel:setText(self.options.room:getOpponentText() or self:getStatsText(), nil, false)
 end
 
 function OpponentCard:showLevel()

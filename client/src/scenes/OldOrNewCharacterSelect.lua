@@ -17,13 +17,13 @@ local OLD_SCENES_BY_MODE_NAME = {
   challenge = CharacterSelectChallengeScene,
 }
 
--- Picks the scene a room's players set up their matches on.
----@class MatchSetupScenes
-local MatchSetupScenes = {}
+-- Opens MatchSetupScene for every mode, or the scene the mode had before it while the debug setting for the new one is off.
+---@class OldOrNewCharacterSelect
+local OldOrNewCharacterSelect = {}
 
 ---@param room BattleRoom
 ---@return Scene
-function MatchSetupScenes.createForRoom(room)
+function OldOrNewCharacterSelect.createScene(room)
   if DebugSettings.shouldUseColumnCharacterSelect() then
     return MatchSetupScene({battleRoom = room})
   end
@@ -31,4 +31,4 @@ function MatchSetupScenes.createForRoom(room)
   return sceneClass({battleRoom = room})
 end
 
-return MatchSetupScenes
+return OldOrNewCharacterSelect

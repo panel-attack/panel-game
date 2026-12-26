@@ -6,7 +6,8 @@ local inputManager = require("client.src.inputManager")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local InputPromptRenderer = require("client.src.graphics.InputPromptRenderer")
 
-local SIZING = {horizontal = Layout.grow(100, 150), vertical = Layout.fixed(150)}
+local WIDTH_SIZING = Layout.grow(100, 150)
+local HEIGHT = 150
 local DEVICE_ICON_SIZE = 64
 local CORNER_RADIUS = 16
 local BORDER_WIDTH = 2
@@ -25,7 +26,7 @@ local BORDER_WIDTH = 2
 ---@field popScale number Current scale for pop animation (1.0 = normal, >1.0 = enlarged)
 ---@field popAnimationSpeed number Speed of pop animation decay per second
 
----@param options {playerNumber: number, parentOverlay: InputDeviceOverlay}
+---@param options {playerNumber: number, parentOverlay: InputDeviceOverlay, height: number?} 150 high when nil
 local PlayerInputDeviceSlot = class(function(self, options)
   local playerNumber = options.playerNumber or options
   self.playerNumber = playerNumber
@@ -38,7 +39,7 @@ local PlayerInputDeviceSlot = class(function(self, options)
   self.maxPopScale = 1.12
   self.popAnimationSpeed = 1
 
-  self:setLayoutRule("sizing", SIZING)
+  self:setLayoutRule("sizing", {horizontal = WIDTH_SIZING, vertical = Layout.fixed(options.height or HEIGHT)})
 
   self:createPlayerNumberImage()
   self:createDeviceIcon()

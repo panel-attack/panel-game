@@ -20,11 +20,14 @@ local SELECTION_FRAME_REACH = 18
 local LIST_PADDING = {left = 0, right = 0, top = SELECTION_FRAME_REACH, bottom = SELECTION_FRAME_REACH}
 local FILLS = {horizontal = Layout.GROW, vertical = Layout.GROW}
 local LEAST_WIDTH_FOR_ALL_TILES = 360
+local LEAST_TILE_WIDTH = 66
+local LEAST_WIDTH_FOR_FOLDER_PICTURES = 290
+local SMALL_FOLDER_PICTURE_HEIGHT = 24
 
 ---@class ModPickerPageOptions : UiElementOptions
 ---@field kind PickableModKind
 ---@field folder PickableModFolder
----@field isTop boolean whether the page is the picker's first, which offers random
+---@field pickerBelow ModPickerPage? the page a back shows again, nil for the picker's first, which offers random
 ---@field player Player
 ---@field colorCount integer how many colors the player's level has
 ---@field width number
@@ -78,7 +81,7 @@ ModPickerPage.TYPE = "ModPickerPage"
 function ModPickerPage:createHeading()
   local options = self.options
   local name, translate = options.kind.title, true
-  if not options.isTop then
+  if options.pickerBelow then
     name, translate = PickableMods.getFolderName(options.folder)
   end
   local heading = ui.UiElement({layoutRules = {
@@ -126,7 +129,11 @@ end
 function ModPickerPage:createFolderRow(folder)
   local kind = self.options.kind
   local pictures = {}
-  for i = 1, math.min(kind.picturesPerFolder, #folder.allIds) do
+  local pictureCount = math.min(kind.picturesPerFolder, #folder.allIds)
+  if self.options.width < LEAST_WIDTH_FOR_FOLDER_PICTURES then
+    pictureCount = 0
+  end
+  for i = 1, pictureCount do
     pictures[i] = kind.createPicture(folder.allIds[i], FOLDER_PICTURE_HEIGHT, self.options.colorCount)
   end
   pictures[#pictures + 1] = ui.ImageContainer({image = GAME.theme:loadMenuImage("ArrowRight"),
@@ -145,7 +152,7 @@ function ModPickerPage:createItems()
   local options = self.options
   local pickedId = self:getPickedId()
   local randomId
-  if options.isTop then
+  if not options.pickerBelow then
     randomId = options.kind.randomId
   end
   local folders = options.folder.folders
@@ -155,7 +162,11 @@ function ModPickerPage:createItems()
     table.insert(tileIds, 1, randomId)
   elseif randomId then
     local name, translate = PickableMods.getName(options.kind, randomId)
-    local picture = options.kind.createPicture(randomId, FOLDER_PICTURE_HEIGHT, options.colorCount)
+    local pictureHeight = FOLDER_PICTURE_HEIGHT
+    if options.width < LEAST_WIDTH_FOR_FOLDER_PICTURES then
+      pictureHeight = SMALL_FOLDER_PICTURE_HEIGHT
+    end
+    local picture = options.kind.createPicture(randomId, pictureHeight, options.colorCount)
     items[1] = self:createRow(name, translate, nil, {picture}, function()
       options.onPick(randomId, false)
     end)
@@ -181,6 +192,7 @@ function ModPickerPage:addTileLines(items, ids)
   if options.width < LEAST_WIDTH_FOR_ALL_TILES then
     perLine = perLine - 1
   end
+  perLine = math.min(perLine, math.floor((options.width + ROW_GAP) / (LEAST_TILE_WIDTH + ROW_GAP)))
   local tileWidth = math.floor((options.width - (perLine - 1) * ROW_GAP) / perLine)
   local pickedLine, pickedPlace
   for first = 1, #ids, perLine do
@@ -241,6 +253,24 @@ function ModPickerPage:getSelectedTile()
   for _, line in ipairs(self.tileLines) do
     if line.row == item then
       return line.tiles[line.row.selectedButtonIndex]
+    end
+  end
+end
+
+-- Puts the selection on the mod or folder it is on in another page of the same folder, whose lines may hold more or fewer tiles
+---@param page ModPickerPage
+function ModPickerPage:selectSameAs(page)
+  local selectedTile = page:getSelectedTile()
+  if not selectedTile then
+    self.menu:setSelectedIndex(page.menu.selectedIndex)
+    return
+  end
+  for _, line in ipairs(self.tileLines) do
+    for place, tile in ipairs(line.tiles) do
+      if tile.modId == selectedTile.modId then
+        self.menu:setSelectedIndex(tableUtils.indexOf(self.menu.menuItems, line.row))
+        line.row:selectButton(place)
+      end
     end
   end
 end

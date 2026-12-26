@@ -23,7 +23,6 @@ local HEIGHT_AROUND_LIST = PADDING.top + PADDING.bottom + HEADING_HEIGHT + PART_
 ---@field players Player[]
 ---@field room BattleRoom
 ---@field setup MatchSetup
----@field animator Animator
 ---@field width number
 ---@field mostHeight number
 
@@ -88,13 +87,15 @@ function OpponentsPanel:createHeading()
   return heading
 end
 
--- Counts the ready players over more than one, as a single one's card says it already
+-- Says whether a single player is ready, or how many of several are
 function OpponentsPanel:refreshReadyCount()
+  local readyPlayers = tableUtils.filter(self.players, function(player)
+    return player.settings.wantsReady
+  end)
   if #self.players > 1 then
-    local readyPlayers = tableUtils.filter(self.players, function(player)
-      return player.settings.wantsReady
-    end)
     self.countLabel:setText(loc("ss_ready_count", #readyPlayers), nil, false)
+  else
+    self.countLabel:setText(#readyPlayers == 1 and loc("ready") or "", nil, false)
   end
 end
 
@@ -128,7 +129,7 @@ function OpponentsPanel:addCards()
   self:addChild(self.list)
   self.cards = {}
   for i, player in ipairs(self.players) do
-    self.cards[i] = OpponentCard({player = player, room = options.room, animator = options.animator, isCompact = isCompact,
+    self.cards[i] = OpponentCard({player = player, room = options.room, isCompact = isCompact, panelWidth = options.width,
                                   countsWins = options.setup.countsWins})
     self.list:addChild(self.cards[i])
   end

@@ -7,7 +7,7 @@ local PopInElement = require("client.src.scenes.characterSelect.PopInElement")
 local PickableMods = require("client.src.scenes.characterSelect.PickableMods")
 local ModPickerPage = require("client.src.scenes.characterSelect.ModPickerPage")
 local PlayerSettingRows = require("client.src.scenes.characterSelect.PlayerSettingRows")
-local PlayerStatusPicture = require("client.src.scenes.characterSelect.PlayerStatusPicture")
+local LoadingPicture = require("client.src.scenes.characterSelect.LoadingPicture")
 local PlayerTexts = require("client.src.scenes.characterSelect.PlayerTexts")
 local PingLabel = require("client.src.scenes.characterSelect.PingLabel")
 local WinsBadge = require("client.src.scenes.characterSelect.WinsBadge")
@@ -18,15 +18,17 @@ local HEADER_PADDING = {left = 18, right = 20, top = 0, bottom = 0}
 local RECORDS_PADDING = {left = 0, right = 0, top = 8, bottom = 8}
 local NAME_FONT_SIZE = 20
 local STATS_FONT_SIZE = 13
-local READY_HEIGHT = 24
 local LOADING_HEIGHT = 40
+local COMPACT_LOADING_HEIGHT = 24
 local ROOM_LEVEL_SIZE = 30
-local LEAST_WIDTH_FOR_FULL_SIZE = 360
+local LEAST_WIDTH_FOR_NUMBER_ICON = 290
+local LEAST_WIDTH_FOR_RATING_AND_WIN_RATE = 340
+local COMPACT_HEADER_PADDING = {left = 14, right = 12, top = 0, bottom = 0}
+local COMPACT_HEADER_GAP = 6
 local SELECTION_FRAME_REACH = 18
 local CLIPPED_MENU_PADDING = {left = 0, right = 0, top = SELECTION_FRAME_REACH, bottom = SELECTION_FRAME_REACH}
 local CLIPPED_MENU_CLIP = {vertical = true}
 local FILLS = {horizontal = Layout.GROW, vertical = Layout.GROW}
-local LEAST_WIDTH_FOR_READY_BESIDE_NAME = 400
 local LINE_SIZING = {horizontal = Layout.GROW, vertical = Layout.FIT}
 
 ---@class PlayerColumnOptions : UiElementOptions
@@ -44,6 +46,7 @@ local LINE_SIZING = {horizontal = Layout.GROW, vertical = Layout.FIT}
 -- What one local player sets up a match with: their name and stats, then a row for each setting. A picker opens in place of the
 -- rows, so each player picks without getting in the way of the others.
 ---@class PlayerColumn : UiElement
+---@field isCompact boolean whether the header has no room for the number icon, with less room between its parts
 ---@field player Player
 ---@field options PlayerColumnOptions
 ---@field statsLabel Label
@@ -64,6 +67,7 @@ local PlayerColumn = class(
 function(self, options)
   self.options = options
   self.player = options.player
+  self.isCompact = options.width < LEAST_WIDTH_FOR_NUMBER_ICON
   self.rows = {}
   self:setLayoutRule("layoutDirection", "topToBottom")
   self:setLayoutRule("childGap", ROW_GAP)
@@ -111,10 +115,13 @@ function PlayerColumn:createHeader()
   local header = ui.MenuCard({})
   header:setLayoutRule("layoutDirection", "leftToRight")
   header:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = Layout.fixed(HEADER_HEIGHT)})
-  header:setLayoutRule("padding", HEADER_PADDING)
+  header:setLayoutRule("padding", self.isCompact and COMPACT_HEADER_PADDING or HEADER_PADDING)
+  if self.isCompact then
+    header:setLayoutRule("childGap", COMPACT_HEADER_GAP)
+  end
   header:setLayoutRule("childAlignment", Layout.CENTER_VERTICALLY)
   local numberIcon = options.number and GAME.theme:getPlayerNumberIcon(options.number)
-  if numberIcon then
+  if numberIcon and not self.isCompact then
     header:addChild(ui.ImageContainer({image = numberIcon, layoutRules = {sizing = Layout.fixedSize(27, 21)}}))
   end
   local texts = ui.UiElement({layoutRules = {sizing = LINE_SIZING, layoutDirection = "topToBottom"}})
@@ -127,16 +134,9 @@ function PlayerColumn:createHeader()
   if options.room.online then
     line:addChild(PingLabel({player = player, fontSize = STATS_FONT_SIZE}))
   end
-  ---@type number?
-  local readyHeightBesideName = READY_HEIGHT
-  if options.width < LEAST_WIDTH_FOR_READY_BESIDE_NAME then
-    readyHeightBesideName = nil
-    line:addChild(PlayerStatusPicture({player = player, animator = options.animator, readyHeight = STATS_FONT_SIZE}))
-  end
   texts:addChild(line)
   header:addChild(texts)
-  header:addChild(PlayerStatusPicture({player = player, animator = options.animator, readyHeight = readyHeightBesideName,
-                                       loadingHeight = LOADING_HEIGHT}))
+  header:addChild(LoadingPicture.create(player, self.isCompact and COMPACT_LOADING_HEIGHT or LOADING_HEIGHT))
   self.roomLevelArea = ui.UiElement({})
   header:addChild(self.roomLevelArea)
   self.records = ui.UiElement({layoutRules = {sizing = {horizontal = Layout.FIT, vertical = Layout.GROW}, childGap = 8,
@@ -149,18 +149,21 @@ function PlayerColumn:createHeader()
   return header
 end
 
--- Shows the player's rating and win rate, or only the rating where they don't both fit
+-- Shows the player's rating and win rate, or in a narrow column only the rating of a player who has one
 function PlayerColumn:refreshStats()
   local countsWins = self.options.setup.countsWins
   self.statsLabel:setHiddenAndFloating(not countsWins)
   if countsWins then
-    local player = self.player
-    local ratingText, ratingWithLeague
+    local ratingText
     if self.options.room.online then
-      ratingText = PlayerTexts.getRatingText(player)
-      ratingWithLeague = PlayerTexts.addLeague(player, ratingText)
+      ratingText = PlayerTexts.getRatingText(self.player)
     end
-    self.statsLabel:setTextOrShorter(PlayerTexts.join(PlayerTexts.listStats(player, ratingWithLeague)), {ratingWithLeague, ratingText})
+    local stats = PlayerTexts.listStats(self.player, ratingText)
+    local text = PlayerTexts.join(stats)
+    if self.options.width < LEAST_WIDTH_FOR_RATING_AND_WIN_RATE then
+      text = stats[1]
+    end
+    self.statsLabel:setText(text, nil, false)
   end
 end
 
@@ -202,7 +205,7 @@ function PlayerColumn:getRow(name)
       setup = options.setup,
       room = options.room,
       animator = options.animator,
-      isNarrow = options.width < LEAST_WIDTH_FOR_FULL_SIZE,
+      width = options.width,
       openPicker = function(kind)
         self:openPicker(kind)
       end,
@@ -313,12 +316,11 @@ function PlayerColumn:onReadyChanged()
   self.options.onHintsChanged()
 end
 
--- Fades and disables every row but Ready while the player is ready
+-- Disables every row but Ready while the player is ready
 function PlayerColumn:showReady()
   local isReady = self.player.settings.wantsReady
   for name, row in pairs(self.rows) do
     if name ~= "ready" then
-      row:setSetBack(isReady)
       row:setEnabled(not isReady)
     end
   end
@@ -392,7 +394,7 @@ function PlayerColumn:openFolder(kind, folder, pickerBelow)
   picker = ModPickerPage({
     kind = kind,
     folder = folder,
-    isTop = pickerBelow == nil,
+    pickerBelow = pickerBelow,
     player = self.player,
     colorCount = self.options.room:getPanelColorCount(self.player),
     width = self.options.width,
@@ -407,6 +409,26 @@ function PlayerColumn:openFolder(kind, folder, pickerBelow)
     end,
   })
   self:showPicker(picker)
+end
+
+-- Opens the same folders of the same picker as the page of another column, with the selection on the same mod or folder
+---@param picker ModPickerPage
+function PlayerColumn:openSamePicker(picker)
+  local options = picker.options
+  if options.pickerBelow then
+    self:openSamePicker(options.pickerBelow)
+  end
+  self:openFolder(options.kind, options.folder, self.picker)
+  assert(self.picker):selectSameAs(picker)
+end
+
+-- Shows what another column of the same player shows: the same selected row, and the same picker where one is open
+---@param column PlayerColumn
+function PlayerColumn:showSameAs(column)
+  self:selectSetting(column:getSelectedSetting())
+  if column.picker then
+    self:openSamePicker(column.picker)
+  end
 end
 
 -- Sets the picked mod, with what a super selected character brings, and shows the rows again

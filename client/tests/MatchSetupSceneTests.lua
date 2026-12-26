@@ -12,7 +12,10 @@ local UIKeyPress = require("client.src.input.UIKeyPress")
 local InputSource = require("client.src.input.InputSource")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local MatchSetupScene = require("client.src.scenes.MatchSetupScene")
-local MatchSetupScenes = require("client.src.scenes.MatchSetupScenes")
+local NavigationStack = require("client.src.NavigationStack")
+local MessageTransition = require("client.src.scenes.Transitions.MessageTransition")
+local Scene = require("client.src.scenes.Scene")
+local OldOrNewCharacterSelect = require("client.src.scenes.OldOrNewCharacterSelect")
 local HoldToLeave = require("client.src.scenes.characterSelect.HoldToLeave")
 local PickableMods = require("client.src.scenes.characterSelect.PickableMods")
 local OpponentCard = require("client.src.scenes.characterSelect.OpponentCard")
@@ -24,6 +27,16 @@ local TestInput = require("client.tests.TestInput")
 local TestScreen = require("client.tests.TestScreen")
 
 local FRAME = 1 / 60
+local CANVAS_SIZES = {{consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT}, {844, 390}, {667, 375}, {568, 320}, {390, 844}, {375, 667}, {320, 568}}
+
+-- Gives the game a canvas of the size at the scale of the last one, so no image is loaded again for another scale
+---@param width integer
+---@param height integer
+local function setCanvasSize(width, height)
+  local previousCanvas = GAME.globalCanvas
+  GAME.globalCanvas = love.graphics.newCanvas(width, height, {dpiscale = previousCanvas:getDPIScale()})
+  previousCanvas:release()
+end
 
 -- Returns a room of the mode with so many local players, each with a device of their own, and so many players elsewhere
 ---@param modeId string
@@ -145,10 +158,20 @@ local function assertIsOnCanvas(element, name)
          name .. " is off the canvas at " .. x .. ", " .. y .. " sized " .. element.layoutRect.width .. " x " .. element.layoutRect.height)
 end
 
+---@param element UiElement
+---@param name string
+local function assertNothingScrollsSideways(element, name)
+  local clip = element.layoutRules.clip
+  assert(not (clip and clip.horizontal), name .. " has something that scrolls sideways")
+  for _, child in ipairs(element.children) do
+    assertNothingScrollsSideways(child, name)
+  end
+end
+
 local function testEveryModeFitsTheCanvas()
   local ids = GameModes.IDs
-  for _, size in ipairs({{consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT}, {390, 844}, {375, 667}}) do
-    GAME:setCanvasSize(size[1], size[2])
+  for _, size in ipairs(CANVAS_SIZES) do
+    setCanvasSize(size[1], size[2])
     for _, case in ipairs({{ids.ONE_PLAYER_ENDLESS, 1}, {ids.ONE_PLAYER_TIME_ATTACK, 1}, {ids.ONE_PLAYER_VS_SELF, 1},
                            {ids.ONE_PLAYER_TRAINING, 1}, {ids.TWO_PLAYER_VS, 1, 1}, {ids.TWO_PLAYER_VS, 1, 3}, {ids.TWO_PLAYER_VS, 2},
                            {ids.TWO_PLAYER_VS, 1, 20}, {ids.TWO_PLAYER_VS, 0, 2}, {ids.TWO_PLAYER_TIME_ATTACK, 1, 1}}) do
@@ -156,26 +179,31 @@ local function testEveryModeFitsTheCanvas()
       local scene = openScene(room)
       local name = case[1] .. " with " .. case[2] .. " local and " .. (case[3] or 0) .. " others at " .. size[1]
       assertIsOnCanvas(scene.lane, "everything of " .. name)
+      assertNothingScrollsSideways(scene.lane, name)
       local panel = scene.opponentsPanel
       if panel then
         assertIsOnCanvas(panel, "the panel of " .. name)
         assert(panel.list.layoutRect.height >= OpponentCard.getHeight(true), "a card can be seen of " .. name)
       end
       for _, column in ipairs(scene.columns) do
-        column:openPicker(PickableMods.panels)
-        scene:layOut()
+        assertIsOnCanvas(column, "a column of " .. name)
+        for _, kind in ipairs({PickableMods.character, PickableMods.stage, PickableMods.panels}) do
+          column:openPicker(kind)
+          openFolderOf(column, kind.getVisibleIds()[1])
+          scene:layOut()
+        end
       end
       closeRoom(room)
     end
   end
-  GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   logger.trace("passed test testEveryModeFitsTheCanvas")
 end
 
 -- An element that doesn't fit its parent stops a debug build, so laying the overlay out is the check
 local function testTheInputDevicesOfTwoPlayersFitAPhone()
-  for _, size in ipairs({{375, 667}, {320, 568}}) do
-    GAME:setCanvasSize(size[1], size[2])
+  for _, size in ipairs(CANVAS_SIZES) do
+    setCanvasSize(size[1], size[2])
     local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 2)
     local scene = openScene(room)
     local overlay = scene.inputDeviceOverlay
@@ -187,7 +215,7 @@ local function testTheInputDevicesOfTwoPlayersFitAPhone()
     overlay:close()
     closeRoom(room)
   end
-  GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   logger.trace("passed test testTheInputDevicesOfTwoPlayersFitAPhone")
 end
 
@@ -216,20 +244,20 @@ end
 ---@param label Label
 ---@param name string
 local function assertIsReadable(label, name)
-  assert(not label.isCut, name .. " is cut: " .. label.fittedText)
+  assert(not label.isCut, name .. " is cut: " .. label.shownText)
   assert(label.shownFontSize >= 11, name .. " is shrunk to " .. label.shownFontSize)
   assert(label.drawable:getWidth() <= label.layoutRect.width, name .. " is wider than its label")
 end
 
 local function testLongStatsCanBeRead()
-  for _, size in ipairs({{consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT}, {375, 667}}) do
-    GAME:setCanvasSize(size[1], size[2])
+  for _, size in ipairs(CANVAS_SIZES) do
+    setCanvasSize(size[1], size[2])
     withLongStats(function(scene)
       assertIsReadable(scene.columns[1].statsLabel, "the header at " .. size[1])
       assertIsReadable(getPanel(scene).cards[1].statsLabel, "the opponent's card at " .. size[1])
     end)
   end
-  GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   logger.trace("passed test testLongStatsCanBeRead")
 end
 
@@ -238,7 +266,7 @@ local function testTheRatingIsOnlyOnTheLeaguePicture()
     local card = getPanel(scene).cards[1]
     assert(not card.leagueArea.hidden, "the picture of the league shows")
     assert(not card.statsLabel.text:find("2052", 1, true), "the rating is in the stats too: " .. card.statsLabel.text)
-    assert(card.statsLabel.text:find("Grandmaster (+12)", 1, true), "the league and the change are in " .. card.statsLabel.text)
+    assert(card.statsLabel.text:find("(+12)", 1, true), "the change is in " .. card.statsLabel.text)
   end)
   logger.trace("passed test testTheRatingIsOnlyOnTheLeaguePicture")
 end
@@ -253,7 +281,7 @@ end
 
 local function testThePanelsShowEveryColorOfTheLevel()
   for _, size in ipairs({{consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT}, {375, 667}}) do
-    GAME:setCanvasSize(size[1], size[2])
+    setCanvasSize(size[1], size[2])
     local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
     local scene = openScene(room)
     local column, card = scene.columns[1], getPanel(scene).cards[1]
@@ -275,7 +303,7 @@ local function testThePanelsShowEveryColorOfTheLevel()
     end
     closeRoom(room)
   end
-  GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   logger.trace("passed test testThePanelsShowEveryColorOfTheLevel")
 end
 
@@ -313,7 +341,7 @@ end
 
 local function testTheLoadingPictureIsAsLargeInANarrowColumn()
   local function getLoadingPictureHeight(width, height, localCount)
-    GAME:setCanvasSize(width, height)
+    setCanvasSize(width, height)
     local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, localCount)
     room.players[1]:setLoaded(false)
     local scene = openScene(room)
@@ -330,28 +358,109 @@ local function testTheLoadingPictureIsAsLargeInANarrowColumn()
   logger.trace("passed test testTheLoadingPictureIsAsLargeInANarrowColumn")
 end
 
+-- Gives the scene a canvas of another size, as turning a phone does
+---@param scene MatchSetupScene
+---@param width number
+---@param height number
+local function resizeCanvas(scene, width, height)
+  setCanvasSize(width, height)
+  scene.uiRoot.parent:setLayoutRule("sizing", Layout.fixedSize(width, height))
+  scene.uiRoot:update(FRAME)
+  scene:layOut()
+end
+
+local function testAnOpenPickerStaysOpenOnAResizedCanvas()
+  local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 2)
+  local scene = openScene(room)
+  local player = room.players[1]
+  selectRow(scene.columns[1], "character")
+  scene.columns[1]:openPicker(PickableMods.character)
+  local characterId = visibleCharacters[#visibleCharacters]
+  openFolderOf(scene.columns[1], characterId)
+  resizeCanvas(scene, 390, 844)
+  local tile = assert(getPicker(scene.columns[1]):getSelectedTile(), "a character is selected")
+  assert(tile.modId == characterId, "the selection stays on its character")
+  assert(not scene.columns[2].picker, "the other player keeps their rows")
+  while scene.columns[1].picker do
+    pressButton(scene, player, UIKeyPress.BACK)
+  end
+  assert(scene.columns[1]:getSelectedSetting() == "character", "back goes to the row the picker was opened from")
+  setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  closeRoom(room)
+  logger.trace("passed test testAnOpenPickerStaysOpenOnAResizedCanvas")
+end
+
+local function testACanvasResizedUnderAnotherSceneFitsOnReturning()
+  local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
+  local scene = MatchSetupScene({battleRoom = room})
+  local stack = NavigationStack({})
+  stack:setLayoutRule("sizing", Layout.fixedSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT))
+  stack:push(scene)
+  local sceneAbove = Scene({})
+  sceneAbove.name = "SceneAbove"
+  stack:push(sceneAbove)
+  setCanvasSize(390, 844)
+  stack:setLayoutRule("sizing", Layout.fixedSize(390, 844))
+  stack:pop(MessageTransition(love.timer.getTime(), 1, "the match was aborted", false))
+  stack:update(FRAME)
+  stack:layOut()
+  assertIsOnCanvas(scene.columns[1], "the column")
+  setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  closeRoom(room)
+  logger.trace("passed test testACanvasResizedUnderAnotherSceneFitsOnReturning")
+end
+
+local function testAnOpenListClosesOnAResizedCanvas()
+  local room = createRoom(GameModes.IDs.ONE_PLAYER_ENDLESS, 1)
+  local player = room.players[1]
+  player:setEndlessStyle(GameModes.Styles.CLASSIC)
+  local scene = openScene(room)
+  local picker = scene.columns[1].rows.difficulty.picker
+  selectRow(scene.columns[1], "difficulty")
+  pressButton(scene, player, UIKeyPress.SELECT)
+  assert(picker.isOpen, "the list of difficulties is open")
+  resizeCanvas(scene, 390, 844)
+  assert(not picker.isOpen, "the list closes with the row it belongs to")
+  pressButton(scene, player, UIKeyPress.UP)
+  assert(scene.columns[1]:getSelectedSetting() == "speed", "the new rows take the presses")
+  setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  closeRoom(room)
+  logger.trace("passed test testAnOpenListClosesOnAResizedCanvas")
+end
+
+local function testTheOpenInputDevicesFitAResizedCanvas()
+  local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 2)
+  local scene = openScene(room)
+  local overlay = scene.inputDeviceOverlay
+  overlay:open()
+  resizeCanvas(scene, 568, 320)
+  assert(overlay:isActive() and #overlay.playerSlots == 2, "the overlay stays open with a slot for each player")
+  for i, slot in ipairs(overlay.playerSlots) do
+    assertIsOnCanvas(slot, "the slot of player " .. i)
+    assert(slot.assignedDevice == room.players[i].inputConfiguration, "the slot shows the device of player " .. i)
+  end
+  overlay:close()
+  selectRow(scene.columns[1], "level")
+  pressButton(scene, room.players[1], UIKeyPress.UP)
+  assert(scene.columns[1]:getSelectedSetting() == "panels", "the rows take the presses again")
+  setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  closeRoom(room)
+  logger.trace("passed test testTheOpenInputDevicesFitAResizedCanvas")
+end
+
 local function testAResizedCanvasMakesTheColumnsAgain()
   local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
   local scene = openScene(room)
   local landscapeColumn = scene.columns[1]
   selectRow(landscapeColumn, "stage")
-  landscapeColumn:openPicker(PickableMods.stage)
-  local toldCount = 0
-  scene:connectSignal("hintsChanged", scene, function()
-    toldCount = toldCount + 1
-  end)
-  GAME:setCanvasSize(390, 844)
-  scene.uiRoot.parent:setLayoutRule("sizing", Layout.fixedSize(390, 844))
-  scene:updateSelf(FRAME)
-  scene:layOut()
+  resizeCanvas(scene, 390, 844)
   assert(#scene.columns == 1 and scene.columns[1] ~= landscapeColumn, "the column is made for the new size")
   assert(scene.columns[1].settingNames[scene.columns[1].menu.selectedIndex] == "stage", "the selection stays on its row")
-  assert(toldCount > 0, "the hint bar is told that the picker closed")
   assertIsOnCanvas(scene.columns[1], "the new column")
   local _, columnY = scene.columns[1]:getScreenPos()
   local _, panelY = getPanel(scene):getScreenPos()
   assert(panelY > columnY, "a portrait canvas has the opponent under the column")
-  GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   closeRoom(room)
   logger.trace("passed test testAResizedCanvasMakesTheColumnsAgain")
 end
@@ -460,7 +569,7 @@ local function testAPickerOpenedOnRandomOverFoldersOffersNoHold()
     local top = PickableMods.getTopFolder(PickableMods.character)
     local page = ModPickerPage({
       kind = PickableMods.character, folder = {node = top.node, folders = {top}, modIds = {visibleCharacters[1]}, allIds = top.allIds},
-      isTop = true, player = player, colorCount = 5, width = column.options.width, onPick = function() end,
+      player = player, colorCount = 5, width = column.options.width, onPick = function() end,
       onOpenFolder = function() end, onBack = function() end
     })
     assert(page.menu.selectedIndex == 1 and not page:getSelectedTile(), "it opens on the row of random")
@@ -479,6 +588,7 @@ local function testReadyKeepsTheOtherRowsAsTheyAre()
   pressButton(scene, player, UIKeyPress.SELECT)
   assert(player.settings.wantsReady, "a select on Ready readies the player")
   assert(not room.players[2].settings.wantsReady, "and nobody else")
+  assert(column.rows.stage:getCurrentDrawState() == "default", "the other rows look as before")
   assert(column.rows.ready.note.text == loc("ss_waiting_for", "Player2"), "the row says who the match waits for")
   local stageId = player.settings.selectedStageId
   pressButton(scene, player, UIKeyPress.UP)
@@ -576,6 +686,7 @@ local function testAnOpponentsCardFollowsThem()
   opponent:setLoaded(true)
   opponent:setWantsReady(true)
   assert(card:getCurrentDrawState() == "ready", "they are ready")
+  assert(getPanel(scene).countLabel.text == loc("ready"), "the heading says so")
   scene:layOut()
   closeRoom(room)
   logger.trace("passed test testAnOpponentsCardFollowsThem")
@@ -587,12 +698,12 @@ local function testASlowOpponentsCardFitsANarrowPhone()
   GAME.netClient.pingOf = function()
     return {average = 1450, jitter = 5}
   end
-  GAME:setCanvasSize(375, 667)
+  setCanvasSize(375, 667)
   local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
   room.players[2]:setWinCount(128)
   local scene = openScene(room)
   assertIsOnCanvas(getPanel(scene).cards[1].levelArea, "the level of a slow opponent")
-  GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   GAME.netClient.pingOf = pingOf
   closeRoom(room)
   logger.trace("passed test testASlowOpponentsCardFitsANarrowPhone")
@@ -646,7 +757,7 @@ local function testTheStyleChangesTheRowsAndTheRecords()
 end
 
 local function testTheRowsScrollOnlyWhereTheyDoNotFit()
-  GAME:setCanvasSize(1100, 660)
+  setCanvasSize(1100, 660)
   local room = createRoom(GameModes.IDs.ONE_PLAYER_ENDLESS, 1)
   local player = room.players[1]
   player:setStyle(GameModes.Styles.MODERN)
@@ -659,7 +770,7 @@ local function testTheRowsScrollOnlyWhereTheyDoNotFit()
   player:setStyle(GameModes.Styles.MODERN)
   scene:layOut()
   assert(not menu.layoutRules.clip, "the rows of modern fit again")
-  GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   closeRoom(room)
   logger.trace("passed test testTheRowsScrollOnlyWhereTheyDoNotFit")
 end
@@ -705,7 +816,7 @@ local function testTheRankedRowSaysWhyTheMatchIsCasual()
 end
 
 local function testAPhoneShowsTheWholeReasonForACasualMatch()
-  GAME:setCanvasSize(390, 844)
+  setCanvasSize(390, 844)
   local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
   local scene = openScene(room)
   room:updateRankedStatus(false, "Neither player has finished enough placement matches against already ranked players")
@@ -713,7 +824,7 @@ local function testAPhoneShowsTheWholeReasonForACasualMatch()
   local list, note = getPanel(scene).list, assert(getPanel(scene).rankedNote)
   local bottom = note.layoutRect.y + note.layoutRect.height
   closeRoom(room)
-  GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   assert(bottom <= list.layoutRect.height, "the reason ends at " .. bottom .. " in a list " .. list.layoutRect.height .. " high")
   logger.trace("passed test testAPhoneShowsTheWholeReasonForACasualMatch")
 end
@@ -737,7 +848,7 @@ local function testAClosedRoomLetsGoOfItsRankedRow()
 end
 
 local function testALongNameFitsItsTile()
-  GAME:setCanvasSize(390, 844)
+  setCanvasSize(390, 844)
   local room = createRoom(GameModes.IDs.ONE_PLAYER_VS_SELF, 1)
   local scene = openScene(room)
   local column = scene.columns[1]
@@ -753,7 +864,7 @@ local function testALongNameFitsItsTile()
     mod.display_name = name
   end
   closeRoom(room)
-  GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   logger.trace("passed test testALongNameFitsItsTile")
 end
 
@@ -825,9 +936,9 @@ local function testTheSettingPicksTheScene()
   local previous = DebugSettings.shouldUseColumnCharacterSelect()
   local room = createRoom(GameModes.IDs.ONE_PLAYER_VS_SELF, 1)
   DebugSettings.set("shouldUseColumnCharacterSelect", true)
-  local newName = MatchSetupScenes.createForRoom(room).name
+  local newName = OldOrNewCharacterSelect.createScene(room).name
   DebugSettings.set("shouldUseColumnCharacterSelect", false)
-  local oldName = MatchSetupScenes.createForRoom(room).name
+  local oldName = OldOrNewCharacterSelect.createScene(room).name
   DebugSettings.set("shouldUseColumnCharacterSelect", previous)
   closeRoom(room)
   assert(newName == "MatchSetupScene" and oldName == "CharacterSelectVsSelfScene", "opened " .. newName .. " and " .. oldName)
@@ -842,6 +953,10 @@ testThePanelsShowEveryColorOfTheLevel()
 testFourLocalPlayersFitALandscapeCanvas()
 testTheLoadingPictureIsAsLargeInANarrowColumn()
 testAResizedCanvasMakesTheColumnsAgain()
+testAnOpenPickerStaysOpenOnAResizedCanvas()
+testACanvasResizedUnderAnotherSceneFitsOnReturning()
+testAnOpenListClosesOnAResizedCanvas()
+testTheOpenInputDevicesFitAResizedCanvas()
 testPickingAStageShowsItOnTheRow()
 testHoldingACharacterPicksItsStageAndPanels()
 testAShortSelectPicksTheCharacterAlone()

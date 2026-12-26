@@ -41,18 +41,6 @@ function PlayerTexts.getRatingText(player)
   return text
 end
 
--- Returns the text after the name of the player's league, or as it is for a player without a league
----@param player Player
----@param text string?
----@return string?
-function PlayerTexts.addLeague(player, text)
-  local league = player.league
-  if league and text then
-    return league.name .. " " .. text
-  end
-  return text
-end
-
 -- Returns the player's win rate, after the text on their rating if there is one
 ---@param player Player
 ---@param ratingText string?
