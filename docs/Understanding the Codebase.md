@@ -94,7 +94,7 @@ In the most recent version, Panel Attack uses a scene system governed by the `Na
 This `NavigationStack` holds onto a table of scenes with the latest scene being the active one.
 It provides various functions to alter that table to navigate between the scenes and add new ones.
 A scene must be able to deal with user inputs and control audio and visuals and can have any level of complexity.  
-In the current version of Panel Attack, the title screen is a single scene and so is the main menu with every menu below it, Settings included. Character selection is also a single scene and so is ingame.  
+In the current version of Panel Attack, the title screen is a single scene and so is the main menu with every menu below it, Settings included. Match setup, where characters are picked, is also a single scene (`MatchSetupScene`) for every mode, and so is ingame.  
 
 Scenes can broadly be divided in 3 types of scenes:
 - menu and configuration
@@ -310,8 +310,8 @@ Each part is documented where it lives:
 ### UIElement composite
 
 There are some generic UIElements with very basic functionality such as Button, Label, Slider, PopupPicker.  
-There are some UIElements for layouting such as Grid, StackPanel or ScrollContainer.  
-There are some rather specific UIElements for certain purposes such as LevelSlider, StageCarousel or MultiPlayerSelectionWrapper.  
+There are some UIElements for layouting such as StackPanel or ScrollContainer.  
+There are some rather specific UIElements for certain purposes such as LevelSlider or ConnectionWarning.  
 You may find some of these to be rather unfit for the general purposes their names imply and some are in need of a rewrite.
 
 If you can, don't use `Menu` for now, a menu redesign is planned and it will likely die with it.  

@@ -193,11 +193,16 @@ function OpponentCard:createModLine()
 end
 
 ---@param area UiElement
----@param element UiElement
-local function showOnly(area, element)
+local function clear(area)
   while #area.children > 0 do
     area.children[1]:detach()
   end
+end
+
+---@param area UiElement
+---@param element UiElement
+local function showOnly(area, element)
+  clear(area)
   area:addChild(element)
 end
 
@@ -241,10 +246,20 @@ function OpponentCard:getRatingText()
   return PlayerTexts.getRatingText(self.player)
 end
 
--- Returns the player's stats a line each, or only the first of them on a compact card
+-- Returns the player's stats a line each, or only the first of them on a compact card. A narrow card has room for the placement
+-- progress only on a line of its own, in place of the win rate.
 ---@return string
 function OpponentCard:getStatsText()
   local stats = PlayerTexts.listStats(self.player, self:getRatingText())
+  local progress
+  if self.isNarrow and self.options.room.online then
+    progress = PlayerTexts.getPlacementProgress(self.player)
+  end
+  if progress and self.options.isCompact then
+    stats = {progress}
+  elseif progress then
+    stats = {loc("ss_provisional"), progress}
+  end
   if self.options.isCompact then
     return stats[1]
   end
@@ -274,6 +289,7 @@ function OpponentCard:showRating()
   local picture = self:getLeaguePicture()
   self.leagueArea:setHiddenAndFloating(not picture)
   if not league or not picture then
+    clear(self.leagueArea)
     return
   end
   local size, fontSize = 52, 13

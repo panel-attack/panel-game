@@ -5,7 +5,6 @@ local CharacterLoader = require("client.src.mods.CharacterLoader")
 local Character = require("client.src.mods.Character")
 local Stage = require("client.src.mods.Stage")
 local StageLoader = require("client.src.mods.StageLoader")
-local StageCarousel = require("client.src.ui.StageCarousel")
 local Theme = require("client.src.mods.Theme")
 local tableUtils = require("common.lib.tableUtils")
 local getNode = require("client.tests.ModFolderTreeUtils").getNode
@@ -242,7 +241,7 @@ local function testRandomStageChoosesFromTheVisibleStages()
   assert(stages[stageIds[#stageIds]] == Stage.getRandom(), "random comes last in the ids")
 end
 
-local function testHiddenConfiguredStageStaysSelectedInTheCarousel()
+local function testAConfiguredStageStaysConfiguredOnceHidden()
   local stageId = visibleStages[1]
   local node = assert(StageLoader.tree:getNodeOfMod(stages[stageId]))
   local settings = StageLoader.tree.settings
@@ -251,30 +250,14 @@ local function testHiddenConfiguredStageStaysSelectedInTheCarousel()
   config.stage = stageId
 
   local changed = ModLoader.setModStatusAndRefresh(StageLoader, node, "hidden")
-  local success, selectedId = pcall(function()
-    local carousel = StageCarousel({})
-    carousel:loadCurrentStages()
-    local selected = carousel:getSelectedPassenger()
-    return selected and selected.id
-  end)
+  local configuredId = config.stage
 
   settings:restoreEntry("stages", node.key, previousEntry)
   StageLoader.tree:saveAndMirrorBlacklist()
   StageLoader.refreshStages()
   config.stage = previousConfigStage
-  assert(success, selectedId)
   assert(changed, "hiding one stage is allowed")
-  assert(selectedId == stageId, "expected " .. stageId .. " selected, got " .. tostring(selectedId))
-end
-
-local function testStageCarouselFindsAPassengerById()
-  local carousel = StageCarousel({})
-  carousel:loadCurrentStages()
-
-  local passenger = carousel:getPassengerById(visibleStages[1])
-
-  assert(passenger and passenger.id == visibleStages[1], "the passenger of " .. visibleStages[1])
-  assert(carousel:getPassengerById("not a stage") == nil, "an id without a passenger finds nothing")
+  assert(configuredId == stageId, "expected " .. stageId .. " configured, got " .. tostring(configuredId))
 end
 
 run(testHiddenModIsEnabledButNotVisible)
@@ -295,5 +278,4 @@ run(testMovingTheFirstModUpIsRefused)
 testThemeListsNoLongerFilterTheSelection()
 testHidingACharacterTakesItOutOfRandom()
 testRandomStageChoosesFromTheVisibleStages()
-testHiddenConfiguredStageStaysSelectedInTheCarousel()
-testStageCarouselFindsAPassengerById()
+testAConfiguredStageStaysConfiguredOnceHidden()

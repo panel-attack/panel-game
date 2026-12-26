@@ -4,7 +4,7 @@ local class = require("common.lib.class")
 local GameModes = require("common.data.GameModes")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local PuzzleMenuScene = require("client.src.scenes.PuzzleMenuScene")
-local OldOrNewCharacterSelect = require("client.src.scenes.OldOrNewCharacterSelect")
+local MatchSetupScene = require("client.src.scenes.MatchSetupScene")
 local TrainingMenuScene = require("client.src.scenes.TrainingMenuScene")
 local ChallengeModeMenuScene = require("client.src.scenes.ChallengeModeMenuScene")
 local LobbyScene = require("client.src.scenes.LobbyScene")
@@ -55,7 +55,7 @@ end
 local function startLocalMode(gameModeId)
   GAME.battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(gameModeId))
   if GAME.battleRoom then
-    return OldOrNewCharacterSelect.createScene(GAME.battleRoom)
+    return MatchSetupScene({battleRoom = GAME.battleRoom})
   end
 end
 

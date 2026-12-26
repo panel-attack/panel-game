@@ -7,7 +7,7 @@ local tableUtils = require("common.lib.tableUtils")
 local NetworkProtocol = require("common.network.NetworkProtocol")
 local logger = require("common.lib.logger")
 local Signal = require("common.lib.signal")
-local OldOrNewCharacterSelect = require("client.src.scenes.OldOrNewCharacterSelect")
+local MatchSetupScene = require("client.src.scenes.MatchSetupScene")
 local SoundController = require("client.src.music.SoundController")
 local GameCatchUpScene = require("client.src.scenes.GameCatchUpScene")
 local LoginRoutine = require("client.src.network.LoginRoutine")
@@ -115,7 +115,7 @@ local function openCreatedRoom(self, createRoomMessage)
     love.window.requestAttention()
     SoundController:playSfx(themes[config.theme].sounds.notification)
   end
-  GAME.navigationStack:push(OldOrNewCharacterSelect.createScene(room))
+  GAME.navigationStack:push(MatchSetupScene({battleRoom = room}))
   self.state = states.ROOM
 end
 
@@ -341,11 +341,11 @@ local function openWatchedRoom(self, spectateRequestGrantedMessage)
     local catchUp = GameCatchUpScene(matchScene)
     -- character select goes under the match, so the pop on match end returns to it and not to the lobby; both pushes are
     -- done at once, so it isn't shown
-    GAME.navigationStack:push(OldOrNewCharacterSelect.createScene(room))
+    GAME.navigationStack:push(MatchSetupScene({battleRoom = room}))
     GAME.navigationStack:push(catchUp)
   else
     self.state = states.ROOM
-    GAME.navigationStack:push(OldOrNewCharacterSelect.createScene(room))
+    GAME.navigationStack:push(MatchSetupScene({battleRoom = room}))
   end
 end
 

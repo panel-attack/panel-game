@@ -22,8 +22,19 @@ function PlayerTexts.getRatingChange(player)
   end
 end
 
--- Returns the player's rating with how the last match changed it, nil for a player without a rating. The rating of a player in
--- placement is a sentence from the server, such as "3/30 placement matches played.", of which only the count is shown.
+-- Returns how many of their placement matches a player in placement has played, such as "3/30", nil for any other player. The
+-- server sends it as a sentence, "3/30 placement matches played.", in the place of their rating.
+---@param player Player
+---@return string?
+function PlayerTexts.getPlacementProgress(player)
+  if not player.rating or player.league or not player:isInPlacement() then
+    return nil
+  end
+  local text = tostring(player.rating)
+  return text:match("%d+/%d+") or text
+end
+
+-- Returns the player's rating with how the last match changed it, or their placement progress, nil for a player without a rating
 ---@param player Player
 ---@return string?
 function PlayerTexts.getRatingText(player)
@@ -31,8 +42,9 @@ function PlayerTexts.getRatingText(player)
     return nil
   end
   local text = tostring(player.rating)
-  if not player.league and player:isInPlacement() then
-    text = loc("ss_provisional") .. " " .. (text:match("%d+/%d+") or text)
+  local progress = PlayerTexts.getPlacementProgress(player)
+  if progress then
+    text = loc("ss_provisional") .. " " .. progress
   end
   local change = PlayerTexts.getRatingChange(player)
   if change then

@@ -28,8 +28,6 @@ local ui = {
   ArrowButton = import("./ArrowButton"),
   ---@source BackingPanel.lua
   BackingPanel = import("./BackingPanel"),
-  ---@source BoolSelector.lua
-  BoolSelector = import("./BoolSelector"),
   ---@source Button.lua
   Button = import("./Button"),
   ---@source ButtonGroup.lua
@@ -40,10 +38,6 @@ local ui = {
   ButtonMenuItem = import("./ButtonMenuItem"),
   ---@source ButtonRowMenuItem.lua
   ButtonRowMenuItem = import("./ButtonRowMenuItem"),
-  ---@source Carousel.lua
-  Carousel = import("./Carousel"),
-  ---@source ChangeInputButton.lua
-  ChangeInputButton = import("./ChangeInputButton"),
   ---@source ConfirmOverlay.lua
   ConfirmOverlay = import("./ConfirmOverlay"),
   ---@source ConnectionWarning.lua
@@ -52,10 +46,6 @@ local ui = {
   FieldMenuItem = import("./FieldMenuItem"),
   ---@source FieldSuggestionList.lua
   FieldSuggestionList = import("./FieldSuggestionList"),
-  ---@source Grid.lua
-  Grid = import("./Grid"),
-  ---@source GridCursor.lua
-  GridCursor = import("./GridCursor"),
   ---@source HintBar.lua
   HintBar = import("./HintBar"),
   ---@source HintGlyph.lua
@@ -110,12 +100,6 @@ local ui = {
   MenuTabs = import("./MenuTabs"),
   ---@source ModMenuItem.lua
   ModMenuItem = import("./ModMenuItem"),
-  ---@source MultiPlayerSelectionWrapper.lua
-  MultiPlayerSelectionWrapper = import("./MultiPlayerSelectionWrapper"),
-  ---@source PagedUniGrid.lua
-  PagedUniGrid = import("./PagedUniGrid"),
-  ---@source PanelCarousel.lua
-  PanelCarousel = import("./PanelCarousel"),
   ---@source PillMenuItem.lua
   PillMenuItem = import("./PillMenuItem"),
   ---@source PixelFontLabel.lua
@@ -144,8 +128,6 @@ local ui = {
   StackElement = import("./StackElement"),
   ---@source StackPanel.lua
   StackPanel = import("./StackPanel"),
-  ---@source StageCarousel.lua
-  StageCarousel = import("./StageCarousel"),
   ---@source SwitchMenuItem.lua
   SwitchMenuItem = import("./SwitchMenuItem"),
   ---@source TabsMenuItem.lua

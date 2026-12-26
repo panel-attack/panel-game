@@ -633,23 +633,6 @@ function Theme:loadMenuGraphics()
   self.images.partial = self:load_theme_img("partial")
 end
 
----@param theme Theme
----@return table<integer, love.Texture[]>
-local function loadGridCursors(theme)
-  local gridCursors = {}
-  theme.images.IMG_char_sel_cursors = {}
-  for playerNumber = 1, MAX_SUPPORTED_PLAYERS do
-    gridCursors[playerNumber] = {}
-    for position_num = 1, 2 do
-      gridCursors[playerNumber][position_num] = theme:load_theme_img("p" .. playerNumber .. "_select_screen_cursor" .. position_num)
-    end
-  end
-
-  theme.images.IMG_char_sel_cursors = gridCursors
-
-  return theme.images.IMG_char_sel_cursors
-end
-
 ---@return love.Texture[]
 local function loadPlayerNumberIcons(theme)
   local icons = {}
@@ -732,7 +715,6 @@ function Theme:loadSelectionGraphics()
 
   loadPlayerNumberIcons(self)
   loadInputPromptIcons(self)
-  loadGridCursors(self)
 
 end
 
@@ -973,7 +955,6 @@ function Theme:applyConfigVolume()
   SoundController:applySfxVolume(self.sounds)
   SoundController:applyMusicVolume(self.musics)
 end
-
 
 ---@type table<string, love.Source> the default theme's sound effects by name, shared by the themes without their own
 local defaultSfx = {}
@@ -1447,17 +1428,6 @@ function Theme:playMoveSfx()
   SoundController:playSfx(self.sounds.menu_move)
 end
 
----@param index integer?
----@return love.Texture[]
-function Theme:getGridCursor(index)
-  index = index or 1
-  if not (self.images.IMG_char_sel_cursors and self.images.IMG_char_sel_cursors[index]) then
-    loadGridCursors(self)
-  end
-
-  return self.images.IMG_char_sel_cursors[index]
-end
-
 ---@return love.Texture
 function Theme:getWinsLabel()
   index = index or 1
@@ -1681,15 +1651,6 @@ function Theme:getIngameAssetPack(index)
     multibar = self:getMultibar(index),
     wins = self:getWinsLabel(),
     moves = self:getMovesLabel(),
-  }
-
-  return pack
-end
-
-function Theme:getSelectionAssetPack(index)
-  local pack = {
-    playerNumberIcon = self:getPlayerNumberIcon(index),
-    gridCursor = self:getGridCursor(index),
   }
 
   return pack

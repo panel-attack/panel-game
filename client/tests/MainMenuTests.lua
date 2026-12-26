@@ -757,7 +757,7 @@ end
 -- battle room for and that room's game scene if it started one, each room shut down again
 ---@param menuTitle string? the Home row whose menu holds the row, Home itself if nil
 ---@param title string
----@return CharacterSelectScene|PuzzleMenuScene|Scene? scene
+---@return MatchSetupScene|PuzzleMenuScene|Scene? scene
 ---@return string? gameModeId
 ---@return string? gameSceneName
 local function openRowIn(menuTitle, title)
@@ -895,18 +895,6 @@ local function testLeavingDeveloperShowsHomeForTheDebugSettings()
   logger.trace("passed test testLeavingDeveloperShowsHomeForTheDebugSettings")
 end
 
--- A player's build lists the new character select on the Developer page too, on until it is turned off there
-local function testTheNewCharacterSelectIsTurnedOffOnTheDeveloperPage()
-  assertRowOpens("menu_single_player", "menu_vs_yourself", "MatchSetupScene", GameModes.IDs.ONE_PLAYER_VS_SELF, "VsSelfGameScene")
-  withMainMenu(function(stack)
-    selectPageRow(stack, "menu_developer", "New Character Select")
-    press(stack, UIKeyPress.SELECT)
-  end)
-  assertRowOpens("menu_single_player", "menu_vs_yourself", "CharacterSelectVsSelfScene", GameModes.IDs.ONE_PLAYER_VS_SELF, "VsSelfGameScene")
-  DebugSettings.set("shouldUseColumnCharacterSelect", true)
-  logger.trace("passed test testTheNewCharacterSelectIsTurnedOffOnTheDeveloperPage")
-end
-
 local function testReplaysOpensTheReplayBrowser()
   withDebugRows(false, function()
     assertRowOpens(nil, "menu_replays", "ReplayBrowserScene")
@@ -1029,7 +1017,6 @@ testEachMultiplayerRowOpensCharacterSelectForItsMode()
 testAModeOpenedFromSinglePlayerNamesItInItsCrumb()
 testControlsOpensItsSceneAndDeveloperShowsTheDebugSettings()
 testLeavingDeveloperShowsHomeForTheDebugSettings()
-ReleaseBuild.run(testTheNewCharacterSelectIsTurnedOffOnTheDeveloperPage)
 testReplaysOpensTheReplayBrowser()
 testOnlineOpensTheLobbyOrFirstAsksForAValidName()
 testOpeningARowPlaysTheValidationSoundOnce()

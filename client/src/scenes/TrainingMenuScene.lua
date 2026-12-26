@@ -1,7 +1,7 @@
 local Scene = require("client.src.scenes.Scene")
 local ui = require("client.src.ui")
 local class = require("common.lib.class")
-local OldOrNewCharacterSelect = require("client.src.scenes.OldOrNewCharacterSelect")
+local MatchSetupScene = require("client.src.scenes.MatchSetupScene")
 local GameModes = require("common.data.GameModes")
 local save = require("client.src.save")
 local InputSource = require("client.src.input.InputSource")
@@ -67,7 +67,7 @@ function TrainingMenuScene:createCharacterSelect(attackSettings)
   GAME.battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_TRAINING))
   if GAME.battleRoom then
     GAME.localPlayer:setAttackEngineSettings(attackSettings)
-    return OldOrNewCharacterSelect.createScene(GAME.battleRoom)
+    return MatchSetupScene({battleRoom = GAME.battleRoom})
   end
 end
 

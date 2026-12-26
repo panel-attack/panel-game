@@ -10,12 +10,10 @@ local logger = require("common.lib.logger")
 local tableUtils = require("common.lib.tableUtils")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local InputSource = require("client.src.input.InputSource")
-local DebugSettings = require("client.src.debug.DebugSettings")
 local MatchSetupScene = require("client.src.scenes.MatchSetupScene")
 local NavigationStack = require("client.src.NavigationStack")
 local MessageTransition = require("client.src.scenes.Transitions.MessageTransition")
 local Scene = require("client.src.scenes.Scene")
-local OldOrNewCharacterSelect = require("client.src.scenes.OldOrNewCharacterSelect")
 local HoldToLeave = require("client.src.scenes.characterSelect.HoldToLeave")
 local PickableMods = require("client.src.scenes.characterSelect.PickableMods")
 local OpponentCard = require("client.src.scenes.characterSelect.OpponentCard")
@@ -259,6 +257,32 @@ local function testLongStatsCanBeRead()
   end
   setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   logger.trace("passed test testLongStatsCanBeRead")
+end
+
+-- A player in placement has no league, so their stats say how far along they are, readable in every language
+local function testAPlayerInPlacementShowsTheirProgress()
+  local languageCode = Localization:getCurrentLanguageCode()
+  for _, size in ipairs({{consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT}, {320, 568}}) do
+    setCanvasSize(size[1], size[2])
+    for _, code in ipairs(Localization:get_list_codes()) do
+      GAME:setLanguage(code)
+      withLongStats(function(scene)
+        for _, player in ipairs(scene.battleRoom.players) do
+          player:setRatingInfo({new = 0, placement_match_progress = "29/30 placement matches played."},
+                               LeagueLadder({{name = "Grandmaster"}}))
+        end
+        scene:refresh()
+        scene:layOut()
+        for name, label in pairs({column = scene.columns[1].statsLabel, card = getPanel(scene).cards[1].statsLabel}) do
+          assert(label.text:find("29/30", 1, true), "the " .. name .. " says the progress in " .. code .. ": " .. label.text)
+          assertIsReadable(label, "the " .. name .. " in " .. code .. " at " .. size[1])
+        end
+      end)
+    end
+  end
+  GAME:setLanguage(languageCode)
+  setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  logger.trace("passed test testAPlayerInPlacementShowsTheirProgress")
 end
 
 local function testTheRatingIsOnlyOnTheLeaguePicture()
@@ -934,22 +958,10 @@ local function testTheStylePickedForEndlessIsKept()
   logger.trace("passed test testTheStylePickedForEndlessIsKept")
 end
 
-local function testTheSettingPicksTheScene()
-  local previous = DebugSettings.shouldUseColumnCharacterSelect()
-  local room = createRoom(GameModes.IDs.ONE_PLAYER_VS_SELF, 1)
-  DebugSettings.set("shouldUseColumnCharacterSelect", true)
-  local newName = OldOrNewCharacterSelect.createScene(room).name
-  DebugSettings.set("shouldUseColumnCharacterSelect", false)
-  local oldName = OldOrNewCharacterSelect.createScene(room).name
-  DebugSettings.set("shouldUseColumnCharacterSelect", previous)
-  closeRoom(room)
-  assert(newName == "MatchSetupScene" and oldName == "CharacterSelectVsSelfScene", "opened " .. newName .. " and " .. oldName)
-  logger.trace("passed test testTheSettingPicksTheScene")
-end
-
 testEveryModeFitsTheCanvas()
 testTheInputDevicesOfTwoPlayersFitAPhone()
 testLongStatsCanBeRead()
+testAPlayerInPlacementShowsTheirProgress()
 testTheRatingIsOnlyOnTheLeaguePicture()
 testThePanelsShowEveryColorOfTheLevel()
 testFourLocalPlayersFitALandscapeCanvas()
@@ -984,4 +996,3 @@ testChallengeShowsTheChallenger()
 testChallengeLeavesTheEndlessSettingsAlone(nil)
 testChallengeLeavesTheEndlessSettingsAlone(5)
 testTheStylePickedForEndlessIsKept()
-testTheSettingPicksTheScene()
