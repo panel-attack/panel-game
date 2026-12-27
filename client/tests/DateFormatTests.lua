@@ -1,5 +1,6 @@
 local DateFormat = require("client.src.DateFormat")
 local logger = require("common.lib.logger")
+local tableUtils = require("common.lib.tableUtils")
 local Time = require("common.lib.Time")
 require("common.lib.timezones")
 
@@ -17,7 +18,7 @@ end
 ---@param test fun()
 local function inLanguage(code, test)
   local oldIndex = Localization.lang_index
-  Localization.lang_index = Localization:getLanguageIndex(code)
+  Localization.lang_index = tableUtils.indexOf(Localization:get_list_codes(), code)
   test()
   Localization.lang_index = oldIndex
 end

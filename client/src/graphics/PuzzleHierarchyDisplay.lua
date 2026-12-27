@@ -45,13 +45,6 @@ local PuzzleHierarchyDisplay = class(function(self, options)
   self:buildParts()
 end, UiElement)
 
-function PuzzleHierarchyDisplay:updateDisplay(puzzleSet, puzzleSetIndices, puzzleIndex)
-  self.puzzleSet = puzzleSet
-  self.puzzleSetIndices = puzzleSetIndices or {}
-  self.puzzleIndex = puzzleIndex
-  self:buildParts()
-end
-
 function PuzzleHierarchyDisplay:buildParts()
   if not self.puzzleSet then
     self.cachedParts = {}
@@ -132,19 +125,6 @@ function PuzzleHierarchyDisplay:drawSteampunkSeparator(x, y)
   GraphicsUtil.setColor(COLORS.white)
   local image = themes[config.theme].images.separator
   GraphicsUtil.draw(image, x, y, 0, 1, 1, 0, 0)
-end
-
-function PuzzleHierarchyDisplay:getDisplayText()
-  if not self.cachedParts or #self.cachedParts == 0 then
-    return ""
-  end
-
-  local textParts = {}
-  for _, part in ipairs(self.cachedParts) do
-    textParts[#textParts + 1] = part.text
-  end
-
-  return table.concat(textParts, " > ")
 end
 
 function PuzzleHierarchyDisplay:drawSelf()

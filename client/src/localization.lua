@@ -181,16 +181,6 @@ function Localization:getLanguages()
   return languages
 end
 
--- Gets the index of a language code in the list
-function Localization:getLanguageIndex(languageCode)
-  for k, code in ipairs(self:get_list_codes()) do
-    if code == languageCode then
-      return k
-    end
-  end
-  return 1
-end
-
 ---@param languageCode LanguageCode
 ---@param textKey string
 ---@param ... string|number

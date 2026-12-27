@@ -225,20 +225,6 @@ function BattleRoom:totalGames()
   return totalGames
 end
 
--- Returns the player with more win count.
--- TODO handle ties?
-function BattleRoom:winningPlayer()
-  if #self.players == 1 then
-    return self.players[1]
-  else
-    if self.players[1].wins >= self.players[2].wins then
-      return self.players[1]
-    else
-      return self.players[2]
-    end
-  end
-end
-
 ---@return PanelSource
 function BattleRoom:createPanelSource()
   if self.panelSource then

@@ -294,7 +294,7 @@ local function testTcpClientPartialSend()
     retryAttempts = retryAttempts + 1
     local sendRetryCountBefore = tcpClient.sendRetryCount
 
-    tcpClient:updateNetwork(0)
+    tcpClient:sendQueuedMessages()
 
     -- Read from server socket
     local chunk, error, partial = serverClientSocket:receive("*a")
@@ -323,7 +323,7 @@ local function testTcpClientPartialSend()
   local corruptedCount = 0
 
   while socket.gettime() - startTime < READ_TIMEOUT and corruptedCount == 0 do
-    tcpClient:updateNetwork(0)
+    tcpClient:sendQueuedMessages()
     -- Read from server socket
     local chunk, error, partial = serverClientSocket:receive("*a")
 

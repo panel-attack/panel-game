@@ -370,34 +370,6 @@ function Puzzle.isValidCursorProperty(property)
   return validCursorProperties[property] == true
 end
 
--- Helper functions for consistent key ordering
----@return string[]
-function Puzzle.getPuzzleKeyOrder()
-  return {
-    Puzzle.PUZZLE_PROPERTY.TYPE,
-    Puzzle.PUZZLE_PROPERTY.START_TIMING,
-    Puzzle.PUZZLE_PROPERTY.MOVES,
-    Puzzle.PUZZLE_PROPERTY.STOP,
-    Puzzle.PUZZLE_PROPERTY.SHAKE,
-    Puzzle.PUZZLE_PROPERTY.STACK,
-    Puzzle.PUZZLE_PROPERTY.PANEL_BUFFER,
-    Puzzle.PUZZLE_PROPERTY.GARBAGE_PANEL_BUFFER,
-    Puzzle.PUZZLE_PROPERTY.CURSOR_START_LEFT,
-    Puzzle.PUZZLE_PROPERTY.SOLUTION,
-    Puzzle.PUZZLE_PROPERTY.HELP_DESCRIPTION,
-    Puzzle.PUZZLE_PROPERTY.OLD_UUIDS
-  }
-end
-
-
----@return string[]
-function Puzzle.getCursorKeyOrder()
-  return {
-    Puzzle.CURSOR_PROPERTY.COLUMN,
-    Puzzle.CURSOR_PROPERTY.ROW
-  }
-end
-
 ---@param width integer
 ---@param height integer
 ---@return string puzzleString

@@ -102,10 +102,4 @@ function StageTrack:getVolume()
   return self.normalMusic:getVolume()
 end
 
----@param volumeMultiplier number between 0 and 1
-function StageTrack:setVolumeMultiplier(volumeMultiplier)
-  volumeMultiplier = volumeMultiplier or 1
-  self.volumeMultiplier = util.bound(0, volumeMultiplier, 1)
-end
-
 return StageTrack

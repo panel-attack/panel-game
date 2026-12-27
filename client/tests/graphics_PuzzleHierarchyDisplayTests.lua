@@ -46,58 +46,8 @@ function PuzzleHierarchyDisplayTests.testHierarchyDisplay()
   assert(display.puzzleSetIndices[1] == 1 and display.puzzleSetIndices[2] == 1, "Should store correct indices")
 end
 
-function PuzzleHierarchyDisplayTests.testUpdateMethodUpdatesDisplay()
-  -- Test that PuzzleHierarchyDisplay has an update method to refresh its state
-  local puzzle1 = Puzzle({puzzleType = "moves", startTiming = "immediately", moves = 1, stack = "1111111111111111"})
-  local puzzle2 = Puzzle({puzzleType = "moves", startTiming = "immediately", moves = 2, stack = "2222222222222222"})
-  
-  local childSet = PuzzleSet("Child Set", "Child description", {puzzle1, puzzle2})
-  local parentSet = PuzzleSet("Parent Set", "Parent description", {}, {childSet})
-  
-  local display = PuzzleHierarchyDisplay({
-    puzzleSet = parentSet,
-    puzzleSetIndices = {1}
-  })
-  
-  -- The display should have an update method to refresh when indices change
-  assert(type(display.updateDisplay) == "function", "PuzzleHierarchyDisplay should have an updateDisplay method")
-  
-  -- Test that calling update with new indices works
-  display:updateDisplay(parentSet, {1, 2}) -- Navigate to second puzzle
-  assert(display.puzzleSetIndices[#display.puzzleSetIndices] == 2, "Should update to show latest puzzle index (2)")
-end
-
-function PuzzleHierarchyDisplayTests.testUsesLocalizedNames()
-  -- Test that PuzzleHierarchyDisplay uses localizedSetName instead of setName
-  local puzzle1 = Puzzle({puzzleType = "moves", startTiming = "immediately", moves = 1, stack = "1111111111111111"})
-  
-  local childSet = PuzzleSet("Child Set", "Child description", {puzzle1})
-  childSet.localizedSetName = "Localized Child Name"
-  
-  local parentSet = PuzzleSet("Parent Set", "Parent description", {}, {childSet})
-  parentSet.localizedSetName = "Localized Parent Name"
-  
-  local display = PuzzleHierarchyDisplay({
-    puzzleSet = parentSet,
-    puzzleSetIndices = {1, 1}
-  })
-  
-  -- The display should use localizedSetName when available
-  -- We need to test the drawHierarchyWithStyling method uses localized names
-  -- Since we can't easily test visual output, we'll add a method to get the display text
-  assert(type(display.getDisplayText) == "function", "PuzzleHierarchyDisplay should have getDisplayText method to test localization")
-  
-  local displayText = display:getDisplayText()
-  assert(string.find(displayText, "Localized Parent Name"), "Should use localized parent name")
-  assert(string.find(displayText, "Localized Child Name"), "Should use localized child name")
-  assert(not string.find(displayText, "Parent Set"), "Should not use raw setName")
-  assert(not string.find(displayText, "Child Set"), "Should not use raw setName")
-end
-
 -- Run the tests
 PuzzleHierarchyDisplayTests.testClassExists()
 PuzzleHierarchyDisplayTests.testHierarchyDisplay()
-PuzzleHierarchyDisplayTests.testUpdateMethodUpdatesDisplay()
-PuzzleHierarchyDisplayTests.testUsesLocalizedNames()
 
 return PuzzleHierarchyDisplayTests

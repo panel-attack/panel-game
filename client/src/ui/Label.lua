@@ -175,10 +175,6 @@ function Label.createDimmed(options)
   return Label(options, Theme.FONT_NAMES.BODY, Theme.TEXT_COLOR_NAMES.DIMMED)
 end
 
-function Label:getEffectiveDimensions()
-  return self.drawable:getDimensions()
-end
-
 -- Shows the text, doing nothing when it shows it already
 ---@param text string? the text, or its localization key when it is translated; nil for none
 ---@param replacementTable table? the values its placeholders are replaced with, nil to keep the ones it has
@@ -238,31 +234,6 @@ function Label:setWrap(wrapWidth, textAlign)
   self.wraps = true
   self.textAlign = textAlign or self.textAlign
   self:limitWidth(wrapWidth)
-  self:refreshFormatting()
-end
-
-function Label:setPadding(padding, paddingTop, paddingRight, paddingBottom, paddingLeft)
-  if padding then
-    self.paddingTop = paddingTop or padding
-    self.paddingRight = paddingRight or padding
-    self.paddingBottom = paddingBottom or padding
-    self.paddingLeft = paddingLeft or padding
-  else
-    self.paddingTop = paddingTop or self.paddingTop
-    self.paddingRight = paddingRight or self.paddingRight
-    self.paddingBottom = paddingBottom or self.paddingBottom
-    self.paddingLeft = paddingLeft or self.paddingLeft
-  end
-  self:refreshFormatting()
-end
-
-function Label:setFillColors(red, green, blue, alpha)
-  self.fillColors = {red, green, blue, alpha}
-  self:refreshFormatting()
-end
-
-function Label:setStrokeColors(red, green, blue, alpha)
-  self.strokeColors = {red, green, blue, alpha}
   self:refreshFormatting()
 end
 

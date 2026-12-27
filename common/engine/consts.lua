@@ -11,7 +11,6 @@ local tableUtils = require("common.lib.tableUtils")
 local consts = {
   CANVAS_WIDTH = 1280,
   CANVAS_HEIGHT = 720,
-  DEFAULT_THEME_DIR = "Panel Attack",
   RANDOM_CHARACTER_SPECIAL_VALUE = "__RandomCharacter",
   RANDOM_STAGE_SPECIAL_VALUE = "__RandomStage",
   MOUSE_POINTER_TIMEOUT = 1.5, --seconds
@@ -19,7 +18,6 @@ local consts = {
   FRAME_RATE = 1 / 60,
   KEY_DELAY = .25,
   KEY_REPEAT_PERIOD = .05,
-  MENU_PADDING = 10
 }
 
 -- The values in this file are constants (except in this file perhaps) and are expected never to change during the game, not to be confused with globals!

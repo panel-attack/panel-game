@@ -6,7 +6,7 @@ local ModFolderTreeUtils = {}
 ---@param key string
 ---@return ModFolderNode
 function ModFolderTreeUtils.getNode(tree, key)
-  return assert(tree:getNodeByKey(key), "the tree should have a node for " .. key)
+  return assert(tree.nodesByKey[key], "the tree should have a node for " .. key)
 end
 
 return ModFolderTreeUtils

@@ -84,25 +84,6 @@ function PuzzleSet.findPuzzleSetWithFileSource(rootPuzzleSet, indices)
   return rootPuzzleSet, indices
 end
 
--- Helper functions for consistent key ordering
----@return string[]
-function PuzzleSet.getPuzzleSetKeyOrder()
-  return {
-    PuzzleSet.PUZZLE_SET_PROPERTY.NAME,
-    PuzzleSet.PUZZLE_SET_PROPERTY.DESCRIPTION,
-    PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLES,
-    PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLE_SETS
-  }
-end
-
----@return string[]
-function PuzzleSet.getRootKeyOrder()
-  return {
-    PuzzleSet.ROOT_PROPERTY.VERSION,
-    PuzzleSet.ROOT_PROPERTY.PUZZLE_SETS
-  }
-end
-
 PuzzleSet.keyOrder = {
   PuzzleSet.ROOT_PROPERTY.VERSION,
   
@@ -558,44 +539,6 @@ function PuzzleSet:updatePuzzle(index, newPuzzle)
     error("Cannot update puzzle: newPuzzle cannot be nil")
   end
   self.puzzles[index] = newPuzzle
-end
-
-local function puzzleSetToSaveData(puzzleSet)
-  local puzzleSetData = {
-    [PuzzleSet.PUZZLE_SET_PROPERTY.NAME] = puzzleSet.setName,
-    [PuzzleSet.PUZZLE_SET_PROPERTY.DESCRIPTION] = puzzleSet.description,
-    [PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLES] = {}
-  }
-  
-  for i, puzzle in ipairs(puzzleSet.puzzles) do
-    puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLES][i] = puzzle:getSaveData()
-  end
-  
-  if puzzleSet.puzzleSets and #puzzleSet.puzzleSets > 0 then
-    puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLE_SETS] = {}
-    for i, nestedPuzzleSet in ipairs(puzzleSet.puzzleSets) do
-      puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLE_SETS][i] = puzzleSetToSaveData(nestedPuzzleSet)
-    end
-  end
-  
-  return puzzleSetData
-end
-
--- Generate JSON data structure
----@return table
-function PuzzleSet:generateSaveData()
-  if not self.setName or self.setName == "" then
-    error("Cannot generate save data: setName is required")
-  end
-  
-  local data = {
-    [PuzzleSet.ROOT_PROPERTY.VERSION] = PuzzleSet.CURRENT_VERSION,
-    [PuzzleSet.ROOT_PROPERTY.PUZZLE_SETS] = {
-      puzzleSetToSaveData(self)
-    }
-  }
-  
-  return data
 end
 
 -- Save only this specific puzzle within its source file, preserving other puzzles and puzzle sets in the same file

@@ -295,55 +295,6 @@ local function testTableAppendToList()
   logger.trace("passed test testTableAppendToList")
 end
 
-local function testTableInsertListAt()
-  local testData = getTestDataList()
-  local extraData = {
-    {row = 4, column = 1, color = 5},
-    {row = 5, column = 1, color = 1}
-  }
-
-  local expected = {
-    {row = 1, column = 1, color = 2},
-    {row = 1, column = 2, color = 1},
-    {row = 4, column = 1, color = 5},
-    {row = 5, column = 1, color = 1},
-    {row = 2, column = 1, color = 3},
-    {row = 2, column = 2, color = 3},
-    {row = 3, column = 1, color = 4}
-  }
-
-  tableUtils.insertListAt(testData, 3, extraData)
-
-  assert(#testData == #expected)
-  for i = 1, #expected do
-    assert(tableUtils.deep_content_equal(testData[i], expected[i]))
-  end
-
-  logger.trace("passed test testTableInsertListAt")
-end
-
-local function testTableInsertListAtEmpty()
-  local testData = {}
-  local extraData = {
-    {row = 4, column = 1, color = 5},
-    {row = 5, column = 1, color = 1}
-  }
-
-  local expected = {
-    {row = 4, column = 1, color = 5},
-    {row = 5, column = 1, color = 1}
-  }
-
-  tableUtils.insertListAt(testData, 1, extraData)
-
-  assert(#testData == #expected)
-  for i = 1, #expected do
-    assert(tableUtils.deep_content_equal(testData[i], expected[i]))
-  end
-
-  logger.trace("passed test testTableInsertListAtEmpty")
-end
-
 local function testTableContainsList()
   local testData = getTestDataList()
   local data1 = {row = 1, column = 1, color = 2}
@@ -461,8 +412,6 @@ testTableFirstDict()
 testTableFirstEmptyDict()
 testTableAppendToListEmpty()
 testTableAppendToList()
-testTableInsertListAt()
-testTableInsertListAtEmpty()
 testTableLength()
 testTableMapList()
 testTableMapDict()

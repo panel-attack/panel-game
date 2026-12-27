@@ -66,8 +66,7 @@ function love.load(args, rawArgs)
   GAME:load()
   GAME:openBootScene()
   if not PROFILE_MEMORY then
-    prof.enable(DebugSettings.getProfileFrameTimes())
-    prof.setDurationFilter(DebugSettings.getProfileThreshold() / 1000)
+    DebugSettings.applyProfilerSettings()
   end
 end
 

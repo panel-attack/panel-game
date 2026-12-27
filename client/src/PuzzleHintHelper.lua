@@ -138,10 +138,4 @@ function PuzzleHintHelper:isMovePuzzle()
   return self.puzzle.puzzleType == "moves"
 end
 
----Get total number of swaps in solution
----@return integer
-function PuzzleHintHelper:getSolutionSwapCount()
-  return self.solutionSwapPositions and #self.solutionSwapPositions or 0
-end
-
 return PuzzleHintHelper

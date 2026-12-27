@@ -9,7 +9,6 @@ local class = require("common.lib.class")
 local tableUtils = require("common.lib.tableUtils")
 
 local NO_ACTIONS = {}
-local NO_SCENES = {}
 local HINT_BAR_FLOATING = Layout.floatAt("leftBottom")
 
 -- The stack of scenes, an element of the game's ui tree. Its children are the ui roots it draws right now, so the scene
@@ -19,7 +18,7 @@ local HINT_BAR_FLOATING = Layout.floatAt("leftBottom")
 ---@field hintBar HintBar along the screen's bottom over the scene on top, naming what it offers
 ---@field transition Transition? the transition running; a change without a named one runs a DirectTransition, ended in the call
 ---@field callback function? run once the transition ends
----@field scenesToEnter Scene[] the scenes the transition put on, entered once it ends
+---@field sceneToEnter Scene? the scene the transition put on, entered once it ends
 ---@field isTopSceneNewThisUpdate boolean whether the scene on top was shown since the last update began; a key event that
 --- changes scenes comes before the update, and the press it was already acted on
 local NavigationStack = class(
@@ -27,7 +26,7 @@ local NavigationStack = class(
     self.scenes = {}
     self.transition = nil
     self.callback = nil
-    self.scenesToEnter = NO_SCENES
+    self.sceneToEnter = nil
     self.isTopSceneNewThisUpdate = false
     self:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = Layout.GROW})
     self.hintBar = HintBar({inputManager = inputManager, layoutRules = {floating = HINT_BAR_FLOATING}})
@@ -41,8 +40,8 @@ local NavigationStack = class(
 ---@param oldScene Scene? the scene shown until now
 ---@param transition Transition? DirectTransition when none is given
 ---@param callback function? called once the scene on top is shown
----@param scenesToEnter Scene[]? the scenes the change put on, entered once the scene on top is shown
-function NavigationStack:startTransitionToTopScene(oldScene, transition, callback, scenesToEnter)
+---@param sceneToEnter Scene? the scene the change put on, entered once it is shown
+function NavigationStack:startTransitionToTopScene(oldScene, transition, callback, sceneToEnter)
   self:endCutTransition()
   local topScene = self.scenes[#self.scenes]
   topScene:showPath(self:getPath(topScene))
@@ -51,7 +50,7 @@ function NavigationStack:startTransitionToTopScene(oldScene, transition, callbac
   transition.newScene = topScene
   self.transition = transition
   self.callback = callback
-  self.scenesToEnter = scenesToEnter or NO_SCENES
+  self.sceneToEnter = sceneToEnter
   self:endTransitionIfDone()
   if self.transition then
     self.hintBar:setActions(NO_ACTIONS)
@@ -68,35 +67,33 @@ function NavigationStack:endTransitionIfDone()
     if oldScene then
       oldScene.uiRoot:setVisibility(false)
     end
-    local callback, scenesToEnter = self.callback, self.scenesToEnter
+    local callback, sceneToEnter = self.callback, self.sceneToEnter
     self.callback = nil
-    self.scenesToEnter = NO_SCENES
-    self:finishShowingTopScene(callback, scenesToEnter)
+    self.sceneToEnter = nil
+    self:finishShowingTopScene(callback, sceneToEnter)
   end
 end
 
 -- Ends the running transition that a scene change cuts short, doing what it was to do once it ended: runs its callback and
--- enters the scenes it put on that are still on the stack
+-- enters the scene it put on if that is still on the stack
 function NavigationStack:endCutTransition()
-  local callback, scenesToEnter = self.callback, self.scenesToEnter
+  local callback, sceneToEnter = self.callback, self.sceneToEnter
   self.transition = nil
   self.callback = nil
-  self.scenesToEnter = NO_SCENES
+  self.sceneToEnter = nil
   if callback then
     callback()
   end
-  for _, scene in ipairs(scenesToEnter) do
-    if tableUtils.indexOf(self.scenes, scene) then
-      scene:onEnter()
-    end
+  if sceneToEnter and tableUtils.indexOf(self.scenes, sceneToEnter) then
+    sceneToEnter:onEnter()
   end
 end
 
 -- Makes the scene on top the active one: attaches its ui, plays its music, runs the callback, refreshes it and enters the
--- scenes the change put on, the lowest first
+-- scene the change put on
 ---@param callback function?
----@param scenesToEnter Scene[]?
-function NavigationStack:finishShowingTopScene(callback, scenesToEnter)
+---@param sceneToEnter Scene?
+function NavigationStack:finishShowingTopScene(callback, sceneToEnter)
   self.transition = nil
   self.isTopSceneNewThisUpdate = true
   self:attachDrawableRoots()
@@ -106,8 +103,8 @@ function NavigationStack:finishShowingTopScene(callback, scenesToEnter)
     callback()
   end
   self.scenes[#self.scenes]:refresh()
-  for _, scene in ipairs(scenesToEnter or NO_SCENES) do
-    scene:onEnter()
+  if sceneToEnter then
+    sceneToEnter:onEnter()
   end
 end
 
@@ -204,20 +201,7 @@ function NavigationStack:push(newScene, transition)
   local activeScene = self.scenes[#self.scenes]
   logger.debug("Pushing scene " .. newScene.name .. " on top of stack")
   self:addScene(newScene)
-  self:startTransitionToTopScene(activeScene, transition, nil, {newScene})
-end
-
--- Puts the scenes on top of the stack in their order, as a link deep into a menu opens each menu on the way, showing only the
--- last, with the transition if one is given; each is entered, the lowest first
----@param newScenes Scene[]
----@param transition Transition?
-function NavigationStack:pushAll(newScenes, transition)
-  local activeScene = self.scenes[#self.scenes]
-  for _, newScene in ipairs(newScenes) do
-    logger.debug("Pushing scene " .. newScene.name .. " on top of stack")
-    self:addScene(newScene)
-  end
-  self:startTransitionToTopScene(activeScene, transition, nil, newScenes)
+  self:startTransitionToTopScene(activeScene, transition, nil, newScene)
 end
 
 -- Goes back to the previous scene, with the transition if one is given; the callback runs once it is shown
@@ -313,7 +297,7 @@ function NavigationStack:replaceFrom(scene, newScene, transition, callback)
   logger.debug("Replacing scene " .. scene.name .. " and the scenes above it with scene " .. newScene.name)
   self:removeScenesAbove(index - 1)
   self:addScene(newScene)
-  self:startTransitionToTopScene(activeScene, transition, callback, {newScene})
+  self:startTransitionToTopScene(activeScene, transition, callback, newScene)
 end
 
 -- Puts the new scene in place of the one on top, with the transition if one is given, and enters it; the callback runs once it
@@ -328,7 +312,7 @@ function NavigationStack:replace(newScene, transition, callback)
     logger.debug("Replacing scene " .. activeScene.name .. " with scene " .. newScene.name)
     self:removeScenesAbove(#self.scenes - 1)
     self:addScene(newScene)
-    self:startTransitionToTopScene(activeScene, transition, callback, {newScene})
+    self:startTransitionToTopScene(activeScene, transition, callback, newScene)
   else
     self:push(newScene, transition)
   end

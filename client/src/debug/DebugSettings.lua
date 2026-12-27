@@ -1,4 +1,5 @@
 local logger = require("common.lib.logger")
+local prof = require("common.lib.zoneProfiler")
 
 -- Singleton class for managing runtime debug settings
 -- Settings are persisted to the config file under config.debug
@@ -276,6 +277,18 @@ function DebugSettings.set(key, value)
     settings[key] = clampNumber(numericValue, def.min, def.max)
   end
   saveSettings()
+
+  if key == "profileFrameTimes" then
+    DebugSettings.applyProfilerSettings()
+  elseif key == "profileThreshold" then
+    prof.setDurationFilter(DebugSettings.getProfileThreshold() / 1000)
+  end
+end
+
+-- Starts or stops the frame time profiler as the settings say
+function DebugSettings.applyProfilerSettings()
+  prof.enable(DebugSettings.getProfileFrameTimes())
+  prof.setDurationFilter(DebugSettings.getProfileThreshold() / 1000)
 end
 
 -- Returns whether to show stack debug information
@@ -314,66 +327,17 @@ function DebugSettings.showRuntimeGraph()
   return DebugSettings.get("showRuntimeGraph") --[[@as boolean]]
 end
 
--- Returns the VS frames behind value (only applicable when showStackDebugInfo is true)
+-- Returns the VS frames behind value (only applicable when showStackDebugInfo is true). Too high a value can leave a replay
+-- stuck when stack 1 loses: stack 2 may not run far enough to send the garbage that tops stack 1 out.
 ---@return number
 function DebugSettings.getVSFramesBehind()
   return DebugSettings.get("vsFramesBehind") --[[@as number]]
-end
-
--- Sets whether to show stack debug information
----@param value boolean
-function DebugSettings.setShowStackDebugInfo(value)
-  DebugSettings.set("showStackDebugInfo", value)
-end
-
--- Sets whether to show UI element borders
----@param value boolean
-function DebugSettings.setShowUIElementBorders(value)
-  DebugSettings.set("showUIElementBorders", value)
-end
-
--- Sets whether to simulate mobile OS on desktop
----@param value boolean
-function DebugSettings.setSimulateMobileOS(value)
-  DebugSettings.set("simulateMobileOS", value)
-end
-
--- Sets whether to force FPS display in debug builds
----@param value boolean
-function DebugSettings.setForceFPS(value)
-  DebugSettings.set("forceFPS", value)
-end
-
--- Sets whether to draw graphics stats
----@param value boolean
-function DebugSettings.setDrawGraphicsStats(value)
-  DebugSettings.set("drawGraphicsStats", value)
-end
-
--- Sets whether to show the runtime graph
----@param value boolean
-function DebugSettings.setShowRuntimeGraph(value)
-  DebugSettings.set("showRuntimeGraph", value)
-end
-
---- Sets the VS frames behind value <br>
---- Careful with setting this too high when using this with replays: if stack 1 is the losing one it can happen that they never receive the garbage that topped them out
---- because the second stack does not simulate far enough to send it, causing the replay to get stuck
----@param value number
-function DebugSettings.setVSFramesBehind(value)
-  DebugSettings.set("vsFramesBehind", value)
 end
 
 -- Returns whether to show debug servers in main menu
 ---@return boolean
 function DebugSettings.showDebugServers()
   return DebugSettings.get("showDebugServers") --[[@as boolean]]
-end
-
--- Sets whether to show debug servers in main menu
----@param value boolean
-function DebugSettings.setShowDebugServers(value)
-  DebugSettings.set("showDebugServers", value)
 end
 
 -- Returns whether the canvas is the window's size, so scenes are laid out at the window's shape rather than 1280x720
@@ -388,27 +352,10 @@ function DebugSettings.getProfileFrameTimes()
   return DebugSettings.get("profileFrameTimes") --[[@as boolean]]
 end
 
--- Sets whether to profile frame times
----@param value boolean
-function DebugSettings.setProfileFrameTimes(value)
-  DebugSettings.set("profileFrameTimes", value)
-  local prof = require("common.lib.zoneProfiler")
-  prof.enable(value)
-  prof.setDurationFilter(DebugSettings.getProfileThreshold() / 1000)
-end
-
 -- Returns the profile threshold in milliseconds
 ---@return number
 function DebugSettings.getProfileThreshold()
   return DebugSettings.get("profileThreshold") --[[@as number]]
-end
-
--- Sets the profile threshold in milliseconds
----@param value number
-function DebugSettings.setProfileThreshold(value)
-  DebugSettings.set("profileThreshold", value)
-  local prof = require("common.lib.zoneProfiler")
-  prof.setDurationFilter(value / 1000)
 end
 
 return DebugSettings

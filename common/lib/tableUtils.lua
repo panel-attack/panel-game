@@ -120,13 +120,6 @@ function tableUtils.appendToList(list, tab)
   end
 end
  
--- inserts all entries of tab starting at the specified position of list 
-function tableUtils.insertListAt(list, position, tab) 
-  for i = #tab, 1, -1 do
-    table.insert(list, position, tab[i])
-  end
-end
-
 -- Returns if two tables contain exactly the same things
 -- does not perform deep comparisons of keys which are tables.
 ---@param a any
@@ -165,15 +158,6 @@ function tableUtils.contains(tab, element)
   return false
 end
  
--- appends an element to a table only if it does not contain the element yet 
--- 
--- use this when you want to pretend that your table is a hashset 
-function tableUtils.appendIfNotExists(tab, element)
-  if not tableUtils.contains(tab, element) then
-    table.insert(tab, element)
-  end
-end
-
 -- Randomly grabs a value from the table 
 function tableUtils.getRandomElement(tab)
   if #tab > 0 then

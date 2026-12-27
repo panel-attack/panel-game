@@ -283,13 +283,14 @@ local function testASceneWithNoWayBackNamesItselfAlone()
 end
 
 -- A menu whose title names the menu below too, as a day's date names its month, leaves that menu out of the path, and back
--- still returns to it; a link deep into the menus puts them all on at once
+-- still returns to it
 local function testAMenuNamingTheMenuBelowLeavesItOutOfThePath()
   local replays = HomeScene({rows = {{title = "December 2026"}}}, "Replays", true)
   withHomeOf(1280, 720, replays, function(stack)
     local month = MenuScene(replays, {title = "December 2026", translate = false, rows = {{title = "Sat Dec 5"}}})
     local day = MenuScene(replays, {title = "Dec 5th 2026", translate = false, namesSceneBelow = true, rows = {{title = "Replay"}}})
-    stack:pushAll({month, day})
+    stack:push(month)
+    stack:push(day)
     settle()
     assertEqual(day.page.topBar.crumb.text, "Replays  ›", "The crumb over the day")
     assertEqual(day.page.topBar.heading.text, "Dec 5th 2026", "The heading on the day")
@@ -307,7 +308,8 @@ local function testAMenuNamedBelowTheTopBarIsHeadedByTheMenuBelow()
   withHomeOf(1280, 720, replays, function(stack)
     local day = MenuScene(replays, {title = "Dec 5th 2026", translate = false, rows = {{title = "Endless"}}})
     local endless = MenuScene(replays, {title = "Endless", translate = false, isNamedBelowTheTopBar = true, rows = plainRows(1)})
-    stack:pushAll({day, endless})
+    stack:push(day)
+    stack:push(endless)
     settle()
     assertEqual(endless.page.topBar.heading.text, "Dec 5th 2026", "The heading, the day's")
     assertEqual(endless.page.topBar.crumb.text, "Replays  ›", "The crumb")

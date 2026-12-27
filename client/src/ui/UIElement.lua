@@ -1027,27 +1027,6 @@ function UIElement:hasFocus(inputSource)
   return self.focusedChild[inputSource] == nil and (self.focusedFrom[inputSource] ~= nil or self.isFocusRoot == true)
 end
 
----Returns a formatted tree of this element and all children with class name, TYPE, and root position
----@return string
-function UIElement:toStringWithDepth()
-  local function getElementInfo(element, depth)
-    local indent = string.rep("  ", depth)
-    local typeStr = element.TYPE and (" [" .. element.TYPE .. "]") or ""
-    local x, y = element:getScreenPos()
-    local info = string.format("%s%s @ (%.1f, %.1f)", indent, typeStr, x, y)
-
-    local lines = {info}
-    for _, child in ipairs(element.children) do
-      local childInfo = getElementInfo(child, depth + 1)
-      table.insert(lines, childInfo)
-    end
-
-    return table.concat(lines, "\n")
-  end
-
-  return getElementInfo(self, 0)
-end
-
 ---Returns a formatted list of this element and its direct children only (non-recursive)
 ---@return string
 function UIElement:toString()
