@@ -153,6 +153,7 @@ local allTests = {
   "client.tests.FileUtilsTests",
   "client.tests.SaveTests",
   "client.tests.GraphicsUtilTests",
+  "client.tests.DebugSettingsTests",
   "client.tests.RendererSettingTests",
   "client.tests.RendererFallbackSetupTests",
   "client.tests.ReplayFileDropTests",

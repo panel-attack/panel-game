@@ -13,7 +13,16 @@ local function noop() end
 zoneProfiler.push = noop
 zoneProfiler.pop = noop
 
+local wasJitOnBeforeProfiling = false
+
+-- Starts or stops profiling. The JIT is off while profiling, and back as it was once profiling stops.
+---@param enable boolean
 function zoneProfiler.enable(enable)
+  if enable and not zoneProfiler.enabled then
+    wasJitOnBeforeProfiling = jit.status()
+  elseif zoneProfiler.enabled and not enable and wasJitOnBeforeProfiling then
+    jit.on()
+  end
   zoneProfiler.enabled = enable
   if zoneProfiler.enabled then
     -- we want to optimize in a way that our weakest platforms benefit

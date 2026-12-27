@@ -1,4 +1,5 @@
 local logger = require("common.lib.logger")
+local prof = require("common.lib.zoneProfiler")
 
 -- Singleton class for managing runtime debug settings
 -- Settings are persisted to the config file under config.debug
@@ -276,6 +277,18 @@ function DebugSettings.set(key, value)
     settings[key] = clampNumber(numericValue, def.min, def.max)
   end
   saveSettings()
+
+  if key == "profileFrameTimes" then
+    DebugSettings.applyProfilerSettings()
+  elseif key == "profileThreshold" then
+    prof.setDurationFilter(DebugSettings.getProfileThreshold() / 1000)
+  end
+end
+
+-- Starts or stops the frame time profiler as the settings say
+function DebugSettings.applyProfilerSettings()
+  prof.enable(DebugSettings.getProfileFrameTimes())
+  prof.setDurationFilter(DebugSettings.getProfileThreshold() / 1000)
 end
 
 -- Returns whether to show stack debug information
@@ -388,27 +401,10 @@ function DebugSettings.getProfileFrameTimes()
   return DebugSettings.get("profileFrameTimes") --[[@as boolean]]
 end
 
--- Sets whether to profile frame times
----@param value boolean
-function DebugSettings.setProfileFrameTimes(value)
-  DebugSettings.set("profileFrameTimes", value)
-  local prof = require("common.lib.zoneProfiler")
-  prof.enable(value)
-  prof.setDurationFilter(DebugSettings.getProfileThreshold() / 1000)
-end
-
 -- Returns the profile threshold in milliseconds
 ---@return number
 function DebugSettings.getProfileThreshold()
   return DebugSettings.get("profileThreshold") --[[@as number]]
-end
-
--- Sets the profile threshold in milliseconds
----@param value number
-function DebugSettings.setProfileThreshold(value)
-  DebugSettings.set("profileThreshold", value)
-  local prof = require("common.lib.zoneProfiler")
-  prof.setDurationFilter(value / 1000)
 end
 
 return DebugSettings
