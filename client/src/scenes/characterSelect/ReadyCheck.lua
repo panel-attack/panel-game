@@ -5,7 +5,7 @@ local Layout = require("client.src.ui.Layout")
 local DRAW_STATES = {"default", "ready"}
 local SIZE = 24
 
--- The check after the word ready, which draws itself when the player gets ready.
+-- The check after or over the word ready, which draws itself when the player gets ready.
 ---@class ReadyCheck : UiElement
 ---@field isReady boolean
 ---@overload fun(options: UiElementOptions): ReadyCheck

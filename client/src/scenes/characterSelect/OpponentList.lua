@@ -54,7 +54,7 @@ function OpponentList:canShowWholeCards()
   if note and note.isVisible then
     height = height + CARD_GAP + note:measureHeight(options.width)
   end
-  return options.width >= OpponentCard.LEAST_WIDTH and height <= options.mostHeight
+  return height <= options.mostHeight
 end
 
 ---@param areWhole boolean whether they are whole cards rather than rows

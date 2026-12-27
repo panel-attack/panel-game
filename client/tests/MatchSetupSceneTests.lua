@@ -333,7 +333,7 @@ end
 ---@return string # where each part of the card is and how large it is
 local function describeParts(card)
   local parts = {}
-  for _, element in ipairs({card.nameplate, card.leagueRating, card.levelPicture, card.winsBadge, card.readyStatus}) do
+  for _, element in ipairs({card.nameplate, card.leagueRating, card.levelPicture, card.winsBadge, card.readyMark}) do
     local x, y = element:getScreenPos()
     parts[#parts + 1] = table.concat({x, y, element.layoutRect.width, element.layoutRect.height}, " ")
   end
@@ -349,7 +349,7 @@ local function testNothingMovesWhenAnOpponentGetsReady()
       GAME:setLanguage(code)
       withLongStats(function(scene)
         local card = getOpponentList(scene).cards[1]
-        local status = card.readyStatus
+        local status = card.readyMark
         local name = " in " .. code .. " at " .. size[1]
         assert(status.label.text == loc("ready") and status.check.isReady, "the card says they are ready" .. name)
         assertIsReadable(status.label, "ready" .. name)
@@ -357,12 +357,7 @@ local function testNothingMovesWhenAnOpponentGetsReady()
         card.player:setWantsReady(false)
         scene:layOut()
         assert(not status.check.isReady, "the check is gone" .. name)
-        if card.isRow then
-          assert(not status.label.isVisible, "a row says nothing of a player who isn't ready" .. name)
-        else
-          assert(status.label.text == loc("ss_not_ready"), "the card says they aren't ready" .. name)
-          assertIsReadable(status.label, "not ready" .. name)
-        end
+        assert(not status.label.isVisible, "the card says nothing of a player who isn't ready" .. name)
         assert(describeParts(card) == before, "a part moved" .. name .. " from " .. before .. " to " .. describeParts(card))
       end)
     end
@@ -810,9 +805,9 @@ local function testAnOpponentsCardFollowsThem()
     assert(card.characterPicture:getImage() == picture, "the character is shown")
     opponent:setRating(1500)
     assert(assert(assert(card.leagueRating).caption).label.text == "1500", "the rating is shown")
-    assert(not card.readyStatus.check.isVisible, "they aren't ready")
+    assert(not card.readyMark.check.isVisible, "they aren't ready")
     opponent:setWantsReady(true)
-    assert(card.readyStatus.check.isVisible and card.readyStatus.label.text == loc("ready"), "they are ready")
+    assert(card.readyMark.check.isVisible and card.readyMark.label.text == loc("ready"), "they are ready")
     scene:layOut()
     closeRoom(room)
   end
@@ -873,6 +868,34 @@ local function testARowHasRoomForTheNameBesideTheWins()
   GAME:setLanguage(languageCode)
   setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   logger.trace("passed test testARowHasRoomForTheNameBesideTheWins")
+end
+
+-- A phone's only opponent has a whole card, whose name has a line of its own, in every language
+local function testAPhoneShowsALongNameOnAWholeCard()
+  local languageCode = Localization:getCurrentLanguageCode()
+  for _, width in ipairs({320, 360, 390}) do
+    setCanvasSize(width, 844)
+    for _, code in ipairs(Localization:get_list_codes()) do
+      GAME:setLanguage(code)
+      local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
+      room.players[2].name = "ChainMaster2000"
+      room.players[2]:setWinCount(128)
+      room.players[2]:setWantsReady(true)
+      local card = getOpponentList(openScene(room)).cards[1]
+      local name = " in " .. code .. " at " .. width
+      assert(not card.isRow, "the opponent has a whole card" .. name)
+      local nameLabel, readyMark = card.nameplate.nameLabel, card.readyMark
+      assert(nameLabel.shownFontSize >= nameLabel.fontSize - 2, "the name is shrunk to " .. nameLabel.shownFontSize .. name)
+      local badge = assert(card.winsBadge)
+      local badgeX, readyX = badge:getScreenPos(), readyMark:getScreenPos()
+      assert(badgeX + badge.layoutRect.width <= readyX, "the wins end before the ready mark" .. name)
+      assertIsOnCanvas(readyMark, "the ready mark" .. name)
+      closeRoom(room)
+    end
+  end
+  GAME:setLanguage(languageCode)
+  setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  logger.trace("passed test testAPhoneShowsALongNameOnAWholeCard")
 end
 
 -- Whoever has won the most has their wins in the accent color, and nobody while it is a tie
@@ -1148,6 +1171,7 @@ testAnOpponentsCardFollowsThem()
 testARandomPickStaysASecret()
 testASlowOpponentsCardFitsANarrowPhone()
 testARowHasRoomForTheNameBesideTheWins()
+testAPhoneShowsALongNameOnAWholeCard()
 testTheWinsShowWhoIsAhead()
 testTheStyleChangesTheRowsAndTheRecords()
 testTheRowsScrollOnlyWhereTheyDoNotFit()

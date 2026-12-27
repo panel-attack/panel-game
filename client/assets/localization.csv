@@ -616,4 +616,3 @@ ss_super_select_both,Character select: what holding the button on a character th
 ss_super_select_stage,Character select: what holding the button on a character that has a stage of its own does,Hold for their stage,Maintenir pour son terrain,Segure para o cenário,長押しでステージも選択,Mantén para su escenario,Halten für die Arena,Tieni premuto per lo scenario,กดค้างเพื่อเลือกด่านด้วย
 ss_super_select_panels,Character select: what holding the button on a character that has panels of its own does,Hold for their panels,Maintenir pour ses blocs,Segure para os painéis,長押しでパネルも選択,Mantén para sus paneles,Halten für die Panels,Tieni premuto per i pannelli,กดค้างเพื่อเลือกพาเนลด้วย
 ss_win_count,Character select: over how many matches a player has won in the room,Wins,Victoires,Vitórias,勝ち,Victorias,Siege,Vittorie,ชนะ
-ss_not_ready,Character select: an opponent who is not ready for the match yet,Not ready,Pas prêt,Não pronto,準備中,No listo,Nicht bereit,Non pronto,ยังไม่พร้อม

@@ -6,6 +6,11 @@
           {"ref": "UIStyles/MenuCard.json#Fill"},
           {"ref": "UIStyles/MenuCard.json#Edge"}
         ],
+        "readyCard": [
+          {"ref": "UIStyles/MenuCard.json#Fill"},
+          {"ref": "UIStyles/MenuCard.json#Edge"},
+          {"ref": "UIStyles/ReadyMenuItem.json#ReadyGlint", "overrides": {"xScale": 2.43, "yScale": 2.43, "position": {"x": -60, "y": 0}}}
+        ],
         "row": [
           {"id": "OpponentRowPlate", "type": "SlicedImage", "filePath": "menu/Row", "slice": [16, 16, 16, 16]}
         ],
