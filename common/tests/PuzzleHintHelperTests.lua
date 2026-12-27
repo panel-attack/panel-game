@@ -127,7 +127,7 @@ function PuzzleHintHelperTests.testCreateHintHelperWithoutSolution()
   local helper = PuzzleHintHelper(puzzle)
 
   assert(not helper:hasSolution(), "Helper should report no solution when puzzle has no solution")
-  assert(helper:getSolutionSwapCount() == 0, "Should have 0 swaps when no solution")
+  assert(#helper.solutionSwapPositions == 0, "Should have no swaps when no solution")
   assert(helper:getSolutionInputString() == nil, "Should return nil for solution input string when no solution")
 end
 
@@ -136,7 +136,7 @@ function PuzzleHintHelperTests.testCreateHintHelperWithSolution()
   local helper = PuzzleHintHelper(movesPuzzleWithSolution(solutionInputs, {row = 1, column = 1}))
 
   assert(helper:hasSolution(), "Helper should report having solution")
-  assert(helper:getSolutionSwapCount() == 1, "Should have 1 swap in solution")
+  assert(#helper.solutionSwapPositions == 1, "Should have 1 swap in solution")
   assert(helper:getSolutionInputString() == solutionInputs, "Should return original input string")
 end
 
@@ -145,7 +145,7 @@ function PuzzleHintHelperTests.testExtractSwapPositions()
                                    KeyDataEncoding.left, KeyDataEncoding.swap)
   local helper = PuzzleHintHelper(movesPuzzleWithSolution(solutionInputs, {row = 1, column = 1}))
 
-  assert(helper:getSolutionSwapCount() == 2, "Should extract 2 swaps from solution")
+  assert(#helper.solutionSwapPositions == 2, "Should extract 2 swaps from solution")
 
   local swapPositions = helper.solutionSwapPositions
   assert(swapPositions[1].row == 1 and swapPositions[1].column == 3, "First swap should be at (1,3)")
@@ -245,7 +245,7 @@ function PuzzleHintHelperTests.testParseEmptySolution()
   local helper = PuzzleHintHelper(puzzle)
 
   assert(helper:hasSolution(), "Should have solution even if empty")
-  assert(helper:getSolutionSwapCount() == 0, "Empty solution should have 0 swaps")
+  assert(#helper.solutionSwapPositions == 0, "Empty solution should have 0 swaps")
   assert(helper:getSolutionInputString() == "", "Empty solution should return empty string")
 end
 
@@ -262,7 +262,7 @@ function PuzzleHintHelperTests.testDefaultCursorPosition()
 
   local helper = PuzzleHintHelper(puzzle)
 
-  assert(helper:getSolutionSwapCount() == 1, "Should have 1 swap")
+  assert(#helper.solutionSwapPositions == 1, "Should have 1 swap")
   local swapPos = helper.solutionSwapPositions[1]
   assert(swapPos.row == 7 and swapPos.column == 3,
          "Swap should be at default position (7,3), got " .. positionsText(helper.solutionSwapPositions))
@@ -295,7 +295,7 @@ function PuzzleHintHelperTests.testEveryBundledMovesPuzzleSolutionWinsAtTheSolut
 
   local losses = {}
   for _, entry in ipairs(puzzles) do
-    assert(PuzzleHintHelper(entry.puzzle):getSolutionSwapCount() > 0, entry.name .. " should swap at least once in its solution")
+    assert(#PuzzleHintHelper(entry.puzzle).solutionSwapPositions > 0, entry.name .. " should swap at least once in its solution")
     if not solutionWins(entry.puzzle) then
       losses[#losses + 1] = entry.name
     end
@@ -374,7 +374,7 @@ function PuzzleHintHelperTests.testNonMovesPuzzleHasNoSwapHints()
     solution = InputCompression.compressInputString(tapInputs(KeyDataEncoding.idle, KeyDataEncoding.swap))
   })
 
-  assert(PuzzleHintHelper(puzzle):getSolutionSwapCount() == 0, "Only moves puzzles get swap hints, so others skip the replay")
+  assert(#PuzzleHintHelper(puzzle).solutionSwapPositions == 0, "Only moves puzzles get swap hints, so others skip the replay")
 end
 
 PuzzleHintHelperTests.testCreateHintHelperWithoutSolution()

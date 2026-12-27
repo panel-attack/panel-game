@@ -137,11 +137,6 @@ function LevelData.__eq(a, b)
          a.frameConstants.POP == b.frameConstants.POP
 end
 
----@return boolean # if the LevelData is suitable for a Stack that receives garbage
-function LevelData:isGarbageCompatible()
-  return self.frameConstants.GARBAGE_HOVER ~= nil
-end
-
 ---@param speedIncreaseMode SPEED_INCREASE_MODE
 ---@return self LevelData the modified LevelData (same object the function was called on)
 function LevelData:setSpeedIncreaseMode(speedIncreaseMode)

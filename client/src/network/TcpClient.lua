@@ -4,8 +4,6 @@ local logger = require("common.lib.logger")
 ---@diagnostic disable-next-line: different-requires
 local socket = require("socket")
 local NetworkProtocol = require("common.network.NetworkProtocol")
-local ClientMessages = require("common.network.ClientProtocol")
-require("client.src.TimeQueue")
 local class = require("common.lib.class")
 local Request = require("client.src.network.Request")
 local ServerMessages = require("client.src.network.ServerMessages")
@@ -15,9 +13,6 @@ local Queue = require("common.lib.Queue")
 ---@field data string
 ---@field connectionUptime integer
 ---@field receivedMessageQueue ServerQueue
----@field sendNetworkQueue TimeQueue
----@field receiveNetworkQueue TimeQueue
----@field delayedProcessing boolean
 ---@field ip string
 ---@field port integer
 ---@field socket TcpSocket
@@ -34,7 +29,6 @@ local TcpClient = class(function(tcpClient)
   tcpClient.outgoingMessageQueue = Queue()
   tcpClient.sendRetryCount = 0
   tcpClient.sendRetryLimit = 5
-  tcpClient.delayedProcessing = false
   math.randomseed(os.time())
   for i = 1, 4 do
     math.random()
@@ -179,61 +173,12 @@ function TcpClient:sendMessage(stringData)
   end
 end
 
-function TcpClient:updateNetwork(dt)
-  if self.delayedProcessing then
-    self.sendNetworkQueue:update(dt)
-    local data = self.sendNetworkQueue:popIfReady()
-    while data do
-      self:sendMessage(data)
-      data = self.sendNetworkQueue:popIfReady()
-    end
-
-    self.receiveNetworkQueue:update(dt)
-    data = self.receiveNetworkQueue:popIfReady()
-    while data do
-      self:queueMessage(data[1], data[2])
-      data = self.receiveNetworkQueue:popIfReady()
-    end
-  else
-    if self:isConnected() then
-      self:sendQueuedMessages()
-    end
-  end
-end
-
-local sendMinLag = 0
-local sendMaxLag = 0
-local receiveMinLag = 3
-local receiveMaxLag = receiveMinLag
-
 -- send the given message through
 function TcpClient:send(stringData)
   if not self.socket then
     return false
   end
-  if self.delayedProcessing then
-    local lagSeconds = (math.random() * (sendMaxLag - sendMinLag)) + sendMinLag
-    self.sendNetworkQueue:push(stringData, lagSeconds)
-    -- bold assumption that the later send will work
-    return true
-  else
-    return self:sendMessage(stringData)
-  end
-end
-
---activate delayedProcessing, used for testing laggy sends and receives
-function TcpClient:activateDelayedProcessing()
-  self.sendNetworkQueue = TimeQueue()
-  self.receiveNetworkQueue = TimeQueue()
-  self.delayedProcessing = true
-end
-
--- deactivate delayedProcessing
-function TcpClient:deactivateDelayedProcessing()
-  self.sendNetworkQueue:clear()
-  self.receiveNetworkQueue:clear()
-  self:updateNetwork(0)
-  self.delayedProcessing = false
+  return self:sendMessage(stringData)
 end
 
 -- Adds the message to the network queue or processes it immediately in a couple cases
@@ -281,12 +226,7 @@ function TcpClient:processIncomingMessages()
   while true do
     local type, message, remaining = NetworkProtocol.getMessageFromString(self.data, true)
     if type and message and remaining then
-      if self.delayedProcessing then
-        local lagSeconds = (math.random() * (receiveMaxLag - receiveMinLag)) + receiveMinLag
-        self.receiveNetworkQueue:push({type, message}, lagSeconds)
-      else
-        self:queueMessage(type, message)
-      end
+      self:queueMessage(type, message)
       self.data = remaining
     else
       break

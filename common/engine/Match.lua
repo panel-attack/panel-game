@@ -103,7 +103,7 @@ function Match:getWinners()
     local potentialWinners = shallowcpy(self.stacks)
     for i = 1, #self.rules.matchWinRuleset do
       local metCondition = {}
-      local winCon, order = next(self.rules.matchWinRuleset[i])
+      local winCon = next(self.rules.matchWinRuleset[i])
       for j = 1, #potentialWinners do
         local potentialWinner = potentialWinners[j]
         if winCon == MatchRules.MatchWinCriterias.GAME_OVER_CLOCK then
@@ -538,11 +538,6 @@ function Match:isAStackTooFarBehind()
   end
 
   return false
-end
-
--- a local function to avoid creating a closure every frame
-local checkGameEnded = function(stack)
-  return stack:game_ended()
 end
 
 -- returns true if the stack should run once more during the current match:run

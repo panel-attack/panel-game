@@ -2,7 +2,6 @@ local PATH = (...):gsub('%.[^%.]+$', '')
 local UiElement = require(PATH .. ".UIElement")
 local class = require("common.lib.class")
 local tableUtils = require("common.lib.tableUtils")
-local GraphicsUtil = require("client.src.graphics.graphics_util")
 local ModController = require("client.src.mods.ModController")
 
 -- StackElement is an element that draws a player stack
@@ -41,15 +40,6 @@ function StackElement:refreshPosition()
   local stack = self.stack
   if stack then
     stack:moveToPosition(0, 0)
-  end
-end
-
-function StackElement:setScale(scale)
-  self.scale = scale
-  local stack = self.stack
-  if stack then
-    stack.gfxScale = self.scale
-    self:refreshPosition()
   end
 end
 

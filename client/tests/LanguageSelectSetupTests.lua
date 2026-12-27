@@ -4,6 +4,7 @@ local SceneRecorder = require("client.tests.SceneRecorder")
 local TestInput = require("client.tests.TestInput")
 local TestUtils = require("common.tests.TestUtils")
 local logger = require("common.lib.logger")
+local tableUtils = require("common.lib.tableUtils")
 
 local assertEqual = TestUtils.assertEqual
 
@@ -24,7 +25,7 @@ end
 ---@param screen LanguageSelectSetupScene
 ---@param languageCode LanguageCode
 local function highlight(screen, languageCode)
-  screen.menuRows.menu:setSelectedIndex(Localization:getLanguageIndex(languageCode))
+  screen.menuRows.menu:setSelectedIndex(tableUtils.indexOf(Localization:get_list_codes(), languageCode))
 end
 
 -- A row for each language, named in its own language, at the bottom of the screen under a top bar asking for one
@@ -77,7 +78,7 @@ local function testChoosingALanguageKeepsIt()
       refreshes = refreshes + 1
     end}}
     highlight(screen, "FR")
-    screen.menuRows.menu.menuItems[Localization:getLanguageIndex("FR")]:activate(TestInput.playerSource())
+    screen.menuRows.menu.menuItems[tableUtils.indexOf(Localization:get_list_codes(), "FR")]:activate(TestInput.playerSource())
     assertEqual(config.language_code, "FR", "The language kept")
     assertEqual(recording.configWrites, 1, "The times the config was written")
     assertEqual(recording.pops, 1, "The times choosing left")

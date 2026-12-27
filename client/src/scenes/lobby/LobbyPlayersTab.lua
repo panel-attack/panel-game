@@ -184,12 +184,6 @@ function LobbyPlayersTab:showChallenges(publicId)
   challengeOverlay:show(self.screen)
 end
 
----@return boolean # whether a player's challenges show over the lobby
-function LobbyPlayersTab:hasChallengesShowing()
-  local challengeOverlay = self.challengeOverlay
-  return challengeOverlay ~= nil and not challengeOverlay.isClosed
-end
-
 -- Takes the challenges showing away, picking none
 function LobbyPlayersTab:closeChallenges()
   local challengeOverlay = self.challengeOverlay

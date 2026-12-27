@@ -23,29 +23,6 @@ function ServerQueue.clear(self)
   self.empties = 0
 end
 
-function ServerQueue.to_string(self)
-  return "QUEUE: " .. dump(self)
-end
-
-function ServerQueue.to_short_string(self)
-  local returnString = ""
-
-  if self.first <= self.last then
-    local still_empty = true
-    for i = self.first, self.last do
-      local msg = self.data[i]
-      if msg ~= nil then
-        for type, data in pairs(msg) do
-          returnString = returnString .. type .. " "
-        end
-      end
-    end
-  end
-
-  return returnString
-end
-
-
 -- Returns the message as the log shows it: without the user id the server gives a new player (see Request.toLoggedText)
 ---@param message table
 ---@return string

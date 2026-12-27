@@ -10,11 +10,6 @@ end
 assert(utf8.len ~= nil)
 assert(utf8.offset ~= nil)
 
-function utf8.firstLetter(unicodeString)
-  local result = string.match(unicodeString, utf8.charpattern)
-  return result
-end
-
 function utf8.sub(s,i,j)
   assert(i ~= nil)
   assert(i > 0)

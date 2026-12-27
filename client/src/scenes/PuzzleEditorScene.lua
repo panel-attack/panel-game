@@ -288,10 +288,6 @@ function PuzzleEditorScene:createEditorControls()
   return controls
 end
 
-function PuzzleEditorScene:createPanelButton(color)
-  return self:createPanelButtonSmall(color, 60)
-end
-
 -- Picks the panel color the palette places, leaving the cursor and garbage modes
 ---@param color integer
 function PuzzleEditorScene:selectPanelType(color)
@@ -394,22 +390,6 @@ function PuzzleEditorScene:createShockGarbageButton(size)
     self:updatePaletteSelection()
     self:playValidationSfx()
   end)
-end
-
-function PuzzleEditorScene:getColorName(color)
-  local names = {
-    [0] = "Empty",
-    [1] = "Hearts",
-    [2] = "Circles",
-    [3] = "Triangles",
-    [4] = "Stars",
-    [5] = "Diamonds",
-    [6] = "Inv Tri",
-    [7] = "Squares",
-    [8] = "Shock",
-    [COLORLESS_PANEL_COLOR] = "Colorless"
-  }
-  return names[color] or "Unknown"
 end
 
 function PuzzleEditorScene:startDrag(row, column)

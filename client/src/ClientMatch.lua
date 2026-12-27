@@ -651,14 +651,6 @@ function ClientMatch:render()
   end
 end
 
--- a helper function for tests
--- prevents running graphics related processes, e.g. cards, popFX
-function ClientMatch:removeCanvases()
-  for i = 1, #self.players do
-    self.stacks[i].canvas = nil
-  end
-end
-
 -- Returns the stack the player plays on in this match, once it has started
 ---@param player Player one of the match's players
 ---@return PlayerStack

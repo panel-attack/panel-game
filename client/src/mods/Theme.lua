@@ -1625,16 +1625,6 @@ function Theme:getMultibar(index)
   return multibar
 end
 
----@return PixelFontMap
-function Theme:getTimePixelFont()
-  index = index or 1
-  if not self.fontMaps.time then
-    self:loadIngameLabels()
-  end
-
-  return self.fontMaps.time
-end
-
 ---@param index integer
 ---@return IngameAssetPack
 function Theme:getIngameAssetPack(index)

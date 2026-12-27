@@ -313,14 +313,13 @@ local function testAMenuMovesTheFocusWhenItsItemsChange()
   root:focusChild(menu, source)
   assert(items[2]:hasFocus(source), "a focused menu should focus its selected item")
 
-  menu:removeMenuItemAtIndex(2)
-  assert(items[1]:hasFocus(source), "removing the selected item should focus the one selected instead")
-  menu:removeMenuItemAtIndex(2)
-  menu:removeMenuItemAtIndex(1)
+  menu:setMenuItems({items[1], items[3]})
+  assert(items[1]:hasFocus(source), "taking out the selected item should focus the one selected instead")
+  menu:setMenuItems({})
   assert(menu:hasFocus(source), "an empty menu should keep the focus itself")
-  menu:addMenuItem(1, items[2])
+  menu:setMenuItems({items[2]})
 
-  assert(items[2]:hasFocus(source), "an item added to an empty menu should be focused")
+  assert(items[2]:hasFocus(source), "an item given to an empty menu should be focused")
 end
 
 local function testBackInAMenuGoesToItsLastItemAndThenActivatesIt()

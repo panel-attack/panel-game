@@ -357,11 +357,6 @@ Provides various helper functions around I/O access using the love.filesystem mo
 
 Draws a bar graph used for per frame value display when the "Show Runtime Graph" debug setting is enabled (see RunTimeGraph.lua)
 
-### [batteries](https://github.com/1bardesign/batteries)
-
-A powerful library seeking to fill in the huge gaps in Lua's own standard library.  
-In Panel Attack we only use the standalone `manual_gc.lua` which offers some functionality for manually collecting garbage on the client.
-
 ### common
 
 This includes some helpers written for Panel Attack but also third party libraries.
@@ -394,15 +389,13 @@ Note that class functions innately cannot be local because they are defined on t
 
 Classes support inheritance for their constructor. A child class that overwrote a parent function can still call it as `Parent.someFunction(self)` or `Class.super.someFunction(self)`.
 
-#### Queue.lua and by extension server_queue.lua and TimeQueue.lua
+#### Queue.lua and by extension server_queue.lua
 
 A queue is a numerically indexed table that works via the first-in-first-out principle.  
 Other than a regularly indexed table it cannot be iterated with ipairs as it does not shift queue entries down by an index after removing an element. This is mainly a performance concern as `table.remove(t, 1)` is quite expensive performancewise on bigger tables.  
 On any persistent table within engine that has entries removed from the front, `common/lib/Queue.lua` should be used.  
 
 `client/src/server_queue.lua` uses a similar approach albeit under the premise that elements may get removed from anywhere in the queue, not just the front. The name is misleading and mostly owed to the original creation for queueing incoming server messages.
-
-`client/src/TimeQueue.lua` does not queue by index but instead by time. Its primary objective is to schedule or delay events pushed to it for later usage. At the moment it is only being used with its delay function for behaviour testing with delayed message processing of the `TcpClient`.
 
 ## Libraries
 

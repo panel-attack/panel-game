@@ -72,9 +72,6 @@ ld_characters,,Preloading characters...,Préchargement des personnages...,Pré-c
 ld_stages,,Preloading stages...,Préchargement des terrains...,Pré-carregando cenários...,ステージを読み込んでいます…,Precargando escenarios...,Lade Arenen...,Pre-caricamento degli scenari...,กำลังโหลดด่าน
 ld_panels,,Loading panels...,Chargement des blocs...,Carregando painéis...,パネルを読み込んでいます…,Cargando paneles...,Lade Panels...,Caricamento dei pannelli...,กำลังโหลดพาเนล
 ld_analytics,,Loading analytics...,Chargement des statistiques...,Carregando estatísticas...,解析を読み込んでいます…,Cargando estadísticas...,Lade Statistikmodul...,Caricamento delle statistiche...,กำลังโหลดสถิติ
-mm_1_endless,,1P endless,1J infini,1J infinito,1P エンドレス,1J infinito,1P Endlos,1P infinito,1P แบบไม่มีจบ
-mm_1_time,,1P time attack,1J contre la montre,1J contra o tempo,1P スコアアタック,1J contrarreloj,1P Time Attack,1P a tempo,1P จับเวลา
-mm_1_vs,,1P vs yourself,1J contre soi-même,1J vs você mesmo,1P じぶんとのたたかい,1J vs ti mismo,1P gegen dich selbst,1P vs te stesso,1P สู้กับตัวเอง
 op_fullscreen,Settings switch that shows the game on the whole screen,Fullscreen,Plein écran,Tela cheia,フルスクリーン,Pantalla completa,Vollbild,Schermo intero,เต็มจอ
 mm_music_test,,Music test,Test des musiques,Teste de música,サウンドテスト,Prueba de música,Musik-Test,Testa la musica,ทดสอบเพลง
 mm_options,,Options,Options,Opções,オプション,Opciones,Optionen,Opzioni,ตัวเลือก

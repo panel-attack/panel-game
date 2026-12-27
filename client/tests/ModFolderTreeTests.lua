@@ -133,7 +133,7 @@ local function testNodeIsFoundByItsMod()
   local mods = installedCharacters()
   local tree = buildFolderTree(mods)
 
-  assertEqual(assert(tree:getNodeOfMod(mods[3])).key, "PPL/Gym Leaders/Misty", "misty's key")
+  assertEqual(assert(tree.nodesByMod[mods[3]]).key, "PPL/Gym Leaders/Misty", "misty's key")
 end
 
 local function rowKeys(rows)

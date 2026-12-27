@@ -55,11 +55,6 @@ function zoneProfiler.setDurationFilter(time)
   end
 end
 
----@param profiler ZoneProfiler
-function zoneProfiler.setProfiler(profiler)
-  zoneProfiler.profiler = profiler
-end
-
 function zoneProfiler.write()
   if zoneProfiler.profiler == profilers.jprof then
     local jprof = require("common.lib.jprof.jprof")

@@ -61,11 +61,6 @@ function system.openSaveDirectory()
   love.system.openURL("file://" .. love.filesystem.getSaveDirectory())
 end
 
----@return string
-function system.getPathSeparator()
-  return package.config:sub(1, 1)
-end
-
 function system.startDebugger()
   if os.getenv("LOCAL_LUA_DEBUGGER_VSCODE") == "1" then
     -- VS Code / VS Codium

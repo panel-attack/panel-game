@@ -5,7 +5,6 @@ local GraphicsUtil = require("client.src.graphics.graphics_util")
 local TouchDataEncoding = require("common.data.TouchDataEncoding")
 local consts = require("common.engine.consts")
 local prof = require("common.lib.zoneProfiler")
-local EngineStack = require("common.engine.Stack")
 require("common.engine.checkMatches")
 local tableUtils = require("common.lib.tableUtils")
 local GameModes = require("common.data.GameModes")
@@ -212,12 +211,6 @@ function PlayerStack:onCursorMoved(previousRow, previousCol)
       self.analytic:register_move()
     end
   end
-end
-
-function PlayerStack:onGarbagePushed(garbage)
-end
-
-function PlayerStack:onNewChainLink(chainGarbage)
 end
 
 function PlayerStack:onChainEnded(chainGarbage)

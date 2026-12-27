@@ -1757,10 +1757,6 @@ function Stack:shakeFramesForGarbageSize(width, height)
   end
 end
 
-function Stack:disablePassiveRaise()
-  self.behaviours.passiveRaise = false
-end
-
 ---@return integer
 function Stack:getConfirmedInputCount()
   return #self.confirmedInput

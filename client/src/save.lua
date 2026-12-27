@@ -4,18 +4,6 @@ local FileUtils = require("client.src.FileUtils")
 
 local save = {}
 
--- reads the .txt file of the given path and filename
-function save.read_txt_file(path_and_filename)
-  local s
-  s = love.filesystem.read(path_and_filename)
-  if not s then
-    s = "Failed to read file " .. path_and_filename
-  else
-    s = s:gsub("\r\n?", "\n")
-  end
-  return s or "Failed to read file"
-end
-
 -- writes to the "user_id.txt" file of the directory of the connected ip
 ---@param userID string
 ---@param serverIP string

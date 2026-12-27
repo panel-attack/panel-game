@@ -122,8 +122,6 @@ function(self, allowIllegalStuff, treatMetalAsCombo)
   self.treatMetalAsCombo = treatMetalAsCombo
 
   Signal.turnIntoEmitter(self)
-  self:createSignal("garbagePushed")
-  self:createSignal("newChainLink")
   self:createSignal("chainEnded")
 end)
 
@@ -235,7 +233,6 @@ function GarbageQueue:push(garbage)
   self.history[#self.history+1] = garbage
 
   orderGarbage(self.stagedGarbage, self.treatMetalAsCombo)
-  self:emitSignal("garbagePushed", garbage)
 end
 
 -- accepts multiple pieces of garbage in an array <br>
@@ -370,27 +367,7 @@ function GarbageQueue:addChainLink(frameEarned, row, column)
     }
     currentChain.linkTimes[#currentChain.linkTimes+1] = frameEarned
   end
-  self:emitSignal("newChainLink", currentChain)
   return currentChain
-end
-
--- returns the index of the first garbage block matching the requested type and size, or where it would go if it was in the Garbage_Queue.
--- note: the first index for our implemented Queue object is 0, not 1
--- this will return 0 for the first index.
----@param garbage Garbage
----@return integer
-function GarbageQueue:getGarbageIndex(garbage)
-  local garbageCount = #self.stagedGarbage
-  for i = 1, #self.stagedGarbage do
-    if self.stagedGarbage[i] == garbage then
-      -- the garbage table is ordered back to front for cheaper element removal
-      -- but telegraph expects the next element to pop as the one with the lowest index
-      return garbageCount - i
-    end
-  end
-
-  -- if we ever arrive here, that means there is garbage in the queue that is not in the queue
-  error("commence explosion")
 end
 
 ---@param clock integer

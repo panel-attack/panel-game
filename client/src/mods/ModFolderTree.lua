@@ -109,20 +109,6 @@ function ModFolderTree:isInBundle(node)
   return mod ~= nil and self.bundledIds[mod.id] == true
 end
 
--- Returns the node for the key, nil if there is none
----@param key string
----@return ModFolderNode?
-function ModFolderTree:getNodeByKey(key)
-  return self.nodesByKey[key]
-end
-
--- Returns the node the mod is in, nil if it is not in the tree
----@param mod table
----@return ModFolderNode?
-function ModFolderTree:getNodeOfMod(mod)
-  return self.nodesByMod[mod]
-end
-
 -- Returns the status set for the node itself, ignoring its folders
 ---@param node ModFolderNode
 ---@return ModStatus

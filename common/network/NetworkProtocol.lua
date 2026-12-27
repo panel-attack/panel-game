@@ -39,17 +39,6 @@ for _, value in pairs(NetworkProtocol.serverMessageTypes) do
   NetworkProtocol.serverPrefixToMessageType[value.prefix] = value
 end
 
--- Returns if the message type prefix is one of the ones that happens all the time (ping or player input) 
--- thus may be too verbose to print all the time in debug
-function NetworkProtocol.isMessageTypeVerbose(type)
-  if type == NetworkProtocol.serverMessageTypes.ping.prefix or 
-    type == NetworkProtocol.serverMessageTypes.opponentInput.prefix or 
-    type == NetworkProtocol.serverMessageTypes.secondOpponentInput.prefix then
-    return true
-  end
-  return false
-end
-
 -- Creates a UTF8 message string with the type at the beginning and the end marker at the end. Escapes the arrows in a
 -- JSON body, whose text, such as a bug report's log, can hold the end marker itself.
 function NetworkProtocol.markedMessageForTypeAndBody(type, body)

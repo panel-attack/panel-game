@@ -24,8 +24,6 @@ on the class itself as luaLS only then correctly infers the return from the cons
 
 
 local ui = {
-  ---@source ArrowButton.lua
-  ArrowButton = import("./ArrowButton"),
   ---@source BackingPanel.lua
   BackingPanel = import("./BackingPanel"),
   ---@source Button.lua
@@ -140,8 +138,6 @@ local ui = {
   TopBar = import("./TopBar"),
   ---@source UiElement.lua
   UiElement = import("./UIElement"),
-  ---@source ValueLabel.lua
-  ValueLabel = import("./ValueLabel"),
 }
 
 return ui

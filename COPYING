@@ -9,11 +9,6 @@ panel-attack
   Copyright (C) 2011 Robert Burke
   Copyright (C) 2023-24 The Panel Attack Contributors
 
-batteries/manual_gc
-  Website: https://github.com/1bardesign/batteries
-  License: zlib
-  Copyright 2021 Max Cahill
-
 dkjson
   Website: http://dkolf.de/src/dkjson-lua.fsl/home
   License: MIT/Expat
