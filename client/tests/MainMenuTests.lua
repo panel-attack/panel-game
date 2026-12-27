@@ -3,6 +3,7 @@ local BugReport = require("client.src.BugReport")
 local SceneRecorder = require("client.tests.SceneRecorder")
 local Theme = require("client.src.mods.Theme")
 local DebugSettings = require("client.src.debug.DebugSettings")
+local ReleaseBuild = require("client.tests.ReleaseBuild")
 local MenuBackground = require("client.src.graphics.MenuBackground")
 local GameModes = require("common.data.GameModes")
 local SetUserIdMenuScene = require("client.src.scenes.SetUserIdMenuScene")
@@ -756,7 +757,7 @@ end
 -- battle room for and that room's game scene if it started one, each room shut down again
 ---@param menuTitle string? the Home row whose menu holds the row, Home itself if nil
 ---@param title string
----@return CharacterSelectScene|PuzzleMenuScene|Scene? scene
+---@return MatchSetupScene|PuzzleMenuScene|Scene? scene
 ---@return string? gameModeId
 ---@return string? gameSceneName
 local function openRowIn(menuTitle, title)
@@ -811,9 +812,9 @@ local function testEachSinglePlayerRowOpensItsMode()
     local ids = GameModes.IDs
     assertRowOpens("menu_single_player", "menu_challenge", "ChallengeModeMenuScene")
     assertRowOpens("menu_single_player", "menu_missions", "PuzzleMenuScene", ids.ONE_PLAYER_PUZZLE, "PuzzleGameScene")
-    assertRowOpens("menu_single_player", "menu_endless", "EndlessMenuScene", ids.ONE_PLAYER_ENDLESS, "EndlessGameScene")
-    assertRowOpens("menu_single_player", "menu_time_attack", "TimeAttackMenuScene", ids.ONE_PLAYER_TIME_ATTACK, "TimeAttackGameScene")
-    assertRowOpens("menu_single_player", "menu_vs_yourself", "CharacterSelectVsSelfScene", ids.ONE_PLAYER_VS_SELF, "VsSelfGameScene")
+    assertRowOpens("menu_single_player", "menu_endless", "MatchSetupScene", ids.ONE_PLAYER_ENDLESS, "EndlessGameScene")
+    assertRowOpens("menu_single_player", "menu_time_attack", "MatchSetupScene", ids.ONE_PLAYER_TIME_ATTACK, "TimeAttackGameScene")
+    assertRowOpens("menu_single_player", "menu_vs_yourself", "MatchSetupScene", ids.ONE_PLAYER_VS_SELF, "VsSelfGameScene")
     assertRowOpens("menu_single_player", "menu_training", "TrainingMenuScene")
   end)
   logger.trace("passed test testEachSinglePlayerRowOpensItsMode")
@@ -823,8 +824,8 @@ end
 local function testEachMultiplayerRowOpensCharacterSelectForItsMode()
   withDebugRows(false, function()
     local ids = GameModes.IDs
-    assertRowOpens("menu_multiplayer", "menu_versus", "CharacterSelect2pScene", ids.TWO_PLAYER_VS, "GameBaseScene")
-    assertRowOpens("menu_multiplayer", "menu_time_attack", "CharacterSelect2pScene", ids.TWO_PLAYER_TIME_ATTACK, "TimeAttackGameScene")
+    assertRowOpens("menu_multiplayer", "menu_versus", "MatchSetupScene", ids.TWO_PLAYER_VS, "GameBaseScene")
+    assertRowOpens("menu_multiplayer", "menu_time_attack", "MatchSetupScene", ids.TWO_PLAYER_TIME_ATTACK, "TimeAttackGameScene")
   end)
   logger.trace("passed test testEachMultiplayerRowOpensCharacterSelectForItsMode")
 end

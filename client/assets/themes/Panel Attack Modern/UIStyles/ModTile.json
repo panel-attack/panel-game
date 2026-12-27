@@ -1,0 +1,25 @@
+{
+  "drawables": [
+    {"id": "TilePlate", "templateOnly": true, "type": "SlicedImage", "filePath": "menu/Row", "slice": [16, 16, 16, 16]},
+    {"id": "TileFrame", "templateOnly": true, "type": "SlicedImage", "filePath": "menu/SelectionFrame", "slice": [38, 38, 38, 38],
+     "inset": -18},
+    {
+      "states": {
+        "default": [
+          {"ref": "TilePlate"}
+        ],
+        "picked": [
+          {"ref": "TilePlate"},
+          {"type": "Rectangle", "lineWidth": 3, "inset": 2, "cornerRadius": 12, "color": [0.839, 0.659, 0.235]}
+        ],
+        "selected": [
+          {"ref": "TileFrame"}
+        ],
+        "pressed": [
+          {"ref": "TileFrame"},
+          {"type": "Rectangle", "cornerRadius": 14, "color": [1, 1, 1], "alpha": 0.15}
+        ]
+      }
+    }
+  ]
+}

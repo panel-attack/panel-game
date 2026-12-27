@@ -276,6 +276,13 @@ function MenuItem:setSubtitle(text, translate)
   subtitle:setText(text, nil, translate)
 end
 
+-- Colors the line under the title of a row made with a subtitle, such as for a warning in it
+---@param color number[]
+function MenuItem:setSubtitleColor(color)
+  local subtitle = assert(self.subtitle, "The row has no subtitle to color")
+  subtitle.textColor = color
+end
+
 -- Shows the setting the row's control sets as it is now; a row that sets something overrides it (see SettingRows)
 function MenuItem:showSetting()
 end

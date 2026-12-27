@@ -1,8 +1,8 @@
 local ChallengeMode = require("client.src.ChallengeMode")
 local ChallengeModeSave = require("client.src.ChallengeModeSave")
 local ChallengeRun = require("client.src.ChallengeRun")
-local CharacterSelectChallengeScene = require("client.src.scenes.CharacterSelectChallengeScene")
 local ClientMatch = require("client.src.ClientMatch")
+local MatchSetupScene = require("client.src.scenes.MatchSetupScene")
 local GameModes = require("common.data.GameModes")
 local LevelPresets = require("common.data.LevelPresets")
 local TestEndlessSettings = require("client.tests.TestEndlessSettings")
@@ -142,8 +142,8 @@ local function aChallengeLeavesTheEndlessSettingsAlone(endlessLevel)
     local style = GAME.localPlayer.settings.style
     withChallenge(DIFFICULTY, nil, function(challengeMode)
       TestEndlessSettings.assertSaved(endlessLevel, "once the challenge is made")
-      TestScreen.layOutScene(CharacterSelectChallengeScene({battleRoom = challengeMode}))
-      TestEndlessSettings.assertSaved(endlessLevel, "in its character select")
+      TestScreen.layOutScene(MatchSetupScene({battleRoom = challengeMode}))
+      TestEndlessSettings.assertSaved(endlessLevel, "in its setup")
       challengeMode:setStage(2)
       TestEndlessSettings.assertSaved(endlessLevel, "on its next stage")
       assert(GAME.localPlayer.settings.level == 5 and GAME.localPlayer.settings.style == style,
@@ -164,28 +164,9 @@ local function aStageIsPlayedAtItsOwnLevel()
   end)
 end
 
--- the sixth difficulty is played at level 10, which has more colors than the player's own level
-local function theCharacterSelectShowsTheStagesLevel()
-  TestEndlessSettings.with(nil, function()
-    withChallenge(6, nil, function(challengeMode)
-      local scene = TestScreen.layOutScene(CharacterSelectChallengeScene({battleRoom = challengeMode}))
-
-      local levelImage = GAME.theme.images.IMG_levels[10]
-      local showsLevel = false
-      for _, child in ipairs(scene.ui.characterIcons[1].children) do
-        showsLevel = showsLevel or child.image == levelImage
-      end
-      assert(showsLevel, "the player's icon shows the stage's level")
-      local panelCarousel = scene.ui.panelSelection.selectors[GAME.localPlayer]
-      assert(panelCarousel.colorCount == LevelPresets.getModern(10).colors, "the panels shown are the stage's colors")
-    end)
-  end)
-end
-
 aChallengeLeavesTheEndlessSettingsAlone(5)
 aChallengeLeavesTheEndlessSettingsAlone(nil)
 aStageIsPlayedAtItsOwnLevel()
-theCharacterSelectShowsTheStagesLevel()
 aStartedStageIsOnDiskAsALoss()
 aWonStageIsSavedOnTheNextStage()
 aLostStageKeepsItsContinue()

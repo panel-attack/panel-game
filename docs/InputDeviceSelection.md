@@ -10,8 +10,7 @@
 - Each player box shows the player number
 - When you hold any button on a keyboard or controller, it is assigned to the next unassigned player and shows in their box.
 - The overlay dismisses once every assignment is made.
-- A "Change Input Device" button is on character select to allow you to reselect, triggering the overlay again with all local assignments reset.
-- The change input device button shows all assignments in a compact form.
+- Each local player's settings in character select have an Input row showing their device with its number. Choosing it opens the overlay again with all local assignments reset.
 - Any input config should be able to navigate the menus outside of character select.
 - In character select, when an input configuration is used that isn't assigned, release configs and bring up the overlay again
 - When more than one input configuration of a device type are assigned, they should be numbered by order they are in the input configuration, so second keyboard configuration says "2"

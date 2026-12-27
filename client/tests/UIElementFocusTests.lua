@@ -1,10 +1,6 @@
 local UIElement = require("client.src.ui.UIElement")
 local Layout = require("client.src.ui.Layout")
 local StackPanel = require("client.src.ui.StackPanel")
-local MultiPlayerSelectionWrapper = require("client.src.ui.MultiPlayerSelectionWrapper")
-local Grid = require("client.src.ui.Grid")
-local GridCursor = require("client.src.ui.GridCursor")
-local PagedUniGrid = require("client.src.ui.PagedUniGrid")
 local InputField = require("client.src.ui.InputField")
 local Menu = require("client.src.ui.Menu")
 local ButtonMenuItem = require("client.src.ui.ButtonMenuItem")
@@ -13,13 +9,9 @@ local SwitchMenuItem = require("client.src.ui.SwitchMenuItem")
 local Slider = require("client.src.ui.Slider")
 local TextButton = require("client.src.ui.TextButton")
 local Label = require("client.src.ui.Label")
-local BoolSelector = require("client.src.ui.BoolSelector")
 local MenuSwitch = require("client.src.ui.MenuSwitch")
-local Carousel = require("client.src.ui.Carousel")
 local ScrollText = require("client.src.ui.ScrollText")
-local CharacterSelectScene = require("client.src.scenes.CharacterSelectScene")
 local InputSource = require("client.src.input.InputSource")
-local inputManager = require("client.src.inputManager")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local logger = require("common.lib.logger")
 local TestInput = require("client.tests.TestInput")
@@ -368,232 +360,6 @@ local function testAControlInAMenuItemGetsItsItemsPresses()
   assert(slider.value == 6, "an item the selection moved off should get no more presses")
 end
 
-local FRAME_IMAGES = {{getDimensions = function() return 8, 8 end}}
-
-local function createClickCountingButton()
-  local button
-  button = TextButton({label = Label.createBody({text = "b", translate = false}), onClick = function()
-    button.clicks = (button.clicks or 0) + 1
-  end})
-  return button
-end
-
-local function testAGridCursorFocusesTheCellItIsOn()
-  local source = TestInput.playerSource()
-  local grid = Grid({unitSize = 8, gridWidth = 2, gridHeight = 1})
-  local left, right = createClickCountingButton(), createClickCountingButton()
-  grid:createElementAt(1, 1, 1, 1, "left", left)
-  grid:createElementAt(2, 1, 1, 1, "right", right)
-  local cursor = GridCursor({grid = grid, player = source.player, frameImages = FRAME_IMAGES})
-  local backs = 0
-  cursor.back = function() backs = backs + 1 end
-  local root = UIElement({})
-  root:focusChild(cursor, source)
-
-  TestInput.dispatch(root, source, UIKeyPress.RIGHT)
-  assert(right:hasFocus(source), "the content of the cell the cursor is on should have the focus")
-  TestInput.dispatch(root, source, UIKeyPress.SELECT)
-  assert(right.clicks == 1 and not left.clicks, "a select should activate the content of the cell the cursor is on")
-  TestInput.dispatch(root, source, UIKeyPress.BACK)
-  assert(backs == 1, "a back nothing in the cell uses should run the cursor's back action")
-end
-
-local function createToggle()
-  return BoolSelector({})
-end
-
-local function createThreePassengerCarousel()
-  local passengers = {}
-  for i = 1, 3 do
-    passengers[i] = {id = "passenger" .. i, uiElement = UIElement({})}
-  end
-  return Carousel({passengers = passengers})
-end
-
--- a wrapper holding a selector per player in the top left cell of a 2 by 2 grid, with a cursor per player on it
-local function createSharedSelectorGrid(sources, createSelector)
-  local wrapper = MultiPlayerSelectionWrapper({alignment = "top"})
-  local selectors = {}
-  local grid = Grid({unitSize = 8, gridWidth = 2, gridHeight = 2})
-  grid:createElementAt(1, 1, 1, 1, "selector", wrapper)
-  grid:createElementAt(2, 1, 1, 1, "right", createClickCountingButton())
-  grid:createElementAt(1, 2, 1, 1, "below", createClickCountingButton())
-  local root = UIElement({})
-  local cursors = {}
-  for i, source in ipairs(sources) do
-    selectors[i] = createSelector()
-    local container = UIElement({})
-    container:addChild(selectors[i])
-    wrapper:addElement(container, source.player, selectors[i])
-    cursors[i] = GridCursor({grid = grid, player = source.player, frameImages = FRAME_IMAGES})
-    root:focusChild(cursors[i], source)
-  end
-  return root, cursors, selectors, wrapper
-end
-
-local function testACursorOnASharedToggleCellFocusesThatPlayersToggle()
-  local source = TestInput.playerSource()
-  local root, cursors, selectors, wrapper = createSharedSelectorGrid({source}, createToggle)
-  local toggle, position = selectors[1], cursors[1].selectedGridPos
-
-  assert(toggle:hasFocus(source), "the cursor on the cell should focus the player's toggle")
-  assert(not wrapper:isAPlayerSelecting(), "a toggle under a cursor is not one a player has entered")
-  TestInput.dispatch(root, source, UIKeyPress.SELECT)
-  assert(toggle.value == true and toggle:hasFocus(source), "a select should flip the toggle and leave it focused")
-  TestInput.dispatch(root, source, UIKeyPress.RIGHT)
-  assert(position.x == 2 and toggle.value == true, "a direction should move the cursor off the toggle")
-  TestInput.dispatch(root, source, UIKeyPress.LEFT)
-  assert(position.x == 1 and toggle:hasFocus(source), "the cursor coming back should focus the toggle again")
-  TestInput.dispatch(root, source, UIKeyPress.DOWN)
-  assert(position.y == 2 and not toggle:hasFocus(source), "every direction should move the cursor off the toggle")
-end
-
-local function testASharedCarouselIsOnlyFocusedByASelect()
-  local source = TestInput.playerSource()
-  local root, cursors, selectors, wrapper = createSharedSelectorGrid({source}, createThreePassengerCarousel)
-  local carousel, position = selectors[1], cursors[1].selectedGridPos
-
-  assert(wrapper:hasFocus(source), "the cursor on the cell should not focus the carousel")
-  TestInput.dispatch(root, source, UIKeyPress.SELECT)
-  assert(carousel:hasFocus(source) and wrapper:isAPlayerSelecting(), "a select should focus the player's carousel")
-  for _, press in ipairs({UIKeyPress.RIGHT, UIKeyPress.DOWN, UIKeyPress.UP}) do
-    TestInput.dispatch(root, source, press)
-  end
-  assert(carousel.selectedId == 2, "right should spin the focused carousel")
-  assert(position.x == 1 and position.y == 1, "the cursor should stay while a carousel has the focus")
-  TestInput.dispatch(root, source, UIKeyPress.SELECT)
-  assert(wrapper:hasFocus(source), "a select should give the focus back to the cell")
-end
-
--- local 2P character select (#606): both players use the same selector, and one leaving it must not free the other
-local function testOnePlayerLeavingASharedSelectorKeepsTheOtherIn()
-  local p1 = TestInput.playerSource()
-  local p2 = TestInput.playerSource()
-  local root, _, selectors, wrapper = createSharedSelectorGrid({p1, p2}, createThreePassengerCarousel)
-  TestInput.dispatch(root, p1, UIKeyPress.SELECT)
-  TestInput.dispatch(root, p2, UIKeyPress.SELECT)
-  assert(selectors[1]:hasFocus(p1) and selectors[2]:hasFocus(p2), "each player should be in their own selector")
-  assert(not selectors[1]:hasFocus(p2) and not selectors[2]:hasFocus(p1), "neither should be in the other's")
-
-  TestInput.dispatch(root, p1, UIKeyPress.BACK)
-  assert(wrapper:hasFocus(p1), "p1 leaving should put p1 back on the cell")
-  assert(selectors[2]:hasFocus(p2), "p1 leaving should not take p2 out of the selector")
-  TestInput.dispatch(root, p2, UIKeyPress.RIGHT)
-
-  assert(selectors[2].selectedId == 2 and selectors[1].selectedId == 1, "p2's presses should still reach p2's selector only")
-end
-
-local function createPagedGridUnderACursor(source)
-  local grid = Grid({unitSize = 8, gridWidth = 2, gridHeight = 1})
-  local pagedGrid = PagedUniGrid({unitSize = 8, gridWidth = 1, gridHeight = 1})
-  local buttons = {createClickCountingButton(), createClickCountingButton()}
-  for _, button in ipairs(buttons) do
-    pagedGrid:addElement(button)
-  end
-  grid:createElementAt(1, 1, 1, 1, "paged", pagedGrid)
-  grid:createElementAt(2, 1, 1, 1, "other", createClickCountingButton())
-  local cursor = GridCursor({grid = grid, player = source.player, frameImages = FRAME_IMAGES, translateSubGrids = true})
-  -- as character select connects its cursors
-  pagedGrid:connectSignal("pageTurned", cursor, cursor.focusCellContent)
-  local root = UIElement({})
-  root:focusChild(cursor, source)
-  return root, pagedGrid, buttons
-end
-
-local function testASelectAfterAPageTurnActivatesTheNewPage()
-  local source = TestInput.playerSource()
-  local root, pagedGrid, buttons = createPagedGridUnderACursor(source)
-
-  pagedGrid:turnPage(1)
-  TestInput.dispatch(root, source, UIKeyPress.SELECT)
-
-  assert(buttons[2].clicks == 1 and not buttons[1].clicks, "a select should activate what the cursor is on after the turn")
-end
-
--- runs CharacterSelectScene's handling of the presses its ui left over, with the any-player source making the press
-local function pressInCharacterSelect(scene, press)
-  ---@type {isDown: table, isPressed: table}
-  local everyDevice = inputManager.everyDevice
-  local isDown = everyDevice.isDown[press.keyName]
-  everyDevice.isDown[press.keyName] = true
-  local used = CharacterSelectScene.handlePress(scene, InputSource.anyPlayer, 0)
-  everyDevice.isDown[press.keyName] = isDown
-  return used
-end
-
-local function testTheRaiseKeysTurnTheCharacterPageFromAnywhereInCharacterSelect()
-  local source = TestInput.playerSource()
-  local _, pagedGrid = createPagedGridUnderACursor(source)
-  local overlayOpen = false
-  local scene = {ui = {characterGrid = pagedGrid}, inputDeviceOverlay = {isActive = function() return overlayOpen end}}
-
-  pressInCharacterSelect(scene, UIKeyPress.NEXT_PAGE)
-  assert(pagedGrid.currentPage == 2, "raise2 should turn to the next page")
-  pressInCharacterSelect(scene, UIKeyPress.PREVIOUS_PAGE)
-  assert(pagedGrid.currentPage == 1, "raise1 should turn to the previous page")
-  overlayOpen = true
-  pressInCharacterSelect(scene, UIKeyPress.NEXT_PAGE)
-
-  assert(pagedGrid.currentPage == 1, "no page should turn under the input device overlay")
-end
-
--- a character button that can be super selected, recording how long each of its clicks was held and by which source,
--- under a cursor
-local function createSuperSelectButtonUnderACursor(source)
-  local button = createClickCountingButton()
-  button.holds = {}
-  button.holdSources = {}
-  button.onClick = function(self, inputSource, secondsHeld)
-    self.holds[#self.holds + 1] = secondsHeld
-    self.holdSources[#self.holdSources + 1] = inputSource
-  end
-  CharacterSelectScene.applySuperSelectInteraction(button)
-  local grid = Grid({unitSize = 8, gridWidth = 2, gridHeight = 1})
-  grid:createElementAt(1, 1, 1, 1, "character", button)
-  grid:createElementAt(2, 1, 1, 1, "other", createClickCountingButton())
-  local cursor = GridCursor({grid = grid, player = source.player, frameImages = FRAME_IMAGES})
-  local root = UIElement({})
-  root:focusChild(cursor, source)
-  return root, cursor, button
-end
-
--- Dispatches a frame of dt seconds in which the source holds select
-local function dispatchHeldSelect(root, source, dt)
-  local device = source:getDevice()
-  device.isPressed[UIKeyPress.SELECT.keyName] = 1
-  root:dispatchPresses(source, dt)
-  device.isPressed[UIKeyPress.SELECT.keyName] = nil
-end
-
-local function testACharacterButtonClicksWithTheTimeItsSelectWasHeld()
-  local source = TestInput.playerSource()
-  local root, cursor, button = createSuperSelectButtonUnderACursor(source)
-
-  TestInput.dispatch(root, source, UIKeyPress.SELECT)
-  dispatchHeldSelect(root, source, 0.5)
-  dispatchHeldSelect(root, source, 0.25)
-  assert(#button.holds == 0, "the button should not click while the select is held")
-  TestInput.dispatch(root, source)
-  assert(#button.holds == 1 and button.holds[1] == 0.75, "the release should click with the time held")
-  assert(button.holdSources[1] == source, "the release should click for the source that held the select")
-  TestInput.dispatch(root, source, UIKeyPress.RIGHT)
-
-  assert(cursor.selectedGridPos.x == 2, "the cursor should move once no select is held")
-end
-
-local function testASuperSelectThatLostTheFocusDoesNotClick()
-  local source = TestInput.playerSource()
-  local root, cursor, button = createSuperSelectButtonUnderACursor(source)
-  TestInput.dispatch(root, source, UIKeyPress.SELECT)
-  dispatchHeldSelect(root, source, 0.5)
-
-  cursor:updatePosition(2, 1, true)
-  cursor:updatePosition(1, 1, true)
-  TestInput.dispatch(root, source)
-
-  assert(#button.holds == 0, "a hold the button lost the focus during should not click")
-end
-
 -- An element shown over a screen takes the presses from the element the screen gives them to, keeps them while a row deeper
 -- down is rebuilt, and gives them back to that element, which passes them on to what it has selected
 local function testAnElementOverAScreenTakesThePressesAndGivesThemBack()
@@ -676,14 +442,6 @@ local tests = {
   testATouchOrTheWheelGivesAPartThePresses = testATouchOrTheWheelGivesAPartThePresses,
   testBackInAMenuGoesToItsLastItemAndThenActivatesIt = testBackInAMenuGoesToItsLastItemAndThenActivatesIt,
   testAControlInAMenuItemGetsItsItemsPresses = testAControlInAMenuItemGetsItsItemsPresses,
-  testAGridCursorFocusesTheCellItIsOn = testAGridCursorFocusesTheCellItIsOn,
-  testACursorOnASharedToggleCellFocusesThatPlayersToggle = testACursorOnASharedToggleCellFocusesThatPlayersToggle,
-  testASharedCarouselIsOnlyFocusedByASelect = testASharedCarouselIsOnlyFocusedByASelect,
-  testOnePlayerLeavingASharedSelectorKeepsTheOtherIn = testOnePlayerLeavingASharedSelectorKeepsTheOtherIn,
-  testASelectAfterAPageTurnActivatesTheNewPage = testASelectAfterAPageTurnActivatesTheNewPage,
-  testTheRaiseKeysTurnTheCharacterPageFromAnywhereInCharacterSelect = testTheRaiseKeysTurnTheCharacterPageFromAnywhereInCharacterSelect,
-  testACharacterButtonClicksWithTheTimeItsSelectWasHeld = testACharacterButtonClicksWithTheTimeItsSelectWasHeld,
-  testASuperSelectThatLostTheFocusDoesNotClick = testASuperSelectThatLostTheFocusDoesNotClick,
 }
 
 local names = {}

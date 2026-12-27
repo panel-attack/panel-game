@@ -472,6 +472,24 @@ local function testTheTabHintNamesBothWays()
   logger.trace("passed test testTheTabHintNamesBothWays")
 end
 
+-- Hints that don't fit the bar stop a debug build, so laying them out is the check
+local function testTheHintsFitANarrowScreenInEveryLanguage()
+  local languageCode = Localization:get_language()
+  for _, code in ipairs(Localization:get_list_codes()) do
+    GAME:setLanguage(code)
+    local stack, bar = hintsOver({"leave", "open"})
+    withLastDevice("keyboard", nil, function()
+      withPlaced(stack, 320, 48, function()
+        bar:update(0)
+        GAME.uiRoot:layOut()
+        assert(not bar.hints[1].label.isCut, "the whole name shows in " .. code)
+      end)
+    end)
+  end
+  GAME:setLanguage(languageCode)
+  logger.trace("passed test testTheHintsFitANarrowScreenInEveryLanguage")
+end
+
 -- The hint bar writes its names again in a language picked, in that language's font, as the scenes do when the language changes
 local function testTheHintBarFollowsTheLanguage()
   local stack, bar = backAndOpenHints()
@@ -481,6 +499,7 @@ local function testTheHintBarFollowsTheLanguage()
       bar:update(0)
       GAME:setLanguage("JP")
       bar:update(0)
+      GAME.uiRoot:layOut()
       local label = bar.hints[2].label
       assert(label.drawable:getFont() == label:getFont(), "the open hint's name is written in the font of the language picked")
     end)
@@ -501,6 +520,7 @@ local function testAHintKeptFromBeforeFollowsTheLanguage()
       GAME:setLanguage("JP")
       bar:update(0)
       bar:setActions({"back", "open"})
+      GAME.uiRoot:layOut()
       local label = bar.hints[2].label
       local isInLanguage = label.drawable:getFont() == label:getFont()
       GAME:setLanguage(languageCode)
@@ -566,5 +586,6 @@ testAHintsButtonIsAtLeastRound()
 testTheHintBarHidesForTouch()
 testTheHintBarIsDrawnForTheDeviceOnTheFrameItChanges()
 testTheTabHintNamesBothWays()
+testTheHintsFitANarrowScreenInEveryLanguage()
 testTheHintBarFollowsTheLanguage()
 testAHintKeptFromBeforeFollowsTheLanguage()

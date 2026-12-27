@@ -129,32 +129,18 @@ Flags are saved in the flags subdirectory.
 Flags will be displayed during character selection on characters that specify a flag in their config.json.
 Only these flags are loaded: cn, de, es, fr, gb, in, it, jp, pt and us. A flag your theme does not provide falls back to the default theme's.  
 
-#### Character Selection Cursor
+#### Player Number
 
-The character selection cursor is made from 2 different images that are alternately being drawn on various occasions.  
-A general recommendation is to use a more transparent version for the second image.  
-
-For player 1:
-p1_select_screen_cursor1
-p1_select_screen_cursor2
-
-For player 2:
-p2_select_screen_cursor1
-p2_select_screen_cursor2
-
-#### Character Selection Player Indicator 
-
-Various selection submenus have a marker to show which player the setting belongs to.  
+Each local player's settings in character select, and their box for picking an input device, have a marker with the player's number.  
 The image used for this is called p1 or p2 respectively for each player number.  
 Recommended size: 36x28px (2x resolution)  
 An image of another size is scaled to fit the same space, keeping its aspect ratio. Leave no transparent border around the number, as it makes the number smaller.
 
 #### Button Overlays
 
-`loading` will be displayed on top of the player tile if the selected character of the player is still being loaded.
-`ready` will be displayed on top of the player tile when the player has loaded all assets and readied up.  
-Additionally it used ingame during the countdown.
-`super` will be displayed on top of a character tile when holding the selection key and the character is super selectable.
+`loading` is displayed beside the name of a player in character select, or on top of an opponent's character, while the mods they picked are still being loaded.  
+`ready` is displayed ingame during the countdown.  
+`super` is displayed on the characters in the character picker that have a super select, and sweeps over the character while the selection key is held.
 
 #### Icons
 

@@ -55,6 +55,20 @@ local function testAReplayPlaysAndCanBePaused()
   logger.trace("passed test testAReplayPlaysAndCanBePaused")
 end
 
+local function testAdvancingAFrameKeepsThePauseScreen()
+  local game = ReplayGameScene.createFromReplay(ReplayV3.createFromTable(FileUtils.readJsonFile(replayPath), true))
+  local match = game.match
+  assert(not game.pauseScreen.isVisible, "a playing replay shows no pause screen")
+  match:togglePause()
+  local clock = match.engine.clock
+  game.frameAdvance = true
+  game:update(1 / 60)
+  assert(match.engine.clock == clock + 1, "the paused replay advances a frame")
+  assert(match.isPaused and game.pauseScreen.isVisible, "the replay stays paused, showing its pause screen")
+  match:deinit()
+  logger.trace("passed test testAdvancingAFrameKeepsThePauseScreen")
+end
+
 local function testRewindingFromTheEndTakesTheWinBack()
   withEndedReplayGame(function(game, winner, winsBefore)
     assert(winner.wins == winsBefore + 1, "the winner is credited with the win at the end")
@@ -206,6 +220,7 @@ end
 
 logger.info("running ReplayGameTests")
 testAReplayPlaysAndCanBePaused()
+testAdvancingAFrameKeepsThePauseScreen()
 testRewindingFromTheEndTakesTheWinBack()
 testReachingTheEndAgainCreditsTheWinOnce()
 testRewindingWhilePausedAtTheEndWaitsForAFrame()

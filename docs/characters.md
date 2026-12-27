@@ -151,7 +151,7 @@ The folder name will be displayed if this value is missing.
 ### Super select configuration
 
 Super select is a mechanism that aims to provide a cohesive visual experience to the user by making it possible to automatically select a stage and/or panels upon character selection.
-Upon holding the selection on a character in character select, a SUPER text will appear above. 
+A character with a super select has a SUPER badge in the character picker. Upon holding the selection on it, the SUPER text sweeps over the character. 
 If the selection is held long enough for it to fill up, the stage/panels stated in the config.json will automatically be selected.
 The player can always opt out of super selection by only short tapping a character selection.
 

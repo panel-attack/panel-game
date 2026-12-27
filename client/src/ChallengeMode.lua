@@ -4,7 +4,6 @@ local ChallengeModePlayer = require("client.src.ChallengeModePlayer")
 local ChallengeRun = require("client.src.ChallengeRun")
 local GameModes = require("common.data.GameModes")
 local levelPresets = require("common.data.LevelPresets")
-local Game1pChallengeScene = require("client.src.scenes.Game1pChallengeScene")
 local BattleRoom = require("client.src.BattleRoom")
 local save = require("client.src.save")
 local fileUtils = require("client.src.FileUtils")
@@ -44,7 +43,7 @@ local ChallengeMode = class(
 ---@param run ChallengeRun?
 ---@return ChallengeMode
 function ChallengeMode.create(difficulty, save, run)
-  return ChallengeMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_CHALLENGE), Game1pChallengeScene, difficulty, save, run)
+  return ChallengeMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_CHALLENGE), nil, difficulty, save, run)
 end
 
 ChallengeMode.numDifficulties = 8
@@ -183,6 +182,11 @@ function ChallengeMode:getSceneParameters(match, matchSceneParameters)
   local sceneParams = BattleRoom.getSceneParameters(self, match, matchSceneParameters)
   sceneParams.challengeMode = self
   return sceneParams
+end
+
+---@return string # the difficulty and the stage, already translated
+function ChallengeMode:getOpponentText()
+  return self.difficultyName .. " · " .. loc("challenge_stage") .. " " .. loc("challenge_stage_of", self.run.stageIndex, #self.stages)
 end
 
 -- Saves the stage as lost before it can be played, so that quitting the game during it cannot avoid the continue

@@ -20,6 +20,7 @@ local DRAW_STATES = {"default", "dashed", "highlighted"}
 ---@class MenuItemBadgeOptions : UiElementOptions
 ---@field value string the already translated value
 ---@field caption string? the already translated line over the value naming it, such as Best; nil for a badge of one line
+---@field valueFontSize integer? 17 by default, or 15 for a pill
 ---@field isDashed boolean? whether it is drawn dashed, as a note on what its row is for rather than a value the row shows
 ---@field isHighlighted boolean? whether it is drawn filled with the picked color, as for something the player is asked to answer
 ---@field isAction boolean? whether it names what running its row does, such as Challenge: a pill as wide as every action's
@@ -59,11 +60,11 @@ function(self, options)
                               Theme.FONT_NAMES.STRONG, self:getCaptionColorName(false))
     self:addChild(self.captionLabel)
   end
-  local valueFontSize = BOX_VALUE_FONT_SIZE
+  local defaultFontSize = BOX_VALUE_FONT_SIZE
   if self.isPill then
-    valueFontSize = PILL_VALUE_FONT_SIZE
+    defaultFontSize = PILL_VALUE_FONT_SIZE
   end
-  self.label = Label({text = options.value, translate = false, fontSize = valueFontSize},
+  self.label = Label({text = options.value, translate = false, fontSize = options.valueFontSize or defaultFontSize},
                      Theme.FONT_NAMES.STRONG, self:getValueColorName(false))
   self:addChild(self.label)
 end, UIElement)

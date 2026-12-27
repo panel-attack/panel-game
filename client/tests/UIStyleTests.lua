@@ -628,7 +628,7 @@ local function withRealDefaultTheme(selectedTheme, test)
   end
 end
 
--- Returns the states the UI style file has drawables for, after the default state every element has
+-- Returns the states the UI style file has drawables for, after the default state, in which one without states draws
 ---@param file UIStyleFile
 ---@return string[]
 local function statesOfFile(file)
@@ -659,7 +659,8 @@ local function isAnythingDrawn(pixels)
 end
 
 -- Every UI style file of the default theme loads and draws over a rect in each state it has drawables for, whatever its art is,
--- and draws something in one of them at least. A state can draw nothing, as a choice that isn't picked shows its group's well.
+-- and draws something in one of them at least, once a second passed for art that draws itself in. A state can draw nothing, as a
+-- choice that isn't picked shows its group's well.
 local function testEveryDefaultThemeFileDrawsInEachOfItsStates()
   local fileNames = love.filesystem.getDirectoryItems(Theme.defaultThemeDirectoryPath .. "/" .. UIStyle.FOLDER)
   table.sort(fileNames)
@@ -672,6 +673,7 @@ local function testEveryDefaultThemeFileDrawsInEachOfItsStates()
       for _, state in ipairs(states) do
         style:update(0, 120, 40, state)
         style:resize(120, 40)
+        style:update(1, 120, 40, state)
         local pixels = pixelsDrawnBy(120, 40, function()
           style:draw()
         end)
@@ -679,6 +681,32 @@ local function testEveryDefaultThemeFileDrawsInEachOfItsStates()
       end
       assert(drawsSomething, fileName .. " should draw something in one of its states at least")
     end
+  end
+end
+
+-- Returns what the default theme's ready row draws over a rect of the given width in the state, with room around it, the given
+-- seconds after it got into the state
+---@param width number
+---@param state string
+---@param seconds number
+---@return love.ImageData
+local function pixelsOfReadyRow(width, state, seconds)
+  local style = UIStyle("ReadyMenuItem", {"default", "selected", "pressed", "ready", "readyPressed"})
+  style:update(0, width, 56, state)
+  style:resize(width, 56)
+  style:update(seconds, width, 56, state)
+  return pixelsDrawnBy(800, 96, function()
+    love.graphics.translate(80, 20)
+    style:draw()
+  end)
+end
+
+-- Nothing is left of the glint that crosses a row whose player got ready once it has crossed, up to the widest column
+local function testReadyGlintLeavesNothing()
+  for _, width in ipairs({160, 300, 436}) do
+    local selected = pixelsOfReadyRow(width, "selected", 1)
+    local difference = TestUtils.largestPixelDifference(pixelsOfReadyRow(width, "ready", 1), selected)
+    assert(difference < 0.01, "A ready row " .. width .. " wide still differs by " .. difference .. " once its glint has crossed")
   end
 end
 
@@ -691,7 +719,7 @@ local function testEveryElementCanBeInEachStateOfItsDefaultThemeFile()
     local kind = ui[kindName]
     if type(kind) == "table" and kind.uiStyle and kind.getAllDrawStates then
       local elementStates = kind.getAllDrawStates(kind)
-      for _, state in ipairs(statesOfFile(themes[config.theme]:getUIStyleFile(kind.uiStyle))) do
+      for _, state in ipairs(tableUtils.getKeys(themes[config.theme]:getUIStyleFile(kind.uiStyle).states)) do
         assert(tableUtils.contains(elementStates, state),
                kindName .. " is never in the state " .. state .. " that " .. kind.uiStyle .. ".json draws")
       end
@@ -969,6 +997,7 @@ local function runAllTests()
   if love.graphics.isActive() then
     withRealDefaultTheme(consts.DEFAULT_THEME_ID, testEveryDefaultThemeFileDrawsInEachOfItsStates)
     withRealDefaultTheme("UIStylePlainTheme", testEveryDefaultThemeFileDrawsInEachOfItsStates)
+    withRealDefaultTheme(consts.DEFAULT_THEME_ID, testReadyGlintLeavesNothing)
     withRealDefaultTheme(consts.DEFAULT_THEME_ID, testEveryElementCanBeInEachStateOfItsDefaultThemeFile)
     withTestThemes(testDrawablesPlacedFromTheRectFollowItsSize)
     withTestThemes(testSizedFileIsDrawnScaledDownToFitTheRect)

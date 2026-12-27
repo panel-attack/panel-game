@@ -41,8 +41,7 @@ end
 ---@field card MenuCard
 ---@field backButton RoundIconButton the back arrow left of the name, which takes the card away
 ---@field nameLabel Label
----@field leaguePicture ImageContainer? the picture of the player's league, nil without a league ladder, a rating or a picture
----@field ratingCaption LeagueRatingCaption? the player's versus rating over the picture, nil without one
+---@field leagueRating LeagueRatingPicture? the player's versus rating with their league, nil without one
 ---@field menu Menu the rows of the modes
 ---@field connectionWarning ConnectionWarning your and their pings, shown while one makes rollback likely
 ---@field note Label how challenges work
@@ -104,23 +103,10 @@ function ChallengeOverlay:createHeader(player)
   header:addChild(self.nameLabel)
   local versusRating = player.player:getRating(GameModes.IDs.TWO_PLAYER_VS)
   if versusRating then
-    local rating = versusRating.rating
-    local leagueName = self.netClient:getLeagueName(rating)
-    local picture = nil
-    if leagueName then
-      picture = GAME.theme:loadLeaguePicture(leagueName)
-    end
-    local pictureRoom = ui.UiElement({layoutRules = {sizing = Layout.fixedSize(LEAGUE_PICTURE_SIZE, LEAGUE_PICTURE_SIZE)}})
-    if picture then
-      local leaguePicture = ui.ImageContainer({image = picture,
-                                              layoutRules = {sizing = Layout.fixedSize(LEAGUE_PICTURE_SIZE, LEAGUE_PICTURE_SIZE)}})
-      self.leaguePicture = leaguePicture
-      pictureRoom = leaguePicture
-    end
-    local ratingCaption = ui.LeagueRatingCaption({rating = rating, leagueName = leagueName, fontSize = RATING_FONT_SIZE})
-    self.ratingCaption = ratingCaption
-    pictureRoom:addChild(ratingCaption)
-    header:addChild(pictureRoom)
+    local leagueRating = ui.LeagueRatingPicture({size = LEAGUE_PICTURE_SIZE, fontSize = RATING_FONT_SIZE})
+    self.leagueRating = leagueRating
+    leagueRating:showRating(versusRating.rating, self.netClient:getLeagueName(versusRating.rating))
+    header:addChild(leagueRating)
   end
   return header
 end

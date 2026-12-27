@@ -98,7 +98,51 @@ local function testResizingTheCanvasToANewScaleReloadsTheImages()
   logger.trace("passed test testResizingTheCanvasToANewScaleReloadsTheImages")
 end
 
+-- Turning an Android phone, whose window LÖVE measures in pixels, changes the canvas's shape and not its scale
+local function testTurningAnAndroidPhoneLaysOutInPointsWithoutReloadingTheImages()
+  withSceneOnStack(function()
+    local getOS, getMode, getNativeDPIScale = love.system.getOS, love.window.getMode, love.window.getNativeDPIScale
+    local updateMode, getPixelDimensions = love.window.updateMode, love.graphics.getDimensions
+    local gameScaleType, refresh = config.gameScaleType, GAME.refreshCanvasAndImagesForNewScale
+    local windowWidth, windowHeight = 720, 1478
+    local reloads = 0
+    love.system.getOS = function() return "Android" end
+    love.window.getMode = function() return windowWidth, windowHeight, {} end
+    love.window.getNativeDPIScale = function() return 1.75 end
+    love.window.updateMode = function() return true end
+    love.graphics.getDimensions = function() return windowWidth, windowHeight end
+    config.gameScaleType = "auto"
+    GAME.refreshCanvasAndImagesForNewScale = function() reloads = reloads + 1 end
+    DebugSettings.set("canvasMatchesWindow", true)
+
+    GAME:resizeCanvasForDebugSetting()
+    local uprightWidth, uprightHeight = GAME:getCanvasSize()
+    local uprightScale = GAME.canvasXScale
+    reloads = 0
+    windowWidth, windowHeight = 1520, 636
+    GAME:onWindowResize(windowWidth, windowHeight)
+    local sidewaysWidth, sidewaysHeight = GAME:getCanvasSize()
+    local sidewaysScale = GAME.canvasXScale
+    local reloadsFromTurning = reloads
+
+    DebugSettings.set("canvasMatchesWindow", false)
+    GAME:resizeCanvasForDebugSetting()
+    love.system.getOS, love.window.getMode, love.window.getNativeDPIScale = getOS, getMode, getNativeDPIScale
+    love.window.updateMode, love.graphics.getDimensions = updateMode, getPixelDimensions
+    config.gameScaleType = gameScaleType
+    GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+    GAME.refreshCanvasAndImagesForNewScale = refresh
+
+    assert(uprightWidth == 410 and uprightHeight == 844, "upright, the canvas is " .. uprightWidth .. "x" .. uprightHeight)
+    assert(sidewaysWidth == 868 and sidewaysHeight == 362, "sideways, the canvas is " .. sidewaysWidth .. "x" .. sidewaysHeight)
+    assert(uprightScale == 1.75 and sidewaysScale == 1.75, "the scales are " .. uprightScale .. " and " .. sidewaysScale)
+    assert(reloadsFromTurning == 0, "turning the phone reloaded the images " .. reloadsFromTurning .. " times")
+  end)
+  logger.trace("passed test testTurningAnAndroidPhoneLaysOutInPointsWithoutReloadingTheImages")
+end
+
 logger.info("running CanvasSizeTests")
 testResizingTheCanvasResizesTheScenesAndANewSceneTakesItsSize()
 testTheDebugSettingSizesTheCanvasToTheWindowAndBack()
 testResizingTheCanvasToANewScaleReloadsTheImages()
+testTurningAnAndroidPhoneLaysOutInPointsWithoutReloadingTheImages()

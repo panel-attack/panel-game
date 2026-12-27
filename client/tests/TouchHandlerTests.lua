@@ -281,38 +281,6 @@ local function testATapIsFromThePlayerWhoseInputDeviceIsTouch()
   logger.trace("passed test testATapIsFromThePlayerWhoseInputDeviceIsTouch")
 end
 
-local function testATouchPlayersGridCursorIsHidden()
-  withTouchPlayer(function(holder, player)
-    local grid = ui.Grid({unitSize = 50, gridWidth = 2, gridHeight = 1})
-    for x = 1, 2 do
-      local button = square(40)
-      button.activate = function() end
-      grid:createElementAt(x, 1, 1, 1, "button" .. x, button)
-    end
-    holder:addChild(grid)
-    local frameImages = {{getDimensions = function() return 8, 8 end}, {getDimensions = function() return 8, 8 end}}
-    local cursor = ui.GridCursor({grid = grid, player = player, frameImages = frameImages})
-    holder:focusChild(cursor, player.inputSource)
-    layOut()
-    touchHandler:touch(175, 125)
-    touchHandler:release(175, 125)
-
-    local draws = 0
-    local drawQuad = GraphicsUtil.drawQuad
-    GraphicsUtil.drawQuad = function() draws = draws + 1 end
-    local ok, err = pcall(function()
-      for _ = 1, 32 do
-        cursor:drawSelf()
-      end
-    end)
-    GraphicsUtil.drawQuad = drawQuad
-    assert(ok, err)
-    assert(draws == 0, "a touch player's cursor should not be drawn")
-    assert(cursor.selectedGridPos.x == 1, "a tap should not move the cursor")
-  end)
-  logger.trace("passed test testATouchPlayersGridCursorIsHidden")
-end
-
 local function testATouchOnAnElementHiddenSinceReleasesNothing()
   withHolder(function(holder)
     local calls = {}
@@ -527,6 +495,5 @@ testALongDragHandsTheTouchToTheParentThatDrags()
 testAnElementThatDragsGetsEveryDrag()
 testATouchSelectsTheChildInAParentThatSelects()
 testATapIsFromThePlayerWhoseInputDeviceIsTouch()
-testATouchPlayersGridCursorIsHidden()
 testATouchOnAnElementHiddenSinceReleasesNothing()
 testATouchOnAnElementUnderAParentDisabledSinceReleasesNothing()

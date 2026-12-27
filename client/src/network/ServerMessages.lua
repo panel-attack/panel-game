@@ -202,6 +202,7 @@ function ServerMessages.sanitizeServerMessage(message)
       roomNumber = message.content.roomNumber,
       stageId = message.content.stage,
       ranked = message.content.ranked,
+      reasons = message.content.reasons,
       winCounts = winCounts,
       players = players,
       gameMode = message.content.gameMode,
@@ -223,6 +224,7 @@ function ServerMessages.sanitizeServerMessage(message)
     return {
       create_room = true,
       ranked = message.content.ranked,
+      reasons = message.content.reasons,
       players = players,
       roomNumber = message.content.roomNumber,
       gameMode = message.content.gameMode

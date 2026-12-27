@@ -429,6 +429,15 @@ function Game:handleResize(newWidth, newHeight, scaleShownSeconds)
   end
 end
 
+-- Fits the game to the window's new size in pixels. A canvas that follows the window is resized first, as fitting the old one
+-- would reload every image for a scale it has only until the next frame.
+---@param newWidth integer
+---@param newHeight integer
+function Game:onWindowResize(newWidth, newHeight)
+  self:resizeCanvasForDebugSetting()
+  self:handleResize(newWidth, newHeight)
+end
+
 function Game:onJoystickAdded(joystick)
   local isNotConfigured = self.input:onJoystickAdded(joystick)
   local isControlsScreenOpen = self.navigationStack:isTopScene(InputConfigMenuScene)
@@ -715,6 +724,20 @@ end
 
 local windowFlags = {}
 
+-- Returns the window's size in points, the units the design boards measure screens in, and how many pixels a point has.
+-- LÖVE gives the size in points except on Android, where it is in pixels.
+---@return number width
+---@return number height
+---@return number pixelsPerPoint
+local function getWindowSizeInPoints()
+  local width, height = love.window.getMode(windowFlags)
+  if love.system.getOS() == "Android" then
+    local pixelsPerPoint = love.window.getNativeDPIScale()
+    return math.floor(width / pixelsPerPoint), math.floor(height / pixelsPerPoint), pixelsPerPoint
+  end
+  return width, height, love.graphics.getDimensions() / width
+end
+
 local SMALLEST_PHONE_SHORT_SIDE = 320
 
 -- Sets the smallest width and height the player can make the window
@@ -727,24 +750,23 @@ end
 -- Sizes the canvas to the window while the debug setting asks for it, following the window's resizes down to the smallest
 -- phone's short side square, which the window can't be made smaller than meanwhile, and back to 1280x720 when it's turned off
 function Game:resizeCanvasForDebugSetting()
-  local isSizedToWindow = DebugSettings.doesCanvasMatchWindow()
-  if isSizedToWindow then
-    if not self.isCanvasSizedToWindow then
+  local wasSizedToWindow = self.isCanvasSizedToWindow
+  self.isCanvasSizedToWindow = DebugSettings.doesCanvasMatchWindow()
+  if self.isCanvasSizedToWindow then
+    if not wasSizedToWindow then
       setWindowMinimumSize(SMALLEST_PHONE_SHORT_SIDE)
     end
-    -- the window's size in the system's units, points on macOS and phones, as the design boards measure screens
-    local windowWidth, windowHeight = love.window.getMode(windowFlags)
+    local windowWidth, windowHeight = getWindowSizeInPoints()
     windowWidth = math.max(windowWidth - windowWidth % 2, SMALLEST_PHONE_SHORT_SIDE)
     windowHeight = math.max(windowHeight - windowHeight % 2, SMALLEST_PHONE_SHORT_SIDE)
     local canvasWidth, canvasHeight = self:getCanvasSize()
     if canvasWidth ~= windowWidth or canvasHeight ~= windowHeight then
       self:setCanvasSize(windowWidth, windowHeight)
     end
-  elseif self.isCanvasSizedToWindow then
+  elseif wasSizedToWindow then
     setWindowMinimumSize(1)
     self:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   end
-  self.isCanvasSizedToWindow = isSizedToWindow
 end
 
 -- Returns the largest scale that shows the whole canvas in the window.
@@ -786,6 +808,10 @@ function Game:updateCanvasPositionAndScale(newWindowWidth, newWindowHeight)
   elseif config.gameScaleType == "fixed" then
     self.canvasXScale = config.gameScaleFixedValue
     self.canvasYScale = config.gameScaleFixedValue
+  elseif self.isCanvasSizedToWindow then
+    local _, _, pixelsPerPoint = getWindowSizeInPoints()
+    self.canvasXScale = math.min(pixelsPerPoint, self:getFitScale(newWindowWidth, newWindowHeight))
+    self.canvasYScale = self.canvasXScale
   elseif config.gameScaleType == "auto" then
     local availableScales = shallowcpy(self.automaticScales)
     -- a window too small for every step fits the canvas instead, as on phones whose system bars leave less than 720 pixels

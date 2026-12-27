@@ -198,6 +198,7 @@ local spectateRequestGrantedTemplate = {
   content = {
     roomNumber = 0,
     ranked = nil,
+    reasons = nil,
     replay = nil,
     stage = nil,
     players = nil
@@ -215,6 +216,7 @@ function ServerProtocol.spectateRequestGranted(room, replay)
   content.roomNumber = room.roomNumber
   content.gameMode = room.gameMode
   content.ranked = (replay and replay.metadata.ranked or room.ranked)
+  content.reasons = room.rankedReasons
   content.replay = replay
   content.stage = (replay and replay.metadata.stageId or nil)
   local players = {}
@@ -243,6 +245,7 @@ local createRoomTemplate = {
   content = {
     roomNumber = 0,
     ranked = nil,
+    reasons = nil,
     players = nil
   },
 }
@@ -254,6 +257,7 @@ function ServerProtocol.createRoom(room)
   local content = createRoomMessage.content
   content.roomNumber = room.roomNumber
   content.ranked = room.ranked
+  content.reasons = room.rankedReasons
   content.gameMode = room.gameMode
   local players = {}
   content.players = players

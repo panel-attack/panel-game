@@ -17,11 +17,6 @@ Layout.TOUCH_TARGET_SIZE = 44
 -- the floating rule of an element left out of its parent's flow, taking no room there, usually while it is hidden
 ---@type LayoutFloating
 Layout.OUT_OF_FLOW = {attachTo = "parent"}
----@type LayoutRules
-Layout.COLUMN_SELECTION_RULES = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}}
--- a selection putting its players' elements side by side as tall as its cell, centered on each other
----@type LayoutRules
-Layout.ROW_SELECTION_RULES = {sizing = {vertical = Layout.GROW}, childAlignment = Layout.CENTER_VERTICALLY}
 
 -- A sizing of exactly the size
 ---@param size number

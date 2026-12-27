@@ -144,7 +144,7 @@ You can use the Ctrl+Shift+Alt+S shortcut to reload stage graphics in the game.
 
 ### thumbnail
 
-The thumbnail that displays in the stage selection carousel inside of character selection.  
+The thumbnail that displays for the stage in match setup.  
   
 Aspect ratio: 16:9  
 Recommended size: 160x90px
