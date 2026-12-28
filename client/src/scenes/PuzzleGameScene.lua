@@ -17,14 +17,10 @@ local Layout = require("client.src.ui.Layout")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local SoundController = require("client.src.music.SoundController")
 
--- below the goal and help displays, which grow downwards from 358 and 490
-local HINT_BUTTON_Y = 640
 local GOAL_DISPLAY_Y = 358
 -- the help display sits here, or this far under a goal display reaching past it
 local HELP_DISPLAY_Y = 490
 local GOAL_HELP_GAP = 8
-local HINT_BUTTON_WIDTH = 120
-local HINT_BUTTON_HEIGHT = 48
 
 -- Scene for a puzzle mode instance of the game
 ---@class PuzzleGameScene : GameBaseScene
@@ -39,7 +35,7 @@ local HINT_BUTTON_HEIGHT = 48
 ---@field puzzleGoalDisplay PuzzleGoalDisplay?
 ---@field puzzleHelpDisplay PuzzleHelpDisplay?
 ---@field puzzleDisplays UiElement? the goal box over the help box, right of the stack
----@field hintButton TextButton? the button a touch player taps for a hint, as they have no hint key
+---@field helpAction ("puzzleHint"|"puzzleSolution")? what the player can ask for, nil without a solution or while it plays
 ---@field queuedInputs string[] Queue of inputs to be fed one per frame
 ---@field inputQueueIndex integer Current position in the input queue
 ---@field hintUsed boolean Whether a hint has been used for this puzzle
@@ -183,10 +179,6 @@ function PuzzleGameScene:customLoad()
     if puzzleDisplays then
       puzzleDisplays:setVisibility(not match.isPaused)
     end
-    local hintButton = self.hintButton
-    if hintButton then
-      hintButton:setVisibility(not match.isPaused)
-    end
   end)
   
   local currentPuzzle = self:getCurrentPuzzle()
@@ -226,10 +218,12 @@ function PuzzleGameScene:customLoad()
     self.puzzleHelpDisplay = puzzleHelpDisplay
     puzzleDisplays:addChild(puzzleHelpDisplay)
 
-    -- a touch player has no hint key; a solution's playback match is a controller stack and gets no button
-    if stack.engine.inputMethod == "touch" and currentPuzzle.solution then
-      local isMovePuzzle = currentPuzzle.puzzleType == Puzzle.PUZZLE_TYPES.moves
-      self:createHintButton(stackRightEdge + 2, HINT_BUTTON_Y, isMovePuzzle and "puzzle_help_hint_button" or "puzzle_help_solution_button")
+    if currentPuzzle.solution and not self.hintUsed then
+      if currentPuzzle.puzzleType == Puzzle.PUZZLE_TYPES.moves then
+        self.helpAction = "puzzleHint"
+      else
+        self.helpAction = "puzzleSolution"
+      end
     end
 
     -- If solution is playing (non-move puzzle with hint used), show the hint state
@@ -239,25 +233,46 @@ function PuzzleGameScene:customLoad()
   end
 end
 
--- Add the button a touch player taps for a hint, or for the solution of a puzzle that has no swap hints
----@param x number
----@param y number
----@param labelKey string localization key of the button's text
-function PuzzleGameScene:createHintButton(x, y, labelKey)
-  self.hintButton = ui.TextButton({
-    layoutRules = {
-      sizing = Layout.fixedSize(HINT_BUTTON_WIDTH, HINT_BUTTON_HEIGHT),
-      floating = Layout.floatAt("leftTop", x, y)
-    },
-    label = ui.Label.createBody({text = labelKey, fontSize = 20}),
-    onClick = function()
-      local puzzleHelpDisplay = self.puzzleHelpDisplay
-      if puzzleHelpDisplay and not self.match.ended and not self.match.isPaused then
-        puzzleHelpDisplay:requestHint()
-      end
+-- Does what the key or button of the hint does
+---@param action HintAction
+function PuzzleGameScene:doHintAction(action)
+  if action == "resetPuzzle" then
+    self:resetIfPlaying()
+  elseif action == "puzzleHint" or action == "puzzleSolution" then
+    local puzzleHelpDisplay = self.puzzleHelpDisplay
+    if puzzleHelpDisplay and self:isBeingPlayed() then
+      puzzleHelpDisplay:requestHint()
     end
-  })
-  self.uiRoot:addChild(self.hintButton)
+  else
+    GameBaseScene.doHintAction(self, action)
+  end
+end
+
+-- Returns whether the puzzle is neither paused nor over
+---@return boolean
+function PuzzleGameScene:isBeingPlayed()
+  return not self.match.ended and not self.match.isPaused
+end
+
+-- Starts the puzzle over unless it is paused or has ended
+function PuzzleGameScene:resetIfPlaying()
+  if self:isBeingPlayed() then
+    self:playValidationSfx()
+    self:resetPuzzle()
+  end
+end
+
+-- Adds the puzzle's own controls to the match's while it is played, and keeps them named while a reset starts it over
+---@return HintAction[]
+function PuzzleGameScene:getHintActions()
+  local isOver = self.match.ended and not self.isResetting
+  if self.match.isPaused or isOver then
+    return GameBaseScene.getHintActions(self)
+  end
+  local actions = {"resetPuzzle"}
+  actions[#actions + 1] = self.helpAction
+  actions[#actions + 1] = "pause"
+  return actions
 end
 
 function PuzzleGameScene:runGame(dt)
@@ -277,21 +292,15 @@ function PuzzleGameScene:customRun()
   end
   local inputSource = self.player.inputSource
   local puzzleHelpDisplay = self.puzzleHelpDisplay
-  if puzzleHelpDisplay and inputSource:isAnyPressed() then
-    puzzleHelpDisplay:resetIdleTimer()
-  end
 
   if inputSource:isPressed(UIKeyPress.RESET_PUZZLE) then
-    if not self.match.ended and not self.match.isPaused then
-      self:playValidationSfx()
-      self:resetPuzzle()
-    end
+    self:resetIfPlaying()
   end
   
   if puzzleHelpDisplay then
     if not inputSource:isHeld(UIKeyPress.SHOW_PUZZLE_HELP) then
       puzzleHelpDisplay:onTauntUp()
-    elseif not self.match.ended and not self.match.isPaused then
+    elseif self:isBeingPlayed() then
       puzzleHelpDisplay:onTauntDown()
     end
   end

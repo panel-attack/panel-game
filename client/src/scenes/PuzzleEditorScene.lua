@@ -252,9 +252,8 @@ function PuzzleEditorScene:createEditorControls()
   controls[#controls + 1] = titleRow
 
   controls[#controls + 1] = ui.Label.createBody({
-    text = "Panel Type:",
-    fontSize = 12,
-    translate = false
+    text = "pz_editor_panel_type",
+    fontSize = 12
   })
 
   self.palettePanel = self:createPaletteButtons()
@@ -597,6 +596,12 @@ function PuzzleEditorScene:editPanel(row, column, newColor)
   end
 end
 
+-- The editor has buttons for what it offers, and its panel palette names its keys
+---@return HintAction[]
+function PuzzleEditorScene:getHintActions()
+  return {}
+end
+
 function PuzzleEditorScene:keypressed(key)
   if key == "escape" then
     if self.hasUnsavedChanges then
@@ -607,11 +612,10 @@ function PuzzleEditorScene:keypressed(key)
   elseif key == "s" and (love.keyboard.isDown("lctrl") or love.keyboard.isDown("rctrl")) then
     self:savePuzzle()
   elseif key >= "0" and key <= "9" then
-    local newType = tonumber(key)
-    if newType then
-      self.selectedPanelType = newType
+    local color = tonumber(key)
+    if color then
+      self:selectPanelType(color)
     end
-    self:updatePaletteSelection()
   end
 end
 

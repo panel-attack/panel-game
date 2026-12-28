@@ -349,8 +349,12 @@ function MatchSetupScene:getHintActions()
   elseif #self.columns == 0 then
     return {"leave"}
   end
-  local isLeaving = tableUtils.trueForAll(self.columns, PlayerColumn.isBackLeaving)
-  return {isLeaving and "leave" or "back", "open"}
+  if tableUtils.trueForAll(self.columns, PlayerColumn.isBackLeaving) then
+    return {"leave", "open"}
+  elseif tableUtils.trueForAll(self.columns, PlayerColumn.isReady) then
+    return {"unready"}
+  end
+  return {"back", "open"}
 end
 
 function MatchSetupScene:refresh()

@@ -39,5 +39,16 @@ local function testTheGameViewFitsInsideTheEditorsRow()
   logger.trace("passed test testTheGameViewFitsInsideTheEditorsRow")
 end
 
+-- A number key picks its panel type out of the cursor and garbage tools too, as the palette's button does
+local function testANumberKeyPicksThePanelTypeFromAnyTool()
+  local editor = setmetatable({paletteButtons = {}, playValidationSfx = function() end, cursorMode = true, garbageMode = true,
+                               shockGarbageMode = true}, {__index = PuzzleEditorScene})
+  editor:keypressed("3")
+  assert(editor.selectedPanelType == 3, "3 picks type 3, not " .. tostring(editor.selectedPanelType))
+  assert(not editor.cursorMode and not editor.garbageMode and not editor.shockGarbageMode, "the other tools are let go of")
+  logger.trace("passed test testANumberKeyPicksThePanelTypeFromAnyTool")
+end
+
 testEditorControlLabelsHaveTranslations()
+testANumberKeyPicksThePanelTypeFromAnyTool()
 testTheGameViewFitsInsideTheEditorsRow()

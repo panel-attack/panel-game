@@ -345,6 +345,11 @@ function PlayerColumn:getWaitingText()
   return self.player.hasLoaded and "" or loc("ss_loading")
 end
 
+---@return boolean # whether the player is ready, which back takes back
+function PlayerColumn:isReady()
+  return self.player.settings.wantsReady == true
+end
+
 ---@return boolean # whether back leaves the room rather than going back within the column
 function PlayerColumn:isBackLeaving()
   return not self.picker and not self.player.settings.wantsReady

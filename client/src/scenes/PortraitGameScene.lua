@@ -11,16 +11,11 @@ local TOUCHED_STACK_SCALE_AT_720_WIDE = 5
 local MAX_RAISE_BUTTON_WIDTH = 70
 
 local PortraitGameScene = class(function(self, sceneParams)
+  self.hintCorner = "leftTop"
 end,
 GameBaseScene)
 
 PortraitGameScene.name = "PortraitGameScene"
-
----@param player Player
----@return boolean
-local function isPlayedByTouch(player)
-  return player.isLocal and player.human and player.settings.inputMethod == "touch"
-end
 
 ---@param match ClientMatch
 local function getTimer(match)
@@ -198,7 +193,7 @@ function PortraitGameScene:flipToPortrait()
   end
 
   for _, player in ipairs(self.match.players) do
-    if isPlayedByTouch(player) then
+    if player:isLocalTouchPlayer() then
       self:addRaiseButton(self.match:getStackOfPlayer(player))
     end
   end
@@ -236,7 +231,7 @@ function PortraitGameScene:layOutStacks()
 
   for _, player in ipairs(self.match.players) do
     local stack = self.match:getStackOfPlayer(player)
-    if isPlayedByTouch(player) then
+    if player:isLocalTouchPlayer() then
       stack.gfxScale = TOUCHED_STACK_SCALE_AT_720_WIDE * canvasScale
       local frameX = (canvasWidth - stack:canvasWidth()) / 2
       stack:moveToPosition(frameX, canvasHeight - stack:canvasHeight())
@@ -267,7 +262,7 @@ function PortraitGameScene:returnToLandscape()
     end
   end
   for _, player in ipairs(self.match.players) do
-    if isPlayedByTouch(player) then
+    if player:isLocalTouchPlayer() then
       self.match:getStackOfPlayer(player).gfxScale = 3
     end
   end

@@ -14,6 +14,7 @@ local TrackRecorder = require("client.tests.TrackRecorder")
 local TestUtils = require("common.tests.TestUtils")
 local logger = require("common.lib.logger")
 local TestScreen = require("client.tests.TestScreen")
+local InputSource = require("client.src.input.InputSource")
 
 -- a clear puzzle that has a recorded solution, so it plays the solution back at the solution level
 local function clearPuzzleWithSolution()
@@ -222,6 +223,130 @@ local function testAPuzzleWithoutHelpHidesItsHelpBox()
   logger.trace("passed test testAPuzzleWithoutHelpHidesItsHelpBox")
 end
 
+-- Returns the hints the puzzle's game names, in order
+---@param game PuzzleGameScene
+---@return string
+local function describeHints(game)
+  return table.concat(game:getHintActions(), " ")
+end
+
+-- Runs the test on a puzzle game played by touch
+---@param test fun(game: PuzzleGameScene, bar: HintBar, battleRoom: BattleRoom)
+local function withTouchedPuzzleGame(test)
+  withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom)
+    player.settings.inputMethod = "touch"
+    game:tellHintsChanged()
+    test(game, game.navigationStack.hintBar, battleRoom)
+  end)
+end
+
+-- Taps the button of the action on the hint bar
+---@param bar HintBar
+---@param action HintAction
+local function tapHint(bar, action)
+  for _, button in ipairs(bar.buttons) do
+    if button.action == action then
+      button:activate(InputSource.anyPlayer)
+      return
+    end
+  end
+  error("the bar has no " .. action .. " button")
+end
+
+local function testAPuzzleNamesItsKeysFromTheStart()
+  withPuzzleGame(clearPuzzleWithSolution(), 3, function(game)
+    local bar = game.navigationStack.hintBar
+    TestUtils.assertEqual(describeHints(game), "resetPuzzle puzzleSolution pause", "The hints of a clear puzzle")
+    TestUtils.assertEqual(#bar.hints, 3, "The hints on the bar")
+    TestUtils.assertEqual(#bar.buttons, 0, "The buttons a player with keys gets")
+    game.match:togglePause()
+    TestUtils.assertEqual(describeHints(game), "resume open", "The hints while paused")
+  end)
+  logger.trace("passed test testAPuzzleNamesItsKeysFromTheStart")
+end
+
+local function testATouchedPuzzleHasButtonsInPlaceOfHintsUntilItIsPaused()
+  withTouchedPuzzleGame(function(game, bar)
+    TestUtils.assertEqual(#bar.buttons, 3, "The buttons")
+    TestUtils.assertEqual(#bar.hints, 0, "The hints beside the buttons")
+    tapHint(bar, "pause")
+    assert(game.match.isPaused, "the Pause button pauses")
+    TestUtils.assertEqual(#bar.buttons, 0, "The buttons while paused")
+  end)
+  logger.trace("passed test testATouchedPuzzleHasButtonsInPlaceOfHintsUntilItIsPaused")
+end
+
+-- The names of the keys and the buttons to tap are whole, off the stack and off the goal box in every language
+local function testTheControlsFitInEveryLanguage()
+  local languageCode = Localization:getCurrentLanguageCode()
+  local previousDevice, previousIndex = input.lastDeviceType, input.lastConfigurationIndex
+  input.lastDeviceType, input.lastConfigurationIndex = "keyboard", 1
+  withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player)
+    local stack = game.match.stacks[1]
+    local stackRight = stack.frameOriginX * stack.gfxScale + stack:canvasWidth()
+    local bar = game.navigationStack.hintBar
+    local goal = assert(game.puzzleGoalDisplay)
+    for _, inputMethod in ipairs({"controller", "touch"}) do
+      player.settings.inputMethod = inputMethod
+      game:tellHintsChanged()
+      for _, code in ipairs(Localization:get_list_codes()) do
+        GAME:setLanguage(code)
+        game.uiRoot:refreshLocalization()
+        bar:update(0)
+        game.navigationStack:getRoot():layOut()
+        local case = " for " .. inputMethod .. " in " .. code
+        local barX, barY = bar:getScreenPos()
+        local shown = bar.hints
+        if inputMethod == "touch" then
+          shown = bar.buttons
+        end
+        assert(#shown == 3 and bar.isVisible, "the bar shows its three controls" .. case)
+        assert(barX >= stackRight, "the bar starts at " .. barX .. " over the stack ending at " .. stackRight .. case)
+        local _, goalY = goal:getScreenPos()
+        assert(barY >= goalY + goal.layoutRect.height, "the bar is under the goal box" .. case)
+        for _, control in ipairs(shown) do
+          assert(not control.label.isCut and control.label.layoutRect.width <= control.layoutRect.width, control.action .. " is cut" .. case)
+        end
+      end
+    end
+  end)
+  GAME:setLanguage(languageCode)
+  input.lastDeviceType, input.lastConfigurationIndex = previousDevice, previousIndex
+  logger.trace("passed test testTheControlsFitInEveryLanguage")
+end
+
+local function testAPuzzleWithoutASolutionOffersNoHint()
+  local puzzle = clearPuzzleWithSolution()
+  puzzle.solution = nil
+  withPuzzleGame(puzzle, 3, function(game)
+    TestUtils.assertEqual(describeHints(game), "resetPuzzle pause", "The hints of a puzzle without a solution")
+    local help = assert(game.puzzleHelpDisplay)
+    help:requestHint()
+    TestUtils.assertEqual(help.hintLabel.text, "puzzle_help_no_solution", "What the hint key says")
+  end)
+  logger.trace("passed test testAPuzzleWithoutASolutionOffersNoHint")
+end
+
+local function testTheResetButtonStartsThePuzzleOver()
+  withTouchedPuzzleGame(function(game, bar, battleRoom)
+    tapHint(bar, "resetPuzzle")
+    TestUtils.assertEqual(describeHints(game), "resetPuzzle puzzleSolution pause", "The hints while it starts over")
+    assert(runUntilMatchStarts(battleRoom) ~= game, "the puzzle starts over in a new match")
+  end)
+  logger.trace("passed test testTheResetButtonStartsThePuzzleOver")
+end
+
+local function testASolutionPlayingOffersOnlyAReset()
+  withTouchedPuzzleGame(function(game, bar, battleRoom)
+    tapHint(bar, "puzzleSolution")
+    local playback = runUntilMatchStarts(battleRoom)
+    assert(playback.hintUsed, "the Solution button plays the solution")
+    TestUtils.assertEqual(describeHints(playback), "resetPuzzle pause", "The hints while the solution plays")
+    assert(playback:isPlayedByTouch(), "a touch player keeps the buttons while the solution plays")
+  end)
+  logger.trace("passed test testASolutionPlayingOffersOnlyAReset")
+end
+
 -- Each retry replaces the game it retries, so backing out of the puzzle after retries takes one press
 local function testRetryingLeavesOneGameAboveThePuzzleMenu()
   withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom)
@@ -277,6 +402,12 @@ testResettingAfterThePlaybackPlaysThePuzzleAtThePuzzleLevel()
 testThePauseScreenDrawsOverThePuzzleGoals()
 testPausingHidesTheGoalAndHelpBoxes()
 testAPuzzleWithoutHelpHidesItsHelpBox()
+testAPuzzleNamesItsKeysFromTheStart()
+testATouchedPuzzleHasButtonsInPlaceOfHintsUntilItIsPaused()
+testTheControlsFitInEveryLanguage()
+testAPuzzleWithoutASolutionOffersNoHint()
+testTheResetButtonStartsThePuzzleOver()
+testASolutionPlayingOffersOnlyAReset()
 testRetryingLeavesOneGameAboveThePuzzleMenu()
 testTheFirstGameFadesInAndARetryReplacesItAtOnce()
 testRetryingPlaysOnInTheStageTrack()

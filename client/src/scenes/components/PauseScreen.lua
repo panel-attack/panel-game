@@ -50,10 +50,13 @@ PauseScreen.TYPE = "PauseScreen"
 
 -- Shows the heading and the line under it, such as a warning before leaving
 ---@param title string localization key of the heading
----@param subtitle string localization key of the line under it
+---@param subtitle string? localization key of the line under it, none when nil
 function PauseScreen:setHeading(title, subtitle)
   self.title:setText(title)
-  self.subtitle:setText(subtitle)
+  self.subtitle:setHiddenAndFloating(subtitle == nil)
+  if subtitle then
+    self.subtitle:setText(subtitle)
+  end
 end
 
 ---@return boolean # true, so the touch goes no further

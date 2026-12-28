@@ -16,6 +16,7 @@ local ModController = require("client.src.mods.ModController")
 ---@field panelId string id of the panelSet used to source shock garbage images
 ---@field wantsReady boolean
 ---@field attackEngineSettings table
+---@field inputMethod InputMethod? how a player plays, nil for a participant that isn't one
 ---@field lockCharacterAndStage boolean? if true, prevents character and stage from being refreshed between matches
 
 ---@class MatchParticipant
@@ -247,6 +248,12 @@ end
 
 function MatchParticipant:isHuman()
   return self.human
+end
+
+-- Returns whether the participant is a person playing on this device by touch
+---@return boolean
+function MatchParticipant:isLocalTouchPlayer()
+  return self.isLocal and self.human and self.settings.inputMethod == "touch"
 end
 
 -- Returns the participant's own settings for its stack, none for a participant that isn't human

@@ -431,7 +431,7 @@ function BattleRoom:createScene(sceneParams)
   --but only if they are the only local player cause for 2p vs local using portrait mode would be bad
       tableUtils.count(self.players, function(p) return p.isLocal and p.human end) == 1 then
     for _, player in ipairs(self.players) do
-      if player.isLocal and player.human and player.settings.inputMethod == "touch" then
+      if player:isLocalTouchPlayer() then
         return PortraitGameScene(sceneParams)
       end
     end
