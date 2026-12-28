@@ -17,14 +17,19 @@ local Layout = require("client.src.ui.Layout")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local SoundController = require("client.src.music.SoundController")
 
--- below the goal and help displays, which grow downwards from 358 and 490, and above the hint bar
-local BUTTONS_Y = 620
-local BUTTON_GAP = 8
 local GOAL_DISPLAY_Y = 358
 -- the help display sits here, or this far under a goal display reaching past it
 local HELP_DISPLAY_Y = 490
 local GOAL_HELP_GAP = 8
-local BUTTON_SIZING = Layout.fixedSize(120, 48)
+local STACK_SCALE = 3
+local NAME_Y = 18
+local UNDER_NAME_Y = 58
+local HINT_BUTTONS_HEIGHT_WITH_ROOM = 68
+local UPRIGHT_NAME_Y = HINT_BUTTONS_HEIGHT_WITH_ROOM
+local UPRIGHT_DISPLAYS_Y = UPRIGHT_NAME_Y + 40
+local UPRIGHT_ROOM_BESIDE_STACK = 58
+local UPRIGHT_ROOM_UNDER_STACK = 24
+local UPRIGHT_GAME_OVER_TEXT_Y = 12
 
 -- Scene for a puzzle mode instance of the game
 ---@class PuzzleGameScene : GameBaseScene
@@ -34,15 +39,17 @@ local BUTTON_SIZING = Layout.fixedSize(120, 48)
 ---@field puzzleSetIterator PuzzleSetIterator?
 ---@field puzzleIndex integer?
 ---@field rootPuzzleSet PuzzleSet?
----@field puzzleHierarchyDisplay PuzzleHierarchyDisplay?
+---@field puzzleHierarchyDisplay PuzzleHierarchyDisplay
 ---@field currentPuzzleIndices integer[]?
 ---@field puzzleGoalDisplay PuzzleGoalDisplay?
 ---@field puzzleHelpDisplay PuzzleHelpDisplay?
 ---@field puzzleDisplays UiElement? the goal box over the help box, right of the stack
 ---@field helpAction ("puzzleHint"|"puzzleSolution")? what the player can ask for, nil without a solution or while it plays
----@field buttons UiElement? the buttons doing what the reset and hint keys do, for a touch player who has no keys
----@field resetButton TextButton?
----@field hintButton TextButton? gives a hint or plays the solution, nil without a helpAction
+---@field goalSpace UiElement? holds the goal box, keeping the help box at its place under it beside the stack
+---@field laidOutWidth number the canvas's size the puzzle was last laid out for
+---@field laidOutHeight number
+---@field measuredDisplaysHeight number? how high the goal and help boxes were when they were last placed by their height, nil
+--- while they have their usual place
 ---@field queuedInputs string[] Queue of inputs to be fed one per frame
 ---@field inputQueueIndex integer Current position in the input queue
 ---@field hintUsed boolean Whether a hint has been used for this puzzle
@@ -76,7 +83,7 @@ local PuzzleGameScene = class(
       puzzleSet = self.puzzleSet,
       puzzleSetIndices = indices,
       puzzleIndex = index,
-      layoutRules = {floating = Layout.floatAt("centerTop", 0, 18)}
+      layoutRules = {floating = Layout.floatAt("centerTop", 0, NAME_Y)}
     })
     self.uiRoot:addChild(self.puzzleHierarchyDisplay)
   end,
@@ -137,45 +144,16 @@ function PuzzleGameScene:customLoad()
   self.match.drawTimer = function() end
   
   local stack = playerStack
-
-  stack:moveToCenterPosition()
-  
-  local framePos = themes[config.theme].healthbar_frame_Pos
-  local frameScale = themes[config.theme].healthbar_frame_Scale * (stack.gfxScale / 3)
-  
-  local percentWidthShift = 0
-  if stack.multiplication > 0 then
-    percentWidthShift = 1
-  end
-  
-  local baseX = stack:labelOriginXWithOffset(framePos, frameScale, false, stack.assets.multibar.frameAbsolute:getWidth(), percentWidthShift, false)
-  local baseY = stack:elementOriginYWithOffset(framePos, false)
-  local barPos = themes[config.theme].multibar_Pos
-  local overtimePos = themes[config.theme].multibar_LeftoverTime_Pos
-  local barAbsoluteX = stack:elementOriginXWithOffset(barPos, false)
-  local barAbsoluteY = stack:elementOriginYWithOffset(barPos, false)
-  local overtimeAbsoluteX = stack:elementOriginXWithOffset(overtimePos, false)
-  local overtimeAbsoluteY = stack:elementOriginYWithOffset(overtimePos, false)
-  
-  -- layout places elements on even points, so the element sits on the even point at or before the frame and the
-  -- frame is drawn the remainder in, keeping it on the stack's own pixels
-  local elementX = 2 * math.floor(baseX / 2)
-  local elementY = 2 * math.floor(baseY / 2)
-  local relativeBarPos = {barAbsoluteX - elementX, barAbsoluteY - elementY}
-  local relativeOvertimePos = {overtimeAbsoluteX - elementX, overtimeAbsoluteY - elementY}
-  
   local multibarElement = MultibarElement({
-    layoutRules = {floating = Layout.floatAt("leftTop", elementX, elementY)},
+    layoutRules = {floating = Layout.floatAt("leftTop")},
     stack = stack,
-    framePos = {baseX - elementX, baseY - elementY},
-    barPos = relativeBarPos,
-    overtimePos = relativeOvertimePos,
+    framePos = {0, 0},
+    barPos = {0, 0},
+    overtimePos = {0, 0},
     frameScale = themes[config.theme].healthbar_frame_Scale,
     barScale = themes[config.theme].multibar_Scale,
     overtimeDecimals = themes[config.theme].multibar_LeftoverTime_Decimals
   })
-  
-  
   self.multibarElement = multibarElement
   self.uiRoot:addChild(multibarElement)
   
@@ -186,25 +164,18 @@ function PuzzleGameScene:customLoad()
     if puzzleDisplays then
       puzzleDisplays:setVisibility(not match.isPaused)
     end
-    local buttons = self.buttons
-    if buttons then
-      buttons:setVisibility(not match.isPaused)
-    end
   end)
   
   local currentPuzzle = self:getCurrentPuzzle()
   local activeStack = self.playerStack
   if currentPuzzle and activeStack then
     local stack = activeStack
-    local stackWidth = stack.baseWidth + stack.panelOriginXOffset
-    local stackRightEdge = stack.frameOriginX * stack.gfxScale + (stackWidth * stack.gfxScale)
-    
     -- the goal display over the help display, right of the stack
     local puzzleDisplays = ui.UiElement({
       layoutRules = {
         layoutDirection = "topToBottom",
         childGap = GOAL_HELP_GAP,
-        floating = Layout.floatAt("leftTop", stackRightEdge + 2, GOAL_DISPLAY_Y)
+        floating = Layout.floatAt("leftTop")
       }
     })
     self.puzzleDisplays = puzzleDisplays
@@ -215,9 +186,8 @@ function PuzzleGameScene:customLoad()
       stack = stack.engine
     })
     -- a goal box with cards and several rows reaches past where the help box normally sits, pushing it down
-    local goalSpace = ui.UiElement({
-      layoutRules = {sizing = {vertical = Layout.fit(HELP_DISPLAY_Y - GOAL_DISPLAY_Y - GOAL_HELP_GAP)}}
-    })
+    local goalSpace = ui.UiElement({})
+    self.goalSpace = goalSpace
     goalSpace:addChild(self.puzzleGoalDisplay)
     puzzleDisplays:addChild(goalSpace)
 
@@ -236,47 +206,165 @@ function PuzzleGameScene:customLoad()
         self.helpAction = "puzzleSolution"
       end
     end
-    self:createButtons(stackRightEdge + 2, BUTTONS_Y)
 
     -- If solution is playing (non-move puzzle with hint used), show the hint state
     if self.hintUsed and currentPuzzle.puzzleType ~= "moves" then
       puzzleHelpDisplay:transitionToState("hint_shown")
     end
   end
+  self:layOutPuzzle()
 end
 
--- Adds the Reset button and, with a helpAction, the Hint or Solution button beside it
----@param x number
----@param y number
-function PuzzleGameScene:createButtons(x, y)
-  local buttons = ui.UiElement({layoutRules = {childGap = BUTTON_GAP, floating = Layout.floatAt("leftTop", x, y)}})
-  self.resetButton = ui.TextButton({
-    layoutRules = {sizing = BUTTON_SIZING},
-    label = ui.Label.createBody({text = "puzzle_reset_button", fontSize = 20}),
-    onClick = function()
-      self:resetIfPlaying()
-    end
-  })
-  buttons:addChild(self.resetButton)
-  if self.helpAction then
-    local textKey = "puzzle_help_solution_button"
-    if self.helpAction == "puzzleHint" then
-      textKey = "puzzle_help_hint_button"
-    end
-    self.hintButton = ui.TextButton({
-      layoutRules = {sizing = BUTTON_SIZING},
-      label = ui.Label.createBody({text = textKey, fontSize = 20}),
-      onClick = function()
-        local puzzleHelpDisplay = self.puzzleHelpDisplay
-        if puzzleHelpDisplay and not self.match.ended and not self.match.isPaused then
-          puzzleHelpDisplay:requestHint()
-        end
-      end
-    })
-    buttons:addChild(self.hintButton)
+-- Places the stack, its multibar and the goal and help boxes for the canvas's shape: the boxes right of a centered stack, or
+-- over it on an upright canvas
+function PuzzleGameScene:layOutPuzzle()
+  local canvasWidth, canvasHeight = GAME:getCanvasSize()
+  self.laidOutWidth, self.laidOutHeight = canvasWidth, canvasHeight
+  local stack = self.playerStack
+  if not stack then
+    return
   end
-  self.buttons = buttons
-  self.uiRoot:addChild(buttons)
+  if canvasHeight > canvasWidth then
+    self:layOutUpright(stack, canvasWidth, canvasHeight)
+  else
+    self:layOutSideways(stack, canvasWidth, canvasHeight)
+  end
+  self:placeMultibar(stack)
+  self:tellHintsChanged()
+end
+
+-- Stacks the hint bar, the puzzle's name, the boxes and the stack, which is as large as the room left allows
+---@param stack PlayerStack
+---@param canvasWidth number
+---@param canvasHeight number
+function PuzzleGameScene:layOutUpright(stack, canvasWidth, canvasHeight)
+  self.hintCorner = "leftTop"
+  self.puzzleHierarchyDisplay:limitWidth(canvasWidth)
+  self.puzzleHierarchyDisplay:setLayoutRule("floating", Layout.floatAt("centerTop", 0, UPRIGHT_NAME_Y))
+  local top = UPRIGHT_DISPLAYS_Y
+  local puzzleDisplays, goalSpace, puzzleGoalDisplay = self.puzzleDisplays, self.goalSpace, self.puzzleGoalDisplay
+  if puzzleDisplays and goalSpace and puzzleGoalDisplay then
+    goalSpace:setLayoutRule("sizing", nil)
+    puzzleGoalDisplay:limitWidth(canvasWidth)
+    puzzleDisplays:setLayoutRule("childAlignment", {x = "center"})
+    puzzleDisplays:setLayoutRule("floating", Layout.floatAt("centerTop", 0, UPRIGHT_DISPLAYS_Y))
+    top = top + self:measureDisplaysHeight(puzzleDisplays) + GOAL_HELP_GAP
+  end
+  local widthScale = (canvasWidth - 2 * UPRIGHT_ROOM_BESIDE_STACK) / stack.baseWidth
+  local heightScale = (canvasHeight - top - UPRIGHT_ROOM_UNDER_STACK) / stack.baseHeight
+  stack.gfxScale = math.min(widthScale, heightScale)
+  stack:moveToPosition((canvasWidth - stack:canvasWidth()) / 2, canvasHeight - UPRIGHT_ROOM_UNDER_STACK - stack:canvasHeight())
+end
+
+---@param stack PlayerStack
+---@param canvasWidth number
+---@param canvasHeight number
+function PuzzleGameScene:layOutSideways(stack, canvasWidth, canvasHeight)
+  self.hintCorner = "rightBottom"
+  self.puzzleHierarchyDisplay:limitWidth(canvasWidth)
+  self.puzzleHierarchyDisplay:setLayoutRule("floating", Layout.floatAt("centerTop", 0, NAME_Y))
+  stack.gfxScale = STACK_SCALE * math.min(1, canvasHeight / consts.CANVAS_HEIGHT)
+  local stackWidth = (stack.baseWidth + stack.panelOriginXOffset) * stack.gfxScale
+  local stackX = (canvasWidth - stackWidth) / 2
+  stack:moveToPosition(stackX, (stack.baseWidth + stack.panelOriginXOffset) * stack.gfxScale / STACK_SCALE)
+  local puzzleDisplays, goalSpace, puzzleGoalDisplay = self.puzzleDisplays, self.goalSpace, self.puzzleGoalDisplay
+  if puzzleDisplays and goalSpace and puzzleGoalDisplay then
+    puzzleGoalDisplay:limitWidth(nil)
+    puzzleDisplays:setLayoutRule("childAlignment", nil)
+    local displaysX, displaysY = stackX + stackWidth + 2, GOAL_DISPLAY_Y
+    if canvasHeight < consts.CANVAS_HEIGHT then
+      goalSpace:setLayoutRule("sizing", nil)
+      puzzleDisplays:setLayoutRule("floating", Layout.floatAt("leftTop"))
+      local lowestY = canvasHeight - HINT_BUTTONS_HEIGHT_WITH_ROOM - self:measureDisplaysHeight(puzzleDisplays)
+      displaysY = math.max(UNDER_NAME_Y, math.min(GOAL_DISPLAY_Y, lowestY))
+    else
+      goalSpace:setLayoutRule("sizing", {vertical = Layout.fit(HELP_DISPLAY_Y - GOAL_DISPLAY_Y - GOAL_HELP_GAP)})
+      self.measuredDisplaysHeight = nil
+    end
+    puzzleDisplays:setLayoutRule("floating", Layout.floatAt("leftTop", displaysX, displaysY))
+  end
+end
+
+-- Lays the goal and help boxes out on their own to tell how high they are, as the scene isn't on a screen yet when it loads
+---@param puzzleDisplays UiElement
+---@return number
+function PuzzleGameScene:measureDisplaysHeight(puzzleDisplays)
+  local puzzleHelpDisplay = self.puzzleHelpDisplay
+  if puzzleHelpDisplay then
+    puzzleHelpDisplay:updateDimensions()
+  end
+  puzzleDisplays:detach()
+  puzzleDisplays:layOut()
+  local height = puzzleDisplays.layoutRect.height
+  self.uiRoot:addChild(puzzleDisplays)
+  local indexUnderPauseScreen = 1
+  self.uiRoot:moveChild(puzzleDisplays, indexUnderPauseScreen)
+  self.measuredDisplaysHeight = height
+  return height
+end
+
+-- Puts the multibar beside the stack, sized to it
+---@param stack PlayerStack
+function PuzzleGameScene:placeMultibar(stack)
+  local multibarElement = self.multibarElement
+  if not multibarElement then
+    return
+  end
+  local theme = themes[config.theme]
+  local frameScale = theme.healthbar_frame_Scale * stack.gfxScale / STACK_SCALE
+  local percentWidthShift = 0
+  if stack.multiplication > 0 then
+    percentWidthShift = 1
+  end
+  local frameWidth = stack.assets.multibar.frameAbsolute:getWidth()
+  local frameX = stack:labelOriginXWithOffset(theme.healthbar_frame_Pos, frameScale, false, frameWidth, percentWidthShift, false)
+  local frameY = stack:elementOriginYWithOffset(theme.healthbar_frame_Pos, false)
+  local evenPointX = 2 * math.floor(frameX / 2)
+  local evenPointY = 2 * math.floor(frameY / 2)
+  local function toElement(themeOffset)
+    return {stack:elementOriginXWithOffset(themeOffset, false) - evenPointX, stack:elementOriginYWithOffset(themeOffset, false) - evenPointY}
+  end
+  multibarElement:setLayoutRule("floating", Layout.floatAt("leftTop", evenPointX, evenPointY))
+  multibarElement:place({frameX - evenPointX, frameY - evenPointY}, toElement(theme.multibar_Pos), toElement(theme.multibar_LeftoverTime_Pos))
+end
+
+function PuzzleGameScene:update(dt)
+  local canvasWidth, canvasHeight = GAME:getCanvasSize()
+  local isLaidOut = canvasWidth == self.laidOutWidth and canvasHeight == self.laidOutHeight
+  local puzzleDisplays = self.puzzleDisplays
+  if self.measuredDisplaysHeight and puzzleDisplays and not self.match.isPaused then
+    isLaidOut = isLaidOut and puzzleDisplays.layoutRect.height == self.measuredDisplaysHeight
+  end
+  if not isLaidOut then
+    self:layOutPuzzle()
+  end
+  GameBaseScene.update(self, dt)
+end
+
+-- Over the stack on an upright canvas, where the theme's position is behind the goal box
+---@return number x
+---@return number y
+function PuzzleGameScene:getGameOverTextPosition()
+  local x, y = GameBaseScene.getGameOverTextPosition(self)
+  if self.laidOutHeight > self.laidOutWidth then
+    y = UPRIGHT_GAME_OVER_TEXT_Y
+  end
+  return x, y
+end
+
+-- Does what the key or button of the hint does
+---@param action HintAction
+function PuzzleGameScene:doHintAction(action)
+  if action == "resetPuzzle" then
+    self:resetIfPlaying()
+  elseif action == "puzzleHint" or action == "puzzleSolution" then
+    local puzzleHelpDisplay = self.puzzleHelpDisplay
+    if puzzleHelpDisplay and not self.match.ended and not self.match.isPaused then
+      puzzleHelpDisplay:requestHint()
+    end
+  else
+    GameBaseScene.doHintAction(self, action)
+  end
 end
 
 -- Starts the puzzle over unless it is paused or has ended
@@ -440,11 +528,6 @@ function PuzzleGameScene:customGameOverSetup()
     return
   end
 
-  local buttons = self.buttons
-  if buttons then
-    buttons:setVisibility(false)
-  end
-
   local playerStack = self.playerStack
   if playerStack and playerStack.engine.game_over_clock <= 0 and not self.match.engine.aborted then -- puzzle has been solved successfully
     self.text = loc("pl_you_win")
@@ -467,7 +550,8 @@ end
 function PuzzleGameScene:drawHUD()
   -- HUD elements are drawn via normal element hierarchy in puzzle game
   -- Draw level display
-  if not self.match.isPaused and self.match.stacks[1] then
+  local isUpright = self.laidOutHeight > self.laidOutWidth
+  if not self.match.isPaused and self.match.stacks[1] and not isUpright then
     self.match.stacks[1]:drawLevel()
   end
 end

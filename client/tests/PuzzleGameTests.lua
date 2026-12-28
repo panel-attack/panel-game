@@ -14,6 +14,8 @@ local TrackRecorder = require("client.tests.TrackRecorder")
 local TestUtils = require("common.tests.TestUtils")
 local logger = require("common.lib.logger")
 local TestScreen = require("client.tests.TestScreen")
+local Layout = require("client.src.ui.Layout")
+local consts = require("common.engine.consts")
 
 -- a clear puzzle that has a recorded solution, so it plays the solution back at the solution level
 local function clearPuzzleWithSolution()
@@ -229,45 +231,105 @@ local function describeHints(game)
   return table.concat(game:getHintActions(), " ")
 end
 
--- The puzzle's controls are there from its start on every device, as buttons and on the hint bar, and hide while it is paused
-local function testAPuzzleShowsItsControlsFromTheStart()
-  withPuzzleGame(clearPuzzleWithSolution(), 3, function(game)
-    TestUtils.assertEqual(describeHints(game), "resetPuzzle puzzleSolution pause", "The hints of a clear puzzle")
-    assert(isShownInScene(game.resetButton, game.uiRoot) and isShownInScene(game.hintButton, game.uiRoot), "both buttons are shown")
-    game.match:togglePause()
-    assert(not isShownInScene(game.resetButton, game.uiRoot), "the buttons hide while paused")
-    TestUtils.assertEqual(describeHints(game), "resume open", "The hints while paused")
+-- Runs the test on a puzzle game played by touch, on a canvas of the size, laid out
+---@param width integer
+---@param height integer
+---@param test fun(game: PuzzleGameScene, bar: HintBar, battleRoom: BattleRoom)
+local function withTouchedPuzzleGame(width, height, test)
+  withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom)
+    player.settings.inputMethod = "touch"
+    GAME:setCanvasSize(width, height)
+    game:layOutPuzzle()
+    GAME.navigationStack:getRoot():setLayoutRule("sizing", Layout.fixedSize(width, height))
+    GAME.navigationStack:getRoot():layOut()
+    test(game, game.navigationStack.hintBar, battleRoom)
   end)
-  logger.trace("passed test testAPuzzleShowsItsControlsFromTheStart")
+  GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
 end
 
--- The buttons' names are whole and the hint bar stays off the stack in every language
-local function testTheControlsFitInEveryLanguage()
-  local languageCode = Localization:getCurrentLanguageCode()
-  local previousDevice, previousIndex = input.lastDeviceType, input.lastConfigurationIndex
-  input.lastDeviceType, input.lastConfigurationIndex = "keyboard", 1
+-- Taps the button of the action on the hint bar
+---@param bar HintBar
+---@param action HintAction
+local function tapHint(bar, action)
+  for _, hint in ipairs(bar.hints) do
+    if hint.action == action then
+      assert(hint.activate, action .. " is a button")()
+      return
+    end
+  end
+  error("the bar has no " .. action .. " button")
+end
+
+local function testAPuzzleNamesItsKeysFromTheStart()
+  withPuzzleGame(clearPuzzleWithSolution(), 3, function(game)
+    TestUtils.assertEqual(describeHints(game), "resetPuzzle puzzleSolution pause", "The hints of a clear puzzle")
+    for _, hint in ipairs(game.navigationStack.hintBar.hints) do
+      assert(not hint.activate, "a player with keys gets no button for " .. hint.action)
+    end
+    game.match:togglePause()
+    TestUtils.assertEqual(describeHints(game), "resume open", "The hints while paused")
+  end)
+  logger.trace("passed test testAPuzzleNamesItsKeysFromTheStart")
+end
+
+local function testATouchedPuzzleHasButtonsUntilItIsPaused()
+  withTouchedPuzzleGame(1280, 720, function(game, bar)
+    TestUtils.assertEqual(#bar.hints, 3, "The buttons")
+    tapHint(bar, "pause")
+    assert(game.match.isPaused, "the Pause button pauses")
+    TestUtils.assertEqual(#bar.hints, 0, "The buttons while paused")
+  end)
+  logger.trace("passed test testATouchedPuzzleHasButtonsUntilItIsPaused")
+end
+
+local function testTheStackIsCenteredAtItsFullSizeOnTheUsualCanvas()
   withPuzzleGame(clearPuzzleWithSolution(), 3, function(game)
     local stack = game.match.stacks[1]
-    local bar = game.navigationStack.hintBar
-    for _, code in ipairs(Localization:get_list_codes()) do
-      GAME:setLanguage(code)
-      game.uiRoot:refreshLocalization()
-      bar:update(0)
-      game.navigationStack:getRoot():layOut()
-      for _, button in ipairs({game.resetButton, game.hintButton}) do
-        local label = button.label
-        assert(not label.isCut and label.layoutRect.width <= button.layoutRect.width,
-               label.text .. " doesn't fit its button in " .. code .. ": " .. label.layoutRect.width .. " in " .. button.layoutRect.width)
-      end
-      local stackRight = stack.frameOriginX * stack.gfxScale + stack:canvasWidth()
-      local barX = bar:getScreenPos()
-      assert(#bar.hints == 3 and bar.isVisible, "the bar shows its three hints")
-      assert(barX >= stackRight, "the bar starts at " .. barX .. " over the stack ending at " .. stackRight .. " in " .. code)
-    end
+    TestUtils.assertEqual(stack.gfxScale, 3, "The stack's scale")
+    TestUtils.assertEqual(math.floor(stack.frameOriginX * 100), 15933, "A hundred times the stack's left before scaling")
   end)
+  logger.trace("passed test testTheStackIsCenteredAtItsFullSizeOnTheUsualCanvas")
+end
+
+---@param element UiElement
+---@param what string
+---@param width number
+---@param height number
+local function assertOnCanvas(element, what, width, height)
+  local x, y = element:getScreenPos()
+  local right, bottom = x + element.layoutRect.width, y + element.layoutRect.height
+  local place = x .. "," .. y .. " to " .. right .. "," .. bottom
+  assert(x >= 0 and y >= 0 and right <= width and bottom <= height, what .. " is at " .. place .. " on " .. width .. "x" .. height)
+end
+
+-- The buttons, the boxes and the stack are apart and on the canvas in every language, on a phone held either way
+local function testATouchedPuzzleFitsPhonesInEveryLanguage()
+  local languageCode = Localization:getCurrentLanguageCode()
+  for _, size in ipairs({{1280, 720}, {720, 1280}, {390, 844}, {360, 640}}) do
+    local width, height = size[1], size[2]
+    withTouchedPuzzleGame(width, height, function(game, bar)
+      local stack = game.match.stacks[1]
+      local stackLeft, stackTop = stack.frameOriginX * stack.gfxScale, stack.frameOriginY * stack.gfxScale
+      local stackRight, stackBottom = stackLeft + stack:canvasWidth(), stackTop + stack:canvasHeight()
+      assert(stackLeft >= 0 and stackRight <= width and stackBottom <= height, "the stack is on " .. width .. "x" .. height)
+      for _, code in ipairs(Localization:get_list_codes()) do
+        GAME:setLanguage(code)
+        game.uiRoot:refreshLocalization()
+        bar:update(0)
+        game.navigationStack:getRoot():layOut()
+        assertOnCanvas(bar, "the bar in " .. code, width, height)
+        assertOnCanvas(game.puzzleHierarchyDisplay, "the puzzle's name in " .. code, width, height)
+        assertOnCanvas(game.puzzleGoalDisplay, "the goal box in " .. code, width, height)
+        local barX, barY = bar:getScreenPos()
+        assert(barX >= stackRight or barY + bar.layoutRect.height <= stackTop, "the bar is over the stack in " .. code)
+        for _, hint in ipairs(bar.hints) do
+          assert(not hint.label.isCut, hint.action .. " is cut in " .. code)
+        end
+      end
+    end)
+  end
   GAME:setLanguage(languageCode)
-  input.lastDeviceType, input.lastConfigurationIndex = previousDevice, previousIndex
-  logger.trace("passed test testTheControlsFitInEveryLanguage")
+  logger.trace("passed test testATouchedPuzzleFitsPhonesInEveryLanguage")
 end
 
 local function testAPuzzleWithoutASolutionOffersNoHint()
@@ -275,7 +337,6 @@ local function testAPuzzleWithoutASolutionOffersNoHint()
   puzzle.solution = nil
   withPuzzleGame(puzzle, 3, function(game)
     TestUtils.assertEqual(describeHints(game), "resetPuzzle pause", "The hints of a puzzle without a solution")
-    assert(not game.hintButton, "there is no button for a hint")
     local help = assert(game.puzzleHelpDisplay)
     help:requestHint()
     TestUtils.assertEqual(help.hintLabel.text, "puzzle_help_no_solution", "What the hint key says")
@@ -284,8 +345,8 @@ local function testAPuzzleWithoutASolutionOffersNoHint()
 end
 
 local function testTheResetButtonStartsThePuzzleOver()
-  withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom)
-    assert(game.resetButton):onClick()
+  withTouchedPuzzleGame(1280, 720, function(game, bar, battleRoom)
+    tapHint(bar, "resetPuzzle")
     TestUtils.assertEqual(describeHints(game), "resetPuzzle puzzleSolution pause", "The hints while it starts over")
     assert(runUntilMatchStarts(battleRoom) ~= game, "the puzzle starts over in a new match")
   end)
@@ -293,11 +354,12 @@ local function testTheResetButtonStartsThePuzzleOver()
 end
 
 local function testASolutionPlayingOffersOnlyAReset()
-  withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom)
-    assert(game.hintButton):onClick()
+  withTouchedPuzzleGame(1280, 720, function(game, bar, battleRoom)
+    tapHint(bar, "puzzleSolution")
     local playback = runUntilMatchStarts(battleRoom)
-    assert(playback.hintUsed and not playback.hintButton and playback.resetButton, "only Reset is offered")
+    assert(playback.hintUsed, "the Solution button plays the solution")
     TestUtils.assertEqual(describeHints(playback), "resetPuzzle pause", "The hints while the solution plays")
+    assert(playback:isPlayedByTouch(), "a touch player keeps the buttons while the solution plays")
   end)
   logger.trace("passed test testASolutionPlayingOffersOnlyAReset")
 end
@@ -357,8 +419,10 @@ testResettingAfterThePlaybackPlaysThePuzzleAtThePuzzleLevel()
 testThePauseScreenDrawsOverThePuzzleGoals()
 testPausingHidesTheGoalAndHelpBoxes()
 testAPuzzleWithoutHelpHidesItsHelpBox()
-testAPuzzleShowsItsControlsFromTheStart()
-testTheControlsFitInEveryLanguage()
+testAPuzzleNamesItsKeysFromTheStart()
+testATouchedPuzzleHasButtonsUntilItIsPaused()
+testTheStackIsCenteredAtItsFullSizeOnTheUsualCanvas()
+testATouchedPuzzleFitsPhonesInEveryLanguage()
 testAPuzzleWithoutASolutionOffersNoHint()
 testTheResetButtonStartsThePuzzleOver()
 testASolutionPlayingOffersOnlyAReset()

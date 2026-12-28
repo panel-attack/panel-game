@@ -11,6 +11,7 @@ local TOUCHED_STACK_SCALE_AT_720_WIDE = 5
 local MAX_RAISE_BUTTON_WIDTH = 70
 
 local PortraitGameScene = class(function(self, sceneParams)
+  self.hintCorner = "leftTop"
 end,
 GameBaseScene)
 

@@ -8,6 +8,8 @@ local Signal = require("common.lib.signal")
 local tableUtils = require("common.lib.tableUtils")
 local TestScreen = require("client.tests.TestScreen")
 local TestUtils = require("common.tests.TestUtils")
+local Player = require("client.src.Player")
+local input = require("client.src.inputManager")
 
 -- Returns a running game scene with its pause menu, after a local player made the press
 ---@param press UIKeyPress
@@ -18,6 +20,7 @@ local function runningGamePressing(press, supportsPause, leaveWarning)
   local match = {
     isPaused = false,
     ended = false,
+    players = {},
     supportsPause = supportsPause ~= false,
     hasLocalPlayer = function() return true end,
     togglePause = ClientMatch.togglePause,
@@ -91,10 +94,39 @@ local function testTheHintsNameWhatTheMatchOffers()
   game.match.supportsPause = false
   assertHints("", "in a match that can't pause")
   game.match.hasLocalPlayer = function() return false end
-  assertHints("leaveMatch", "while watching")
+  assertHints("", "while watching without a press")
+  game.leaveHintSecondsLeft = 1
+  assertHints("leaveMatch", "while watching just after a press")
   game.match.ended = true
   assertHints("", "once the match ended")
   logger.trace("passed test testTheHintsNameWhatTheMatchOffers")
+end
+
+local function testAWatchedMatchShowsHowToLeaveForAFewSecondsAfterAPress()
+  local game = runningGamePressing(UIKeyPress.BACK)
+  game.match.hasLocalPlayer = function() return false end
+  game:updateLeaveHint(1 / 60)
+  assert(#game:getHintActions() == 0, "nothing is shown before a press")
+  input.mouse.isDown[1] = 1
+  game:updateLeaveHint(1 / 60)
+  input.mouse.isDown[1] = nil
+  game:updateLeaveHint(1)
+  TestUtils.assertEqual(table.concat(game:getHintActions(), " "), "leaveMatch", "The hints a second after a press")
+  game:updateLeaveHint(10)
+  assert(#game:getHintActions() == 0, "the hint goes away again")
+  logger.trace("passed test testAWatchedMatchShowsHowToLeaveForAFewSecondsAfterAPress")
+end
+
+local function testATouchPlayerPausesWithAButton()
+  local game = runningGamePressing(UIKeyPress.BACK)
+  assert(not game:getHintTapHandler(), "a player with keys gets no button")
+  local player = Player.createLocalPlayerFromConfig()
+  player.settings.inputMethod = "touch"
+  game.match.players = {player}
+  assert(game:getHintTapHandler(), "a touch player gets buttons")("pause")
+  assert(game.match.isPaused, "the Pause button pauses")
+  assert(#game:getHintActions() == 0, "the pause menu is tapped itself")
+  logger.trace("passed test testATouchPlayerPausesWithAButton")
 end
 
 -- The heading and every row of the menu are on the canvas, one under the other, however a phone is turned
@@ -124,6 +156,8 @@ testResumingHidesThePauseScreen()
 testStartResumesFromAnyRow()
 testPausingAgainAfterTheLeaveWarningShowsThePauseMenu()
 testTheHintsNameWhatTheMatchOffers()
+testAWatchedMatchShowsHowToLeaveForAFewSecondsAfterAPress()
+testATouchPlayerPausesWithAButton()
 testThePauseScreenFitsEveryCanvas()
 testBackDoesNotPauseTheMatch()
 testAMatchThatCannotPauseIgnoresStart()

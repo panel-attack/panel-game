@@ -34,6 +34,13 @@ local KEY_CAPS = {escape = "Esc", ["return"] = "Enter"}
 local BAR_SIZING = {horizontal = Layout.GROW, vertical = Layout.fixed(HEIGHT)}
 local COMPACT_BAR_SIZING = {horizontal = Layout.FIT, vertical = Layout.fixed(HEIGHT)}
 local COMPACT_BAR_PADDING = {left = 16, right = 16, top = 0, bottom = 0}
+local BUTTON_BAR_SIZING = {horizontal = Layout.FIT, vertical = Layout.FIT}
+local BUTTON_BAR_PADDING = Layout.padding(8)
+local BUTTON_BAR_GAP = 8
+local BUTTON_SIZING = {horizontal = Layout.fit(80), vertical = Layout.fixed(52)}
+local BUTTON_PADDING = {left = 12, right = 12, top = 0, bottom = 0}
+local BUTTON_NAME_FONT_SIZE = 17
+local HINT_DRAW_STATES = {"default", "button", "pressed"}
 local BAR_ALIGNMENT = {x = "right", y = "center"}
 local BAR_PADDING = {left = 0, right = 36, top = 0, bottom = 0}
 local BAR_GAP = 24
@@ -44,11 +51,12 @@ local BAR_DRAW_STATES = {"default", "hidden"}
 ---@class HintBarHintOptions : UiElementOptions
 ---@field action HintAction
 
--- The buttons that do an action and the action's name.
+-- The buttons that do an action and the action's name, or a button with the name to tap.
 ---@class HintBarHint : UiElement
 ---@field action HintAction
 ---@field glyphs HintGlyph[] a button for each press that does the action, in the order of ACTION_PRESSES
 ---@field label Label the name of the action
+---@field activate fun()? does the action, nil while the hint is not a button
 ---@field shownBindings (string|false)[] the binding each glyph shows, false for a key every keyboard has
 ---@overload fun(options: HintBarHintOptions): HintBarHint
 local Hint = class(
@@ -69,6 +77,49 @@ function(self, options)
   self:addChild(self.label)
 end, UIElement)
 Hint.TYPE = "HintBarHint"
+Hint.uiStyle = "HintBarHint"
+
+---@param onTap fun(action: HintAction)? what a tap does, nil to name the keys or buttons instead
+function Hint:setTapHandler(onTap)
+  local isButton = onTap ~= nil
+  self.activate = nil
+  if onTap then
+    self.activate = function()
+      onTap(self.action)
+    end
+  end
+  for _, glyph in ipairs(self.glyphs) do
+    glyph:setHiddenAndFloating(isButton)
+  end
+  if isButton then
+    self:setLayoutRule("sizing", BUTTON_SIZING)
+    self:setLayoutRule("padding", BUTTON_PADDING)
+    self:setLayoutRule("childAlignment", Layout.CENTER)
+    self.label:setFontSize(BUTTON_NAME_FONT_SIZE)
+  else
+    self:setLayoutRule("sizing", nil)
+    self:setLayoutRule("padding", nil)
+    self:setLayoutRule("childAlignment", Layout.CENTER_VERTICALLY)
+    self.label:setFontSize(NAME_FONT_SIZE)
+  end
+end
+
+---@return string[]
+function Hint:getAllDrawStates()
+  return HINT_DRAW_STATES
+end
+
+---@return string
+function Hint:getCurrentDrawState()
+  if not self.activate then
+    return "default"
+  end
+  return self.isPressed and "pressed" or "button"
+end
+
+function Hint:drawSelf()
+  self:drawUIStyle()
+end
 
 -- Returns whether the action has a button to name for the configuration: without one, only an action every keyboard does
 ---@param configuration InputConfiguration?
@@ -120,7 +171,7 @@ end
 
 -- The bar along the bottom of the screen naming the buttons for what the scene shown offers, as the configuration
 -- used last binds them, or the keyboard's Esc and Enter before one is used. Touch, a controller no configuration
--- binds and a scene that offers nothing get no hints.
+-- binds and a scene that offers nothing get no hints. A scene played by touch gets buttons to tap in their place.
 ---@class HintBar : UiElement
 ---@field inputManager InputManager
 ---@field hints HintBarHint[] the hints shown, left to right
@@ -132,6 +183,7 @@ end
 ---@field shownLanguageCode LanguageCode the language the names are written in
 ---@field roomOnRight number how far the hints are kept from the bar's right edge
 ---@field isCompact boolean whether the bar is only as wide as its hints
+---@field onTap fun(action: HintAction)? what tapping a hint does, nil while the hints name keys or buttons
 ---@overload fun(options: HintBarOptions): HintBar
 local HintBar = class(
 ---@param self HintBar
@@ -207,8 +259,22 @@ function HintBar:setCompact(isCompact)
   end
 end
 
+-- Makes the hints buttons to tap, whatever device was used last, or makes them name keys or buttons again
+---@param onTap fun(action: HintAction)?
+function HintBar:setTapHandler(onTap)
+  if onTap ~= self.onTap then
+    self.onTap = onTap
+    self:applyWidth()
+    self:showButtons()
+  end
+end
+
 function HintBar:applyWidth()
-  if self.isCompact then
+  self:setLayoutRule("childGap", self.onTap and BUTTON_BAR_GAP or BAR_GAP)
+  if self.onTap then
+    self:setLayoutRule("sizing", BUTTON_BAR_SIZING)
+    self:setLayoutRule("padding", BUTTON_BAR_PADDING)
+  elseif self.isCompact then
     self:setLayoutRule("sizing", COMPACT_BAR_SIZING)
     self:setLayoutRule("padding", COMPACT_BAR_PADDING)
   else
@@ -239,9 +305,13 @@ function HintBar:showButtons()
   self.shownDeviceType = self.inputManager.lastDeviceType
   self.shownConfiguration = configuration or false
   for _, hint in ipairs(self.hints) do
-    local isShown = isShowingButtons and hint:hasButtonsFor(configuration)
+    local isShown = self.onTap ~= nil
+    if not isShown then
+      isShown = isShowingButtons and hint:hasButtonsFor(configuration)
+    end
+    hint:setTapHandler(self.onTap)
     hint:setHiddenAndFloating(not isShown)
-    if isShown then
+    if isShown and not self.onTap then
       hint:showButtonsOf(configuration)
     end
   end
@@ -267,6 +337,9 @@ end
 -- Returns whether the hints show the buttons of the device and configuration the player last used, with its bindings now
 ---@return boolean
 function HintBar:isShowingCurrentButtons()
+  if self.onTap and self.shownConfiguration ~= nil then
+    return true
+  end
   local configuration = self:getLastConfiguration()
   if self.shownDeviceType ~= self.inputManager.lastDeviceType or self.shownConfiguration ~= (configuration or false) then
     return false
@@ -297,10 +370,12 @@ function HintBar:getAllDrawStates()
   return BAR_DRAW_STATES
 end
 
--- Returns the hidden state while the player last used a device the bar names no buttons for
+-- Returns the hidden state for buttons to tap, which draw themselves, and while the player last used a device the bar names no
+-- buttons for
 ---@return string
 function HintBar:getCurrentDrawState()
-  return self:isShowingButtons() and "default" or "hidden"
+  local isHidden = self.onTap ~= nil or not self:isShowingButtons()
+  return isHidden and "hidden" or "default"
 end
 
 return HintBar

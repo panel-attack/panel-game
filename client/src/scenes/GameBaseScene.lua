@@ -24,6 +24,7 @@ local UIKeyPress = require("client.src.input.UIKeyPress")
 local LobbyScene = require("client.src.scenes.LobbyScene")
 local PauseScreen = require("client.src.scenes.components.PauseScreen")
 
+local LEAVE_HINT_SECONDS = 3
 local PAUSE_MENU_SIZING = {horizontal = Layout.grow(0, ui.MenuItem.WIDTH)}
 
 -- Scene template for running any type of game instance (endless, vs-self, replays, etc.)
@@ -47,6 +48,8 @@ local PAUSE_MENU_SIZING = {horizontal = Layout.grow(0, ui.MenuItem.WIDTH)}
 ---@field pauseScreen PauseScreen covers the scene while the match is paused
 ---@field pauseMenu Menu
 ---@field pauseMenuItems MenuItem[]
+---@field leaveHintSecondsLeft number how much longer a player watching the match is shown how to leave it
+---@field tapHint fun(action: HintAction) does what the tapped hint names
 local GameBaseScene = class(
 ---@param self GameBaseScene
   function (self, sceneParams)
@@ -72,6 +75,10 @@ local GameBaseScene = class(
     self.match = sceneParams.match
     self.leaveWarning = sceneParams.leaveWarning
     self.hasCompactHints = true
+    self.leaveHintSecondsLeft = 0
+    self.tapHint = function(action)
+      self:doHintAction(action)
+    end
   end,
   Scene
 )
@@ -343,11 +350,62 @@ function GameBaseScene:getHintActions()
   if match.ended then
     return {}
   elseif match.isPaused then
-    return {"resume", "open"}
+    return self:isPlayedByTouch() and {} or {"resume", "open"}
   elseif not match:hasLocalPlayer() then
-    return {"leaveMatch"}
+    return self.leaveHintSecondsLeft > 0 and {"leaveMatch"} or {}
   end
   return match.supportsPause and {"pause"} or {}
+end
+
+-- Returns whether a local player plays by touch, or the player watching a match touched the screen last
+---@return boolean
+function GameBaseScene:isPlayedByTouch()
+  if not self.match:hasLocalPlayer() then
+    return input.lastDeviceType == "touch"
+  end
+  return tableUtils.trueForAny(self.match.players, function(player)
+    return player.isLocal and player.human and player.settings.inputMethod == "touch"
+  end)
+end
+
+---@return fun(action: HintAction)?
+function GameBaseScene:getHintTapHandler()
+  if self:isPlayedByTouch() then
+    return self.tapHint
+  end
+end
+
+-- Does what the key or button of the hint does
+---@param action HintAction
+function GameBaseScene:doHintAction(action)
+  if action == "pause" then
+    self:pause()
+  elseif action == "leaveMatch" then
+    self:leaveWatchedMatch()
+  end
+end
+
+-- Returns whether any key, button or touch started this frame
+---@return boolean
+local function isAnythingPressed()
+  return InputSource.anyPlayer:isAnyPressed() or tableUtils.length(input.mouse.isDown) > 0
+end
+
+-- Shows a player watching a match how to leave for a few seconds after each press, so it isn't over the match all the time
+---@param dt number seconds since the last update
+function GameBaseScene:updateLeaveHint(dt)
+  if self.match:hasLocalPlayer() then
+    return
+  end
+  if isAnythingPressed() then
+    self.leaveHintSecondsLeft = LEAVE_HINT_SECONDS
+    self:tellHintsChanged()
+  elseif self.leaveHintSecondsLeft > 0 then
+    self.leaveHintSecondsLeft = self.leaveHintSecondsLeft - dt
+    if self.leaveHintSecondsLeft <= 0 then
+      self:tellHintsChanged()
+    end
+  end
 end
 
 -- Aborts the match the scene only watches and goes back to the lobby
@@ -415,7 +473,7 @@ function GameBaseScene:readyToProceedToNextScene()
   if self.holdToContinue then
     return self:getHoldToContinueProgress() >= 1
   end
-  return InputSource.anyPlayer:isAnyPressed() or (tableUtils.length(input.mouse.isDown) > 0)
+  return isAnythingPressed()
 end
 
 -- Returns how far the longest held button is towards leaving the game over screen
@@ -519,6 +577,7 @@ function GameBaseScene:update(dt)
   if self.match.ended then
     self:runGameOver()
   else
+    self:updateLeaveHint(dt)
     self:runGame(dt)
   end
 end
@@ -605,6 +664,14 @@ function GameBaseScene:drawHUD()
   end
 end
 
+-- Returns the top center of the game over text: the theme's position, on a canvas of any width
+---@return number x
+---@return number y
+function GameBaseScene:getGameOverTextPosition()
+  local position = themes[config.theme].gameover_text_Pos
+  return position[1] * GAME:getCanvasSize() / consts.CANVAS_WIDTH, position[2]
+end
+
 function GameBaseScene:drawEndGameText()
   if self.match.ended then
 
@@ -613,28 +680,27 @@ function GameBaseScene:drawEndGameText()
       message = ""
     end
 
-    local gameOverPosition = themes[config.theme].gameover_text_Pos
+    local centerX, drawY = self:getGameOverTextPosition()
     local font = GraphicsUtil.getGlobalFont()
     local padding = 4
     local continueText = loc(self.holdToContinue and "hold_continue_button" or "continue_button")
     local maxWidth = math.max(font:getWidth(message), font:getWidth(continueText))
     local height = font:getHeight() * 2 + 3*padding
-    local drawY = gameOverPosition[2]
     local continueY = drawY + padding + font:getHeight() + padding
 
-    GraphicsUtil.drawRectangle("fill", gameOverPosition[1] - maxWidth/2 - padding, drawY, maxWidth + 2*padding, height, 0, 0, 0, 0.8)
+    GraphicsUtil.drawRectangle("fill", centerX - maxWidth/2 - padding, drawY, maxWidth + 2*padding, height, 0, 0, 0, 0.8)
 
     if self.holdToContinue then
       local progress = self:getHoldToContinueProgress()
       if progress > 0 then
         local barWidth = font:getWidth(continueText) * progress
-        GraphicsUtil.drawRectangle("fill", gameOverPosition[1] - font:getWidth(continueText)/2, continueY, barWidth, font:getHeight(),
+        GraphicsUtil.drawRectangle("fill", centerX - font:getWidth(continueText)/2, continueY, barWidth, font:getHeight(),
                                    1, 1, 1, 0.4)
       end
     end
 
-    GraphicsUtil.print(message, gameOverPosition[1] - font:getWidth(message)/2, drawY + padding)
-    GraphicsUtil.print(continueText, gameOverPosition[1] - font:getWidth(continueText)/2, continueY)
+    GraphicsUtil.print(message, centerX - font:getWidth(message)/2, drawY + padding)
+    GraphicsUtil.print(continueText, centerX - font:getWidth(continueText)/2, continueY)
   end
 end
 

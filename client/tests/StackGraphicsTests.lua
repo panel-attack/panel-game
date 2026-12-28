@@ -394,24 +394,6 @@ end
 
 test(testCurrentStackPositioning)
 
--- Test for center positioning (puzzle mode)
-local function testCenterPositioning()
-  local _, stacks = createEndlessClientMatch(1, defaultTheme)
-  local stack = stacks[1]
-  
-  -- Position using center positioning method
-  stack:moveToCenterPosition()
-  
-  -- Assert expected center positioning values
-  assert(math.floor(stack.frameOriginX * 100) == 15933) -- 159.33333333333 * 100
-  assert(math.floor(stack.panelOriginX * 100) == 16333) -- 163.33333333333 * 100  
-  assert(math.floor(stack.origin_x * 100) == 16333)     -- 163.33333333333 * 100
-  assert(stack.renderIndex == 1)
-  assert(stack.mirror_x == 1)
-end
-
-test(testCenterPositioning)
-
 -- Returns the stack of a player at the classic difficulty
 ---@param difficulty integer
 ---@return PlayerStack

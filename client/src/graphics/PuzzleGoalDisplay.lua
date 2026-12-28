@@ -108,6 +108,12 @@ local PuzzleGoalDisplay = class(
 )
 PuzzleGoalDisplay.TYPE = "PuzzleGoalDisplay"
 
+-- Keeps the box within the width, shrinking a heading too long for it; the rest of the box is narrower than any screen
+---@param width number? nil for no limit
+function PuzzleGoalDisplay:limitWidth(width)
+  self.headingLabel:limitWidth(width and width - 2 * BACKGROUND_PADDING)
+end
+
 -- One card per chain and combo goal, a goal asked for twice getting two
 ---@return PuzzleGoalCard[]
 function PuzzleGoalDisplay:createCards()
@@ -189,6 +195,7 @@ function PuzzleGoalDisplay:createLabels()
     text = "",
     fontSize = 40,
     translate = true,
+    shrinksToFit = true,
     layoutRules = {sizing = {vertical = Layout.fixed(HEADING_HEIGHT)}}
   }, Theme.FONT_NAMES.BODY, Theme.TEXT_COLOR_NAMES.ACCENT)
   self.headingLabel:setText(self:getHeadingKey(), {}, true)

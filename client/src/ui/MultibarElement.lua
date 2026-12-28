@@ -35,11 +35,7 @@ local GraphicsUtil = require("client.src.graphics.graphics_util")
 local MultibarElement = class(
   function(self, options)
     self.stack = options.stack
-    
-    self.framePos = options.framePos
-    self.barPos = options.barPos
-    self.overtimePos = options.overtimePos
-    
+
     self.frameScale = options.frameScale
     self.barScale = options.barScale
     self.overtimeDecimals = options.overtimeDecimals
@@ -59,12 +55,23 @@ local MultibarElement = class(
     width, height = self.shakeAsset:getDimensions()
     self.shakeQuad = GraphicsUtil:newRecycledQuad(0, 0, width, height, width, height)
     self.multiBarFrameCount = self.stack.multiBarFrameCount
-    self.multiBarMaxHeight = 589 * (self.stack.gfxScale / 3) * self.barScale
+    self:place(options.framePos, options.barPos, options.overtimePos)
     self.leftoverTimeDecimals = self.overtimeDecimals
   end,
   UIElement
 )
 MultibarElement.TYPE = "MultibarElement"
+
+-- Moves the parts within the element and sizes the bars to the stack's scale now
+---@param framePos {[1]: number, [2]: number}
+---@param barPos {[1]: number, [2]: number}
+---@param overtimePos {[1]: number, [2]: number}
+function MultibarElement:place(framePos, barPos, overtimePos)
+  self.framePos = framePos
+  self.barPos = barPos
+  self.overtimePos = overtimePos
+  self.multiBarMaxHeight = 589 * (self.stack.gfxScale / 3) * self.barScale
+end
 
 ---Draws a bar at the specified relative position within the element
 ---@param image love.Texture The bar image
@@ -88,7 +95,7 @@ function MultibarElement:drawBar(image, quad, relativeBarPos, height, yOffset, r
   
   quad:setViewport(0, quadY, imageWidth, imageHeight - quadY)
   
-  GraphicsUtil.drawQuad(image, quad, x, y - height - yOffset, rotate, scale, scale * barYScale, 0, 0, self.stack.mirror_x)
+  GraphicsUtil.drawQuad(image, quad, x, y - height - yOffset, rotate, scale * self.stack.gfxScale / 3, scale * barYScale, 0, 0, self.stack.mirror_x)
 end
 
 ---Draws a label at the specified relative position within the element

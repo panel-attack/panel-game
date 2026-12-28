@@ -250,6 +250,16 @@ function Label:setTextShader(shader)
   self.textShader = shader
 end
 
+-- Writes the text in the size from now on
+---@param fontSize integer
+function Label:setFontSize(fontSize)
+  if fontSize ~= self.fontSize then
+    self.fontSize = fontSize
+    self.drawable = GraphicsUtil.newText(self:getFont(), self.shownText)
+    self:refreshFormatting()
+  end
+end
+
 -- Writes the text in the theme's color of the name from now on
 ---@param textColorName ThemeTextColorName one of Theme.TEXT_COLOR_NAMES
 function Label:setTextColorName(textColorName)
