@@ -34,15 +34,15 @@ local function press(scene, text)
   error("the pause menu has no button " .. text .. ", it has " .. table.concat(itemTexts(scene), ", "))
 end
 
-local function withoutAWarningBackLeavesTheGame()
+local function withoutAWarningLeaveLeavesTheGame()
   local scene, state = pausedGame()
 
-  press(scene, "back")
+  press(scene, "leave")
 
   assert(state.aborted and state.left)
 end
 
-local function withAWarningThePauseMenuOffersLeaveInsteadOfBack()
+local function thePauseMenuOffersLeaveRatherThanBack()
   local scene = pausedGame("challenge_leave_warning")
 
   assert(tableUtils.contains(itemTexts(scene), "leave"))
@@ -86,11 +86,11 @@ local function backingOutOfTheWarningReturnsToThePauseMenu()
 
   assert(not state.aborted and not state.left)
   assert(tableUtils.contains(itemTexts(scene), "pause_resume"))
-  assert(scene.pauseScreen.title.text == "pause" and scene.pauseScreen.subtitle.text == "pl_pause_help")
+  assert(scene.pauseScreen.title.text == "pause" and not scene.pauseScreen.subtitle.isVisible)
 end
 
-withoutAWarningBackLeavesTheGame()
-withAWarningThePauseMenuOffersLeaveInsteadOfBack()
+withoutAWarningLeaveLeavesTheGame()
+thePauseMenuOffersLeaveRatherThanBack()
 pickingLeaveShowsTheWarningInPlaceOfThePauseHeading()
 theWarningOffersOnlyLeaveAndBack()
 confirmingTheWarningLeavesTheGame()

@@ -137,6 +137,12 @@ function ReplayGameScene:handlePress(inputSource, dt)
   return true
 end
 
+-- A replay has presses of its own, which the hint bar doesn't name yet, see https://github.com/panel-attack/panel-game/issues/5
+---@return HintAction[]
+function ReplayGameScene:getHintActions()
+  return {}
+end
+
 -- the replay keeps playing past its end, so it can be rewound from there
 ReplayGameScene.runGameOver = ReplayGameScene.runGame
 

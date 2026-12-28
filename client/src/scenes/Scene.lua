@@ -31,6 +31,7 @@ local Signal = require("common.lib.signal")
 ---@field menuRows MenuRows? the rows of a scene that is a menu, the content of its page
 ---@field hintRoomOnRight number? how far the hints stay from the screen's right edge, clear of something the scene shows beside
 --- them; the hint bar's own room when nil
+---@field hasCompactHints boolean whether the hint bar is only as wide as its hints, over a scene that draws along the bottom
 ---@field showsSecrets boolean? true for a scene that shows what logs the player in, which a bug report then takes no screenshot of
 ---@overload fun(sceneParams: table): Scene
 local Scene = class(
@@ -53,6 +54,7 @@ local Scene = class(
     self.music = "none"
     self.animator = Animator()
     self.showsMenuBackground = false
+    self.hasCompactHints = false
     Signal.turnIntoEmitter(self)
     self:createSignal("hintsChanged")
   end

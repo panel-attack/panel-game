@@ -9,22 +9,31 @@ local UIKeyPress = require("client.src.input.UIKeyPress")
 
 local HEIGHT = 48
 
----@alias HintAction ("back" | "leave" | "open" | "done" | "tab" | "next" | "similar" | "typingConfirm" | "typingCancel" | "typingPick"
---- | "typingDone")
+---@alias TypingHintAction "typingConfirm" | "typingCancel" | "typingPick" | "typingDone"
+---@alias MatchHintAction "pause" | "resume" | "leaveMatch" | "resetPuzzle" | "puzzleHint" | "puzzleSolution"
+---@alias HintAction "back" | "leave" | "open" | "done" | "tab" | "next" | "similar" | "continue" | "unready" | TypingHintAction | MatchHintAction
 
 local TYPING_RETURN_KEY = {typingKey = "return"}
 local TYPING_ESCAPE_KEY = {typingKey = "escape"}
 
 local ACTION_NAMES = {back = "back", leave = "hint_leave", open = "menu_open", done = "hint_done", tab = "menu_tab", next = "next_button",
                       similar = "hint_similar",
-                      typingConfirm = "hint_confirm", typingCancel = "hint_cancel", typingPick = "hint_pick", typingDone = "hint_done"}
+                      typingConfirm = "hint_confirm", typingCancel = "hint_cancel", typingPick = "hint_pick", typingDone = "hint_done",
+                      continue = "hint_continue", unready = "hint_unready", pause = "pause", resume = "pause_resume", leaveMatch = "leave",
+                      resetPuzzle = "puzzle_reset_button", puzzleHint = "puzzle_help_hint_button",
+                      puzzleSolution = "puzzle_help_solution_button"}
 local ACTION_PRESSES = {back = {UIKeyPress.BACK}, leave = {UIKeyPress.BACK}, open = {UIKeyPress.SELECT}, done = {UIKeyPress.SELECT},
                         tab = {UIKeyPress.PREVIOUS_PAGE, UIKeyPress.NEXT_PAGE}, next = {UIKeyPress.SELECT},
                         similar = {UIKeyPress.SHOW_SIMILAR_REPLAYS},
-                        typingConfirm = {TYPING_RETURN_KEY}, typingCancel = {TYPING_ESCAPE_KEY}, typingPick = {TYPING_RETURN_KEY}, typingDone = {TYPING_ESCAPE_KEY}}
+                        typingConfirm = {TYPING_RETURN_KEY}, typingCancel = {TYPING_ESCAPE_KEY}, typingPick = {TYPING_RETURN_KEY}, typingDone = {TYPING_ESCAPE_KEY},
+                        continue = {UIKeyPress.SELECT}, unready = {UIKeyPress.BACK}, pause = {UIKeyPress.PAUSE},
+                        resume = {UIKeyPress.PAUSE}, leaveMatch = {UIKeyPress.BACK}, resetPuzzle = {UIKeyPress.RESET_PUZZLE},
+                        puzzleHint = {UIKeyPress.SHOW_PUZZLE_HELP}, puzzleSolution = {UIKeyPress.SHOW_PUZZLE_HELP}}
 local KEY_CAPS = {escape = "Esc", ["return"] = "Enter"}
 
 local BAR_SIZING = {horizontal = Layout.GROW, vertical = Layout.fixed(HEIGHT)}
+local COMPACT_BAR_SIZING = {horizontal = Layout.FIT, vertical = Layout.fixed(HEIGHT)}
+local COMPACT_BAR_PADDING = {left = 16, right = 16, top = 0, bottom = 0}
 local BAR_ALIGNMENT = {x = "right", y = "center"}
 local BAR_PADDING = {left = 0, right = 36, top = 0, bottom = 0}
 local BAR_GAP = 24
@@ -122,6 +131,7 @@ end
 --- before they were shown or after a joystick was added or removed or the language changed, which can rename its buttons
 ---@field shownLanguageCode LanguageCode the language the names are written in
 ---@field roomOnRight number how far the hints are kept from the bar's right edge
+---@field isCompact boolean whether the bar is only as wide as its hints
 ---@overload fun(options: HintBarOptions): HintBar
 local HintBar = class(
 ---@param self HintBar
@@ -132,6 +142,7 @@ function(self, options)
   self.hintsByAction = {}
   self.shownLanguageCode = Localization:get_language()
   self.roomOnRight = BAR_PADDING.right
+  self.isCompact = false
   self:setVisibility(false)
   self:setLayoutRule("sizing", BAR_SIZING)
   self:setLayoutRule("childAlignment", BAR_ALIGNMENT)
@@ -183,7 +194,26 @@ function HintBar:setRoomOnRight(width)
   width = width or BAR_PADDING.right
   if width ~= self.roomOnRight then
     self.roomOnRight = width
-    self:setLayoutRule("padding", {left = BAR_PADDING.left, right = width, top = BAR_PADDING.top, bottom = BAR_PADDING.bottom})
+    self:applyWidth()
+  end
+end
+
+-- Makes the bar only as wide as its hints, clear of what a match shows along the bottom, or as wide as the screen again
+---@param isCompact boolean
+function HintBar:setCompact(isCompact)
+  if isCompact ~= self.isCompact then
+    self.isCompact = isCompact
+    self:applyWidth()
+  end
+end
+
+function HintBar:applyWidth()
+  if self.isCompact then
+    self:setLayoutRule("sizing", COMPACT_BAR_SIZING)
+    self:setLayoutRule("padding", COMPACT_BAR_PADDING)
+  else
+    self:setLayoutRule("sizing", BAR_SIZING)
+    self:setLayoutRule("padding", {left = BAR_PADDING.left, right = self.roomOnRight, top = BAR_PADDING.top, bottom = BAR_PADDING.bottom})
   end
 end
 

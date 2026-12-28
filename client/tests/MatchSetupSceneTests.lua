@@ -773,6 +773,17 @@ local function testAMatchEndsAHold()
   logger.trace("passed test testAMatchEndsAHold")
 end
 
+local function testTheHintsFollowAPlayerGettingReady()
+  local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 1, 1)
+  local scene = openScene(room)
+  local player = scene.columns[1].player
+  assert(table.concat(scene:getHintActions(), " ") == "leave open", "a player picking settings can leave")
+  player:setWantsReady(true)
+  assert(table.concat(scene:getHintActions(), " ") == "unready", "a ready player can only take it back")
+  closeRoom(room)
+  logger.trace("passed test testTheHintsFollowAPlayerGettingReady")
+end
+
 local function testASpectatorHoldsBackToLeave()
   local room = createRoom(GameModes.IDs.TWO_PLAYER_VS, 0, 2)
   local scene = openScene(room)
@@ -1166,6 +1177,7 @@ testReadyKeepsTheOtherRowsAsTheyAre()
 testAHeldBackLeavesAndATapDoesNot()
 testAnotherPlayersTapDoesNotEndAHold()
 testAMatchEndsAHold()
+testTheHintsFollowAPlayerGettingReady()
 testASpectatorHoldsBackToLeave()
 testAnOpponentsCardFollowsThem()
 testARandomPickStaysASecret()

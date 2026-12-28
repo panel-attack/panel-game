@@ -222,6 +222,86 @@ local function testAPuzzleWithoutHelpHidesItsHelpBox()
   logger.trace("passed test testAPuzzleWithoutHelpHidesItsHelpBox")
 end
 
+-- Returns the hints the puzzle's game names, in order
+---@param game PuzzleGameScene
+---@return string
+local function describeHints(game)
+  return table.concat(game:getHintActions(), " ")
+end
+
+-- The puzzle's controls are there from its start on every device, as buttons and on the hint bar, and hide while it is paused
+local function testAPuzzleShowsItsControlsFromTheStart()
+  withPuzzleGame(clearPuzzleWithSolution(), 3, function(game)
+    TestUtils.assertEqual(describeHints(game), "resetPuzzle puzzleSolution pause", "The hints of a clear puzzle")
+    assert(isShownInScene(game.resetButton, game.uiRoot) and isShownInScene(game.hintButton, game.uiRoot), "both buttons are shown")
+    game.match:togglePause()
+    assert(not isShownInScene(game.resetButton, game.uiRoot), "the buttons hide while paused")
+    TestUtils.assertEqual(describeHints(game), "resume open", "The hints while paused")
+  end)
+  logger.trace("passed test testAPuzzleShowsItsControlsFromTheStart")
+end
+
+-- The buttons' names are whole and the hint bar stays off the stack in every language
+local function testTheControlsFitInEveryLanguage()
+  local languageCode = Localization:getCurrentLanguageCode()
+  local previousDevice, previousIndex = input.lastDeviceType, input.lastConfigurationIndex
+  input.lastDeviceType, input.lastConfigurationIndex = "keyboard", 1
+  withPuzzleGame(clearPuzzleWithSolution(), 3, function(game)
+    local stack = game.match.stacks[1]
+    local bar = game.navigationStack.hintBar
+    for _, code in ipairs(Localization:get_list_codes()) do
+      GAME:setLanguage(code)
+      game.uiRoot:refreshLocalization()
+      bar:update(0)
+      game.navigationStack:getRoot():layOut()
+      for _, button in ipairs({game.resetButton, game.hintButton}) do
+        local label = button.label
+        assert(not label.isCut and label.layoutRect.width <= button.layoutRect.width,
+               label.text .. " doesn't fit its button in " .. code .. ": " .. label.layoutRect.width .. " in " .. button.layoutRect.width)
+      end
+      local stackRight = stack.frameOriginX * stack.gfxScale + stack:canvasWidth()
+      local barX = bar:getScreenPos()
+      assert(#bar.hints == 3 and bar.isVisible, "the bar shows its three hints")
+      assert(barX >= stackRight, "the bar starts at " .. barX .. " over the stack ending at " .. stackRight .. " in " .. code)
+    end
+  end)
+  GAME:setLanguage(languageCode)
+  input.lastDeviceType, input.lastConfigurationIndex = previousDevice, previousIndex
+  logger.trace("passed test testTheControlsFitInEveryLanguage")
+end
+
+local function testAPuzzleWithoutASolutionOffersNoHint()
+  local puzzle = clearPuzzleWithSolution()
+  puzzle.solution = nil
+  withPuzzleGame(puzzle, 3, function(game)
+    TestUtils.assertEqual(describeHints(game), "resetPuzzle pause", "The hints of a puzzle without a solution")
+    assert(not game.hintButton, "there is no button for a hint")
+    local help = assert(game.puzzleHelpDisplay)
+    help:requestHint()
+    TestUtils.assertEqual(help.hintLabel.text, "puzzle_help_no_solution", "What the hint key says")
+  end)
+  logger.trace("passed test testAPuzzleWithoutASolutionOffersNoHint")
+end
+
+local function testTheResetButtonStartsThePuzzleOver()
+  withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom)
+    assert(game.resetButton):onClick()
+    TestUtils.assertEqual(describeHints(game), "resetPuzzle puzzleSolution pause", "The hints while it starts over")
+    assert(runUntilMatchStarts(battleRoom) ~= game, "the puzzle starts over in a new match")
+  end)
+  logger.trace("passed test testTheResetButtonStartsThePuzzleOver")
+end
+
+local function testASolutionPlayingOffersOnlyAReset()
+  withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom)
+    assert(game.hintButton):onClick()
+    local playback = runUntilMatchStarts(battleRoom)
+    assert(playback.hintUsed and not playback.hintButton and playback.resetButton, "only Reset is offered")
+    TestUtils.assertEqual(describeHints(playback), "resetPuzzle pause", "The hints while the solution plays")
+  end)
+  logger.trace("passed test testASolutionPlayingOffersOnlyAReset")
+end
+
 -- Each retry replaces the game it retries, so backing out of the puzzle after retries takes one press
 local function testRetryingLeavesOneGameAboveThePuzzleMenu()
   withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom)
@@ -277,6 +357,11 @@ testResettingAfterThePlaybackPlaysThePuzzleAtThePuzzleLevel()
 testThePauseScreenDrawsOverThePuzzleGoals()
 testPausingHidesTheGoalAndHelpBoxes()
 testAPuzzleWithoutHelpHidesItsHelpBox()
+testAPuzzleShowsItsControlsFromTheStart()
+testTheControlsFitInEveryLanguage()
+testAPuzzleWithoutASolutionOffersNoHint()
+testTheResetButtonStartsThePuzzleOver()
+testASolutionPlayingOffersOnlyAReset()
 testRetryingLeavesOneGameAboveThePuzzleMenu()
 testTheFirstGameFadesInAndARetryReplacesItAtOnce()
 testRetryingPlaysOnInTheStageTrack()

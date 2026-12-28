@@ -9,7 +9,7 @@ local class = require("common.lib.class")
 local tableUtils = require("common.lib.tableUtils")
 
 local NO_ACTIONS = {}
-local HINT_BAR_FLOATING = Layout.floatAt("leftBottom")
+local HINT_BAR_FLOATING = Layout.floatAt("rightBottom")
 
 -- The stack of scenes, an element of the game's ui tree. Its children are the ui roots it draws right now, so the scene
 -- on screen is laid out and touched as part of that one tree, and the hint bar drawn over it; see attachDrawableRoots.
@@ -156,6 +156,7 @@ end
 function NavigationStack:showHintsOfActiveScene()
   local scene = self.scenes[#self.scenes]
   self.hintBar:setRoomOnRight(scene.hintRoomOnRight)
+  self.hintBar:setCompact(scene.hasCompactHints)
   self.hintBar:setActions(scene:getHintActions())
 end
 

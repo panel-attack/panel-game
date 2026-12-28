@@ -71,6 +71,7 @@ local GameBaseScene = class(
 
     self.match = sceneParams.match
     self.leaveWarning = sceneParams.leaveWarning
+    self.hasCompactHints = true
   end,
   Scene
 )
@@ -98,7 +99,7 @@ function GameBaseScene:customRun() end
 -- called during setupGameOver()
 function GameBaseScene:customGameOverSetup() end
 
--- Game mode specific pause menu items, shown between resume and back
+-- Game mode specific pause menu items, shown between resume and leave
 -- called during load()
 ---@return MenuItem[]
 function GameBaseScene:customPauseMenuItems()
@@ -217,31 +218,31 @@ end
 function GameBaseScene:createPauseScreen()
   self.pauseMenuItems = {
     ui.ButtonMenuItem({title = "pause_resume", leastWidth = 0}, function()
-      self:playValidationSfx()
-      self.pauseMenu:resignFocus(InputSource.anyPlayer)
-      self.match:togglePause()
-      if self.stageTrack and self.pauseState.musicWasPlaying then
-        SoundController:playMusic(self.stageTrack)
-      end
-      self:initializeFrameInfo()
+      self:resume()
     end),
   }
   tableUtils.appendToList(self.pauseMenuItems, self:customPauseMenuItems())
-  if self.leaveWarning then
-    self.pauseMenuItems[#self.pauseMenuItems + 1] = ui.ButtonMenuItem({title = "leave", leastWidth = 0}, function()
+  self.pauseMenuItems[#self.pauseMenuItems + 1] = ui.ButtonMenuItem({title = "leave", leastWidth = 0}, function()
+    if self.leaveWarning then
       self:showLeaveWarning()
-    end)
-  else
-    self.pauseMenuItems[#self.pauseMenuItems + 1] = ui.ButtonMenuItem({title = "back", leastWidth = 0}, function()
+    else
       self:leaveGame()
-    end)
-  end
+    end
+  end)
 
   self.pauseMenu = ui.Menu({
     menuItems = self.pauseMenuItems,
     layoutRules = {sizing = PAUSE_MENU_SIZING}
   })
   self:addPauseScreen(PauseScreen({menu = self.pauseMenu}))
+  self.pauseScreen:setHeading("pause")
+end
+
+-- Shows the pause heading over the pause menu, in place of the leave warning if that is shown
+---@param selectedIndex integer the index of the item selected
+function GameBaseScene:showPauseMenu(selectedIndex)
+  self.pauseScreen:setHeading("pause")
+  self.pauseMenu:setMenuItems(self.pauseMenuItems, selectedIndex)
 end
 
 -- Puts the pause screen over what the scene shows, visible whenever the match is paused
@@ -252,6 +253,7 @@ function GameBaseScene:addPauseScreen(pauseScreen)
   pauseScreen:setVisibility(self.match.isPaused)
   self.match:connectSignal("pauseChanged", pauseScreen, function(shownPauseScreen, match)
     shownPauseScreen:setVisibility(match.isPaused)
+    self:tellHintsChanged()
   end)
 end
 
@@ -272,9 +274,7 @@ function GameBaseScene:showLeaveWarning()
     end),
     ui.ButtonMenuItem({title = "back", leastWidth = 0}, function()
       self:playCancelSfx()
-      self.pauseScreen:setHeading("pause", "pl_pause_help")
-      self.pauseMenu:setMenuItems(self.pauseMenuItems)
-      self.pauseMenu:setSelectedIndex(#self.pauseMenuItems)
+      self:showPauseMenu(#self.pauseMenuItems)
     end),
   })
   self.pauseMenu:setSelectedIndex(2)
@@ -283,6 +283,7 @@ end
 -- Pauses the match and shows the pause menu, which the any-player source is then on
 function GameBaseScene:pause()
   self.match:togglePause()
+  self:showPauseMenu(1)
   self.uiRoot:focusChild(self.pauseMenu, InputSource.anyPlayer)
 
   local stageTrack = self.stageTrack
@@ -293,6 +294,17 @@ function GameBaseScene:pause()
   self:playValidationSfx()
 end
 
+-- Resumes the paused match and its music
+function GameBaseScene:resume()
+  self:playValidationSfx()
+  self.pauseMenu:resignFocus(InputSource.anyPlayer)
+  self.match:togglePause()
+  if self.stageTrack and self.pauseState.musicWasPlaying then
+    SoundController:playMusic(self.stageTrack)
+  end
+  self:initializeFrameInfo()
+end
+
 -- Pauses a match that can pause while the player can't play it: the game's window isn't the focused one or an overlay is open
 function GameBaseScene:pauseIfUnattended()
   local isUnattended = not GAME.focused or GAME.overlayStack:isOpen()
@@ -301,7 +313,7 @@ function GameBaseScene:pauseIfUnattended()
   end
 end
 
--- While the match runs, start pauses it, and a back leaves a match that has no local player
+-- Start pauses the match and resumes it, and a back leaves a match that has no local player
 ---@param inputSource InputSource
 ---@param dt number
 ---@return boolean
@@ -313,11 +325,29 @@ function GameBaseScene:handlePress(inputSource, dt)
     self:leaveWatchedMatch()
     return true
   end
-  if not self.match.isPaused and self.match.supportsPause and inputSource:isPressed(UIKeyPress.PAUSE) then
-    self:pause()
+  if self.match.supportsPause and inputSource:isPressed(UIKeyPress.PAUSE) then
+    if self.match.isPaused then
+      self:resume()
+    else
+      self:pause()
+    end
     return true
   end
   return false
+end
+
+-- Returns what the player can do in the match: nothing once it has ended, as the game over text says how to go on
+---@return HintAction[]
+function GameBaseScene:getHintActions()
+  local match = self.match
+  if match.ended then
+    return {}
+  elseif match.isPaused then
+    return {"resume", "open"}
+  elseif not match:hasLocalPlayer() then
+    return {"leaveMatch"}
+  end
+  return match.supportsPause and {"pause"} or {}
 end
 
 -- Aborts the match the scene only watches and goes back to the lobby
@@ -360,6 +390,7 @@ function GameBaseScene:setupGameOver()
   end
   
   self:customGameOverSetup()
+  self:tellHintsChanged()
 end
 
 function GameBaseScene:runGameOver()
