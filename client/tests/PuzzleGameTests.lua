@@ -14,8 +14,7 @@ local TrackRecorder = require("client.tests.TrackRecorder")
 local TestUtils = require("common.tests.TestUtils")
 local logger = require("common.lib.logger")
 local TestScreen = require("client.tests.TestScreen")
-local Layout = require("client.src.ui.Layout")
-local consts = require("common.engine.consts")
+local InputSource = require("client.src.input.InputSource")
 
 -- a clear puzzle that has a recorded solution, so it plays the solution back at the solution level
 local function clearPuzzleWithSolution()
@@ -231,29 +230,23 @@ local function describeHints(game)
   return table.concat(game:getHintActions(), " ")
 end
 
--- Runs the test on a puzzle game played by touch, on a canvas of the size, laid out
----@param width integer
----@param height integer
+-- Runs the test on a puzzle game played by touch
 ---@param test fun(game: PuzzleGameScene, bar: HintBar, battleRoom: BattleRoom)
-local function withTouchedPuzzleGame(width, height, test)
+local function withTouchedPuzzleGame(test)
   withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom)
     player.settings.inputMethod = "touch"
-    GAME:setCanvasSize(width, height)
-    game:layOutPuzzle()
-    GAME.navigationStack:getRoot():setLayoutRule("sizing", Layout.fixedSize(width, height))
-    GAME.navigationStack:getRoot():layOut()
+    game:tellHintsChanged()
     test(game, game.navigationStack.hintBar, battleRoom)
   end)
-  GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
 end
 
 -- Taps the button of the action on the hint bar
 ---@param bar HintBar
 ---@param action HintAction
 local function tapHint(bar, action)
-  for _, hint in ipairs(bar.hints) do
-    if hint.action == action then
-      assert(hint.activate, action .. " is a button")()
+  for _, button in ipairs(bar.buttons) do
+    if button.action == action then
+      button:activate(InputSource.anyPlayer)
       return
     end
   end
@@ -262,74 +255,64 @@ end
 
 local function testAPuzzleNamesItsKeysFromTheStart()
   withPuzzleGame(clearPuzzleWithSolution(), 3, function(game)
+    local bar = game.navigationStack.hintBar
     TestUtils.assertEqual(describeHints(game), "resetPuzzle puzzleSolution pause", "The hints of a clear puzzle")
-    for _, hint in ipairs(game.navigationStack.hintBar.hints) do
-      assert(not hint.activate, "a player with keys gets no button for " .. hint.action)
-    end
+    TestUtils.assertEqual(#bar.hints, 3, "The hints on the bar")
+    TestUtils.assertEqual(#bar.buttons, 0, "The buttons a player with keys gets")
     game.match:togglePause()
     TestUtils.assertEqual(describeHints(game), "resume open", "The hints while paused")
   end)
   logger.trace("passed test testAPuzzleNamesItsKeysFromTheStart")
 end
 
-local function testATouchedPuzzleHasButtonsUntilItIsPaused()
-  withTouchedPuzzleGame(1280, 720, function(game, bar)
-    TestUtils.assertEqual(#bar.hints, 3, "The buttons")
+local function testATouchedPuzzleHasButtonsInPlaceOfHintsUntilItIsPaused()
+  withTouchedPuzzleGame(function(game, bar)
+    TestUtils.assertEqual(#bar.buttons, 3, "The buttons")
+    TestUtils.assertEqual(#bar.hints, 0, "The hints beside the buttons")
     tapHint(bar, "pause")
     assert(game.match.isPaused, "the Pause button pauses")
-    TestUtils.assertEqual(#bar.hints, 0, "The buttons while paused")
+    TestUtils.assertEqual(#bar.buttons, 0, "The buttons while paused")
   end)
-  logger.trace("passed test testATouchedPuzzleHasButtonsUntilItIsPaused")
+  logger.trace("passed test testATouchedPuzzleHasButtonsInPlaceOfHintsUntilItIsPaused")
 end
 
-local function testTheStackIsCenteredAtItsFullSizeOnTheUsualCanvas()
-  withPuzzleGame(clearPuzzleWithSolution(), 3, function(game)
-    local stack = game.match.stacks[1]
-    TestUtils.assertEqual(stack.gfxScale, 3, "The stack's scale")
-    TestUtils.assertEqual(math.floor(stack.frameOriginX * 100), 15933, "A hundred times the stack's left before scaling")
-  end)
-  logger.trace("passed test testTheStackIsCenteredAtItsFullSizeOnTheUsualCanvas")
-end
-
----@param element UiElement
----@param what string
----@param width number
----@param height number
-local function assertOnCanvas(element, what, width, height)
-  local x, y = element:getScreenPos()
-  local right, bottom = x + element.layoutRect.width, y + element.layoutRect.height
-  local place = x .. "," .. y .. " to " .. right .. "," .. bottom
-  assert(x >= 0 and y >= 0 and right <= width and bottom <= height, what .. " is at " .. place .. " on " .. width .. "x" .. height)
-end
-
--- The buttons, the boxes and the stack are apart and on the canvas in every language, on a phone held either way
-local function testATouchedPuzzleFitsPhonesInEveryLanguage()
+-- The names of the keys and the buttons to tap are whole, off the stack and off the goal box in every language
+local function testTheControlsFitInEveryLanguage()
   local languageCode = Localization:getCurrentLanguageCode()
-  for _, size in ipairs({{1280, 720}, {720, 1280}, {390, 844}, {360, 640}}) do
-    local width, height = size[1], size[2]
-    withTouchedPuzzleGame(width, height, function(game, bar)
-      local stack = game.match.stacks[1]
-      local stackLeft, stackTop = stack.frameOriginX * stack.gfxScale, stack.frameOriginY * stack.gfxScale
-      local stackRight, stackBottom = stackLeft + stack:canvasWidth(), stackTop + stack:canvasHeight()
-      assert(stackLeft >= 0 and stackRight <= width and stackBottom <= height, "the stack is on " .. width .. "x" .. height)
+  local previousDevice, previousIndex = input.lastDeviceType, input.lastConfigurationIndex
+  input.lastDeviceType, input.lastConfigurationIndex = "keyboard", 1
+  withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player)
+    local stack = game.match.stacks[1]
+    local stackRight = stack.frameOriginX * stack.gfxScale + stack:canvasWidth()
+    local bar = game.navigationStack.hintBar
+    local goal = assert(game.puzzleGoalDisplay)
+    for _, inputMethod in ipairs({"controller", "touch"}) do
+      player.settings.inputMethod = inputMethod
+      game:tellHintsChanged()
       for _, code in ipairs(Localization:get_list_codes()) do
         GAME:setLanguage(code)
         game.uiRoot:refreshLocalization()
         bar:update(0)
         game.navigationStack:getRoot():layOut()
-        assertOnCanvas(bar, "the bar in " .. code, width, height)
-        assertOnCanvas(game.puzzleHierarchyDisplay, "the puzzle's name in " .. code, width, height)
-        assertOnCanvas(game.puzzleGoalDisplay, "the goal box in " .. code, width, height)
+        local case = " for " .. inputMethod .. " in " .. code
         local barX, barY = bar:getScreenPos()
-        assert(barX >= stackRight or barY + bar.layoutRect.height <= stackTop, "the bar is over the stack in " .. code)
-        for _, hint in ipairs(bar.hints) do
-          assert(not hint.label.isCut, hint.action .. " is cut in " .. code)
+        local shown = bar.hints
+        if inputMethod == "touch" then
+          shown = bar.buttons
+        end
+        assert(#shown == 3 and bar.isVisible, "the bar shows its three controls" .. case)
+        assert(barX >= stackRight, "the bar starts at " .. barX .. " over the stack ending at " .. stackRight .. case)
+        local _, goalY = goal:getScreenPos()
+        assert(barY >= goalY + goal.layoutRect.height, "the bar is under the goal box" .. case)
+        for _, control in ipairs(shown) do
+          assert(not control.label.isCut and control.label.layoutRect.width <= control.layoutRect.width, control.action .. " is cut" .. case)
         end
       end
-    end)
-  end
+    end
+  end)
   GAME:setLanguage(languageCode)
-  logger.trace("passed test testATouchedPuzzleFitsPhonesInEveryLanguage")
+  input.lastDeviceType, input.lastConfigurationIndex = previousDevice, previousIndex
+  logger.trace("passed test testTheControlsFitInEveryLanguage")
 end
 
 local function testAPuzzleWithoutASolutionOffersNoHint()
@@ -345,7 +328,7 @@ local function testAPuzzleWithoutASolutionOffersNoHint()
 end
 
 local function testTheResetButtonStartsThePuzzleOver()
-  withTouchedPuzzleGame(1280, 720, function(game, bar, battleRoom)
+  withTouchedPuzzleGame(function(game, bar, battleRoom)
     tapHint(bar, "resetPuzzle")
     TestUtils.assertEqual(describeHints(game), "resetPuzzle puzzleSolution pause", "The hints while it starts over")
     assert(runUntilMatchStarts(battleRoom) ~= game, "the puzzle starts over in a new match")
@@ -354,7 +337,7 @@ local function testTheResetButtonStartsThePuzzleOver()
 end
 
 local function testASolutionPlayingOffersOnlyAReset()
-  withTouchedPuzzleGame(1280, 720, function(game, bar, battleRoom)
+  withTouchedPuzzleGame(function(game, bar, battleRoom)
     tapHint(bar, "puzzleSolution")
     local playback = runUntilMatchStarts(battleRoom)
     assert(playback.hintUsed, "the Solution button plays the solution")
@@ -420,9 +403,8 @@ testThePauseScreenDrawsOverThePuzzleGoals()
 testPausingHidesTheGoalAndHelpBoxes()
 testAPuzzleWithoutHelpHidesItsHelpBox()
 testAPuzzleNamesItsKeysFromTheStart()
-testATouchedPuzzleHasButtonsUntilItIsPaused()
-testTheStackIsCenteredAtItsFullSizeOnTheUsualCanvas()
-testATouchedPuzzleFitsPhonesInEveryLanguage()
+testATouchedPuzzleHasButtonsInPlaceOfHintsUntilItIsPaused()
+testTheControlsFitInEveryLanguage()
 testAPuzzleWithoutASolutionOffersNoHint()
 testTheResetButtonStartsThePuzzleOver()
 testASolutionPlayingOffersOnlyAReset()

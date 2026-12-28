@@ -92,7 +92,8 @@ The elements drawn from a UI style file, and the states each can be in:
 | `PopupPicker.json` | The closed picker of such a row, showing its value | `default`, `pressed` (a touch or click is holding it down), `open` (its list is open) |
 | `PopupPickerIndicator.json` | The mark on a closed picker that it opens a list | none |
 | `PopupPickerList.json` | The panel behind an open picker's list of choices | none |
-| `HintBar.json` | The bar along the screen's bottom, over every scene, naming the buttons that do what the scene shown offers | `default`, `hidden` (the player last used a device it names no buttons for, such as touch) |
+| `HintBar.json` | The bar along the screen's bottom, over every scene, naming the buttons that do what the scene shown offers | `default`, `hidden` (the player last used a device it names no buttons for, such as touch, or it shows buttons to tap) |
+| `HintButton.json` | A button a touch player taps in place of a hint, such as Pause in a match | as `Button.json`'s |
 | `HintGlyph.json` | One key or controller button on the hint bar, its name on it | `keycap` (a key), `controllerButton` (a controller's button) |
 | `InputDeviceCard.json` | The card asking the players at this device to hold a button of what they play with | none |
 | `ReadyMenuItem.json` | The row of a player's character select column that makes them ready | `default`, `selected`, `pressed`, `ready` (the player is ready), `readyPressed` (ready, and a touch or click is holding it down) |

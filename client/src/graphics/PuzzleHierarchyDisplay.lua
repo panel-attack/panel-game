@@ -36,14 +36,12 @@ end
 ---@field puzzleSet PuzzleSet
 ---@field puzzleSetIndices integer[]
 ---@field puzzleIndex integer?
----@field cachedParts table[]
----@field firstShownPart integer the sets before this part are left out to fit a narrow canvas
+---@field cachedParts table[]?
 local PuzzleHierarchyDisplay = class(function(self, options)
   self.puzzleSet = options.puzzleSet
   self.puzzleSetIndices = options.puzzleSetIndices or {}
   self.puzzleIndex = options.puzzleIndex
-  self.cachedParts = {}
-  self.firstShownPart = 1
+  self.cachedParts = nil
   self:buildParts()
 end, UiElement)
 
@@ -94,18 +92,8 @@ function PuzzleHierarchyDisplay:buildParts()
   self:updateDimensions()
 end
 
--- Leaves out the outermost sets until the rest fits the width, always keeping the puzzle
----@param width number? nil to show every set
-function PuzzleHierarchyDisplay:limitWidth(width)
-  self.firstShownPart = 1
-  while width and self.firstShownPart < #self.cachedParts and self:calculateContentWidth() + 2 * BACKGROUND_PADDING > width do
-    self.firstShownPart = self.firstShownPart + 1
-  end
-  self:updateDimensions()
-end
-
 function PuzzleHierarchyDisplay:calculateContentWidth()
-  if #self.cachedParts == 0 then
+  if not self.cachedParts or #self.cachedParts == 0 then
     return 0
   end
 
@@ -113,8 +101,7 @@ function PuzzleHierarchyDisplay:calculateContentWidth()
   ---@type love.Font
   local font = love.graphics.getFont() ---@diagnostic disable-line: assign-type-mismatch
 
-  for i = self.firstShownPart, #self.cachedParts do
-    local part = self.cachedParts[i]
+  for i, part in ipairs(self.cachedParts) do
     totalWidth = totalWidth + font:getWidth(part.text)
 
     if i < #self.cachedParts then
@@ -145,7 +132,7 @@ function PuzzleHierarchyDisplay:drawSelf()
 end
 
 function PuzzleHierarchyDisplay:drawHierarchyWithStyling()
-  if #self.cachedParts == 0 then
+  if not self.cachedParts or #self.cachedParts == 0 then
     return
   end
 
@@ -161,8 +148,7 @@ function PuzzleHierarchyDisplay:drawHierarchyWithStyling()
   local drawY = BACKGROUND_PADDING
   local xOffset = 0
 
-  for i = self.firstShownPart, #self.cachedParts do
-    local part = self.cachedParts[i]
+  for i, part in ipairs(self.cachedParts) do
     local goldColor = getGoldColorForDepth(part.depth)
     GraphicsUtil.setColor(goldColor)
 

@@ -39,8 +39,6 @@ end
 ---@field player_number integer used for display ordering
 ---@field combo_chain_play {type: integer, size: integer}? the attack whose character sound plays with the frame's other sounds
 
-local FIXED_OFFSETS_GFX_SCALE = 3
-
 ---@class ClientStack
 local ClientStack = class(
 ---@param self ClientStack
@@ -130,8 +128,6 @@ function ClientStack:elementOriginXWithOffset(themePositionOffset, cameFromLegac
   end
   if cameFromLegacyScoreOffset == false and themes[config.theme]:offsetsAreFixed() == false and legacyOffsetIsAlreadyScaled == false then
     xOffset = xOffset * self.gfxScale
-  elseif themes[config.theme]:offsetsAreFixed() then
-    xOffset = xOffset * self.gfxScale / FIXED_OFFSETS_GFX_SCALE
   end
   local x = self:elementOriginX(cameFromLegacyScoreOffset, legacyOffsetIsAlreadyScaled) + xOffset
   return x
@@ -147,8 +143,6 @@ function ClientStack:elementOriginYWithOffset(themePositionOffset, cameFromLegac
   local yOffset = themePositionOffset[2]
   if cameFromLegacyScoreOffset == false and themes[config.theme]:offsetsAreFixed() == false and legacyOffsetIsAlreadyScaled == false then
     yOffset = yOffset * self.gfxScale
-  elseif themes[config.theme]:offsetsAreFixed() then
-    yOffset = yOffset * self.gfxScale / FIXED_OFFSETS_GFX_SCALE
   end
   local y = self:elementOriginY(cameFromLegacyScoreOffset, legacyOffsetIsAlreadyScaled) + yOffset
   return y
@@ -269,6 +263,14 @@ function ClientStack:moveForRenderIndex(renderIndex)
   end
   
   self:moveToPosition(frameOriginNonScaled, self.baseWidth + self.panelOriginXOffset)
+end
+
+-- Positions the stack centered on screen (for puzzle mode)
+function ClientStack:moveToCenterPosition()
+  local stackWidthUnscaled = self.baseWidth + self.panelOriginXOffset
+  local centeredX = (consts.CANVAS_WIDTH - stackWidthUnscaled * self.gfxScale) / 2
+
+  self:moveToPosition(centeredX, self.baseWidth + self.panelOriginXOffset)
 end
 
 ---@param x integer in screen coordinates

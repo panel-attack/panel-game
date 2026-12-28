@@ -1119,14 +1119,12 @@ local DIFFICULTY_PANEL_WIDTH = 100
 -- Draws the level, or the name of the difficulty in its place for a stack played at a classic difficulty
 function PlayerStack:drawLevel()
   if self.level then
-    local stackScale = self.gfxScale / 3
-    self:drawLabel(self.assets.level, self.theme.levelLabel_Pos, self.theme.levelLabel_Scale * stackScale)
+    self:drawLabel(self.assets.level, self.theme.levelLabel_Pos, self.theme.levelLabel_Scale)
 
     local x = self:elementOriginXWithOffset(self.theme.level_Pos, false)
     local y = self:elementOriginYWithOffset(self.theme.level_Pos, false)
     local levelAtlas = self.assets.levelAtlas
-    local levelScale = self.theme.level_Scale * stackScale
-    GraphicsUtil.drawQuad(levelAtlas.image, levelAtlas.quads[self.level], x, y, 0, UNSCALED_LEVEL_WIDTH / levelAtlas.charWidth * levelScale, UNSCALED_LEVEL_HEIGHT / levelAtlas.charHeight * levelScale, 0, 0, self.multiplication)
+    GraphicsUtil.drawQuad(levelAtlas.image, levelAtlas.quads[self.level], x, y, 0, UNSCALED_LEVEL_WIDTH / levelAtlas.charWidth * self.theme.level_Scale, UNSCALED_LEVEL_HEIGHT / levelAtlas.charHeight * self.theme.level_Scale, 0, 0, self.multiplication)
   elseif self.difficulty then
     self:drawDifficulty()
   end

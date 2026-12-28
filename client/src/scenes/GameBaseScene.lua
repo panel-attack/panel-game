@@ -242,7 +242,6 @@ function GameBaseScene:createPauseScreen()
     layoutRules = {sizing = PAUSE_MENU_SIZING}
   })
   self:addPauseScreen(PauseScreen({menu = self.pauseMenu}))
-  self.pauseScreen:setHeading("pause")
 end
 
 -- Shows the pause heading over the pause menu, in place of the leave warning if that is shown
@@ -364,7 +363,7 @@ function GameBaseScene:isPlayedByTouch()
     return input.lastDeviceType == "touch"
   end
   return tableUtils.trueForAny(self.match.players, function(player)
-    return player.isLocal and player.human and player.settings.inputMethod == "touch"
+    return player:isLocalTouchPlayer()
   end)
 end
 
@@ -664,14 +663,6 @@ function GameBaseScene:drawHUD()
   end
 end
 
--- Returns the top center of the game over text: the theme's position, on a canvas of any width
----@return number x
----@return number y
-function GameBaseScene:getGameOverTextPosition()
-  local position = themes[config.theme].gameover_text_Pos
-  return position[1] * GAME:getCanvasSize() / consts.CANVAS_WIDTH, position[2]
-end
-
 function GameBaseScene:drawEndGameText()
   if self.match.ended then
 
@@ -680,27 +671,28 @@ function GameBaseScene:drawEndGameText()
       message = ""
     end
 
-    local centerX, drawY = self:getGameOverTextPosition()
+    local gameOverPosition = themes[config.theme].gameover_text_Pos
     local font = GraphicsUtil.getGlobalFont()
     local padding = 4
     local continueText = loc(self.holdToContinue and "hold_continue_button" or "continue_button")
     local maxWidth = math.max(font:getWidth(message), font:getWidth(continueText))
     local height = font:getHeight() * 2 + 3*padding
+    local drawY = gameOverPosition[2]
     local continueY = drawY + padding + font:getHeight() + padding
 
-    GraphicsUtil.drawRectangle("fill", centerX - maxWidth/2 - padding, drawY, maxWidth + 2*padding, height, 0, 0, 0, 0.8)
+    GraphicsUtil.drawRectangle("fill", gameOverPosition[1] - maxWidth/2 - padding, drawY, maxWidth + 2*padding, height, 0, 0, 0, 0.8)
 
     if self.holdToContinue then
       local progress = self:getHoldToContinueProgress()
       if progress > 0 then
         local barWidth = font:getWidth(continueText) * progress
-        GraphicsUtil.drawRectangle("fill", centerX - font:getWidth(continueText)/2, continueY, barWidth, font:getHeight(),
+        GraphicsUtil.drawRectangle("fill", gameOverPosition[1] - font:getWidth(continueText)/2, continueY, barWidth, font:getHeight(),
                                    1, 1, 1, 0.4)
       end
     end
 
-    GraphicsUtil.print(message, centerX - font:getWidth(message)/2, drawY + padding)
-    GraphicsUtil.print(continueText, centerX - font:getWidth(continueText)/2, continueY)
+    GraphicsUtil.print(message, gameOverPosition[1] - font:getWidth(message)/2, drawY + padding)
+    GraphicsUtil.print(continueText, gameOverPosition[1] - font:getWidth(continueText)/2, continueY)
   end
 end
 
