@@ -56,3 +56,47 @@ local function testSendData()
 end
 
 testSendData()
+
+-- closing gracefully with data from the server still unread delivers the last message and then a clean close, not a reset
+local function testClosingGracefullyDeliversTheLastMessageThenCloses()
+  local tcpClient, server, serverSideSocket = connectClient()
+  assert(serverSideSocket:send("unread by the client"))
+  local message = NetworkProtocol.clientMessageTypes.versionCheck.prefix .. NetworkProtocol.NETWORK_VERSION
+  tcpClient:send(message)
+
+  -- the stand-in server doesn't close the connection itself, so the client waits out the time
+  tcpClient:closeGracefully(0.1)
+
+  assert(not tcpClient:isConnected())
+  local received, err, partial = serverSideSocket:receive("*a")
+  assert(received == message, "expected " .. message .. " and a clean close but got " .. tostring(received or partial) .. ", " .. tostring(err))
+  serverSideSocket:close()
+  server:close()
+end
+
+testClosingGracefullyDeliversTheLastMessageThenCloses()
+
+-- closing gracefully from a server that never closes the connection waits out the whole time for it, rather than closing at
+-- once and resetting the connection on what the server sends meanwhile
+local function testClosingGracefullyWaitsOutItsTimeForTheServerToClose()
+  local tcpClient, server, serverSideSocket = connectClient()
+  local timeoutSeconds = 0.1
+  local start = love.timer.getTime()
+  tcpClient:closeGracefully(timeoutSeconds)
+  local waitedSeconds = love.timer.getTime() - start
+  assert(waitedSeconds >= timeoutSeconds * 0.9, "closing gracefully waits out its " .. timeoutSeconds .. " seconds, waited " .. waitedSeconds)
+  serverSideSocket:close()
+  server:close()
+end
+
+testClosingGracefullyWaitsOutItsTimeForTheServerToClose()
+
+-- A server message that isn't JSON stops the game with an English error holding the message, for the crash report
+local function testAnUndecodableMessageStopsTheGameNamingIt()
+  local tcpClient = TcpClient()
+  local ok, failure = pcall(tcpClient.queueMessage, tcpClient, NetworkProtocol.serverMessageTypes.jsonMessage.prefix, "{ not json")
+  assert(not ok, "an undecodable message stops the game")
+  assert(tostring(failure):find("Network error, the server's message could not be decoded: { not json", 1, true), tostring(failure))
+end
+
+testAnUndecodableMessageStopsTheGameNamingIt()

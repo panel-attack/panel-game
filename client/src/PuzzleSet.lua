@@ -38,6 +38,16 @@ PuzzleSet.ROOT_PROPERTY = {
 
 PuzzleSet.CURRENT_VERSION = 4
 
+-- Warns why a file or part of it can't be loaded, adding the warning to the problems list when there is one
+---@param problems string[]?
+---@param warning string
+local function addProblem(problems, warning)
+  logger.warn(warning)
+  if problems then
+    problems[#problems + 1] = warning
+  end
+end
+
 local validPuzzleSetProperties = {}
 for _, property in pairs(PuzzleSet.PUZZLE_SET_PROPERTY) do
   validPuzzleSetProperties[property] = true
@@ -59,23 +69,18 @@ function PuzzleSet.findPuzzleSetWithFileSource(rootPuzzleSet, indices)
   
   for i, pathIndex in ipairs(indices) do
     if currentPuzzleSet.puzzleSets and currentPuzzleSet.puzzleSets[pathIndex] and currentPuzzleSet.puzzleSets[pathIndex].fileSource then
-      -- Found a puzzle set with fileSource
       currentPuzzleSet = currentPuzzleSet.puzzleSets[pathIndex]
-      -- Copy the remaining path after this point
       for j = i + 1, #indices do
         adjustedPath[#adjustedPath + 1] = indices[j]
       end
       return currentPuzzleSet, adjustedPath
     elseif currentPuzzleSet.puzzleSets and currentPuzzleSet.puzzleSets[pathIndex] then
-      -- Continue walking down the hierarchy
       currentPuzzleSet = currentPuzzleSet.puzzleSets[pathIndex]
     else
-      -- Path is invalid
       break
     end
   end
   
-  -- If we get here, no fileSource was found in the path, return the root
   return rootPuzzleSet, indices
 end
 
@@ -123,28 +128,35 @@ PuzzleSet.keyOrder = {
   Puzzle.CURSOR_PROPERTY.ROW
 }
 
+-- Returns the puzzle sets in the file, leaving out each puzzle that can't be read or played
 ---@param filePath string
+---@param problems string[]? the list a warning for each puzzle or set left out, or for a file that can't be read, is added to
 ---@return PuzzleSet[]
-function PuzzleSet.loadFromFile(filePath)
-  local data = FileUtils.readJsonFile(filePath)
+function PuzzleSet.loadFromFile(filePath, problems)
+  local data, failure, decodeError = FileUtils.readJsonFile(filePath)
   local puzzleSets = {}
 
-  if data then
+  if failure == "decode" then
+    addProblem(problems, "it isn't valid JSON: " .. tostring(decodeError))
+  elseif data then
     local loaders = {[4] = PuzzleSet.loadV4, [3] = PuzzleSet.loadV3}
-    local loader = loaders[data[PuzzleSet.ROOT_PROPERTY.VERSION]]
-    if loader then
+    local version = data[PuzzleSet.ROOT_PROPERTY.VERSION]
+    local loader = loaders[version]
+    if (loader or version == 2) and type(data[PuzzleSet.ROOT_PROPERTY.PUZZLE_SETS]) ~= "table" then
+      addProblem(problems, "it has no " .. PuzzleSet.ROOT_PROPERTY.PUZZLE_SETS .. " list")
+    elseif loader then
       for _, puzzleSetData in pairs(data[PuzzleSet.ROOT_PROPERTY.PUZZLE_SETS]) do
-        local loadedSet = loader(puzzleSetData)
+        local loadedSet = loader(puzzleSetData, problems)
         if loadedSet then
           puzzleSets[#puzzleSets + 1] = loadedSet
         end
       end
     elseif data[PuzzleSet.ROOT_PROPERTY.VERSION] == 2 then
       for _, puzzleSetData in pairs(data[PuzzleSet.ROOT_PROPERTY.PUZZLE_SETS]) do
-        puzzleSets[#puzzleSets + 1] = PuzzleSet.loadV2(puzzleSetData)
+        puzzleSets[#puzzleSets + 1] = PuzzleSet.loadV2(puzzleSetData, problems)
       end
     elseif data[PuzzleSet.ROOT_PROPERTY.VERSION] and type(data[PuzzleSet.ROOT_PROPERTY.VERSION]) == "number" then
-      logger.warn("Puzzle " .. filePath .. " specifies invalid version " .. data[PuzzleSet.ROOT_PROPERTY.VERSION])
+      addProblem(problems, "its " .. PuzzleSet.ROOT_PROPERTY.VERSION .. " " .. version .. " isn't one the game reads")
     else
       -- old file format compatibility
       -- the old file format actually has NO markers to identify it as a puzzle which means that we just have to try and import
@@ -152,7 +164,7 @@ function PuzzleSet.loadFromFile(filePath)
       local result, error = pcall(function()
         for setName, puzzleSet in pairs(data) do
           if type(setName) == "string" and type(puzzleSet) == "table" then
-            local v1Set = PuzzleSet.loadV1(setName, puzzleSet)
+            local v1Set = PuzzleSet.loadV1(setName, puzzleSet, problems)
             if v1Set then
               puzzleSets[#puzzleSets + 1] = v1Set
               successCounter = successCounter + 1
@@ -162,9 +174,9 @@ function PuzzleSet.loadFromFile(filePath)
       end)
 
       if successCounter == 0 then
-        logger.warn("Failed to import invalid file " .. filePath .. " as a puzzle")
+        addProblem(problems, "it has no puzzle the game can read")
       elseif result == false then
-        logger.warn("Encountered an error when trying to import puzzle file:\n" .. error)
+        addProblem(problems, "it stopped being read partway: " .. tostring(error))
       end
     end
   end
@@ -176,10 +188,12 @@ function PuzzleSet.loadFromFile(filePath)
   return puzzleSets
 end
 
+-- Reads a set of the old format, a list of stacks and swap limits, hiding the puzzles that are invalid
+---@param problems string[]? the list a warning for each puzzle left out is added to
 ---@return PuzzleSet?
-function PuzzleSet.loadV1(setName, puzzleSetData)
+function PuzzleSet.loadV1(setName, puzzleSetData, problems)
   local puzzles = {}
-  for _, puzzleData in pairs(puzzleSetData) do
+  for fileIndex, puzzleData in pairs(puzzleSetData) do
     if type(puzzleData) == "table" and #puzzleData >= 2 and type(puzzleData[1]) == "string" and type(puzzleData[2]) == "number" then
       local args = {
         puzzleType = Puzzle.PUZZLE_TYPES.moves,
@@ -188,7 +202,7 @@ function PuzzleSet.loadV1(setName, puzzleSetData)
         stack = puzzleData[1]
       }
       local puzzle = Puzzle(args)
-      if puzzle:validate() then
+      if PuzzleSet.validatePuzzleForSet(puzzle, setName, fileIndex, problems) then
         puzzles[#puzzles + 1] = puzzle
       end
     end
@@ -199,8 +213,10 @@ function PuzzleSet.loadV1(setName, puzzleSetData)
   end
 end
 
+-- Reads a version 2 set, hiding the puzzles that are invalid
+---@param problems string[]? the list a warning for each puzzle left out is added to
 ---@return PuzzleSet
-function PuzzleSet.loadV2(puzzleSetData)
+function PuzzleSet.loadV2(puzzleSetData, problems)
   local puzzleSetName = puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.NAME]
   local puzzles = {}
   for fileIndex, puzzleData in ipairs(puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLES]) do
@@ -214,7 +230,7 @@ function PuzzleSet.loadV2(puzzleSetData)
     }
     local puzzle = Puzzle(args)
     puzzle.fileIndex = fileIndex
-    if PuzzleSet.validatePuzzleForSet(puzzle, puzzleSetName, fileIndex) then
+    if PuzzleSet.validatePuzzleForSet(puzzle, puzzleSetName, fileIndex, problems) then
       puzzles[#puzzles + 1] = puzzle
     end
   end
@@ -226,8 +242,9 @@ end
 ---@param puzzleSetName string
 ---@param fileIndex integer where the puzzle sits in the file
 ---@param reason string
-local function warnPuzzleHidden(puzzleSetName, fileIndex, reason)
-  logger.warn("Hiding puzzle " .. fileIndex .. " of set " .. tostring(puzzleSetName) .. " because " .. reason)
+---@param problems string[]? the list the warning is added to
+local function warnPuzzleHidden(puzzleSetName, fileIndex, reason, problems)
+  addProblem(problems, "Hiding puzzle " .. fileIndex .. " of set " .. tostring(puzzleSetName) .. " because " .. reason)
 end
 
 -- Whether the value is a string, for checking every entry of a goal list
@@ -256,23 +273,24 @@ end
 ---@param puzzleSetName string
 ---@param fileIndex integer where the puzzle sits in the file
 ---@param version integer the file version, which says how the Puzzle Type is written
+---@param problems string[]? the list the warning is added to
 ---@return {goals: string[]?, puzzleType: string?}? typeArgs the puzzle type as the Puzzle takes it, nil for an entry that was hidden
-local function readableEntryTypeArgs(puzzleData, puzzleSetName, fileIndex, version)
+local function readableEntryTypeArgs(puzzleData, puzzleSetName, fileIndex, version, problems)
   for _, property in ipairs({Puzzle.PUZZLE_PROPERTY.TYPE, Puzzle.PUZZLE_PROPERTY.STACK}) do
     if puzzleData[property] == nil then
-      warnPuzzleHidden(puzzleSetName, fileIndex, "it has no " .. property)
+      warnPuzzleHidden(puzzleSetName, fileIndex, "it has no " .. property, problems)
       return nil
     end
   end
   if type(puzzleData[Puzzle.PUZZLE_PROPERTY.STACK]) ~= "string" then
-    warnPuzzleHidden(puzzleSetName, fileIndex, "its " .. Puzzle.PUZZLE_PROPERTY.STACK .. " is not text")
+    warnPuzzleHidden(puzzleSetName, fileIndex, "its " .. Puzzle.PUZZLE_PROPERTY.STACK .. " is not text", problems)
     return nil
   end
 
   local typeArgs = puzzleTypeArgs(puzzleData[Puzzle.PUZZLE_PROPERTY.TYPE], version)
   if not typeArgs then
     warnPuzzleHidden(puzzleSetName, fileIndex, "its " .. Puzzle.PUZZLE_PROPERTY.TYPE .. " is not "
-      .. (version >= 4 and "a list of goals" or "one of " .. Puzzle.puzzleTypeNames()))
+      .. (version >= 4 and "a list of goals" or "one of " .. Puzzle.puzzleTypeNames()), problems)
   end
 
   return typeArgs
@@ -282,50 +300,48 @@ end
 ---@param puzzle Puzzle
 ---@param puzzleSetName string
 ---@param fileIndex integer where the puzzle sits in the file, so the warning names the entry to go and fix
+---@param problems string[]? the list the warning is added to
 ---@return boolean valid
-function PuzzleSet.validatePuzzleForSet(puzzle, puzzleSetName, fileIndex)
-  local valid, problems = puzzle:validate()
+function PuzzleSet.validatePuzzleForSet(puzzle, puzzleSetName, fileIndex, problems)
+  local valid, validationProblems = puzzle:validate()
   if not valid then
-    warnPuzzleHidden(puzzleSetName, fileIndex, "it is invalid:" .. problems)
+    warnPuzzleHidden(puzzleSetName, fileIndex, "it is invalid:" .. validationProblems, problems)
   end
   return valid
 end
 
+-- Whether the set and every set inside it uses only properties the game reads, and if not, which set has which one
 ---@param puzzleSetData table
----@return boolean
+---@return boolean valid
+---@return string? unsupportedProperty which set, puzzle or cursor has which property the game doesn't read
 function PuzzleSet.validateV3Properties(puzzleSetData)
-  -- Validate puzzle set properties
+  local setName = tostring(puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.NAME])
   for key, _ in pairs(puzzleSetData) do
     if not PuzzleSet.isValidPuzzleSetProperty(key) then
-      logger.warn("Unsupported puzzle set property found: " .. tostring(key))
-      return false
+      return false, "set " .. setName .. " has the unsupported property " .. tostring(key)
     end
   end
   
-  -- Validate puzzle properties
   for _, puzzleData in pairs(puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLES] or {}) do
     for key, _ in pairs(puzzleData) do
       if not Puzzle.isValidPuzzleProperty(key) then
-        logger.warn("Unsupported puzzle property found: " .. tostring(key))
-        return false
+        return false, "a puzzle in set " .. setName .. " has the unsupported property " .. tostring(key)
       end
     end
     
-    -- Validate cursor properties if present
     if puzzleData[Puzzle.PUZZLE_PROPERTY.CURSOR_START_LEFT] then
       for key, _ in pairs(puzzleData[Puzzle.PUZZLE_PROPERTY.CURSOR_START_LEFT]) do
         if not Puzzle.isValidCursorProperty(key) then
-          logger.warn("Unsupported cursor property found: " .. tostring(key))
-          return false
+          return false, "a puzzle's cursor in set " .. setName .. " has the unsupported property " .. tostring(key)
         end
       end
     end
   end
   
-  -- Recursively validate nested puzzle sets
   for _, nestedPuzzleSetData in pairs(puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLE_SETS] or {}) do
-    if not PuzzleSet.validateV3Properties(nestedPuzzleSetData) then
-      return false
+    local valid, unsupportedProperty = PuzzleSet.validateV3Properties(nestedPuzzleSetData)
+    if not valid then
+      return false, unsupportedProperty
     end
   end
   
@@ -338,9 +354,10 @@ end
 ---@param puzzleSetName string
 ---@param fileIndex integer which entry of the set in the file this is, so a warning names the one to go and fix
 ---@param version integer the file version: 4 lists goals, 3 names one type
+---@param problems string[]? the list a warning for a hidden entry is added to
 ---@return Puzzle? puzzle nil for an entry that was hidden
-function PuzzleSet.readPuzzle(puzzleData, puzzleSetName, fileIndex, version)
-  local typeArgs = readableEntryTypeArgs(puzzleData, puzzleSetName, fileIndex, version)
+function PuzzleSet.readPuzzle(puzzleData, puzzleSetName, fileIndex, version, problems)
+  local typeArgs = readableEntryTypeArgs(puzzleData, puzzleSetName, fileIndex, version, problems)
   if not typeArgs then
     return nil
   end
@@ -368,13 +385,13 @@ function PuzzleSet.readPuzzle(puzzleData, puzzleSetName, fileIndex, version)
   args.startTiming = Puzzle.startTimingFromFile(fileStartTiming)
   if fileStartTiming ~= nil and args.startTiming == nil then
     warnPuzzleHidden(puzzleSetName, fileIndex,
-      "StartTiming '" .. tostring(fileStartTiming) .. "' is not one of " .. Puzzle.startTimingSpellings())
+      "StartTiming '" .. tostring(fileStartTiming) .. "' is not one of " .. Puzzle.startTimingSpellings(), problems)
     return nil
   end
 
   local puzzle = Puzzle(args)
   puzzle.fileIndex = fileIndex
-  if not PuzzleSet.validatePuzzleForSet(puzzle, puzzleSetName, fileIndex) then
+  if not PuzzleSet.validatePuzzleForSet(puzzle, puzzleSetName, fileIndex, problems) then
     return nil
   end
 
@@ -383,24 +400,29 @@ end
 
 -- Reads a version 3 set: a puzzle's type is one word
 ---@param puzzleSetData table
+---@param problems string[]? the list a warning for each puzzle left out is added to
 ---@return PuzzleSet?
-function PuzzleSet.loadV3(puzzleSetData)
-  return PuzzleSet.loadSet(puzzleSetData, 3)
+function PuzzleSet.loadV3(puzzleSetData, problems)
+  return PuzzleSet.loadSet(puzzleSetData, 3, problems)
 end
 
 -- Reads a version 4 set: a puzzle's type is the list of goals it asks for
 ---@param puzzleSetData table
+---@param problems string[]? the list a warning for each puzzle left out is added to
 ---@return PuzzleSet?
-function PuzzleSet.loadV4(puzzleSetData)
-  return PuzzleSet.loadSet(puzzleSetData, 4)
+function PuzzleSet.loadV4(puzzleSetData, problems)
+  return PuzzleSet.loadSet(puzzleSetData, 4, problems)
 end
 
 -- Reads a set of the given file version, hiding the puzzles that cannot be read
 ---@param puzzleSetData table
 ---@param version integer the file version, 3 or 4
+---@param problems string[]? the list a warning for each puzzle left out is added to
 ---@return PuzzleSet?
-function PuzzleSet.loadSet(puzzleSetData, version)
-  if not PuzzleSet.validateV3Properties(puzzleSetData) then
+function PuzzleSet.loadSet(puzzleSetData, version, problems)
+  local valid, unsupportedProperty = PuzzleSet.validateV3Properties(puzzleSetData)
+  if not valid then
+    addProblem(problems, "Hiding set " .. tostring(puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.NAME]) .. " because " .. unsupportedProperty)
     return nil
   end
 
@@ -409,13 +431,13 @@ function PuzzleSet.loadSet(puzzleSetData, version)
   local puzzleSet = PuzzleSet(puzzleSetName, puzzleSetDescription, {}, {})
 
   for fileIndex, puzzleData in ipairs(puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLES] or {}) do
-    local puzzle = PuzzleSet.readPuzzle(puzzleData, puzzleSetName, fileIndex, version)
+    local puzzle = PuzzleSet.readPuzzle(puzzleData, puzzleSetName, fileIndex, version, problems)
     if puzzle then
       puzzleSet.puzzles[#puzzleSet.puzzles + 1] = puzzle
     end
   end
   for _, currentPuzzleSet in pairs(puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLE_SETS] or {}) do
-    local loadedSet = PuzzleSet.loadSet(currentPuzzleSet, version)
+    local loadedSet = PuzzleSet.loadSet(currentPuzzleSet, version, problems)
     if loadedSet then
       puzzleSet.puzzleSets[#puzzleSet.puzzleSets + 1] = loadedSet
     end
@@ -439,13 +461,12 @@ end
 function PuzzleSet:getPuzzleSetFromIndices(puzzleSetIndices)  
   local puzzleSet = self
 
-  -- Navigate through puzzle set hierarchy
   for i = 1, #puzzleSetIndices do
     local index = puzzleSetIndices[i]
     if puzzleSet.puzzleSets and puzzleSet.puzzleSets[index] then
       puzzleSet = puzzleSet.puzzleSets[index]
     else
-      return nil -- Invalid path
+      return nil
     end
   end
   
@@ -456,7 +477,6 @@ end
 function PuzzleSet:getPuzzleFromIndices(puzzleSetIndices, puzzleIndex)
   local puzzleSet = self:getPuzzleSetFromIndices(puzzleSetIndices)
   
-  -- Get the final puzzle
   if puzzleSet and puzzleSet.puzzles and puzzleSet.puzzles[puzzleIndex] then
     return puzzleSet.puzzles[puzzleIndex]
   end
@@ -468,10 +488,8 @@ end
 -- This includes both direct puzzles and all puzzles in nested puzzle sets
 ---@return boolean
 function PuzzleSet:isCompleted()
-  -- A puzzle set is considered completed if it has content and all content is completed
   local hasContent = false
   
-  -- Check all direct puzzles in this set
   if self.puzzles and #self.puzzles > 0 then
     hasContent = true
     for _, puzzle in ipairs(self.puzzles) do
@@ -481,7 +499,6 @@ function PuzzleSet:isCompleted()
     end
   end
   
-  -- Check all nested puzzle sets recursively
   if self.puzzleSets and #self.puzzleSets > 0 then
     hasContent = true
     for _, nestedPuzzleSet in ipairs(self.puzzleSets) do
@@ -491,7 +508,6 @@ function PuzzleSet:isCompleted()
     end
   end
   
-  -- Return true only if the set has content and all of it is completed
   return hasContent
 end
 
@@ -499,7 +515,6 @@ end
 -- This includes both direct puzzles and all puzzles in nested puzzle sets
 ---@return boolean
 function PuzzleSet:isPartiallyCompleted()
-  -- If fully completed, it's not partially completed
   if self:isCompleted() then
     return false
   end
@@ -507,7 +522,6 @@ function PuzzleSet:isPartiallyCompleted()
   local hasContent = false
   local hasCompletedContent = false
   
-  -- Check all direct puzzles in this set
   if self.puzzles and #self.puzzles > 0 then
     hasContent = true
     for _, puzzle in ipairs(self.puzzles) do
@@ -518,7 +532,6 @@ function PuzzleSet:isPartiallyCompleted()
     end
   end
   
-  -- Check all nested puzzle sets recursively
   if self.puzzleSets and #self.puzzleSets > 0 then
     hasContent = true
     for _, nestedPuzzleSet in ipairs(self.puzzleSets) do
@@ -529,7 +542,6 @@ function PuzzleSet:isPartiallyCompleted()
     end
   end
   
-  -- Return true if the set has content and some (but not all) of it is completed
   return hasContent and hasCompletedContent
 end
 
@@ -553,12 +565,10 @@ local function puzzleSetToSaveData(puzzleSet)
     [PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLES] = {}
   }
   
-  -- Convert puzzles to save format
   for i, puzzle in ipairs(puzzleSet.puzzles) do
     puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLES][i] = puzzle:getSaveData()
   end
   
-  -- Recursively handle nested puzzle sets
   if puzzleSet.puzzleSets and #puzzleSet.puzzleSets > 0 then
     puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLE_SETS] = {}
     for i, nestedPuzzleSet in ipairs(puzzleSet.puzzleSets) do
@@ -604,28 +614,23 @@ function PuzzleSet:saveTargetPuzzleToFile(targetPuzzleSet, puzzleIndex, updatedP
     error("Cannot save puzzle: updatedPuzzle cannot be nil")
   end
   
-  -- Load the original JSON file data
   local originalData = FileUtils.readJsonFile(self.fileSource)
   if not originalData then
     error("Cannot load original file data from: " .. self.fileSource)
   end
   
-  -- Find and update the specific puzzle within the JSON data structure
   local updated = self:updatePuzzleInFileData(originalData, targetPuzzleSet, puzzleIndex, updatedPuzzle)
   if not updated then
     logger.warn("Cannot save solution to old puzzle format, please upgrade your puzzles to the latest file format")
-    return -- Early return, this is likely an old puzzle format.
+    return
   end
 
-  -- Extract directory and filename from fileSource path
   local directory, filename = self.fileSource:match("^(.+)/([^/]+)$")
   if not directory or not filename then
-    -- Handle case where fileSource is just a filename
     directory = ""
     filename = self.fileSource
   end
 
-  -- Write the modified data back to file
   local encodeArgs = {
     indent = true,
     pretty = true,
@@ -654,7 +659,6 @@ function PuzzleSet:updatePuzzleInFileData(fileData, targetPuzzleSet, puzzleIndex
   -- read from rather than its position in the set
   local fileIndex = updatedPuzzle.fileIndex or puzzleIndex
 
-  -- Recursively search and update in the file data
   return self:updatePuzzleInDataArray(fileData[PuzzleSet.ROOT_PROPERTY.PUZZLE_SETS], targetPuzzleSet, fileIndex, puzzleData)
 end
 
@@ -667,17 +671,14 @@ end
 function PuzzleSet:updatePuzzleInDataArray(puzzleSetsArray, targetPuzzleSet, puzzleIndex, puzzleData)
   for i, puzzleSetData in ipairs(puzzleSetsArray) do
     if puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.NAME] == targetPuzzleSet.setName then
-      -- Found the target puzzle set - update the specific puzzle
       if puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLES] and puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLES][puzzleIndex] then
         puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLES][puzzleIndex] = puzzleData
         return true
       else
-        -- Puzzle index out of range
         return false
       end
     end
     
-    -- Check nested puzzle sets
     if puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLE_SETS] then
       if self:updatePuzzleInDataArray(puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLE_SETS], targetPuzzleSet, puzzleIndex, puzzleData) then
         return true

@@ -7,6 +7,7 @@ local ServerTesting = require("server.tests.ServerTesting")
 local Leaderboard = require("server.Leaderboard")
 local GameModes = require("common.data.GameModes")
 local tableUtils = require("common.lib.tableUtils")
+local LeagueLadder = require("common.data.LeagueLadder")
 
 local function testLogin()
   local server = ServerTesting.getTestServer()
@@ -25,6 +26,9 @@ local function testLogin()
   assert(server.nameToPlayer["Bob"] == p)
   local message = bob.connection.outgoingMessageQueue:pop()
   assert(message and message.messageText.type == "loginResponse" and message.messageText.content.approved)
+  local content = message.messageText.content
+  assert(content.publicId == p.publicPlayerID and content.serverTime and content.nameChanged ~= nil,
+         "the login response keeps the fields released clients read")
   message = bob.connection.outgoingMessageQueue:pop().messageText
   assert(message and message.type == "lobbyStateV2" and message.content.players and message.content.players[4].name == "Bob")
 end
@@ -55,6 +59,8 @@ local function testRoomSetup()
   assert(room.gameMode.name == GameModes.gameModeIdToName[GameModes.IDs.TWO_PLAYER_VS])
   message = alice.connection.outgoingMessageQueue:pop().messageText
   assert(message.type == "createRoom" and tableUtils.length(message.content.players) == 2)
+  -- a client loads the scene the room names, and a client of another version names its scenes differently
+  assert(message.content.gameMode.gameScene == nil, "the server sent the game scene " .. tostring(message.content.gameMode.gameScene))
   message = ben.connection.outgoingMessageQueue:pop().messageText
   assert(message.type == "createRoom" and tableUtils.length(message.content.players) == 2)
 
@@ -269,6 +275,11 @@ local function testLobbyDataComposition()
   assert(message.rooms and tableUtils.length(message.rooms) == 1)
   for id, player in pairs(message.players) do
     assert(id == player.publicId)
+    assert(player.player.publicPlayerID == id and player.player.name == player.name, "a lobby player is an online player too")
+    if player.ratings.TWO_PLAYER_VS then
+      assert(player.player.ratings.TWO_PLAYER_VS.rating == player.ratings.TWO_PLAYER_VS,
+             "the online player's versus rating is the one released clients read")
+    end
     assert((player.state == "lobby" and (player.name == "Alice" or player.name == "Berta") and tonumber(player.ratings.TWO_PLAYER_VS))
         or (player.state == "character select" and (player.name == "Ben" or player.name == "Jerry"))
         or (player.state == "spectating" and player.name == "Bob"))
@@ -307,7 +318,7 @@ local function testSinglePlayer()
   assert(message.type == "spectatorUpdate")
   message = alice.connection.outgoingMessageQueue:pop().messageText
   assert(message.type == "spectateRequestGranted" and message.content.replay == nil)
-  assert(tableUtils.deep_content_equal(message.content.gameMode, GameModes.getPreset(GameModes.IDs.ONE_PLAYER_VS_SELF):getGameModeJSONData()))
+  assert(tableUtils.deep_content_equal(message.content.gameMode, GameModes.getJSONData(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_VS_SELF))))
   message = alice.connection.outgoingMessageQueue:pop().messageText
   assert(message.type == "spectatorUpdate")
 
@@ -347,7 +358,28 @@ local function testSinglePlayer()
   assert(message.type == "gameAbort")
 end
 
+-- A server with a leaderboard sends its league ranges at login, so the client builds the ladder the server ranks by
+local function testTheLoginResponseGivesTheLeagueLadder()
+  local server = ServerTesting.getTestServer()
+  server.leaderboard = Leaderboard(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), MockPersistence)
+  local bob = ServerTesting.players[1]
+  bob.connection.loggedIn = false
+  bob.connection.outgoingMessageQueue:clear()
+  server:addConnection(bob.connection)
+
+  bob.connection:receiveMessage(json.encode(ClientProtocol.requestLogin(bob.userId, bob.name, 10, "controller", "pacci", nil, nil, nil, nil, true, "with my name").messageText))
+  server:update()
+
+  local content = bob.connection.outgoingMessageQueue:pop().messageText.content
+  local ladder = LeagueLadder(content.leagueRanges)
+  for _, rating in ipairs({-100, 1124, 1125, 2025}) do
+    assert(ladder:getLeagueForRating(rating).name == server.leaderboard:getLeagueName(rating),
+           "the ladder of the login response puts " .. rating .. " in " .. ladder:getLeagueForRating(rating).name)
+  end
+end
+
 testLogin()
+testTheLoginResponseGivesTheLeagueLadder()
 testRoomSetup()
 testRoomSetup2()
 testGameplay()

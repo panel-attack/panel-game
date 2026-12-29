@@ -369,28 +369,24 @@ function LevelPresets.getStyleAndPreset(levelData)
     return nil
   end
 
-  -- Check modern presets
   for level = 1, #modern do
     if LevelData.__eq(levelData, modern[level]) then
       return {style = GameModes.Styles.MODERN, level = level, difficulty = nil, isEndless = false}
     end
   end
 
-  -- Check classicEndless presets
   for difficulty = 1, #classicEndless do
     if LevelData.__eq(levelData, classicEndless[difficulty]) then
       return {style = GameModes.Styles.CLASSIC, level = nil, difficulty = difficulty, isEndless = true}
     end
   end
 
-  -- Check classic presets
   for difficulty = 1, #classic do
     if LevelData.__eq(levelData, classic[difficulty]) then
       return {style = GameModes.Styles.CLASSIC, level = nil, difficulty = difficulty, isEndless = false}
     end
   end
 
-  -- Doesn't match any preset - return nil
   return nil
 end
 

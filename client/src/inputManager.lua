@@ -17,17 +17,25 @@ require("client.src.input.JoystickProvider")
 -- Key groups: 
 --   allKeys: every key read in by LOVE (includes keyboard, controller, and joystick) 
 --   inputConfigurations: raw key inputs mapped to internal aliases for that configuration
---   base (top level): the union of all inputConfigurations not already claimed by a player
+--   everyDevice: the union of all inputConfigurations, claimed by a player or not
+--   base (top level): the modifier keys, see updateSystemKeys
 --   mouse: all mouse buttons and the position of the mouse
 --   mappedKeys: allKeys without the keys ignored until released, this is what inputConfigurations and base are built from
 ---@class InputManager
 ---@field isDown table<string, integer>
 ---@field isPressed table<string, number>
 ---@field isUp table<string, integer>
+---@field everyDevice {isDown: table<string, integer>, isPressed: table<string, number>, isUp: table<string, integer>}
+---@field configurationIndexByBinding table<string, integer> the slot of the first configuration that binds each key or controller
+--- button, and each controller as "guid:slot" for any of its buttons, as of the last updateKeyMaps
+---@field lastDeviceType InputDeviceType? the kind of device the player used last, nil before any was used
+---@field lastConfigurationIndex integer? the slot of the configuration whose key or button was pressed last, nil before one was
 local inputManager = {
   isDown = {},
   isPressed = {},
   isUp = {},
+  everyDevice = {isDown = {}, isPressed = {}, isUp = {}},
+  configurationIndexByBinding = {},
   allKeys = {isDown = {}, isPressed = {}, isUp = {}},
   mouse = {isDown = {}, isPressed = {}, isUp = {}, x = 0, y = 0},
   ---@type InputConfiguration[]
@@ -48,41 +56,18 @@ local KEY_CHANGE = {NONE = nil, DETECTED = 1, APPLIED = 2}
 
 local currentDt
 
--- map of menu key names (used in inputManager.isDown/Up/Pressed & isPressedWithRepeat)
--- and a tuple of {list of reserved keys, configured game key}
-local menuReservedKeysMap = {
-  MenuUp = {{"up"}, {"Up"}},
-  MenuDown = {{"down"}, {"Down"}},
-  MenuLeft = {{"left"}, {"Left"}},
-  MenuRight = {{"right"}, {"Right"}},
-  MenuEsc = {{"escape", "x"}, {"Swap2"}},
-  MenuNextPage = {{"pageup"}, {"Raise1"}},
-  MenuPrevPage = {{"pagedown"}, {"Raise2"}},
-  MenuBack = {{"backspace"}, {}},
-  MenuSelect = {{"return", "kpenter", "z"}, {"Swap1", "Start"}},
-  FrameAdvance = {{"\\"}, {"TauntUp"}}
-}
-
--- useful alternate representations of the above information
-local menuKeyNames = {}
-local menuReservedKeys = {}
-local keyNameToMenuKeys = {}
-
-for menuKeyName, keys in pairs(menuReservedKeysMap) do
-  menuKeyNames[#menuKeyNames + 1] = menuKeyName
-  for _, key in ipairs(keys[1]) do
-    menuReservedKeys[key] = true
-  end
-end
-
-for menuKeyName, keyNames in pairs(menuReservedKeysMap) do
-  for i, keyName in ipairs(keyNames[2]) do
-    keyNameToMenuKeys[keyName] = menuKeyName
-  end
+-- Returns whether the keys pressed come from the on-screen keyboard a touch opened
+---@return boolean
+function inputManager:isTypingOnScreen()
+  return self.lastDeviceType == "touch" and love.keyboard.hasScreenKeyboard() and love.keyboard.hasTextInput()
 end
 
 function inputManager:keyPressed(key, scancode, isrepeat)
   self.allKeys.isDown[key] = KEY_CHANGE.DETECTED
+  if not self:isTypingOnScreen() then
+    self.lastDeviceType = "keyboard"
+  end
+  self.lastConfigurationIndex = self:findConfigurationIndexOf(key) or self.lastConfigurationIndex
 end
 
 function inputManager:keyReleased(key, scancode)
@@ -94,9 +79,9 @@ end
 function inputManager:onJoystickAdded(joystick)
   joystickManager:registerJoystick(joystick)
   self:updateUnconfiguredJoysticksCache()
+  self:emitSignal("joystickAddedOrRemoved", joystick)
   local unconfiguredJoysticks = self:getUnconfiguredJoysticks()
 
-  -- Check if the newly added joystick is unconfigured
   for _, unconfiguredJoystick in ipairs(unconfiguredJoysticks) do
     if unconfiguredJoystick == joystick then
       self:emitSignal("unconfiguredJoystickAdded", joystick)
@@ -108,13 +93,20 @@ end
 function inputManager:onJoystickRemoved(joystick)
   joystickManager:unregisterJoystick(joystick)
   self:updateUnconfiguredJoysticksCache()
+  self:emitSignal("joystickAddedOrRemoved", joystick)
+end
+
+-- Presses the controller's key, making the controller and the configuration it is bound in the ones used last
+---@param key string
+function inputManager:pressControllerKey(key)
+  self.allKeys.isDown[key] = KEY_CHANGE.DETECTED
+  self.lastDeviceType = "controller"
+  self.lastConfigurationIndex = self:findConfigurationIndexOf(key)
 end
 
 function inputManager:joystickPressed(joystick, button)
   joystickManager:registerJoystickIfMissing(joystick)
-
-  local key = joystickManager:getJoystickButtonName(joystick, button)
-  self.allKeys.isDown[key] = KEY_CHANGE.DETECTED
+  self:pressControllerKey(joystickManager:getJoystickButtonName(joystick, button))
 end
 
 function inputManager:joystickReleased(joystick, button)
@@ -150,7 +142,7 @@ function inputManager:joystickaxis(joystick, axisIndex, value)
 
   if correctedValue > 0.5 then
     if not self.allKeys.isDown[positiveKeybind] and not self.allKeys.isPressed[positiveKeybind] then
-      self.allKeys.isDown[positiveKeybind] = KEY_CHANGE.DETECTED
+      self:pressControllerKey(positiveKeybind)
     end
   else
     if self.allKeys.isDown[positiveKeybind] or self.allKeys.isPressed[positiveKeybind] then
@@ -160,7 +152,7 @@ function inputManager:joystickaxis(joystick, axisIndex, value)
 
   if correctedValue < -0.5 then
     if not self.allKeys.isDown[negativeKeybind] and not self.allKeys.isPressed[negativeKeybind] then
-      self.allKeys.isDown[negativeKeybind] = KEY_CHANGE.DETECTED
+      self:pressControllerKey(negativeKeybind)
     end
   else
     if self.allKeys.isDown[negativeKeybind] or self.allKeys.isPressed[negativeKeybind] then
@@ -198,7 +190,7 @@ function inputManager:dPadToButtons()
       for key, isPressed in pairs(dpadState) do
         if isPressed then
           if not self.allKeys.isDown[key] and not self.allKeys.isPressed[key] then
-            self.allKeys.isDown[key] = KEY_CHANGE.DETECTED
+            self:pressControllerKey(key)
           end
         else
           if self.allKeys.isDown[key] or self.allKeys.isPressed[key] then
@@ -240,11 +232,16 @@ function inputManager:updateKeyStates(dt, keys)
   end
 end
 
-function inputManager:aliasKey(key, keyAlias)
-  self.isDown[keyAlias] = self.isDown[keyAlias] or self.mappedKeys.isDown[key]
-  self.isUp[keyAlias] = self.isUp[keyAlias] or self.mappedKeys.isUp[key]
-  if self.mappedKeys.isPressed[key] and (not self.isPressed[keyAlias] or self.mappedKeys.isPressed[key] > self.isPressed[keyAlias]) then
-    self.isPressed[keyAlias] = self.mappedKeys.isPressed[key]
+-- Adds the state of a key to what every device together has for the key name
+---@param key string
+---@param keyName string
+function inputManager:addToEveryDevice(key, keyName)
+  local everyDevice = self.everyDevice
+  everyDevice.isDown[keyName] = everyDevice.isDown[keyName] or self.mappedKeys.isDown[key]
+  everyDevice.isUp[keyName] = everyDevice.isUp[keyName] or self.mappedKeys.isUp[key]
+  local seconds = self.mappedKeys.isPressed[key]
+  if seconds and (not everyDevice.isPressed[keyName] or seconds > everyDevice.isPressed[keyName]) then
+    everyDevice.isPressed[keyName] = seconds
   end
 end
 
@@ -258,17 +255,14 @@ function inputManager:mergePressedKeys(key1, key2)
 end
 
 function inputManager:updateSystemKeys()
-  -- alt
   self.isDown["Alt"] = self.mappedKeys.isDown["lalt"] or self.mappedKeys.isDown["ralt"]
   self.isUp["Alt"] = self.mappedKeys.isUp["lalt"] and self.mappedKeys.isUp["ralt"]
   self.isPressed["Alt"] = self:mergePressedKeys("lalt", "ralt")
 
-  -- ctrl
   self.isDown["Ctrl"] = self.mappedKeys.isDown["lctrl"] or self.mappedKeys.isDown["rctrl"]
   self.isUp["Ctrl"] = self.mappedKeys.isUp["lctrl"] and self.mappedKeys.isUp["rctrl"]
   self.isPressed["Ctrl"] = self:mergePressedKeys("lctrl", "rctrl")
 
-  -- shift
   self.isDown["Shift"] = self.mappedKeys.isDown["lshift"] or self.mappedKeys.isDown["rshift"]
   self.isUp["Shift"] = self.mappedKeys.isUp["lshift"] and self.mappedKeys.isUp["rshift"]
   self.isPressed["Shift"] = self:mergePressedKeys("lshift", "rshift")
@@ -278,53 +272,71 @@ function inputManager:updateSystemKeys()
   self.isUp["Gui"] = self.allKeys.isUp["lgui"] and self.allKeys.isUp["rgui"]
   self.isPressed["Gui"] = self:mergePressedKeys("lgui", "rgui")
 
-  -- systemKey
   self.isDown["SystemKey"] = self.isDown["Alt"] and self.isDown["Ctrl"] and self.isDown["Shift"]
   self.isUp["SystemKey"] = self.isUp["Alt"] and self.isUp["Ctrl"] and self.isUp["Shift"]
   self.isPressed["SystemKey"] = (self.isPressed["Alt"] and self.isPressed["Ctrl"] and self.isPressed["Shift"]) and
                                     math.min(self.isPressed["Alt"], self.isPressed["Ctrl"], self.isPressed["Shift"])
 end
 
--- copy over specific raw key states into the custom input structures defined in the header
+local BINDING_CONTROLLER_PATTERN = "^([^:]+:[^:]+):"
+
+-- Records the configuration's slot as the binding's, unless a configuration in an earlier slot binds it too
+---@param configurationIndexByBinding table<string, integer>
+---@param binding string
+---@param index integer
+local function recordConfigurationIndex(configurationIndexByBinding, binding, index)
+  local recorded = configurationIndexByBinding[binding]
+  if not recorded or index < recorded then
+    configurationIndexByBinding[binding] = index
+  end
+end
+
+-- Copies the raw key states into each configuration by key name, and into everyDevice for all of them together, and records
+-- which configuration binds each key and controller
 function inputManager:updateKeyMaps()
-  -- set the reserved key aliases
-  for keyAlias, keys in pairs(menuReservedKeysMap) do
-    self.isDown[keyAlias] = KEY_CHANGE.NONE
-    self.isUp[keyAlias] = KEY_CHANGE.NONE
-    self.isPressed[keyAlias] = KEY_CHANGE.NONE
-    for _, key in ipairs(keys[1]) do
-      self:aliasKey(key, keyAlias)
-    end
+  local everyDevice = self.everyDevice
+  local configurationIndexByBinding = self.configurationIndexByBinding
+  for binding in pairs(configurationIndexByBinding) do
+    configurationIndexByBinding[binding] = nil
   end
 
-  for _, keyAlias in ipairs(consts.KEY_NAMES) do
-    self.isDown[keyAlias] = KEY_CHANGE.NONE
-    self.isUp[keyAlias] = KEY_CHANGE.NONE
-    self.isPressed[keyAlias] = KEY_CHANGE.NONE
+  for _, keyName in ipairs(consts.KEY_NAMES) do
+    everyDevice.isDown[keyName] = KEY_CHANGE.NONE
+    everyDevice.isUp[keyName] = KEY_CHANGE.NONE
+    everyDevice.isPressed[keyName] = KEY_CHANGE.NONE
     for i = 1, #self.inputConfigurations do
-      local key = self.inputConfigurations[i][keyAlias]
-      self.inputConfigurations[i].isDown[keyAlias] = self.mappedKeys.isDown[key]
-      self.inputConfigurations[i].isUp[keyAlias] = self.mappedKeys.isUp[key]
-      self.inputConfigurations[i].isPressed[keyAlias] = self.mappedKeys.isPressed[key]
-
-      if not self.inputConfigurations[i].claimed then
-        -- the top level inputs only contain unclaimed inputs
-        self:aliasKey(key, keyAlias)
-      end
-
-      -- copy over configured keys into the menu reserved key aliases
-      -- (even if they are not menu reserved keys themselves?) could lead to funky results when binding arrow keys to other stuff
-      -- but the alternative is not being able to bind arrow keys to other stuff whatsoever
-      if keyNameToMenuKeys[keyAlias] --[[and not menuReservedKeys[key]] then
-        local menuKeyAlias = keyNameToMenuKeys[keyAlias]
-        -- but they may contain the generic Menu input representation as these are meant to be used only in non-exclusive ways
-        self:aliasKey(key, menuKeyAlias)
+      local configuration = self.inputConfigurations[i]
+      local key = configuration[keyName]
+      configuration.isDown[keyName] = self.mappedKeys.isDown[key]
+      configuration.isUp[keyName] = self.mappedKeys.isUp[key]
+      configuration.isPressed[keyName] = self.mappedKeys.isPressed[key]
+      if key then
+        recordConfigurationIndex(configurationIndexByBinding, key, i)
+        local controller = key:match(BINDING_CONTROLLER_PATTERN)
+        if controller then
+          recordConfigurationIndex(configurationIndexByBinding, controller, i)
+        end
+        self:addToEveryDevice(key, keyName)
       end
     end
   end
 end
 
--- Ignores every key that is currently held for inputConfigurations and the base inputs until it is released
+---@param key string a key or controller button
+---@return boolean # true if an input configuration binds the key to one of its key names
+function inputManager:isBoundInAnyConfiguration(key)
+  return self.configurationIndexByBinding[key] ~= nil
+end
+
+-- Returns the slot of the first configuration that binds the key, or for a controller's button the first that binds a button of
+-- that controller, as all of a controller's buttons are its configuration's; as the bindings were at the last updateKeyMaps
+---@param binding string a key, or a controller's button as "guid:slot:button"
+---@return integer? # nil when no configuration binds it
+function inputManager:findConfigurationIndexOf(binding)
+  return self.configurationIndexByBinding[binding:match(BINDING_CONTROLLER_PATTERN) or binding]
+end
+
+-- Ignores every key that is currently held for inputConfigurations and everyDevice until it is released
 -- Used when switching scenes on a held key so the next scene does not read it as held, e.g. by repeating a held direction
 function inputManager:ignoreHeldKeysUntilReleased()
   for key, _ in pairs(self.allKeys.isPressed) do
@@ -359,7 +371,6 @@ function inputManager:updateMappedKeys()
 end
 
 function inputManager:update(dt)
-  --self:joystickToButtons()
   self:dPadToButtons()
   self:updateKeyStates(dt, self.allKeys)
   self:updateKeyStates(dt, self.mouse)
@@ -374,6 +385,7 @@ function inputManager:mousePressed(x, y, button)
   end
   self.mouse.x = x
   self.mouse.y = y
+  self.lastDeviceType = "touch"
 end
 
 function inputManager:mouseReleased(x, y, button)
@@ -387,41 +399,32 @@ end
 function inputManager:mouseMoved(x, y)
   self.mouse.x = x
   self.mouse.y = y
+  self.lastDeviceType = "touch"
 end
 
 local function quantize(x, period)
   return math.floor(x / period) * period
 end
 
-local function isPressedWithRepeat(inputs, key, delay, repeatPeriod)
-  if delay == nil then
-    delay = consts.KEY_DELAY
-  end
-  if repeatPeriod == nil then
-    repeatPeriod = consts.KEY_REPEAT_PERIOD
-  end
-  if tableUtils.trueForAny(menuKeyNames, function(k)
-    return k == key
-  end) then
-    -- menu inputs always need to work, override the given (even though it might be the same)
-    inputs = inputManager
-  end
+-- Returns true on the frames a key held for the seconds presses again: after the delay, once every repeat period
+---@param secondsHeld number
+---@param delay number? seconds before the first repeat, the standard key delay by default
+---@param repeatPeriod number? seconds between repeats, the standard repeat period by default
+---@return boolean
+function inputManager.heldKeyRepeats(secondsHeld, delay, repeatPeriod)
+  delay = delay or consts.KEY_DELAY
+  repeatPeriod = repeatPeriod or consts.KEY_REPEAT_PERIOD
+  local prevDuration = quantize(secondsHeld - currentDt, repeatPeriod)
+  local currDuration = quantize(secondsHeld, repeatPeriod)
+  return secondsHeld > delay and prevDuration ~= currDuration
+end
 
+local function isPressedWithRepeat(inputs, key, delay, repeatPeriod)
   if inputs.isPressed[key] then
-    local prevDuration = quantize(inputs.isPressed[key] - currentDt, repeatPeriod)
-    local currDuration = quantize(inputs.isPressed[key], repeatPeriod)
-    return inputs.isPressed[key] > delay and prevDuration ~= currDuration
+    return inputManager.heldKeyRepeats(inputs.isPressed[key], delay, repeatPeriod)
   else
     return inputs.isDown[key]
   end
-end
-
-function inputManager:isPressedWithRepeat(key, delay, repeatPeriod, inputs)
-  if not inputs then
-    inputs = self
-  end
-
-  return isPressedWithRepeat(inputs, key, delay, repeatPeriod)
 end
 
 -- input migration utils
@@ -534,7 +537,6 @@ function inputManager:load()
   local filename, migrateInputs = self:hasKeyFile()
 
   if filename == nil then
-    -- No key file exists - set up default keys
     inputManager:setupDefaultKeyConfigurations()
     return inputManager.inputConfigurations
   end
@@ -542,7 +544,6 @@ function inputManager:load()
   local inputConfigs = FileUtils.readJsonFile(filename)
 
   if migrateInputs then
-    -- migrate old input configs
     inputConfigs = inputManager:migrateInputConfigs(inputConfigs)
   end
   self:importConfigurations(inputConfigs)
@@ -551,7 +552,7 @@ function inputManager:load()
 end
 
 for i = 1, inputManager.maxConfigurations do
-  inputManager.inputConfigurations[i] = InputConfiguration(i, isPressedWithRepeat, love.joystick)
+  inputManager.inputConfigurations[i] = InputConfiguration(i, love.joystick)
 end
 
 inputManager.allKeys.isPressedWithRepeat = isPressedWithRepeat
@@ -559,6 +560,8 @@ inputManager.allKeys.isPressedWithRepeat = isPressedWithRepeat
 -- Turn inputManager into a Signal emitter
 Signal.turnIntoEmitter(inputManager)
 inputManager:createSignal("unconfiguredJoystickAdded")
+-- a binding to a joystick's button is named by the joystick's mapping only while it is connected
+inputManager:createSignal("joystickAddedOrRemoved")
 
 function inputManager:importConfigurations(configurations)
   for i = 1, #configurations do
@@ -566,7 +569,6 @@ function inputManager:importConfigurations(configurations)
       self.inputConfigurations[i][key] = value
     end
   end
-  -- Update all cached properties after importing
   for _, inputConfig in ipairs(self.inputConfigurations) do
     inputConfig:updateCachedProperties()
   end
@@ -610,7 +612,6 @@ function inputManager:updateAllDeviceNumbers()
   local deviceTypeCounters = {}
 
   for _, inputConfig in ipairs(self.inputConfigurations) do
-    -- Only count non-empty configurations with bindings
     if not inputConfig:isEmpty() and inputConfig.deviceType then
       deviceTypeCounters[inputConfig.deviceType] = (deviceTypeCounters[inputConfig.deviceType] or 0) + 1
       inputConfig.deviceNumber = deviceTypeCounters[inputConfig.deviceType]
@@ -650,7 +651,6 @@ end
 ---@param skipSave boolean? If true, skip writing to file (for batch operations)
 function inputManager:changeKeyBindingOnInputConfiguration(inputConfiguration, keyName, keyToUse, skipSave)
 
-  -- Clear the new binding from all other configurations
   if keyToUse then
     self:clearButtonFromAllConfigs(keyToUse)
   end
@@ -717,13 +717,11 @@ function inputManager:setupDefaultKeyConfigurations()
     end
   end
 
-  -- Auto-configure all connected gamepads
   local connectedJoysticks = love.joystick.getJoysticks()
   for _, joystick in ipairs(connectedJoysticks) do
     self:autoConfigureJoystick(joystick, false)
   end
 
-  -- Update all cached properties after setting defaults
   for _, inputConfig in ipairs(self.inputConfigurations) do
     inputConfig:updateCachedProperties()
   end
@@ -736,12 +734,8 @@ end
 local function isBoundByAPlayer(binding, localHumanPlayers)
   for _, player in ipairs(localHumanPlayers) do
     local inputConfig = player.inputConfiguration
-    if inputConfig then
-      for _, keyName in ipairs(consts.KEY_NAMES) do
-        if inputConfig[keyName] == binding then
-          return true
-        end
-      end
+    if inputConfig and inputConfig:hasBinding(binding) then
+      return true
     end
   end
   return false
@@ -793,14 +787,13 @@ end
 
 -- Updates the unconfigured joysticks cache immediately
 function inputManager:updateUnconfiguredJoysticksCache()
-  -- Build the list
   local unconfiguredJoysticks = {}
   local connectedJoysticks = love.joystick.getJoysticks()
   local configuredGuids = self:getConfiguredJoystickGuids()
 
   for _, joystick in ipairs(connectedJoysticks) do
     local guid = joystick:getGUID()
-    -- Check if this joystick could be auto-configured (has gamepad mapping)
+    -- only a joystick joystickManager has registered can be bound
     local customId = joystickManager.guidsToJoysticks[guid] and joystickManager.guidsToJoysticks[guid][joystick:getID()]
 
     if customId and not configuredGuids[guid] then
@@ -808,7 +801,6 @@ function inputManager:updateUnconfiguredJoysticksCache()
     end
   end
 
-  -- Update the cache
   self.unconfiguredJoysticksCache = unconfiguredJoysticks
 end
 
@@ -834,7 +826,6 @@ function inputManager:findNextAvailableConfig()
       return i
     end
   end
-  -- If all slots are full, return nil to indicate no available slot
   return nil
 end
 
@@ -845,12 +836,10 @@ end
 function inputManager:autoConfigureJoystick(joystick, shouldSave)
   local configIndex = self:findNextAvailableConfig()
 
-  -- If no available slot, skip configuration
   if not configIndex then
     return nil
   end
 
-  -- Only auto-configure gamepads (devices with known button mappings)
   if not joystick:isGamepad() then
     return nil
   end
@@ -861,7 +850,6 @@ function inputManager:autoConfigureJoystick(joystick, shouldSave)
   local customId = joystickManager.guidsToJoysticks[guid] and joystickManager.guidsToJoysticks[guid][joystick:getID()]
 
   if customId ~= nil then
-    -- Map Panel Attack actions to Love2D gamepad button names
     local gamepadButtonMappings = {
       Up = "dpup",
       Down = "dpdown",
@@ -878,7 +866,6 @@ function inputManager:autoConfigureJoystick(joystick, shouldSave)
 
     local basicMapping = {}
 
-    -- Query the actual button mappings from Love2D
     for panelAttackAction, gamepadButton in pairs(gamepadButtonMappings) do
       local inputtype, inputindex, _ = joystick:getGamepadMapping(gamepadButton)
       if inputtype == "button" then
@@ -889,19 +876,10 @@ function inputManager:autoConfigureJoystick(joystick, shouldSave)
       end
     end
 
-    -- Only proceed if we got at least some mappings
     if next(basicMapping) then
-      -- Ensure the configuration slot has all the keys we need
       local inputConfig = self.inputConfigurations[configIndex]
       for keyName, keyMapping in pairs(basicMapping) do
         self:changeKeyBindingOnInputConfiguration(inputConfig, keyName, keyMapping, true)
-      end
-
-      -- Make sure all required keys are set (fill any missing ones with nil to be explicit)
-      for _, keyName in ipairs(consts.KEY_NAMES) do
-        if inputConfig[keyName] == nil and not basicMapping[keyName] then
-          self:changeKeyBindingOnInputConfiguration(inputConfig, keyName, nil, true)
-        end
       end
 
       self:updateUnconfiguredJoysticksCache()
@@ -920,14 +898,12 @@ end
 function inputManager:getAssignableDevices()
   local devices = {}
 
-  -- Add all non-empty InputConfigurations
   for _, inputConfig in ipairs(self.inputConfigurations) do
     if not inputConfig:isEmpty() then
       devices[#devices + 1] = inputConfig
     end
   end
 
-  -- Add touch configuration
   local touchConfig = InputConfiguration.getTouchConfiguration()
   devices[#devices + 1] = touchConfig
 

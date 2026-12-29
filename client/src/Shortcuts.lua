@@ -6,7 +6,6 @@ local logger = require("common.lib.logger")
 local PanelLoader = require("client.src.mods.PanelLoader")
 
 local function runSystemCommands()
-  -- toggle debug mode
   if input.allKeys.isDown["d"] then
     if GAME.debugOverlay then
       if GAME.debugOverlay.active then
@@ -15,16 +14,12 @@ local function runSystemCommands()
         GAME.debugOverlay:open()
       end
     end
-  -- reload characters
   elseif input.allKeys.isDown["c"] then
     characters_reload_graphics()
-  -- reload panels
   elseif input.allKeys.isDown["p"] then
     PanelLoader.initPanels()
-  -- reload stages
   elseif input.allKeys.isDown["s"] then
     stages_reload_graphics()
-  -- reload themes
   elseif input.allKeys.isDown["t"] then
     GAME.theme:reload()
   end
@@ -39,13 +34,6 @@ local function takeScreenshot()
   GAME.notificationCenter:skipNextDraw()
   GAME.notificationCenter:show("notification_screenshot_saved")
   return true
-end
-
-local function refreshDesignHelper()
-  if GAME.navigationStack:getActiveScene().name == "DesignHelper" then
-    package.loaded["client.src.scenes.DesignHelper"] = nil
-    GAME.navigationStack:replace(require("client.src.scenes.DesignHelper")())
-  end
 end
 
 local function handleCopy()
@@ -127,10 +115,6 @@ end
 function handleShortcuts()
   if input.allKeys.isDown["f2"] or input.allKeys.isDown["printscreen"] then
     takeScreenshot()
-  end
-
-  if DEBUG_ENABLED and input.allKeys.isDown["f5"] then
-    refreshDesignHelper()
   end
 
   if input.isPressed["SystemKey"] then

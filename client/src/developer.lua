@@ -36,7 +36,6 @@ function developerTools.processArgs(args)
       PROFILE_MEMORY = true
       collectgarbage("stop")
     elseif value == "updaterTest" then
-      -- drop the updater directory of the updater in for debugging purposes
       GAME_UPDATER_STATES = { idle = 0, checkingForUpdates = 1, downloading = 2}
       GAME_UPDATER = require("updater.gameUpdater")
     else

@@ -1,0 +1,12 @@
+{
+  "drawables": [
+    {
+      "id": "Root",
+      "states": {
+        "default": [
+          {"id": "OwnImageButtonFill", "type": "Rectangle", "color": [1, 0, 1]}
+        ]
+      }
+    }
+  ]
+}

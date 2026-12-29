@@ -58,9 +58,6 @@ function(self, args)
   self.engine:connectSignal("finishedRun", self, self.onRun)
   self.engine:connectSignal("rollbackPerformed", self, self.onRollback)
   self.engine:connectSignal("rollbackSaved", self, self.onRollbackSaved)
-  -- currently unused
-  --self.engine.outgoingGarbage:connectSignal("garbagePushed", self, self.onGarbagePushed)
-  --self.engine.outgoingGarbage:connectSignal("newChainLink", self, self.onNewChainLink)
   self.engine.outgoingGarbage:connectSignal("chainEnded", self, self.onChainEnded)
 
   self.analytic = AnalyticsInstance(self.is_local, self.engine.tally)
@@ -211,11 +208,9 @@ function PlayerStack:onCursorMoved(previousRow, previousCol)
 end
 
 function PlayerStack:onGarbagePushed(garbage)
-  -- unused but we might want to hook in here for combo cards / attack animation at some point
 end
 
 function PlayerStack:onNewChainLink(chainGarbage)
-  -- unused but we might want to hook in here for chain cards / attack animation at some point
 end
 
 function PlayerStack:onChainEnded(chainGarbage)
@@ -233,7 +228,6 @@ function PlayerStack:onPanelsSwapped()
 end
 
 function PlayerStack:onSwapDenied()
-  -- play an SFX
 end
 
 function PlayerStack:onGarbageMatched(garbagePanelCount)
@@ -251,14 +245,11 @@ end
 ---@param engine Stack
 ---@param isRewind boolean whether the engine stays on the restored frame instead of running back up
 function PlayerStack:onRollback(engine, isRewind)
-  -- other.danger_timer = source.danger_timer
 
   -- to fool Match without having to wrap everything into getters
   self.clock = engine.clock
 
-  --prof.push("rollback copy analytics")
   self.analytic:rollbackRewindToFrame(self.clock, isRewind)
-  --prof.pop("rollback copy analytics")
 end
 
 function PlayerStack:onRollbackSaved(frame)
@@ -271,15 +262,9 @@ function PlayerStack:onRun()
 
   self:playSfx()
 
-  --prof.push("update popfx")
   self:update_popfxs()
-  --prof.pop("update popfx")
-  --prof.push("update cards")
   self:update_cards()
-  --prof.pop("update cards")
 
-  -- these were previously at the start of Stack:run
-  -- so by putting them at the end, order is restored
   self.popSizeThisFrame = "small"
   self:updateDangerBounce()
   self:updateDangerMusic()
@@ -383,7 +368,6 @@ local function calculateShakeData(maxShakeFrames, maxAmplitude)
   local shakeMultiplier = 1
   for i = 1, #shakeData do
     shakeData[i] = shakeData[i] * shakeMultiplier * 13
-    -- print(shakeData[i])
     shakeMultiplier = shakeMultiplier - shakeStep
   end
 
@@ -431,10 +415,8 @@ function PlayerStack:enqueueCards(attackGfxOrigin, isChainLink, comboSize)
     self:enqueue_card(false, attackGfxOrigin.column, attackGfxOrigin.row, comboSize)
     self:enqueue_card(true, attackGfxOrigin.column, attackGfxOrigin.row + 1, self.engine.chain_counter)
   elseif comboSize > 3 then
-    -- only a combo
     self:enqueue_card(false, attackGfxOrigin.column, attackGfxOrigin.row, comboSize)
   elseif isChainLink then
-    -- only a chain
     self:enqueue_card(true, attackGfxOrigin.column, attackGfxOrigin.row, self.engine.chain_counter)
   end
 end
@@ -495,14 +477,11 @@ function PlayerStack.drawCards(self)
     if CARD_ANIMATION[card.frame] then
       local draw_x = (self.panelOriginX) + (card.x - 1) * 16
       local draw_y = (self.panelOriginY) + (11 - card.y) * 16 + self.engine.displacement - CARD_ANIMATION[card.frame]
-      -- Draw burst around card
       if card.burstAtlas and card.frame then
         GraphicsUtil.setColor(1, 1, 1, self:opacityForFrame(card.frame, 1, 22))
-        --drawQuadGfxScaled(self, card.burstAtlas, card.burstParticle, cardfx_x, cardfx_y, 0, 16 / burstFrameDimension, 16 / burstFrameDimension)
         self:drawRotatingCardBurstEffectGroup(card, draw_x, draw_y)
         GraphicsUtil.setColor(1, 1, 1, 1)
       end
-      -- draw card
       local iconSize = 16
       local cardImage = nil
       if card.chain then
@@ -797,7 +776,7 @@ function PlayerStack:drawDebug()
       local inputs_to_print = "inputs:"
       if iraise then
         inputs_to_print = inputs_to_print .. "\nraise"
-      end --◄▲▼►
+      end
       if iswap then
         inputs_to_print = inputs_to_print .. "\nswap"
       end
@@ -850,17 +829,9 @@ function PlayerStack:drawDebug()
     drawY = drawY + padding
     GraphicsUtil.printf("riselock " .. tostring(engine.rise_lock), drawX, drawY)
 
-    -- drawY = drawY + padding
-    -- GraphicsUtil.printf("P" .. engine.which .." Panels: " .. stack.panel_buffer, drawX, drawY)
-
     drawY = drawY + padding
     GraphicsUtil.printf("P" .. engine.which .." Ended?: " .. tostring(engine:game_ended()), drawX, drawY)
 
-    -- drawY = drawY + padding
-    -- GraphicsUtil.printf("P" .. engine.which .." attacks: " .. #stack.telegraph.attacks, drawX, drawY)
-
-    -- drawY = drawY + padding
-    -- GraphicsUtil.printf("P" .. engine.which .." Garbage Q: " .. stack.incomingGarbage:len(), drawX, drawY)
   end
 end
 
@@ -984,7 +955,6 @@ function PlayerStack:render_cursor(shake, matchEnded)
 
   if engine.countdown_timer then
     if engine.clock % 2 ~= 0 then
-      -- for some reason we want the cursor to blink during countdown
       return
     end
   end
@@ -1067,14 +1037,12 @@ function PlayerStack:drawRelativeMultibar(stop_time, shake_time)
   local engine = self.engine
   self:drawLabel(self.assets.multibar.frameRelative, self.theme.healthbar_frame_Pos, self.theme.healthbar_frame_Scale)
 
-  -- Healthbar
   local healthbar = engine.health * (self.assets.multibar.health:getHeight() / engine.levelData.maxHealth)
   self.healthQuad:setViewport(0, self.assets.multibar.health:getHeight() - healthbar, self.assets.multibar.health:getWidth(), healthbar)
   local x = self:elementOriginXWithOffset(self.theme.healthbar_Pos, false) / self.gfxScale
   local y = self:elementOriginYWithOffset(self.theme.healthbar_Pos, false) + (self.assets.multibar.health:getHeight() - healthbar) / self.gfxScale
   drawQuadGfxScaled(self, self.assets.multibar.health, self.healthQuad, x, y, self.theme.healthbar_Rotate, self.theme.healthbar_Scale, self.theme.healthbar_Scale, 0, 0, self.multiplication)
 
-  -- Prestop bar
   if engine.pre_stop_time == 0 or self.maxPrestop == nil then
     self.maxPrestop = 0
   end
@@ -1082,15 +1050,12 @@ function PlayerStack:drawRelativeMultibar(stop_time, shake_time)
     self.maxPrestop = engine.pre_stop_time
   end
 
-  -- Stop bar
   if stop_time == 0 or self.maxStop == nil then
     self.maxStop = 0
   end
   if stop_time > self.maxStop then
     self.maxStop = stop_time
   end
-
-  -- Shake bar
 
   local multi_shake_bar, multi_stop_bar, multi_prestop_bar = 0, 0, 0
   if engine.peak_shake_time > 0 and shake_time >= engine.pre_stop_time + stop_time then
@@ -1106,17 +1071,14 @@ function PlayerStack:drawRelativeMultibar(stop_time, shake_time)
   self.multi_stopQuad:setViewport(0, self.assets.multibar.stop:getHeight() - multi_stop_bar, self.assets.multibar.stop:getWidth(), multi_stop_bar)
   self.multi_prestopQuad:setViewport(0, self.assets.multibar.preStop:getHeight() - multi_prestop_bar, self.assets.multibar.preStop:getWidth(), multi_prestop_bar)
 
-  --Shake
   x = self:elementOriginXWithOffset(self.theme.multibar_Pos, false)
   y = self:elementOriginYWithOffset(self.theme.multibar_Pos, false)
   if self.assets.multibar.shake then
     GraphicsUtil.drawQuad(self.assets.multibar.shake, self.multi_shakeQuad, x, y + self.assets.multibar.shake:getHeight() - multi_shake_bar, 0, self.theme.multibar_Scale, self.theme.multibar_Scale, 0, 0, self.multiplication)
   end
-  --Stop
   if self.assets.multibar.stop then
     GraphicsUtil.drawQuad(self.assets.multibar.stop, self.multi_stopQuad, x, y - multi_shake_bar + self.assets.multibar.stop:getHeight() - multi_stop_bar, 0, self.theme.multibar_Scale, self.theme.multibar_Scale, 0, 0, self.multiplication)
   end
-  -- Prestop
   if self.assets.multibar.preStop then
     GraphicsUtil.drawQuad(self.assets.multibar.preStop, self.multi_prestopQuad, x, y - multi_shake_bar + multi_stop_bar + self.assets.multibar.preStop:getHeight() - multi_prestop_bar, 0, self.theme.multibar_Scale, self.theme.multibar_Scale, 0, 0, self.multiplication)
   end
@@ -1170,10 +1132,8 @@ function PlayerStack:drawAnalyticData()
 
   local font = GraphicsUtil.getGlobalFontWithSize(GraphicsUtil.fontSize + fontIncrement)
   GraphicsUtil.setFont(font)
-  -- Background
   GraphicsUtil.drawRectangle("fill", x - backgroundPadding , y - backgroundPadding, width, height, 0, 0, 0, 0.5)
 
-  -- Panels cleared
   panels[self.panels_dir]:drawPanelFrame(1, "face", x, y, iconSize)
   GraphicsUtil.printf(analytic.data.destroyed_panels, x + iconToTextSpacing, y - 2, consts.CANVAS_WIDTH, "left", nil, 1)
 
@@ -1181,28 +1141,24 @@ function PlayerStack:drawAnalyticData()
 
 
 
-  -- Garbage sent
   icon_width, icon_height = self.character.images.face:getDimensions()
   GraphicsUtil.draw(self.character.images.face, x, y, 0, iconSize / icon_width, iconSize / icon_height)
   GraphicsUtil.printf(analytic.data.sent_garbage_lines, x + iconToTextSpacing, y - 2, consts.CANVAS_WIDTH, "left", nil, 1)
 
   y = y + nextIconIncrement
 
-  -- GPM
   icon_width, icon_height = self.theme.images.IMG_gpm:getDimensions()
   GraphicsUtil.draw(self.theme.images.IMG_gpm, x, y, 0, iconSize / icon_width, iconSize / icon_height)
   GraphicsUtil.printf(analytic.lastGPM .. "/m", x + iconToTextSpacing, y - 2, consts.CANVAS_WIDTH, "left", nil, 1)
 
   y = y + nextIconIncrement
 
-  -- Moves
   icon_width, icon_height = self.theme.images.IMG_cursorCount:getDimensions()
   GraphicsUtil.draw(self.theme.images.IMG_cursorCount, x, y, 0, iconSize / icon_width, iconSize / icon_height)
   GraphicsUtil.printf(analytic.data.move_count, x + iconToTextSpacing, y - 2, consts.CANVAS_WIDTH, "left", nil, 1)
 
   y = y + nextIconIncrement
 
-  -- Swaps
   if self.theme.images.IMG_swap then
     icon_width, icon_height = self.theme.images.IMG_swap:getDimensions()
     GraphicsUtil.draw(self.theme.images.IMG_swap, x, y, 0, iconSize / icon_width, iconSize / icon_height)
@@ -1211,7 +1167,6 @@ function PlayerStack:drawAnalyticData()
 
   y = y + nextIconIncrement
 
-  -- APM
   if self.theme.images.IMG_apm then
     icon_width, icon_height = self.theme.images.IMG_apm:getDimensions()
     GraphicsUtil.draw(self.theme.images.IMG_apm, x, y, 0, iconSize / icon_width, iconSize / icon_height)
@@ -1225,7 +1180,6 @@ function PlayerStack:drawAnalyticData()
   -- preserve the offset for combos as chains and combos are drawn in columns side by side
   local yCombo = y
 
-  -- Draw the chain images
   local chainCountAboveLimit = analytic:compute_above_chain_card_limit(self.theme.chainCardLimit)
 
   for i = 2, self.theme.chainCardLimit do
@@ -1246,7 +1200,6 @@ function PlayerStack:drawAnalyticData()
     GraphicsUtil.printf(chainCountAboveLimit, x + iconToTextSpacing, y - 2, consts.CANVAS_WIDTH, "left", nil, 1)
   end
 
-  -- Draw the combo images
   local xCombo = x + column2Distance
 
   for i = 4, 72 do
@@ -1277,7 +1230,7 @@ end
 
 local function shouldFlashForFrame(frame)
   local flashFrames = 1
-  flashFrames = 2 -- add config
+  flashFrames = 2
   return frame % (flashFrames * 2) < flashFrames
 end
 
@@ -1291,7 +1244,6 @@ function PlayerStack:drawPanels(garbageCharacter, metalPanelSet, shakeOffset)
   local metall_w, metall_h = metalPanelSet.images.metals.left:getDimensions()
   local metalr_w, metalr_h = metalPanelSet.images.metals.right:getDimensions()
 
-  -- Draw all the panels
   for row = 0, self.engine.height do
     for col = self.engine.width, 1, -1 do
       local panel = self.engine.panels[row][col]
@@ -1302,8 +1254,6 @@ function PlayerStack:drawPanels(garbageCharacter, metalPanelSet, shakeOffset)
 
           -- this is the bottom right corner panel, meaning the first that will reappear when popping
           if panel.x_offset == (panel.width - 1) and panel.y_offset == 0 then
-            -- we only need to draw the block if it is not matched 
-            -- or if the bottom right panel already started popping
             if panel.state ~= "matched" or panel.timer <= panel.pop_time then
               if panel.metal then
                 metalPanelSet:drawMetalGarbage(draw_x, draw_y, panel.width, self.gfxScale)
@@ -1311,7 +1261,6 @@ function PlayerStack:drawPanels(garbageCharacter, metalPanelSet, shakeOffset)
                 -- any chain where the face is situated above row 12 is going to look the same so there is no need to render it accurately
                 -- filler sprites at the bottom of the garbage alternate in a sequence of 4 so we can use a block with the same pattern
                 local drawHeight = math.min(panel.height, 28 + panel.height % 4)
-                -- need the top left offset for this one
                 local garbageX = draw_x - (panel.width - 1) * 16
                 local garbageY = draw_y - (drawHeight - 1) * 16
 
@@ -1375,17 +1324,13 @@ end
 
 
 function PlayerStack:playSfx()
-  --prof.push("stack sfx")
-  -- Update Sound FX
   if self:canPlaySfx() then
     if self.sfxSwap then
       SoundController:playSfx(themes[config.theme].sounds.swap)
       self.sfxSwap = false
     end
     if self.sfxCursorMove then
-      -- I have no idea why this makes a distinction for vs, like what?
-      -- On scouring historical chats it seems like cursor move sounds did not play during swap sounds ONLY in vs in TA
-      -- people suspected a lack in sound channels in TA; might just be sensible to overall keep the amount of SFX low
+      -- in versus, as in TA, a cursor move makes no sound while the swap sound plays
       if not (self.stackInteraction ~= GameModes.StackInteractions.NONE and themes[config.theme].sounds.swap:isPlaying()) and not self.engine.do_countdown then
         SoundController:playSfx(themes[config.theme].sounds.cur_move)
       end
@@ -1396,7 +1341,6 @@ function PlayerStack:playSfx()
       self.sfx_land = false
     end
     if self.combo_chain_play then
-      -- stop ongoing landing sound
       SoundController:stopSfx(themes[config.theme].sounds.land)
       -- and cancel it because an attack is performed on the exact same frame (takes priority)
       self.sfx_land = false
@@ -1408,7 +1352,6 @@ function PlayerStack:playSfx()
       self.sfxGarbageMatch = false
     end
     if self.sfxFanfare == 0 then
-      --do nothing
     elseif self.sfxFanfare >= 6 then
       SoundController:playSfx(themes[config.theme].sounds.fanfare3)
     elseif self.sfxFanfare >= 5 then
@@ -1443,9 +1386,7 @@ function PlayerStack:playSfx()
       else
         popIndex = min(self.poppedPanelIndex, 10)
       end
-      --stop the previous pop sound
       SoundController:stopSfx(themes[config.theme].sounds.pops[self.lastPopLevelPlayed][self.lastPopIndexPlayed])
-      --play the appropriate pop sound
       SoundController:playSfx(themes[config.theme].sounds.pops[popLevel][popIndex])
       self.lastPopLevelPlayed = popLevel
       self.lastPopIndexPlayed = popIndex
@@ -1453,13 +1394,11 @@ function PlayerStack:playSfx()
       self.sfxGarbagePop = 0
     end
   end
-  --prof.pop("stack sfx")
 end
 
 local MAX_TAUNT_PER_10_SEC = 4
 
 function PlayerStack:can_taunt()
-  -- Check if the current scene allows taunt sounds
   if GAME.battleRoom and GAME.battleRoom.gameScene and GAME.battleRoom.gameScene.shouldDisableTauntSounds and GAME.battleRoom.gameScene:shouldDisableTauntSounds() then
     return false
   end
@@ -1474,8 +1413,6 @@ function PlayerStack:taunt(taunt_type)
 end
 
 function PlayerStack:processTaunts()
-  --prof.push("taunt")
-  -- TAUNTING
   if self:canPlaySfx() then
     if self.taunt_up ~= nil then
       self.character:playTauntUpSfx(self.taunt_up)
@@ -1487,14 +1424,9 @@ function PlayerStack:processTaunts()
       self.taunt_down = nil
     end
   end
-  --prof.pop("taunt")
 end
 
 function PlayerStack:canPlaySfx()
-  -- this should be superfluous because there is no code being run that would send signals causing SFX
-  -- if self:game_ended() then
-  --   return false
-  -- end
 
   -- If we are still catching up from rollback don't play sounds again
   if self.engine:behindRollback() then
@@ -1521,23 +1453,8 @@ function PlayerStack:calculateMultibarFrameCount()
   -- while topped out, stop from combos is capped at 10 combo
   maxStop = math.max(maxStop, self.engine:calculateStopTime(10, true, false))
 
-  -- if we wanted to include stop in non-topped out states:
-  -- combo stop is linear with combosize but +27 is a reasonable cutoff (garbage cap for combos)
-  -- maxStop = math.max(maxStop, self:calculateStopTime(27, false, false))
-  -- ...but this would produce insanely high values on low levels
+  local minFrameCount = maxStop + self.engine.levelData.maxHealth
 
-  -- bonus stop from extra chain links caps out at x13
-  -- maxStop = math.max(maxStop, self:calculateStopTime(3, false, true, 13))
-  -- this too produces insanely high values on low levels
-
-  -- prestop does not need to be represented fully as there is visual representation via popping panels
-  -- we want a fair but not overly large buffer relative to human time perception to represent prestop in maxstop scenarios
-  -- this is a first idea going from 2s prestop on 10 to nearly 4s prestop on 1
-  --local preStopFrameCount = 30 + (10 - self.level) * 5
-
-  local minFrameCount = maxStop + self.engine.levelData.maxHealth --+ preStopFrameCount
-
-  --return minFrameCount + preStopFrameCount
   return math.max(240, minFrameCount)
 end
 
@@ -1604,7 +1521,6 @@ function PlayerStack.updateDangerBounce(self)
     return
   end
 
-  -- reset state
   self.danger = false
   for column = 1, self.engine.width do
     self.danger_col[column] = false

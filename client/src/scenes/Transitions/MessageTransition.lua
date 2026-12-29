@@ -1,7 +1,8 @@
 local class = require("common.lib.class")
 local Transition = require("client.src.scenes.Transitions.Transition")
+local Layout = require("client.src.ui.Layout")
 local Label = require("client.src.ui.Label")
-local input = require("client.src.inputManager")
+local InputSource = require("client.src.input.InputSource")
 
 ---@class MessageTransition : Transition
 ---@overload fun(startTime: number, duration: number, message: string, translate: boolean?): table
@@ -11,16 +12,19 @@ function(transition, startTime, duration, message, translate)
     translate = true
   end
   transition.message = message
-  transition.label = Label({text = message, translate = translate, hAlign = "center", vAlign = "center"})
+  transition.label = Label.createBody({text = message, translate = translate})
+  transition.uiRoot:setLayoutRule("childAlignment", Layout.CENTER)
   transition.uiRoot:addChild(transition.label)
+  -- a select or a back skips the rest of the message
+  transition.uiRoot.activate = function()
+    transition.progress = 1
+  end
+  transition.uiRoot.back = transition.uiRoot.activate
 end, Transition)
 
 function MessageTransition:updateScenes(dt)
   if self.progress > 0.2 then
-    -- give an avenue for early skip
-    if input.isDown["MenuSelect"] or input.isDown["MenuEsc"] then
-      self.progress = 1
-    end
+    self.uiRoot:dispatchPresses(InputSource.anyPlayer, dt)
   end
 end
 

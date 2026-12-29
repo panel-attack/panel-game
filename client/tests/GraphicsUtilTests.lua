@@ -72,3 +72,30 @@ local function anImageThatCannotBeLoadedIsTransparent()
 end
 
 anImageThatCannotBeLoadedIsTransparent()
+
+-- A font with fallbacks is the same font each time it is asked for, and its files are read once for all its sizes: a
+-- script font backs every font at every size and is megabytes big
+local function aFontWithFallbacksIsMadeOnceFromFilesReadOnce()
+  local fontPath = "client/assets/fonts/Oswald-Light.ttf"
+  local fallbackPaths = {"client/assets/fonts/jp.ttf"}
+  local font = GraphicsUtil.getFontWithFallbacks(fontPath, fallbackPaths, 39)
+  assert(font:getHeight() > 0)
+  assert(GraphicsUtil.getFontWithFallbacks(fontPath, fallbackPaths, 39) == font, "the same font, fallbacks and size are one font")
+
+  local newFont, fileReads = love.graphics.newFont, 0
+  love.graphics.newFont = function(file, ...)
+    if type(file) == "string" then
+      fileReads = fileReads + 1
+    end
+    return newFont(file, ...)
+  end
+  local ok, err = pcall(function()
+    GraphicsUtil.getFontWithFallbacks(fontPath, fallbackPaths, 41)
+    GraphicsUtil.getFontWithFallbacks(fontPath, fallbackPaths, 43)
+  end)
+  love.graphics.newFont = newFont
+  assert(ok, err)
+  assert(fileReads == 0, "fonts were made by reading their file " .. fileReads .. " times")
+end
+
+aFontWithFallbacksIsMadeOnceFromFilesReadOnce()

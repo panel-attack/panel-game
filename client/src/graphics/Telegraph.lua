@@ -120,8 +120,6 @@ function Telegraph:renderAttack(sender, receiver, frameEarned, telegraphIndex, r
   local horizontalDirection = math.sign(destinationX - attackX)
 
   -- We can't guarantee every frame was rendered, so we must calculate the exact location regardless of how many frames happened.
-  -- todo make this more performant?
-  -- it should be very possible to just precalculate the values although I think performance here isn't truly problematic either way
   for frame = 1, math.min(attackFrame - self:attackAnimationStartFrame(), #telegraph_attack_animation_speed) do
     attackX = attackX + telegraph_attack_animation[horizontalDirection][frame].dx
     attackY = attackY + telegraph_attack_animation[horizontalDirection][frame].dy
@@ -131,7 +129,6 @@ function Telegraph:renderAttack(sender, receiver, frameEarned, telegraphIndex, r
   --  that is mostly independent of where the attack goes after (except for choosing the side around which to loop)
   if attackFrame <= #telegraph_attack_animation_speed + self:attackAnimationStartFrame() then
     -- if we aren't past the loopy part yet, draw directly
-    -- todo: tween the scale between sender and receiver scale
     GraphicsUtil.draw(character.telegraph_garbage_images["attack"], attackX * receiver.gfxScale, attackY * receiver.gfxScale, 0, attackScale, attackScale)
   else
     -- if we are, attackOriginX and attackOriginY are set to the end of the loopy animation now
@@ -144,7 +141,6 @@ function Telegraph:renderAttack(sender, receiver, frameEarned, telegraphIndex, r
     attackFrame = attackFrame - (self:attackAnimationStartFrame() + #telegraph_attack_animation_speed)
     local percent =  attackFrame / Telegraph.totalTimeAfterLoopToDestination
 
-    -- fixed y location
     local destinationY = receiver.frameOriginY - TELEGRAPH_HEIGHT - 2 * TELEGRAPH_PADDING
     attackX = attackX + percent * (destinationX - attackX)
     attackY = attackY + percent * (destinationY - attackY)
@@ -180,7 +176,6 @@ function Telegraph:renderStageGarbageIcon(sender, receiver, garbage, telegraphIn
   if garbage.isChain then
     if config.renderAttacks then
       if garbage.links then
-        -- only display the icon for how many chain links the attack already finished
         local displayHeight = 0
         for frameEarned, _ in pairs(garbage.links) do
           if self:attackFrame(sender, frameEarned) > self:attackAnimationEndFrame() then
@@ -188,7 +183,6 @@ function Telegraph:renderStageGarbageIcon(sender, receiver, garbage, telegraphIn
           end
         end
         if displayHeight == 0 then
-          -- don't display anything if the attack for the first chain link is still underway
           return
         else
           -- 14 is the maximum we have default data for
@@ -197,7 +191,6 @@ function Telegraph:renderStageGarbageIcon(sender, receiver, garbage, telegraphIn
         end
       else
         if self:attackFrame(sender, garbage.frameEarned) < self:attackAnimationEndFrame() then
-          -- if attacks are rendered, icon display is delayed until the attack animation finished
           return
         end
         -- 14 is the maximum we have default data for
@@ -210,7 +203,6 @@ function Telegraph:renderStageGarbageIcon(sender, receiver, garbage, telegraphIn
   else
     if config.renderAttacks then
       if self:attackFrame(sender, garbage.frameEarned) < self:attackAnimationEndFrame() then
-        -- if attacks are rendered, icon display is delayed until the attack animation finished
         return
       end
     end

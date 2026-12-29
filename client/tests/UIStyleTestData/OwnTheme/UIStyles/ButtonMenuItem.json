@@ -1,0 +1,15 @@
+{
+  "drawables": [
+    {
+      "id": "Root",
+      "states": {
+        "default": [
+          {"id": "OwnMenuItemFill", "type": "Rectangle", "color": [0, 1, 0]}
+        ],
+        "selected": [
+          {"id": "OwnSelectedMenuItemFill", "type": "Rectangle", "color": [1, 0, 0]}
+        ]
+      }
+    }
+  ]
+}

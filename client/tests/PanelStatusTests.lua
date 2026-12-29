@@ -3,7 +3,7 @@ local PanelLoader = require("client.src.mods.PanelLoader")
 local PanelCarousel = require("client.src.ui.PanelCarousel")
 local tableUtils = require("common.lib.tableUtils")
 
--- sets a panel set's status the way ModManagement does, runs check and puts the settings back even if check fails
+-- sets a panel set's status the way ModManagementScene does, runs check and puts the settings back even if check fails
 ---@param panelId string
 ---@param status ModStatus
 ---@param check fun(changed: boolean)

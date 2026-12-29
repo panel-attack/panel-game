@@ -44,6 +44,16 @@ local function theDataStillReadsTheTallyAfterARollback()
   assert(instance.data.reached_chains == tally.chains)
 end
 
+local function sendingShockGarbageCountsIt()
+  local instance = AnalyticsInstance(false, ChainComboTally())
+
+  instance:registerShock()
+
+  assert(instance.data.shockGarbageCount == 1, "the game counts the shock garbage it sent")
+  assert(instance.data.sent_garbage_lines == 1)
+end
+
 theInstanceShowsTheStacksTally()
 registeringDoesNotCountASecondTime()
+sendingShockGarbageCountsIt()
 theDataStillReadsTheTallyAfterARollback()

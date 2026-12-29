@@ -3,7 +3,12 @@ local TcpClient = require("client.src.network.TcpClient")
 local Player = require("client.src.Player")
 local NetworkProtocol = require("common.network.NetworkProtocol")
 local ClientProtocol = require("common.network.ClientProtocol")
+local ServerProtocol = require("common.network.ServerProtocol")
+local ServerMessages = require("client.src.network.ServerMessages")
 local json = require("common.lib.dkjson")
+local OnlinePlayer = require("common.data.OnlinePlayer")
+local ModeRating = require("common.data.ModeRating")
+local GameModes = require("common.data.GameModes")
 
 -- A connected socket that delivers whatever is put in incoming on the next read and records what is sent
 local function fakeSocket()
@@ -250,3 +255,85 @@ local function testOnlyTheFirstErrorReportIsSent()
 end
 
 testOnlyTheFirstErrorReportIsSent()
+
+-- A connected socket whose send buffer is full for the first send, and whose server closes the connection once the client
+-- says it sends nothing more; records what was sent and whether the client said so before it closed the socket
+local function socketFullForTheFirstSend()
+  local socket = fakeSocket()
+  local sendsRefused = 0
+  local send = socket.send
+  function socket:send(message)
+    if sendsRefused == 0 then
+      sendsRefused = 1
+      return nil, "timeout", 0
+    end
+    return send(self, message)
+  end
+  function socket:settimeout() end
+  function socket:shutdown(side)
+    self.shutDownSide = side
+  end
+  function socket:receive()
+    return nil, self.shutDownSide and "closed" or "timeout", ""
+  end
+  function socket:close()
+    self.closedAfterShutdown = self.shutDownSide == "send"
+  end
+  return socket
+end
+
+-- the logout still waiting to be sent when the player logs out reaches the server before the connection is closed
+local function testLoggingOutSendsTheLogoutBeforeClosing()
+  withStandInLocalPlayer(function()
+    local netClient = NetClient()
+    local socket = socketFullForTheFirstSend()
+    netClient.tcpClient.socket = socket
+    netClient:setState(NetClient.STATES.ONLINE)
+
+    netClient:logout()
+
+    assert(#socket.sent == 1 and socket.sent[1]:find("logout", 1, true), "the logout should be sent, but " .. #socket.sent .. " messages were")
+    assert(socket.closedAfterShutdown, "the client should tell the server it sends nothing more before closing the socket")
+    assert(netClient.state == NetClient.STATES.OFFLINE)
+  end)
+end
+
+testLoggingOutSendsTheLogoutBeforeClosing()
+
+local function testAnAbortKeepsTheReasonTheServerGives()
+  local aborter = {name = "Rattles"}
+  local abort = json.decode(json.encode(ServerProtocol.sendGameAbort(aborter --[[@as ServerPlayer]], "latency_error").messageText))
+  local message = ServerMessages.sanitizeMessage(abort)
+  assert(message.gameAbort and message.source == "Rattles", "the abort should name who aborted")
+  assert(message.reason == "latency_error", "the abort should keep its reason, got " .. tostring(message.reason))
+end
+
+testAnAbortKeepsTheReasonTheServerGives()
+
+-- A login response keeps the league ranges the server sends
+local function testALoginResponseKeepsTheLeagueRanges()
+  local leagueRanges = {{name = "Copper"}, {name = "Bronze", minRating = 1125}}
+  local response = json.decode(json.encode(ServerProtocol.approveLogin(7, nil, nil, nil, nil, leagueRanges).messageText))
+  local message = ServerMessages.sanitizeMessage(response)
+  assert(message.leagueRanges and message.leagueRanges[2].name == "Bronze" and message.leagueRanges[2].minRating == 1125,
+         "the login response keeps the league ranges")
+end
+
+testALoginResponseKeepsTheLeagueRanges()
+
+-- The lobby's players and the leaderboard's come back from the wire as online players, with their rating in each mode
+local function testTheServersPlayersComeBackAsOnlinePlayers()
+  local VS = GameModes.IDs.TWO_PLAYER_VS
+  local amy = OnlinePlayer(7, "Amy", {[VS] = ModeRating({rating = 1650, lastRankedGameDate = "2026-12-17"})})
+  local lobbyPlayers = {[7] = {publicId = 7, name = "Amy", state = "lobby", ratings = {[VS] = 1650}, player = amy:toMessage()}}
+  local lobby = ServerMessages.sanitizeMessage(json.decode(json.encode(ServerProtocol.lobbyStateV2(lobbyPlayers, {}).messageText)))
+  local lobbyAmy = lobby.content.players[7].player
+  assert(lobbyAmy.publicPlayerID == 7 and lobbyAmy:getRating(VS).rating == 1650, "the lobby's player is an online player")
+
+  local leaderboard = ServerMessages.sanitizeMessage(json.decode(json.encode(ServerProtocol.sendLeaderboard({}, {amy}).messageText)))
+  local rankedAmy = leaderboard.leaderboardReport[1]
+  assert(rankedAmy.name == "Amy" and rankedAmy:getRating(VS).lastRankedGameDate == "2026-12-17",
+         "the leaderboard's player is an online player")
+end
+
+testTheServersPlayersComeBackAsOnlinePlayers()

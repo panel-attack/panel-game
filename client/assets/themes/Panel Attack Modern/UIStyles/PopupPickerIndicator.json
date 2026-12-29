@@ -1,0 +1,9 @@
+{
+  "drawables": [
+    {
+      "children": [
+        {"ref": "UIStyles/ModMenuItemChevron.json#Arrow", "overrides": {"rotation": 1.5708}}
+      ]
+    }
+  ]
+}

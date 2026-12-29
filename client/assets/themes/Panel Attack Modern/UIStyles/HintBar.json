@@ -1,0 +1,11 @@
+{
+  "drawables": [
+    {
+      "states": {
+        "default": [
+          {"id": "Fill", "type": "Rectangle", "color": [0.047, 0.063, 0.157], "alpha": 0.85}
+        ]
+      }
+    }
+  ]
+}

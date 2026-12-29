@@ -1,0 +1,11 @@
+{
+  "drawables": [
+    {
+      "id": "Root",
+      "children": [
+        {"id": "DefaultsImage", "filePath": "UIStyles/defaultDecoration"},
+        {"id": "DefaultsParts", "ref": "parts/Dot.json"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "drawables": [
+    {
+      "children": [
+        {"ref": "UIStyles/MenuSwitch.json#Well"},
+        {"ref": "UIStyles/MenuSwitch.json#Outline"}
+      ]
+    }
+  ]
+}

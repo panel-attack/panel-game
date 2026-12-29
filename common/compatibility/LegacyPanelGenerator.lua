@@ -38,9 +38,6 @@ end
 ---@param disallowAdjacentColors boolean
 ---@return string panelBuffer
 function LegacyPanelGenerator.privateGeneratePanels(rowsToMake, rowWidth, ncolors, previousPanels, disallowAdjacentColors)
-  -- logger.info("generating panels with seed: " .. PanelGenerator.rng:getSeed() ..
-  --              "\nbuffer: " .. previousPanels ..
-  --              "\ncolors: " .. ncolors)
 
   local result = previousPanels
 
@@ -65,7 +62,6 @@ function LegacyPanelGenerator.privateGeneratePanels(rowsToMake, rowWidth, ncolor
       result = result .. tostring(color)
     end
   end
-  -- logger.debug(result)
   return result
 end
 
@@ -73,15 +69,11 @@ end
 ---@param rowWidth integer
 ---@return string panelBuffer
 function LegacyPanelGenerator.assignMetalLocations(ret, rowWidth)
-  -- logger.debug("panels before potential metal panel position assignments:")
-  -- logger.debug(ret)
-  -- assign potential metal panel placements
   local new_ret = string.rep("0", rowWidth)
   local new_row
   local prev_row
   for i = 1, string.len(ret) / rowWidth do
     local current_row_from_ret = string.sub(ret, (i - 1) * rowWidth + 1, (i - 1) * rowWidth + rowWidth)
-    -- logger.debug("current_row_from_ret: " .. current_row_from_ret)
     if tonumber(current_row_from_ret) then -- doesn't already have letters in it for metal panel locations
       prev_row = string.sub(new_ret, 0 - rowWidth, -1)
       local first, second -- locations of potential metal panels
@@ -114,8 +106,6 @@ function LegacyPanelGenerator.assignMetalLocations(ret, rowWidth)
   -- so cut that extra row out again
   new_ret = string.sub(new_ret, rowWidth + 1)
 
-  -- logger.debug("panels after potential metal panel position assignments:")
-  -- logger.debug(ret)
   return new_ret
 end
 

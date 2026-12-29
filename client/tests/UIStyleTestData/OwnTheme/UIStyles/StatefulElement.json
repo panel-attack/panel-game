@@ -1,0 +1,36 @@
+{
+  "drawables": [
+    {
+      "id": "Glow",
+      "templateOnly": true,
+      "type": "Circle",
+      "size": {"width": 4, "height": 4}
+    },
+    {
+      "id": "Root",
+      "children": [
+        {"id": "Always", "type": "Rectangle", "color": [0, 0, 1]}
+      ],
+      "states": {
+        "default": [
+          {"id": "DefaultFill", "type": "Rectangle", "color": [0, 1, 0]}
+        ],
+        "selected": [
+          {
+            "id": "SelectedFill",
+            "type": "Rectangle",
+            "color": [1, 0, 0],
+            "animationTracks": [
+              {
+                "steps": [
+                  {"durationSeconds": 1, "easeType": "linear", "animateProperties": {"alpha": 0}}
+                ]
+              }
+            ]
+          },
+          {"id": "SelectedGlow", "ref": "Glow"}
+        ]
+      }
+    }
+  ]
+}

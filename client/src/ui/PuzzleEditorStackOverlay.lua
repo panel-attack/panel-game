@@ -17,7 +17,6 @@ local PuzzleEditorStackOverlay = class(
     self.touchInputDetector = TouchInputDetector(self.stack)
     self.puzzleEditor = options.puzzleEditor
     
-    -- Touch state tracking
     self.isDragging = false
     self.lastTouchedRow = 0
     self.lastTouchedCol = 0
@@ -49,7 +48,6 @@ function PuzzleEditorStackOverlay:onDrag(x, y)
   local row, col = self.touchInputDetector:touchedPanelCoordinate(x, y)
   
   if row and col and row > 0 and col > 0 then
-    -- Only update if we've moved to a different cell
     if row ~= self.lastTouchedRow or col ~= self.lastTouchedCol then
       self.lastTouchedRow = row
       self.lastTouchedCol = col
@@ -85,34 +83,15 @@ end
 
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 
--- Override drawing functions to add transparency for preview
-local originalDrawGfxScaled = nil
-local function enablePreviewMode()
-  if not originalDrawGfxScaled then
-    -- Store reference to original drawGfxScaled from PlayerStack
-    originalDrawGfxScaled = GraphicsUtil.draw
-  end
-  -- Replace with transparent version
-  ---@diagnostic disable-next-line: duplicate-set-field
-  GraphicsUtil.draw = function(img, x, y, rot, xScale, yScale)
-    if not img then return end
-    local prevBlendMode, prevAlphaMode = love.graphics.getBlendMode()
-    love.graphics.setBlendMode("alpha", "alphamultiply")
-    love.graphics.setColor(1, 1, 1, 0.7)
-    originalDrawGfxScaled(img, x, y, rot, xScale, yScale)
-    love.graphics.setBlendMode(prevBlendMode, prevAlphaMode)
-  end
-end
+-- The garbage preview is see-through so the panels it would replace stay visible
+local GARBAGE_PREVIEW_ALPHA = 0.7
 
-local function disablePreviewMode()
-  if originalDrawGfxScaled then
-    GraphicsUtil.draw = originalDrawGfxScaled
-    love.graphics.setColor(1, 1, 1, 1)
-  end
-end
-
+-- Draws the garbage preview in the parent's space, which the stack's panel origin is measured in, rather than the overlay's own
 function PuzzleEditorStackOverlay:drawSelf()
+  love.graphics.push("transform")
+  love.graphics.translate(-self.layoutRect.x, -self.layoutRect.y)
   self:drawGarbagePreview()
+  love.graphics.pop()
 end
 
 function PuzzleEditorStackOverlay:drawGarbagePreview()
@@ -138,7 +117,6 @@ function PuzzleEditorStackOverlay:drawGarbagePreview()
   
   -- Shock garbage is limited to 1 panel high
   if self.puzzleEditor.shockGarbageMode and height > 1 then
-    -- Keep only the start row for shock garbage
     maxRow = startRow
     minRow = startRow
     height = 1
@@ -149,7 +127,6 @@ function PuzzleEditorStackOverlay:drawGarbagePreview()
     width = 6
   end
 
-  -- Ensure we don't exceed board boundaries
   if maxCol > stack.engine.width then
     local excess = maxCol - stack.engine.width
     minCol = minCol - excess
@@ -171,48 +148,19 @@ function PuzzleEditorStackOverlay:drawGarbagePreview()
     height = maxRow - minRow + 1
   end
 
-  -- Enable transparent drawing mode
-  enablePreviewMode()
-  
+  -- Garbage is placed from its bottom right panel, the one with y_offset 0 on minRow
+  local bottomRightX = stack.panelOriginX + (maxCol - 1) * 16
+  local bottomRightY = stack.panelOriginY + (11 - minRow) * 16 + stack.engine.displacement
+
+  GraphicsUtil.setColor(1, 1, 1, GARBAGE_PREVIEW_ALPHA)
   if self.puzzleEditor.shockGarbageMode then
-    -- Draw shock garbage using existing PlayerStack logic
-    local panelsData = panels[stack.panels_dir]
-    if panelsData and panelsData.images and panelsData.images.metals then
-      local shockImages = panelsData.images.metals
-      local metal_w, metal_h = shockImages.mid:getDimensions()
-      local metall_w, metall_h = shockImages.left:getDimensions()
-      local metalr_w, metalr_h = shockImages.right:getDimensions()
-      
-      -- For shock garbage, the bottom-right panel is at (minRow, maxCol) since y_offset=0 is at minRow
-      local bottomRightRow = minRow
-      local bottomRightCol = maxCol
-      local draw_x = stack.panelOriginX + (bottomRightCol - 1) * 16 
-      local draw_y = stack.panelOriginY + (11 - bottomRightRow) * 16 + stack.engine.displacement
-      
-      -- Use GraphicsUtil.draw which is now overridden with transparency
-      GraphicsUtil.draw(shockImages.left, (draw_x - (16 * (width - 1))) * stack.gfxScale, draw_y * stack.gfxScale, 0, (8 / metall_w) * stack.gfxScale, (16 / metall_h) * stack.gfxScale)
-      GraphicsUtil.draw(shockImages.right, (draw_x + 8) * stack.gfxScale, draw_y * stack.gfxScale, 0, (8 / metalr_w) * stack.gfxScale, (16 / metalr_h) * stack.gfxScale)
-      for i = 0, 2 * (width - 1) - 1 do
-        GraphicsUtil.draw(shockImages.mid, (draw_x - 8 * i) * stack.gfxScale, draw_y * stack.gfxScale, 0, (8 / metal_w) * stack.gfxScale, (16 / metal_h) * stack.gfxScale)
-      end
-    end
+    panels[stack.panels_dir]:drawMetalGarbage(bottomRightX, bottomRightY, width, stack.gfxScale)
   else
-    -- For regular garbage, the bottom-right panel is at (minRow, maxCol) since y_offset=0 is at minRow
-    local bottomRightRow = minRow
-    local bottomRightCol = maxCol
-    local bottomRightX = stack.panelOriginX + (bottomRightCol - 1) * 16
-    local bottomRightY = stack.panelOriginY + (11 - bottomRightRow) * 16 + stack.engine.displacement
-
-    -- Convert to top-left corner for drawGarbage
-    local garbageX = bottomRightX - (width - 1) * 16
-    local garbageY = bottomRightY - (height - 1) * 16
-
-    -- Use Character:drawGarbage method (it handles scaling internally)
-    stack.character:drawGarbage(garbageX, garbageY, width, height, stack.gfxScale)
+    local topLeftX = bottomRightX - (width - 1) * 16
+    local topLeftY = bottomRightY - (height - 1) * 16
+    stack.character:drawGarbage(topLeftX, topLeftY, width, height, stack.gfxScale)
   end
-  
-  -- Restore normal drawing mode
-  disablePreviewMode()
+  GraphicsUtil.setColor(1, 1, 1, 1)
 end
 
 return PuzzleEditorStackOverlay

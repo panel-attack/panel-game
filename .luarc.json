@@ -59,6 +59,8 @@
     "workspace.ignoreDir": [
         "client/lib/rich_presence/",
         ".vscode",
+        // Claude Code keeps its settings here and its worktrees, each a whole checkout, which would be read as part of this one
+        ".claude",
         // these would flag duplicate functions otherwise as they also define love callbacks
         // TODO: We should probably just ignore those spots in the files so we get other check still
         "testLauncher.lua",

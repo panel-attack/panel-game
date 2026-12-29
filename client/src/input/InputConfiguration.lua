@@ -14,22 +14,31 @@ require("client.src.input.JoystickProvider")
 ---@field isDown table<string, boolean> Input state tracking
 ---@field isPressed table<string, number> Input press duration tracking
 ---@field isUp table<string, boolean> Input release state tracking
----@field isPressedWithRepeat function
 ---@field joystickProvider JoystickProvider
 ---@field id string Unique identifier (e.g., "config_1")
 ---@field deviceType InputDeviceType Device type ("keyboard", "controller", "touch", or nil if empty)
 ---@field deviceName string? Human-readable device name
 ---@field controllerImageVariant string? Controller icon variant
 ---@field deviceNumber number? Device count of this type (e.g., 2nd keyboard)
+---@field Up string? the key or controller button bound to Up, nil while unbound; the same for each name of consts.KEY_NAMES
+---@field Down string?
+---@field Left string?
+---@field Right string?
+---@field Swap1 string?
+---@field Swap2 string?
+---@field TauntUp string?
+---@field TauntDown string?
+---@field Raise1 string?
+---@field Raise2 string?
+---@field Start string?
 local InputConfiguration = class(
-  function(self, index, isPressedWithRepeatFn, joystickProvider)
+  function(self, index, joystickProvider)
     self.index = index
     self.claimed = false
     self.player = nil
     self.isDown = {}
     self.isPressed = {}
     self.isUp = {}
-    self.isPressedWithRepeat = isPressedWithRepeatFn
     assert(joystickProvider)
     self.joystickProvider = joystickProvider
 
@@ -40,7 +49,6 @@ local InputConfiguration = class(
     self.controllerImageVariant = nil
     self.deviceNumber = nil
 
-    -- Calculate initial cached properties
     self:updateCachedProperties()
   end
 )
@@ -67,6 +75,18 @@ function InputConfiguration:isEmpty()
     end
   end
   return true
+end
+
+-- Returns whether one of the configuration's key names is bound to the key or controller button
+---@param binding string
+---@return boolean
+function InputConfiguration:hasBinding(binding)
+  for _, keyName in ipairs(consts.KEY_NAMES) do
+    if self[keyName] == binding then
+      return true
+    end
+  end
+  return false
 end
 
 -- Check if this configuration has all required key bindings
@@ -189,7 +209,6 @@ function InputConfiguration.getControllerImageVariantFromName(controllerName)
 
   local name = controllerName:lower()
 
-  -- PlayStation controllers
   if name:find("playstation") or name:find("dualshock") or name:find("dualsense") or name:find("ps%d") then
     if name:find("5") or name:find("dualsense") then
       return "playstation5"
@@ -202,11 +221,10 @@ function InputConfiguration.getControllerImageVariantFromName(controllerName)
     elseif name:find("1") then
       return "playstation1"
     else
-      return "playstation4" -- Default to PS4 for generic PlayStation
+      return "playstation4"
     end
   end
 
-  -- Xbox controllers
   if name:find("xbox") or name:find("microsoft") then
     if name:find("series") or name:find("xbox series") then
       return "xboxseries"
@@ -215,7 +233,7 @@ function InputConfiguration.getControllerImageVariantFromName(controllerName)
     elseif name:find("360") then
       return "xbox360"
     else
-      return "xboxone" -- Default to Xbox One for generic Xbox
+      return "xboxone"
     end
   end
 
@@ -234,7 +252,15 @@ function InputConfiguration.getControllerImageVariantFromName(controllerName)
     return "n64"
   end
 
-  -- Nintendo Switch controllers
+  -- GameCube controllers - Check before Switch to avoid "Nintendo GameCube" matching "Nintendo"
+  if name:find("gamecube") or name:find("game cube") then
+    return "gamecube"
+  end
+
+  if name:find("gbros") then
+    return "gamecube"
+  end
+
   if name:find("switch") or name:find("nintendo") or (name:find("pro controller") and not name:find("sn30") and not name:find("sf30")) then
     return "switch_pro"
   end
@@ -249,32 +275,8 @@ function InputConfiguration.getControllerImageVariantFromName(controllerName)
     return "snes"
   end
 
-  -- SEGA Genesis/Mega Drive controllers (M30 style)
   if name:find("m30") or name:find("genesis") or name:find("mega drive") or name:find("neogeo") then
-    -- Check it's not a Nintendo M30 variant
-    if not name:find("nintendo") then
-      return "generic" -- No SEGA controller image, use generic
-    end
-  end
-
-  -- GameCube controllers
-  if name:find("gamecube") or name:find("game cube") then
-    return "gamecube"
-  end
-
-  -- 8BitDo GameCube adapter
-  if name:find("gbros") then
-    return "gamecube"
-  end
-
-  -- Hori Xbox-style controllers (Horipad for Xbox) - Check first
-  if name:find("hori") and name:find("xbox") then
-    return "xboxone"
-  end
-
-  -- Hori Nintendo Switch controllers - Check for explicit Switch mention
-  if name:find("hori") and name:find("switch") then
-    return "switch_pro"
+    return "generic" -- No SEGA controller image, use generic
   end
 
   -- Hori GameCube-style controllers (Battle Pad and generic Horipad default to GameCube)
@@ -314,6 +316,26 @@ function InputConfiguration:getControllerImageVariant()
   return InputConfiguration.getControllerImageVariantFromName(controllerName)
 end
 
+local GAMEPAD_BUTTON_NAMES = {
+  dpup = "Up",
+  dpdown = "Down",
+  dpleft = "Left",
+  dpright = "Right",
+  a = "A",
+  b = "B",
+  x = "X",
+  y = "Y",
+  leftshoulder = "LB",
+  rightshoulder = "RB",
+  leftstick = "LS",
+  rightstick = "RS",
+  start = "Start",
+  back = "Back",
+  guide = "Guide",
+  triggerleft = "LT",
+  triggerright = "RT"
+}
+
 -- Maps gamepad button IDs to display names (static helper)
 ---@param joystick PanelAttackJoystick? Joystick object
 ---@param buttonId string Button identifier (e.g., "0", "dpup11", "+y3")
@@ -323,27 +345,7 @@ function InputConfiguration.getButtonNameFromMapping(joystick, buttonId)
     return buttonId
   end
 
-  local gamepadButtonNames = {
-    dpup = "Up",
-    dpdown = "Down",
-    dpleft = "Left",
-    dpright = "Right",
-    a = "A",
-    b = "B",
-    x = "X",
-    y = "Y",
-    leftshoulder = "LB",
-    rightshoulder = "RB",
-    leftstick = "LS",
-    rightstick = "RS",
-    start = "Start",
-    back = "Back",
-    guide = "Guide",
-    triggerleft = "LT",
-    triggerright = "RT"
-  }
-
-  for gamepadButton, displayName in pairs(gamepadButtonNames) do
+  for gamepadButton, displayName in pairs(GAMEPAD_BUTTON_NAMES) do
     local inputtype, inputindex, hatdir = joystick:getGamepadMapping(gamepadButton)
     if inputtype == "button" then
       if tostring(inputindex) == tostring(buttonId) then
@@ -397,7 +399,6 @@ function InputConfiguration:getButtonDisplayName(keyBinding)
   local guid, slot, buttonId = InputConfiguration.parseBindingString(keyBinding)
 
   if not guid or not slot or not buttonId then
-    -- Not a controller binding, return as-is
     return keyBinding
   end
 
@@ -417,11 +418,9 @@ local touchConfiguration = nil
 function InputConfiguration.getTouchConfiguration()
   if not touchConfiguration then
     -- Create a special InputConfiguration for touch
-    -- We pass dummy values since touch doesn't use the normal config system
-    local dummyFn = function() return false end
-    touchConfiguration = InputConfiguration(0, dummyFn, love.joystick)
+    -- numbered 0, outside the slots of the configurations a device can be given
+    touchConfiguration = InputConfiguration(0, love.joystick)
 
-    -- Set touch-specific properties
     touchConfiguration.id = "touch"
     touchConfiguration.deviceType = "touch"
     touchConfiguration.deviceName = "Touch"
@@ -432,7 +431,6 @@ function InputConfiguration.getTouchConfiguration()
     -- Override isEmpty to return false (touch is always "available")
     touchConfiguration.isEmpty = function() return false end
 
-    -- Link to the actual mouse input state
     touchConfiguration.isDown = GAME.input.mouse.isDown
     touchConfiguration.isPressed = GAME.input.mouse.isPressed
     touchConfiguration.isUp = GAME.input.mouse.isUp

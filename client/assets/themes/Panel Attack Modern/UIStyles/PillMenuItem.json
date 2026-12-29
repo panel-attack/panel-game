@@ -1,0 +1,27 @@
+{
+  "drawables": [
+    {"id": "Fill", "templateOnly": true, "type": "Rectangle", "cornerRadius": 20, "color": [0.106, 0.125, 0.239], "alpha": 0.94},
+    {"id": "PickedOutline", "templateOnly": true, "type": "Rectangle", "cornerRadius": 20, "lineWidth": 3, "inset": 1.5,
+     "color": [0.839, 0.659, 0.235]},
+    {
+      "id": "Root",
+      "states": {
+        "default": [
+          {"ref": "Fill"}
+        ],
+        "selected": [
+          {"ref": "Fill"},
+          {"ref": "PickedOutline"}
+        ],
+        "pressed": [
+          {"ref": "Fill"},
+          {"ref": "PickedOutline"},
+          {"id": "PressedFill", "type": "Rectangle", "cornerRadius": 20, "color": [1, 1, 1], "alpha": 0.15}
+        ],
+        "setBack": [
+          {"ref": "Fill", "overrides": {"alpha": 0.4}}
+        ]
+      }
+    }
+  ]
+}

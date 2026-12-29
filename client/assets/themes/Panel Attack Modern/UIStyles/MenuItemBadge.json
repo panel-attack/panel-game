@@ -1,0 +1,18 @@
+{
+  "drawables": [
+    {
+      "states": {
+        "default": [
+          {"id": "Fill", "type": "Rectangle", "cornerRadius": 10, "color": [1, 1, 1], "alpha": 0.16}
+        ],
+        "dashed": [
+          {"id": "Dashes", "type": "DashedRectangle", "lineWidth": 2, "inset": 1, "cornerRadius": 13, "dashLength": 5, "gapLength": 4,
+           "color": [1, 1, 1], "alpha": 0.4}
+        ],
+        "highlighted": [
+          {"id": "PickedFill", "type": "Rectangle", "cornerRadius": 14, "color": [0.839, 0.659, 0.235]}
+        ]
+      }
+    }
+  ]
+}

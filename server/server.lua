@@ -24,6 +24,7 @@ local Player = require("server.Player")
 local util = require("common.lib.util")
 local FileIO = require("server.FileIO")
 local GameModes = require("common.data.GameModes")
+local OnlinePlayer = require("common.data.OnlinePlayer")
 local playerName = require("common.lib.playerName")
 
 local pairs = pairs
@@ -88,15 +89,6 @@ local Server = class(
 
     initialize_mt_generator(self.persistence.getCsprngSeed())
     seed_from_mt(extract_mt())
-    -- local server_start_time = os.time()
-    -- print("current local time: "..server_start_time)
-    -- print("current UTC time: "..to_UTC(server_start_time))
-    -- local now = os.date("*t")
-    -- local formatted_local_time = string.format("%04d-%02d-%02d-%02d-%02d-%02d", now.year, now.month, now.day, now.hour, now.min, now.sec)
-    -- print("formatted local time: "..formatted_local_time)
-    -- now = os.date("*t",to_UTC(server_start_time))
-    -- local formatted_UTC_time = string.format("%04d-%02d-%02d-%02d-%02d-%02d", now.year, now.month, now.day, now.hour, now.min, now.sec)
-    -- print("formatted UTC time: "..formatted_UTC_time)
     logger.debug("COMPRESS_REPLAYS_ENABLED: " .. (COMPRESS_REPLAYS_ENABLED and "true" or "false"))
     logger.debug("initialized!")
   end
@@ -133,7 +125,6 @@ function Server:initializePlayerData(filePath, playerData)
     if not playerData then
       playerData = self.persistence.getPlayerData()
     else
-      -- do nothing, assume that's already parsed data
     end
 
     -- we don't want to design the API for persistence around the fact that we always need the entire playerData to write to disk
@@ -157,7 +148,6 @@ function Server:initializeLeaderboard(gameMode, filePath, data)
     if not data then
       data = self.persistence.getLeaderboardData()
     else
-      -- do nothing, assume that's already parsed data
     end
     if data then
       self.leaderboard:importData(data)
@@ -199,7 +189,7 @@ function Server:importDatabase()
   end
 
   local gameMatches = FileIO.readCsvFile("GameResults.csv")
-  if gameMatches then -- only do it if there was a gameResults file to begin with
+  if gameMatches then
     logger.info("Importing GameResults.csv to database")
     for _, result in ipairs(gameMatches) do
       local parsedPlayer1ID = tostring(result[1])
@@ -223,15 +213,15 @@ function Server:importDatabase()
       end
     end
   end
-  self.database:commitTransaction() -- bulk commit every statement from the start of beginTransaction
+  self.database:commitTransaction()
 end
 
 function Server:setLobbyChanged()
   self.lobbyChanged = true
 end
 
----@alias LobbyPlayerV2 { publicId: PublicPlayerID, name: string, state: string, ratings: table<GameModeID, number?>, roomNumber: roomNumber? }
----@alias LobbyRoomV2 { roomNumber: roomNumber, state: string, gameModeId: GameModeID, players: PublicPlayerID[], spectators: PublicPlayerID[], wins: integer[], gameStartTime: integer? }
+---@alias LobbyPlayerV2 { publicId: PublicPlayerID, name: string, state: string, ratings: table<GameModeID, number?>, roomNumber: roomNumber?, player: OnlinePlayerMessage }
+---@alias LobbyRoomV2 { roomNumber: roomNumber, state: string, gameModeId: GameModeID, players: PublicPlayerID[], spectators: PublicPlayerID[], wins: integer[], gameStartTime: osdateparam? }
 ---@alias LobbyStateV2 { players: table<PublicPlayerID, LobbyPlayerV2>, rooms: table<roomNumber, LobbyRoomV2> }
 
 ---@return LobbyStateV2
@@ -240,16 +230,21 @@ function Server:lobbyStateV2()
   local rooms = {}
 
   for publicId, player in pairs(self.publicIdToPlayer) do
+    local modeRatings = {}
+    if self.leaderboard then
+      modeRatings = self.leaderboard:getModeRatings(player.userId)
+    end
+    local ratings = {}
+    for gameModeId, modeRating in pairs(modeRatings) do
+      ratings[gameModeId] = modeRating.rating
+    end
     players[publicId] = {
       publicId = publicId,
       name = player.name,
       state = player.state,
-      ratings = { },
+      ratings = ratings,
+      player = OnlinePlayer(publicId, player.name, modeRatings):toMessage(),
     }
-
-    if self.leaderboard and self.leaderboard.players[player.userId] and self.leaderboard.players[player.userId].placement_done then
-      players[publicId].ratings.TWO_PLAYER_VS = math.round(self.leaderboard.players[player.userId].rating)
-    end
   end
 
   for _, room in pairs(self.rooms) do
@@ -294,7 +289,6 @@ function Server:processChallengeUpdate(sender, receiver, gameModeId, challengeAc
     if previouslyProposedGameModes and previouslyProposedGameModes[gameModeId] then
       self:create_room(GameModes.getPreset(gameModeId), sender, receiver)
     else
-      -- no existing challenge for this game mode
       self:updateChallenge(sender, receiver, gameModeId, challengeActive)
       receiver:sendJson(ServerProtocol.sendChallengeUpdate(sender, receiver, gameModeId, challengeActive))
     end
@@ -318,9 +312,7 @@ end
 
 ---@param player ServerPlayer
 function Server:clearProposals(player)
-  -- blanket reset for the player
   self.proposals[player.publicPlayerID] = {}
-  -- reset all challenges to the player
   for _, challenges in pairs(self.proposals) do
     if challenges[player.publicPlayerID] then
       challenges[player.publicPlayerID] = nil
@@ -441,7 +433,6 @@ function Server:update()
     end
   end
 
-  -- If the lobby changed tell everyone
   self:broadCastLobbyIfChanged()
 end
 
@@ -464,7 +455,6 @@ end
 
 -- Process any data on all active connections
 function Server:updateConnections()
-  -- Make a list of all the sockets to listen to
   local socketsToRead = {self.socket}
   -- Make a list of all the sockets we want to send messages to
   -- the server socket cannot "send" in the traditional sense, only accept incoming connections (which is in the read domain) so it is not added here
@@ -627,7 +617,8 @@ function Server:processMessage(message, connection)
       self:create_room(message.gameMode, player)
       return true
     elseif message.leaderboard_request then
-      connection:sendJson(ServerProtocol.sendLeaderboard(self.leaderboard:get_report(self, self.connectionToPlayer[connection].userId)))
+      connection:sendJson(ServerProtocol.sendLeaderboard(self.leaderboard:get_report(self, player.userId),
+                                                         self.leaderboard:getRankedPlayers(self)))
       return true
     elseif message.spectate_request then
       self:handleSpectateRequest(message, player)
@@ -640,7 +631,6 @@ function Server:processMessage(message, connection)
       self.playerToRoom[player]:handleTaunt(message, player)
       return true
     elseif player.state == "playing" and message.game_over then
-      -- Revisit when we have real annotations on server
       ---@diagnostic disable-next-line: param-type-mismatch
       self.playerToRoom[player]:handleGameOverOutcome(message, player)
       return true
@@ -837,7 +827,12 @@ function Server:login(connection, userId, name, ipAddress, port, engineVersion, 
     end
 
     message.login_successful = true
-    connection:sendJson(ServerProtocol.approveLogin(player.publicPlayerID, message.server_notice, message.new_user_id, message.new_name, message.old_name))
+    local leagueRanges
+    if self.leaderboard then
+      leagueRanges = self.leaderboard.leagueLadder:getRanges()
+    end
+    connection:sendJson(ServerProtocol.approveLogin(player.publicPlayerID, message.server_notice, message.new_user_id, message.new_name,
+                                                    message.old_name, leagueRanges))
 
     logger.warn(connection.index .. " Login from " .. name .. " with ip: " .. ipAddress .. " publicPlayerID: " .. player.publicPlayerID .. " release version: " .. player.releaseVersion)
     return true

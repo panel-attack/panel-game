@@ -12,7 +12,12 @@ local ServerProtocol = require("common.network.ServerProtocol")
 local Response = require("client.src.network.Response")
 local input = require("client.src.inputManager")
 local ClientMatch = require("client.src.ClientMatch")
+local LobbyScene = require("client.src.scenes.LobbyScene")
+local SoundController = require("client.src.music.SoundController")
 require("client.src.BattleRoom")
+local TestUtils = require("common.tests.TestUtils")
+
+local assertEqual = TestUtils.assertEqual
 
 -- The tables whose own fields the tests replace or the code under test changes
 local function touchedTables()
@@ -79,7 +84,7 @@ end
 -- Runs test as if the net client were connected to a fake socket, recording the requests it sends instead of sending them
 -- and the scenes it pops to instead of popping, with the transition each pop would have played.
 -- It also shows notifications on a fresh notification center. Everything it replaces is put back afterwards, even if the test fails.
----@param test fun(sent: table[], poppedTo: string[], transitions: table[])
+---@param test fun(sent: table[], poppedTo: table[], transitions: table[])
 local function whileOnline(test)
   local tables = touchedTables()
   local copies = snapshot(tables)
@@ -94,8 +99,8 @@ local function whileOnline(test)
       return Response(request.responseTypes)
     end
   end
-  GAME.navigationStack.popToName = function(_, name, transition, callback)
-    poppedTo[#poppedTo + 1] = name
+  GAME.navigationStack.popToLowest = function(_, sceneClass, transition, callback)
+    poppedTo[#poppedTo + 1] = sceneClass
     transitions[#poppedTo] = transition
   end
 
@@ -120,7 +125,7 @@ end
 -- An online room the net client has joined, the way NetClient sets one up from the server's create_room
 ---@return BattleRoom
 local function joinRoom()
-  local room = BattleRoom(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS))
+  local room = BattleRoom(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), nil, true)
   assert(room.online, "the room should consider itself online")
   local localPlayer = Player("LocalPlayer", 1, true)
   localPlayer.playerNumber = 1
@@ -164,7 +169,7 @@ local function testServerConfirmingTheLeaveDoesNotShutTheRoomDownAgain()
     receiveLeaveRoom()
 
     assert(leaveRequests(sent) == 1, "the server's confirmation should not be answered with another leave, but sent " .. leaveRequests(sent))
-    assert(#poppedTo == 0, "the client already left the room's scene, but the confirmation popped to " .. tostring(poppedTo[1]))
+    assert(#poppedTo == 0, "the client already left the room's scene, but the confirmation popped to " .. tostring(poppedTo[1] and poppedTo[1].name))
     assert(GAME.netClient.room == nil, "the confirmation should clear the net client's room")
     assert(GAME.netClient.state == NetClient.STATES.ONLINE, "the confirmation should put the net client back in the lobby")
   end)
@@ -180,7 +185,7 @@ local function testServerClosingTheRoomShutsItDown()
 
     assert(room.hasShutdown, "the server closing the room should shut it down")
     assert(leaveRequests(sent) == 0, "a room the server closed should not be left again, but sent " .. leaveRequests(sent))
-    assert(#poppedTo == 1 and poppedTo[1] == "Lobby", "the server closing the room should return to the lobby")
+    assert(#poppedTo == 1 and poppedTo[1] == LobbyScene, "the server closing the room should return to the lobby")
     assert(GAME.battleRoom == nil, "the closed room should no longer be the game's battle room")
   end)
 end
@@ -223,7 +228,7 @@ local function testAPlayerLeavingMidMatchGoesStraightToTheLobby()
     receiveLeaveRoom("RemotePlayer left")
 
     assert(match.aborted, "the match should be aborted when the room closes during it")
-    assert(#poppedTo == 1 and poppedTo[1] == "Lobby", "the room closing should return to the lobby")
+    assert(#poppedTo == 1 and poppedTo[1] == LobbyScene, "the room closing should return to the lobby")
     assert(transitions[1] == nil, "the reason is shown in a notification, so returning to the lobby should not wait on a message screen")
     assert(#GAME.notificationCenter.notifications == 1, "the reason should be shown in a notification")
   end)
@@ -254,7 +259,7 @@ local function testRoomsDoNotPileUpSettingsCallbacks()
   whileOnline(function()
     local player = Player("LocalPlayer", 1, true)
     for i = 1, 3 do
-      local room = BattleRoom(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS))
+      local room = BattleRoom(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), nil, true)
       room:addPlayer(player)
       GAME.netClient:registerPlayerUpdates(room)
       assert(settingsCallbacks(player) == 1, "room " .. i .. " should leave one settings callback, found " .. settingsCallbacks(player))
@@ -285,6 +290,15 @@ local function testAnOldRoomLeavesTheNewOneAlone()
 end
 
 testAnOldRoomLeavesTheNewOneAlone()
+
+local function testALocalRoomMadeWhileConnectedIsOffline()
+  whileOnline(function()
+    local room = BattleRoom(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_ENDLESS))
+    assert(not room.online, "a room the server did not create should be offline")
+  end)
+end
+
+testALocalRoomMadeWhileConnectedIsOffline()
 
 -- Puts what the server sent to serverPlayer on the client's socket, its json messages ahead of its inputs.
 -- The mock connection keeps the two apart, so a test that needs them in the server's order delivers after every server step.
@@ -363,7 +377,7 @@ local function aliceInARoomWithBen()
     t.pushed[#t.pushed + 1] = scene
   end
 
-  t.room = BattleRoom(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS))
+  t.room = BattleRoom(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), nil, true)
   t.localPlayer = playerWithConfigMods("Alice", t.alice.publicPlayerID, true)
   t.localPlayer.playerNumber = t.alice.player_number
   t.room:addPlayer(t.localPlayer)
@@ -785,6 +799,70 @@ end
 
 testASpectatorsOldMatchEndingLeavesTheNextMatchAlone()
 
+-- Bob joins while Alice and Ben play, so his client catches up to their match and then shows it. He is still on its game over
+-- screen when they start their next match, which takes the place of the one he watched rather than going on top of it.
+local function testASpectatorWhoJoinedMidMatchHasTheNextMatchReplaceTheWatchedOne()
+  whileOnline(function(sent)
+    local server = ServerTesting.getTestServer()
+    local alice = ServerTesting.login(server, ServerTesting.players[2])
+    local ben = ServerTesting.login(server, ServerTesting.players[3])
+    local bob = ServerTesting.login(server, ServerTesting.players[1])
+    local serverRoom = ServerTesting.setupRoom(server, alice, ben, true)
+    local t = {server = server, alice = alice, ben = ben, players = {playerWithConfigMods("Alice", alice.publicPlayerID, false),
+                                                                     playerWithConfigMods("Ben", ben.publicPlayerID, false)}}
+    sendSettings(server, alice, t.players[1], false)
+    sendSettings(server, ben, t.players[2], false)
+    spectatedPlayersReadyUp(t)
+    ServerTesting.clearOutgoingMessages({alice, ben, bob})
+    local socket = GAME.netClient.tcpClient.socket
+    local pushed, replaced = {}, {}
+    GAME.navigationStack.push = function(_, scene)
+      pushed[#pushed + 1] = scene
+    end
+    GAME.navigationStack.replace = function(_, scene)
+      replaced[#replaced + 1] = scene
+    end
+    GAME.netClient:setState(NetClient.STATES.ONLINE)
+    GAME.netClient:requestSpectate(serverRoom.roomNumber)
+    GAME.netClient:update()
+    deliverToServer(sent, server, bob)
+    deliverToClient(socket, bob)
+    GAME.netClient:update()
+    local room = GAME.netClient.room
+    local watchedMatch = room and room.match
+    local catchUp = pushed[#pushed]
+    local watchedScene = catchUp and catchUp.vsScene
+    GAME.navigationStack.getActiveScene = function()
+      return watchedScene
+    end
+
+    for _, player in ipairs({alice, ben}) do
+      ServerTesting.receiveMessage(player, ClientProtocol.reportLocalGameResult(1).messageText)
+    end
+    server:update()
+    deliverToClient(socket, bob)
+    GAME.netClient:update()
+    spectatedPlayersReadyUp(t)
+    deliverToClient(socket, bob)
+    local pushedBefore = #pushed
+    GAME.netClient:update()
+    local nextMatch = room and room.match
+
+    if room then
+      room:shutdown()
+    end
+    for _, match in ipairs({watchedMatch, nextMatch}) do
+      match:deinit()
+    end
+    assert(watchedScene, "the spectator should catch up to the match the players are in")
+    assert(nextMatch and nextMatch ~= watchedMatch, "the match start should start the next match")
+    assertEqual(#pushed - pushedBefore, 0, "Scenes the next match pushed over the watched one")
+    assertEqual(#replaced, 1, "Scenes the next match replaced the watched one with")
+  end)
+end
+
+testASpectatorWhoJoinedMidMatchHasTheNextMatchReplaceTheWatchedOne()
+
 local function testDisconnectingAMissingCallbackKeepsTheOthers()
   local emitter = {}
   Signal.turnIntoEmitter(emitter)
@@ -801,6 +879,38 @@ local function testDisconnectingAMissingCallbackKeepsTheOthers()
 end
 
 testDisconnectingAMissingCallbackKeepsTheOthers()
+
+-- A room the player opened alone, such as Vs Yourself, opens without the notification sound and the call for the window's
+-- attention that a match someone else started gets
+local function testOpeningYourOwnSinglePlayerRoomIsQuiet()
+  whileOnline(function(sent)
+    local server = ServerTesting.getTestServer()
+    local bob = ServerTesting.login(server, ServerTesting.players[1])
+    ServerTesting.clearOutgoingMessages({bob})
+    GAME.navigationStack.push = function() end
+    GAME.netClient:setState(NetClient.STATES.ONLINE)
+    local sounds, attentionCalls = {}, 0
+    local playSfx, requestAttention = SoundController.playSfx, love.window.requestAttention
+    SoundController.playSfx = function(_, sfx)
+      sounds[#sounds + 1] = sfx
+    end
+    love.window.requestAttention = function()
+      attentionCalls = attentionCalls + 1
+    end
+
+    GAME.netClient:requestRoom(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_VS_SELF))
+    deliverToServer(sent, server, bob)
+    deliverToClient(GAME.netClient.tcpClient.socket, bob)
+    GAME.netClient:update()
+
+    SoundController.playSfx, love.window.requestAttention = playSfx, requestAttention
+    local room = GAME.netClient.room
+    assert(room and #room.players == 1, "the single player room opens")
+    assert(#sounds == 0 and attentionCalls == 0, "opening your own room plays no sound and asks for no attention")
+  end)
+end
+
+testOpeningYourOwnSinglePlayerRoomIsQuiet()
 
 -- The tests above stand in for the connection, the server and the navigation stack. Nothing of that may outlive them:
 -- the next test file runs in the same game.

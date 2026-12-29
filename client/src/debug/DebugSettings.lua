@@ -14,7 +14,7 @@ local DebugSettings = {}
 ---@field showRuntimeGraph boolean
 ---@field vsFramesBehind number
 ---@field showDebugServers boolean
----@field showDesignHelper boolean
+---@field canvasMatchesWindow boolean
 ---@field profileFrameTimes boolean
 ---@field profileThreshold number
 
@@ -88,11 +88,11 @@ local settingDefinitions = {
     debugBuildOnly = false
   },
   {
-    key = "showDesignHelper",
+    key = "canvasMatchesWindow",
     type = "boolean",
     default = false,
-    label = "Show Design Helper",
-    debugBuildOnly = true
+    label = "Canvas Matches Window",
+    debugBuildOnly = false
   },
   {
     key = "profileFrameTimes",
@@ -376,16 +376,10 @@ function DebugSettings.setShowDebugServers(value)
   DebugSettings.set("showDebugServers", value)
 end
 
--- Returns whether to show design helper in main menu
+-- Returns whether the canvas is the window's size, so scenes are laid out at the window's shape rather than 1280x720
 ---@return boolean
-function DebugSettings.showDesignHelper()
-  return DebugSettings.get("showDesignHelper") --[[@as boolean]]
-end
-
--- Sets whether to show design helper in main menu
----@param value boolean
-function DebugSettings.setShowDesignHelper(value)
-  DebugSettings.set("showDesignHelper", value)
+function DebugSettings.doesCanvasMatchWindow()
+  return DebugSettings.get("canvasMatchesWindow") --[[@as boolean]]
 end
 
 -- Returns whether to profile frame times

@@ -218,7 +218,7 @@ If you are running locally you can go into the client's `Options` -> `Debug` -> 
 
 If you want to access your server from an IP you need to add your ip to the client's menus.
 
-Change MainMenu.lua, around where it says something like
+Change MainMenuScene.lua, around where it says something like
 
 ```Lua
 ui.MenuItem.createButtonMenuItem("Beta Server", nil, false, function() switchToLobby({serverIp = "betaserver.panelattack.com", serverPort = 59569}) end)

@@ -2,6 +2,7 @@ local LegacyGameModes = require("common.compatibility.LegacyGameModes")
 local consts = require("common.engine.consts")
 local class = require("common.lib.class")
 require("common.lib.timezones")
+local utf8 = require("common.lib.utf8Additions")
 local ReplayPlayer = require("common.compatibility.ReplayV2Player")
 local LevelPresets = require("common.data.LevelPresets")
 local LevelData = require("common.data.LevelData")
@@ -76,8 +77,7 @@ function ReplayV2:setOutcome(outcome)
       self.winnerIndex = nil
       self.winnerId = nil
     else
-      -- because attack engines are currently being saved with the player, the winning stack may not have a replayPlayer
-      -- this will be sensible to change in the future once e.g. "Arcade" mode is available but until then it wasn't deemed worthwhile to bump replay version
+      -- the winning stack may be an attack engine, which has no entry in players
       if self.players[outcome] then
         self.winnerIndex = outcome
         self.winnerId = self.players[outcome].publicId
@@ -121,6 +121,9 @@ end
 
 function ReplayV2.createFromV2Data(replayData)
   local replay = ReplayV2(replayData.engineVersion, replayData.seed, replayData.gameMode)
+  if replayData.timestamp then
+    replay:setTimestamp(replayData.timestamp)
+  end
   replay:setStage(replayData.stageId)
   replay:setRanked(replayData.ranked)
   replay:setDuration(replayData.duration)
@@ -149,6 +152,7 @@ function ReplayV2.createFromV2Data(replayData)
     replayPlayer:setAttackEngineSettings(player.settings.attackEngineSettings)
     replayPlayer:setLevel(player.settings.level)
     replayPlayer:setDifficulty(player.settings.difficulty)
+    replayPlayer.analytics = player.analytics
 
     replay:updatePlayer(i, replayPlayer)
   end
@@ -193,7 +197,7 @@ function ReplayV2.createFromLegacyReplay(legacyReplay, timestamp, winnerIndex)
     gameMode.timeLimit = 120
   end
 
-  -- really bold assumption; serverside replays haven't been tracking engineVersion until very late into v047
+  -- server replays only record engineVersion from late in v047, older ones are taken to be 046
   local engineVersion = legacyReplay.engineVersion or "046"
 
   local replay = ReplayV2(engineVersion, v1r.seed, gameMode)
@@ -237,6 +241,9 @@ function ReplayV2.createFromLegacyReplay(legacyReplay, timestamp, winnerIndex)
     p1:setAllowAdjacentColors(true)
   end
 
+  local playerStats = v1r.playerStats or {}
+  p1.analytics = playerStats[1]
+
   replay:updatePlayer(1, p1)
 
   if v1r.P2_char then
@@ -259,16 +266,19 @@ function ReplayV2.createFromLegacyReplay(legacyReplay, timestamp, winnerIndex)
       p2.settings.levelData.adjacentDenialFrequency = 1
     end
 
+    p2.analytics = playerStats[2]
+
     replay:updatePlayer(2, p2)
   end
 
   if v1r.duration then
     replay:setDuration(v1r.duration)
   else
+    local p1Frames = utf8.len(replay.players[1].settings.inputs)
     if #replay.players == 1 then
-      replay:setDuration(string.len(replay.players[1].settings.inputs))
+      replay:setDuration(p1Frames)
     elseif #replay.players == 2 then
-      replay:setDuration(math.min(string.len(replay.players[1].settings.inputs), string.len(replay.players[2].settings.inputs)))
+      replay:setDuration(math.min(p1Frames, utf8.len(replay.players[2].settings.inputs)))
     end
   end
 

@@ -1,0 +1,10 @@
+{
+  "drawables": [
+    {
+      "children": [
+        {"id": "Fill", "type": "Rectangle", "cornerRadius": 22, "color": [0.078, 0.102, 0.22], "alpha": 0.9},
+        {"id": "Edge", "type": "Rectangle", "lineWidth": 2, "inset": 1, "cornerRadius": 21, "color": [1, 1, 1], "alpha": 0.12}
+      ]
+    }
+  ]
+}

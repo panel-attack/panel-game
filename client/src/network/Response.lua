@@ -38,7 +38,6 @@ function Response:tryGetValue()
   if coroutine.status(self.coroutine) == "dead" then
     return "expired", nil
   else
-    -- assuming coroutine status is normal  
     local success, returnValues = coroutine.resume(self.coroutine)
     if not success then
       GAME.crashTrace = debug.traceback(self.coroutine)

@@ -1,0 +1,9 @@
+{
+  "drawables": [
+    {
+      "children": [
+        {"id": "Well", "type": "Rectangle", "cornerRadius": 5, "color": [1, 1, 1], "alpha": 0.08}
+      ]
+    }
+  ]
+}

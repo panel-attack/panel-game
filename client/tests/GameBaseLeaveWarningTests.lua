@@ -1,4 +1,4 @@
-local GameBase = require("client.src.scenes.GameBase")
+local GameBaseScene = require("client.src.scenes.GameBaseScene")
 local tableUtils = require("common.lib.tableUtils")
 
 -- a game scene with only its pause menu, recording whether the match was aborted and the scene left
@@ -6,14 +6,14 @@ local tableUtils = require("common.lib.tableUtils")
 local function pausedGame(leaveWarning)
   local state = {aborted = false, left = false}
   local match = {abort = function() state.aborted = true end}
-  local scene = GameBase({match = match, leaveWarning = leaveWarning})
+  local scene = GameBaseScene({match = match, leaveWarning = leaveWarning})
   scene.startNextScene = function() state.left = true end
   scene:createPauseMenu()
   return scene, state
 end
 
 local function itemText(menuItem)
-  local label = menuItem.textButton and menuItem.textButton.label or menuItem.children[1]
+  local label = menuItem.title or menuItem.children[1]
   return label.text
 end
 
@@ -23,8 +23,8 @@ end
 
 local function press(scene, text)
   for _, menuItem in ipairs(scene.pauseMenu.menuItems) do
-    if itemText(menuItem) == text and menuItem.textButton then
-      menuItem.textButton.onClick()
+    if itemText(menuItem) == text and menuItem.onClick then
+      menuItem:onClick()
       return
     end
   end

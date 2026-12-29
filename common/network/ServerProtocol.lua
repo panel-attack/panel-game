@@ -134,20 +134,17 @@ function ServerProtocol.leaveRoom(roomId, reason)
   }
 end
 
-local leaderboardReportTemplate = {
-  sender = "server",
-  type = "leaderboardReport",
-  content = nil
-}
-
+---@param report table[] the leaderboard as released clients read it
+---@param players OnlinePlayer[] best first
 ---@return {messageType: table, messageText: ServerMessage}
-function ServerProtocol.sendLeaderboard(leaderboard)
-  local leaderboardReport = leaderboardReportTemplate
-  leaderboardReport.content = leaderboard
-
+function ServerProtocol.sendLeaderboard(report, players)
+  local playerMessages = {}
+  for i, player in ipairs(players) do
+    playerMessages[i] = player:toMessage()
+  end
   return {
     messageType = msgTypes.jsonMessage,
-    messageText = leaderboardReport,
+    messageText = {sender = "server", type = "leaderboardReport", content = report, players = playerMessages},
   }
 end
 
@@ -325,12 +322,13 @@ local loginResponseTemplate = {
 }
 
 ---@param publicId integer
----@param notice string
+---@param notice string? the server's notices for the player, nil when there are none
 ---@param newId privateUserId?
 ---@param newName string?
 ---@param oldName string?
+---@param leagueRanges LeagueRange[]? the leagues of the server's leaderboard, nil for a server without one
 ---@return {messageType: table, messageText: ServerMessage}
-function ServerProtocol.approveLogin(publicId, notice, newId, newName, oldName)
+function ServerProtocol.approveLogin(publicId, notice, newId, newName, oldName, leagueRanges)
   local approveLoginMessage = loginResponseTemplate
   local content = {}
   content.approved = true
@@ -341,6 +339,7 @@ function ServerProtocol.approveLogin(publicId, notice, newId, newName, oldName)
   content.oldName = oldName
   content.nameChanged = (newName ~= nil)
   content.serverTime = os.time()
+  content.leagueRanges = leagueRanges
 
   approveLoginMessage.content = content
 

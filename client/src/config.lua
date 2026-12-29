@@ -31,6 +31,7 @@ require("client.src.globals")
 ---@field enableMenuMusic boolean
 ---@field debug DebugConfig?
 ---@field show_fps boolean
+---@field show_replay_results boolean whether the replay browser shows each replay's length and the players' wins going into it
 ---@field show_ingame_infos boolean
 ---@field danger_music_changeback_delay boolean
 ---@field enable_analytics boolean
@@ -54,6 +55,7 @@ require("client.src.globals")
 ---@field windowX number?
 ---@field windowY number?
 ---@field discordCommunityShown boolean
+---@field leaderboardActiveDays integer the online leaderboard shows the players of a ranked game in the last this many days, every player when 0
 config = {
     -- The last used engine version
     version                       = consts.ENGINE_VERSION,
@@ -62,7 +64,7 @@ config = {
     language_code                 = nil,
 
     -- Last selected theme, panels, character and stage
-    theme                         = consts.DEFAULT_THEME_DIRECTORY,
+    theme                         = consts.DEFAULT_THEME_ID,
     panels                     	  = nil, -- setup later in panel init
     character                     = consts.RANDOM_CHARACTER_SPECIAL_VALUE,
     stage                         = consts.RANDOM_STAGE_SPECIAL_VALUE,
@@ -97,6 +99,7 @@ config = {
 
     -- Show FPS in the top-left corner of the screen
     show_fps                      = false,
+    show_replay_results           = true,
     -- Show ingame infos while playing the game
     show_ingame_infos             = true,
     -- Change danger music back later flag
@@ -136,6 +139,7 @@ config = {
     windowX                       = nil,
     windowY                       = nil,
     discordCommunityShown         = false,
+    leaderboardActiveDays         = 90,
   }
 
   -- writes to the "conf.json" file
@@ -156,15 +160,12 @@ config = {
   function readConfigFile(configTable)
     pcall(
       function()
-        -- config current values are defined in globals.lua,
-        -- we consider those values are currently in config
-
+        -- configTable already holds the defaults, a value read from conf.json replaces one only if it is valid
         local read_data = fileUtils.readJsonFile("conf.json")
 
         if read_data then
-          -- do stuff using read_data.version for retrocompatibility here
-
-          if type(read_data.theme) == "string" and fileUtils.exists(THEME_DIRECTORY_PATH .. read_data.theme .. "/config.json") then
+          -- a theme id, which theme_init replaces with the default theme's if no theme has it
+          if type(read_data.theme) == "string" then
             configTable.theme = read_data.theme
           end
 
@@ -228,6 +229,9 @@ config = {
           end
           if type(read_data.show_fps) == "boolean" then
             configTable.show_fps = read_data.show_fps
+          end
+          if type(read_data.show_replay_results) == "boolean" then
+            configTable.show_replay_results = read_data.show_replay_results
           end
           if type(read_data.show_ingame_infos) == "boolean" then
             configTable.show_ingame_infos = read_data.show_ingame_infos
@@ -299,6 +303,9 @@ config = {
           end
           if type(read_data.enableMenuMusic) == "boolean" then
             configTable.enableMenuMusic = read_data.enableMenuMusic
+          end
+          if type(read_data.leaderboardActiveDays) == "number" then
+            configTable.leaderboardActiveDays = read_data.leaderboardActiveDays
           end
           if type(read_data.discordCommunityShown) == "boolean" then
             configTable.discordCommunityShown = read_data.discordCommunityShown

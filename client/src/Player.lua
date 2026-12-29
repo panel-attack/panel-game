@@ -37,6 +37,7 @@ local StackBehaviours = require("common.data.StackBehaviours")
 ---@field inputConfiguration InputConfiguration?
 ---@field lastUsedInputConfiguration InputConfiguration?
 ---@field inputSource InputSource the source this player navigates the UI with, stable across device changes
+---@field league League? nil while the player has no rating or is in placement
 ---@overload fun(name: string, publicId: integer, isLocal: boolean?): Player
 local Player = class(
 ---@param self Player
@@ -65,7 +66,6 @@ function(self, name, publicId, isLocal)
   settings.inputMethod = "controller"
   settings.attackEngineSettings = nil
 
-  -- planned for the future, players don't have public ids yet
   self.publicId = publicId or -1
   self.league = nil
   self.rating = nil
@@ -103,8 +103,10 @@ function Player:reset()
 end
 
 ---@param engineStack Stack
+---@param stackSettings StackSettings? settings the stack plays with instead of the player's own
 ---@return PlayerStack
-function Player:createClientStack(engineStack)
+function Player:createClientStack(engineStack, stackSettings)
+  stackSettings = stackSettings or {}
   local args = {
     engine = engineStack,
     player_number = self.playerNumber,
@@ -113,11 +115,11 @@ function Player:createClientStack(engineStack)
     player = self,
   }
 
-  local presetInfo = LevelPresets.getStyleAndPreset(self.settings.levelData)
+  local presetInfo = LevelPresets.getStyleAndPreset(stackSettings.levelData or self.settings.levelData)
   if presetInfo then
     if presetInfo.style == GameModes.Styles.MODERN then
       if presetInfo.level then
-        args.level = self.settings.level
+        args.level = stackSettings.level or self.settings.level
       end
     else
       if presetInfo.difficulty then
@@ -194,9 +196,14 @@ function Player:setStyle(style)
   end
 end
 
+---@return boolean # whether the player's rating is their placement progress, as the server sends it while they play their
+--- placement matches
+function Player:isInPlacement()
+  return self.rating ~= nil and tonumber(self.rating) == nil
+end
+
 function Player:setRating(rating)
-  if self.rating and tonumber(self.rating) then
-    -- only save a rating if we actually have one, tonumber assures that rating does not track placement progress instead
+  if self.rating and not self:isInPlacement() then
     self.ratingHistory[#self.ratingHistory + 1] = self.rating
   end
 
@@ -211,11 +218,24 @@ function Player:setRating(rating)
   self:emitSignal("ratingChanged", rating, self:getRatingDiff())
 end
 
+---@param league League?
 function Player:setLeague(league)
   if self.league ~= league then
     self.league = league
     self:emitSignal("leagueChanged", league)
   end
+end
+
+-- Sets the rating the server sent, or the placement progress while the player is in placement, and the league of the rating
+---@param ratingInfo {new: number, placement_match_progress: string?}
+---@param leagueLadder LeagueLadder? nil for a server that sent no ladder, which leaves the league unknown
+function Player:setRatingInfo(ratingInfo, leagueLadder)
+  local league
+  if leagueLadder and not ratingInfo.placement_match_progress then
+    league = leagueLadder:getLeagueForRating(ratingInfo.new)
+  end
+  self:setRating(ratingInfo.placement_match_progress or ratingInfo.new)
+  self:setLeague(league)
 end
 
 ---@param inputConfiguration InputConfiguration
@@ -290,15 +310,12 @@ function Player.createFromReplayMetadata(stackMetadata)
     player:setDifficulty(stackMetadata.difficulty)
   end
 
-  -- see if things like inputMethod and levelData need to be loaded on the Player too - I think not
-
   return player
 end
 
 function Player:updateSettings(settings)
   if settings.characterId ~= nil then
     if characters[settings.characterId] then
-      -- if we have their character, use it
       self:setCharacter(settings.characterId)
       if characters[settings.selectedCharacterId] then
         -- picking their bundle for display is a bonus
@@ -306,8 +323,6 @@ function Player:updateSettings(settings)
         self:emitSignal("selectedCharacterIdChanged", self.settings.selectedCharacterId)
       end
     elseif settings.selectedCharacterId and characters[settings.selectedCharacterId] then
-      -- if we don't have their character rolled from their bundle, but the bundle itself, use that
-      -- very unlikely tbh
       self:setCharacter(settings.selectedCharacterId)
     elseif self.settings.characterId == "" then
       -- we don't have their character and we didn't roll them a random character yet
@@ -317,7 +332,6 @@ function Player:updateSettings(settings)
 
   if settings.stageId ~= nil then
     if stages[settings.stageId] then
-      -- if we have their stage, use it
       self:setStage(settings.stageId)
       if stages[settings.selectedStageId] then
         -- picking their bundle for display is a bonus
@@ -325,8 +339,6 @@ function Player:updateSettings(settings)
         self:emitSignal("selectedStageIdChanged", self.settings.selectedStageId)
       end
     elseif settings.selectedStageId and stages[settings.selectedStageId] then
-      -- if we don't have their stage rolled from their bundle, but the bundle itself, use that
-      -- very unlikely tbh
       self:setStage(settings.selectedStageId)
     elseif self.settings.stageId == "" then
       -- we don't have their stage and we didn't roll them a random stage yet

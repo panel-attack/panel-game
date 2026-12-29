@@ -1,0 +1,18 @@
+{
+  "drawables": [
+    {
+      "id": "Root",
+      "states": {
+        "default": [
+          {"id": "Fill", "type": "Rectangle", "cornerRadius": 7, "color": [1, 1, 1]}
+        ],
+        "waiting": [
+          {"id": "WaitingFill", "type": "Rectangle", "cornerRadius": 7, "color": [0.941, 0.71, 0.267],
+           "animationTracks": [
+             {"repeat": "yoyo", "steps": [{"durationSeconds": 0.5236, "easeType": "sineinout", "animateProperties": {"alpha": 0.45}}]}
+           ]}
+        ]
+      }
+    }
+  ]
+}

@@ -23,3 +23,6 @@ releaseStreams.json
 # left by running Python scripts and picking a local Python version, at any depth
 __pycache__/
 .python-version
+# Claude Code: each person's own settings, and the worktrees it makes; the rest of .claude is shared
+.claude/settings.local.json
+.claude/worktrees/

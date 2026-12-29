@@ -1,26 +1,37 @@
 local PATH = (...):gsub('%.[^%.]+$', '')
 local UiElement = require(PATH .. ".UIElement")
+local Layout = require(PATH .. ".Layout")
 local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local tableUtils = require("common.lib.tableUtils")
 local DebugSettings = require("client.src.debug.DebugSettings")
+local UIKeyPress = require("client.src.input.UIKeyPress")
 
 local function calculateFontSize(height)
   return math.floor(height / 2) + 1
 end
 
+-- Adds the passenger's element to the carousel, hidden, floating on it so the passengers overlap
+---@param carousel table the Carousel
+---@param uiElement UiElement
+local function board(carousel, uiElement)
+  -- passengers overlap at the carousel's top left unless they float somewhere else
+  if not uiElement.layoutRules.floating then
+    uiElement:setLayoutRule("floating", Layout.floatAt("leftTop"))
+  end
+  carousel:addChild(uiElement)
+  uiElement:setVisibility(false)
+end
+
 -- A carousel with arrow touch buttons that allows to spin a selection of elements around in both directions
 -- This is an "abstract" class, classes should inherit this and overwrite createPassenger and drawPassenger
 local Carousel = class(function(carousel, options)
-  carousel:setFocusable(true)
-
   if options.passengers == nil then
     carousel.passengers = {}
   else
     carousel.passengers = options.passengers
     for i, passenger in ipairs(carousel.passengers) do
-      carousel:addChild(passenger.uiElement)
-      passenger.uiElement:setVisibility(false)
+      board(carousel, passenger.uiElement)
     end
   end
   carousel.selectedId = nil
@@ -49,8 +60,7 @@ end
 
 function Carousel.addPassenger(self, passenger)
   self.passengers[#self.passengers + 1] = passenger
-  self:addChild(passenger.uiElement)
-  passenger.uiElement:setVisibility(false)
+  board(self, passenger.uiElement)
 end
 
 function Carousel.removeSelectedPassenger(self)
@@ -95,7 +105,7 @@ end
 
 function Carousel:drawSelf()
   if DebugSettings.showUIElementBorders() then
-    GraphicsUtil.drawRectangle("line", self.x, self.y, self.width, self.height)
+    GraphicsUtil.drawRectangle("line", 0, 0, self.layoutRect.width, self.layoutRect.height)
   end
 end
 
@@ -105,36 +115,26 @@ function Carousel:onPassengerUpdate(selectedPassenger)
   end
 end
 
--- this should/may be overwritten by the parent
-function Carousel:onSelect()
-  if self.onSelectCallback then
-    self.onSelectCallback()
-  end
-end
-
--- this should/may be overwritten by the parent
-function Carousel:onBack()
-  if self.onBackCallback then
-    self.onBackCallback()
-  end
-end
-
--- the parent makes sure this is only called while focused
-function Carousel:receiveInputsSelf(inputSource, dt)
-  local inputs = inputSource:getInputs()
-  if inputs:isPressedWithRepeat("Left", 0.25, 0.15) then
+---A focused carousel takes all four directions: left and right spin it, and up and down do nothing. A select or a back
+---resigns the focus on the passenger it shows
+---@param inputSource InputSource
+---@param dt number
+---@return boolean
+function Carousel:handlePress(inputSource, dt)
+  if inputSource:isPressedOrRepeating(UIKeyPress.LEFT, 0.25, 0.15) then
     self:moveToNextPassenger(-1)
-  elseif inputs:isPressedWithRepeat("Right", 0.25, 0.15) then
+  elseif inputSource:isPressedOrRepeating(UIKeyPress.RIGHT, 0.25, 0.15) then
     self:moveToNextPassenger(1)
-  elseif inputs.isDown["Swap1"] or inputs.isDown["Start"] then
+  elseif inputSource:isPressed(UIKeyPress.SELECT) then
     self:playValidationSfx()
-    self:onSelect()
-    self:yieldFocus(inputSource)
-  elseif inputs.isDown["Swap2"] or inputs.isDown["Escape"] then
+    self:resignFocus(inputSource)
+  elseif inputSource:isPressed(UIKeyPress.BACK) then
     self:playCancelSfx()
-    self:onBack()
-    self:yieldFocus(inputSource)
+    self:resignFocus(inputSource)
+  elseif not (inputSource:isPressedOrRepeating(UIKeyPress.UP) or inputSource:isPressedOrRepeating(UIKeyPress.DOWN)) then
+    return false
   end
+  return true
 end
 
 -- TODO: Interpret touch inputs such as swipes
@@ -147,13 +147,10 @@ function Carousel:onTouch(x, y)
 end
 
 function Carousel:onDrag(x, y)
-  -- let's say 40 pixels are 1 stage
-  local indexOffset = math.floor((x - self.initialTouchX) / 40)
-  local direction = math.sign(indexOffset)
-  local passengerIndex = self.initialTouchPassenger
-  for i = self.initialTouchPassenger, self.initialTouchPassenger + (indexOffset - 1), direction do
-    passengerIndex = wrap(1, passengerIndex + direction, #self.passengers)
-  end
+  -- 40 canvas pixels are 1 passenger, the same to the left as to the right
+  local draggedPassengers = (x - self.initialTouchX) / 40
+  local indexOffset = draggedPassengers < 0 and math.ceil(draggedPassengers) or math.floor(draggedPassengers)
+  local passengerIndex = wrap(1, self.initialTouchPassenger + indexOffset, #self.passengers)
   if passengerIndex ~= self.selectedId then
     self:setPassengerByIndex(passengerIndex)
   end
@@ -165,7 +162,6 @@ function Carousel:onRelease(x, y)
   self.initialTouchX = 0
   self.initialTouchY = 0
   self.initialTouchPassenger = nil
-  self:onSelect()
 end
 
 return Carousel

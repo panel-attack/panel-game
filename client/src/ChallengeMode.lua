@@ -4,7 +4,7 @@ local ChallengeModePlayer = require("client.src.ChallengeModePlayer")
 local ChallengeRun = require("client.src.ChallengeRun")
 local GameModes = require("common.data.GameModes")
 local levelPresets = require("common.data.LevelPresets")
-local Game1pChallenge = require("client.src.scenes.Game1pChallenge")
+local Game1pChallengeScene = require("client.src.scenes.Game1pChallengeScene")
 local BattleRoom = require("client.src.BattleRoom")
 local save = require("client.src.save")
 local fileUtils = require("client.src.FileUtils")
@@ -45,7 +45,7 @@ local ChallengeMode = class(
 ---@param run ChallengeRun?
 ---@return ChallengeMode
 function ChallengeMode.create(difficulty, save, run)
-  return ChallengeMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_CHALLENGE), Game1pChallenge, difficulty, save, run)
+  return ChallengeMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_CHALLENGE), Game1pChallengeScene, difficulty, save, run)
 end
 
 ChallengeMode.numDifficulties = 8
@@ -166,9 +166,10 @@ function ChallengeMode:getAttackSettings(difficulty, stageIndex)
 end
 
 ---@param replay ReplayV3?
+---@param options MatchStartOptions?
 ---@return ClientMatch match
-function ChallengeMode:startMatch(replay)
-  local match = BattleRoom.startMatch(self, replay)
+function ChallengeMode:startMatch(replay, options)
+  local match = BattleRoom.startMatch(self, replay, options)
   self:recordStageStart(match)
   return match
 end

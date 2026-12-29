@@ -4,7 +4,7 @@ This document explains how the Panel Attack GitHub PR checks work and how to ref
 
 ## Checks at a Glance
 
-- **Lua Language Server Diagnostics (`lua-diagnostics`)**: runs the lua-language-server action and fails on any diagnostic at information level or higher.
+- **Lua Language Server Diagnostics (`lua-diagnostics`)**: runs lua-language-server and fails on any diagnostic at information level or higher. `panelAttackControl diagnostics` runs the same check on your computer.
 - **Test Suite (`love2d-tests`)**: launches `testLauncher.lua` in headless mode using the cached Love AppImage and exports logs for review.
 
 The workflow runs on pull requests and on pushes to `beta`. Each job first checks which files changed: diagnostics run only if a changed file matches `DIAGNOSTICS_PATHS`, and tests are skipped when every changed file matches `TESTS_SKIP_PATHS`. A skipped job passes.
@@ -13,7 +13,8 @@ Each job publishes a concise failure summary to the GitHub Actions job summary w
 
 ## Diagnostics Job Notes
 
-- The action writes raw results to `check.json`; the following step formats that output down to file, line, message, and diagnostic code for easier consumption.
+- The "Install lua-language-server" step downloads the version it names from the LuaLS releases and checks its SHA-256. To move to another version, change both there, the SHA-256 being the one the release page lists for the `linux-x64` archive. Versions report different problems, so run the diagnostics with the new one first.
+- lua-language-server writes raw results to `check.json`; the following step formats that output down to file, line, message, and diagnostic code for easier consumption.
 - The "Type Check and Lint" step is marked with `continue-on-error`, so the "Publish diagnostics annotations" step still runs. It formats the results, adds inline error annotations to the PR and exits with status 1 to propagate the failure back to GitHub.
 - All emitted diagnostics appear in a collapsible section, so reviewers can expand to inspect the full context without leaving the PR.
 

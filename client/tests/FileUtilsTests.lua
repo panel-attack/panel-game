@@ -159,7 +159,8 @@ local function openFileOpensInTheGivenMode()
   opened:close()
 end
 
--- a replay is written where getReplayPath says, so a path recorded before the replay is saved finds it
+-- a replay is written where getReplayPath says, so a path recorded before the replay is saved finds it, and the game keeps that
+-- path as the last replay's, which the replay browser opens on
 local function aReplayIsSavedAtItsReplayPath()
   local folder = "fileUtilsTestsReplays"
   local replay = setmetatable({frames = 1}, {__index = {
@@ -171,12 +172,14 @@ local function aReplayIsSavedAtItsReplayPath()
   FileUtils.saveReplay(replay)
 
   local path = FileUtils.getReplayPath(replay)
+  local recordedPath = GAME.lastReplayPath
   GAME.lastReplayPath = lastReplayPath
   local saved = love.filesystem.getInfo(path) ~= nil
   love.filesystem.remove(folder .. "/day/replay.json")
   love.filesystem.remove(folder .. "/day")
   love.filesystem.remove(folder)
   assert(saved, "the replay is at " .. path)
+  assert(recordedPath == path, "the last replay's path is " .. path .. ", not " .. tostring(recordedPath))
 end
 
 testFileMatching1()

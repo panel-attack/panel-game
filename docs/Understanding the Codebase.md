@@ -7,7 +7,7 @@ Files in the common folder should have no references to files in the server/clie
 The server has a separate documentation so this document mainly deals with the client architecture.
 
 A `Scene` is the overarching concept of a thing that manages what you see on a screen, what you hear on a screen and how you can interact with that screen.  
-`Scene`s are managed by a `NavigationStack` via push, pop, popToTop, popToName and replace operations with only the top-most `Scene` being active.
+`Scene`s are managed by a `NavigationStack` via push, pop, popToTop, popToLowest and replace operations with only the top-most `Scene` being active.
 
 To play games, a `BattleRoom` is created in which a number of `Player`s can modify their settings and eventually all ready up.
 Based on the settings of the `BattleRoom` itself, a `ClientMatch` is created which in turn creates `PlayerStack`s based on the settings of the `Player`s, forming a mostly hierarchic architecture: `ClientMatch` can be created from a `BattleRoom` and each client stack keeps a reference to its `MatchParticipant`.  
@@ -94,7 +94,7 @@ In the most recent version, Panel Attack uses a scene system governed by the `Na
 This `NavigationStack` holds onto a table of scenes with the latest scene being the active one.
 It provides various functions to alter that table to navigate between the scenes and add new ones.
 A scene must be able to deal with user inputs and control audio and visuals and can have any level of complexity.  
-In the current version of Panel Attack, the title screen is a single scene and so is the entire options menu (including sub menus). Character selection is also a single scene and so is ingame.  
+In the current version of Panel Attack, the title screen is a single scene and so is the main menu with every menu below it, Settings included. Character selection is also a single scene and so is ingame.  
 
 Scenes can broadly be divided in 3 types of scenes:
 - menu and configuration
@@ -104,6 +104,16 @@ Scenes can broadly be divided in 3 types of scenes:
 ### Menu and configuration
 Menu and configuration obviously includes the main menu, options, setting your name, inputs and the replay browser.  
 There is no real trick to these, it's either navigation or changing client settings.
+
+### UI elements
+Every screen is a tree of UI elements (`client/src/ui/UIElement.lua`), and every element follows these rules:
+- **Layout.** An element's place and size come only from the layout solver (`client/src/ui/LayoutSolver.lua`): code reads them from `layoutRect`, the last layout's result, and never computes or writes them itself. An element sits in its parent's flow unless its rules make it float; only what overlaps others or sits outside the flow floats.
+- **When to lay out.** A layout solves only a tree that changed since the last one. Change rules or children in response to an event (input, a data change, a new screen), never every frame, and never during a layout or a draw. The owner of a tree lays it out in its update or in response to an event, never while drawing.
+- **Scrolling.** An element whose rules clip scrolls the children in its flow: `setScroll` and `scrollChildIntoView` move where they are drawn and touched inside its rect and never lay anything out. It draws the theme's ScrollCue style on each side its content continues past.
+- **Drawing.** Drawing reads state and never changes it or lays anything out; an animation moves what is drawn rather than the layout, and starts once a layout has given it any size it depends on. A class whose elements a theme can restyle names a UI style file in `uiStyle`, which draws over the element's layout rect (`client/src/ui/UIStyle.lua`); a class that names none draws itself in `drawSelf`. The element's update loads the file and keeps it the current theme's, so an element is updated before it is first drawn.
+- **Input.** An element acts on input in three ways and no others: `handlePress` for presses it reads itself, such as the directions, `activate` for what a select, a click or a tap on it does, and `back` for what a back does. What an element controls, such as a setting or the screen shown, changes only there, never because the element was selected, focused, updated or drawn.
+- **Focus.** Focus is where presses go. Every input source (`client/src/input/InputSource.lua`) has a focus of its own: an element gives it to another with `focusChild`, and the other gives it back with `resignFocus`. Something always has the focus, the scene's root when nothing else does. Once a frame the scene offers each source's presses to the element with its focus and on up through the elements that focused it until one uses them (`dispatchPresses`); an element never reads a press anywhere else. An element with a selection, such as a menu or a grid cursor, focuses what it has selected: in `onFocus` when it gets the focus, and again whenever the selection changes while it has it. `onFocusLost` tells an element the focus left it.
+- **Touch.** A touch released inside the element it landed on calls the same `activate` (`client/src/ui/touchHandler.lua`). `onTouch`, `onDrag`, `onRelease` and `onHold` are only for a touch that drags or holds.
 
 ### Game Setup
 Game setup includes every menu that prepares a game and has players select their preferred settings before starting the game. So anything that lets you select speed, difficulty, level or character belongs to this.  
@@ -288,39 +298,23 @@ Likewise these abstraction layers exist to remove the networking component from 
 
 ## The user interface
 
-Effectively there are two big new things in the new user interface that comes with the scene refactor:
-- everything is navigable with touch (shush replay browser)
-- everything is organized within a composite tree of `UIElement`
+Everything is organized within a composite tree of `UIElement`s under each scene's `uiRoot`, and everything is navigable with touch (shush replay browser).  
+Each part is documented where it lives:
 
-### Touch
-
-Touch is implemented via the pair of `ui/touchHandler.lua` and `ui/UIElement.lua`.  
-UiElements that should support touch are automatically considered touchable by implementing at least one of the functions `onTouch`, `onDrag`, `onHold` and `onRelease`.
-All scenes have an `uiRoot` that is traversed by the touch handler through `UIElement:getTouchedElement` which checks `GAME.uiRoot` first and then the active scene's uiRoot.  
+- Elements, drawing, input and focus: the class docs of `client/src/ui/UIElement.lua`
+- Layout: `client/src/ui/LayoutSolver.lua`, with `client/src/ui/Layout.lua` building the rules
+- Keys: `client/src/input/InputSource.lua` and `client/src/input/UIKeyPress.lua`
+- Touch and mouse: `client/src/ui/touchHandler.lua`
+- Animation: `client/src/graphics/Animator.lua`
 
 ### UIElement composite
 
-For general menu design, UIElements should be used.  
-There is a lot to say about UIElements and nothing at the same time.  
-There are some generic UIElements with very basic functionality such as Button, Label, Slider, Stepper.  
+There are some generic UIElements with very basic functionality such as Button, Label, Slider, PopupPicker.  
 There are some UIElements for layouting such as Grid, StackPanel or ScrollContainer.  
 There are some rather specific UIElements for certain purposes such as LevelSlider, StageCarousel or MultiPlayerSelectionWrapper.  
 You may find some of these to be rather unfit for the general purposes their names imply and some are in need of a rewrite.
 
-Via UIElement the composite tree supports the use of alignments and horizontal and vertical fill flags to automatically position and size a UIElement relative to its parent.  
-For example to have an element centered within its parent you would choose `hAlign = "center"`, `vAlign = "center"`, `x = 0`, `y = 0`.
-Note that this comes with some limitations, e.g. if your top level element does not specify a width and the child wants to horizontally fill its parent, this won't work, even if children of the child have a size they would want to fill out. Meaning to say, the top level element in a tree needs sane settings for x, y, width, height and may not use any of the align/fill settings.  
-This is realised on `Scene`s by having a standard `uiRoot` which is just a basic UIElement with canvas size that provides a container to add all other UIElements to.
-
 If you can, don't use `Menu` for now, a menu redesign is planned and it will likely die with it.  
-
-#### Internal working
-
-The way the relative positioning works is that each element has its `drawSelf` function.  
-Each element is called via `UIElement.draw` however which first calls `drawSelf` and then calls the predefined `UIElement.drawChildren` that manages the offset for each child with the alignment before calling `draw` on it.  
-This mechanism is mainly intended for the children to be able to be drawn on their own without relying on their parent.  
-While this is the default, both `draw` and `drawChildren` can be overwritten for a certain element to have it exert more fine control over how its children are drawn.  
-Given that functions are overridable on ANY table, even individual ones, it is however also possible to simply overwrite the respective child's `drawSelf` function to rely on its parent instead which can be the easier approach as it allows use of alignments + relative offset without extra setup.
 
 ## Localization
 

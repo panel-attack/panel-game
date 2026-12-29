@@ -1,0 +1,20 @@
+{
+  "drawables": [
+    {
+      "states": {
+        "won": [
+          {"ref": "UIStyles/MenuSwitch.json#Fill"}
+        ],
+        "current": [
+          {"ref": "UIStyles/MenuSwitch.json#Well"},
+          {"ref": "UIStyles/MenuSwitch.json#Fill", "overrides": {"alpha": 0.35}},
+          {"id": "Ring", "type": "Rectangle", "lineWidth": 2, "inset": 1, "cornerRadius": 4, "color": [0.965, 0.78, 0.369]}
+        ],
+        "ahead": [
+          {"ref": "UIStyles/MenuSwitch.json#Well"},
+          {"ref": "UIStyles/MenuSwitch.json#Outline"}
+        ]
+      }
+    }
+  ]
+}

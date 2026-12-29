@@ -54,6 +54,11 @@ function system.supportsSaveDirectoryOpen()
   return system.supportsFileBrowserOpen()
 end
 
+-- Shows the save directory in the system's file browser, which only a system supportsSaveDirectoryOpen allows can do
+function system.openSaveDirectory()
+  love.system.openURL("file://" .. love.filesystem.getSaveDirectory())
+end
+
 ---@return string
 function system.getPathSeparator()
   return package.config:sub(1, 1)
@@ -80,6 +85,12 @@ function system.loveVersionString()
   return loveVersionStringValue
 end
 
+-- Returns whether the game runs on LÖVE 11.3, which only builds too old to update themselves still use
+---@return boolean
+function system.hasLoveVersionWarning()
+  return loveVersionStringValue == "11.3.0"
+end
+
 ---@param reqMajor number the major love version that is required
 ---@param reqMinor number the minor love version that is required
 ---@return boolean
@@ -88,7 +99,7 @@ function system.meetsLoveVersionRequirement(reqMajor, reqMinor)
     return true
   elseif reqMajor > major then
     return false
-  else--if reqMajor == major
+  else
     return minor >= reqMinor
   end
 end

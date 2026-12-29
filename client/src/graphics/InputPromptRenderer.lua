@@ -78,10 +78,8 @@ function InputPromptRenderer.renderIconWithNumber(deviceType, centerX, centerY, 
     return
   end
 
-  -- Render the main device icon
   InputPromptRenderer.renderIconCentered(deviceType, centerX, centerY, size, alpha, controllerImageVariant)
 
-  -- Render device number overlay if provided
   if deviceNumber and deviceNumber > 1 and deviceNumber <= 9 then
     local numberIcon = GAME.theme:getDeviceNumberIcon(deviceNumber)
     if numberIcon then

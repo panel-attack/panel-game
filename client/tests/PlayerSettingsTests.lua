@@ -1,7 +1,7 @@
 local Player = require("client.src.Player")
 local GameModes = require("common.data.GameModes")
 local LevelPresets = require("common.data.LevelPresets")
-local CharacterSelect = require("client.src.scenes.CharacterSelect")
+local CharacterSelectScene = require("client.src.scenes.CharacterSelectScene")
 local BattleRoom = require("client.src.BattleRoom")
 
 local function testDifficultyCarouselShouldNotMutatePlayerOnCreation()
@@ -12,7 +12,7 @@ local function testDifficultyCarouselShouldNotMutatePlayerOnCreation()
   local battleRoom = BattleRoom(gameMode)
   battleRoom:addPlayer(player)
 
-  local characterSelect = CharacterSelect({battleRoom = battleRoom})
+  local characterSelect = CharacterSelectScene({battleRoom = battleRoom})
   
   local originalLevel = player.settings.level
   local originalDifficulty = player.settings.difficulty
@@ -20,7 +20,7 @@ local function testDifficultyCarouselShouldNotMutatePlayerOnCreation()
   local originalGarbageHover = player.settings.levelData.frameConstants.GARBAGE_HOVER
   local originalColorCount = player.settings.levelData.colors
 
-  local _ = characterSelect:createDifficultyCarousel(player, 100)
+  local _ = characterSelect:createDifficultyCarousel(player)
 
   assert(player.settings.level == originalLevel, "createDifficultyCarousel should not change level, but changed from " .. originalLevel .. " to " .. player.settings.level)
   assert(player.settings.difficulty == originalDifficulty, "createDifficultyCarousel should not change difficulty, but changed from " .. tostring(originalDifficulty) .. " to " .. tostring(player.settings.difficulty))

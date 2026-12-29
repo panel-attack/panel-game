@@ -1,6 +1,4 @@
 local FileUtils = require("client.src.FileUtils")
-local json = require("common.lib.dkjson")
-local logger = require("common.lib.logger")
 
 -- the save.lua file contains the read/write functions
 
@@ -37,43 +35,60 @@ function save.read_user_id_file(serverIP)
   return userID
 end
 
+-- Returns the attack file's settings, or nothing and why for a file that isn't a JSON object of them, such as one a failed copy
+-- left empty
+---@param path string
+---@return table? trainingConf
+---@return string? problem
 function save.readAttackFile(path)
-  if FileUtils.exists(path) then
-    local jsonData = love.filesystem.read(path)
-    local trainingConf, position, errorMsg = json.decode(jsonData)
-    if trainingConf then
-      if not trainingConf.name or type(trainingConf.name) ~= "string" then
-        -- love.filesystem paths always use / whatever the OS
-        trainingConf.name = FileUtils.getFileNameWithoutExtension(path:match("[^/]*$"))
-      end
-      return trainingConf
-    else
-      error("Error deserializing " .. path .. ": " .. errorMsg .. " at position " .. position)
+  local trainingConf, failure, decodeError = FileUtils.readJsonFile(path)
+  if failure == "decode" then
+    return nil, "it isn't valid JSON: " .. tostring(decodeError)
+  elseif trainingConf ~= nil and type(trainingConf) ~= "table" then
+    return nil, "it isn't a JSON object"
+  elseif trainingConf ~= nil and trainingConf.attackPatterns ~= nil and type(trainingConf.attackPatterns) ~= "table" then
+    return nil, "its attackPatterns isn't a list"
+  elseif trainingConf then
+    if not trainingConf.name or type(trainingConf.name) ~= "string" then
+      -- love.filesystem paths always use / whatever the OS
+      trainingConf.name = FileUtils.getFileNameWithoutExtension(path:match("[^/]*$"))
     end
+    return trainingConf
   end
 end
 
+-- Returns the attack files in the folder and its subfolders, leaving out the ones that can't be read
+---@param path string
+---@return table[] trainingConfs
+---@return table<string, string> invalidFiles why each file left out can't be read, by its path
 function save.readAttackFiles(path)
   local results = {}
+  local invalidFiles = {}
   local lfs = love.filesystem
   local raw_dir_list = FileUtils.getFilteredDirectoryItems(path)
   for _, v in ipairs(raw_dir_list) do
     local current_path = path .. "/" .. v
     if lfs.getInfo(current_path) then
       if lfs.getInfo(current_path).type == "directory" then
-        for _, training_conf in ipairs(save.readAttackFiles(current_path)) do
+        local subfolderConfs, subfolderInvalidFiles = save.readAttackFiles(current_path)
+        for _, training_conf in ipairs(subfolderConfs) do
           results[#results+1] = training_conf
         end
+        for invalidPath, problem in pairs(subfolderInvalidFiles) do
+          invalidFiles[invalidPath] = problem
+        end
       else
-        local training_conf = save.readAttackFile(current_path)
-        if training_conf ~= nil and training_conf.attackPatterns and #training_conf.attackPatterns > 0 then
+        local training_conf, problem = save.readAttackFile(current_path)
+        if problem then
+          invalidFiles[current_path] = problem
+        elseif training_conf ~= nil and training_conf.attackPatterns and #training_conf.attackPatterns > 0 then
           results[#results+1] = training_conf
         end
       end
     end
   end
 
-  return results
+  return results, invalidFiles
 end
 
 return save

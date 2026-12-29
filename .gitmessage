@@ -1,0 +1,25 @@
+; Summary line: one logical change, imperative, under ~72 chars
+
+## Problem
+; The problem this solves. Link the issue if there is one: Closes #123
+
+## Solution
+; An overview of the mechanism, so a reviewer knows the shape of the diff before reading it.
+
+## Why this approach
+; What else you considered and why this one won.
+
+## Testing
+; What you ran and results: tests, manual play, replays, measurements.
+
+; Lines starting with ; are notes and are stripped at commit time. The ## headings stay, and become the pull request's
+; description.
+
+; Before committing:
+; - I reviewed the diff fully
+; - One logical change - no unrelated edits ride along
+; - Any required prerequisite is its own PR, opened first
+; - Tests pass and I've tested the areas changed
+; - New tests added where it makes sense
+; - No new Lua Language Server diagnostics
+; - New assets carry license metadata and a COPYING-ASSETS entry

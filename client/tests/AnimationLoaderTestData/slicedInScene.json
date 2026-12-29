@@ -1,0 +1,56 @@
+{
+  "drawables": [
+    {
+      "id": "Back",
+      "filePath": "test_image",
+      "position": {"x": 4, "y": 6},
+      "tint": [1, 0, 0]
+    },
+    {
+      "id": "BackOverlap",
+      "filePath": "second_image",
+      "position": {"x": 30, "y": 20},
+      "tint": [0, 0, 1]
+    },
+    {
+      "id": "Sliced",
+      "type": "SlicedImage",
+      "filePath": "sliced_image",
+      "slice": [2, 2, 2, 2],
+      "position": {"x": 10, "y": 12},
+      "size": {"width": 90, "height": 40}
+    },
+    {
+      "id": "Panel",
+      "position": {"x": 60, "y": 70},
+      "size": {"width": 50, "height": 30},
+      "children": [
+        {"id": "Filling", "type": "SlicedImage", "filePath": "sliced_image", "slice": [2, 2, 2, 2], "alpha": 0.5}
+      ]
+    },
+    {
+      "id": "Mover",
+      "filePath": "test_image",
+      "position": {"x": 120, "y": 70},
+      "tint": [0, 1, 1],
+      "animationTracks": [
+        {
+          "repeat": "yoyo",
+          "steps": [{"animateProperties": {"x": 130}, "durationSeconds": 1, "easeType": "linear"}]
+        }
+      ]
+    },
+    {
+      "id": "Front",
+      "filePath": "test_image",
+      "position": {"x": 70, "y": 10},
+      "tint": [1, 1, 0]
+    },
+    {
+      "id": "FrontOverlap",
+      "filePath": "second_image",
+      "position": {"x": 90, "y": 40},
+      "tint": [1, 0, 1]
+    }
+  ]
+}

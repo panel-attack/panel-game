@@ -16,7 +16,6 @@ local TouchInputDetector =
     --if any is {row = 0, col = 0}, this is the equivalent if the variable being nil and not refering to any panel on the stack
     -- cell that is currently touched, used to determine touch events (initiate, hold/drag, release) and as input for the current frame
     self.touchedCell = {row = 0, col = 0}
-    -- cell that was touched last frame, used to determine touch events (initiate, hold/drag, release)
     self.previousTouchedCell = {row = 0, col = 0}
   end
 )
@@ -30,17 +29,13 @@ function TouchInputDetector:encodedCharacterForCurrentTouchInput()
   --only one touched panel is supported, no multitouch.
   local mouseX, mouseY = GAME:transform_coordinates(love.mouse.getPosition())
   if love.mouse.isDown(1) then
-    --note: a stack is still "touchingStack" if we touched the stack, and have dragged the mouse or touch off the stack, until we lift the touch
-    --check whether the mouse is over this stack
     if self:isMouseOverStack(mouseX, mouseY) then
       self.touchingStack = true
       rowTouched, columnTouched = self:touchedPanelCoordinate(mouseX, mouseY)
     elseif self.touchingStack then --we have touched the stack, and have moved the touch off the edge, without releasing
-      --let's say we are still touching the panel we had touched last.
       rowTouched = self.touchedCell.row
       columnTouched = self.touchedCell.col
     elseif self.touchingRaise then
-      --note: changed this to an elseif.  
       --This means we won't be able to press raise by accident if we dragged too far off the stack, into the raise button
       --but we also won't be able to input swaps and press raise at the same time, though the network protocol allows touching a panel and raising at the same time
       --Endaris has said we don't need to be able to swap and raise at the same time anyway though (swap suspends raise).

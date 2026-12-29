@@ -1,82 +1,30 @@
 local PATH = (...):gsub('%.[^%.]+$', '')
 
-local UiElement = require(PATH .. ".UIElement")
+local ToggleControl = require(PATH .. ".ToggleControl")
 local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local DebugSettings = require("client.src.debug.DebugSettings")
 
----@class BoolSelectorOptions : UiElementOptions
----@field startValue boolean?
-
 --- A BoolSelector is a UIElement that shows if a setting is on or off and lets you toggle it.
----@class BoolSelector : UiElement
----@operator call(BoolSelectorOptions): BoolSelector
----@field value boolean
+---@class BoolSelector : ToggleControl
+---@operator call(ToggleControlOptions): BoolSelector
 ---@field vertical boolean
 ---@field circleRadius number
 ---@field extraDistance number
 ---@field lengthPadding number
 ---@field widthPadding number
 local BoolSelector = class(function(self, options)
-  self.value = options.startValue or false
   self.vertical = false
   self.circleRadius = 10
   self.extraDistance = 16
   self.lengthPadding = 2
   self.widthPadding = 2
-  self.onValueChange = options.onValueChange or function() end
 
-  -- Calculate initial dimensions
-  self.width = self:calculateWidth()
-  self.height = self:calculateHeight()
+  self:setFixedSize(self:calculateWidth(), self:calculateHeight())
 end,
-UiElement)
+ToggleControl)
 
 BoolSelector.TYPE = "BoolSelector"
-
-function BoolSelector:onTouch(x, y)
-end
-
-function BoolSelector:onRelease(x, y)
-  self:setValue(not self.value)
-end
-
-
-function BoolSelector:onSelect(boolSelector, selector)
-  self:setValue(not self.value)
-end
-
-function BoolSelector:receiveInputsSelf(inputSource, dt)
-  local input = inputSource:getInputs()
-  if self.isFocusable then
-    if (input:isPressedWithRepeat("Right") and self.vertical == false) or
-        (input:isPressedWithRepeat("Up") and self.vertical) then
-        self:setValue(true)
-    elseif (input:isPressedWithRepeat("Left") and self.vertical == false) or
-    (input:isPressedWithRepeat("Down") and self.vertical) then
-      self:setValue(false)
-    elseif input.isDown["Swap1"] then
-      self:playValidationSfx()
-      self:yieldFocus(inputSource)
-    elseif input.isDown["Swap2"] then
-      self:playCancelSfx()
-      self:yieldFocus(inputSource)
-    end
-  else 
-    if input.isDown["Swap1"] then
-      self:playValidationSfx()
-      self:setValue(not self.value)
-    end
-  end
-end
-
-function BoolSelector:setValue(value)
-  local old = self.value
-  self.value = value
-  if old ~= value and self.onValueChange then
-    self:onValueChange(self.value)
-  end
-end
 
 ---@return number
 function BoolSelector:calculateWidth()
@@ -96,20 +44,17 @@ function BoolSelector:calculateHeight()
   return height
 end
 
--- other code may implement a callback here
--- function BoolSelector.onValueChange() end
-
 function BoolSelector:drawSelf()
   if DebugSettings.showUIElementBorders() then
     GraphicsUtil.setColor(0, 0, 1, 1)
-    GraphicsUtil.drawRectangle("line", self.x + 1, self.y + 1, self.width - 2, self.height - 2)
+    GraphicsUtil.drawRectangle("line", 1, 1, self.layoutRect.width - 2, self.layoutRect.height - 2)
     GraphicsUtil.setColor(1, 1, 1, 1)
   end
 
-  local drawX = self.x + self.widthPadding
-  local drawY = self.y + self.lengthPadding
-  local drawWidth = self.width - 2 * self.widthPadding
-  local drawHeight = self.height - 2 * self.lengthPadding
+  local drawX = self.widthPadding
+  local drawY = self.lengthPadding
+  local drawWidth = self.layoutRect.width - 2 * self.widthPadding
+  local drawHeight = self.layoutRect.height - 2 * self.lengthPadding
 
   local circleX = self.circleRadius
   local circleY = self.circleRadius

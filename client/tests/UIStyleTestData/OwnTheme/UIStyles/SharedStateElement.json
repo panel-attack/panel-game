@@ -1,0 +1,25 @@
+{
+  "drawables": [
+    {
+      "id": "Fade",
+      "templateOnly": true,
+      "type": "Rectangle",
+      "color": [1, 0, 0],
+      "animationTracks": [
+        {"steps": [{"durationSeconds": 1, "easeType": "linear", "animateProperties": {"alpha": 0}}]}
+      ]
+    },
+    {
+      "id": "Root",
+      "states": {
+        "selected": [
+          {"id": "SharedFade", "ref": "Fade"}
+        ],
+        "pressed": [
+          {"id": "SharedFade", "ref": "Fade"},
+          {"id": "PressedFill", "type": "Rectangle", "color": [1, 1, 1], "alpha": 0.15}
+        ]
+      }
+    }
+  ]
+}

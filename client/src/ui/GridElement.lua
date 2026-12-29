@@ -7,7 +7,7 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 local GridElement = class(function(gridElement, options)
   if options.content then
     gridElement.content = options.content
-    -- we still need to add it for the relative offset
+    -- in the cell's flow, so content that grows fills the cell
     gridElement:addChild(gridElement.content)
   end
   gridElement.description = options.description
@@ -25,9 +25,15 @@ local GridElement = class(function(gridElement, options)
   gridElement.TYPE = "GridElement"
 end, UiElement)
 
+---@return boolean # if a cursor can stop on the cell: its content can be activated or has selectors to focus
+function GridElement:isSelectable()
+  local content = self.content
+  return content ~= nil and (content.activate ~= nil or content.selectors ~= nil)
+end
+
 function GridElement:drawSelf()
   if self.drawBorders then
-    GraphicsUtil.drawRectangle("line", self.x, self.y, self.width, self.height)
+    GraphicsUtil.drawRectangle("line", 0, 0, self.layoutRect.width, self.layoutRect.height)
   end
 end
 

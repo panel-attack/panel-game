@@ -36,7 +36,6 @@ function love.load(arg)
     love.filesystem.createDirectory(OUTPUT)
   end
 
-  --verifier.overrideEngineVersion(ENGINE_VERSION_OVERRIDE)
   local f = function() end
   -- to speed up the test a bit, turn logger functions into empty functions so that stdout doesn't have to happen
   -- with some luck, luajit will correct identify all args to these functions as unused and optimize them out, saving a huge load of string concatenation

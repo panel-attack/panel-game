@@ -33,14 +33,13 @@ local function login(tcpClient, ip, port)
     result.message = loc("ss_could_not_connect")
     return result
   else
-    -- this should also probably be elsewhere
     GAME.connected_server_ip = ip
     GAME.connected_server_port = port
 
     local response = tcpClient:sendRequest(ClientMessages.requestVersionCompatibilityCheck())
     local status, value = response:tryGetValue()
     while status == "waiting" do
-      coroutine.yield("Checking version compatibility with the server")
+      coroutine.yield(loc("lb_login"))
       status, value = response:tryGetValue()
     end
 
@@ -62,7 +61,7 @@ local function login(tcpClient, ip, port)
         response = tcpClient:sendRequest(ClientMessages.requestLogin(userId, toLoginData(config, GAME.localPlayer)))
         status, value = response:tryGetValue()
         while status == "waiting" do
-          coroutine.yield("Logging in")
+          coroutine.yield(loc("lb_login"))
           status, value = response:tryGetValue()
         end
 
@@ -88,9 +87,10 @@ local function login(tcpClient, ip, port)
               GAME.localPlayer.publicId = value.publicId
             end
             result.serverTime = value.serverTime
+            result.leagueRanges = value.leagueRanges
 
             return result
-          else --if result.login_denied then
+          else
             result.loggedIn = false
             result.message = loc("lb_error_msg") .. "\n" .. value.reason
             if value.ban_duration then

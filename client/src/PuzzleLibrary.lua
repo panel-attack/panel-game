@@ -8,10 +8,13 @@ local tableUtils = require("common.lib.tableUtils")
 -- A puzzle collection is a set of all puzzles that can be queried and filtered for a subset.
 ---@class PuzzleLibrary
 ---@field puzzleResults Scores?
+---@field problemsByFile table<string, string> why puzzles were left out of each file read, or why the file couldn't be read, by
+--- its path
 local PuzzleLibrary =
     class(
       function(self, puzzleResults)
         self.puzzleResults = puzzleResults
+        self.problemsByFile = {}
       end
     )
 
@@ -87,9 +90,19 @@ function PuzzleLibrary:addPuzzleSetDirToPuzzleSet(puzzleSet, fullPath)
   end
 end
 
--- Helper function to load from a puzzle file
+-- Helper function to load from a puzzle file, keeping why puzzles were left out of it, or why it couldn't be read, in
+-- problemsByFile. A file that stops the loader loads nothing rather than stopping boot, which reads the player's files.
 function PuzzleLibrary:puzzleSetsFromFile(path)
-  local puzzleSets = PuzzleSet.loadFromFile(path)
+  local problems = {}
+  local loaded, puzzleSets = pcall(PuzzleSet.loadFromFile, path, problems)
+  if not loaded then
+    problems[#problems + 1] = "it couldn't be read: " .. tostring(puzzleSets)
+    logger.warn("Skipping puzzle file " .. path .. ", " .. problems[#problems])
+    puzzleSets = {}
+  end
+  if #problems > 0 then
+    self.problemsByFile[path] = table.concat(problems, "\n")
+  end
 
   return puzzleSets
 end
@@ -206,11 +219,11 @@ local invalidSetsForTraining = { "puzzle_name_classic_set_1",
   "puzzle_name_classic_set_4",
   "puzzle_name_classic_set_5",
   "puzzle_name_classic_set_6"}
-function PuzzleLibrary.filterPuzzleSetForTraining(puzzleSet)
-  if tableUtils.contains(invalidSetsForTraining, puzzleSet.setName) then
-    puzzleSet.puzzles = {}
-    puzzleSet.puzzleSets = {}
-  end
+
+---@param puzzleSet PuzzleSet
+---@return boolean # if training skips the set and its child sets
+local function isExcludedFromTraining(puzzleSet)
+  return tableUtils.contains(invalidSetsForTraining, puzzleSet.setName)
 end
 
 -- Returns training puzzles with their indices in the original puzzle set hierarchy
@@ -220,15 +233,12 @@ function PuzzleLibrary:currentTrainingPuzzleIndicesForPuzzleSet(puzzleSet, puzzl
   assert(puzzleSet)
   assert(puzzleSetIndices)
 
-  -- Collect all puzzles with their indices while preserving hierarchy and applying filtering
   local puzzleWithIndices = {}
   local function collectPuzzlesRecursively(set, currentIndices)
-    -- Apply same filtering logic as filterPuzzleSetForTraining
-    if tableUtils.contains(invalidSetsForTraining, set.setName) then
-      return -- Skip this entire set and its children
+    if isExcludedFromTraining(set) then
+      return
     end
     
-    -- Add puzzles from current set
     for i, puzzle in ipairs(set.puzzles) do
       local indices = {}
       for _, idx in ipairs(currentIndices) do
@@ -238,7 +248,6 @@ function PuzzleLibrary:currentTrainingPuzzleIndicesForPuzzleSet(puzzleSet, puzzl
       puzzleWithIndices[#puzzleWithIndices + 1] = {puzzle = puzzle, indices = indices}
     end
     
-    -- Recursively process child sets
     for i, childSet in ipairs(set.puzzleSets) do
       local childIndices = {}
       for _, idx in ipairs(currentIndices) do
@@ -252,7 +261,6 @@ function PuzzleLibrary:currentTrainingPuzzleIndicesForPuzzleSet(puzzleSet, puzzl
 
   collectPuzzlesRecursively(currentPuzzleSet, puzzleSetIndices)
   
-  -- Apply training date filtering and histogram calculation
   local timedResults = {}
   local trainingPuzzles = {}
   local currentTime = to_UTC(os.time())
@@ -272,7 +280,6 @@ function PuzzleLibrary:currentTrainingPuzzleIndicesForPuzzleSet(puzzleSet, puzzl
     end
   end
   
-  -- Log histogram
   logger.debug("Training Puzzles Histogram")
   local total = 0
   for k, v in pairsSortedByKeys(timedResults) do
@@ -281,7 +288,6 @@ function PuzzleLibrary:currentTrainingPuzzleIndicesForPuzzleSet(puzzleSet, puzzl
   end
   logger.debug(total .. " total puzzles")
   
-  -- Sort by training date, then by UUID (same logic as original method)
   local sortFunction = function(a, b)
     if a.puzzle.trainingDate == b.puzzle.trainingDate then
       return a.puzzle.UUID < b.puzzle.UUID
@@ -291,7 +297,6 @@ function PuzzleLibrary:currentTrainingPuzzleIndicesForPuzzleSet(puzzleSet, puzzl
   
   table.sort(trainingPuzzles, sortFunction)
   
-  -- Return just the indices arrays
   local result = {}
   for _, puzzleData in ipairs(trainingPuzzles) do
     result[#result + 1] = puzzleData.indices

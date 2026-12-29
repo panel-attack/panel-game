@@ -27,13 +27,12 @@ local RunTimeGraph = class(function(self)
   y = y + height + padding
 
   -- run loop graph
-  self.graphs[#self.graphs + 1] = BarGraph(x, y, width, height, updateSpeed, consts.FRAME_RATE * 1, valueCount, 6)
+  self.graphs[#self.graphs + 1] = BarGraph(x, y, width, height, updateSpeed, consts.FRAME_RATE * 1, valueCount, 5)
   self.graphs[#self.graphs]:setFillColor({0, 0, 1, 1}, 1) -- love.update
   self.graphs[#self.graphs]:setFillColor({1, 0.3, 0.3, 1}, 2) -- love.draw
   self.graphs[#self.graphs]:setFillColor({0.5, 0.5, 0.5, 1}, 3) -- self:draw + self:updateWithMetrics
   self.graphs[#self.graphs]:setFillColor({1, 1, 1, 1}, 4) -- love.present
-  self.graphs[#self.graphs]:setFillColor({1, 0, 0, 1}, 5) -- manualGc
-  self.graphs[#self.graphs]:setFillColor({0, 1, 0, 1}, 6) -- love.timer.sleep
+  self.graphs[#self.graphs]:setFillColor({0, 1, 0, 1}, 5) -- love.timer.sleep
   y = y + height + padding
 
   -- memory allocation graph
@@ -61,7 +60,6 @@ function RunTimeGraph:updateWithMetrics(runMetrics)
                                              runMetrics.drawDuration,
                                              runMetrics.graphDuration,
                                              runMetrics.presentDuration,
-                                             runMetrics.gcDuration,
                                              runMetrics.sleepDuration
                             )
 
