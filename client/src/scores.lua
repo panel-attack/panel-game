@@ -1,7 +1,6 @@
 local levelPresets = require("common.data.LevelPresets")
 local fileUtils = require("client.src.FileUtils")
 local PuzzleLibrary = require("client.src.PuzzleLibrary")
-local tableUtils = require("common.lib.tableUtils")
 local class = require("common.lib.class")
 local logger = require("common.lib.logger")
 
@@ -66,7 +65,22 @@ function Scores:savePuzzleRecord(puzzle, inputs, timestamp, success)
   self:saveToFile()
 end
 
--- Returns all records for the given puzzle UUID
+-- Orders a puzzle's records oldest first, keeping the order of records made in the same second.
+-- An insertion sort, as table.sort does not keep that order and the records are nearly always ordered already
+---@param records table[]
+local function sortRecordsByTime(records)
+  for i = 2, #records do
+    local record = records[i]
+    local j = i - 1
+    while j >= 1 and records[j].timestamp > record.timestamp do
+      records[j + 1] = records[j]
+      j = j - 1
+    end
+    records[j + 1] = record
+  end
+end
+
+-- Returns all records for the given puzzle UUID, oldest first
 function Scores:getRecordsForPuzzleUUID(puzzleUUID)
   return self.puzzleRecords[puzzleUUID] or {}
 end
@@ -101,39 +115,9 @@ function Scores:getLatestSuccessForPuzzleUUID(puzzleUUID)
   return records[#records]
 end
 
--- Returns the number of times this puzzle has been won in a row
-function Scores:puzzleUUIDWinStreak(puzzleUUID)
-  local records = self:getRecordsForPuzzleUUID(puzzleUUID)
-
-  local winStreak = 0
-  for i = #records, 1, -1 do
-    local currentRecord = records[i]
-    if currentRecord.success == false then
-      break
-    end
-    winStreak = winStreak + 1
-  end
-
-  return winStreak
-end
-
 -- returns true if the puzzle has ever been beaten
 function Scores:puzzleEverBeaten(puzzleUUID)
   return self:getLatestSuccessForPuzzleUUID(puzzleUUID) ~= nil
-end
-
--- Returns 0 if the puzzle has never been played, otherwise, the percentage of wins
-function Scores:puzzleSuccessRateForUUID(puzzleUUID)
-  local records = self:getNRecordsMatchingFilterForPuzzleUUID(5, function(record) return true end, puzzleUUID)
-
-  if #records == 0 then
-    return 0
-  end
-
-  local winRecords = tableUtils.filter(records, function(record) return record.success end)
-
-  local result = #winRecords / #records
-  return result
 end
 
 function Scores.saveVsSelfScoreForLevel(self, score, level)
@@ -236,6 +220,9 @@ function Scores.createFromScoreFile()
         elseif scores.version == 4 then
           scores:upgradeFromV4ToV5(scoreData)
         end
+        for _, records in pairs(scores.puzzleRecords) do
+          sortRecordsByTime(records)
+        end
       end
 
       if scores.version < currentVersion then
@@ -284,8 +271,7 @@ function Scores:upgradeFromV4ToV5(scoreData)
   end
 end
 
--- Moves the records saved under the puzzle's old UUIDs to its current one, in the order the UUIDs are listed;
--- records already under the current UUID stay after the carried ones
+-- Moves the records saved under the puzzle's old UUIDs to its current one, ordering them all by time
 ---@param puzzle Puzzle
 ---@return boolean moved whether any record moved, so the scores need saving
 function Scores:carryRecordsToPuzzle(puzzle)
@@ -303,6 +289,7 @@ function Scores:carryRecordsToPuzzle(puzzle)
   for _, record in ipairs(self.puzzleRecords[puzzle.UUID] or {}) do
     carried[#carried + 1] = record
   end
+  sortRecordsByTime(carried)
   self.puzzleRecords[puzzle.UUID] = carried
   return true
 end

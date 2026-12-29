@@ -24,17 +24,7 @@ function PuzzleLibraryTests.testCurrentTrainingPuzzleIndicesFilteringAndHistogra
   
   local normalSet = PuzzleSet("Normal Training Set", "Training description", {puzzle1})
   
-  -- Create mock scores that return expected training data
-  local mockScores = {
-    puzzleUUIDWinStreak = function(self, uuid) return 1 end,
-    getLatestSuccessForPuzzleUUID = function(self, uuid) 
-      return {success = true, timestamp = currentTime - 200, UUID = nil}
-    end,
-    puzzleSuccessRateForUUID = function(self, uuid) return 0.8 end,
-    puzzleEverBeaten = function(self, uuid) return true end
-  }
-  
-  local puzzleLibrary = PuzzleLibrary(mockScores)
+  local puzzleLibrary = PuzzleLibrary(Scores())
   
   -- Mock logger to capture debug output for first method only
   local loggedMessages = {}
@@ -64,6 +54,67 @@ function PuzzleLibraryTests.testCurrentTrainingPuzzleIndicesFilteringAndHistogra
   assert(#trainingIndices == 1, "Training indices should have 1 entry")
   assert(foundHistogramTitle, "Should log 'Training Puzzles Histogram' title")
   assert(foundTotalPuzzles, "Should log total puzzles count")
+end
+
+local HOUR = 60 * 60
+local DAY = 24 * HOUR
+local FIRST_ATTEMPT_TIME = 1700000000
+
+-- The date a puzzle is next trained, and when it was last played, after attempts a minute apart
+---@param results string one letter per attempt, oldest first: W for a win, L for a loss
+---@return integer nextTrainingDate
+---@return integer lastAttemptTime
+local function nextTrainingDateAfter(results)
+  local scores = Scores()
+  local records = {}
+  for i = 1, #results do
+    records[i] = {inputs = "A", timestamp = FIRST_ATTEMPT_TIME + i * 60, success = results:sub(i, i) == "W"}
+  end
+  scores.puzzleRecords["uuid"] = records
+  return PuzzleLibrary(scores):getNextTrainingDateForPuzzleUUID("uuid"), FIRST_ATTEMPT_TIME + #results * 60
+end
+
+---@param results string one letter per attempt, oldest first: W for a win, L for a loss
+---@param expectedDays number
+local function assertWaitInDays(results, expectedDays)
+  local nextTrainingDate, lastAttemptTime = nextTrainingDateAfter(results)
+  local dailyTrainingLeeway = HOUR
+  local days = (nextTrainingDate - lastAttemptTime + dailyTrainingLeeway) / DAY
+  assert(math.abs(days - expectedDays) < 0.001, results .. " waits " .. days .. " days, expected " .. expectedDays)
+end
+
+function PuzzleLibraryTests.testWinsGrowTheTrainingWaitByTheRecentWinRate()
+  assertWaitInDays("W", 1)
+  assertWaitInDays("WW", 2)
+  assertWaitInDays("WWWW", 8)
+end
+
+function PuzzleLibraryTests.testAWinOnlyGrowsTheTrainingWaitFromAnEightyPercentWinRate()
+  assertWaitInDays("LWWW", 1)
+  assertWaitInDays("LWWWW", 1.5)
+end
+
+function PuzzleLibraryTests.testOnlyTheLastEightAttemptsCountForTheTrainingWait()
+  assertWaitInDays("LWWWWWWW", 1.5 ^ 4)
+  assertWaitInDays("LWWWWWWWW", 1.5 ^ 4 * 2)
+end
+
+function PuzzleLibraryTests.testTheTrainingWaitHasNoMaximum()
+  assertWaitInDays(string.rep("W", 11), 1024)
+end
+
+function PuzzleLibraryTests.testEveryLossCutsTheTrainingWaitToAQuarter()
+  local wonEightTimes = string.rep("W", 8)
+  assertWaitInDays(wonEightTimes, 128)
+  assertWaitInDays(wonEightTimes .. "LW", 128 / 4 * 1.5)
+  assertWaitInDays(wonEightTimes .. "LLW", 128 / 16)
+  assertWaitInDays(wonEightTimes .. "LLLLLW", 1)
+end
+
+function PuzzleLibraryTests.testAPuzzleIsDueUntilItIsBeaten()
+  assert(nextTrainingDateAfter("") == 0, "a puzzle never played is due")
+  assert(nextTrainingDateAfter("L") == 0, "a puzzle never beaten is due")
+  assert(nextTrainingDateAfter("WWWWWWWWL") == 0, "a puzzle last lost is due however long its wait was")
 end
 
 -- a puzzle whose UUID changed still counts as beaten by a win saved under its old one
@@ -270,6 +321,12 @@ end
 
 -- Run the tests
 PuzzleLibraryTests.testCurrentTrainingPuzzleIndicesFilteringAndHistogram()
+PuzzleLibraryTests.testWinsGrowTheTrainingWaitByTheRecentWinRate()
+PuzzleLibraryTests.testAWinOnlyGrowsTheTrainingWaitFromAnEightyPercentWinRate()
+PuzzleLibraryTests.testOnlyTheLastEightAttemptsCountForTheTrainingWait()
+PuzzleLibraryTests.testTheTrainingWaitHasNoMaximum()
+PuzzleLibraryTests.testEveryLossCutsTheTrainingWaitToAQuarter()
+PuzzleLibraryTests.testAPuzzleIsDueUntilItIsBeaten()
 PuzzleLibraryTests.testAWinUnderAnOldUUIDStillCounts()
 PuzzleLibraryTests.testEveryShippedGoalListPuzzleCarriesItsChainPuzzleRecords()
 PuzzleLibraryTests.testShippedGoalListPuzzlesKeepBetasOldUUIDsAheadOfTheirChainUUID()
