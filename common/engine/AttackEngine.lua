@@ -28,7 +28,7 @@ local AttackPattern =
 )
 
 -- An attack engine sends attacks based on a set of rules.
----@class AttackEngine : CanRollbackComponent
+---@class AttackEngine : CanRollbackComponent, Signal
 ---@field delayBeforeStart integer How many frame the AttackEngine waits before running. \n
 --- Note if this is changed after attack patterns are added their times won't be updated.
 ---@field delayBeforeRepeat integer How many frames the AttackEngine waits after a full run before starting over
@@ -147,8 +147,8 @@ function AttackEngine.run(self)
           else
             local garbage = self.attackPatterns[i].garbage
             if garbage.isChain then
-              self.outgoingGarbage:addChainLink(self.stopWatch, math.random(1, 11), math.random(1, 6))
-              self.chainSizeSent = #self.outgoingGarbage.currentChain.linkTimes + 1
+              local currentChain = self.outgoingGarbage:addChainLink(self.stopWatch, math.random(1, 11), math.random(1, 6))
+              self.chainSizeSent = #currentChain.linkTimes + 1
             else
               garbage.frameEarned = self.stopWatch
               -- we need a coordinate for the origin of the attack animation

@@ -1,7 +1,7 @@
 local MainMenuScene = require("client.src.scenes.MainMenuScene")
 local MenuScene = require("client.src.scenes.MenuScene")
 local Scene = require("client.src.scenes.Scene")
-local CharacterSelect2pScene = require("client.src.scenes.CharacterSelect2pScene")
+local MatchSetupScene = require("client.src.scenes.MatchSetupScene")
 local BattleRoom = require("client.src.BattleRoom")
 local Player = require("client.src.Player")
 local GameModes = require("common.data.GameModes")
@@ -20,8 +20,8 @@ local playingTrack = TrackRecorder.playingTrack
 ---@param testFunction fun(stack: NavigationStack, tracks: TrackRecording)
 local function onHome(labels, testFunction)
   TrackRecorder.run(labels, function(tracks)
-    SceneRecorder.runOnStack(MainMenuScene(), function(recording)
-      testFunction(recording.stack --[[@as NavigationStack]], tracks)
+    SceneRecorder.runOnStack(MainMenuScene(), function(_, stack)
+      testFunction(stack, tracks)
     end)
   end)
 end
@@ -64,7 +64,7 @@ local function testSinglePlayerPlaysMainAfterCharacterSelect()
   room:addPlayer(Player("Player2", -2, false))
   onHome({"main", "select_screen"}, function(stack)
     SceneRecorder.openRowTitled(stack, "menu_single_player")
-    stack:push(CharacterSelect2pScene({battleRoom = room}))
+    stack:push(MatchSetupScene({battleRoom = room}))
     SceneRecorder.settle()
     assertEqual(playingTrack(), "select_screen", "The track playing on character select")
     pop(stack)
@@ -89,9 +89,10 @@ local function testTurningMenuMusicOffOnAudioStopsIt()
     SceneRecorder.openRowTitled(stack, "menu_settings")
     SceneRecorder.openRowTitled(stack, "op_audio")
     local audio = stack:getActiveScene()
-    for i, row in ipairs(audio.page.shownRows) do
+    local menuRows = SceneRecorder.getMenuRows(audio)
+    for i, row in ipairs(menuRows.shownRows) do
       if row.title == "op_menu_music" then
-        audio.page.menu:setSelectedIndex(i)
+        menuRows.menu:setSelectedIndex(i)
       end
     end
     TestInput.dispatchToScene(audio, UIKeyPress.SELECT)

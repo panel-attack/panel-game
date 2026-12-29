@@ -1,0 +1,16 @@
+{
+  "drawables": [
+    {
+      "states": {
+        "default": [
+          {"id": "Fill", "type": "Rectangle", "cornerRadius": 26, "color": [0.078, 0.102, 0.22], "alpha": 0.85},
+          {"id": "Ring", "type": "Rectangle", "lineWidth": 2, "inset": 1, "cornerRadius": 25, "color": [1, 1, 1], "alpha": 0.22}
+        ],
+        "pressed": [
+          {"id": "PressedFill", "type": "Rectangle", "cornerRadius": 26, "color": [0.078, 0.102, 0.22]},
+          {"id": "PressedRing", "type": "Rectangle", "lineWidth": 2, "inset": 1, "cornerRadius": 25, "color": [1, 1, 1], "alpha": 0.6}
+        ]
+      }
+    }
+  ]
+}

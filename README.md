@@ -31,7 +31,7 @@ or via drag and drop with the repository folder (not recommended).
 
 ## Repository
 
-The beta branch is where we do all main development. Please don't use any other branches as a base for development unless advised by a maintainer.
+The `main` branch is where we do all development. Please don't use any other branches as a base for development unless advised by a maintainer. [Branches and releases](CONTRIBUTING.md#branches-and-releases) says what `beta` and `stable` are for.
 
 All pull requests require a review by a maintainer.  
 Feature and bug commits are done by maintainers using squash merges.  

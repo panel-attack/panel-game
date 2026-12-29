@@ -5,7 +5,7 @@ local SoundController = require("client.src.music.SoundController")
 local TrackRecorder = {}
 
 -- A stand-in for a theme's or a stage's track that writes each start and stop to a list of events instead of playing
----@class RecordingTrack
+---@class RecordingTrack : StageTrack
 ---@field name string
 ---@field events string[] "start <name>" and "stop <name>" in the order they happened
 ---@field isStarted boolean

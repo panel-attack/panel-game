@@ -1,6 +1,12 @@
 local ChallengeMode = require("client.src.ChallengeMode")
 local ChallengeModeSave = require("client.src.ChallengeModeSave")
 local ChallengeRun = require("client.src.ChallengeRun")
+local ClientMatch = require("client.src.ClientMatch")
+local MatchSetupScene = require("client.src.scenes.MatchSetupScene")
+local GameModes = require("common.data.GameModes")
+local LevelPresets = require("common.data.LevelPresets")
+local TestEndlessSettings = require("client.tests.TestEndlessSettings")
+local TestScreen = require("client.tests.TestScreen")
 
 local SAVE_NAME = "challengeModeTests"
 local DIFFICULTY = 1
@@ -10,14 +16,15 @@ local function removeSaveFiles()
   love.filesystem.remove(ChallengeModeSave.path(SAVE_NAME))
 end
 
--- runs the test against a challenge of the easiest difficulty saving to files nobody else uses,
+-- runs the test against a challenge of the difficulty saving to files nobody else uses,
 -- shutting the challenge down and removing the files afterwards even if the test fails
+---@param difficulty integer
 ---@param run ChallengeRun?
 ---@param test fun(challengeMode: ChallengeMode, save: ChallengeModeSave)
-local function withChallenge(run, test)
+local function withChallenge(difficulty, run, test)
   removeSaveFiles()
   local save = ChallengeModeSave.load(SAVE_NAME)
-  local challengeMode = ChallengeMode.create(DIFFICULTY, save, run)
+  local challengeMode = ChallengeMode.create(difficulty, save, run)
   local ok, err = pcall(test, challengeMode, save)
   challengeMode:shutdown()
   removeSaveFiles()
@@ -49,7 +56,7 @@ local function runOnStage(stageIndex)
 end
 
 local function aStartedStageIsOnDiskAsALoss()
-  withChallenge(nil, function(challengeMode)
+  withChallenge(DIFFICULTY, nil, function(challengeMode)
     challengeMode:recordStageStart(fakeMatch({}, 0, 77))
 
     assert(challengeMode.run:getContinues() == 0, "the stage is not lost while it is played")
@@ -61,7 +68,7 @@ local function aStartedStageIsOnDiskAsALoss()
 end
 
 local function aWonStageIsSavedOnTheNextStage()
-  withChallenge(nil, function(challengeMode)
+  withChallenge(DIFFICULTY, nil, function(challengeMode)
     local match = fakeMatch({GAME.localPlayer}, 600, 77)
     challengeMode:recordStageStart(match)
 
@@ -75,7 +82,7 @@ local function aWonStageIsSavedOnTheNextStage()
 end
 
 local function aLostStageKeepsItsContinue()
-  withChallenge(nil, function(challengeMode)
+  withChallenge(DIFFICULTY, nil, function(challengeMode)
     local match = fakeMatch({challengeMode.player}, 600, 77)
     challengeMode:recordStageStart(match)
 
@@ -88,7 +95,7 @@ local function aLostStageKeepsItsContinue()
 end
 
 local function leavingAStageKeepsItsContinue()
-  withChallenge(nil, function(challengeMode)
+  withChallenge(DIFFICULTY, nil, function(challengeMode)
     local match = fakeMatch({}, 300, 77)
     challengeMode:recordStageStart(match)
 
@@ -102,14 +109,14 @@ local function leavingAStageKeepsItsContinue()
 end
 
 local function aContinuedRunStartsOnItsSavedStage()
-  withChallenge(runOnStage(3), function(challengeMode)
+  withChallenge(DIFFICULTY, runOnStage(3), function(challengeMode)
     assert(challengeMode.run.stageIndex == 3)
     assert(challengeMode.player.settings.level == 3, "the opponent is the one of the saved stage")
   end)
 end
 
 local function beatingTheLastStageRecordsTheRun()
-  withChallenge(runOnStage(STAGE_COUNT), function(challengeMode)
+  withChallenge(DIFFICULTY, runOnStage(STAGE_COUNT), function(challengeMode)
     local match = fakeMatch({GAME.localPlayer}, 600, 77)
     challengeMode:recordStageStart(match)
 
@@ -124,11 +131,42 @@ end
 
 -- whichever game scene the platform uses, leaving it during a stage warns that it counts as a loss
 local function itsGamesWarnBeforeLeaving()
-  withChallenge(nil, function(challengeMode)
-    assert(challengeMode.sceneParameters.leaveWarning == "challenge_leave_warning")
+  withChallenge(DIFFICULTY, nil, function(challengeMode)
+    assert(assert(challengeMode.sceneParameters).leaveWarning == "challenge_leave_warning")
   end)
 end
 
+---@param endlessLevel integer?
+local function aChallengeLeavesTheEndlessSettingsAlone(endlessLevel)
+  TestEndlessSettings.with(endlessLevel, function()
+    local style = GAME.localPlayer.settings.style
+    withChallenge(DIFFICULTY, nil, function(challengeMode)
+      TestEndlessSettings.assertSaved(endlessLevel, "once the challenge is made")
+      TestScreen.layOutScene(MatchSetupScene({battleRoom = challengeMode}))
+      TestEndlessSettings.assertSaved(endlessLevel, "in its setup")
+      challengeMode:setStage(2)
+      TestEndlessSettings.assertSaved(endlessLevel, "on its next stage")
+      assert(GAME.localPlayer.settings.level == 5 and GAME.localPlayer.settings.style == style,
+             "the player keeps their own level and style")
+    end)
+  end)
+end
+
+local function aStageIsPlayedAtItsOwnLevel()
+  TestEndlessSettings.with(nil, function()
+    withChallenge(DIFFICULTY, nil, function(challengeMode)
+      local stack = ClientMatch.createFromBattleRoom(challengeMode).stacks[1]
+
+      local preset = LevelPresets.getStyleAndPreset(stack.engine.levelData)
+      assert(preset and preset.style == GameModes.Styles.MODERN and preset.level == 2, "the stack plays at the stage's level")
+      assert(stack.level == 2, "the stack shows the stage's level, not " .. tostring(stack.level))
+    end)
+  end)
+end
+
+aChallengeLeavesTheEndlessSettingsAlone(5)
+aChallengeLeavesTheEndlessSettingsAlone(nil)
+aStageIsPlayedAtItsOwnLevel()
 aStartedStageIsOnDiskAsALoss()
 aWonStageIsSavedOnTheNextStage()
 aLostStageKeepsItsContinue()

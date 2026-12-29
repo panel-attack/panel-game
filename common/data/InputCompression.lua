@@ -18,22 +18,6 @@ local function codePointIsDigit(codePoint)
   return false
 end
 
-local function codePointIsAlphabet(codePoint)
-  if codePoint < 65 then
-    return false
-  elseif codePoint > 123 then
-    return false
-  else
-    if codePoint < 92 then
-      return true
-    elseif codePoint > 97 then
-      return true
-    else
-      return false
-    end
-  end
-end
-
 ---@param inputs string
 ---@return string compressedInputs
 function InputCompression.compressInputString(inputs)

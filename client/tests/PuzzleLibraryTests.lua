@@ -167,7 +167,7 @@ function PuzzleLibraryTests.testAHiddenPuzzleIsKeptByItsFile()
     }}}
   }))
 
-  local puzzleLibrary = PuzzleLibrary()
+  local puzzleLibrary = PuzzleLibrary(Scores())
   local ok, puzzleSet = pcall(puzzleLibrary.puzzleSetFromPath, puzzleLibrary, folder)
 
   love.filesystem.remove(path)
@@ -186,7 +186,7 @@ function PuzzleLibraryTests.testAHiddenPuzzleOfAnOldFormatFileIsKeptByItsFile()
   love.filesystem.createDirectory(folder)
   love.filesystem.write(path, json.encode({Old = {{"011010", 1}, {"1=1212", 1}}}))
 
-  local puzzleLibrary = PuzzleLibrary()
+  local puzzleLibrary = PuzzleLibrary(Scores())
   local ok, puzzleSet = pcall(puzzleLibrary.puzzleSetFromPath, puzzleLibrary, folder)
 
   love.filesystem.remove(path)
@@ -221,7 +221,7 @@ function PuzzleLibraryTests.testAPuzzleFileThatCannotBeReadIsKeptByItsPath()
     }}}
   }))
 
-  local puzzleLibrary = PuzzleLibrary()
+  local puzzleLibrary = PuzzleLibrary(Scores())
   local ok, puzzleSet = pcall(puzzleLibrary.puzzleSetFromPath, puzzleLibrary, folder)
 
   for path, _ in pairs(reasonsByFile) do
@@ -248,7 +248,7 @@ function PuzzleLibraryTests.testASetHiddenForItsInnerSetNamesBoth()
     ["Puzzle Sets"] = {{["Set Name"] = "Outer", ["Puzzle Sets"] = {{["Set Name"] = "Inner", Unknown = 1}}}}
   }))
 
-  local puzzleLibrary = PuzzleLibrary()
+  local puzzleLibrary = PuzzleLibrary(Scores())
   local ok, puzzleSet = pcall(puzzleLibrary.puzzleSetFromPath, puzzleLibrary, folder)
 
   love.filesystem.remove(path)
@@ -261,7 +261,7 @@ end
 
 -- The puzzle files the game ships load whole, as reading a file leaves out what it can't load
 function PuzzleLibraryTests.testShippedPuzzleFilesHaveNoProblems()
-  local puzzleLibrary = PuzzleLibrary()
+  local puzzleLibrary = PuzzleLibrary(Scores())
   puzzleLibrary:puzzleSetFromPath(consts.PUZZLES_LOAD_DIRECTORY)
   for path, problems in pairs(puzzleLibrary.problemsByFile) do
     error(path .. " has problems:\n" .. problems)

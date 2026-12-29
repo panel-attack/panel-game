@@ -68,12 +68,6 @@ function Slider:tickCount()
   return (self.max - self.min) / self.tickAmount
 end
 
----@return integer
-function Slider:currentTickForValue()
-  local currentTick = math.round(self.value - self.min) * self.tickAmount
-  return currentTick
-end
-
 local SLIDER_CIRCLE_COLOR = {0.5, 0.5, 1, 0.8}
 function Slider:drawSelf()
   local valueTextWidth, valueTextHeight = self.valueText:getDimensions()

@@ -686,14 +686,6 @@ function Panel.extendedRegularColorsArray()
   return result
 end
 
----@return integer[] allColorArray table with all possible color indices, including shock and colorless
-function Panel.allPossibleColorsArray()
-  local result = Panel.extendedRegularColorsArray()
-  result[#result + 1] = 8 -- shock
-  result[#result + 1] = 9 -- colorless
-  return result
-end
-
 -- updates the panel for this frame based on its state and its surroundings
 ---@param self Panel
 ---@param panels Panel[][]

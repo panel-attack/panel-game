@@ -97,8 +97,9 @@ function ConfirmOverlay:cancel()
   end
   self:dismiss()
   self.answers:playCancelSfx()
-  if self.onCancel then
-    self.onCancel()
+  local onCancel = self.onCancel
+  if onCancel then
+    onCancel()
   end
 end
 

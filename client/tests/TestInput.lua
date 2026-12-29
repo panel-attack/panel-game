@@ -35,6 +35,13 @@ function TestInput.sourcePressing(press)
   return inputSource
 end
 
+-- Runs the element's action, as a select or a click on it by a new player does
+---@param element UiElement an element with an action
+function TestInput.activate(element)
+  local activate = assert(element.activate, "the element has no action")
+  activate(element, TestInput.playerSource())
+end
+
 -- Dispatches one frame from the root in which the player's source starts the press, or presses nothing
 ---@param root UiElement
 ---@param inputSource InputSource the source of a player with a device of its own

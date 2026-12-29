@@ -71,9 +71,9 @@ function Scores:getRecordsForPuzzleUUID(puzzleUUID)
   return self.puzzleRecords[puzzleUUID] or {}
 end
 
--- Returns up to the given number of records for a given puzzle UUID, only counting using the filter if one is given.
+-- Returns up to the given number of records for a given puzzle UUID, counting only those the filter takes.
 ---@param n integer the number of records to return
----@param filter function? an optional filter function run on a record, return true if the record should be included
+---@param filter fun(record: table): boolean whether a record should be included
 ---@param puzzleUUID string the puzzle UUID to search
 function Scores:getNRecordsMatchingFilterForPuzzleUUID(n, filter, puzzleUUID)
   local filteredTable = {}

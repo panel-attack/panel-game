@@ -23,6 +23,20 @@ function Request.toJsonMessage(messageText)
   return NetworkProtocol.markedMessageForTypeAndBody(NetworkProtocol.clientMessageTypes.jsonMessage.prefix, jsonResult)
 end
 
+-- Returns the message as the log shows it: without the user id, which logs a player in, as the log is shared in bug
+-- reports and whoever read it could play as them
+---@param message string the message as it is sent
+---@param messageText table? the message's content, for a JSON message
+---@return string
+function Request.toLoggedText(message, messageText)
+  if type(messageText) == "table" and messageText.user_id ~= nil then
+    local withoutUserId = shallowcpy(messageText)
+    withoutUserId.user_id = "(hidden)"
+    return Request.toJsonMessage(withoutUserId)
+  end
+  return message
+end
+
 -- sends the request, updates awaitingResponse status field
 function Request:send()
   local message
@@ -33,7 +47,7 @@ function Request:send()
   else
     error("Trying to send a message with message type " .. table_to_string(self.messageType) .. " that has no interaction defined")
   end
-  logger.debug("Sending message: " .. message)
+  logger.debug("Sending message: " .. Request.toLoggedText(message, self.messageText))
   self.tcpClient:send(message)
 
   -- in network, all responses from the server get mapped into "json" responses

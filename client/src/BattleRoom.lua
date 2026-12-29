@@ -2,6 +2,7 @@ local logger = require("common.lib.logger")
 local Player = require("client.src.Player")
 local tableUtils = require("common.lib.tableUtils")
 local GameModes = require("common.data.GameModes")
+local LevelPresets = require("common.data.LevelPresets")
 local class = require("common.lib.class")
 local Signal = require("common.lib.signal")
 local MessageTransition = require("client.src.scenes.Transitions.MessageTransition")
@@ -20,7 +21,7 @@ local LobbyScene = require("client.src.scenes.LobbyScene")
 -- What one start of a match changes from the room's usual matches
 ---@class MatchStartOptions
 ---@field sceneParameters table? parameters for this match's scene alone, over the room's sceneParameters
----@field stackSettings table<MatchParticipant, StackSettings>? settings players' stacks play with instead of their own
+---@field stackSettingOverrides table<MatchParticipant, StackSettingOverrides>? settings players' stacks play with in this match alone, over the room's
 
 -- A Battle Room is a session of matches, keeping track of the room number, player settings, wins / losses etc
 ---@class BattleRoom : Signal
@@ -38,6 +39,8 @@ local LobbyScene = require("client.src.scenes.LobbyScene")
 ---@field panelSource table?
 ---@field roomNumber integer?
 ---@field sceneParameters table?
+---@field stackSettingOverrides table<MatchParticipant, StackSettingOverrides> settings the mode has players' stacks play with instead of their
+--- own, which stay as the player chose them because the local player's are saved to the config
 ---@field matchScene Scene? the scene the room's last match was shown in
 ---@field preferredStageId string? if set, this stage will be used for all matches in the session
 ---@field openedFromScene Scene? the scene the mode was opened from, which the player goes back to where the mode is left at once:
@@ -58,6 +61,7 @@ function(self, mode, gameScene, online)
   self.roomNumber = nil
   self.gameScene = gameScene or require("client.src.scenes." .. mode.gameScene)
   self.sceneParameters = nil
+  self.stackSettingOverrides = {}
   local scenes = GAME.navigationStack.scenes
   self.openedFromScene = scenes[#scenes]
   self.online = online == true
@@ -137,7 +141,7 @@ function BattleRoom.createFromServerMessage(message, leagueLadder)
     end
   end
 
-  battleRoom:updateRankedStatus(message.ranked)
+  battleRoom:updateRankedStatus(message.ranked, table.concat(message.reasons or {}, "\n"))
 
   battleRoom:restoreInputConfigurations()
   GAME.netClient:registerPlayerUpdates(battleRoom)
@@ -204,6 +208,13 @@ function BattleRoom:updateWinrates()
   end
 end
 
+-- Counts a match that has a result, once the players' wins include it. Online that is up to the server, which counts some aborts
+-- as losses.
+function BattleRoom:countPlayedMatch()
+  self.matchesPlayed = self.matchesPlayed + 1
+  self:updateWinrates()
+end
+
 -- returns the total amount of games played, derived from the sum of wins across all players
 -- (this means draws don't count as games, reference BattleRoom.matchesPlayed if you want draws included)
 function BattleRoom:totalGames()
@@ -212,20 +223,6 @@ function BattleRoom:totalGames()
     totalGames = totalGames + self.players[i].wins
   end
   return totalGames
-end
-
--- Returns the player with more win count.
--- TODO handle ties?
-function BattleRoom:winningPlayer()
-  if #self.players == 1 then
-    return self.players[1]
-  else
-    if self.players[1].wins >= self.players[2].wins then
-      return self.players[1]
-    else
-      return self.players[2]
-    end
-  end
 end
 
 ---@return PanelSource
@@ -345,7 +342,7 @@ function BattleRoom:startMatch(replay, options)
   if replay then
     match = ClientMatch.createFromReplay(replay, self.players)
   else
-    match = ClientMatch.createFromBattleRoom(self, options.stackSettings)
+    match = ClientMatch.createFromBattleRoom(self, options.stackSettingOverrides)
   end
 
   match:connectSignal("matchEnded", self, self.onMatchEnded)
@@ -369,7 +366,7 @@ function BattleRoom:startMatch(replay, options)
   scene:load()
   -- a match started while the last one is still showing, as a puzzle's retry or next puzzle, takes its place at once; any
   -- other fades in through black
-  if self.matchScene and GAME.navigationStack:getActiveScene() == self.matchScene then
+  if self.matchScene and not GAME.navigationStack.transition and GAME.navigationStack:getActiveScene() == self.matchScene then
     GAME.navigationStack:replace(scene)
   else
     GAME.navigationStack:push(scene, BlackFadeTransition(GAME.timer, 0.4, Easings.getSineIn()))
@@ -379,18 +376,52 @@ function BattleRoom:startMatch(replay, options)
   return match
 end
 
--- Returns the parameters the scene of the match is created with: the room's, and over them the ones for this match alone
+-- Returns the parameters the scene of the match is created with: the match and the room, the room's own parameters, and over
+-- them the ones for this match alone
 ---@param match ClientMatch
 ---@param matchSceneParameters table?
 ---@return table
 function BattleRoom:getSceneParameters(match, matchSceneParameters)
-  local sceneParams = {match = match}
+  local sceneParams = {match = match, battleRoom = self}
   for _, parameters in ipairs({self.sceneParameters or {}, matchSceneParameters or {}}) do
     for key, value in pairs(parameters) do
       sceneParams[key] = value
     end
   end
   return sceneParams
+end
+
+-- Returns what the player's stacks play with, the one place that says so: the player's own settings, under the ones the room
+-- sets, under the ones for one match alone
+---@param player MatchParticipant
+---@param matchOverrides table<MatchParticipant, StackSettingOverrides>?
+---@return StackSettings
+function BattleRoom:getStackSettings(player, matchOverrides)
+  local stackSettings = player:getStackSettings()
+  for _, overrides in ipairs({self.stackSettingOverrides, matchOverrides}) do
+    for key, value in pairs(overrides[player] or {}) do
+      stackSettings[key] = value
+    end
+  end
+  return stackSettings
+end
+
+---@param player MatchParticipant
+---@return integer # how many colors, without shock, the player's panels have; a challenger, who has no level, has the first level's
+function BattleRoom:getPanelColorCount(player)
+  local levelData = self:getStackSettings(player).levelData or LevelPresets.getModern(1)
+  return levelData.colors
+end
+
+---@param player MatchParticipant
+---@return boolean # whether the player picks the level they play at, rather than the room setting it or a computer having none
+function BattleRoom:isLevelPickedBy(player)
+  return player:isHuman() and self.stackSettingOverrides[player] == nil
+end
+
+---@return string? # already translated text on what the players are up against, nil where their opponents' stats say it
+function BattleRoom:getOpponentText()
+  return nil
 end
 
 ---@param sceneParams table
@@ -400,7 +431,7 @@ function BattleRoom:createScene(sceneParams)
   --but only if they are the only local player cause for 2p vs local using portrait mode would be bad
       tableUtils.count(self.players, function(p) return p.isLocal and p.human end) == 1 then
     for _, player in ipairs(self.players) do
-      if player.isLocal and player.human and player.settings.inputMethod == "touch" then
+      if player:isLocalTouchPlayer() then
         return PortraitGameScene(sceneParams)
       end
     end
@@ -467,20 +498,6 @@ function BattleRoom:getLocalHumanPlayers()
     end
   end
   return localPlayers
-end
-
--- Returns who a press, click or tap in the room acts for: the player the input source belongs to, or for the any-player source
--- the room's only local human player
----@param inputSource InputSource
----@return Player? # nil when the any-player source could be any of several local players, or the room has none
-function BattleRoom:getActingPlayer(inputSource)
-  if inputSource.player then
-    return inputSource.player
-  end
-  local localPlayers = self:getLocalHumanPlayers()
-  if #localPlayers == 1 then
-    return localPlayers[1]
-  end
 end
 
 -- Claims an input device for a specific player
@@ -551,16 +568,17 @@ end
 -- may get unregistered from the match in case of abortion
 ---@param match ClientMatch
 function BattleRoom:onMatchEnded(match)
-  self.matchesPlayed = self.matchesPlayed + 1
-
   if not match.engine.aborted then
     local winner = match:getSoleWinner()
     if winner then
-      winner.stack.character:playWinSfx()
+      match:getStackOfPlayer(winner).character:playWinSfx()
       -- in online play the win counts get updated by the server sending out the game result instead
       if not self.online then
         winner:incrementWinCount()
       end
+    end
+    if not self.online then
+      self:countPlayedMatch()
     end
     if self.online and match:hasLocalPlayer() then
       GAME.netClient:reportLocalGameResult(match:getWinners(), match.engine.gameOverClock)

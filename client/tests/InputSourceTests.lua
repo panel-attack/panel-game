@@ -76,7 +76,7 @@ local function testEachPressReadsItsKeyOfThePlayersDevice()
     local press = UIKeyPress[name]
     local player = TestInput.playerWithDevice()
     assert(not player.inputSource:isPressed(press), name .. " should not be pressed while no key is down")
-    player.inputConfiguration.isDown[keyName] = true
+    assert(player.inputConfiguration).isDown[keyName] = true
     assert(player.inputSource:isPressed(press), name .. " should be pressed on the frame " .. keyName .. " goes down")
   end
   logger.trace("passed test testEachPressReadsItsKeyOfThePlayersDevice")
@@ -92,7 +92,7 @@ end
 
 local function testStartDoesNotSelect()
   local player = TestInput.playerWithDevice()
-  player.inputConfiguration.isDown.Start = true
+  assert(player.inputConfiguration).isDown.Start = true
 
   assert(not player.inputSource:isPressed(UIKeyPress.SELECT), "start should not select")
   withKeys({{Start = "return"}}, {down = {"return"}}, function()
@@ -208,6 +208,47 @@ local function testASceneSkipsASourceWhoseDeviceAnEarlierPressReleased()
   assert(InputSource.anyPlayer:shouldDispatchInputs(), "the any-player source always has devices to read")
 end
 
+-- Holding Up and Start opens a bug report, which would move the menu's selection along
+local function testUpDoesNothingWhileStartIsHeldUntilLetGo()
+  local up = UIKeyPress.UP
+  withKeys({{Up = "i", Start = "p"}}, {}, function()
+    inputManager:keyPressed("i")
+    inputManager:update(1 / 60)
+    assert(InputSource.anyPlayer:isPressed(up), "Up alone should press")
+
+    inputManager:keyPressed("p")
+    inputManager:update(1 / 60)
+    assert(InputSource.anyPlayer:isPressed(UIKeyPress.PAUSE), "Start should still press")
+    assert(not InputSource.anyPlayer:isHeld(up), "Up should not be held while Start is")
+
+    inputManager:keyReleased("p")
+    inputManager:update(1 / 60)
+    assert(not InputSource.anyPlayer:isHeld(up), "Up should stay ignored after Start is let go")
+
+    inputManager:keyReleased("i")
+    inputManager:update(1 / 60)
+    inputManager:update(1 / 60)
+    inputManager:keyPressed("i")
+    inputManager:update(1 / 60)
+    assert(InputSource.anyPlayer:isPressed(up), "Up should press again once it was let go")
+    inputManager:keyReleased("i")
+    inputManager:update(1 / 60)
+    inputManager:update(1 / 60)
+
+    inputManager:keyPressed("p")
+    inputManager:update(1 / 60)
+    inputManager:update(1 / 60)
+    inputManager:keyPressed("i")
+    inputManager:update(1 / 60)
+    assert(not InputSource.anyPlayer:isPressed(up), "Up pressed after Start should not press")
+    inputManager:keyReleased("i")
+    inputManager:keyReleased("p")
+    inputManager:update(1 / 60)
+    inputManager:update(1 / 60)
+  end)
+end
+
+testUpDoesNothingWhileStartIsHeldUntilLetGo()
 testASceneSkipsASourceWhoseDeviceAnEarlierPressReleased()
 testPlayerSourceReadsClaimedDevice()
 testPlayerSourceKeepsIdentityAcrossDeviceSwap()

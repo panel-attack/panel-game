@@ -21,13 +21,17 @@ local WRAPPING_PADDING = {left = 0, right = 0, top = 8, bottom = 8}
 ---@field wraps boolean? whether each button is as wide as its title, in lines that wrap at the row's width, rather than all side
 --- by side and as wide as each other, see createWrapping
 
+---@class QuestionAnswer
+---@field title string localization key of the answer, or the text itself when translate is false
+---@field translate boolean? whether the title is a localization key, true when nil
+---@field onClick ButtonMenuItemAction what picking the answer does
+
 -- Lays out a row of a menu as a few buttons side by side, as wide as each other, with a selection of its own among them that
 -- left and right move. The selected button is drawn selected while the menu's selection is on the row, and takes its presses.
 -- A title too long for its button is written smaller.
 ---@class ButtonRowMenuItem : MenuItem
 ---@field buttons ButtonMenuItem[] the buttons, side by side in their order
 ---@field selectedButtonIndex integer the index of the button the row's selection is on
----@field cancel fun()? what a back on a question's cancel answer does, see createForQuestion
 ---@field onButtonSelected fun(index: integer)? called with the index of the button the row's selection moves to
 ---@overload fun(options: ButtonRowMenuItemOptions): ButtonRowMenuItem
 local ButtonRowMenuItem = class(
@@ -54,16 +58,16 @@ ButtonRowMenuItem.TYPE = "ButtonRowMenuItem"
 -- Returns the answers to a question under the card asking it: buttons sharing its width 24 apart, at least 60 high with titles
 -- at 22, the cancel answer first, on the left, and the default answer last, on the right, selected. Given what cancelling does,
 -- a back moves to the cancel answer and a back there cancels, each with the cancel sound.
----@param answers ButtonMenuItemOptions[] the options of each answer's button, in order
+---@param answers QuestionAnswer[] the answers, in order
 ---@param cancel fun()? what a back on the cancel answer does, which is what that answer does but for its sound; nil leaves backs
 --- to the elements the row is in
 ---@return ButtonRowMenuItem
 function ButtonRowMenuItem.createForQuestion(answers, cancel)
   local buttons = {}
-  for i, options in ipairs(answers) do
-    options.textSizes = ANSWER_TEXT_SIZES
-    local button = ButtonMenuItem.createForButtonRow(options)
-    button:setLayoutRule("sizing", {horizontal = button.layoutRules.sizing.horizontal, vertical = Layout.fit(ANSWER_LEAST_HEIGHT)})
+  for i, answer in ipairs(answers) do
+    local button = ButtonMenuItem.createForButtonRow({title = answer.title, translate = answer.translate,
+                                                      textSizes = ANSWER_TEXT_SIZES}, answer.onClick)
+    button:setVerticalSizing(Layout.fit(ANSWER_LEAST_HEIGHT))
     button:setLayoutRule("padding", ANSWER_PADDING)
     buttons[i] = button
   end
@@ -72,8 +76,9 @@ function ButtonRowMenuItem.createForQuestion(answers, cancel)
   row:setLayoutRule("childGap", ANSWER_GAP)
   row:selectButton(#buttons)
   if cancel then
-    row.cancel = cancel
-    row.back = ButtonRowMenuItem.goBackToCancelAnswer
+    row.back = function()
+      row:goBackToCancelAnswer(cancel)
+    end
   end
   return row
 end
@@ -95,7 +100,7 @@ end
 -- them alike
 function ButtonRowMenuItem:makeButtonsEquallyWide()
   for _, button in ipairs(self.buttons) do
-    button:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = button.layoutRules.sizing.vertical})
+    button:setHorizontalSizing(Layout.GROW)
     button.measureContentWidth = function()
       return self:measureWidestTitle()
     end
@@ -103,12 +108,13 @@ function ButtonRowMenuItem:makeButtonsEquallyWide()
 end
 
 -- Moves a question's answers to the cancel answer, the first, and cancels when the selection is already there
-function ButtonRowMenuItem:goBackToCancelAnswer()
+---@param cancel fun()
+function ButtonRowMenuItem:goBackToCancelAnswer(cancel)
   self:playCancelSfx()
   if self.selectedButtonIndex ~= 1 then
     self:selectButton(1)
   else
-    self.cancel()
+    cancel()
   end
 end
 
@@ -148,8 +154,9 @@ function ButtonRowMenuItem:selectButton(index)
   for inputSource in pairs(self.focusedFrom) do
     self:focusChild(button, inputSource)
   end
-  if self.onButtonSelected then
-    self.onButtonSelected(index)
+  local onButtonSelected = self.onButtonSelected
+  if onButtonSelected then
+    onButtonSelected(index)
   end
 end
 

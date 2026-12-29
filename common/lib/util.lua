@@ -60,25 +60,6 @@ function pairsSortedByKeys(tab)
   end
 end
 
--- Returns true if a and b have equal content
----@param a any
----@param b any
----@return boolean
-function content_equal(a, b)
-  if type(a) ~= "table" or type(b) ~= "table" then
-    return a == b
-  end
-  for i = 1, 2 do
-    for k, v in pairs(a) do
-      if b[k] ~= v then
-        return false
-      end
-    end
-    a, b = b, a
-  end
-  return true
-end
-
 -- copy the table one key deep
 ---@generic T
 ---@param tab T
@@ -169,16 +150,17 @@ end
 -- split the input string on some separator, returns table
 ---@param inputstr string
 ---@param sep string?
----@return string[]?
+---@return string[]
 function util.split(inputstr, sep)
   sep = sep or "%s"
   local t = {}
   for field, s in string.gmatch(inputstr, "([^" .. sep .. "]*)(" .. sep .. "?)") do
     table.insert(t, field)
     if s == "" then
-      return t
+      break
     end
   end
+  return t
 end
 
 -- Remove white space from the ends of a string
@@ -208,8 +190,6 @@ function dump(o, includeNewLines)
 end
 
 local metaTableForWeakKeys = { __mode = "k"}
-local metaTableForWeakValues = { __mode = "v"}
-local metaTableForWeakKeysAndValues = { __mode = "kv" }
 -- a table having weak keys means 
 --  that references to a table in the key portion of that table are ignored for the purpose of garbage collection
 --  that these tables will get collected if the reference in the key portion of the table is the only remaining reference
@@ -218,18 +198,6 @@ local metaTableForWeakKeysAndValues = { __mode = "kv" }
 function util.getWeaklyKeyedTable()
   local t = {}
   setmetatable(t, metaTableForWeakKeys)
-  return t
-end
-
-function util.getWeaklyValuedTable()
-  local t = {}
-  setmetatable(t, metaTableForWeakValues)
-  return t
-end
-
-function util.getWeakTable()
-  local t = {}
-  setmetatable(t, metaTableForWeakKeysAndValues)
   return t
 end
 

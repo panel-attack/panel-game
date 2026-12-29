@@ -21,8 +21,8 @@ local ReplayCard = class(
 ---@param self ReplayCard
 ---@param options UiElementOptions
 function(self, options)
-  self.lineLabel = ui.Label({text = "", translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = LINE_FONT_SIZE,
-                             textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE, shrinksToFit = true})
+  self.lineLabel = ui.Label({text = "", translate = false, fontSize = LINE_FONT_SIZE, shrinksToFit = true},
+                            Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.SUBTITLE)
   self:addChild(self.lineLabel)
 
   self.players = ui.UiElement({layoutRules = {sizing = GROWING_WIDTH_SIZING, layoutDirection = "topToBottom",
@@ -51,7 +51,6 @@ function ReplayCard:updateForReplay(entry, showsResults)
     self.players:addChild(ReplayCardPlayerDetails({}))
   end
   for i, line in ipairs(lines) do
-    ---@cast line ReplayCardPlayerDetails
     local isShown = i <= playerCount
     line:setHiddenAndFloating(not isShown)
     if isShown then

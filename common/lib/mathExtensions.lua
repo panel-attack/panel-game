@@ -44,9 +44,3 @@ function math.floatsEqualWithPrecision(a, b, decimalPrecision)
   local diff = math.abs(a - b)
   return diff < threshold
 end
-
----@param value number
----@return boolean
-function math.isNaN(value)
-  return value ~= value
-end

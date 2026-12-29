@@ -5,6 +5,10 @@ local InputConfigMenuScene = require("client.src.scenes.InputConfigMenuScene")
 local class = require("common.lib.class")
 local TestScreen = require("client.tests.TestScreen")
 local UIElement = require("client.src.ui.UIElement")
+local Theme = require("client.src.mods.Theme")
+local Character = require("client.src.mods.Character")
+local Stage = require("client.src.mods.Stage")
+local StageLoader = require("client.src.mods.StageLoader")
 
 -- Returns a stand-in updater running versionString of a release stream that has installedVersionStrings on disk
 -- and lists availableVersionStrings on the server, recording every version it is asked to remove
@@ -139,32 +143,6 @@ end
 
 testReleaseVersionNameWithoutAnUpdaterIsUnknown()
 
--- On a screen too short for all its rows the debug menu stays inside the overlay's padding and scrolls the rows
-local function testTheDebugMenuScrollsOnAShortScreen()
-  local Layout = require("client.src.ui.Layout")
-  local SHORT_HEIGHT = 300
-  local overlay = GAME.debugOverlay
-  local menu = overlay.content
-  local sizing = GAME.uiRoot.layoutRules.sizing
-  GAME.uiRoot:setLayoutRule("sizing", Layout.fixedSize(GAME.uiRoot.layoutRect.width, SHORT_HEIGHT))
-  overlay:open()
-  local ok, err = pcall(function()
-    GAME.uiRoot:layOut()
-    local rowsHeight = 0
-    for _, item in ipairs(menu.menuItems) do
-      rowsHeight = rowsHeight + item.layoutRect.height
-    end
-    assert(rowsHeight > SHORT_HEIGHT, "the debug menu's rows should not fit the short screen, but they take " .. rowsHeight)
-    assert(menu.layoutRect.height <= SHORT_HEIGHT - 40, "the debug menu should fit inside the overlay's padding, but is " .. menu.layoutRect.height .. " tall")
-  end)
-  overlay:close()
-  GAME.uiRoot:setLayoutRule("sizing", sizing)
-  GAME.uiRoot:layOut()
-  assert(ok, err)
-end
-
-testTheDebugMenuScrollsOnAShortScreen()
-
 -- Runs the test on a system standing in for this one: under LÖVE 12 or 11, on the operating system with the graphics card's vendor
 ---@param isLove12 boolean
 ---@param os string
@@ -288,9 +266,45 @@ local function testLoadingAgainReplacesTheNavigationStack()
   Game.resetNavigationStack(game)
 
   assert(game.navigationStack ~= firstStack, "the game has a new navigation stack")
-  assert(#game.uiRoot.children == 2, "the first stack is off the screen, but the screen has " .. #game.uiRoot.children .. " children")
+  assert(#game.uiRoot.children == 3, "the first stack is off the screen, but the screen has " .. #game.uiRoot.children .. " children")
   assert(game.uiRoot.children[1] == game.navigationStack, "the new stack is on the screen")
-  assert(game.uiRoot.children[2] == game.notificationCenter, "the notifications are drawn over it")
+  assert(game.uiRoot.children[2] == game.overlayStack, "the overlay is drawn over it")
+  assert(game.uiRoot.children[3] == game.notificationCenter, "the notifications are drawn over both")
 end
 
 testLoadingAgainReplacesTheNavigationStack()
+
+-- What mods show of the theme follows the theme the player switches to: Random's tiles, the pictures a stage leaves out and the
+-- tile made of those for a bundle of such stages
+local function testSwitchingThemesChangesTheModsThemePictures()
+  local stage = Stage("stages/GameTestsNoPictures", "GameTestsNoPictures")
+  stage:load(true)
+  local bundle = Stage("stages/GameTestsBundle", "GameTestsBundle")
+  bundle.subIds = {stage.id}
+  allStages[stage.id], allStages[bundle.id] = stage, bundle
+  stages[stage.id] = stage
+  StageLoader.loadBundleThumbnails()
+  local bundleThumbnail = bundle.images.thumbnail
+  local originalThemeId, otherThemeId = config.theme, "GameTestsTheme"
+  themes[otherThemeId] = Theme(GAME.theme.path, otherThemeId)
+
+  GAME:switchTheme(otherThemeId)
+
+  local otherTheme = themes[otherThemeId]
+  for what, images in pairs({
+    ["the random character's tile"] = {Character.getRandom().images.icon, otherTheme.images.IMG_random_character},
+    ["the random stage's tile"] = {Stage.getRandom().images.thumbnail, otherTheme.images.IMG_random_stage},
+    ["a left out thumbnail"] = {stage.images.thumbnail, otherTheme.defaultStage.images.thumbnail},
+    ["a left out background"] = {stage.images.background, otherTheme.defaultStage.images.background},
+  }) do
+    assert(images[2], "the theme switched to should have a picture for " .. what)
+    assert(images[1] == images[2], what .. " should be the picture of the theme switched to")
+  end
+  assert(bundle.images.thumbnail ~= bundleThumbnail, "a bundle's tile should be made again of the new theme's pictures")
+
+  allStages[stage.id], allStages[bundle.id], stages[stage.id] = nil, nil, nil
+  GAME:switchTheme(originalThemeId)
+  themes[otherThemeId] = nil
+end
+
+testSwitchingThemesChangesTheModsThemePictures()

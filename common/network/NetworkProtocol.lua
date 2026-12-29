@@ -9,6 +9,7 @@ local NetworkProtocol = {}
 NetworkProtocol.NETWORK_VERSION = "006"
 
 local messageEndMarker = "←J←"
+local JSON_ESCAPED_ARROW = "\\u2190"
 
 -- All the types sent by clients and servers
 -- Prefix is what is put at the front of the message
@@ -38,19 +39,12 @@ for _, value in pairs(NetworkProtocol.serverMessageTypes) do
   NetworkProtocol.serverPrefixToMessageType[value.prefix] = value
 end
 
--- Returns if the message type prefix is one of the ones that happens all the time (ping or player input) 
--- thus may be too verbose to print all the time in debug
-function NetworkProtocol.isMessageTypeVerbose(type)
-  if type == NetworkProtocol.serverMessageTypes.ping.prefix or 
-    type == NetworkProtocol.serverMessageTypes.opponentInput.prefix or 
-    type == NetworkProtocol.serverMessageTypes.secondOpponentInput.prefix then
-    return true
-  end
-  return false
-end
-
--- Creates a UTF8 message string with the type at the beginning and the end marker at the end
+-- Creates a UTF8 message string with the type at the beginning and the end marker at the end. Escapes the arrows in a
+-- JSON body, whose text, such as a bug report's log, can hold the end marker itself.
 function NetworkProtocol.markedMessageForTypeAndBody(type, body)
+  if type == NetworkProtocol.clientMessageTypes.jsonMessage.prefix then
+    body = body:gsub("←", JSON_ESCAPED_ARROW)
+  end
   return type .. body .. messageEndMarker
 end
 
@@ -80,7 +74,7 @@ function NetworkProtocol.getMessageFromString(messageBuffer, isServerMessage)
       local remainingBuffer = string.sub(messageBuffer, finishEnd+1)
       return type, message, remainingBuffer
     else
-      logger.trace("not all UTF8 data received, waiting: " .. messageBuffer)
+      logger.trace("not all UTF8 data received, waiting with " .. #messageBuffer .. " bytes")
       return nil
     end
   else

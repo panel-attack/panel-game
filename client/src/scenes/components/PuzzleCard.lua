@@ -35,9 +35,10 @@ function(self, options)
     layoutRules = {sizing = Layout.fixedSize(EDIT_BUTTON_SIZE, EDIT_BUTTON_SIZE),
                    floating = Layout.floatAt("rightTop", -EDIT_BUTTON_INSET, EDIT_BUTTON_INSET)},
     onClick = function()
-      if self.onEdit then
+      local onEdit = self.onEdit
+      if onEdit then
         self:playValidationSfx()
-        self.onEdit()
+        onEdit()
       end
     end
   })

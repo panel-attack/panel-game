@@ -51,8 +51,9 @@ end
 
 -- Gives the style file the filled part's size, where the layout and its update give it the whole track's
 function MenuSliderFill:fitStyleToFilledPart()
-  if self.loadedUIStyle then
-    self.loadedUIStyle:resize(self:getFilledWidth(), self.layoutRect.height)
+  local loadedUIStyle = self.loadedUIStyle
+  if loadedUIStyle then
+    loadedUIStyle:resize(self:getFilledWidth(), self.layoutRect.height)
   end
 end
 
@@ -80,8 +81,8 @@ function(self, options)
   self.touchMargin = TOUCH_MARGIN
   self:setLayoutRule("childGap", AMOUNT_GAP)
   self:setLayoutRule("childAlignment", Layout.CENTER_VERTICALLY)
-  self.amount = Label({text = self.formatValue(self.value), translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = AMOUNT_FONT_SIZE,
-                       textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE})
+  self.amount = Label({text = self.formatValue(self.value), translate = false, fontSize = AMOUNT_FONT_SIZE},
+                      Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.SUBTITLE)
   self.bar = MenuSliderBar({layoutRules = {sizing = {horizontal = Layout.FIT, vertical = Layout.fixed(BAR_HEIGHT)}}})
   self.fill = MenuSliderFill({layoutRules = {floating = Layout.OUT_OF_FLOW, sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}}})
   self.bar:addChild(self.fill)

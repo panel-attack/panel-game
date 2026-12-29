@@ -1,4 +1,5 @@
 require("common.lib.timezones")
+local Time = require("common.lib.Time")
 
 -- Writes dates and times in the game's language, whose texts name the months, put a date's parts in their order
 -- and say whether its clock counts 12 or 24 hours. The system's own date names follow the system's language, not the game's.
@@ -6,9 +7,9 @@ local DateFormat = {}
 
 -- Returns the date and time of the UTC time in the player's time zone
 ---@param utcTime integer
----@return osdate
+---@return CalendarDate
 function DateFormat.toLocalDate(utcTime)
-  return os.date("*t", fromUTC(utcTime)) --[[@as osdate]]
+  return Time.getDate("*t", fromUTC(utcTime))
 end
 
 -- Returns the day of the month as an ordinal, as "1st", "12th" or "23rd" in English

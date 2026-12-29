@@ -308,7 +308,8 @@ function characters_reload_graphics()
     for i = 1, #characterIds do
       local character = characterIds[i]
       local fullLoad = false
-      if character == config.character or GAME.battleRoom and GAME.battleRoom.match and ((GAME.battleRoom.match.stacks[1] and character == GAME.battleRoom.match.stacks[1].character) or (GAME.battleRoom.match.stacks[2] and character == GAME.battleRoom.match.stacks[2].character)) then
+      local battleRoom = GAME.battleRoom
+      if character == config.character or battleRoom and battleRoom.match and ((battleRoom.match.stacks[1] and character == battleRoom.match.stacks[1].character) or (battleRoom.match.stacks[2] and character == battleRoom.match.stacks[2].character)) then
         fullLoad = true
       end
       characters[character]:graphics_init(fullLoad, false)

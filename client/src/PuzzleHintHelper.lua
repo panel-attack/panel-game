@@ -26,16 +26,18 @@ local PuzzleHintHelper = class(
 
 ---Parse the compressed solution into input array and extract swap positions
 function PuzzleHintHelper:parseSolution()
-  if not self.puzzle.solution then
+  local solution = self.puzzle.solution
+  if not solution then
     return
   end
   
-  local decompressedInputs = InputCompression.decompressInputString2(self.puzzle.solution)
-  self.solutionInputs = {}
+  local decompressedInputs = InputCompression.decompressInputString2(solution)
+  local solutionInputs = {}
   
   for i = 1, #decompressedInputs do
-    self.solutionInputs[i] = string.sub(decompressedInputs, i, i)
+    solutionInputs[i] = string.sub(decompressedInputs, i, i)
   end
+  self.solutionInputs = solutionInputs
   
   self:extractSwapPositions()
 end
@@ -134,12 +136,6 @@ end
 ---@return boolean
 function PuzzleHintHelper:isMovePuzzle()
   return self.puzzle.puzzleType == "moves"
-end
-
----Get total number of swaps in solution
----@return integer
-function PuzzleHintHelper:getSolutionSwapCount()
-  return self.solutionSwapPositions and #self.solutionSwapPositions or 0
 end
 
 return PuzzleHintHelper

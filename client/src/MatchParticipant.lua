@@ -16,6 +16,7 @@ local ModController = require("client.src.mods.ModController")
 ---@field panelId string id of the panelSet used to source shock garbage images
 ---@field wantsReady boolean
 ---@field attackEngineSettings table
+---@field inputMethod InputMethod? how a player plays, nil for a participant that isn't one
 ---@field lockCharacterAndStage boolean? if true, prevents character and stage from being refreshed between matches
 
 ---@class MatchParticipant
@@ -29,7 +30,6 @@ local ModController = require("client.src.mods.ModController")
 ---@field human boolean if the participant is a human
 ---@field isLocal boolean if the participant is controlled by a local player
 ---@field playerNumber integer the (external) id for the player within the room; used to assign server messages to the correct player when spectating
----@field stack ClientStack?
 
 -- a match participant represents the minimum spec for a what constitutes a "player" in a battleRoom / match
 ---@class MatchParticipant : Signal
@@ -123,6 +123,19 @@ function MatchParticipant:setCharacter(characterId)
   end
   -- even if it's the same character as before, refresh the pick, cause it could be bundle or random
   self:refreshCharacter()
+end
+
+-- Picks the character along with the stage and the panels it names, where they are installed
+---@param characterId string
+function MatchParticipant:setCharacterWithStageAndPanels(characterId)
+  local character = characters[characterId]
+  if character.panels and panels[character.panels] then
+    self:setPanels(character.panels)
+  end
+  if character.stage and stages[character.stage] then
+    self:setStage(character.stage)
+  end
+  self:setCharacter(characterId)
 end
 
 function MatchParticipant:refreshCharacter()
@@ -237,9 +250,34 @@ function MatchParticipant:isHuman()
   return self.human
 end
 
+-- Returns whether the participant is a person playing on this device by touch
+---@return boolean
+function MatchParticipant:isLocalTouchPlayer()
+  return self.isLocal and self.human and self.settings.inputMethod == "touch"
+end
+
+-- Returns the participant's own settings for its stack, none for a participant that isn't human
+---@return StackSettings
+function MatchParticipant:getStackSettings()
+  return {}
+end
+
+-- Gives up the input device the participant plays with, for one that plays with a device
+function MatchParticipant:unrestrictInputs()
+end
+
+-- Adds the engine stack the participant plays to the match
+---@param match Match
+---@param stackSettings StackSettings
+---@return BaseStack
+function MatchParticipant:createEngineStack(match, stackSettings)
+  error("Did not implement createEngineStack")
+end
+
 ---@param engineStack BaseStack
+---@param stackSettings StackSettings
 ---@return PlayerStack | ChallengeModePlayerStack
-function MatchParticipant:createClientStack(engineStack)
+function MatchParticipant:createClientStack(engineStack, stackSettings)
   error("Did not implement createClientStack")
 end
 

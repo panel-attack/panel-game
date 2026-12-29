@@ -44,7 +44,7 @@ function ReplayVersionMenu:getChangeCount()
 end
 
 ---@param entry ReplayEntry
----@return ReplayBrowserRow?
+---@return ReplayOpeningRow?
 function ReplayVersionMenu:getRowTowards(entry)
   self.library:listNamesNow(self.path)
   local folderRow = ReplayFolderMenu.getRowTowards(self, entry)

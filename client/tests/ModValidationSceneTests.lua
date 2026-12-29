@@ -72,7 +72,22 @@ local function testTheWarningIsLeftWithAContinueButton()
   assert(popped, "Selecting Continue should leave the warning")
 end
 
+-- The screen is in the player's language, and names each mod and its path in all of them
+local function testTheWarningIsTranslated()
+  for _, languageCode in ipairs(Localization:get_list_codes()) do
+    for _, key in ipairs({"mod_errors_mod", "mod_errors_file"}) do
+      local text = Localization.localize(languageCode, key, "Broken", "themes/Broken")
+      assert(text:find("Broken", 1, true) and text:find("themes/Broken", 1, true), key .. " in " .. languageCode .. " is " .. text)
+    end
+    for _, key in ipairs({"mod_errors_left_out", "hint_continue"}) do
+      local text = Localization.localize(languageCode, key)
+      assert(text:sub(1, 1) ~= "#", key .. " has no " .. languageCode .. " translation")
+    end
+  end
+end
+
 testEachProblemOfAModIsOnItsOwnLine()
+testTheWarningIsTranslated()
 testModsAreListedInPathOrder()
 testAnInvalidFileIsListedByItsPath()
 testTheSceneListsTheInvalidMods()

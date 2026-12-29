@@ -244,21 +244,27 @@ local function testTappingTheTopBarsBackArrowGoesBack()
   logger.trace("passed test testTappingTheTopBarsBackArrowGoesBack")
 end
 
+-- Presses and releases the key, then updates twice so later tests don't find it down
+---@param key string
+local function tapKey(key)
+  inputManager:keyPressed(key, key, false)
+  inputManager:keyReleased(key, key)
+  inputManager:update(1 / 60)
+  inputManager:update(1 / 60)
+end
+
 local function testTheDeviceAndConfigurationUsedLastAreKnown()
   withLastDevice(nil, nil, function()
     inputManager:mouseMoved(10, 10)
     assertEqual(inputManager.lastDeviceType, "touch", "The device used last after moving the mouse")
-    inputManager:keyPressed("f13", "f13", false)
-    inputManager:keyReleased("f13", "f13")
+    tapKey("f13")
     assertEqual(inputManager.lastDeviceType, "keyboard", "The device used last after pressing a key")
   end)
   withLastDevice(nil, nil, function()
     withSwapsBound("f14", "f15", function()
-      inputManager:keyPressed("f14", "f14", false)
-      inputManager:keyReleased("f14", "f14")
+      tapKey("f14")
       assertEqual(inputManager.lastConfigurationIndex, 1, "The configuration used last after pressing a key it binds")
-      inputManager:keyPressed("f13", "f13", false)
-      inputManager:keyReleased("f13", "f13")
+      tapKey("f13")
       assertEqual(inputManager.lastConfigurationIndex, 1, "The configuration used last after pressing a key none binds")
     end)
   end)
@@ -283,12 +289,10 @@ local function testAnOnScreenKeyboardsKeysLeaveTouchTheDeviceUsedLast()
   end
   local typeWhileTyping, typeAfterTyping
   withLastDevice("touch", nil, function()
-    inputManager:keyPressed("f13", "f13", false)
-    inputManager:keyReleased("f13", "f13")
+    tapKey("f13")
     typeWhileTyping = inputManager.lastDeviceType
     isTyping = false
-    inputManager:keyPressed("f13", "f13", false)
-    inputManager:keyReleased("f13", "f13")
+    tapKey("f13")
     typeAfterTyping = inputManager.lastDeviceType
   end)
   love.keyboard.hasScreenKeyboard, love.keyboard.hasTextInput = hasScreenKeyboard, hasTextInput
@@ -429,11 +433,11 @@ local function testTheHintBarIsDrawnForTheDeviceOnTheFrameItChanges()
     end)
     withLastDevice("touch", nil, function()
       bar:update(0)
-      assertEqual(bar.loadedUIStyle.state, "hidden", "The drawn state on the frame touch is used")
+      assertEqual(assert(bar.loadedUIStyle).state, "hidden", "The drawn state on the frame touch is used")
     end)
     withLastDevice("keyboard", nil, function()
       bar:update(0)
-      assertEqual(bar.loadedUIStyle.state, "default", "The drawn state on the frame a keyboard is used again")
+      assertEqual(assert(bar.loadedUIStyle).state, "default", "The drawn state on the frame a keyboard is used again")
     end)
   end)
   logger.trace("passed test testTheHintBarIsDrawnForTheDeviceOnTheFrameItChanges")
@@ -468,6 +472,24 @@ local function testTheTabHintNamesBothWays()
   logger.trace("passed test testTheTabHintNamesBothWays")
 end
 
+-- Hints that don't fit the bar stop a debug build, so laying them out is the check
+local function testTheHintsFitANarrowScreenInEveryLanguage()
+  local languageCode = Localization:get_language()
+  for _, code in ipairs(Localization:get_list_codes()) do
+    GAME:setLanguage(code)
+    local stack, bar = hintsOver({"leave", "open"})
+    withLastDevice("keyboard", nil, function()
+      withPlaced(stack, 320, 48, function()
+        bar:update(0)
+        GAME.uiRoot:layOut()
+        assert(not bar.hints[1].label.isCut, "the whole name shows in " .. code)
+      end)
+    end)
+  end
+  GAME:setLanguage(languageCode)
+  logger.trace("passed test testTheHintsFitANarrowScreenInEveryLanguage")
+end
+
 -- The hint bar writes its names again in a language picked, in that language's font, as the scenes do when the language changes
 local function testTheHintBarFollowsTheLanguage()
   local stack, bar = backAndOpenHints()
@@ -477,6 +499,7 @@ local function testTheHintBarFollowsTheLanguage()
       bar:update(0)
       GAME:setLanguage("JP")
       bar:update(0)
+      GAME.uiRoot:layOut()
       local label = bar.hints[2].label
       assert(label.drawable:getFont() == label:getFont(), "the open hint's name is written in the font of the language picked")
     end)
@@ -497,6 +520,7 @@ local function testAHintKeptFromBeforeFollowsTheLanguage()
       GAME:setLanguage("JP")
       bar:update(0)
       bar:setActions({"back", "open"})
+      GAME.uiRoot:layOut()
       local label = bar.hints[2].label
       local isInLanguage = label.drawable:getFont() == label:getFont()
       GAME:setLanguage(languageCode)
@@ -519,14 +543,16 @@ local function testALeaderboardLineFitsALongRank()
   local rankShownSize, ratingShownSize = rank.shownFontSize, rating.shownFontSize
   local rankWidth, rankColumnWidth = rank.layoutRect.width, rank.parent.layoutRect.width
   local ratingRight = rating:getScreenPos() + rating.layoutRect.width
+  assert(picture)
   local pictureLeft = picture:getScreenPos()
   local pictureRight = pictureLeft + picture.layoutRect.width
   local ratingNeededWidth = rating:getFont():getWidth("9999")
   local ratingWidth = rating.layoutRect.width
-  local lineInnerRight = line:getScreenPos() + line.layoutRect.width - line.layoutRules.padding.right
+  local lineInnerRight = line:getScreenPos() + line.layoutRect.width - assert(line.layoutRules.padding).right
   local name = line.title
   line:detach()
   for _, label in ipairs({rank, rating}) do
+    assert(name)
     assert(label.fontName == name.fontName and label.fontSize == name.fontSize and label.textColor == name.textColor,
            "the rank and the rating are written as the name is")
   end
@@ -560,5 +586,6 @@ testAHintsButtonIsAtLeastRound()
 testTheHintBarHidesForTouch()
 testTheHintBarIsDrawnForTheDeviceOnTheFrameItChanges()
 testTheTabHintNamesBothWays()
+testTheHintsFitANarrowScreenInEveryLanguage()
 testTheHintBarFollowsTheLanguage()
 testAHintKeptFromBeforeFollowsTheLanguage()

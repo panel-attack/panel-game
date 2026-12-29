@@ -15,8 +15,7 @@ local assertEqual = TestUtils.assertEqual
 ---@param showsLength boolean?
 ---@return FieldMenuItem
 local function layOutNameRow(showsLength)
-  local row = FieldMenuItem({title = "Name", translate = false, field = InputField({value = "ab", charLimit = 16}),
-                             showsLength = showsLength})
+  local row = FieldMenuItem({title = "Name", translate = false}, InputField({value = "ab", charLimit = 16}), {showsLength = showsLength})
   row:layOut()
   return row
 end
@@ -34,10 +33,25 @@ end
 
 -- An empty field keeps the height of a line of text rather than closing up
 local function anEmptyFieldInARowIsALineHigh()
-  local row = FieldMenuItem({title = "Name", translate = false, field = InputField({})})
+  local row = FieldMenuItem({title = "Name", translate = false}, InputField({}))
   row:layOut()
   assertEqual(row.field.layoutRect.height, 40, "The empty field's height")
   logger.trace("passed test anEmptyFieldInARowIsALineHigh")
+end
+
+-- A field that wraps has all the room beside the title before anything is written in it, so typing never widens it
+local function aWrappingFieldIsAsWideEmptyAsFull()
+  local widths = {}
+  for i, value in ipairs({"", string.rep("word ", 60)}) do
+    local row = FieldMenuItem({title = "Name", translate = false}, InputField({value = value, charLimit = 1000, wrapsText = true}))
+    local parent = UiElement({layoutRules = {sizing = Layout.fixedSize(760, 400)}})
+    row:setLayoutRule("sizing", {horizontal = Layout.GROW})
+    parent:addChild(row)
+    parent:layOut()
+    widths[i] = row.field.layoutRect.width
+  end
+  assertEqual(widths[1], widths[2], "The empty field's width beside the full one's")
+  logger.trace("passed test aWrappingFieldIsAsWideEmptyAsFull")
 end
 
 local function selectingAFieldRowStartsTypingIntoItsField()
@@ -74,11 +88,11 @@ end
 -- The line under the title shows how much of its limit the field's value takes, following what is typed
 local function aFieldRowShowsTheLengthOfItsValue()
   local row = layOutNameRow(true)
-  assertEqual(row.subtitle.text, "(2/16)", "The length shown")
+  assertEqual(assert(row.subtitle).text, "(2/16)", "The length shown")
   row.field:startEditing()
   row.field:textInput("c")
   row:update(0)
-  assertEqual(row.subtitle.text, "(3/16)", "The length shown after typing")
+  assertEqual(assert(row.subtitle).text, "(3/16)", "The length shown after typing")
   row.field:stopEditing()
   logger.trace("passed test aFieldRowShowsTheLengthOfItsValue")
 end
@@ -90,7 +104,7 @@ local function aTouchOffAFieldsRowEndsItsTyping()
   list:setSuggestions({{text = "Rattles", pick = function()
     picked = true
   end}})
-  local row = FieldMenuItem({title = "Name", translate = false, field = InputField({value = "ab"}), suggestionList = list})
+  local row = FieldMenuItem({title = "Name", translate = false}, InputField({value = "ab"}), {suggestionList = list})
   row:setLayoutRule("floating", Layout.floatAt("leftTop", 0, 100))
   GAME.uiRoot:addChild(row)
   row.field:startEditing()
@@ -123,8 +137,8 @@ end
 -- The field outlives its row, so a menu showing its rows again moves it into the new row
 local function aNewRowTakesTheFieldFromTheOldOne()
   local field = InputField({value = "ab"})
-  local oldRow = FieldMenuItem({title = "Name", translate = false, field = field})
-  local newRow = FieldMenuItem({title = "Name", translate = false, field = field})
+  local oldRow = FieldMenuItem({title = "Name", translate = false}, field)
+  local newRow = FieldMenuItem({title = "Name", translate = false}, field)
   assert(field.parent == newRow, "the field is in the new row")
   for _, child in ipairs(oldRow.children) do
     assert(child ~= field, "the old row no longer holds the field")
@@ -136,7 +150,7 @@ end
 local function aFieldRowScrolledOutOfViewHidesItsSuggestions()
   local list = FieldSuggestionList({buttons = {}})
   list:setSuggestions({{text = "Rattles", pick = function() end}})
-  local row = FieldMenuItem({title = "Name", translate = false, field = InputField({value = "ab"}), suggestionList = list})
+  local row = FieldMenuItem({title = "Name", translate = false}, InputField({value = "ab"}), {suggestionList = list})
   local menu = UiElement({layoutRules = {sizing = Layout.fixedSize(800, 100), clip = {vertical = true},
                                          layoutDirection = "topToBottom", floating = Layout.floatAt("leftTop", 0, 100)}})
   menu:addChild(row)
@@ -165,6 +179,7 @@ end
 logger.info("running FieldMenuItemTests")
 aFieldRowHasItsTitleLeftAndItsFieldRight()
 anEmptyFieldInARowIsALineHigh()
+aWrappingFieldIsAsWideEmptyAsFull()
 selectingAFieldRowStartsTypingIntoItsField()
 aTapOnAFieldRowsTitleStartsTypingIntoItsField()
 aFieldRowShowsTheLengthOfItsValue()

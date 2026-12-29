@@ -258,7 +258,10 @@ end
 local function testPopToGoesBackToTheSceneItself()
   local bottom, first, second, top = CountingScene("Bottom"), CountingScene("Same"), CountingScene("Same"), CountingScene("Top")
   local navigationStack = NavigationStack({})
-  navigationStack:pushAll({bottom, first, second, top})
+  navigationStack:push(bottom)
+  navigationStack:push(first)
+  navigationStack:push(second)
+  navigationStack:push(top)
   local isCallbackRun = false
 
   navigationStack:popTo(first, nil, function()
@@ -277,7 +280,10 @@ local function testPopToLowestGoesBackToTheLowestSceneOfTheClass()
   end, CountingScene)
   local bottom, lowest, upper, top = namedScene("Bottom"), CountingScene("Lowest"), CountingScene("Upper"), SubScene("Top")
   local navigationStack = NavigationStack({})
-  navigationStack:pushAll({bottom, lowest, upper, top})
+  navigationStack:push(bottom)
+  navigationStack:push(lowest)
+  navigationStack:push(upper)
+  navigationStack:push(top)
 
   navigationStack:popToLowest(CountingScene)
 
@@ -293,7 +299,9 @@ end
 local function testPopFromTakesTheSceneOffWithTheScenesAboveIt()
   local bottom, owner, ownersPage = CountingScene("Bottom"), CountingScene("Owner"), CountingScene("OwnersPage")
   local navigationStack = NavigationStack({})
-  navigationStack:pushAll({bottom, owner, ownersPage})
+  navigationStack:push(bottom)
+  navigationStack:push(owner)
+  navigationStack:push(ownersPage)
 
   navigationStack:popFrom(owner)
 
@@ -306,7 +314,9 @@ local function testReplaceFromReplacesTheSceneAndTheScenesAboveIt()
   local bottom, owner, ownersPage = CountingScene("Bottom"), CountingScene("Owner"), CountingScene("OwnersPage")
   local replacement = CountingScene("Replacement")
   local navigationStack = NavigationStack({})
-  navigationStack:pushAll({bottom, owner, ownersPage})
+  navigationStack:push(bottom)
+  navigationStack:push(owner)
+  navigationStack:push(ownersPage)
 
   navigationStack:replaceFrom(owner, replacement)
 
@@ -314,25 +324,6 @@ local function testReplaceFromReplacesTheSceneAndTheScenesAboveIt()
   assert(navigationStack:getActiveScene() == replacement, "the new scene should be active")
   assert(replacement.enterCount == 1, "the new scene should be entered once, not " .. replacement.enterCount .. " times")
   assert(owner.leaveCount == 1 and ownersPage.leaveCount == 1, "the replaced scenes should be left once")
-end
-
--- pushAll opens several scenes in one step, as a link deep into a menu does: each is entered, and only the last is shown
-local function testPushAllPutsTheScenesOnInOrderAndShowsTheLast()
-  local bottom = CountingScene("Bottom")
-  local month, day, group = CountingScene("Month"), CountingScene("Day"), CountingScene("Group")
-  local navigationStack = NavigationStack({})
-  navigationStack:push(bottom)
-
-  navigationStack:pushAll({month, day, group})
-
-  assert(#navigationStack.scenes == 4 and navigationStack.scenes[2] == month and navigationStack.scenes[3] == day,
-         "the scenes should be on the stack in their order")
-  assert(navigationStack:getActiveScene() == group, "the last scene should be active")
-  for name, scene in pairs({Month = month, Day = day, Group = group}) do
-    assert(scene.enterCount == 1, name .. " should be entered once, not " .. scene.enterCount .. " times")
-  end
-  assert(group.refreshCount == 1 and month.refreshCount == 0 and day.refreshCount == 0, "only the scene shown is refreshed")
-  assert(isTheOnlySceneInTheTree(navigationStack, group), "only the last scene is in the tree")
 end
 
 -- A scene pushed or put in place of another is entered once it is the active one
@@ -361,9 +352,6 @@ local function testAScenePutOnWithATransitionIsEnteredOnceItIsShown()
   local changes = {
     push = function(stack, scene, transition)
       stack:push(scene, transition)
-    end,
-    pushAll = function(stack, scene, transition)
-      stack:pushAll({scene}, transition)
     end,
     replace = function(stack, scene, transition)
       stack:replace(scene, transition)
@@ -407,7 +395,10 @@ local function testThePathNamesTheTitledScenesBelowAScene()
   local home, settings, audio = CountingScene("Home"), CountingScene("Settings", "Settings"), CountingScene("Audio", "Audio")
   local musicTest = CountingScene("MusicTest", "Music test")
   local navigationStack = NavigationStack({})
-  navigationStack:pushAll({home, settings, audio, musicTest})
+  navigationStack:push(home)
+  navigationStack:push(settings)
+  navigationStack:push(audio)
+  navigationStack:push(musicTest)
 
   local path = navigationStack:getPath(musicTest)
   assert(#path == 2 and path[1] == "Settings" and path[2] == "Audio", "the path is " .. table.concat(path, ", "))
@@ -419,7 +410,10 @@ local function testThePathNamesTheTitledScenesBelowAScene()
   day.namesSceneBelow = true
   local group = CountingScene("Group", "Endless")
   navigationStack:popTo(home)
-  navigationStack:pushAll({replays, month, day, group})
+  navigationStack:push(replays)
+  navigationStack:push(month)
+  navigationStack:push(day)
+  navigationStack:push(group)
   path = navigationStack:getPath(group)
   assert(#path == 2 and path[1] == "Replays" and path[2] == "Sat Dec 5 2026", "the path is " .. table.concat(path, ", "))
 end
@@ -521,6 +515,19 @@ local function testAChangeCuttingIntoATransitionRunsItsCallback()
   end
 end
 
+-- A scene whose hints name an action for opening something while it offers to
+---@class OfferingScene : Scene
+---@field offersOpen boolean
+---@overload fun(): OfferingScene
+local OfferingScene = class(function(self)
+  self.name = "Offering"
+  self.offersOpen = false
+end, Scene)
+
+function OfferingScene:getHintActions()
+  return self.offersOpen and {"back", "open"} or {"back"}
+end
+
 -- An element whose scene offers to open something from the element's second update on
 local OfferChanger = class(function(self, options)
   self.scene = options.scene
@@ -537,10 +544,7 @@ end
 
 -- A hint the scene's ui adds while the stack updates is drawn the same frame, though the hint bar had its update already
 local function testAHintAddedByTheScenesUiUpdateIsDrawnTheSameFrame()
-  local scene = namedScene("Offering")
-  function scene:getHintActions()
-    return self.offersOpen and {"back", "open"} or {"back"}
-  end
+  local scene = OfferingScene()
   scene.uiRoot:addChild(OfferChanger({scene = scene}))
   local navigationStack = NavigationStack({})
   navigationStack:push(scene)
@@ -612,7 +616,6 @@ testPopToGoesBackToTheSceneItself()
 testPopToLowestGoesBackToTheLowestSceneOfTheClass()
 testPopFromTakesTheSceneOffWithTheScenesAboveIt()
 testReplaceFromReplacesTheSceneAndTheScenesAboveIt()
-testPushAllPutsTheScenesOnInOrderAndShowsTheLast()
 testPushAndReplaceEnterTheNewSceneOnceItIsActive()
 testThePathNamesTheTitledScenesBelowAScene()
 testACrumbNamesTheTwoNearestScenesBelow()

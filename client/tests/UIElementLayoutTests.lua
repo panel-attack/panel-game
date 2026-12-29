@@ -317,8 +317,8 @@ local function testSettingARuleLeavesTheGivenRulesAsTheyWere()
   first:setLayoutRule("childGap", 8)
   first:setFixedSize(80, 10)
 
-  assert(given.childGap == 4 and given.sizing.horizontal.min == 50, "rules given to many elements, like a layout file's, stay as they were")
-  assert(second.layoutRules.sizing == given.sizing and first.layoutRules.sizing.horizontal.min == 80)
+  assert(given.childGap == 4 and assert(given.sizing.horizontal).min == 50, "rules given to many elements, like a layout file's, stay as they were")
+  assert(second.layoutRules.sizing == given.sizing and assert(assert(first.layoutRules.sizing).horizontal).min == 80)
   logger.trace("passed test testSettingARuleLeavesTheGivenRulesAsTheyWere")
 end
 
@@ -326,12 +326,36 @@ local function testSettingTheSameFixedSizeChangesNothing()
   local root = element({})
   root:setFixedSize(40, 30)
   root:layOut()
-  local sizing = root.layoutRules.sizing
+  local sizing = assert(root.layoutRules.sizing)
   root:setFixedSize(40, 30)
   assert(not root.layoutDirty, "the same size marks no change")
   root:setFixedSize(50, 30)
-  assert(root.layoutDirty and root.layoutRules.sizing ~= sizing and sizing.horizontal.min == 40, "a new size replaces the sizing")
+  assert(root.layoutDirty and root.layoutRules.sizing ~= sizing and assert(sizing.horizontal).min == 40, "a new size replaces the sizing")
   logger.trace("passed test testSettingTheSameFixedSizeChangesNothing")
+end
+
+local function testSizingOneAxisKeepsTheOther()
+  local given = {sizing = fixedSize(50, 10)}
+  local sized = element(given)
+
+  sized:setHorizontalSizing(GROW)
+  local widened = assert(sized.layoutRules.sizing)
+  assert(widened.horizontal == GROW and widened.vertical == given.sizing.vertical, "a new width keeps the height")
+  sized:setVerticalSizing(GROW)
+  local grown = assert(sized.layoutRules.sizing)
+  assert(grown.horizontal == GROW and grown.vertical == GROW, "a new height keeps the width")
+  assert(given.sizing.horizontal ~= GROW and given.sizing.vertical ~= GROW, "the sizing given stays as it was")
+end
+
+local function testSizingOneAxisOfAnElementWithoutASizing()
+  local wide, high = element({}), element({})
+
+  wide:setHorizontalSizing(GROW)
+  high:setVerticalSizing(GROW)
+
+  local wideSizing, highSizing = assert(wide.layoutRules.sizing), assert(high.layoutRules.sizing)
+  assert(wideSizing.horizontal == GROW and wideSizing.vertical == nil, "the height still fits the content")
+  assert(highSizing.vertical == GROW and highSizing.horizontal == nil, "the width still fits the content")
 end
 
 local function testChangingTheLayoutWhileItIsLaidOutIsAnError()
@@ -379,5 +403,7 @@ testOnlyClaysRulesCanBeSet()
 testOnlyClaysRulesCanBeGiven()
 testSettingARuleLeavesTheGivenRulesAsTheyWere()
 testSettingTheSameFixedSizeChangesNothing()
+testSizingOneAxisKeepsTheOther()
+testSizingOneAxisOfAnElementWithoutASizing()
 testChangingTheLayoutWhileItIsLaidOutIsAnError()
 testOnlyARootIsLaidOut()

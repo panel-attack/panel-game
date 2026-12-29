@@ -112,7 +112,7 @@ end
 
 testTheIconShowsOnlyWhileWarning()
 
-local function testTheCardIsTwoGridCellsWideAndOneTallUnlessItFills()
+local function testTheCardIsItsOwnSizeUnlessItFills()
   pings = {[1] = SLOW, [2] = FINE}
   local warning = warningFor()
 
@@ -122,10 +122,9 @@ local function testTheCardIsTwoGridCellsWideAndOneTallUnlessItFills()
   local rect = warning.layoutRect
   assert(rect.width == ConnectionWarning.WIDTH and rect.height == ConnectionWarning.HEIGHT,
     "the card should be " .. ConnectionWarning.WIDTH .. "x" .. ConnectionWarning.HEIGHT .. ", not " .. rect.width .. "x" .. rect.height)
-  assert(ConnectionWarning.WIDTH == 184 and ConnectionWarning.HEIGHT == 84, "the card should match a 2x1 element of the room's 100 unit grid with 8 margins")
 end
 
-testTheCardIsTwoGridCellsWideAndOneTallUnlessItFills()
+testTheCardIsItsOwnSizeUnlessItFills()
 
 local function testAFillingCardTakesTheSizeOfWhatItIsIn()
   pings = {[1] = FINE, [2] = SLOW}
@@ -268,19 +267,6 @@ local function testAWarningOnlyCardIsHiddenWhileEveryConnectionIsFine()
 end
 
 testAWarningOnlyCardIsHiddenWhileEveryConnectionIsFine()
-
-local function testAnAlwaysShownCardShowsThePingsWithoutTheIconWhileConnectionsAreFine()
-  pings = {[1] = FINE, [2] = FINE}
-  local warning = ConnectionWarning({players = {{publicId = 1, name = "Ann"}}, pingOf = pingOf, alwaysShown = true})
-
-  warning:refresh()
-
-  assert(warning:isShown(), "an always shown card should show while every connection is fine")
-  assert(not warning.icon.isVisible, "without a warning there should be no warning icon")
-  assert(warning.rows[1].ping == "38 ms", "the card should list the pings, got " .. tostring(warning.rows[1].ping))
-end
-
-testAnAlwaysShownCardShowsThePingsWithoutTheIconWhileConnectionsAreFine()
 
 local function testTheCardIsTitledNetworkLatency()
   assert(ConnectionWarning.title() == loc("ss_network_latency"), "the title should come from the localization")

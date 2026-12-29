@@ -40,10 +40,11 @@ end
 -- Keeps the replays read so far, oldest first, to check first
 function ReplaySearch:begin()
   self.hasBegun = true
-  self.firstEntries = {}
+  local firstEntries = {}
   for i, entry in ipairs(self.library.all:getSortedEntries()) do
-    self.firstEntries[i] = entry
+    firstEntries[i] = entry
   end
+  self.firstEntries = firstEntries
   self.checkedCount = #self.library.entries
 end
 

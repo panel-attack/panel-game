@@ -36,39 +36,30 @@ MenuCard.TYPE = "MenuCard"
 MenuCard.uiStyle = "MenuCard"
 
 -- Returns the name of what the card shows, such as a puzzle, in the theme's heading font, shrinking to fit the card's width
----@param options LabelTextOptions
+---@param options LabelOptions
 ---@return Label
 function MenuCard.createHeading(options)
-  ---@cast options LabelOptions
-  options.fontName = Theme.FONT_NAMES.HEADING
   options.fontSize = HEADING_FONT_SIZE
-  options.textColorName = Theme.TEXT_COLOR_NAMES.NORMAL
   options.shrinksToFit = true
-  return Label(options)
+  return Label(options, Theme.FONT_NAMES.HEADING, Theme.TEXT_COLOR_NAMES.NORMAL)
 end
 
 -- Returns the small line over a heading naming what kind of thing it is, such as Garbage Pattern, in the theme's strong font
 -- and accent color
----@param options LabelTextOptions
+---@param options LabelOptions
 ---@return Label
 function MenuCard.createSmallLabel(options)
-  ---@cast options LabelOptions
-  options.fontName = Theme.FONT_NAMES.STRONG
   options.fontSize = SMALL_LABEL_FONT_SIZE
-  options.textColorName = Theme.TEXT_COLOR_NAMES.ACCENT
-  return Label(options)
+  return Label(options, Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.ACCENT)
 end
 
 -- Returns a description of what the card shows in the theme's body font and subtitle color, wrapping at the card's width
----@param options LabelTextOptions
+---@param options LabelOptions
 ---@return Label
 function MenuCard.createDescription(options)
-  ---@cast options LabelOptions
-  options.fontName = Theme.FONT_NAMES.BODY
   options.fontSize = DESCRIPTION_FONT_SIZE
-  options.textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE
   options.wrapWidth = DESCRIPTION_MOST_WIDTH
-  return Label(options)
+  return Label(options, Theme.FONT_NAMES.BODY, Theme.TEXT_COLOR_NAMES.SUBTITLE)
 end
 
 -- Returns a card of text, such as a question or a welcome: 26 in from its sides and 22 from its top and bottom
@@ -80,48 +71,41 @@ function MenuCard.createForText()
 end
 
 -- Returns the heading of a card of text, such as a welcome, in the theme's heading font at 28, shrinking to fit the card's width
----@param options LabelTextOptions
+---@param options LabelOptions
 ---@return Label
 function MenuCard.createTextHeading(options)
-  ---@cast options LabelOptions
-  options.fontName = Theme.FONT_NAMES.HEADING
   options.fontSize = TEXT_HEADING_FONT_SIZE
-  options.textColorName = Theme.TEXT_COLOR_NAMES.NORMAL
   options.shrinksToFit = true
-  return Label(options)
+  return Label(options, Theme.FONT_NAMES.HEADING, Theme.TEXT_COLOR_NAMES.NORMAL)
 end
 
 -- Returns a label of the text that fills the width of the card it is in and wraps there
 ---@param options LabelOptions
+---@param fontName ThemeFontName
+---@param textColorName ThemeTextColorName
 ---@return Label
-local function createWrappingAtCardWidth(options)
+local function createWrappingAtCardWidth(options, fontName, textColorName)
   options.wraps = true
-  local label = Label(options)
+  local label = Label(options, fontName, textColorName)
   label:setLayoutRule("sizing", {horizontal = Layout.GROW})
   return label
 end
 
 -- Returns a paragraph of a card of text in the theme's body font at 18 and subtitle color, wrapping at the card's width
----@param options LabelTextOptions
+---@param options LabelOptions
 ---@return Label
 function MenuCard.createParagraph(options)
-  ---@cast options LabelOptions
-  options.fontName = Theme.FONT_NAMES.BODY
   options.fontSize = PARAGRAPH_FONT_SIZE
-  options.textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE
-  return createWrappingAtCardWidth(options)
+  return createWrappingAtCardWidth(options, Theme.FONT_NAMES.BODY, Theme.TEXT_COLOR_NAMES.SUBTITLE)
 end
 
 -- Returns a warning in a card of text, such as what not to do with an ID: a paragraph in the theme's strong font and normal color
 -- at 18, wrapping at the card's width
----@param options LabelTextOptions
+---@param options LabelOptions
 ---@return Label
 function MenuCard.createWarning(options)
-  ---@cast options LabelOptions
-  options.fontName = Theme.FONT_NAMES.STRONG
   options.fontSize = PARAGRAPH_FONT_SIZE
-  options.textColorName = Theme.TEXT_COLOR_NAMES.NORMAL
-  return createWrappingAtCardWidth(options)
+  return createWrappingAtCardWidth(options, Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
 end
 
 -- Returns a row holding the tiles side by side, 8 apart, sharing the card's width

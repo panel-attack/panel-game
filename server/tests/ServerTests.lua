@@ -8,6 +8,8 @@ local Leaderboard = require("server.Leaderboard")
 local GameModes = require("common.data.GameModes")
 local tableUtils = require("common.lib.tableUtils")
 local LeagueLadder = require("common.data.LeagueLadder")
+local Player = require("server.Player")
+local MockConnection = require("server.tests.MockConnection")
 
 local function testLogin()
   local server = ServerTesting.getTestServer()
@@ -22,7 +24,6 @@ local function testLogin()
   assert(server.connectionNumberIndex == 2)
   local p = server.connectionToPlayer[bob.connection]
   assert(p)
-  assert(server.nameToConnectionIndex["Bob"] == 1)
   assert(server.nameToPlayer["Bob"] == p)
   local message = bob.connection.outgoingMessageQueue:pop()
   assert(message and message.messageText.type == "loginResponse" and message.messageText.content.approved)
@@ -129,7 +130,7 @@ local function testGameplay()
   assert(message.content.players and tableUtils.length(message.content.players) == 3)
   assert(tableUtils.length(message.content.rooms) == 1)
   local roomNumber, lobbyRoomV2 = next(message.content.rooms)
-  assert(lobbyRoomV2.state == "playing" and lobbyRoomV2.roomNumber == 1)
+  assert(lobbyRoomV2 and lobbyRoomV2.state == "playing" and lobbyRoomV2.roomNumber == 1)
 
   local matchStart = alice.connection.outgoingMessageQueue:pop().messageText
   assert(matchStart.type == "matchStart")
@@ -270,7 +271,6 @@ local function testLobbyDataComposition()
   local message = alice.connection.outgoingMessageQueue:pop().messageText
   assert(message.type == "lobbyStateV2")
   message = message.content
-  ---@cast message LobbyStateV2
   assert(message.players and tableUtils.length(message.players) == 5)
   assert(message.rooms and tableUtils.length(message.rooms) == 1)
   for id, player in pairs(message.players) do
@@ -286,6 +286,7 @@ local function testLobbyDataComposition()
   end
 
   local roomNumber, lobbyRoom = next(message.rooms)
+  assert(lobbyRoom, "the lobby lists the room")
   assert(lobbyRoom.roomNumber == roomNumber)
   assert(#lobbyRoom.players == 2 and #lobbyRoom.spectators == 1)
   -- in the new lobby data spectators are not invisible anymore!
@@ -378,6 +379,109 @@ local function testTheLoginResponseGivesTheLeagueLadder()
   end
 end
 
+-- A user logged in on one connection can't log in on another, since closing either connection takes the user out of the lobby
+local function testSecondLoginOfALoggedInUserIsDenied()
+  local server = ServerTesting.getTestServer()
+  server.leaderboard = Leaderboard(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), MockPersistence)
+  local bob = ServerTesting.login(server, ServerTesting.players[1])
+  local bobOnAnotherClient = Player(bob.userId, MockConnection(), "Bobby", bob.publicPlayerID)
+
+  local secondLogin = ServerTesting.login(server, bobOnAnotherClient)
+
+  assert(secondLogin == nil, "a second login of a logged in user should be denied")
+  assert(server.publicIdToPlayer[bob.publicPlayerID] == bob)
+end
+
+-- An error while a player's room closes on their logout leaves their account free to log in again
+local function testAnErrorClosingTheRoomLeavesTheAccountFree()
+  local server = ServerTesting.getTestServer()
+  server.leaderboard = Leaderboard(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), MockPersistence)
+  local bob = ServerTesting.login(server, ServerTesting.players[1])
+  server:create_room(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_VS_SELF), bob)
+  server.playerToRoom[bob].close = function()
+    error("the room failed to close")
+  end
+
+  ServerTesting.collectLogs(function()
+    ServerTesting.receiveMessage(bob, {logout = true})
+    server:update()
+  end)
+
+  assert(ServerTesting.login(server, ServerTesting.players[1]), "the account should be free to log in again")
+end
+
+-- Sends the server a login of the player on a connection of its own, as a client on another computer does
+---@param server Server
+---@param player ServerPlayer
+---@param shouldLogOutOtherClient boolean
+---@return table response the content of the server's answer
+local function loginOnAnotherComputer(server, player, shouldLogOutOtherClient)
+  local otherComputer = Player(player.userId, MockConnection(), player.name, player.publicPlayerID)
+  otherComputer.connection.loggedIn = false
+  server:addConnection(otherComputer.connection)
+  local request = ClientProtocol.requestLogin(player.userId, player.name)
+  request.messageText.shouldLogOutOtherClient = shouldLogOutOtherClient
+  ServerTesting.receiveMessage(otherComputer, request.messageText)
+  server:update()
+  return ServerTesting.takeSentMessages(otherComputer)[1].content
+end
+
+---@return Server
+local function createServerWithLeaderboard()
+  local server = ServerTesting.getTestServer()
+  server.leaderboard = Leaderboard(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), MockPersistence)
+  return server
+end
+
+-- A login on another computer asks the client logged in to log out, and goes through once it did
+local function testALoginAsksTheOtherClientToLogOut()
+  local server = createServerWithLeaderboard()
+  local bob = ServerTesting.login(server, ServerTesting.players[1])
+
+  local denial = loginOnAnotherComputer(server, bob, true)
+
+  assert(not denial.approved and denial.isAccountInUse, "the login should be denied as the account being in use")
+  local messages = ServerTesting.takeSentMessages(bob)
+  assert(#messages == 1 and messages[1].type == "logoutRequest", "the client logged in should be asked to log out")
+  assert(server.publicIdToPlayer[bob.publicPlayerID] == bob, "the client logged in should stay so until it logs out")
+
+  ServerTesting.receiveMessage(bob, {logout = true})
+  server:update()
+
+  assert(loginOnAnotherComputer(server, bob, true).approved, "the login should go through once the other client logged out")
+end
+
+local function testAReconnectLeavesTheOtherClientLoggedIn()
+  local server = createServerWithLeaderboard()
+  local bob = ServerTesting.login(server, ServerTesting.players[1])
+
+  local denial = loginOnAnotherComputer(server, bob, false)
+
+  assert(not denial.approved and denial.isAccountInUse, "the login should be denied as the account being in use")
+  assert(#ServerTesting.takeSentMessages(bob) == 0, "the client logged in should hear nothing of it")
+end
+
+local function testAClientThatDoesNotUnderstandLogoutRequestsGetsNone()
+  local server = createServerWithLeaderboard()
+  local bob = ServerTesting.login(server, ServerTesting.players[1])
+  bob.understandsLogoutRequests = false
+
+  assert(loginOnAnotherComputer(server, bob, true).isAccountInUse, "the login should be denied as the account being in use")
+  assert(#ServerTesting.takeSentMessages(bob) == 0, "a client that doesn't know the request should not get it")
+end
+
+local function testOnlyAClientThatSaysSoUnderstandsLogoutRequests()
+  local server = createServerWithLeaderboard()
+  local connection = MockConnection()
+  connection.loggedIn = false
+  server:addConnection(connection)
+  local request = ClientProtocol.requestLogin("1", "Bob").messageText
+  request.understandsLogoutRequests = nil
+  connection:receiveMessage(json.encode(request))
+  server:update()
+  assert(server.connectionToPlayer[connection].understandsLogoutRequests == false)
+end
+
 testLogin()
 testTheLoginResponseGivesTheLeagueLadder()
 testRoomSetup()
@@ -386,3 +490,9 @@ testGameplay()
 testDisconnect()
 testLobbyDataComposition()
 testSinglePlayer()
+testSecondLoginOfALoggedInUserIsDenied()
+testAnErrorClosingTheRoomLeavesTheAccountFree()
+testALoginAsksTheOtherClientToLogOut()
+testAReconnectLeavesTheOtherClientLoggedIn()
+testAClientThatDoesNotUnderstandLogoutRequestsGetsNone()
+testOnlyAClientThatSaysSoUnderstandsLogoutRequests()

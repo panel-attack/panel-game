@@ -61,6 +61,7 @@ end
 ---@field senderId (string | integer | nil)
 ---@field type string
 ---@field content (table | string)
+---@field players OnlinePlayerMessage[]? the leaderboard's players, best first, only in a leaderboard report
 
 local settingsUpdateTemplate = {
   sender = "player",
@@ -170,11 +171,12 @@ function ServerProtocol.addToRoom(room, replay)
   content.ranked = (replay and replay.metadata.ranked or room.ranked)
   content.replay = replay
   content.stage = (replay and replay.metadata.stageId or nil)
-  content.players = {}
+  local players = {}
+  content.players = players
 
   for i, player in ipairs(room.players) do
     -- publicId can't be the key as it would disallow developers playing against themselves for testing
-    content.players[player.player_number] = {
+    players[player.player_number] = {
       settings = player:getSettings(),
       rating = room.ratings[i],
       winCount = room.win_counts[i],
@@ -196,6 +198,7 @@ local spectateRequestGrantedTemplate = {
   content = {
     roomNumber = 0,
     ranked = nil,
+    reasons = nil,
     replay = nil,
     stage = nil,
     players = nil
@@ -213,12 +216,14 @@ function ServerProtocol.spectateRequestGranted(room, replay)
   content.roomNumber = room.roomNumber
   content.gameMode = room.gameMode
   content.ranked = (replay and replay.metadata.ranked or room.ranked)
+  content.reasons = room.rankedReasons
   content.replay = replay
   content.stage = (replay and replay.metadata.stageId or nil)
-  content.players = {}
+  local players = {}
+  content.players = players
 
   for i, player in ipairs(room.players) do
-    content.players[player.player_number] = {
+    players[player.player_number] = {
       settings = player:getSettings(),
       rating = room.ratings[i],
       winCount = room.win_counts[i],
@@ -240,6 +245,7 @@ local createRoomTemplate = {
   content = {
     roomNumber = 0,
     ranked = nil,
+    reasons = nil,
     players = nil
   },
 }
@@ -251,11 +257,13 @@ function ServerProtocol.createRoom(room)
   local content = createRoomMessage.content
   content.roomNumber = room.roomNumber
   content.ranked = room.ranked
+  content.reasons = room.rankedReasons
   content.gameMode = room.gameMode
-  content.players = {}
+  local players = {}
+  content.players = players
 
   for i, player in ipairs(room.players) do
-    content.players[player.player_number] = {
+    players[player.player_number] = {
       settings = player:getSettings(),
       rating = room.ratings[i],
       winCount = room.win_counts[i],
@@ -351,18 +359,43 @@ end
 
 ---@param reason string
 ---@param banDuration string?
+---@param isAccountInUse boolean? if the account is logged in on another client, so the login can go through once that one is gone
 ---@return {messageType: table, messageText: ServerMessage}
-function ServerProtocol.denyLogin(reason, banDuration)
+function ServerProtocol.denyLogin(reason, banDuration, isAccountInUse)
   local denyLoginMessage = loginResponseTemplate
   local content = {}
   content.approved = false
   content.reason = reason
   content.banDuration = banDuration
+  content.isAccountInUse = isAccountInUse
 
   denyLoginMessage.content = content
   return {
     messageType = msgTypes.jsonMessage,
     messageText = denyLoginMessage,
+  }
+end
+
+-- Whether the server stored the bug report the client sent
+---@param saved boolean
+---@return {messageType: table, messageText: ServerMessage}
+function ServerProtocol.sendBugReportResult(saved)
+  return {
+    messageType = msgTypes.jsonMessage,
+    messageText = {
+      sender = "server",
+      type = "bugReportResult",
+      content = {saved = saved},
+    },
+  }
+end
+
+-- Asks a client to log out because its account is logging in on another one; only for clients that understand logout requests
+---@return {messageType: table, messageText: ServerMessage}
+function ServerProtocol.requestLogout()
+  return {
+    messageType = msgTypes.jsonMessage,
+    messageText = {sender = "server", type = "logoutRequest"},
   }
 end
 

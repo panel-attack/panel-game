@@ -5,7 +5,7 @@ local LobbySinglePlayerTab = {}
 
 ---@param netClient NetClient
 ---@param localPlayer Player you, who play the modes
----@return MenuPageOptions
+---@return MenuRowsTabOptions
 function LobbySinglePlayerTab.createOptions(netClient, localPlayer)
   return {title = loc("menu_single_player"), icon = "singlePlayer", rows = {
     {icon = "endless", title = loc("menu_endless"), subtitle = loc("menu_endless_sub"), open = function()

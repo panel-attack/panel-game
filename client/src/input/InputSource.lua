@@ -26,16 +26,18 @@ InputSource.TYPE = "InputSource"
 ---The device a player's source reads
 ---@return InputConfiguration
 function InputSource:getDevice()
-  assert(self.player, "the any-player source reads every device")
-  if not self.player.inputConfiguration then
-    error("InputSource of player " .. tostring(self.player.name) .. " has no claimed device")
+  local player = assert(self.player, "the any-player source reads every device")
+  local inputConfiguration = player.inputConfiguration
+  if not inputConfiguration then
+    error("InputSource of player " .. tostring(player.name) .. " has no claimed device")
   end
-  return self.player.inputConfiguration
+  return inputConfiguration
 end
 
 ---@return boolean # false only for the source of a player who has claimed no device, which has no press to read
 function InputSource:shouldDispatchInputs()
-  return self.player == nil or self.player.inputConfiguration ~= nil
+  local player = self.player
+  return player == nil or player.inputConfiguration ~= nil
 end
 
 ---Reads the keys of a press

@@ -5,6 +5,12 @@ local class = require("common.lib.class")
 local TOUCH_SWAP_COOLDOWN = 5  -- default number of cooldown frames between touch-input swaps, applied after the first 2 swaps after a touch is initiated, to prevent excessive or accidental stealths
 
 -- An object that manages touches on the screen and translates them to swaps on a stack
+---@class TouchInputController
+---@field stack Stack
+---@field touchTargetColumn integer the column a panel is being swapped toward, 0 when there is none
+---@field lingeringTouchCursor {row: integer, col: integer} where a swap failed, where the cursor stays after the touch is released
+---@field swapsThisTouch integer
+---@field touchSwapCooldownTimer integer the frames until the touch can swap again
 local TouchInputController =
   class(
   function(self, stack)

@@ -91,3 +91,80 @@ local function testTheLoginResultKeepsTheServersLeagueRanges()
 end
 
 testTheLoginResultKeepsTheServersLeagueRanges()
+
+local ACCOUNT_IN_USE = {login_denied = true, isAccountInUse = true, reason = "This account is already logged in"}
+
+-- Runs a login whose account is logged in on another computer, which logs out after the number of denials, a tenth of a second
+-- passing each time the routine runs
+---@param denialCount integer
+---@param isReconnect boolean
+---@return table result
+---@return table[] loginRequests the message texts of the logins sent, in order
+---@return table<string, boolean> statuses every status the routine gave while it ran
+---@return number seconds how long the login took
+local function loginWhileInUse(denialCount, isReconnect)
+  local connectedIp, connectedPort = GAME.connected_server_ip, GAME.connected_server_port
+  local replies = {{versionCompatible = true}}
+  for i = 1, denialCount do
+    replies[i + 1] = ACCOUNT_IN_USE
+  end
+  replies[#replies + 1] = {login_successful = true}
+  local tcpClient = fakeTcpClient(replies)
+  local routine = LoginRoutine(tcpClient, "127.0.0.1", 49569, isReconnect)
+  local getTime = love.timer.getTime
+  local seconds = 0
+  love.timer.getTime = function()
+    return seconds
+  end
+  local statuses = {}
+  local done, result = routine:progress()
+  while not done do
+    statuses[result] = true
+    seconds = seconds + 0.1
+    done, result = routine:progress()
+  end
+  love.timer.getTime = getTime
+  GAME.connected_server_ip, GAME.connected_server_port = connectedIp, connectedPort
+  local loginRequests = {}
+  for i = 2, #tcpClient.sentRequests do
+    loginRequests[i - 1] = tcpClient.sentRequests[i].messageText
+  end
+  return result, loginRequests, statuses, seconds
+end
+
+local function testALoginWaitsForTheOtherComputerToLogOut()
+  local result, loginRequests, statuses = loginWhileInUse(3, false)
+
+  assert(result.loggedIn, "the login should go through once the other computer logged out")
+  assert(#loginRequests == 4, "each denial should be followed by one more login, but " .. #loginRequests .. " were sent")
+  assert(loginRequests[1].shouldLogOutOtherClient, "the login should ask for the other computer to be logged out")
+  assert(statuses[loc("lb_waiting_for_logout")], "the player should be told what the login waits for")
+end
+
+testALoginWaitsForTheOtherComputerToLogOut()
+
+local function testALoginGivesUpOnAComputerThatStaysLoggedIn()
+  local result, _, _, seconds = loginWhileInUse(100, false)
+
+  assert(not result.loggedIn)
+  assert(result.message == loc("lb_logout_failed"), "the player should be told the other computer stayed logged in, got " .. result.message)
+  assert(seconds >= 15 and seconds < 17, "the login should wait 15 seconds, but waited " .. seconds)
+end
+
+testALoginGivesUpOnAComputerThatStaysLoggedIn()
+
+-- A client that lost its connection logs in again by itself, which must not log out a computer the player went on to
+local function testAReconnectWaitsWithoutLoggingTheOtherComputerOut()
+  local result, loginRequests, statuses = loginWhileInUse(3, true)
+
+  assert(result.loggedIn, "the reconnect should go through once the server dropped the lost connection")
+  for _, loginRequest in ipairs(loginRequests) do
+    assert(not loginRequest.shouldLogOutOtherClient, "a reconnect should leave the other computer logged in")
+  end
+  assert(not statuses[loc("lb_waiting_for_logout")], "a reconnect waits on no other computer to log out")
+
+  result = loginWhileInUse(100, true)
+  assert(result.message:find(ACCOUNT_IN_USE.reason, 1, true), "a reconnect that gives up should say why, got " .. result.message)
+end
+
+testAReconnectWaitsWithoutLoggingTheOtherComputerOut()

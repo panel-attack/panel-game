@@ -94,7 +94,7 @@ In the most recent version, Panel Attack uses a scene system governed by the `Na
 This `NavigationStack` holds onto a table of scenes with the latest scene being the active one.
 It provides various functions to alter that table to navigate between the scenes and add new ones.
 A scene must be able to deal with user inputs and control audio and visuals and can have any level of complexity.  
-In the current version of Panel Attack, the title screen is a single scene and so is the main menu with every menu below it, Settings included. Character selection is also a single scene and so is ingame.  
+In the current version of Panel Attack, the title screen is a single scene and so is the main menu with every menu below it, Settings included. Match setup, where characters are picked, is also a single scene (`MatchSetupScene`) for every mode, and so is ingame.  
 
 Scenes can broadly be divided in 3 types of scenes:
 - menu and configuration
@@ -112,7 +112,7 @@ Every screen is a tree of UI elements (`client/src/ui/UIElement.lua`), and every
 - **Scrolling.** An element whose rules clip scrolls the children in its flow: `setScroll` and `scrollChildIntoView` move where they are drawn and touched inside its rect and never lay anything out. It draws the theme's ScrollCue style on each side its content continues past.
 - **Drawing.** Drawing reads state and never changes it or lays anything out; an animation moves what is drawn rather than the layout, and starts once a layout has given it any size it depends on. A class whose elements a theme can restyle names a UI style file in `uiStyle`, which draws over the element's layout rect (`client/src/ui/UIStyle.lua`); a class that names none draws itself in `drawSelf`. The element's update loads the file and keeps it the current theme's, so an element is updated before it is first drawn.
 - **Input.** An element acts on input in three ways and no others: `handlePress` for presses it reads itself, such as the directions, `activate` for what a select, a click or a tap on it does, and `back` for what a back does. What an element controls, such as a setting or the screen shown, changes only there, never because the element was selected, focused, updated or drawn.
-- **Focus.** Focus is where presses go. Every input source (`client/src/input/InputSource.lua`) has a focus of its own: an element gives it to another with `focusChild`, and the other gives it back with `resignFocus`. Something always has the focus, the scene's root when nothing else does. Once a frame the scene offers each source's presses to the element with its focus and on up through the elements that focused it until one uses them (`dispatchPresses`); an element never reads a press anywhere else. An element with a selection, such as a menu or a grid cursor, focuses what it has selected: in `onFocus` when it gets the focus, and again whenever the selection changes while it has it. `onFocusLost` tells an element the focus left it.
+- **Focus.** Focus is where presses go. Every input source (`client/src/input/InputSource.lua`) has a focus of its own: an element gives it to another with `focusChild`, and the other gives it back with `resignFocus`. Something always has the focus, the scene's root when nothing else does. The scenes shown are one tree, and a source's presses go to the front one in which that source or any player has focused something, so an overlay any player has the focus in takes everyone's presses. Once a frame the scene offers each source's presses to the element with its focus and on up through the elements that focused it until one uses them (`dispatchPresses`); an element never reads a press anywhere else. An element with a selection, such as a menu or a grid cursor, focuses what it has selected: in `onFocus` when it gets the focus, and again whenever the selection changes while it has it. `onFocusLost` tells an element the focus left it.
 - **Touch.** A touch released inside the element it landed on calls the same `activate` (`client/src/ui/touchHandler.lua`). `onTouch`, `onDrag`, `onRelease` and `onHold` are only for a touch that drags or holds.
 
 ### Game Setup
@@ -275,7 +275,7 @@ As a short version for understanding "roughly" what is going on as part of a sin
 Inside of a `BattleRoom`, after the `Player` has readied up a `ClientMatch` is being created and started.  
 In the start process, the `Match` creates the engine `Stack` based on the `Player`'s settings and `Player:createClientStack` wraps it in a `PlayerStack`.  
 Every frame, `ClientMatch:run()` is called on the game scene which in turn runs the engine match and the `Stack`s.  
-`PlayerStack:send_controls` encodes the player's input configuration (kept up to date by `inputManager.lua`) and injects it into the `Stack`'s `confirmedInput` via `receiveConfirmedInput`.
+`PlayerStack:sendControls` encodes the player's input configuration (kept up to date by `inputManager.lua`) and injects it into the `Stack`'s `confirmedInput` via `receiveConfirmedInput`.
 `Stack:run` applies the inputs as part of `Stack:runPhysics` and advances its state by one frame.  
 If you read the comments for `Stack:runPhysics`, you may notice a suspicious absence of phase 1 and 2, mostly because they already got extracted into separate functions.
 
@@ -310,8 +310,8 @@ Each part is documented where it lives:
 ### UIElement composite
 
 There are some generic UIElements with very basic functionality such as Button, Label, Slider, PopupPicker.  
-There are some UIElements for layouting such as Grid, StackPanel or ScrollContainer.  
-There are some rather specific UIElements for certain purposes such as LevelSlider, StageCarousel or MultiPlayerSelectionWrapper.  
+There are some UIElements for layouting such as StackPanel or ScrollContainer.  
+There are some rather specific UIElements for certain purposes such as LevelSlider or ConnectionWarning.  
 You may find some of these to be rather unfit for the general purposes their names imply and some are in need of a rewrite.
 
 If you can, don't use `Menu` for now, a menu redesign is planned and it will likely die with it.  
@@ -357,11 +357,6 @@ Provides various helper functions around I/O access using the love.filesystem mo
 
 Draws a bar graph used for per frame value display when the "Show Runtime Graph" debug setting is enabled (see RunTimeGraph.lua)
 
-### [batteries](https://github.com/1bardesign/batteries)
-
-A powerful library seeking to fill in the huge gaps in Lua's own standard library.  
-In Panel Attack we only use the standalone `manual_gc.lua` which offers some functionality for manually collecting garbage on the client.
-
 ### common
 
 This includes some helpers written for Panel Attack but also third party libraries.
@@ -394,15 +389,13 @@ Note that class functions innately cannot be local because they are defined on t
 
 Classes support inheritance for their constructor. A child class that overwrote a parent function can still call it as `Parent.someFunction(self)` or `Class.super.someFunction(self)`.
 
-#### Queue.lua and by extension server_queue.lua and TimeQueue.lua
+#### Queue.lua and by extension server_queue.lua
 
 A queue is a numerically indexed table that works via the first-in-first-out principle.  
 Other than a regularly indexed table it cannot be iterated with ipairs as it does not shift queue entries down by an index after removing an element. This is mainly a performance concern as `table.remove(t, 1)` is quite expensive performancewise on bigger tables.  
 On any persistent table within engine that has entries removed from the front, `common/lib/Queue.lua` should be used.  
 
 `client/src/server_queue.lua` uses a similar approach albeit under the premise that elements may get removed from anywhere in the queue, not just the front. The name is misleading and mostly owed to the original creation for queueing incoming server messages.
-
-`client/src/TimeQueue.lua` does not queue by index but instead by time. Its primary objective is to schedule or delay events pushed to it for later usage. At the moment it is only being used with its delay function for behaviour testing with delayed message processing of the `TcpClient`.
 
 ## Libraries
 

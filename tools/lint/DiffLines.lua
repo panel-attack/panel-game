@@ -25,7 +25,7 @@ function DiffLines.read(diff)
       path = text:match("^%+%+%+ b/(.+)$")
     elseif text:find("^@@ ") then
       isInFileHeader = false
-      line = tonumber(text:match("^@@ %-%d+,?%d* %+(%d+)"))
+      line = math.floor(assert(tonumber(text:match("^@@ %-%d+,?%d* %+(%d+)"))))
     elseif isInFileHeader then
       -- the --- line and the mode, index and rename lines say nothing a check needs
     elseif text:find("^%+") then
@@ -38,23 +38,6 @@ function DiffLines.read(diff)
     end
   end
   return lines
-end
-
-local WRITTEN_ELSEWHERE_PATHS = {
-  "^client/lib/", "^server/lib/", "^updater/", "^%.vscode/", "^common/lib/dkjson%.lua$", "^common/lib/socket",
-  "^common/lib/csprng%.lua$", "^common/lib/jprof/", "^common/lib/import%.lua$", "^common/lib/class%.lua$",
-  "^server/simplecsv%.lua$", "^server/stridx%.lua$",
-}
-
----@param path string a file, from the repository's root
----@return boolean # whether this project wrote the file, rather than copying it in from elsewhere
-function DiffLines.isWrittenHere(path)
-  for _, pattern in ipairs(WRITTEN_ELSEWHERE_PATHS) do
-    if path:find(pattern) then
-      return false
-    end
-  end
-  return true
 end
 
 return DiffLines

@@ -84,7 +84,7 @@ function(self, options)
   end
 end, ReplayFilterKind)
 
--- Returns the range as "60 – 120", "60" when both ends are, or with one end "60 or more"
+-- Returns the range as "60 – 120", "60" when both ends are, with one end "60 or more", or "Any" with none
 ---@param least number?
 ---@param most number?
 ---@return string
@@ -95,8 +95,10 @@ function ReplayRangeFilterKind:describeRange(least, most)
     return self.formatValue(least) .. " – " .. self.formatValue(most)
   elseif least then
     return loc("rp_at_least", self.formatValue(least))
+  elseif most then
+    return loc("rp_at_most", self.formatValue(most))
   end
-  return loc("rp_at_most", self.formatValue(most))
+  return loc("rp_any")
 end
 
 ---@param filter ReplayFilter

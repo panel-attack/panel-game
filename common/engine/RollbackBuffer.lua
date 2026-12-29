@@ -93,21 +93,4 @@ function RollbackBuffer:getCopyForFrame(frame)
   return nil
 end
 
----@return integer # how many usable rollback copies are stored in the buffer
-function RollbackBuffer:getStoredCopyCount()
-  local size = 0
-  local index = self.currentIndex
-  for i = 1, self.size do
-    index = wrap(1, index - 1, self.size)
-
-    if not self.frames[index] or self.frames[index] == -1 then
-      return size
-    end
-
-    size = size + 1
-  end
-
-  return size
-end
-
 return RollbackBuffer

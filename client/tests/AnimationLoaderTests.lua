@@ -1,5 +1,6 @@
 local AnimationLoader = require("client.src.graphics.AnimationLoader")
 local Animator = require("client.src.graphics.Animator")
+local ImageDrawable = require("client.src.graphics.drawables.ImageDrawable")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local TestUtils = require("common.tests.TestUtils")
 
@@ -36,12 +37,6 @@ local function testBasicJSONLoading()
   assertApproxEqual(drawable.yScale, 1.171875, nil, "Y scale should match")
   assertEqual(drawable.blendMode, "add", "Blend mode should match")
   assertEqual(drawable.alphaMode, "premultiplied", "Alpha mode should match")
-  
-  -- Check tint array
-  assertEqual(#drawable.tint, 3, "Tint should have 3 components")
-  assertApproxEqual(drawable.tint[1], 1.0, nil, "Tint red component should match")
-  assertApproxEqual(drawable.tint[2], 0.5, nil, "Tint green component should match")
-  assertApproxEqual(drawable.tint[3], 0.2, nil, "Tint blue component should match")
   
   print("✓ Basic JSON loading test passed")
 end
@@ -89,11 +84,6 @@ local function testLoadingRefWithOverrides()
   assertEqual(overridden.x, 200, "Overridden X position should match")
   assertEqual(overridden.y, 300, "Overridden Y position should match")
   assertApproxEqual(overridden.rotation, 1.57, nil, "Overridden rotation should match")
-  
-  -- Check tint override
-  assertApproxEqual(overridden.tint[1], 1.0, nil, "Overridden tint red should match")
-  assertApproxEqual(overridden.tint[2], 0.0, nil, "Overridden tint green should match")
-  assertApproxEqual(overridden.tint[3], 0.0, nil, "Overridden tint blue should match")
   
   -- Check that non-overridden properties remain the same
   assertEqual(overridden.width, base.width, "Non-overridden width should match base")
@@ -146,9 +136,6 @@ local function testLoadingRefToDifferentFile()
   assertEqual(overriddenExternal.originalRef, "ExternalElement", "Should reference ExternalElement")
   assertEqual(overriddenExternal.x, 300, "Overridden X should match")
   assertEqual(overriddenExternal.y, 400, "Overridden Y should match")
-  assertApproxEqual(overriddenExternal.tint[1], 0.5, nil, "Overridden tint red should match")
-  assertApproxEqual(overriddenExternal.tint[2], 1.0, nil, "Overridden tint green should match")
-  assertApproxEqual(overriddenExternal.tint[3], 0.5, nil, "Overridden tint blue should match")
   
   print("✓ Reference to different file test passed")
 end
@@ -358,7 +345,7 @@ local function testRepeatedImageKeepsItsOwnTexture()
   local results = AnimationLoader.loadFromFile({testPath}, testPath .. "twoImages.json", Animator(), DRAW_SCALE)
 
   assert(results[3].texture ~= results[1].texture, "The repeated image should not draw from the page")
-  assertEqual(results[3].texture:getWrap(), "repeat", "The repeated image's texture should repeat")
+  assertEqual(assert(results[3].texture):getWrap(), "repeat", "The repeated image's texture should repeat")
 end
 
 -- Wrap is set on the shared image, so one file can't be both repeated and clamped
@@ -387,14 +374,13 @@ local function testRepeatedImageScrollsByWholePixels()
     return
   end
   local testPath = "client/tests/AnimationLoaderTestData/"
-  local drawables = AnimationLoader.loadFromFile({testPath}, testPath .. "repeatTiled.json", Animator(), DRAW_SCALE)
-  local image = drawables[1] --[[@as ImageDrawable]]
+  local image = ImageDrawable({wrap = "repeat"}, nil, love.graphics.newImage(testPath .. "test_image.png"))
   image.scrollX = 10.7
   image.scrollY = -3.2
 
-  AnimationLoader.drawDrawables(drawables)
+  AnimationLoader.drawDrawables({image})
 
-  local x, y = image.quad:getViewport()
+  local x, y = assert(image.quad):getViewport()
   assertEqual(x, 10, "The image should scroll across by whole pixels")
   assertEqual(y, -4, "The image should scroll down by whole pixels")
 end
@@ -557,6 +543,23 @@ local function testStencilMasksDontLeakIntoLaterMasks()
   assertEqual(r .. "," .. g .. "," .. b, "0,1,0", "The second masked node should draw inside its own mask")
   r, g, b = pixels:getPixel(1, 1)
   assertEqual(r .. "," .. g .. "," .. b, "1,1,1", "The second masked node should not draw inside the first node's mask")
+end
+
+-- A masked node that is placed away from its siblings still draws only where they drew
+local function testStencilMaskStaysWhereTheSiblingsAre()
+  if not love.graphics.isActive() then
+    return
+  end
+  local group = {children = {solidNode(2, 2, {1, 1, 1}, 0, 0, false), solidNode(4, 4, {1, 0, 0}, 1, 1, true)}}
+  local drawables = AnimationLoader.loadFromData({}, {drawables = {group}})
+
+  local pixels = TestUtils.pixelsDrawnBy(4, 4, function()
+    AnimationLoader.drawDrawables(drawables)
+  end)
+
+  TestUtils.assertPixel(pixels, 0, 0, {1, 1, 1}, "The mask left of the masked node")
+  TestUtils.assertPixel(pixels, 1, 1, {1, 0, 0}, "The masked node inside the mask")
+  TestUtils.assertPixel(pixels, 2, 2, TestUtils.BLACK, "The masked node outside the mask")
 end
 
 -- Run all tests
@@ -1070,6 +1073,16 @@ local function testSlicedImageWithASizeIsDrawnOverItInItsTintAndAlpha()
   assertPixel(pixels, 0, 0, BLACK, "The red corner, tinted blue")
 end
 
+-- An image is drawn in its tint
+local function testImageIsDrawnInItsTint()
+  local testPath = "client/tests/AnimationLoaderTestData/"
+  local drawables = AnimationLoader.loadFromData({testPath}, {drawables = {
+    {filePath = "test_image", tint = {1, 0.5, 0}}
+  }})
+
+  assertPixel(drawnPixels(drawables, 64, 64), 32, 32, {1, 0.5, 0}, "The middle of the white image")
+end
+
 -- Over a size too small for its corners, they shrink together and keep their shape
 local function testSlicedImageCornersShrinkOverASizeTooSmallForThem()
   local drawables = loadShapes({{
@@ -1237,6 +1250,7 @@ local function runShapeDrawingTests()
   testDashedRectangleLeavesItsGapsEmpty()
   testShapeWithoutASizeFillsItsParent()
   testSlicedImageWithoutASizeFillsItsParentKeepingItsCorners()
+  testImageIsDrawnInItsTint()
   testSlicedImageWithASizeIsDrawnOverItInItsTintAndAlpha()
   testSlicedImageCornersShrinkOverASizeTooSmallForThem()
   testParentAnchorPlacesADrawableFromAPointOfItsParent()
@@ -1273,6 +1287,7 @@ local function runAllTests()
   testRefWithParentFolderErrors()
   testImportsResolveFromTheRootFolder()
   testStencilMasksDontLeakIntoLaterMasks()
+  testStencilMaskStaysWhereTheSiblingsAre()
   testTrackWithoutRepeatPlaysOnce()
   testRepeatLoopStartsOver()
   testRepeatYoyoPlaysBackwards()

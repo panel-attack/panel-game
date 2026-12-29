@@ -8,4 +8,5 @@ if [ -z "$interpreter" ]; then
   echo "lint: neither luajit nor lua is installed; run sh tools/setup.sh to see how to install one, or commit with --no-verify" >&2
   exit 1
 fi
-git diff --cached -U0 -M --diff-filter=AMR -- '*.lua' | "$interpreter" "$lint"
+git diff --cached -U0 -M --diff-filter=AMR -- '*.lua' ':(exclude,attr:linguist-vendored)' \
+  ':(exclude,attr:linguist-generated)' | "$interpreter" "$lint"

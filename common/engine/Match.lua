@@ -32,6 +32,7 @@ local MatchRules = require("common.data.MatchRules")
 ---@field gameOverClock integer?
 ---@field aborted boolean the game stopped in the middle because of crash, desync, game leave, online player left, etc.
 ---@field latencyError boolean? the match stopped because a stack fell more than MAX_LAG frames behind another
+---@field stackInteraction StackInteractions? TODO: nothing sets it on a Match, see https://github.com/panel-attack/panel-game/issues/920
 ---@field debug MatchDebugConfig internal debug configuration that defaults to non-debug values
 
 ---@class MatchDebugConfig
@@ -102,7 +103,7 @@ function Match:getWinners()
     local potentialWinners = shallowcpy(self.stacks)
     for i = 1, #self.rules.matchWinRuleset do
       local metCondition = {}
-      local winCon, order = next(self.rules.matchWinRuleset[i])
+      local winCon = next(self.rules.matchWinRuleset[i])
       for j = 1, #potentialWinners do
         local potentialWinner = potentialWinners[j]
         if winCon == MatchRules.MatchWinCriterias.GAME_OVER_CLOCK then
@@ -362,23 +363,6 @@ function Match:updateClock()
   end
 end
 
-function Match:getInfo()
-  local info = {}
-  info.stackInteraction = self.stackInteraction
-  info.timeLimit = self.timeLimit or "none"
-  info.doCountdown = tostring(self.doCountdown)
-  info.ended = self.ended
-  info.stacks = {}
-  for i, stack in ipairs(self.stacks) do
-    if stack.getInfo then
-      ---@cast stack Stack
-      info.stacks[i] = stack:getInfo()
-    end
-  end
-
-  return info
-end
-
 function Match:start()
   for _, stack in ipairs(self.stacks) do
     stack:setCountdown(self.doCountdown)
@@ -393,27 +377,7 @@ function Match:createNewReplay()
   local replay = ReplayV3(self.engineVersion, self.rules, self.panelSource:toReplaySource())
 
   for i, stack in ipairs(self.stacks) do
-    if stack.TYPE == "Stack" then
-      ---@cast stack Stack
-      ---@type ReplayStack
-      local replayStack = {
-        stackType = 1,
-        levelData = stack.levelData,
-        stackBehaviours = stack.behaviours,
-        inputMethod = stack.inputMethod,
-        inputs = InputCompression.compressInputTable(stack.confirmedInput)
-      }
-      replay.stacks[i] = replayStack
-    elseif stack.TYPE == "SimulatedStack" then
-      ---@cast stack SimulatedStack
-      ---@type ReplaySimulatedStack
-      local replayStack = {
-        stackType = 2,
-        attackSettings = stack:getAttackPatternData(),
-        healthSettings = stack.healthEngine and stack.healthEngine:getSettings()
-      }
-      replay.stacks[i] = replayStack
-    end
+    replay.stacks[i] = stack:toReplayStack()
   end
 
   for senderIndex, targets in ipairs(self.garbageTargets) do
@@ -574,11 +538,6 @@ function Match:isAStackTooFarBehind()
   end
 
   return false
-end
-
--- a local function to avoid creating a closure every frame
-local checkGameEnded = function(stack)
-  return stack:game_ended()
 end
 
 -- returns true if the stack should run once more during the current match:run

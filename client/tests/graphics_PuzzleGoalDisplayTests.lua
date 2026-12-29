@@ -133,7 +133,7 @@ local function aClearRowWaitsForARowPastItsBuffer()
   local display = PuzzleGoalDisplay({puzzle = puzzle, stack = stack})
   display:update(0.016)
 
-  assert(not clearRow(display).complete, "revealing the buffer's last row does not clear the puzzle, the row after it does")
+  assert(not assert(clearRow(display)).complete, "revealing the buffer's last row does not clear the puzzle, the row after it does")
 end
 
 local function aClearRowCompletesOnceARowIsRevealedPastItsBuffer()
@@ -143,7 +143,7 @@ local function aClearRowCompletesOnceARowIsRevealedPastItsBuffer()
   local display = PuzzleGoalDisplay({puzzle = puzzle, stack = stack})
   display:update(0.016)
 
-  assert(clearRow(display).complete, "without a buffer the first revealed row is already past it")
+  assert(assert(clearRow(display)).complete, "without a buffer the first revealed row is already past it")
 end
 
 aClearRowWaitsForARowPastItsBuffer()

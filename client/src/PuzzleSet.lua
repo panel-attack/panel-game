@@ -61,7 +61,7 @@ end
 -- Returns the puzzle set with fileSource and the adjusted path
 ---@param rootPuzzleSet PuzzleSet The root puzzle set to start from
 ---@param indices integer[] Array of indices representing the path down the hierarchy
----@return PuzzleSet? puzzleSetWithFileSource The first puzzle set found with a fileSource
+---@return PuzzleSet puzzleSetWithFileSource The first puzzle set found with a fileSource, the root when none has one
 ---@return integer[] adjustedPath The remaining path after the fileSource puzzle set
 function PuzzleSet.findPuzzleSetWithFileSource(rootPuzzleSet, indices)
   local currentPuzzleSet = rootPuzzleSet
@@ -82,25 +82,6 @@ function PuzzleSet.findPuzzleSetWithFileSource(rootPuzzleSet, indices)
   end
   
   return rootPuzzleSet, indices
-end
-
--- Helper functions for consistent key ordering
----@return string[]
-function PuzzleSet.getPuzzleSetKeyOrder()
-  return {
-    PuzzleSet.PUZZLE_SET_PROPERTY.NAME,
-    PuzzleSet.PUZZLE_SET_PROPERTY.DESCRIPTION,
-    PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLES,
-    PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLE_SETS
-  }
-end
-
----@return string[]
-function PuzzleSet.getRootKeyOrder()
-  return {
-    PuzzleSet.ROOT_PROPERTY.VERSION,
-    PuzzleSet.ROOT_PROPERTY.PUZZLE_SETS
-  }
 end
 
 PuzzleSet.keyOrder = {
@@ -458,6 +439,8 @@ function PuzzleSet:getPuzzle(index)
 end
 
 -- Navigates down the hierarchy to find a nested puzzle set using an array of indices
+---@param puzzleSetIndices integer[]
+---@return PuzzleSet? # nil when no set is at the indices
 function PuzzleSet:getPuzzleSetFromIndices(puzzleSetIndices)  
   local puzzleSet = self
 
@@ -558,50 +541,13 @@ function PuzzleSet:updatePuzzle(index, newPuzzle)
   self.puzzles[index] = newPuzzle
 end
 
-local function puzzleSetToSaveData(puzzleSet)
-  local puzzleSetData = {
-    [PuzzleSet.PUZZLE_SET_PROPERTY.NAME] = puzzleSet.setName,
-    [PuzzleSet.PUZZLE_SET_PROPERTY.DESCRIPTION] = puzzleSet.description,
-    [PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLES] = {}
-  }
-  
-  for i, puzzle in ipairs(puzzleSet.puzzles) do
-    puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLES][i] = puzzle:getSaveData()
-  end
-  
-  if puzzleSet.puzzleSets and #puzzleSet.puzzleSets > 0 then
-    puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLE_SETS] = {}
-    for i, nestedPuzzleSet in ipairs(puzzleSet.puzzleSets) do
-      puzzleSetData[PuzzleSet.PUZZLE_SET_PROPERTY.PUZZLE_SETS][i] = puzzleSetToSaveData(nestedPuzzleSet)
-    end
-  end
-  
-  return puzzleSetData
-end
-
--- Generate JSON data structure
----@return table
-function PuzzleSet:generateSaveData()
-  if not self.setName or self.setName == "" then
-    error("Cannot generate save data: setName is required")
-  end
-  
-  local data = {
-    [PuzzleSet.ROOT_PROPERTY.VERSION] = PuzzleSet.CURRENT_VERSION,
-    [PuzzleSet.ROOT_PROPERTY.PUZZLE_SETS] = {
-      puzzleSetToSaveData(self)
-    }
-  }
-  
-  return data
-end
-
 -- Save only this specific puzzle within its source file, preserving other puzzles and puzzle sets in the same file
 ---@param targetPuzzleSet PuzzleSet The puzzle set containing the target puzzle
 ---@param puzzleIndex integer The index of the puzzle to update within the target puzzle set
 ---@param updatedPuzzle Puzzle The updated puzzle to save
 function PuzzleSet:saveTargetPuzzleToFile(targetPuzzleSet, puzzleIndex, updatedPuzzle)
-  if not self.fileSource then
+  local fileSource = self.fileSource
+  if not fileSource then
     error("Cannot save puzzle set: no file source specified")
   end
   if not targetPuzzleSet then
@@ -614,9 +560,9 @@ function PuzzleSet:saveTargetPuzzleToFile(targetPuzzleSet, puzzleIndex, updatedP
     error("Cannot save puzzle: updatedPuzzle cannot be nil")
   end
   
-  local originalData = FileUtils.readJsonFile(self.fileSource)
+  local originalData = FileUtils.readJsonFile(fileSource)
   if not originalData then
-    error("Cannot load original file data from: " .. self.fileSource)
+    error("Cannot load original file data from: " .. fileSource)
   end
   
   local updated = self:updatePuzzleInFileData(originalData, targetPuzzleSet, puzzleIndex, updatedPuzzle)
@@ -625,10 +571,10 @@ function PuzzleSet:saveTargetPuzzleToFile(targetPuzzleSet, puzzleIndex, updatedP
     return
   end
 
-  local directory, filename = self.fileSource:match("^(.+)/([^/]+)$")
+  local directory, filename = fileSource:match("^(.+)/([^/]+)$")
   if not directory or not filename then
     directory = ""
-    filename = self.fileSource
+    filename = fileSource
   end
 
   local encodeArgs = {

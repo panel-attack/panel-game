@@ -80,13 +80,6 @@ local function testARemovedCommentDoesNotEndTheFile()
   assert(found == "client/src/Game.lua:9", found)
 end
 
-local function testLibrariesAreLeftAlone()
-  local problems = LogicChainLint.findProblems(makeDiff("client/lib/flux/flux.lua", {
-    "local x = a and b or c",
-  }))
-  assert(#problems == 0, describeLines(problems))
-end
-
 local function testDashesInALongStringDoNotEndTheCode()
   local problems = LogicChainLint.findProblems(makeDiff("client/src/Help.lua", {"local x = [[--]] and a or b"}))
   assert(describeLines(problems) == "client/src/Help.lua:1", describeLines(problems))
@@ -99,7 +92,6 @@ local tests = {
   testLinesThatAreNotAssignmentsPass,
   testWordsInStringsAndCommentsAreNotCounted,
   testARemovedCommentDoesNotEndTheFile,
-  testLibrariesAreLeftAlone,
 }
 for _, test in ipairs(tests) do
   test()

@@ -6,19 +6,24 @@ local SEPARATOR = " · "
 
 -- A row of the browser: one opening another menu, or one of a replay, which watches it
 ---@class ReplayBrowserRow : MenuRow
----@field createMenu (fun(): ReplayMenu)? makes the menu the row opens
 ---@field entry ReplayEntry? the replay it shows, nil for a row opening a menu
----@field replay ReplayV3? the replay a dropped replay's row watches, which no file holds
+
+-- A row opening another menu
+---@class ReplayOpeningRow : ReplayBrowserRow
+---@field createMenu fun(): ReplayMenu makes the menu the row opens
 
 -- One menu of the replay browser, such as a folder or a filter's editor. The browser shows the menu opened last and goes back
 -- to the one before; a menu works its rows out again as what they show changes.
 ---@class ReplayMenu
 ---@field browser ReplayBrowserScene
 ---@field library ReplayLibrary the browser's
----@field page MenuPage? made when the menu is first shown
----@field pageOptions MenuPageOptions
+---@field menuRows MenuRows shows the rows, none until the menu is first shown
+---@field page MenuPage
+---@field wasShown boolean
+---@field rows ReplayBrowserRow[] the rows the menu shows
 ---@field rowCache table<any, ReplayBrowserRow> the rows made, by what each shows, kept so the selected row stays the same row as
 --- the rows are worked out again
+---@field openingRows table<any, ReplayOpeningRow> the rows made that open another menu, by what each shows, kept as rowCache is
 ---@field followsLastRow boolean whether a selection on the last row moves along as rows are added after it
 ---@field shownChangeCount integer the change count the rows were last worked out at
 ---@field shownReadingHeading string? the reading's progress its heading last showed
@@ -30,9 +35,16 @@ local ReplayMenu = class(
 function(self, browser, options)
   self.browser = browser
   self.library = browser.library
+  self.rows = {}
   self.rowCache = {}
+  self.openingRows = {}
   self.followsLastRow = false
   self.shownChangeCount = -1
+  self.wasShown = false
+  self.menuRows = ui.MenuRows({rows = self.rows, translate = false, textSizes = ui.MenuItem.TEXT_SIZES, hasOneLineRows = true})
+  self.page = ui.MenuPage({content = self.menuRows, onBack = function()
+    self.browser:closeMenu()
+  end})
 end)
 
 ---@return string # already translated
@@ -55,7 +67,7 @@ end
 -- Returns the row selected when the menu opens
 ---@return ReplayBrowserRow?
 function ReplayMenu:getStartingRow()
-  return self.page.shownRows[1] --[[@as ReplayBrowserRow?]]
+  return self.rows[1]
 end
 
 -- Returns what the heading over the rows says after the reading's progress, nothing by default
@@ -67,7 +79,7 @@ end
 -- Returns the row on the way to the replay, whose menu holds it or is on the way to it, listing at once what the menu needs to show
 -- it; nil when the menu shows the replay itself
 ---@param entry ReplayEntry
----@return ReplayBrowserRow?
+---@return ReplayOpeningRow?
 function ReplayMenu:getRowTowards(entry)
   return nil
 end
@@ -80,14 +92,15 @@ end
 function ReplayMenu:onHidden()
 end
 
--- Returns the page's rows, one saying there are none in place of no rows
+-- Returns the rows to show, one saying there are none in place of no rows
 ---@return ReplayBrowserRow[]
-function ReplayMenu:createPageRows()
+function ReplayMenu:createShownRows()
   self.shownChangeCount = self:getChangeCount()
   local rows = self:createRows()
   if #rows == 0 then
     rows[1] = self:getEmptyRow("rp_none", self.library:isReading())
   end
+  self.rows = rows
   return rows
 end
 
@@ -102,32 +115,29 @@ function ReplayMenu:getHeading()
   return self.shownReadingHeading or rowsHeading
 end
 
--- Makes the menu's page, on its starting row
-function ReplayMenu:createPage()
-  self.pageOptions = {title = self:getTitle(), translate = false, textSizes = ui.MenuItem.TEXT_SIZES, hasOneLineRows = true,
-                      onBack = function()
-                        self.browser:closeMenu()
-                      end,
-                      rows = function()
-                        return self:createPageRows()
-                      end,
-                      heading = function()
-                        return self:getHeading()
-                      end}
-  self.page = ui.MenuPage(self.pageOptions)
+-- Shows the menu's rows from now on, on its starting row
+function ReplayMenu:showFirstTime()
+  self.wasShown = true
+  self.menuRows.shown.rows = function()
+    return self:createShownRows()
+  end
+  self.menuRows.shown.heading = function()
+    return self:getHeading()
+  end
+  self.menuRows:refresh()
   self:selectRow(self:getStartingRow())
 end
 
 -- Shows the menu's rows as they are now, keeping the selected row, or the last row when the menu follows it
 function ReplayMenu:refresh()
-  if not self.page then
-    self:createPage()
+  if not self.wasShown then
+    self:showFirstTime()
     return
   end
-  local isOnLastRow = self.page.menu.selectedIndex == #self.page.shownRows
-  self.page:refresh()
+  local isOnLastRow = self.menuRows.menu.selectedIndex == #self.rows
+  self.menuRows:refresh()
   if self.followsLastRow and isOnLastRow then
-    self.page.menu:setSelectedIndex(#self.page.shownRows)
+    self.menuRows.menu:setSelectedIndex(#self.rows)
   end
 end
 
@@ -136,31 +146,40 @@ function ReplayMenu:refreshIfChanged()
   if self:getChangeCount() ~= self.shownChangeCount then
     self:refresh()
   elseif self.shownReadingHeading ~= self.browser:getReadingHeading() then
-    self.page:refreshHeading()
+    self.menuRows:refreshHeading()
   end
 end
 
--- Selects the row if the page shows it
+-- Selects the row if the menu shows it
 ---@param row ReplayBrowserRow?
 ---@return boolean # whether it is shown
 function ReplayMenu:selectRow(row)
-  local index = row and tableUtils.indexOf(self.page.shownRows, row)
+  local index = row and tableUtils.indexOf(self.rows, row)
   if not index then
     return false
   end
-  self.page.menu:setSelectedIndex(index)
+  self.menuRows.menu:setSelectedIndex(index)
   return true
 end
 
 ---@return ReplayBrowserRow?
 function ReplayMenu:getSelectedRow()
-  return self.page.shownRows[self.page.menu.selectedIndex] --[[@as ReplayBrowserRow?]]
+  return self.rows[self.menuRows.menu.selectedIndex]
 end
 
 -- Returns the replay whose row is selected, nil for another row
 ---@return ReplayEntry?
 function ReplayMenu:getSelectedEntry()
   return nil
+end
+
+-- Selects the replay on a menu that lists replays
+---@param entry ReplayEntry
+function ReplayMenu:selectEntry(entry)
+end
+
+-- Shows the replays as they are read on a menu that holds them back
+function ReplayMenu:stopHoldingReplays()
 end
 
 -- Returns the menu's row of the key, made the first time it is asked for
@@ -193,20 +212,22 @@ end
 ---@param key any
 ---@param title string already translated
 ---@param createMenu fun(): ReplayMenu
----@return ReplayBrowserRow
+---@return ReplayOpeningRow
 function ReplayMenu:getOpeningRow(key, title, createMenu)
-  local row = self:getCachedRow(key, function()
-    return {createMenu = createMenu, open = function()
+  local row = self.openingRows[key]
+  if not row then
+    row = {title = title, createMenu = createMenu, open = function()
       self.browser:openMenu(createMenu())
     end}
-  end)
+    self.openingRows[key] = row
+  end
   row.title = title
   return row
 end
 
 -- Returns the row opening a search of what the menu shows
 ---@param createMenu fun(): ReplayMenu
----@return ReplayBrowserRow
+---@return ReplayOpeningRow
 function ReplayMenu:getSearchRow(createMenu)
   return self:getOpeningRow("search", loc("rp_search"), createMenu)
 end
@@ -229,16 +250,16 @@ end
 -- Returns the row opening the menu of the year, month or day
 ---@param group ReplayDateGroup
 ---@param createMenu fun(): ReplayMenu
----@return ReplayBrowserRow
+---@return ReplayOpeningRow
 function ReplayMenu:getDateGroupRow(group, createMenu)
   return self:getOpeningRow(group.level .. group.key, group:getTitle(), createMenu)
 end
 
 -- Returns the menu's row made for the year, month or day, nil for none
 ---@param group ReplayDateGroup
----@return ReplayBrowserRow?
+---@return ReplayOpeningRow?
 function ReplayMenu:getRowOfDateGroup(group)
-  return self.rowCache[group.level .. group.key]
+  return self.openingRows[group.level .. group.key]
 end
 
 return ReplayMenu

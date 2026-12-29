@@ -9,7 +9,7 @@ local assertEqual = TestUtils.assertEqual
 ---@param value number
 ---@return SliderMenuItem
 local function layOutVolumeRow(value)
-  local row = SliderMenuItem({title = "Master Volume", translate = false, slider = MenuSlider({min = 0, max = 100, value = value})})
+  local row = SliderMenuItem({title = "Master Volume", translate = false}, MenuSlider({min = 0, max = 100, value = value}))
   row:layOut()
   return row
 end
@@ -18,7 +18,7 @@ end
 -- its track's right edge at the row's padding, where the other rows' switches and pickers end
 local function aSliderRowHasItsAmountThenItsTrackRight()
   local row = layOutVolumeRow(50)
-  local slider = row.slider --[[@as MenuSlider]]
+  local slider = row.slider
   local barX, barY = slider.bar:getPositionRelativeToElement(row)
   local amountX = slider.amount:getPositionRelativeToElement(row)
 
@@ -40,7 +40,7 @@ end
 -- The track is filled from its left to the value, and the amount says it
 local function aSlidersFillReachesItsValue()
   local row = layOutVolumeRow(50)
-  local slider = row.slider --[[@as MenuSlider]]
+  local slider = row.slider
   assert(math.abs(slider.fill:getFilledWidth() - 65) <= 1, "Half a track should be filled at 50, " ..
          slider.fill:getFilledWidth() .. " is")
 
@@ -57,7 +57,7 @@ end
 -- A touch or a drag sets the value of the point of the track it is at
 local function aTouchOnTheTrackSetsItsValue()
   local row = layOutVolumeRow(50)
-  local slider = row.slider --[[@as MenuSlider]]
+  local slider = row.slider
   local barX = slider.bar:getScreenPos()
 
   assertEqual(slider:getValueForPos(barX), 0, "The value at the track's left")
@@ -69,7 +69,7 @@ end
 -- A touch on the knob at the track's right end, which reaches past the track, is on the slider, as one a little over or under is
 local function aTouchOnTheKnobPastTheTracksEndIsOnTheSlider()
   local row = layOutVolumeRow(100)
-  local slider = row.slider --[[@as MenuSlider]]
+  local slider = row.slider
   local barX, barY = slider.bar:getScreenPos()
   assert(slider:inBounds(barX + 130 + 8, barY + 5), "the knob's right half is touched")
   assert(slider:inBounds(barX + 65, barY + 5 - 20), "the track is touched from a little over it")
@@ -79,7 +79,7 @@ end
 -- The amount is written in the subtitle color, and in the normal text color while the selection is on the row
 local function theAmountBrightensWhileTheRowIsSelected()
   local row = layOutVolumeRow(50)
-  local slider = row.slider --[[@as MenuSlider]]
+  local slider = row.slider
   assertEqual(slider.amount.textColor, Theme.getTextColor(Theme.TEXT_COLOR_NAMES.SUBTITLE), "The amount's color off the selection")
 
   row:setSelected(true)
@@ -91,10 +91,10 @@ end
 -- On a row too narrow for the title, the amount and a full track, the track gives up room first, down to 72 wide, so the title
 -- shrinks less, and the fill and a touch follow the narrower track
 local function aNarrowRowShrinksTheTrackBeforeTheTitle()
-  local row = SliderMenuItem({title = "Master Volume", translate = false, slider = MenuSlider({min = 0, max = 100, value = 100})})
+  local row = SliderMenuItem({title = "Master Volume", translate = false}, MenuSlider({min = 0, max = 100, value = 100}))
   row:setFixedSize(300, 44)
   row:layOut()
-  local slider = row.slider --[[@as MenuSlider]]
+  local slider = row.slider
   local barWidth = slider.bar.layoutRect.width
   assert(barWidth < 130 and barWidth >= 72, "the track should be between 72 and 130 wide, it is " .. barWidth)
   assertEqual(slider.fill:getFilledWidth(), barWidth, "The fill of a full track, the track's width")

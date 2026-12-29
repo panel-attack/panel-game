@@ -17,12 +17,9 @@ function StackReplayTestingUtils:simulateReplayWithPath(path)
 end
 
 ---@return Match
-function StackReplayTestingUtils.createEndlessMatch(speed, difficulty, level, playerCount)
+---@return Stack
+function StackReplayTestingUtils.createEndlessMatch(speed, difficulty, level)
   local endless = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_ENDLESS)
-  if playerCount == nil then
-    playerCount = 1
-  end
-
   local match = Match(GeneratorSource(1, false), endless.matchRules)
 
   local levelData
@@ -32,35 +29,29 @@ function StackReplayTestingUtils.createEndlessMatch(speed, difficulty, level, pl
     levelData = LevelPresets.getClassic(difficulty)
     levelData.startingSpeed = speed
   end
-  for i = 1, playerCount do
-    match:createStackWithSettings(levelData, false, "controller")
-  end
+  local stack = match:createStackWithSettings(levelData, false, "controller")
 
   match:start()
+  stack:setMaxRunsPerFrame(1)
 
-  for i = 1, #match.stacks do
-    match.stacks[i]:setMaxRunsPerFrame(1)
-  end
-
-  return match
+  return match, stack
 end
 
 ---@return Match
+---@return Stack
 function StackReplayTestingUtils.createSinglePlayerMatch(gameMode, panelSource, inputMethod, levelData)
   if not panelSource then
     local enableShock = (gameMode.stackInteraction ~= GameModes.StackInteractions.NONE)
     panelSource = GeneratorSource(1, enableShock)
   end
   local match = Match(panelSource, gameMode.matchRules)
-  match:createStackWithSettings(levelData or LevelPresets.getModern(5), false, inputMethod or "controller")
+  levelData = levelData or LevelPresets.getModern(5)
+  local stack = match:createStackWithSettings(levelData, false, inputMethod or "controller")
 
   match:start()
+  stack:setMaxRunsPerFrame(1)
 
-  for i = 1, #match.stacks do
-    match.stacks[i]:setMaxRunsPerFrame(1)
-  end
-
-  return match
+  return match, stack
 end
 
 function StackReplayTestingUtils:fullySimulateMatch(match)

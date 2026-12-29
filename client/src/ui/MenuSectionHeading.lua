@@ -24,8 +24,8 @@ local MenuSectionHeading = class(
 function(self, options)
   self:setLayoutRule("padding", {left = ROOM_LEFT, right = 0, top = options.roomAbove, bottom = 0})
   local backing = BackingPanel({layoutRules = {padding = BACKING_PADDING}})
-  self.label = Label({text = options.text, translate = options.translate, fontName = Theme.FONT_NAMES.STRONG,
-                      fontSize = FONT_SIZE, shrinksToFit = true, textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE})
+  self.label = Label({text = options.text, translate = options.translate, fontSize = FONT_SIZE, shrinksToFit = true},
+                     Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.SUBTITLE)
   backing:addChild(self.label)
   self:addChild(backing)
 end, UIElement)

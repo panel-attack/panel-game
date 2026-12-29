@@ -1,6 +1,7 @@
 local Transition = require("client.src.scenes.Transitions.Transition")
 local Scene = require("client.src.scenes.Scene")
 local MessageTransition = require("client.src.scenes.Transitions.MessageTransition")
+local TestScreen = require("client.tests.TestScreen")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local inputManager = require("client.src.inputManager")
 
@@ -27,6 +28,7 @@ end
 ---@return number
 local function messageProgressPressing(press, timePassed)
   local transition = MessageTransition(0, 1, "message", false)
+  transition.newScene = Scene({})
   inputManager.everyDevice.isDown[press.keyName] = 1
   local ok, err = pcall(transition.update, transition, timePassed)
   inputManager.everyDevice.isDown[press.keyName] = nil
@@ -46,6 +48,14 @@ local function testAMessageIsShownForAFifthOfItsTimeBeforeItCanBeSkipped()
   assert(messageProgressPressing(UIKeyPress.SELECT, 0.1) == 0.1, "the message is skipped too early")
 end
 
+local function testALongMessageFitsANarrowScreen()
+  local transition = MessageTransition(0, 1, "ss_latency_error")
+  local screen = TestScreen.put(transition.uiRoot, 320, 568)
+  screen:layOut()
+  assert(transition.label.layoutRect.width <= 320 and transition.label.lineCount > 1, "the message wraps")
+end
+
+testALongMessageFitsANarrowScreen()
 testBothScenesAnimateDuringTheTransition()
 testSelectSkipsTheRestOfAMessage()
 testBackSkipsTheRestOfAMessage()

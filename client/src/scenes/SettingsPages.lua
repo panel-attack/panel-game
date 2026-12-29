@@ -7,6 +7,7 @@ local SetNameMenuScene = require("client.src.scenes.SetNameMenuScene")
 local SetUserIdMenuScene = require("client.src.scenes.SetUserIdMenuScene")
 local SystemInfo = require("client.src.SystemInfo")
 local SystemInfoScene = require("client.src.scenes.SystemInfoScene")
+local BugReportScene = require("client.src.scenes.BugReportScene")
 local MenuScene = require("client.src.scenes.MenuScene")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local DebugMenu = require("client.src.debug.DebugMenu")
@@ -43,10 +44,10 @@ end
 
 -- Makes the updater launch the latest version of the release stream next time, first asking the server for the stream's
 -- versions when none is installed
+---@param updater table
 ---@param streamName string
 ---@return boolean # false when the stream has no version to launch
-function SettingsPages.launchReleaseStream(streamName)
-  local updater = GAME.updater
+function SettingsPages.launchReleaseStream(updater, streamName)
   local releaseStream = updater.releaseStreams[streamName]
   local version = updater.getLatestInstalledVersion(releaseStream)
   if not version then
@@ -69,9 +70,10 @@ function SettingsPages.launchReleaseStream(streamName)
 end
 
 -- Tells the player to restart the game when the release stream picked is not the one running
+---@param updater table
 ---@param streamName string
-function SettingsPages.askForRestartOnAnotherReleaseStream(streamName)
-  if streamName ~= GAME.updater.activeReleaseStream.name then
+function SettingsPages.askForRestartOnAnotherReleaseStream(updater, streamName)
+  if streamName ~= updater.activeReleaseStream.name then
     -- in fullscreen the message box would pop up behind the window, so leave fullscreen first
     if love.window.getFullscreen() and love.system.getOS() == "Windows" then
       GAME:toggleFullscreen()
@@ -82,11 +84,12 @@ end
 
 -- Returns the names of the updater's release streams in its releaseStreams.json's order, or by name from an updater too old to
 -- keep that order
+---@param updater table
 ---@return string[]
-local function getReleaseStreamNames()
-  local updater = GAME.updater
-  if updater.releaseStreamNames then
-    return updater.releaseStreamNames
+local function getReleaseStreamNames(updater)
+  local releaseStreamNames = updater.releaseStreamNames
+  if releaseStreamNames then
+    return releaseStreamNames
   end
   local names = {}
   for name in pairs(updater.releaseStreams) do
@@ -98,20 +101,22 @@ end
 
 -- Returns the row picking the release stream the updater launches next, in releaseStreams.json's order, starting from the one
 -- picked. A stream without a version to launch is dropped from the choices, so the updater never launches nothing.
+---@param updater table
 ---@param state SettingsState
----@return MenuRow
-local function createReleaseStreamRow(state)
-  if not state.releaseStreamChoices then
-    state.releaseStreamChoices = {}
-    for _, name in ipairs(getReleaseStreamNames()) do
-      state.releaseStreamChoices[#state.releaseStreamChoices + 1] = {value = name, text = name, translate = false}
-    end
-  end
+---@return SettingRow
+local function createReleaseStreamRow(updater, state)
   local choices = state.releaseStreamChoices
+  if not choices then
+    choices = {}
+    for _, name in ipairs(getReleaseStreamNames(updater)) do
+      choices[#choices + 1] = {value = name, text = name, translate = false}
+    end
+    state.releaseStreamChoices = choices
+  end
   local row = ui.SettingRows.createButtonGroupRow("Release stream", choices, function()
     return state.pickedReleaseStream
   end, function(streamName, group)
-    if SettingsPages.launchReleaseStream(streamName) then
+    if SettingsPages.launchReleaseStream(updater, streamName) then
       state.pickedReleaseStream = streamName
     else
       for i, choice in ipairs(choices) do
@@ -133,8 +138,7 @@ end
 ---@param state SettingsState
 ---@return MenuScene
 function SettingsPages.createGeneralScene(owner, state)
-  ---@type MenuSceneOptions
-  local options = {title = "op_general", textSizes = PAGE_TEXT_SIZES, rows = {
+  local rows = {
     ui.SettingRows.createConfigSwitchRow("op_fps", "show_fps"),
     ui.SettingRows.createConfigSwitchRow("menu_ingame_info", "show_ingame_infos"),
     ui.SettingRows.createConfigSwitchRow("menu_analytics", "enable_analytics", function()
@@ -149,37 +153,30 @@ function SettingsPages.createGeneralScene(owner, state)
     end, function(value)
       config.save_replays_publicly = value
     end),
-  }}
-  if GAME.updater and GAME.updater.releaseStreams and GAME_UPDATER_STATES then
+  }
+  ---@type MenuSceneOptions
+  local options = {title = "op_general", textSizes = PAGE_TEXT_SIZES, rows = rows}
+  local updater = GAME.updater
+  if updater and updater.releaseStreams and GAME_UPDATER_STATES then
     if not state.pickedReleaseStream then
-      state.pickedReleaseStream = GAME.updater.activeVersion.releaseStream.name
-      GAME.updater:writeLaunchConfig(GAME.updater.activeVersion)
+      state.pickedReleaseStream = updater.activeVersion.releaseStream.name
+      updater:writeLaunchConfig(updater.activeVersion)
     end
-    options.rows[#options.rows + 1] = createReleaseStreamRow(state)
+    rows[#rows + 1] = createReleaseStreamRow(updater, state)
     options.onLeave = function()
-      SettingsPages.askForRestartOnAnotherReleaseStream(state.pickedReleaseStream)
+      SettingsPages.askForRestartOnAnotherReleaseStream(updater, state.pickedReleaseStream)
     end
   end
   return MenuScene(owner, options)
 end
 
--- Switches to the theme with only its menu graphics loaded, which leaving Graphics completes, and has the open scenes and the
--- scene showing the setting follow it
----@param themeId string
----@param scene Scene
-local function switchTheme(themeId, scene)
-  GAME:switchTheme(themeId)
-  refreshOpenScenes()
-  scene:refresh()
-  GAME.navigationStack:applyMusic()
-end
-
----@param getScene fun(): MenuScene returns the Graphics page's scene, whose rows a picked scale or renderer changes, whose music
---- follows a switched theme and over which the renderer's warning shows
+---@param getScene fun(): MenuScene returns the Graphics page's scene, whose rows a picked scale or renderer changes and over
+--- which the renderer's warning shows
+---@param onThemePicked fun(themeId: string)
 ---@return MenuRow[]
-local function createGraphicsRows(getScene)
+local function createGraphicsRows(getScene, onThemePicked)
   local function showRowsAgain()
-    getScene().page:refresh()
+    getScene().menuRows:refresh()
   end
   local themeChoices = {}
   for i, themeId in ipairs(themeIds) do
@@ -188,9 +185,7 @@ local function createGraphicsRows(getScene)
   local rows = {
     ui.SettingRows.createPickerRow("op_theme", themeChoices, function()
       return config.theme
-    end, function(themeId)
-      switchTheme(themeId, getScene())
-    end),
+    end, onThemePicked),
     ui.SettingRows.createConfigPickerRow("op_scale", "gameScaleType", {
       {value = "auto", text = "op_scale_auto"}, {value = "fit", text = "op_scale_fit"}, {value = "fixed", text = "op_scale_fixed"},
     }, function()
@@ -240,19 +235,19 @@ local function createGraphicsRows(getScene)
 end
 
 -- Returns Graphics: the theme, the scale and the effects. Picking a scale or a renderer shows its rows again. Leaving it stops
--- showing a changed scale and fully loads the theme left picked.
+-- showing a changed scale.
 ---@param owner Scene the scene that opens Settings
+---@param onThemePicked fun(themeId: string) switches to the theme picked
 ---@return MenuScene
-function SettingsPages.createGraphicsScene(owner)
+function SettingsPages.createGraphicsScene(owner, onThemePicked)
   local scene
   local function getScene()
     return scene
   end
   scene = MenuScene(owner, {title = "op_graphics", textSizes = PAGE_TEXT_SIZES, rows = function()
-    return createGraphicsRows(getScene)
+    return createGraphicsRows(getScene, onThemePicked)
   end, onLeave = function()
     GAME.showGameScaleUntil = GAME.timer
-    GAME:loadCurrentThemeFully()
   end})
   return scene
 end
@@ -312,11 +307,11 @@ function SettingsPages.createLanguageScene(owner)
   for i, language in ipairs(Localization:getLanguages()) do
     rows[i] = {title = language.name, translate = false, isChecked = function()
       return Localization:getCurrentLanguageCode() == language.code
-    end, open = function(page)
+    end, open = function(menuRows)
       config.language_code = language.code
       GAME:setLanguage(language.code)
       refreshOpenScenes()
-      page:refresh()
+      menuRows:refresh()
     end}
   end
   return MenuScene(owner, {title = "op_language", textSizes = PAGE_TEXT_SIZES, rows = rows})
@@ -359,10 +354,10 @@ function SettingsPages.openGuide(page)
   love.system.openURL(GUIDES_URL .. page)
 end
 
--- Returns About: the guides, each opening its webpage, then the system's information
+-- Returns Help: the guides, each opening its webpage, then the system's information and reporting a bug
 ---@param owner Scene the scene that opens Settings
 ---@return MenuScene
-function SettingsPages.createAboutScene(owner)
+function SettingsPages.createHelpScene(owner)
   local rows = {}
   for i, guide in ipairs(GUIDES) do
     rows[i] = {title = guide.title, subtitle = "menu_guide_sub", open = function()
@@ -372,11 +367,16 @@ function SettingsPages.createAboutScene(owner)
   rows[#rows + 1] = {title = "menu_system_info", subtitle = "menu_system_info_sub", opens = function()
     return SystemInfoScene({entries = SystemInfo.getEntries()})
   end}
-  return MenuScene(owner, {title = "op_about", textSizes = PAGE_TEXT_SIZES, rows = rows})
+  local helpScene
+  rows[#rows + 1] = {title = "op_report_bug", subtitle = "op_report_bug_sub", opens = function()
+    return BugReportScene({reportedScene = helpScene})
+  end}
+  helpScene = MenuScene(owner, {title = "op_help", textSizes = PAGE_TEXT_SIZES, rows = rows})
+  return helpScene
 end
 
--- Returns Developer: the debug settings, each named in English as the debug menu names it
----@param owner Scene the scene that opens Settings
+-- Returns Developer: the debug settings, each named in English
+---@param owner Scene the scene that opens it
 ---@return MenuScene
 function SettingsPages.createDeveloperScene(owner)
   local rows = {}

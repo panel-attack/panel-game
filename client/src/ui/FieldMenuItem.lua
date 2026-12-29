@@ -6,10 +6,10 @@ local UIKeyPress = require("client.src.input.UIKeyPress")
 local inputManager = require("client.src.inputManager")
 
 local FIELD_SIZING = {horizontal = Layout.grow(180), vertical = Layout.fit(40)}
+local WRAPPING_FIELD_SIZING = {horizontal = Layout.grow(180), vertical = Layout.fit(150)}
+local TITLE_SIZING_BESIDE_WRAPPING_FIELD = {horizontal = Layout.FIT}
 
----@class FieldMenuItemOptions : MenuItemOptions
----@field title string localization key of the row's title, or the text itself when translate is false
----@field field InputField the field typed into, which whoever made the row keeps to read its value and edit it
+---@class FieldTypingOptions
 ---@field showsLength boolean? shows under the title how much of the field's limit its value takes
 ---@field typingHintActions HintAction[]? what the hint bar names while the field is typed into; Enter confirming and Esc
 --- canceling when nil
@@ -26,16 +26,19 @@ local FIELD_SIZING = {horizontal = Layout.grow(180), vertical = Layout.fit(40)}
 ---@field typingHintActions HintAction[]
 ---@field suggestionList FieldSuggestionList?
 ---@field wasEditing boolean whether the field was typed into when the row last updated
----@overload fun(options: FieldMenuItemOptions): FieldMenuItem
+---@overload fun(options: MenuItemOptions, field: InputField, typingOptions: FieldTypingOptions?): FieldMenuItem
 local FieldMenuItem = class(
 ---@param self FieldMenuItem
----@param options FieldMenuItemOptions
-function(self, options)
-  assert(options.field ~= nil, "A field row needs a field")
-  self.field = options.field
-  self.showsLength = options.showsLength == true
-  self.typingHintActions = options.typingHintActions or {"typingConfirm", "typingCancel"}
-  self.suggestionList = options.suggestionList
+---@param options MenuItemOptions
+---@param field InputField the field typed into, which whoever made the row keeps to read its value and edit it
+---@param typingOptions FieldTypingOptions?
+function(self, options, field, typingOptions)
+  typingOptions = typingOptions or {}
+  assert(field ~= nil, "A field row needs a field")
+  self.field = field
+  self.showsLength = typingOptions.showsLength == true
+  self.typingHintActions = typingOptions.typingHintActions or {"typingConfirm", "typingCancel"}
+  self.suggestionList = typingOptions.suggestionList
   self.wasEditing = self.field.isEditing == true
   if self.showsLength then
     self.shownLength = self.field.value:len()
@@ -45,7 +48,12 @@ function(self, options)
   self:addIconAndTexts(options)
   self.field.typingAreas = {self, self.suggestionList}
   self.field:detach()
-  self.field:setLayoutRule("sizing", FIELD_SIZING)
+  if self.field.wrapsText then
+    self.title.parent:setLayoutRule("sizing", TITLE_SIZING_BESIDE_WRAPPING_FIELD)
+    self.field:setLayoutRule("sizing", WRAPPING_FIELD_SIZING)
+  else
+    self.field:setLayoutRule("sizing", FIELD_SIZING)
+  end
   self:addControl(self.field)
 end, MenuItem)
 
@@ -76,7 +84,7 @@ function FieldMenuItem:handlePress(inputSource, dt)
   if not self.field.isEditing then
     return false
   end
-  if inputManager.lastDeviceType == "controller" then
+  if inputManager.lastDeviceType == "controller" and inputSource:isAnyPressed() then
     self.field:stopEditing()
     return false
   end
@@ -89,8 +97,9 @@ function FieldMenuItem:handlePress(inputSource, dt)
   if direction == 0 or not isArrowUpOrDownKeyHeld() then
     return true
   end
-  if self:isShowingSuggestions() then
-    if self.suggestionList:moveHighlight(direction) then
+  local suggestionList = self.suggestionList
+  if suggestionList and self:isShowingSuggestions() then
+    if suggestionList:moveHighlight(direction) then
       self:playMoveSfx()
     end
     return true
@@ -101,7 +110,8 @@ end
 
 ---@return boolean # whether the field is typed into with something to suggest, so the suggestions are listed
 function FieldMenuItem:isShowingSuggestions()
-  return self.suggestionList ~= nil and self.field.isEditing and self.suggestionList:hasSuggestions()
+  local suggestionList = self.suggestionList
+  return suggestionList ~= nil and self.field.isEditing and suggestionList:hasSuggestions()
 end
 
 -- Returns what the hint bar names while the field is typed into, nil while it isn't
@@ -121,18 +131,20 @@ end
 function FieldMenuItem:updateSelf(dt)
   if self.wasEditing ~= self.field.isEditing then
     self.wasEditing = self.field.isEditing
-    if self.onHintsChanged then
-      self.onHintsChanged()
+    local onHintsChanged = self.onHintsChanged
+    if onHintsChanged then
+      onHintsChanged()
     end
   end
-  if self:isShowingSuggestions() then
-    self.suggestionList:showUnder(self)
-  elseif self.suggestionList then
-    self.suggestionList:hide()
+  local suggestionList = self.suggestionList
+  if suggestionList and self:isShowingSuggestions() then
+    suggestionList:showUnder(self)
+  elseif suggestionList then
+    suggestionList:hide()
   end
   if self.showsLength and self.shownLength ~= self.field.value:len() then
     self.shownLength = self.field.value:len()
-    self.subtitle:setText(self:getLengthText())
+    self:setSubtitle(self:getLengthText(), false)
   end
 end
 

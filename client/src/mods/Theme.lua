@@ -38,7 +38,7 @@ local flags = {
 ---@field version ThemeVersion
 ---@field images table
 ---@field fontMaps table<string, PixelFontMap | PixelFontMap[]>
----@field sounds table<string, (love.Source | table | nil)>
+---@field sounds table<string, (love.Source | table)>
 ---@field musics table<string, Music>
 ---@field fontFiles table<ThemeFontName, string> the theme's own font files by font name, relative to its folder
 ---@field fontPathsByLanguage table<string, table<ThemeFontName, {fontPath: string, fallbackPaths: string[]}>> see getFontPathWithFallbacks
@@ -74,12 +74,12 @@ Theme =
     self.uiStyleFiles = {}
 
     self.colors = {
-      activeBackgroundColor = {0.2, 0.3, 0.4, 0.9},
+      activeBackgroundColor = {0.24, 0.21, 0.2, 1},
       darkTransparentBackgroundColor = {0, 0, 0, 0.65},
-      inputSlotDefaultBackgroundColor = {0.2, 0.2, 0.2, 0.9},
-      inputSlotDefaultBorderColor = {0.4, 0.4, 0.4, 0.9},
-      inputSlotSelectedBackgroundColor = {0.2, 0.2, 0.34, 1.0},
-      inputSlotSelectedBorderColor = {0.5, 0.5, 0.8, 1.0},
+      inputSlotDefaultBackgroundColor = {0.13, 0.16, 0.31, 1},
+      inputSlotDefaultBorderColor = {0.3, 0.33, 0.48, 1},
+      inputSlotSelectedBackgroundColor = {0.36, 0.3, 0.2, 1},
+      inputSlotSelectedBorderColor = {0.839, 0.659, 0.235, 1},
     }
   end
 )
@@ -315,22 +315,36 @@ Theme.TITLE_SCENE_FILE = "TitleScreen.json"
 -- the animation file the main menu draws in place of the main menu image, if the theme has it
 Theme.MAIN_MENU_SCENE_FILE = "MainMenu.json"
 
--- loads the image of the given name
+-- Returns the theme's own image of the name, nil when it has none
 ---@param name string
----@param useBackup boolean?
+---@param expectedWidth number? the width the image is drawn at on the 1x canvas
+---@param expectedHeight number? the height the image is drawn at on the 1x canvas
+---@return love.Texture?
+function Theme:loadOwnImage(name, expectedWidth, expectedHeight)
+  return GraphicsUtil.loadImageFromSupportedExtensions(self.path .. "/" .. name, expectedWidth, expectedHeight)
+end
+
+-- Returns the theme's own image of the name, or else the default theme's, nil when neither has one
+---@param name string
+---@param expectedWidth number? the width the image is drawn at on the 1x canvas
+---@param expectedHeight number? the height the image is drawn at on the 1x canvas
+---@return love.Texture?
+function Theme:loadOptionalImage(name, expectedWidth, expectedHeight)
+  return self:loadOwnImage(name, expectedWidth, expectedHeight) or
+    GraphicsUtil.loadImageFromSupportedExtensions(Theme.defaultThemeDirectoryPath .. "/" .. name, expectedWidth, expectedHeight)
+end
+
+-- Returns the theme's own image of the name, or else the default theme's, which has to have it
+---@param name string
 ---@param expectedWidth number? the width the image is drawn at on the 1x canvas
 ---@param expectedHeight number? the height the image is drawn at on the 1x canvas
 ---@return love.Texture
-function Theme:load_theme_img(name, useBackup, expectedWidth, expectedHeight)
-  if useBackup == nil then
-    useBackup = true
+function Theme:load_theme_img(name, expectedWidth, expectedHeight)
+  local image = self:loadOptionalImage(name, expectedWidth, expectedHeight)
+  if not image then
+    error("Neither the theme nor the default theme has the image " .. name)
   end
-  local img = GraphicsUtil.loadImageFromSupportedExtensions(self.path .. "/" .. name, expectedWidth, expectedHeight)
-  if not img and useBackup then
-    img = GraphicsUtil.loadImageFromSupportedExtensions(Theme.defaultThemeDirectoryPath .. "/".. name, expectedWidth, expectedHeight)
-    ---@cast img -nil # this is not strictly true but the default should always be able to provide a backup
-  end
-  return img
+  return image
 end
 
 -- Returns the names in alphabetical order separated by commas, for naming in an error all the names of a kind themes have
@@ -597,9 +611,6 @@ function Theme:loadMenuImage(path)
   local image = self.menuImages[path]
   if not image then
     image = self:load_theme_img("menu/" .. path)
-    if not image then
-      error("No theme has the menu image " .. path .. " in its menu folder")
-    end
     self.menuImages[path] = image
   end
   return image
@@ -608,36 +619,18 @@ end
 function Theme:loadMenuGraphics()
   self.images.bg_main = UpdatingImage(self:load_theme_img("background/main"), self.bg_main_is_tiled, self.bg_main_speed_x, self.bg_main_speed_y, consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
 
-  local titleImage = self:load_theme_img("background/title", false)
+  local titleImage = self:loadOwnImage("background/title")
   if titleImage then
     self.images.bg_title = UpdatingImage(titleImage, self.bg_title_is_tiled, self.bg_title_speed_x, self.bg_title_speed_y, consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   end
 
   self.images.bg_select_screen = UpdatingImage(self:load_theme_img("background/select_screen"), self.bg_select_screen_is_tiled, self.bg_select_screen_speed_x, self.bg_select_screen_speed_y, consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
-  self.images.bg_readme = UpdatingImage(self:load_theme_img("background/readme"), self.bg_readme_is_tiled, self.bg_readme_speed_x, self.bg_readme_speed_y, consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   self.images.IMG_bug = self:load_theme_img("bug")
   self.images.IMG_connectionWarning = self:load_theme_img("connectionWarning")
   self.images.edit = self:load_theme_img("edit")
   self.images.hint = self:load_theme_img("hint")
   self.images.complete = self:load_theme_img("complete")
   self.images.partial = self:load_theme_img("partial")
-end
-
----@param theme Theme
----@return table<integer, love.Texture[]>
-local function loadGridCursors(theme)
-  local gridCursors = {}
-  theme.images.IMG_char_sel_cursors = {}
-  for playerNumber = 1, MAX_SUPPORTED_PLAYERS do
-    gridCursors[playerNumber] = {}
-    for position_num = 1, 2 do
-      gridCursors[playerNumber][position_num] = theme:load_theme_img("p" .. playerNumber .. "_select_screen_cursor" .. position_num)
-    end
-  end
-
-  theme.images.IMG_char_sel_cursors = gridCursors
-
-  return theme.images.IMG_char_sel_cursors
 end
 
 ---@return love.Texture[]
@@ -718,11 +711,10 @@ function Theme:loadSelectionGraphics()
   self.images.IMG_random_stage = self:load_theme_img("random_stage")
   -- drawn in place of a character icon
   local iconSize = require("client.src.mods.Character").EXPECTED_IMAGE_SIZES.icon
-  self.images.IMG_random_character = self:load_theme_img("random_character", nil, iconSize[1], iconSize[2])
+  self.images.IMG_random_character = self:load_theme_img("random_character", iconSize[1], iconSize[2])
 
   loadPlayerNumberIcons(self)
   loadInputPromptIcons(self)
-  loadGridCursors(self)
 
 end
 
@@ -732,8 +724,8 @@ local FRAME_HEIGHT = 612
 local WALL_WIDTH = 288
 
 function Theme:loadIngameGraphics()
-  local bgOverlay = self:load_theme_img("background/bg_overlay")
-  local fgOverlay = self:load_theme_img("background/fg_overlay")
+  local bgOverlay = self:loadOptionalImage("background/bg_overlay")
+  local fgOverlay = self:loadOptionalImage("background/fg_overlay")
   if bgOverlay then
     self.images.bg_overlay = ImageContainer({
       image = bgOverlay,
@@ -753,8 +745,8 @@ function Theme:loadIngameGraphics()
   self.images.frames = {}
   self.images.walls = {}
   for i = 1, MAX_SUPPORTED_PLAYERS do
-    self.images.frames[i] = self:load_theme_img("frame/frame" .. i .. "P", nil, FRAME_WIDTH, FRAME_HEIGHT)
-    self.images.walls[i] = self:load_theme_img("frame/wall" .. i .. "P", nil, WALL_WIDTH)
+    self.images.frames[i] = self:load_theme_img("frame/frame" .. i .. "P", FRAME_WIDTH, FRAME_HEIGHT)
+    self.images.walls[i] = self:load_theme_img("frame/wall" .. i .. "P", WALL_WIDTH)
   end
 
   self.images.separator = self:load_theme_img("separator")
@@ -807,7 +799,6 @@ function Theme:loadMultibar()
 
   self.images.IMG_healthbar = self:load_theme_img("healthbar")
 
-  self.images.IMG_multibar_frame = self:load_theme_img("multibar_frame")
   self.images.IMG_multibar_prestop_bar = self:load_theme_img("multibar_prestop_bar")
   self.images.IMG_multibar_stop_bar = self:load_theme_img("multibar_stop_bar")
   self.images.IMG_multibar_shake_bar = self:load_theme_img("multibar_shake_bar")
@@ -828,27 +819,33 @@ function Theme:loadCards()
   self.images.IMG_cards[true] = {}
   self.images.IMG_cards[false] = {}
   for i = 4, 72 do
-    self.images.IMG_cards[false][i] = self:load_theme_img("combo/combo" .. tostring(math.floor(i / 10)) .. tostring(i % 10) .. "", nil, CARD_SIZE, CARD_SIZE)
+    self.images.IMG_cards[false][i] = self:load_theme_img("combo/combo" .. tostring(math.floor(i / 10)) .. tostring(i % 10) .. "", CARD_SIZE, CARD_SIZE)
   end
   -- mystery chain
-  self.images.IMG_cards[true][0] = self:load_theme_img("chain/chain00", nil, CARD_SIZE, CARD_SIZE)
+  self.images.IMG_cards[true][0] = self:load_theme_img("chain/chain00", CARD_SIZE, CARD_SIZE)
   -- mystery combo
-  self.images.IMG_cards[false][0] = self:load_theme_img("combo/combo00", nil, CARD_SIZE, CARD_SIZE)
+  self.images.IMG_cards[false][0] = self:loadOptionalImage("combo/combo00", CARD_SIZE, CARD_SIZE)
 
   -- chain cards 2 to 13 fall back to the default theme's
   -- above 13, a theme with its own chain folder shows only its own cards, and loading stops at the first missing one
   local hasChainCards = fileUtils.exists(self.path .. "/chain")
-  local wantsBackupChainCards = not hasChainCards
   for i = 2, 13 do
-    self.images.IMG_cards[true][i] = self:load_theme_img("chain/chain" .. tostring(math.floor(i / 10)) .. tostring(i % 10) .. "", nil, CARD_SIZE, CARD_SIZE)
+    self.images.IMG_cards[true][i] = self:load_theme_img("chain/chain" .. tostring(math.floor(i / 10)) .. tostring(i % 10) .. "", CARD_SIZE, CARD_SIZE)
   end
   self.chainCardLimit = 9999
   for i = 14, self.chainCardLimit do
-    self.images.IMG_cards[true][i] = self:load_theme_img("chain/chain" .. tostring(math.floor(i / 10)) .. tostring(i % 10) .. "", wantsBackupChainCards, CARD_SIZE, CARD_SIZE)
-    if self.images.IMG_cards[true][i] == nil then
+    local name = "chain/chain" .. tostring(math.floor(i / 10)) .. tostring(i % 10)
+    local card
+    if hasChainCards then
+      card = self:loadOwnImage(name, CARD_SIZE, CARD_SIZE)
+    else
+      card = self:loadOptionalImage(name, CARD_SIZE, CARD_SIZE)
+    end
+    if not card then
       self.chainCardLimit = i - 1
       break
     end
+    self.images.IMG_cards[true][i] = card
   end
 end
 
@@ -882,16 +879,9 @@ function Theme:loadGameCursor()
     self.images.cursor[i] = {}
     -- Cursor images used to be named weird and make modders think they were for different players
     -- Load either format from the custom theme, and fallback to the built in cursor otherwise.
-    local cursorImage = self:load_theme_img("cursor" .. i, false, CURSOR_WIDTH, CURSOR_HEIGHT)
-    local legacyCursorImage = self:load_theme_img("p" .. i .. "_cursor", false, CURSOR_WIDTH, CURSOR_HEIGHT)
-    if not cursorImage then
-      if legacyCursorImage then
-        cursorImage = legacyCursorImage
-      else
-        cursorImage = self:load_theme_img("cursor" .. i, true, CURSOR_WIDTH, CURSOR_HEIGHT)
-      end
-    end
-    assert(cursorImage ~= nil)
+    local cursorImage = self:loadOwnImage("cursor" .. i, CURSOR_WIDTH, CURSOR_HEIGHT)
+      or self:loadOwnImage("p" .. i .. "_cursor", CURSOR_WIDTH, CURSOR_HEIGHT)
+      or self:load_theme_img("cursor" .. i, CURSOR_WIDTH, CURSOR_HEIGHT)
     self.images.cursor[i].image = cursorImage
     self.images.cursor[i].touchQuads = { }
     -- For touch we will show just one panels worth of cursor. 
@@ -949,19 +939,15 @@ function Theme:deinitializeGraphics()
   self.leaguesWithoutPictures = {}
 end
 
-function Theme:graphics_init(full)
+function Theme:graphics_init()
   self.images = {}
   self.menuImages = {}
   self.fontMaps = {}
-  -- a theme that loads its graphics again reads its UI style files again, so one loaded less once it isn't current drops them
   self.uiStyleFiles = {}
 
   self:loadMenuGraphics()
-
-  if full then
-    self:loadSelectionGraphics()
-    self:loadIngameGraphics()
-  end
+  self:loadSelectionGraphics()
+  self:loadIngameGraphics()
 end
 
 -- applies the config volume to the theme
@@ -970,25 +956,37 @@ function Theme:applyConfigVolume()
   SoundController:applyMusicVolume(self.musics)
 end
 
+---@type table<string, love.Source> the default theme's sound effects by name, shared by the themes without their own
+local defaultSfx = {}
 
+-- Returns the theme's own sound effect, or else the default theme's, which is read once as reading it makes switching themes slow
 ---@param theme Theme
 ---@param SFX_name string
----@return love.Source?
+---@return love.Source
 local function loadThemeSfx(theme, SFX_name)
-  local dirs_to_check = {
-    theme.path .. "/sfx/",
-    Theme.defaultThemeDirectoryPath .. "/sfx/"
-  }
-  return fileUtils.findSound(SFX_name, dirs_to_check)
+  if theme.path ~= Theme.defaultThemeDirectoryPath then
+    local ownSfx = fileUtils.loadSoundFromSupportExtensions(theme.path .. "/sfx/" .. SFX_name)
+    if ownSfx then
+      return ownSfx
+    end
+  end
+  local sfx = defaultSfx[SFX_name]
+  if not sfx then
+    sfx = assert(fileUtils.loadSoundFromSupportExtensions(Theme.defaultThemeDirectoryPath .. "/sfx/" .. SFX_name),
+                 "The default theme has no sound effect " .. SFX_name)
+    defaultSfx[SFX_name] = sfx
+  end
+  return sfx
 end
 
 -- initializes the theme sounds
-function Theme:sound_init(full)
+function Theme:sound_init()
   self.zero_sound = fileUtils.loadSoundFromSupportExtensions("client/assets/zero_music")
 
   self.sounds = {}
-  self:loadSfx(full)
-  self:loadMusic(full)
+  self:loadMenuSfx()
+  self:loadIngameSfx()
+  self:loadMusic()
 
   self:applyConfigVolume()
 end
@@ -1027,20 +1025,10 @@ function Theme:loadIngameSfx()
   end
 end
 
-function Theme:loadSfx(full)
-  self:loadMenuSfx()
+local MUSIC_NAMES = {"main", "select_screen", "title_screen"}
 
-  if full then
-    self:loadIngameSfx()
-  end
-end
-
-local basicMusics = {"main",}
-local fullMusics = {"main", "select_screen", "title_screen",} -- the music used in a theme
-
-function Theme:loadMusic(full)
-  local musics = full and fullMusics or basicMusics
-  for _, music in ipairs(musics) do
+function Theme:loadMusic()
+  for _, music in ipairs(MUSIC_NAMES) do
     self.musics[music] = Music.load(self.path .. "/music", music)
   end
 end
@@ -1172,20 +1160,22 @@ end
 function Theme:load()
   logger.debug("loading theme " .. self.name)
   self:json_init()
-  self:graphics_init(true)
-  self:sound_init(true)
+  self:graphics_init()
+  self:sound_init()
   self:defaultModInit()
-  self.fullyLoaded = true
   logger.debug("loaded theme " .. self.name)
 end
 
-function Theme:preload()
-  logger.debug("preloading theme " .. self.name)
-  self:json_init()
-  self:graphics_init(false)
-  self:sound_init(false)
-  self.fullyLoaded = false
-  logger.debug("preloaded theme " .. self.name)
+-- Lets go of the images and sounds of a theme that isn't in use anymore; what still shows one keeps it
+function Theme:unload()
+  self.images = {}
+  self.menuImages = {}
+  self.fontMaps = {}
+  self.uiStyleFiles = {}
+  self.sounds = {}
+  self.musics = {}
+  self.defaultStage = nil
+  logger.debug("unloaded theme " .. self.name)
 end
 
 -- Returns the names, without extension, of the UI style files in the theme folder's UI styles folder, sorted
@@ -1299,7 +1289,7 @@ local defaultLeaguePictureLayouts
 function Theme:loadLeaguePicture(leagueName)
   local path = "leagues/" .. leagueName
   if not self.menuImages[path] and not self.leaguesWithoutPictures[leagueName] then
-    local picture = self:load_theme_img("menu/" .. path)
+    local picture = self:loadOptionalImage("menu/" .. path)
     if picture then
       self.menuImages[path] = picture
     else
@@ -1314,13 +1304,15 @@ end
 ---@param leagueName string
 ---@return LeaguePictureLayout?
 function Theme:getLeaguePictureLayout(leagueName)
-  if not self.leaguePictureLayouts then
-    self.leaguePictureLayouts = readLeaguePictureLayouts(self.path)
+  local leaguePictureLayouts = self.leaguePictureLayouts
+  if not leaguePictureLayouts then
+    leaguePictureLayouts = readLeaguePictureLayouts(self.path)
+    self.leaguePictureLayouts = leaguePictureLayouts
   end
   if not defaultLeaguePictureLayouts then
     defaultLeaguePictureLayouts = readLeaguePictureLayouts(Theme.defaultThemeDirectoryPath)
   end
-  return self.leaguePictureLayouts[leagueName] or defaultLeaguePictureLayouts[leagueName]
+  return leaguePictureLayouts[leagueName] or defaultLeaguePictureLayouts[leagueName]
 end
 
 -- Returns the named UI style file, which the theme reads the first time it is asked for: the theme's own, or else the default
@@ -1434,17 +1426,6 @@ end
 
 function Theme:playMoveSfx()
   SoundController:playSfx(self.sounds.menu_move)
-end
-
----@param index integer?
----@return love.Texture[]
-function Theme:getGridCursor(index)
-  index = index or 1
-  if not (self.images.IMG_char_sel_cursors and self.images.IMG_char_sel_cursors[index]) then
-    loadGridCursors(self)
-  end
-
-  return self.images.IMG_char_sel_cursors[index]
 end
 
 ---@return love.Texture
@@ -1644,16 +1625,6 @@ function Theme:getMultibar(index)
   return multibar
 end
 
----@return PixelFontMap
-function Theme:getTimePixelFont()
-  index = index or 1
-  if not self.fontMaps.time then
-    self:loadIngameLabels()
-  end
-
-  return self.fontMaps.time
-end
-
 ---@param index integer
 ---@return IngameAssetPack
 function Theme:getIngameAssetPack(index)
@@ -1675,24 +1646,13 @@ function Theme:getIngameAssetPack(index)
   return pack
 end
 
-function Theme:getSelectionAssetPack(index)
-  local pack = {
-    playerNumberIcon = self:getPlayerNumberIcon(index),
-    gridCursor = self:getGridCursor(index),
-  }
-
-  return pack
-end
-
 function Theme:reload()
   self:deinitializeGraphics()
   self:json_init()
-  self:graphics_init(true)
+  self:graphics_init()
 
-  local activeScene = GAME.navigationStack:getActiveScene()
-  if activeScene and activeScene.match then
-    ---@type ClientMatch
-    local match = activeScene.match
+  local match = GAME.navigationStack:getActiveScene().match
+  if match then
     for i, stack in ipairs(match.stacks) do
       stack:assignAssets(self:getIngameAssetPack(stack.renderIndex))
     end

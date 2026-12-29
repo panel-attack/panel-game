@@ -17,6 +17,8 @@ local ANALYTICS_VERSION = 3
 ---@field reached_chains table<integer, integer>
 ---@field used_combos table<integer, integer>
 ---@field shockGarbageCount integer
+---@field score integer? set when the match's replay is saved
+---@field rating number? the player's rating, set when the match's replay is saved, nil for an unrated player
 
 -- Analytics data with its own counts at zero, its chains and combos read from the tally when one is given
 ---@param tally ChainComboTally? the tally whose tables the data shows, a fresh one if there is none
@@ -112,7 +114,6 @@ end
 ---@param clock integer
 ---@param isRewind boolean
 function AnalyticsInstance:restoreFromRollbackCopy(copy, clock, isRewind)
-  ---@cast copy AnalyticsData
   transferAnalyticsData(self.data, copy)
 end
 
@@ -233,7 +234,6 @@ function analytics.init()
     function()
       local data = fileUtils.readJsonFile("analytics.json")
       if data then
-        ---@cast data {version: integer, last_game: AnalyticsData, overall: AnalyticsData}
         analytics_data = data
       end
       if analytics_data then

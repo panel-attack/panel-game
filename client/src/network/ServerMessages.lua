@@ -149,8 +149,11 @@ function ServerMessages.sanitizeServerMessage(message)
         login_denied = true,
         reason = message.content.reason,
         ban_duration = message.content.banDuration,
+        isAccountInUse = message.content.isAccountInUse,
       }
     end
+  elseif message.type == "logoutRequest" then
+    return { logoutRequest = true }
   elseif message.type == "pingUpdate" then
     return { pingUpdate = sanitizePingUpdate(message.content) }
   elseif message.type == "lobbyStateV2" then
@@ -167,6 +170,8 @@ function ServerMessages.sanitizeServerMessage(message)
     ---@type LobbyState
     local lobbyState = {players = players, rooms = content.rooms}
     return { lobbyStateV2 = true, content = lobbyState }
+  elseif message.type == "bugReportResult" then
+    return { bugReportResult = {saved = type(message.content) == "table" and message.content.saved == true} }
   elseif message.type == "leaderboardReport" then
     local players = {}
     for i, player in ipairs(message.players) do
@@ -197,6 +202,7 @@ function ServerMessages.sanitizeServerMessage(message)
       roomNumber = message.content.roomNumber,
       stageId = message.content.stage,
       ranked = message.content.ranked,
+      reasons = message.content.reasons,
       winCounts = winCounts,
       players = players,
       gameMode = message.content.gameMode,
@@ -218,6 +224,7 @@ function ServerMessages.sanitizeServerMessage(message)
     return {
       create_room = true,
       ranked = message.content.ranked,
+      reasons = message.content.reasons,
       players = players,
       roomNumber = message.content.roomNumber,
       gameMode = message.content.gameMode

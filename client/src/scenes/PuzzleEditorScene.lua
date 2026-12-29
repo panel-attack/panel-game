@@ -38,7 +38,7 @@ end
 ---@field puzzleSet PuzzleSet
 ---@field puzzleIndex integer
 ---@field originalPuzzle Puzzle
----@field rootPuzzleSet PuzzleSet?
+---@field rootPuzzleSet PuzzleSet
 ---@field puzzleSetPath table<integer>
 ---@field selectedPanelType integer
 ---@field cursorMode boolean
@@ -82,9 +82,10 @@ function PuzzleEditorScene:customLoad()
   if self.match.stacks[1] then
     self.match.stacks[1].engine.do_countdown = true
 
-    if self.originalPuzzle.cursorStartLeft then
-      self.match.stacks[1].engine.cur_row = self.originalPuzzle.cursorStartLeft.row
-      self.match.stacks[1].engine.cur_col = self.originalPuzzle.cursorStartLeft.column
+    local cursorStartLeft = self.originalPuzzle.cursorStartLeft
+    if cursorStartLeft then
+      self.match.stacks[1].engine.cur_row = cursorStartLeft.row
+      self.match.stacks[1].engine.cur_col = cursorStartLeft.column
     end
 
     -- Initialize garbage ID counter from stack's garbageCreatedCount to avoid ID collisions
@@ -251,9 +252,8 @@ function PuzzleEditorScene:createEditorControls()
   controls[#controls + 1] = titleRow
 
   controls[#controls + 1] = ui.Label.createBody({
-    text = "Panel Type:",
-    fontSize = 12,
-    translate = false
+    text = "pz_editor_panel_type",
+    fontSize = 12
   })
 
   self.palettePanel = self:createPaletteButtons()
@@ -285,10 +285,6 @@ function PuzzleEditorScene:createEditorControls()
   controls[#controls + 1] = self.statusLabel
 
   return controls
-end
-
-function PuzzleEditorScene:createPanelButton(color)
-  return self:createPanelButtonSmall(color, 60)
 end
 
 -- Picks the panel color the palette places, leaving the cursor and garbage modes
@@ -393,22 +389,6 @@ function PuzzleEditorScene:createShockGarbageButton(size)
     self:updatePaletteSelection()
     self:playValidationSfx()
   end)
-end
-
-function PuzzleEditorScene:getColorName(color)
-  local names = {
-    [0] = "Empty",
-    [1] = "Hearts",
-    [2] = "Circles",
-    [3] = "Triangles",
-    [4] = "Stars",
-    [5] = "Diamonds",
-    [6] = "Inv Tri",
-    [7] = "Squares",
-    [8] = "Shock",
-    [COLORLESS_PANEL_COLOR] = "Colorless"
-  }
-  return names[color] or "Unknown"
 end
 
 function PuzzleEditorScene:startDrag(row, column)
@@ -616,6 +596,12 @@ function PuzzleEditorScene:editPanel(row, column, newColor)
   end
 end
 
+-- The editor has buttons for what it offers, and its panel palette names its keys
+---@return HintAction[]
+function PuzzleEditorScene:getHintActions()
+  return {}
+end
+
 function PuzzleEditorScene:keypressed(key)
   if key == "escape" then
     if self.hasUnsavedChanges then
@@ -626,11 +612,10 @@ function PuzzleEditorScene:keypressed(key)
   elseif key == "s" and (love.keyboard.isDown("lctrl") or love.keyboard.isDown("rctrl")) then
     self:savePuzzle()
   elseif key >= "0" and key <= "9" then
-    local newType = tonumber(key)
-    if newType then
-      self.selectedPanelType = newType
+    local color = tonumber(key)
+    if color then
+      self:selectPanelType(color)
     end
-    self:updatePaletteSelection()
   end
 end
 
@@ -644,15 +629,12 @@ function PuzzleEditorScene:savePuzzle()
   local newPuzzleString = Puzzle.toPuzzleString(stack.engine.panels)
   local updatedPuzzle = Puzzle.newPuzzleWithPuzzleString(newPuzzleString, self.originalPuzzle)
 
-  assert(self.rootPuzzleSet)
   assert(self.rootPuzzleSet.fileSource)
 
   local targetPuzzleSet = self.rootPuzzleSet
-  ---@cast targetPuzzleSet PuzzleSet
   for _, pathIndex in ipairs(self.puzzleSetPath) do
     local nextSet = targetPuzzleSet.puzzleSets[pathIndex]
     assert(nextSet)
-    ---@cast nextSet PuzzleSet
     targetPuzzleSet = nextSet
   end
 
@@ -684,9 +666,9 @@ end
 
 function PuzzleEditorScene:exitEditor()
   -- Clean up input configuration to prevent double claiming
-  if self.match and self.match.stacks[1] and self.match.stacks[1].player then
-    local player = self.match.stacks[1].player
-    ---@cast player Player
+  local stack = self.match and self.match.stacks[1]
+  local player = stack and stack.player
+  if player then
     player:unrestrictInputs()
   end
   GAME.navigationStack:pop()

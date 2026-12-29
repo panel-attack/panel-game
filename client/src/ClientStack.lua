@@ -507,6 +507,28 @@ function ClientStack:assignAssets(assetPack)
   self.multi_shakeQuad = GraphicsUtil:newRecycledQuad(0, 0, width, height, width, height)
 end
 
+-- Runs a stack that plays recorded inputs up to its newest input as fast as it can
+---@param enable boolean
+function ClientStack:enableCatchup(enable)
+end
+
+-- Gives the engine the inputs of the player this frame, and sends them to the server, for a stack that is played
+function ClientStack:sendControls()
+end
+
+-- Returns who played the stack and what it looked like, as a replay keeps it
+---@param stackIndex integer the index of the engine's stack in the replay
+---@return StackMetadata
+function ClientStack:toReplayMetadata(stackIndex)
+  return {
+    stackIndex = stackIndex,
+    renderIndex = self.renderIndex,
+    characterId = self.character.id,
+    panelId = self.panels_dir,
+    wins = self.player and self.player.wins,
+  }
+end
+
 function ClientStack:deinit()
   ModController:releaseModsFor(self)
   GraphicsUtil:releaseQuad(self.healthQuad)
@@ -538,6 +560,13 @@ end
 ---@param matchEnded boolean?
 function ClientStack:render(matchEnded)
   error("did not implement render")
+end
+
+-- Returns the attacks the stack sent as an attack file writes them, nil when it sent none or isn't a player's
+---@return table? attackSettings
+---@return table? state how the file is written, see FileUtils.writeJson
+function ClientStack:getAttackPatternData()
+  return nil
 end
 
 -- Draws what belongs above the stack and above anything flying over it, such as pop effects and cards.

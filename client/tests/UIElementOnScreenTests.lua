@@ -106,10 +106,11 @@ local function testMessageTransitionShowsNeitherScene()
   local oldScene = namedScene("Old")
   local newScene = namedScene("New")
   local navigationStack = stackWithScenes(oldScene)
-  navigationStack:push(newScene, MessageTransition(0, 1, "loading", false))
+  local transition = MessageTransition(0, 1, "loading", false)
+  navigationStack:push(newScene, transition)
   navigationStack:updateSelf(0.1)
   assert(not oldScene:isOnScreen() and not newScene:isOnScreen(), "a message transition should show neither scene")
-  assert(navigationStack.transition.label:isOnScreen(), "a message transition should show its message")
+  assert(transition.label:isOnScreen(), "a message transition should show its message")
 end
 
 local function testElementSoundsPlayOnlyOnScreen()

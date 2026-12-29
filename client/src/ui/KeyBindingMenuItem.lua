@@ -68,8 +68,8 @@ function(self, options)
     padding = {left = PILL_PADDING, right = PILL_PADDING, top = 0, bottom = 0},
     childAlignment = Layout.CENTER
   }})
-  self.bindingLabel = Label({text = options.bindingText, translate = false, fontName = Theme.FONT_NAMES.STRONG,
-                             fontSize = BINDING_FONT_SIZE, textColorName = Theme.TEXT_COLOR_NAMES.KEY_BINDING})
+  self.bindingLabel = Label({text = options.bindingText, translate = false, fontSize = BINDING_FONT_SIZE},
+                            Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.KEY_BINDING)
   self.pill:addChild(self.bindingLabel)
   self:addChild(self.pill)
 end, MenuItem)

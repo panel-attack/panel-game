@@ -259,8 +259,10 @@ function PuzzleTests.testNewPuzzleWithPuzzleString()
   assert(newPuzzle.shakeTime == originalPuzzle.shakeTime)
   assert(newPuzzle.panelBuffer == originalPuzzle.panelBuffer)
   assert(newPuzzle.garbageBuffer == originalPuzzle.garbageBuffer)
-  assert(newPuzzle.cursorStartLeft.row == originalPuzzle.cursorStartLeft.row)
-  assert(newPuzzle.cursorStartLeft.column == originalPuzzle.cursorStartLeft.column)
+  local cursorStartLeft = assert(newPuzzle.cursorStartLeft)
+  local originalCursorStartLeft = assert(originalPuzzle.cursorStartLeft)
+  assert(cursorStartLeft.row == originalCursorStartLeft.row)
+  assert(cursorStartLeft.column == originalCursorStartLeft.column)
 end
 
 function PuzzleTests.testNewPuzzleWithPuzzleStringMinimal()
@@ -341,7 +343,7 @@ function PuzzleTests.chainAndComboGoalsBecomeCountedWinConditions()
   assert(countKeys(rules.stackWinConditions) == 2, "the board does not have to be emptied unless that is asked for")
   assert(rules.stackOverConditions["GOALS_UNREACHABLE"] == true)
   assert(rules.stackOverConditions["SWAPS"] == 3)
-  assert(rules.stackSetupModifications.behaviours.passiveRaise == false)
+  assert(assert(rules.stackSetupModifications.behaviours).passiveRaise == false)
 end
 
 function PuzzleTests.emptyBoardAndClearCanBeAskedForTogether()
@@ -351,7 +353,7 @@ function PuzzleTests.emptyBoardAndClearCanBeAskedForTogether()
   assert(rules.stackWinConditions["MATCHABLE_PANELS"] == 0)
   assert(rules.stackWinConditions["GARBAGE_BUFFER_EXCEEDED"] == 0)
   assert(rules.stackOverConditions["HEALTH"] == 0)
-  assert(rules.stackSetupModifications.behaviours.passiveRaise == nil, "a puzzle with a clear goal rises like a clear puzzle")
+  assert(assert(rules.stackSetupModifications.behaviours).passiveRaise == nil, "a puzzle with a clear goal rises like a clear puzzle")
 end
 
 function PuzzleTests.validationGoals()

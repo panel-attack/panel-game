@@ -6,9 +6,7 @@ local PuzzleHintHelper = require("client.src.PuzzleHintHelper")
 
 local BACKGROUND_PADDING = 8
 local BACKGROUND_PADDING_VERTICAL = 4
--- between the help and the button prompt, and again under the prompt
 local LABEL_GAP = 10
-local IDLE_TIME_THRESHOLD = 8.0
 
 local COLORS = {
   background = {0.05, 0.05, 0.15, 0.85},
@@ -24,19 +22,18 @@ local COLORS = {
 ---@enum PuzzleHelpState
 local PuzzleHelpState = {
   HIDDEN = "hidden",
-  SHOW_HELP = "show_help",
+  UNAVAILABLE = "unavailable",
   HINT_SHOWN = "hint_shown"
 }
 
--- Displays contextual help and hints for puzzle solving, including automatic hint system after idle time
+-- Shows a puzzle's help text, and what became of the hint or solution the player asked for
 ---@class PuzzleHelpDisplay : UiElement
 ---@field puzzle Puzzle The puzzle instance
 ---@field puzzleGame table The puzzle game scene
 ---@field hintHelper PuzzleHintHelper Helper for hint logic
 ---@field state PuzzleHelpState Current help system state
----@field idleTimer number Timer tracking user inactivity
 ---@field contentLabel Label The main content text label
----@field buttonLabel Label The button instruction label
+---@field hintLabel Label What became of the hint asked for
 ---@field helpContent table Database of help content for different puzzle patterns
 ---@field tauntDownPressed boolean Whether taunt down button is currently pressed
 ---@overload fun(options: PuzzleHelpDisplayOptions): PuzzleHelpDisplay
@@ -48,7 +45,6 @@ local PuzzleHelpDisplay = class(
     self.hintHelper = PuzzleHintHelper(self.puzzle)
     self.hintHelper:followPlayerStack(options.stack)
     self.state = PuzzleHelpState.HIDDEN
-    self.idleTimer = 0.0
     self.tauntDownPressed = false
     
     self:createLabels()
@@ -59,7 +55,7 @@ local PuzzleHelpDisplay = class(
 PuzzleHelpDisplay.TYPE = "PuzzleHelpDisplay"
 
 
--- Lays the panel out as a column of the help and, under it, the button prompt
+-- Lays the panel out as a column of the help and, under it, what became of the hint
 function PuzzleHelpDisplay:createLabels()
   self:setLayoutRule("layoutDirection", "topToBottom")
   self:setLayoutRule("childGap", LABEL_GAP)
@@ -77,7 +73,7 @@ function PuzzleHelpDisplay:createLabels()
     wrapWidth = 220
   })
   
-  self.buttonLabel = ui.Label.createBody({
+  self.hintLabel = ui.Label.createBody({
     text = "",
     fontSize = 12,
     translate = false,
@@ -85,21 +81,11 @@ function PuzzleHelpDisplay:createLabels()
   })
   
   self:addChild(self.contentLabel)
-  self:addChild(self.buttonLabel)
+  self:addChild(self.hintLabel)
 end
 
 function PuzzleHelpDisplay:update(dt)
-  self.idleTimer = self.idleTimer + dt
-  
-  if (self.state == PuzzleHelpState.HIDDEN or self.state == PuzzleHelpState.HINT_SHOWN) and self.idleTimer >= IDLE_TIME_THRESHOLD then
-    self:transitionToState(PuzzleHelpState.SHOW_HELP)
-  end
-  
   self:updateDimensions()
-end
-
-function PuzzleHelpDisplay:resetIdleTimer()
-  self.idleTimer = 0.0
 end
 
 function PuzzleHelpDisplay:onTauntUp()
@@ -115,13 +101,13 @@ function PuzzleHelpDisplay:onTauntDown()
   self:requestHint()
 end
 
--- Show the help and give the next hint, for the hint key or the touch hint button
+-- Gives the next hint or plays the solution, or says there is none, for the hint key or button
 function PuzzleHelpDisplay:requestHint()
-  if (self.state == PuzzleHelpState.HIDDEN or self.state == PuzzleHelpState.HINT_SHOWN) then
-    self:transitionToState(PuzzleHelpState.SHOW_HELP)
+  if self:hasSolution() then
+    self:executeHint()
+  else
+    self:transitionToState(PuzzleHelpState.UNAVAILABLE)
   end
-
-  self:executeHint()
 end
 
 function PuzzleHelpDisplay:hasSolution()
@@ -144,26 +130,18 @@ function PuzzleHelpDisplay:updateContent()
   
   if self.state == PuzzleHelpState.HINT_SHOWN then
     if self.hintHelper:isMovePuzzle() then
-      self.buttonLabel:setText("puzzle_help_hint_given", {}, true)
+      self.hintLabel:setText("puzzle_help_hint_given", {}, true)
     else
-      self.buttonLabel:setText("puzzle_help_solution_playing", {}, true)
+      self.hintLabel:setText("puzzle_help_solution_playing", {}, true)
     end
-  elseif self.state == PuzzleHelpState.SHOW_HELP then
-    if self:hasSolution() then
-      if self.hintHelper:isMovePuzzle() then
-        self.buttonLabel:setText("puzzle_help_next_prompt", {}, true)
-      else
-        self.buttonLabel:setText("puzzle_help_solution_prompt", {}, true)
-      end
+  elseif self.state == PuzzleHelpState.UNAVAILABLE then
+    if self.hintHelper:isMovePuzzle() then
+      self.hintLabel:setText("puzzle_help_no_hints", {}, true)
     else
-      if self.hintHelper:isMovePuzzle() then
-        self.buttonLabel:setText("puzzle_help_no_hints", {}, true)
-      else
-        self.buttonLabel:setText("puzzle_help_no_solution", {}, true)
-      end
+      self.hintLabel:setText("puzzle_help_no_solution", {}, true)
     end
   else
-    self.buttonLabel:setText("", {}, false)
+    self.hintLabel:setText("", {}, false)
   end
 end
 
@@ -189,10 +167,6 @@ function PuzzleHelpDisplay:drawSelf()
 end
 
 function PuzzleHelpDisplay:executeHint()
-  if self:hasSolution() == false then
-    return false
-  end
-
   self:transitionToState(PuzzleHelpState.HINT_SHOWN)
 
   if self.hintHelper:isMovePuzzle() == false then

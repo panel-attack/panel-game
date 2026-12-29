@@ -6,6 +6,7 @@ local GameModes = require("common.data.GameModes")
 local MockPersistence = require("server.tests.MockPersistence")
 local ServerTesting = require("server.tests.ServerTesting")
 local ServerProtocol = require("common.network.ServerProtocol")
+local JsonSafePrecision = require("common.data.JsonSafePrecision")
 
 local leaderboard = Leaderboard(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), MockPersistence)
 leaderboard.consts.PLACEMENT_MATCH_COUNT_REQUIREMENT = 2
@@ -156,11 +157,21 @@ local function testImpossibleGameProcessing()
   assert(#ratingChanges == 0)
 end
 
+---@param ratingChanges table[]
+local function assertCanBeSent(ratingChanges)
+  for i, rating in ipairs(ratingChanges) do
+    for _, name in ipairs({"old", "new", "difference"}) do
+      assert(rating[name] == JsonSafePrecision.toSafePrecision(rating[name]), name .. " of player " .. i .. " loses precision when it is sent")
+    end
+  end
+end
+
 local function testPlacementGameProcessing()
   local game = ServerGame({p4, p5})
   game.winnerId = p5.publicPlayerID
 
   local ratingChanges = leaderboard:processGameResult(game)
+  assertCanBeSent(ratingChanges)
 
   assert(ratingChanges[2].difference == 0)
   assert(not ratingChanges[2].placement_match_progress)
@@ -184,6 +195,7 @@ local function testPlacementGameProcessing()
   -- and then the leaderboard can save the ID and verify if it has processed the same game already
   -- in realistic terms though, we just discard the game after it was processed so whatever
   ratingChanges = leaderboard:processGameResult(game)
+  assertCanBeSent(ratingChanges)
 
   -- getting more than usually possible in one game due to placement finishing
   assert(ratingChanges[2].difference > 10)
@@ -223,7 +235,9 @@ local function testTheReportsPlayersAreOnlinePlayers()
   end
   local message = ServerProtocol.sendLeaderboard(leaderboard:get_report(server, p2.userId), leaderboard:getRankedPlayers(server)).messageText
   local playersByName = {}
-  for _, player in ipairs(message.players) do
+  local reportedPlayers = message.players
+  assert(reportedPlayers, "the report should have players")
+  for _, player in ipairs(reportedPlayers) do
     playersByName[player.name] = player
   end
   local reported = playersByName[p2.name]
@@ -234,9 +248,9 @@ local function testTheReportsPlayersAreOnlinePlayers()
   assert(rating.lastRankedGameDate == "2025-10-09", "the day of the last ranked game, not " .. tostring(rating.lastRankedGameDate))
   assert(playersByName[p6.name].ratings[GameModes.IDs.TWO_PLAYER_VS].lastRankedGameDate == nil,
          "no day for a player without a ranked game")
-  local first, last = message.players[1], message.players[#message.players]
+  local first, last = reportedPlayers[1], reportedPlayers[#reportedPlayers]
   assert(first.ratings[GameModes.IDs.TWO_PLAYER_VS].rating >= last.ratings[GameModes.IDs.TWO_PLAYER_VS].rating, "best first")
-  assert(#message.content == #message.players, "the old report beside them, not " .. #message.content .. " lines")
+  assert(#message.content == #reportedPlayers, "the old report beside them, not " .. #message.content .. " lines")
   assert(message.content[1].user_name == first.name)
 end
 

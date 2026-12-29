@@ -16,10 +16,10 @@ function(stackPanel, options)
   local sizing = stackPanel.layoutRules.sizing or {}
   if options.alignment == "left" then
     stackPanel:setLayoutRule("layoutDirection", "leftToRight")
-    stackPanel:setLayoutRule("sizing", {horizontal = sizing.horizontal or Layout.FIT, vertical = sizing.vertical})
+    stackPanel:setHorizontalSizing(sizing.horizontal or Layout.FIT)
   else
     stackPanel:setLayoutRule("layoutDirection", "topToBottom")
-    stackPanel:setLayoutRule("sizing", {horizontal = sizing.horizontal, vertical = sizing.vertical or Layout.FIT})
+    stackPanel:setVerticalSizing(sizing.vertical or Layout.FIT)
   end
 end,
 UiElement, "StackPanel")

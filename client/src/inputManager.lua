@@ -21,7 +21,7 @@ require("client.src.input.JoystickProvider")
 --   base (top level): the modifier keys, see updateSystemKeys
 --   mouse: all mouse buttons and the position of the mouse
 --   mappedKeys: allKeys without the keys ignored until released, this is what inputConfigurations and base are built from
----@class InputManager
+---@class InputManager : Signal
 ---@field isDown table<string, integer>
 ---@field isPressed table<string, number>
 ---@field isUp table<string, integer>
@@ -45,7 +45,7 @@ local inputManager = {
   unconfiguredJoysticksCache = nil
 }
 inputManager.mappedKeys = inputManager.allKeys
--- keys that were held when ignoreHeldKeysUntilReleased got called, mapped to true until they are released
+---@type table<string, boolean> true by key until the key is released
 inputManager.ignoredKeys = {}
 
 -- Represents the state of love.run while the key in isDown/isUp is active
@@ -347,6 +347,22 @@ function inputManager:ignoreHeldKeysUntilReleased()
   end
 end
 
+-- Ignores a configuration's Up until it is released once it is held along with Start, as holding both opens a bug report and
+-- would otherwise move through the menu under it
+function inputManager:ignoreUpWhileStartIsHeld()
+  local allKeys = self.allKeys
+  for _, configuration in ipairs(self.inputConfigurations) do
+    local up, start = configuration["Up"], configuration["Start"]
+    if up and start then
+      local isUpHeld = allKeys.isDown[up] or allKeys.isPressed[up]
+      local isStartHeld = allKeys.isDown[start] or allKeys.isPressed[start]
+      if isUpHeld and isStartHeld then
+        self.ignoredKeys[up] = true
+      end
+    end
+  end
+end
+
 -- Rebuilds mappedKeys from allKeys, leaving out ignored keys and forgetting the ones that got released
 function inputManager:updateMappedKeys()
   if next(self.ignoredKeys) == nil then
@@ -374,6 +390,7 @@ function inputManager:update(dt)
   self:dPadToButtons()
   self:updateKeyStates(dt, self.allKeys)
   self:updateKeyStates(dt, self.mouse)
+  self:ignoreUpWhileStartIsHeld()
   self:updateMappedKeys()
   self:updateKeyMaps()
   self:updateSystemKeys()
@@ -578,9 +595,10 @@ end
 ---@param player Player
 ---@param inputConfiguration InputConfiguration
 function inputManager:claimConfiguration(player, inputConfiguration)
-  if inputConfiguration.claimed and inputConfiguration.player ~= player then
+  local owner = inputConfiguration.player
+  if inputConfiguration.claimed and owner and owner ~= player then
     error("Trying to assign input configuration to player " .. player.playerNumber ..
-      " that is already in use by player " .. inputConfiguration.player.playerNumber)
+      " that is already in use by player " .. owner.playerNumber)
   end
 
   inputConfiguration.claimed = true
@@ -594,10 +612,11 @@ end
 ---@param player Player
 ---@param inputConfiguration InputConfiguration
 function inputManager:releaseConfiguration(player, inputConfiguration)
-  if not inputConfiguration.claimed then
+  local owner = inputConfiguration.player
+  if not inputConfiguration.claimed or not owner then
     error("Trying to release an unclaimed inputConfiguration")
-  elseif inputConfiguration.player ~= player then
-    error("Trying to release input configuration of player " .. inputConfiguration.player.playerNumber ..
+  elseif owner ~= player then
+    error("Trying to release input configuration of player " .. owner.playerNumber ..
     " through player " .. player.playerNumber)
   end
 

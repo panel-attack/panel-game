@@ -13,8 +13,7 @@ local FONT_SIZE = 14
 ---@param text string localization key
 ---@return Label
 local function createColumnName(text)
-  return Label({text = text, fontName = Theme.FONT_NAMES.STRONG, fontSize = FONT_SIZE, shrinksToFit = true,
-                textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE})
+  return Label({text = text, fontSize = FONT_SIZE, shrinksToFit = true}, Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.SUBTITLE)
 end
 
 -- The bar naming a leaderboard's columns, rank, player and rating, lined up with its lines and drawn from its theme's UI style

@@ -1,6 +1,5 @@
 local ModLoader = require("client.src.mods.ModLoader")
 local PanelLoader = require("client.src.mods.PanelLoader")
-local PanelCarousel = require("client.src.ui.PanelCarousel")
 local tableUtils = require("common.lib.tableUtils")
 
 -- sets a panel set's status the way ModManagementScene does, runs check and puts the settings back even if check fails
@@ -9,7 +8,7 @@ local tableUtils = require("common.lib.tableUtils")
 ---@param check fun(changed: boolean)
 local function withPanelStatus(panelId, status, check)
   local tree = PanelLoader.tree
-  local node = tree:getNodeOfMod(allPanels[panelId])
+  local node = assert(tree.nodesByMod[allPanels[panelId]])
   local previousEntry = tree.settings:copyEntry(tree.saveDir, node.key)
   local previousConfigPanels = config.panels
 
@@ -25,7 +24,7 @@ end
 
 -- returns a panel set that can be turned off without touching the configured one
 local function otherPanelId()
-  return tableUtils.first(visiblePanels, function(id) return id ~= config.panels end)
+  return assert(tableUtils.first(visiblePanels, function(id) return id ~= config.panels end), "there is a second panel set")
 end
 
 local function testDefaultPanelSetComesFirst()
@@ -38,7 +37,7 @@ local function testPanelSetThatIsOffIsNotUsed()
   withPanelStatus(panelId, "off", function(changed)
     assert(changed, "turning off one panel set is allowed")
     assert(panels[panelId] == nil, "an opponent's panel set that is off is replaced by your own")
-    assert(not tableUtils.contains(visiblePanels, panelId), "a panel set that is off is not in the carousel")
+    assert(not tableUtils.contains(visiblePanels, panelId), "a panel set that is off is not offered")
   end)
 end
 
@@ -46,11 +45,11 @@ local function testHiddenPanelSetIsUsedButNotOffered()
   local panelId = otherPanelId()
   withPanelStatus(panelId, "hidden", function()
     assert(panels[panelId] ~= nil, "a hidden panel set is still used when an opponent picks it")
-    assert(not tableUtils.contains(visiblePanels, panelId), "a hidden panel set is not in the carousel")
+    assert(not tableUtils.contains(visiblePanels, panelId), "a hidden panel set is not offered")
   end)
 end
 
--- configures the second entry of the carousel, runs check with the set given the status and puts the configuration back
+-- configures the second panel set offered, runs check with the set given the status and puts the configuration back
 ---@param status ModStatus
 ---@param check fun(panelId: string, firstId: string)
 local function withSecondEntryConfigured(status, check)
@@ -72,14 +71,10 @@ end
 local function testHidingTheConfiguredPanelSetPicksTheFirstEntry()
   withSecondEntryConfigured("hidden", function(_, firstId)
     assert(config.panels == firstId, "expected " .. firstId .. ", got " .. tostring(config.panels))
-    local carousel = PanelCarousel({})
-    carousel:loadPanels()
-    local selected = carousel:getSelectedPassenger()
-    assert(selected and selected.id == firstId, "expected " .. firstId .. " selected, got " .. tostring(selected and selected.id))
   end)
 end
 
--- sets the local player's panel set to the carousel's second entry and checks it moves to the first once given the status
+-- sets the local player's panel set to the second one offered and checks it moves to the first once given the status
 ---@param status ModStatus
 local function assertPlayerPanelSetGoesToTheFirstEntry(status)
   local player = GAME.localPlayer
@@ -106,8 +101,8 @@ end
 
 local function testMissingConfiguredPanelSetPicksTheFirstEntryOverPacci()
   local tree = PanelLoader.tree
-  local pacciNode = tree:getNodeOfMod(allPanels["pacci"])
-  local folderKey = pacciNode.parent.key
+  local pacciNode = assert(tree.nodesByMod[allPanels["pacci"]])
+  local folderKey = assert(pacciNode.parent).key
   local previousFolderEntry = tree.settings:copyEntry(tree.saveDir, folderKey)
   local previousConfigPanels = config.panels
 

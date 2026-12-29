@@ -4,7 +4,7 @@ local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 
 ---@class PixelFontLabelOptions : UiElementOptions
----@field text string?
+---@field text (string|number)?
 ---@field charSpacing integer?
 ---@field xScale number?
 ---@field yScale number?

@@ -36,9 +36,10 @@ local function playMusic(source, id, musicType)
     musicSource = stages[id]
   end
 
-  if musicSource.stageTrack then
-    musicSource.stageTrack:changeMusic(musicType == "danger_music")
-    SoundController:playMusic(musicSource.stageTrack)
+  local stageTrack = musicSource.stageTrack
+  if stageTrack then
+    stageTrack:changeMusic(musicType == "danger_music")
+    SoundController:playMusic(stageTrack)
   else
     SoundController:stopMusic()
   end
@@ -73,6 +74,7 @@ end
 ---@field sfx string? the file of the character's sound the sound row is on, nil for a character without sounds
 ---@field sfxRow MenuRow the row picking one of the character's sounds, whose picker is refilled for another character
 ---@field page MenuPage
+---@field menuRows MenuRows
 ---@overload fun(sceneParams: table?): SoundTestScene
 local SoundTestScene = class(
   ---@param self SoundTestScene
@@ -130,7 +132,7 @@ function SoundTestScene:load()
     self.sfx = value
   end)
 
-  self.page = ui.MenuPage({title = "mm_music_test", textSizes = ui.MenuItem.TEXT_SIZES, rows = {
+  self.menuRows = ui.MenuRows({textSizes = ui.MenuItem.TEXT_SIZES, rows = {
     ui.SettingRows.createPickerRow("character", characterChoices, function()
       return self.characterId
     end, function(value)
@@ -155,17 +157,16 @@ function SoundTestScene:load()
     backgroundRow,
     self.sfxRow,
     {title = "op_music_play", createItem = function(options)
-      ---@cast options ButtonMenuItemOptions
-      options.onClick = function()
+      return ui.ButtonMenuItem(options, function()
         self:playSfx()
-      end
-      return ui.ButtonMenuItem(options)
+      end)
     end},
-  }, onBack = function()
+  }})
+  local page = ui.MenuPage({content = self.menuRows, onBack = function()
     self:leave()
   end})
-  self:showPage()
-  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
+  self:showPage(page)
+  self.uiRoot:focusChild(page, InputSource.anyPlayer)
 
   self:setMenuBackground()
 
@@ -178,9 +179,7 @@ function SoundTestScene:pickCharacter(characterId)
   self.characterId = characterId
   fillSfxChoices(self.sfxChoices, characterId)
   self.sfx = self.sfxChoices[1] and self.sfxChoices[1].value
-  local names, values = ui.SettingRows.splitChoices(self.sfxChoices)
-  local sfxItem = self.page:findItem(self.sfxRow) --[[@as PopupPickerMenuItem]]
-  sfxItem.picker:setChoices(names, values, 1)
+  self.menuRows:updateRow(self.sfxRow)
   if self.backgroundMusic == "character" then
     self:playBackgroundMusic()
   end

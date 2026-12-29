@@ -12,8 +12,8 @@ local assertEqual = TestUtils.assertEqual
 -- Returns a button row of the list's width and one whose title widens it past that
 local function itemsOfDifferentWidths()
   return {
-    ui.ButtonMenuItem({title = "narrow", translate = false, onClick = function() end}),
-    ui.ButtonMenuItem({title = "A title far too long to fit in a row the width of the list", translate = false, onClick = function() end}),
+    ui.ButtonMenuItem({title = "narrow", translate = false}, function() end),
+    ui.ButtonMenuItem({title = "A title far too long to fit in a row the width of the list", translate = false}, function() end),
   }
 end
 
@@ -238,7 +238,7 @@ end
 local function aTouchOnACutOffItemScrollsItIntoView()
   local menuItems = {}
   for i = 1, 5 do
-    menuItems[i] = ui.ButtonMenuItem({title = "item " .. i, translate = false, onClick = function() end})
+    menuItems[i] = ui.ButtonMenuItem({title = "item " .. i, translate = false}, function() end)
     menuItems[i]:setLayoutRule("sizing", Layout.fixedSize(200, 48))
   end
   local menu = ui.Menu({menuItems = menuItems, layoutRules = {sizing = {vertical = Layout.fixed(100)}, floating = Layout.floatAt("leftTop", 0, 0)}})
@@ -277,7 +277,7 @@ end
 local function aMenuUpdatesAnItemItScrollsIntoViewBeforeItIsDrawn()
   local menuItems = {}
   for i = 1, 5 do
-    menuItems[i] = ui.ButtonMenuItem({title = "item " .. i, translate = false, onClick = function() end})
+    menuItems[i] = ui.ButtonMenuItem({title = "item " .. i, translate = false}, function() end)
     menuItems[i]:setLayoutRule("sizing", Layout.fixedSize(200, 48))
   end
   local menu = ui.Menu({menuItems = menuItems, layoutRules = {sizing = {vertical = Layout.fixed(100)}}})
@@ -293,7 +293,7 @@ end
 
 local function anItemKeptByNewItemsIsSelectedOnlyIfItIsTheSelectedOne()
   local items = itemsOfDifferentWidths()
-  local kept = ui.ButtonMenuItem({title = "kept", translate = false, onClick = function() end})
+  local kept = ui.ButtonMenuItem({title = "kept", translate = false}, function() end)
   local menu = ui.Menu({menuItems = {items[1], items[2], kept}})
   menu:setSelectedIndex(3)
 
@@ -320,7 +320,7 @@ local function rowsOfAMenuAligned(alignment)
   local screen = ui.UiElement({layoutRules = {sizing = Layout.fixedSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)}})
   local items = {}
   for i = 1, 3 do
-    items[i] = ui.ButtonMenuItem({title = "row " .. i, translate = false, onClick = function() end})
+    items[i] = ui.ButtonMenuItem({title = "row " .. i, translate = false}, function() end)
   end
   local menu = ui.Menu({menuItems = items, layoutRules = {sizing = {vertical = Layout.GROW}, childAlignment = alignment}})
   screen:addChild(menu)

@@ -26,8 +26,9 @@ local Menu = class(
     self.TYPE = "VerticalScrollingButtonMenu"
 
     self.selectedIndex = 1
-    local widthSizing = self.layoutRules.sizing and self.layoutRules.sizing.horizontal
-    local heightSizing = self.layoutRules.sizing and self.layoutRules.sizing.vertical
+    local sizing = self.layoutRules.sizing
+    local widthSizing = sizing and sizing.horizontal
+    local heightSizing = sizing and sizing.vertical
     self.wrapsAround = options.wrapsAround ~= false
     self.supportsBackButton = true
     if options.supportsBackButton ~= nil and options.supportsBackButton == false then
@@ -118,67 +119,6 @@ function Menu:onLayoutSized(width, height)
     self.scrollToSelected = false
     self:scrollSelectedIntoView()
   end
-end
-
-function Menu:addMenuItem(index, menuItem)
-  local needsIncreasedIndex = false
-  if index <= self.selectedIndex and #self.menuItems > 0 then
-    needsIncreasedIndex = true
-  end
-  table.insert(self.menuItems, index, menuItem)
-  self:addChild(menuItem)
-  local nextItem = self.menuItems[index + 1]
-  if nextItem then
-    self:moveChild(menuItem, tableUtils.indexOf(self.children, nextItem))
-  end
-  if needsIncreasedIndex then
-    self:setSelectedIndex(self.selectedIndex + 1)
-  else
-    self:focusSelectedItem()
-  end
-end
-
-function Menu:removeMenuItemAtIndex(index)
-  return self:removeMenuItem(self.menuItems[index].id)
-end
-
-function Menu:indexOfMenuItemID(menuItemId)
-  local menuItemIndex = nil
-  for i, menuItem in ipairs(self.menuItems) do
-    if menuItemId == menuItem.id then
-      menuItemIndex = i
-      break
-    end
-  end
-  return menuItemIndex
-end
-
-function Menu:containsMenuItemID(menuItemId)
-  return self:indexOfMenuItemID(menuItemId) ~= nil
-end
-
-function Menu:removeMenuItem(menuItemId)
-  local menuItemIndex = self:indexOfMenuItemID(menuItemId)
-
-  if menuItemIndex == nil then
-    return
-  end
-
-  local needsDecreasedIndex = false
-  if menuItemIndex <= self.selectedIndex then
-    needsDecreasedIndex = true
-  end
-
-  local menuItem = table.remove(self.menuItems, menuItemIndex)
-  menuItem:detach()
-
-  if needsDecreasedIndex then
-    self:setSelectedIndex(self.selectedIndex - 1)
-  else
-    self:focusSelectedItem()
-  end
-
-  return menuItem
 end
 
 -- Updates the selected index of the menu

@@ -4,7 +4,6 @@ local ChallengeModePlayer = require("client.src.ChallengeModePlayer")
 local ChallengeRun = require("client.src.ChallengeRun")
 local GameModes = require("common.data.GameModes")
 local levelPresets = require("common.data.LevelPresets")
-local Game1pChallengeScene = require("client.src.scenes.Game1pChallengeScene")
 local BattleRoom = require("client.src.BattleRoom")
 local save = require("client.src.save")
 local fileUtils = require("client.src.FileUtils")
@@ -28,7 +27,6 @@ local ChallengeMode = class(
     self.sceneParameters = {leaveWarning = "challenge_leave_warning"}
 
     self:addPlayer(GAME.localPlayer)
-    GAME.localPlayer:setStyle(GameModes.Styles.MODERN)
 
     self.player = ChallengeModePlayer(#self.players + 1)
     self.player.settings.difficulty = difficulty
@@ -45,7 +43,7 @@ local ChallengeMode = class(
 ---@param run ChallengeRun?
 ---@return ChallengeMode
 function ChallengeMode.create(difficulty, save, run)
-  return ChallengeMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_CHALLENGE), Game1pChallengeScene, difficulty, save, run)
+  return ChallengeMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_CHALLENGE), nil, difficulty, save, run)
 end
 
 ChallengeMode.numDifficulties = 8
@@ -148,6 +146,10 @@ function ChallengeMode:createStages(difficulty)
   return stages
 end
 
+-- Returns the path of the attack file of the stage, or of the nearest stage before it that has one
+---@param difficulty integer
+---@param stageIndex integer
+---@return string?
 function ChallengeMode:attackFilePath(difficulty, stageIndex)
   for i = stageIndex, 1, -1 do
     local path = "client/assets/default_data/training/challenge-" .. difficulty .. "-" .. i .. ".json"
@@ -160,9 +162,8 @@ function ChallengeMode:attackFilePath(difficulty, stageIndex)
 end
 
 function ChallengeMode:getAttackSettings(difficulty, stageIndex)
-  local attackFile = save.readAttackFile(self:attackFilePath(difficulty, stageIndex))
-  assert(attackFile ~= nil, "could not find attack file for challenge mode")
-  return attackFile
+  local path = assert(self:attackFilePath(difficulty, stageIndex), "could not find attack file for challenge mode")
+  return assert(save.readAttackFile(path))
 end
 
 ---@param replay ReplayV3?
@@ -174,10 +175,26 @@ function ChallengeMode:startMatch(replay, options)
   return match
 end
 
+---@param match ClientMatch
+---@param matchSceneParameters table?
+---@return table
+function ChallengeMode:getSceneParameters(match, matchSceneParameters)
+  local sceneParams = BattleRoom.getSceneParameters(self, match, matchSceneParameters)
+  sceneParams.challengeMode = self
+  return sceneParams
+end
+
+---@return string # the difficulty and the stage, already translated
+function ChallengeMode:getOpponentText()
+  return self.difficultyName .. " · " .. loc("challenge_stage") .. " " .. loc("challenge_stage_of", self.run.stageIndex, #self.stages)
+end
+
 -- Saves the stage as lost before it can be played, so that quitting the game during it cannot avoid the continue
 ---@param match ClientMatch
 function ChallengeMode:recordStageStart(match)
-  self.run:startStage(match.panelSource.seed)
+  local seed = match.panelSource.seed
+  assert(seed, "A challenge stage's panels should be generated from a seed")
+  self.run:startStage(seed)
   self.save:saveRun(self.run)
 end
 
@@ -240,10 +257,15 @@ end
 
 function ChallengeMode:setStage(index)
   logger.debug("Setting stage to index " .. index)
-  GAME.localPlayer:setLevel(self.stages[index].playerLevel)
-  GAME.localPlayer:setLevelData(levelPresets.getModern(GAME.localPlayer.settings.level))
-
   local stageSettings = self.stages[index]
+  self.stackSettingOverrides = {
+    [GAME.localPlayer] = {
+      style = GameModes.Styles.MODERN,
+      level = stageSettings.playerLevel,
+      levelData = levelPresets.getModern(stageSettings.playerLevel),
+    },
+  }
+
   self.player:setAttackEngineSettings(stageSettings.attackSettings)
   self.player.settings.healthSettings = stageSettings.healthSettings
   self.player.settings.level = index

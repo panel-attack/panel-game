@@ -100,16 +100,13 @@ end
 -- Back, from the keys or the top bar's arrow, goes back to Settings
 local function testBackFromTheKeysOrTheArrowLeaves()
   local scene = SystemInfoScene({entries = ENTRIES})
-  local stack = GAME.navigationStack
   local pops = 0
   -- rawset so the language server doesn't take the fake's pop as a signature of the real one
-  rawset(GAME, "navigationStack", {pop = function() pops = pops + 1 end})
-  local ok, err = pcall(function()
-    scene.page.topBar.backButton:onClick()
-    TestInput.dispatchToScene(scene, UIKeyPress.BACK)
-  end)
-  rawset(GAME, "navigationStack", stack)
-  assert(ok, err)
+  rawset(scene, "navigationStack", {pop = function() pops = pops + 1 end})
+
+  scene.page.topBar.backButton:onClick()
+  TestInput.dispatchToScene(scene, UIKeyPress.BACK)
+
   assertEqual(pops, 2, "The times the arrow and the back key left")
   logger.trace("passed test testBackFromTheKeysOrTheArrowLeaves")
 end

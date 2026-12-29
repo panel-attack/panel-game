@@ -1,37 +1,7 @@
 local Player = require("client.src.Player")
 local GameModes = require("common.data.GameModes")
 local LevelPresets = require("common.data.LevelPresets")
-local CharacterSelectScene = require("client.src.scenes.CharacterSelectScene")
 local BattleRoom = require("client.src.BattleRoom")
-
-local function testDifficultyCarouselShouldNotMutatePlayerOnCreation()
-
-  local player = Player("TestPlayer", 1, true)
-
-  local gameMode = GameModes.getPreset(GameModes.IDs.ONE_PLAYER_ENDLESS)
-  local battleRoom = BattleRoom(gameMode)
-  battleRoom:addPlayer(player)
-
-  local characterSelect = CharacterSelectScene({battleRoom = battleRoom})
-  
-  local originalLevel = player.settings.level
-  local originalDifficulty = player.settings.difficulty
-  local originalStyle = player.settings.style
-  local originalGarbageHover = player.settings.levelData.frameConstants.GARBAGE_HOVER
-  local originalColorCount = player.settings.levelData.colors
-
-  local _ = characterSelect:createDifficultyCarousel(player)
-
-  assert(player.settings.level == originalLevel, "createDifficultyCarousel should not change level, but changed from " .. originalLevel .. " to " .. player.settings.level)
-  assert(player.settings.difficulty == originalDifficulty, "createDifficultyCarousel should not change difficulty, but changed from " .. tostring(originalDifficulty) .. " to " .. tostring(player.settings.difficulty))
-  assert(player.settings.style == originalStyle, "createDifficultyCarousel should not change style, but changed from " .. originalStyle .. " to " .. player.settings.style)
-  assert(player.settings.levelData.frameConstants.GARBAGE_HOVER == originalGarbageHover, "createDifficultyCarousel should not change GARBAGE_HOVER, but changed from " .. tostring(originalGarbageHover) .. " to " .. tostring(player.settings.levelData.frameConstants.GARBAGE_HOVER))
-  assert(player.settings.levelData.colors == originalColorCount, "createDifficultyCarousel should not change color count, but changed from " .. originalColorCount .. " to " .. player.settings.levelData.colors)
-
-  battleRoom:shutdown()
-end
-
-testDifficultyCarouselShouldNotMutatePlayerOnCreation()
 
 local function testEndlessModeClassicDifficulty1SetsCorrectSettings()
 
@@ -104,3 +74,11 @@ local function testVsSelfChangesEndlessClassicSettingsToModern()
 end
 
 testVsSelfChangesEndlessClassicSettingsToModern()
+
+local function testAModernReplayGivesItsPlayerTheLevelsData()
+  local player = Player.createFromReplayMetadata({name = "Rattles", publicId = 1, stackIndex = 1, wins = 0, level = 8})
+  local preset = LevelPresets.getStyleAndPreset(player.settings.levelData)
+  assert(preset and preset.level == 8, "the level data should be level 8's, not level " .. tostring(preset and preset.level) .. "'s")
+end
+
+testAModernReplayGivesItsPlayerTheLevelsData()

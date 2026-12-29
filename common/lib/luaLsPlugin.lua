@@ -26,6 +26,7 @@ SOFTWARE.
 ]]
 
 local workspace = require "workspace"
+require("luaLsNilChecks")
 
 local function extractPathComponents(path)
     local components = {}

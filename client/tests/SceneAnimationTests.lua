@@ -33,7 +33,9 @@ end
 
 -- Asserts that loading the file fails with an error naming the file
 local function assertRefused(fileName, reason)
-  local ok, err = pcall(SceneAnimation, fileName, nil, Animator())
+  local ok, err = pcall(function()
+    SceneAnimation(fileName, nil, Animator())
+  end)
   assert(not ok, reason)
   assert(tostring(err):find(fileName, 1, true), "The error should name the file, got: " .. tostring(err))
 end
@@ -100,7 +102,7 @@ local function testReloadFreesTheImagesItReplaces()
   end
   local animator = Animator()
   local animation = SceneAnimation("stillParts.json", nil, animator)
-  local runImage = animation.drawables[1].bakedRun.texture
+  local runImage = assert(animation.drawables[1].bakedRun).texture
 
   GAME.canvasXScale = GAME.canvasXScale + 1
   animation:play(animator)

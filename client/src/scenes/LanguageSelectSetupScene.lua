@@ -10,7 +10,8 @@ local TITLE = "Select your language"
 ---@class LanguageSelectSetupScene : Scene
 ---@field card MenuCard the card about the tried language's translation
 ---@field disclaimer Label the card's text
----@field page MenuPage the rows, under the card while the tried language has one
+---@field page MenuPage
+---@field menuRows MenuRows the languages, under the card while the tried one has one
 ---@overload fun(sceneParams: table?): LanguageSelectSetupScene
 local LanguageSelectSetupScene = class(
 ---@param self LanguageSelectSetupScene
@@ -35,9 +36,10 @@ function LanguageSelectSetupScene:load()
       self:tryLanguage(language.code)
     end}
   end
-  self.page = ui.MenuPage({title = TITLE, rows = rows, rowsAlignment = "bottom", translate = false})
-  self:showPage()
-  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
+  self.menuRows = ui.MenuRows({rows = rows, rowsAlignment = "bottom", translate = false})
+  local page = ui.MenuPage({content = self.menuRows})
+  self:showPage(page)
+  self.uiRoot:focusChild(page, InputSource.anyPlayer)
   self:showDisclaimerCard()
 end
 
@@ -55,11 +57,12 @@ end
 -- Shows the card about the tried language's translation over the rows, or none for a language without one
 function LanguageSelectSetupScene:showDisclaimerCard()
   local disclaimer = Localization.data[Localization:get_language()]["translation_disclaimer"]
-  self.page.options.card = nil
+  local menuRows = self.menuRows
+  menuRows.shown.card = nil
   if disclaimer and disclaimer ~= "" then
-    self.page.options.card = self.card
+    menuRows.shown.card = self.card
   end
-  self.page:showCard(self.page.options.card)
+  menuRows:showCard(menuRows.shown.card)
 end
 
 -- Returns the language's row, choosing it keeping the language
@@ -67,12 +70,10 @@ end
 ---@param languageCode LanguageCode
 ---@return ButtonMenuItem
 function LanguageSelectSetupScene:createLanguageItem(options, languageCode)
-  ---@cast options ButtonMenuItemOptions
-  options.onClick = function()
+  return ui.ButtonMenuItem(options, function()
     self:playValidationSfx()
     self:choose(languageCode)
-  end
-  return ui.ButtonMenuItem(options)
+  end)
 end
 
 -- Switches the game to the language and shows the screen in it, with the card about its translation when it has one; English,
@@ -80,7 +81,7 @@ end
 ---@param languageCode LanguageCode
 function LanguageSelectSetupScene:tryLanguage(languageCode)
   GAME:setLanguage(languageCode)
-  if self.page then
+  if self.menuRows then
     self:showDisclaimerCard()
     self:refreshLocalization()
   end

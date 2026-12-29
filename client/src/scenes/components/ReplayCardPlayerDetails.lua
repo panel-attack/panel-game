@@ -22,8 +22,7 @@ local ReplayWonChip = class(
 ---@param options UiElementOptions
 function(self, options)
   self:setLayoutRule("padding", CHIP_PADDING)
-  self:addChild(ui.Label({text = "rp_won", fontName = Theme.FONT_NAMES.STRONG, fontSize = CHIP_FONT_SIZE,
-                          textColorName = Theme.TEXT_COLOR_NAMES.PICKED}))
+  self:addChild(ui.Label({text = "rp_won", fontSize = CHIP_FONT_SIZE}, Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.PICKED))
 end, ui.UiElement)
 ReplayWonChip.TYPE = "ReplayWonChip"
 ReplayWonChip.uiStyle = "ReplayWonChip"
@@ -56,12 +55,11 @@ function(self, options)
   self.icon = ui.ImageContainer({image = GAME.theme:loadMenuImage("icons/" .. FALLBACK_ICON_NAME),
                                  layoutRules = {sizing = Layout.fixedSize(ICON_SIZE, ICON_SIZE)}})
   self:addChild(self.icon)
-  self.nameLabel = ui.Label({text = "", translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = NAME_FONT_SIZE,
-                             textColorName = Theme.TEXT_COLOR_NAMES.NORMAL, shrinksToFit = true})
+  self.nameLabel = ui.Label({text = "", translate = false, fontSize = NAME_FONT_SIZE, shrinksToFit = true},
+                            Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
   self:addChild(self.nameLabel)
-  self.detailLabel = ui.Label({text = "", translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = DETAIL_FONT_SIZE,
-                               textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE, shrinksToFit = true,
-                               layoutRules = {sizing = DETAIL_SIZING}})
+  self.detailLabel = ui.Label({text = "", translate = false, fontSize = DETAIL_FONT_SIZE, shrinksToFit = true,
+                               layoutRules = {sizing = DETAIL_SIZING}}, Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.SUBTITLE)
   self:addChild(self.detailLabel)
   self.wonChip = ReplayWonChip({})
   self:addChild(self.wonChip)

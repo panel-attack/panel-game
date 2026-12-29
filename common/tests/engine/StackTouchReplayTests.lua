@@ -75,8 +75,7 @@ local function touchSwapStartsFirstSwapPuzzleTest()
     startTiming = Puzzle.START_TIMINGS.firstSwap,
     stack = "994494"
   })
-  local match = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource(), "touch")
-  local stack = match.stacks[1]
+  local match, stack = StackReplayTestingUtils.createSinglePlayerMatch(puzzle:toGameMode(), puzzle:toPanelSource(), "touch")
   local function touch(row, column, frames)
     return string.rep(TouchDataEncoding.touchDataToLatinString(false, row, column, stack.width), frames)
   end

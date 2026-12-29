@@ -20,6 +20,7 @@ local inputManager = require("client.src.inputManager")
 local PuzzleLibrary = require("client.src.PuzzleLibrary")
 local save = require("client.src.save")
 local fileUtils = require("client.src.FileUtils")
+local Time = require("common.lib.Time")
 local Scores = require("client.src.scores")
 local ChallengeModeSave = require("client.src.ChallengeModeSave")
 local handleShortcuts = require("client.src.Shortcuts")
@@ -34,16 +35,18 @@ local prof = require("common.lib.zoneProfiler")
 local tableUtils = require("common.lib.tableUtils")
 local system = require("client.src.system")
 local ModController = require("client.src.mods.ModController")
+local Character = require("client.src.mods.Character")
 
 local RichPresence = require("client.lib.rich_presence.RichPresence")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local TextButton = require("client.src.ui.TextButton")
-local OverlayContainer = require("client.src.ui.OverlayContainer")
-local DebugMenu = require("client.src.debug.DebugMenu")
+local SettingsPages = require("client.src.scenes.SettingsPages")
+local Scene = require("client.src.scenes.Scene")
 local Label = require("client.src.ui.Label")
 local UIElement = require("client.src.ui.UIElement")
 local Layout = require("client.src.ui.Layout")
 local NavigationStack = require("client.src.NavigationStack")
+local OverlayStack = require("client.src.OverlayStack")
 local ReplayBrowserScene = require("client.src.scenes.ReplayBrowserScene")
 local NotificationCenter = require("client.src.ui.NotificationCenter")
 
@@ -76,12 +79,16 @@ end
 ---@field config UserConfig
 ---@field puzzleSets table<string, PuzzleSet>
 ---@field lastReplayPath string? the file the last replay was saved to
+---@field lastFinishedMatchReplay ReplayV3? the replay of the match that ended last, played or watched, which a bug report sends along
 ---@field crashTrace string?
 ---@field theme Theme
 ---@field focused boolean
 ---@field connected_server_ip string?
 ---@field connected_server_port integer?
----@field localPlayer Player?
+---@field localPlayer Player
+---@field uiRoot UiElement holds everything the game draws, sized to the canvas
+---@field overlayStack OverlayStack the scenes shown over the navigation stack, such as a bug report
+---@field debugSettingsScene MenuScene? the debug settings last opened on the overlay stack
 ---@field notificationCenter NotificationCenter notifications shown above every scene, in uiRoot after the navigation stack
 ---@overload fun(): PanelAttack
 local Game = class(
@@ -129,7 +136,6 @@ local Game = class(
     -- time in seconds, can be used by other elements to track the passing of time beyond dt
     self.timer = love.timer.getTime()
 
-    self.debugOverlay = nil
     self.debugButton = nil
 
     self.uiRoot = UIElement({layoutRules = {sizing = Layout.fixedSize(self.globalCanvas:getDimensions())}})
@@ -144,9 +150,10 @@ function Game:load()
   PuzzleLibrary.cleanupDefaultPuzzles(consts.PUZZLES_SAVE_DIRECTORY)
 
   self.updater = GAME_UPDATER or nil
-  if self.updater then
+  local updater = self.updater
+  if updater then
     logger.debug("Launching game with updater")
-    local success = pcall(self.updater.init, self.updater)
+    local success = pcall(updater.init, updater)
     if not success then
       logger.debug("updater:init failed")
       self.updater = nil
@@ -161,14 +168,17 @@ function Game:load()
   self.globalCanvas = love.graphics.newCanvas(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT, {dpiscale=GAME:newCanvasSnappedScale()})
 end
 
--- Puts an empty navigation stack on the screen in place of the one there, with the notifications drawn over it
+-- Puts an empty navigation stack on the screen in place of the one there, with the overlay's and the notifications over it
 function Game:resetNavigationStack()
   if self.navigationStack then
     self.navigationStack:detach()
+    self.overlayStack:detach()
   end
   self.notificationCenter:detach()
   self.navigationStack = NavigationStack({})
+  self.overlayStack = OverlayStack({})
   self.uiRoot:addChild(self.navigationStack)
+  self.uiRoot:addChild(self.overlayStack)
   self.uiRoot:addChild(self.notificationCenter)
 end
 
@@ -182,19 +192,18 @@ end
 local function detectHardwareProblems()
   local compatible, problem, reason = system.isCompatible()
 
-  if not compatible then
-    ---@cast problem -nil
-    ---@cast reason -nil
+  if not compatible and problem and reason then
     love.window.showMessageBox(problem, reason, "warning")
   end
 end
 
 function Game:cleanupOldVersions()
-  if self.updater then
-    local activeReleaseStream = self.updater.activeReleaseStream
-    self.updater:getAvailableVersions(activeReleaseStream)
-    while self.updater.state ~= GAME_UPDATER_STATES.idle do
-      self.updater:update()
+  local updater = self.updater
+  if updater then
+    local activeReleaseStream = updater.activeReleaseStream
+    updater:getAvailableVersions(activeReleaseStream)
+    while updater.state ~= GAME_UPDATER_STATES.idle do
+      updater:update()
       coroutine.yield("Cleaning up old versions")
     end
     if activeReleaseStream.availableVersions and #activeReleaseStream.availableVersions > 0 then
@@ -204,14 +213,14 @@ function Game:cleanupOldVersions()
           return availableVersionInfo.version == installedVersionInfo.version
         end) then
           -- never remove the version that is running right now, the game still reads its files
-          if installedVersionInfo.version ~= self.updater.activeVersion.version then
+          if installedVersionInfo.version ~= updater.activeVersion.version then
             toBeCleared[#toBeCleared+1] = installedVersionInfo
           end
         end
       end
 
       for i, versionInfo in ipairs(toBeCleared) do
-        pcall(self.updater.removeInstalledVersion, self.updater, versionInfo)
+        pcall(updater.removeInstalledVersion, updater, versionInfo)
         coroutine.yield("Cleaning up old versions")
       end
     end
@@ -220,7 +229,8 @@ end
 
 -- this function writes configuration files to control updater behaviour on the next startup
 function Game:writeReleaseStreamDefinition()
-  if self.updater then
+  local updater = self.updater
+  if updater then
     local releaseStreamDefinition =
     {
       releaseStreams =
@@ -254,7 +264,7 @@ function Game:writeReleaseStreamDefinition()
     -- comment in / out as fit depending on release
     local retiredReleaseNames = {"canary"}
 
-    if tableUtils.contains(retiredReleaseNames, self.updater.activeReleaseStream.name) then
+    if tableUtils.contains(retiredReleaseNames, updater.activeReleaseStream.name) then
       local launchDefinition =
       {
         activeReleaseStream = releaseStreamDefinition.default
@@ -305,7 +315,7 @@ function Game:setupRoutine()
   self:initializeLocalPlayer()
   ModController:loadModFor(characters[GAME.localPlayer.settings.characterId], GAME.localPlayer, true)
 
-  self:initializeDebugOverlay()
+  self:initializeDebugButton()
 end
 
 -- GAME.localPlayer is the standard player for battleRooms that don't get started from replays/spectate
@@ -320,15 +330,24 @@ function Game:initializeLocalPlayer()
   self.localPlayer:connectSignal("levelChanged", config, function(config, level) config.level = level end)
   self.localPlayer:connectSignal("wantsRankedChanged", config, function(config, wantsRanked) config.ranked = wantsRanked end)
 
+  self.localPlayer:connectSignal("endlessStyleChanged", config, function(config, style)
+    if style == GameModes.Styles.MODERN then
+      config.endless_level = config.level
+    else
+      config.endless_level = nil
+    end
+  end)
+
   self.localPlayer:connectSignal("levelDataChanged", config, function(config, levelData, player)
     local presetInfo = LevelPresets.getStyleAndPreset(levelData)
     if presetInfo then
       if presetInfo.style == GameModes.Styles.MODERN then
         config.level = presetInfo.level
-        config.endless_level = presetInfo.level
+        if config.endless_level then
+          config.endless_level = presetInfo.level
+        end
       else
         config.endless_difficulty = presetInfo.difficulty
-        config.endless_level = nil
       end
     end
   end)
@@ -336,7 +355,7 @@ end
 
 -- Reads the player's puzzle files, so boot lists the puzzles they can't load on the mod validation screen
 function Game:reportHiddenPuzzles()
-  local puzzleLibrary = PuzzleLibrary()
+  local puzzleLibrary = PuzzleLibrary(self.scores)
   puzzleLibrary:puzzleSetFromPath(consts.PUZZLES_SAVE_DIRECTORY)
   ModLoader.setInvalidFiles("puzzles", puzzleLibrary.problemsByFile)
 end
@@ -400,13 +419,23 @@ end
 function Game:handleResize(newWidth, newHeight, scaleShownSeconds)
   local _, scaleChanged = self:updateCanvasPositionAndScale(newWidth, newHeight)
   if scaleChanged then
-    if self.battleRoom and self.battleRoom.match then
+    local battleRoom = self.battleRoom
+    if battleRoom and battleRoom.match then
       self.needsAssetReload = true
     else
       self:refreshCanvasAndImagesForNewScale()
     end
     self.showGameScaleUntil = self.timer + (scaleShownSeconds or 5)
   end
+end
+
+-- Fits the game to the window's new size in pixels. A canvas that follows the window is resized first, as fitting the old one
+-- would reload every image for a scale it has only until the next frame.
+---@param newWidth integer
+---@param newHeight integer
+function Game:onWindowResize(newWidth, newHeight)
+  self:resizeCanvasForDebugSetting()
+  self:handleResize(newWidth, newHeight)
 end
 
 function Game:onJoystickAdded(joystick)
@@ -420,19 +449,23 @@ function Game:onJoystickAdded(joystick)
 end
 
 function Game:hasOngoingMatch()
-  return not not (GAME.battleRoom and GAME.battleRoom.match ~= nil)
+  local battleRoom = GAME.battleRoom
+  return battleRoom ~= nil and battleRoom.match ~= nil
 end
 
 function Game:onJoystickRemoved(joystick)
   self.input:onJoystickRemoved(joystick)
 end
 
---- Opens a dropped replay in the replay browser: in the browser itself when the scene shown is one of its folders, or else in a new
---- one over a menu. The scene shown takes the drop when the scene owning it does.
+--- Has the scene owning the scene shown open a dropped replay, when it takes one
 ---@param file love.File
 ---@return boolean accepted
 function Game:onFileDropped(file)
-  local activeScene = self.navigationStack and self.navigationStack:getActiveScene()
+  local navigationStack = self.navigationStack
+  local activeScene = nil
+  if navigationStack and not navigationStack.transition then
+    activeScene = navigationStack:getActiveScene()
+  end
   if not activeScene or not activeScene:getOwner().acceptsDroppedReplay
     or self.netClient.state ~= NetClient.STATES.OFFLINE or self.battleRoom then
     logger.warn("Could not open dropped replay: replays can only be dropped on a menu or the replay browser while offline")
@@ -450,12 +483,7 @@ function Game:onFileDropped(file)
 
   local filename = file:getFilename()
   local displayName = filename:match("[^/\\]+$") or filename
-  if getmetatable(activeScene) == ReplayBrowserScene then
-    ---@cast activeScene ReplayBrowserScene
-    activeScene:openDroppedReplay(replay, displayName)
-  else
-    self.navigationStack:push(ReplayBrowserScene({replay = replay, filename = displayName}))
-  end
+  activeScene:getOwner():openDroppedReplay(replay, displayName)
   return true
 end
 
@@ -486,8 +514,9 @@ function Game:update(dt)
   self.timer = love.timer.getTime()
 
   prof.push("battleRoom update")
-  if self.battleRoom then
-    self.battleRoom:update(dt)
+  local battleRoom = self.battleRoom
+  if battleRoom then
+    battleRoom:update(dt)
   end
   prof.pop("battleRoom update")
   self.netClient:update()
@@ -553,13 +582,15 @@ end
 -- reading the number back as local time recovers the file name's time on any machine.
 ---@return string
 function Game:releaseVersionName()
-  if not self.updater or not self.updater.activeVersion then
+  local updater = self.updater
+  local activeVersion = updater and updater.activeVersion
+  if not activeVersion then
     return "Unknown"
   end
-  local activeVersion = self.updater.activeVersion
-  local versionName = tostring(activeVersion.version)
-  if type(activeVersion.version) == "number" then
-    versionName = os.date("%Y-%m-%d_%H-%M-%S", activeVersion.version)
+  local version = activeVersion.version
+  local versionName = tostring(version)
+  if type(version) == "number" then
+    versionName = Time.formatDate("%Y-%m-%d_%H-%M-%S", version)
   end
   return activeVersion.releaseStream.name .. " " .. versionName
 end
@@ -568,10 +599,11 @@ end
 -- Windows with an AMD graphics card, the only systems 1.2's startup fix is for
 ---@return boolean
 function Game:isUpdaterOutdated()
-  if not self.updater then
+  local updater = self.updater
+  if not updater then
     return false
   end
-  local version = self.updater.version
+  local version = updater.version
   if system.meetsLoveVersionRequirement(12, 0) and version.major < 2 then
     return true
   elseif version.major == 1 and version.minor < 2 then
@@ -582,25 +614,9 @@ function Game:isUpdaterOutdated()
 end
 
 function Game.errorData(errorString, traceBack)
-  local systemInfo = system.getOsInfo()
-  local loveVersion = system.loveVersionString()
-  local username = config.name or "Unknown"
-  local buildVersion = GAME:releaseVersionName()
-
-  local name, version, vendor, device = love.graphics.getRendererInfo()
-  local rendererInfo = name .. ";" .. version .. ";" .. vendor .. ";" .. device
-
-  local errorData = {
-      stack = traceBack,
-      name = username,
-      error = errorString,
-      engine_version = consts.ENGINE_VERSION,
-      release_version = buildVersion,
-      operating_system = systemInfo,
-      love_version = loveVersion,
-      rendererInfo = rendererInfo,
-      theme = config.theme
-    }
+  local errorData = system.getReportInfo()
+  errorData.stack = traceBack
+  errorData.error = errorString
 
   return errorData
 end
@@ -708,6 +724,20 @@ end
 
 local windowFlags = {}
 
+-- Returns the window's size in points, the units the design boards measure screens in, and how many pixels a point has.
+-- LÖVE gives the size in points except on Android, where it is in pixels.
+---@return number width
+---@return number height
+---@return number pixelsPerPoint
+local function getWindowSizeInPoints()
+  local width, height = love.window.getMode(windowFlags)
+  if love.system.getOS() == "Android" then
+    local pixelsPerPoint = love.window.getNativeDPIScale()
+    return math.floor(width / pixelsPerPoint), math.floor(height / pixelsPerPoint), pixelsPerPoint
+  end
+  return width, height, love.graphics.getDimensions() / width
+end
+
 local SMALLEST_PHONE_SHORT_SIDE = 320
 
 -- Sets the smallest width and height the player can make the window
@@ -720,24 +750,23 @@ end
 -- Sizes the canvas to the window while the debug setting asks for it, following the window's resizes down to the smallest
 -- phone's short side square, which the window can't be made smaller than meanwhile, and back to 1280x720 when it's turned off
 function Game:resizeCanvasForDebugSetting()
-  local isSizedToWindow = DebugSettings.doesCanvasMatchWindow()
-  if isSizedToWindow then
-    if not self.isCanvasSizedToWindow then
+  local wasSizedToWindow = self.isCanvasSizedToWindow
+  self.isCanvasSizedToWindow = DebugSettings.doesCanvasMatchWindow()
+  if self.isCanvasSizedToWindow then
+    if not wasSizedToWindow then
       setWindowMinimumSize(SMALLEST_PHONE_SHORT_SIDE)
     end
-    -- the window's size in the system's units, points on macOS and phones, as the design boards measure screens
-    local windowWidth, windowHeight = love.window.getMode(windowFlags)
+    local windowWidth, windowHeight = getWindowSizeInPoints()
     windowWidth = math.max(windowWidth - windowWidth % 2, SMALLEST_PHONE_SHORT_SIDE)
     windowHeight = math.max(windowHeight - windowHeight % 2, SMALLEST_PHONE_SHORT_SIDE)
     local canvasWidth, canvasHeight = self:getCanvasSize()
     if canvasWidth ~= windowWidth or canvasHeight ~= windowHeight then
       self:setCanvasSize(windowWidth, windowHeight)
     end
-  elseif self.isCanvasSizedToWindow then
+  elseif wasSizedToWindow then
     setWindowMinimumSize(1)
     self:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   end
-  self.isCanvasSizedToWindow = isSizedToWindow
 end
 
 -- Returns the largest scale that shows the whole canvas in the window.
@@ -779,6 +808,10 @@ function Game:updateCanvasPositionAndScale(newWindowWidth, newWindowHeight)
   elseif config.gameScaleType == "fixed" then
     self.canvasXScale = config.gameScaleFixedValue
     self.canvasYScale = config.gameScaleFixedValue
+  elseif self.isCanvasSizedToWindow then
+    local _, _, pixelsPerPoint = getWindowSizeInPoints()
+    self.canvasXScale = math.min(pixelsPerPoint, self:getFitScale(newWindowWidth, newWindowHeight))
+    self.canvasYScale = self.canvasXScale
   elseif config.gameScaleType == "auto" then
     local availableScales = shallowcpy(self.automaticScales)
     -- a window too small for every step fits the canvas instead, as on phones whose system bars leave less than 720 pixels
@@ -816,7 +849,7 @@ function Game:refreshCanvasAndImagesForNewScale()
   previousCanvas:release()
   -- We need to reload all assets and fonts to get the new scaling info and filters
 
-  themes[config.theme]:graphics_init(true)
+  themes[config.theme]:graphics_init()
   stages_reload_graphics()
   -- frees the theme and stage images just replaced before the panel sheets are drawn
   collectgarbage("collect")
@@ -834,27 +867,22 @@ function Game:applyScaleSettings()
   self:handleResize(pixelWidth, pixelHeight, 10)
 end
 
--- Makes the theme the configured one the game is drawn in, stopping the old theme's music. Only its menu graphics are
--- loaded, so stepping through themes stays quick; loadCurrentThemeFully loads the rest.
+-- Loads the theme and makes it the configured one the game is drawn in, with the mods showing its pictures, and lets go of the
+-- old theme, stopping its music. The scenes open keep the old theme's images until they are made again.
 ---@param themeId string
 function Game:switchTheme(themeId)
-  themes[themeId]:preload()
+  local oldTheme = self.theme
+  themes[themeId]:load()
   config.theme = themeId
   self:setTheme(themes[themeId])
+  Character.getRandom():graphics_init(false, false)
+  StageLoader.reloadThemeImages()
   SoundController:stopMusic()
-end
-
--- Fully loads the configured theme if it isn't yet, and lets go of the other themes' full loads
-function Game:loadCurrentThemeFully()
-  if themes[config.theme].fullyLoaded then
-    return
+  if oldTheme ~= self.theme then
+    oldTheme:unload()
   end
-  themes[config.theme]:load()
-  for _, theme in pairs(themes) do
-    if theme.id ~= config.theme and theme.fullyLoaded then
-      theme:preload()
-    end
-  end
+  -- images take graphics memory the collector doesn't count, so the old theme's are freed now
+  collectgarbage("collect")
 end
 
 -- Transform from window coordinates to game coordinates
@@ -896,7 +924,19 @@ function Game:setLanguage(lang_code)
   Localization:refresh_global_strings()
 end
 
-function Game:initializeDebugOverlay()
+-- Opens the debug settings over the game, or closes them; nothing while something else is open over it
+function Game:toggleDebugSettings()
+  if self.overlayStack:isOpen() then
+    if self.overlayStack.scenes[1] == self.debugSettingsScene then
+      self.overlayStack:close()
+    end
+    return
+  end
+  self.debugSettingsScene = SettingsPages.createDeveloperScene(Scene({}))
+  self.overlayStack:open(self.debugSettingsScene)
+end
+
+function Game:initializeDebugButton()
   if not DEBUG_ENABLED then
     return
   end
@@ -911,22 +951,11 @@ function Game:initializeDebugOverlay()
       floating = Layout.floatAt("rightBottom", -10, -10),
     },
     onClick = function()
-      if self.debugOverlay then
-        if not self.debugOverlay:isActive() then
-          self.debugOverlay:open()
-        end
-      end
+      self:toggleDebugSettings()
     end
   })
 
-  local debugMenu = DebugMenu.makeDebugMenu()
-  self.debugOverlay = OverlayContainer({
-    content = debugMenu,
-    layoutRules = {floating = Layout.floatAt("leftTop"), padding = Layout.padding(20)},
-  })
-
   self.uiRoot:addChild(self.debugButton)
-  self.uiRoot:addChild(self.debugOverlay)
 end
 
 

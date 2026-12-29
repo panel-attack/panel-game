@@ -21,7 +21,9 @@ local ClientProtocol = {}
 ---@param wantsRanked boolean?
 ---@param saveReplaysPublicly ("not at all" | "anonymously" | "with my name")?
 ---@param releaseVersion string? the name of the running build, such as "beta 2026-05-07_12-45-08"
-function ClientProtocol.requestLogin(userId, name, level, inputMethod, panels, bundleCharacter, character, bundleStage, stage, wantsRanked, saveReplaysPublicly, releaseVersion)
+---@param shouldLogOutOtherClient boolean? if the server should ask a client already logged in to the account to log out
+function ClientProtocol.requestLogin(userId, name, level, inputMethod, panels, bundleCharacter, character, bundleStage, stage, wantsRanked,
+                                     saveReplaysPublicly, releaseVersion, shouldLogOutOtherClient)
   local loginRequestMessage =
   {
     login_request = true,
@@ -39,6 +41,8 @@ function ClientProtocol.requestLogin(userId, name, level, inputMethod, panels, b
     ranked = wantsRanked,
     save_replays_publicly = saveReplaysPublicly,
     understandsPingUpdates = true,
+    understandsLogoutRequests = true,
+    shouldLogOutOtherClient = shouldLogOutOtherClient,
   }
 
   return {
@@ -212,6 +216,15 @@ function ClientProtocol.sendErrorReport(errorData)
   return {
     messageType = msgTypes.jsonMessage,
     messageText = errorReportMessage,
+  }
+end
+
+-- A bug report the player wrote and reviewed, sent on a connection of its own as the server answers it without a login
+---@param bugReport table
+function ClientProtocol.sendBugReport(bugReport)
+  return {
+    messageType = msgTypes.jsonMessage,
+    messageText = {bug_report = bugReport},
   }
 end
 

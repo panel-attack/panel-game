@@ -29,7 +29,7 @@ end
 ---@param index integer
 ---@return MenuItem
 local function rowOf(menu, index)
-  return menu.page.menu.menuItems[index]
+  return menu.menuRows.menu.menuItems[index]
 end
 
 local function testConfirmWithoutCallbackReturnsToPreviousScene()
@@ -92,17 +92,17 @@ end
 -- title; Set name is under it
 local function testTheFieldIsTheFirstRowWithItsLengthAndIsTypedIntoAtOnce()
   withMenu(nil, function(menu)
-    local fieldRow = rowOf(menu, 1) --[[@as FieldMenuItem]]
+    local fieldRow = rowOf(menu, 1)
     assert(fieldRow.TYPE == "FieldMenuItem" and fieldRow.field == menu.nameField, "the first row holds the field")
-    assertEqual(fieldRow.title.text, "menu_name", "The field row's title")
+    assertEqual(assert(fieldRow.title, "the field row has a title").text, "menu_name", "The field row's title")
     assertEqual(menu.nameField.value, config.name, "The field's value at first")
     assertEqual(menu.nameField.charLimit, NAME_LENGTH_LIMIT, "The field's limit")
     assert(menu.nameField.isEditing, "the field is typed into straight away")
     assertEqual(menu.nameField.offset, utf8.len(menu.nameField.value), "The characters before the cursor at first")
     menu.nameField.value = "abc"
     menu.uiRoot:update(0)
-    assertEqual(fieldRow.subtitle.text, "(3/" .. NAME_LENGTH_LIMIT .. ")", "The length shown")
-    assertEqual(rowOf(menu, 2).title.text, "mm_set_name", "The second row's title")
+    assertEqual(assert(fieldRow.subtitle).text, "(3/" .. NAME_LENGTH_LIMIT .. ")", "The length shown")
+    assertEqual(assert(rowOf(menu, 2).title).text, "mm_set_name", "The second row's title")
   end)
   logger.trace("passed test testTheFieldIsTheFirstRowWithItsLengthAndIsTypedIntoAtOnce")
 end
@@ -123,7 +123,7 @@ end
 local function testTheSetNameRowSavesTheNameWithTheValidationSound()
   withMenu(nil, function(menu, recording)
     menu.nameField.value = "tester"
-    rowOf(menu, 2):activate(TestInput.playerSource())
+    TestInput.activate(rowOf(menu, 2))
     assert(config.name == "tester" and recording.pops == 1, "the row saves the name and leaves")
     assertEqual(table.concat(recording.sounds, ","), "validation", "The sounds Set name played")
   end)
@@ -137,7 +137,7 @@ local function testARefusedNameShowsWhyAndSetsBackTheSetNameRow()
     menu:updateSelf(0)
     assertEqual(menu.status.shownText, loc("username_blank_warning"), "The card's text for a blank name")
     assert(rowOf(menu, 2).isSetBack, "the set name row is set back")
-    rowOf(menu, 2):activate(TestInput.playerSource())
+    TestInput.activate(rowOf(menu, 2))
     assert(recording.pops == 0 and #recording.sounds == 0, "the set back row does nothing")
 
     menu.nameField.value = "anonymous"

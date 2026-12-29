@@ -1,9 +1,11 @@
 local class = require("common.lib.class")
 local logger = require("common.lib.logger")
+local JsonSafePrecision = require("common.data.JsonSafePrecision")
 local LeagueLadder = require("common.data.LeagueLadder")
 local ModeRating = require("common.data.ModeRating")
 local OnlinePlayer = require("common.data.OnlinePlayer")
 local GameModes = require("common.data.GameModes")
+local Time = require("common.lib.Time")
 
 ---@type LeagueRange[]
 local LEAGUE_RANGES = {
@@ -23,7 +25,7 @@ local PROVISIONAL_LEAGUE_NAME = "Provisional"
 ---@param lastRankedGameTime integer?
 ---@return string?
 local function getLastRankedGameDate(lastRankedGameTime)
-  return lastRankedGameTime and os.date("!%Y-%m-%d", lastRankedGameTime) --[[@as string]]
+  return lastRankedGameTime and Time.formatDate("!%Y-%m-%d", lastRankedGameTime)
 end
 
 ---@class LeaderboardPlayer 
@@ -130,16 +132,18 @@ function Leaderboard:update(user_id, new_rating)
   logger.debug("done with Leaderboard.update")
 end
 
--- Returns the placed players the playerbase knows, best first, each with their private ID and their name in the playerbase
+-- Returns the placed players the playerbase knows, best first, each with their private ID, their name in the
+-- playerbase and their standing in the leaderboard's mode
 ---@param leaderboard Leaderboard
 ---@param server Server
----@return {userId: privateUserId, player: LeaderboardPlayer, name: string}[]
+---@return {userId: privateUserId, player: LeaderboardPlayer, name: string, modeRating: ModeRating}[]
 local function getPlacedPlayersBestFirst(leaderboard, server)
   local placedPlayers = {}
   for userId, player in pairs(leaderboard.players) do
     local name = server.playerbase.players[userId]
-    if name and player.placement_done and player.rating then
-      placedPlayers[#placedPlayers + 1] = {userId = userId, player = player, name = name}
+    local modeRating = leaderboard:getModeRating(userId)
+    if name and modeRating then
+      placedPlayers[#placedPlayers + 1] = {userId = userId, player = player, name = name, modeRating = modeRating}
     end
   end
   table.sort(placedPlayers, function(a, b)
@@ -161,9 +165,8 @@ end
 function Leaderboard:get_report(server, user_id_of_requester)
   local report = {}
   for i, placed in ipairs(getPlacedPlayersBestFirst(self, server)) do
-    local modeRating = self:getModeRating(placed.userId) --[[@as ModeRating]]
-    report[i] = {user_name = placed.name, rating = modeRating.rating, is_you = placed.userId == user_id_of_requester or nil,
-                 last_ranked_game_date = modeRating.lastRankedGameDate}
+    report[i] = {user_name = placed.name, rating = placed.modeRating.rating, is_you = placed.userId == user_id_of_requester or nil,
+                 last_ranked_game_date = placed.modeRating.lastRankedGameDate}
   end
   return report
 end
@@ -343,19 +346,27 @@ function Leaderboard:addPlacementResult(player, opponent, result)
   logger.debug("New newcomer rating: " .. leaderboardPlayer.placement_rating)
 end
 
+-- Returns the player of the game who hasn't finished their placement games, whose placement game it is; nil when all have
 ---@param game ServerGame
----@return boolean # if the game is a placement game
 ---@return ServerPlayer?
-function Leaderboard:isPlacementGame(game)
+function Leaderboard:getPlacementPlayer(game)
   for _, player in ipairs(game.players) do
     if not self.players[player.userId].placement_done then
-      return true, player
+      return player
     end
   end
-  return false
+  return nil
 end
 
 ---@alias RatingUpdate {old: number, new: number, difference: number, ranked_games_played: integer, ranked_games_won: integer, userId: privateUserId, placement_match_progress: string, league: string}
+
+-- Sets the new rating and how far it is from the old one, in the precision that JSON keeps
+---@param update RatingUpdate
+---@param newRating number
+local function setNewRating(update, newRating)
+  update.new = JsonSafePrecision.toSafePrecision(newRating)
+  update.difference = JsonSafePrecision.toSafePrecision(newRating - update.old)
+end
 
 ---@param game ServerGame
 ---@return RatingUpdate[] # The rating changes for each player in the game
@@ -380,15 +391,14 @@ function Leaderboard:processGameResult(game)
 
   local ratings = {}
 
-  local isPlacementGame, placementPlayer = self:isPlacementGame(game)
+  local placementPlayer = self:getPlacementPlayer(game)
   for i, player in ipairs(game.players) do
     local rating = {}
-    rating.old = self:getRating(player)
+    rating.old = JsonSafePrecision.toSafePrecision(self:getRating(player))
     ratings[i] = rating
   end
 
-  if isPlacementGame then
-    ---@cast placementPlayer -nil
+  if placementPlayer then
     -- if it is a placement match we only need to calculate the placement player and possible finalize placement if the game finished their placements
     -- for the other player there is either no calculation or the calculation is done in the placement finalization
 
@@ -413,17 +423,14 @@ function Leaderboard:processGameResult(game)
       ratings[placementIndex].placement_match_progress = reason
     end
     for i, player in ipairs(game.players) do
-      ratings[i].new = self:getRating(player)
-      ratings[i].difference = ratings[i].new - ratings[i].old
+      setNewRating(ratings[i], self:getRating(player))
     end
   else
     local Oa = (game.winnerId == game.players[1].publicPlayerID) and 1 or 0
-    ratings[1].new = self:calculate_rating_adjustment(ratings[1].old, ratings[2].old, Oa, self:getK(game.players[1]))
-    ratings[1].difference = ratings[1].new - ratings[1].old
+    setNewRating(ratings[1], self:calculate_rating_adjustment(ratings[1].old, ratings[2].old, Oa, self:getK(game.players[1])))
 
     Oa = (Oa == 1 and 0 or 1)
-    ratings[2].new = self:calculate_rating_adjustment(ratings[2].old, ratings[1].old, Oa, self:getK(game.players[2]))
-    ratings[2].difference = ratings[2].new - ratings[2].old
+    setNewRating(ratings[2], self:calculate_rating_adjustment(ratings[2].old, ratings[1].old, Oa, self:getK(game.players[2])))
   end
 
   local gameTime = os.time()
@@ -431,7 +438,7 @@ function Leaderboard:processGameResult(game)
     local leaderboardPlayer = self.players[player.userId]
     leaderboardPlayer.public_player_id = player.publicPlayerID
     leaderboardPlayer.last_ranked_game_time = gameTime
-    if not isPlacementGame or player == placementPlayer then
+    if not placementPlayer or player == placementPlayer then
       -- placement games don't count as games for ranked players until they are done at which point these stats are updated from the placement match data
       leaderboardPlayer.ranked_games_played = (leaderboardPlayer.ranked_games_played or 0) + 1
       if player.publicPlayerID == game.winnerId then

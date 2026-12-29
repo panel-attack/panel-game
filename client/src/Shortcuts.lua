@@ -4,15 +4,42 @@ local inputFieldManager = require("client.src.ui.inputFieldManager")
 local FileUtils = require("client.src.FileUtils")
 local logger = require("common.lib.logger")
 local PanelLoader = require("client.src.mods.PanelLoader")
+local BugReportScene = require("client.src.scenes.BugReportScene")
+local BugReport = require("client.src.BugReport")
+local HoldProgressCard = require("client.src.ui.HoldProgressCard")
+
+local BUG_REPORT_HOLD_SECONDS = 1
+---@type HoldProgressCard? on the screen while a hold that opens a bug report goes on
+local bugReportHoldCard = nil
+local bugReportOpenedByHold = {}
+local frameBeforeStartWentDown = {}
+
+---@param index integer the input configuration's
+local function releaseFrameBeforeStartWentDown(index)
+  if frameBeforeStartWentDown[index] then
+    frameBeforeStartWentDown[index]:release()
+    frameBeforeStartWentDown[index] = nil
+  end
+end
+
+-- Copies the frame when a configuration's Start goes down, before any scene sees the press, as a match pauses on Start and hides
+-- its boards. Releases the copy when Start is let go.
+---@param index integer the input configuration's
+---@param inputConfiguration InputConfiguration
+local function keepFrameBeforeStartWentDown(index, inputConfiguration)
+  local startKey = inputConfiguration["Start"]
+  if input.allKeys.isDown[startKey] then
+    releaseFrameBeforeStartWentDown(index)
+    frameBeforeStartWentDown[index] = BugReport.copyFrame(GAME.globalCanvas)
+  elseif not input.allKeys.isPressed[startKey] then
+    releaseFrameBeforeStartWentDown(index)
+  end
+end
 
 local function runSystemCommands()
   if input.allKeys.isDown["d"] then
-    if GAME.debugOverlay then
-      if GAME.debugOverlay.active then
-        GAME.debugOverlay:close()
-      else
-        GAME.debugOverlay:open()
-      end
+    if DEBUG_ENABLED then
+      GAME:toggleDebugSettings()
     end
   elseif input.allKeys.isDown["c"] then
     characters_reload_graphics()
@@ -37,16 +64,17 @@ local function takeScreenshot()
 end
 
 local function handleCopy()
-  local activeScene = GAME.navigationStack:getActiveScene()
-  if activeScene and activeScene.match and activeScene.match.stacks[1] then
+  local match = GAME.navigationStack:getActiveScene().match
+  if match and match.stacks[1] then
     local stacks = {}
-    local match = activeScene.match
 
     for i = 1, #match.players do
       local player = match.players[i]
-      if player.stack.engine.toPuzzleInfo then
-        stacks["P" .. i] = player.stack.engine:toPuzzleInfo()
-        stacks["P" .. i]["Player"] = player.name
+      local engineStack = match.stacks[i].engine
+      local puzzleInfo = engineStack:toPuzzleInfo()
+      if puzzleInfo then
+        puzzleInfo["Player"] = player.name
+        stacks["P" .. i] = puzzleInfo
       end
     end
 
@@ -68,13 +96,11 @@ local function handlePaste()
 end
 
 local function handleDumpAttackPattern(playerNumber)
-  local activeScene = GAME.navigationStack:getActiveScene()
-
-  if activeScene and activeScene.match then
-    local player = activeScene.match.players[playerNumber]
-
-    if player and player.stack then
-      local data, state = player.stack:getAttackPatternData()
+  local match = GAME.navigationStack:getActiveScene().match
+  if match then
+    local stack = match.stacks[playerNumber]
+    if match.players[playerNumber] and stack then
+      local data, state = stack:getAttackPatternData()
       if data then
         FileUtils.writeJson("training", data.extraInfo.dateGenerated .. "_" .. data.extraInfo.playerName .. "_" .. data.extraInfo.gpm .. "gpm.json", data, state)
       else
@@ -86,8 +112,9 @@ local function handleDumpAttackPattern(playerNumber)
 end
 
 local function modifyWinCounts(functionIndex)
-  if GAME.battleRoom then
-    local players = GAME.battleRoom.players
+  local battleRoom = GAME.battleRoom
+  if battleRoom then
+    local players = battleRoom.players
     if players[1] then
       if functionIndex == 1 then -- Add to P1's win count
         players[1].modifiedWins = math.max(0, players[1].modifiedWins + 1)
@@ -112,7 +139,60 @@ local function modifyWinCounts(functionIndex)
   end
 end
 
+-- Shows how far the hold that opens a bug report is, or takes the card away when there is none
+---@param heldSeconds number 0 for no hold
+local function showBugReportHold(heldSeconds)
+  if heldSeconds > 0 then
+    if not bugReportHoldCard then
+      bugReportHoldCard = HoldProgressCard({text = "bug_report_hold"})
+      GAME.uiRoot:addChild(bugReportHoldCard)
+    end
+    bugReportHoldCard.progress = heldSeconds / BUG_REPORT_HOLD_SECONDS
+  elseif bugReportHoldCard then
+    bugReportHoldCard:detach()
+    bugReportHoldCard = nil
+  end
+end
+
+---@return boolean # false while something is open over the game or the player is in a bug report opened from Help
+local function canOpenBugReport()
+  if not GAME.navigationStack:getActiveScene() or GAME.overlayStack:isOpen() then
+    return false
+  end
+  return not GAME.navigationStack:containsScene(BugReportScene)
+end
+
+-- Opens a bug report about the scene the player is in once a configuration has held Up and Start long enough, once per hold.
+-- Reads allKeys, as a configuration ignores the press that picked the player's device until it is let go.
+local function openBugReportOnHold()
+  local longestUnfinishedHold = 0
+  for i, inputConfiguration in ipairs(input.inputConfigurations) do
+    keepFrameBeforeStartWentDown(i, inputConfiguration)
+    local upSeconds = input.allKeys.isPressed[inputConfiguration["Up"]] or 0
+    local startSeconds = input.allKeys.isPressed[inputConfiguration["Start"]] or 0
+    local heldSeconds = math.min(upSeconds, startSeconds)
+    if heldSeconds < BUG_REPORT_HOLD_SECONDS then
+      bugReportOpenedByHold[i] = nil
+      longestUnfinishedHold = math.max(longestUnfinishedHold, heldSeconds)
+    elseif not bugReportOpenedByHold[i] then
+      bugReportOpenedByHold[i] = true
+      if canOpenBugReport() then
+        local reportedScene = GAME.navigationStack:getActiveScene()
+        GAME.overlayStack:open(BugReportScene({
+          reportedScene = reportedScene,
+          frame = frameBeforeStartWentDown[i],
+          keysHeldToOpen = {inputConfiguration["Up"], inputConfiguration["Start"]},
+        }))
+      end
+      releaseFrameBeforeStartWentDown(i)
+    end
+  end
+  showBugReportHold(canOpenBugReport() and longestUnfinishedHold or 0)
+end
+
 function handleShortcuts()
+  openBugReportOnHold()
+
   if input.allKeys.isDown["f2"] or input.allKeys.isDown["printscreen"] then
     takeScreenshot()
   end

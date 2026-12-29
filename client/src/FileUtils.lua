@@ -289,23 +289,6 @@ function fileUtils.loadSoundData(path, exactFilename)
   end
 end
 
--- returns a new sound effect if it can be found, else returns nil
----@param sound_name string the file name without extension we're looking for
----@param dirs_to_check string[] the directories that are searched for the file
----@param streamed boolean? true if the source should be loaded as a stream, false/nil if static
----@return love.Source?
-function fileUtils.findSound(sound_name, dirs_to_check, streamed)
-  streamed = streamed or false
-  local found_source
-  for k, dir in ipairs(dirs_to_check) do
-    found_source = fileUtils.loadSoundFromSupportExtensions(dir .. sound_name, streamed)
-    if found_source then
-      return found_source
-    end
-  end
-  return nil
-end
-
 ---@param soundName string
 ---@param path string
 ---@return string? soundNameWithExtension

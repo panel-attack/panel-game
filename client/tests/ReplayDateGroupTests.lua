@@ -19,9 +19,9 @@ end
 
 -- Two days are found as the year, month or day they are exactly the ends of
 local function testTheEndsOfAGroupFindIt()
-  assertEqual(ReplayDateGroup.findExact(20260101, 20261231).level, "year", "A whole year")
-  assertEqual(ReplayDateGroup.findExact(20261101, 20261130).level, "month", "A whole month")
-  assertEqual(ReplayDateGroup.findExact(20261115, 20261115).level, "day", "One day")
+  assertEqual(assert(ReplayDateGroup.findExact(20260101, 20261231)).level, "year", "A whole year")
+  assertEqual(assert(ReplayDateGroup.findExact(20261101, 20261130)).level, "month", "A whole month")
+  assertEqual(assert(ReplayDateGroup.findExact(20261115, 20261115)).level, "day", "One day")
   assertEqual(ReplayDateGroup.findExact(20261101, 20261129), nil, "A part of a month")
   assertEqual(ReplayDateGroup.findExact(20261101, nil), nil, "No last day")
   logger.trace("passed test testTheEndsOfAGroupFindIt")

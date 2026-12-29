@@ -180,11 +180,11 @@ local function theKeyHeldToPickADeviceIsIgnoredAfterTheOverlayCloses()
     end
 
     assert(not overlay:isActive(), "every player has a device, so the overlay closes")
-    assert(not player.inputConfiguration.isPressed[BOUND_KEY_NAME], "the key held to pick the device is ignored until released")
+    assert(not assert(player.inputConfiguration).isPressed[BOUND_KEY_NAME], "the key held to pick the device is ignored until released")
     input:keyReleased(ASSIGNED_KEY)
     input:update(consts.FRAME_RATE)
     pressKey(ASSIGNED_KEY)
-    assert(player.inputConfiguration.isDown[BOUND_KEY_NAME], "a new press of the key reaches the player")
+    assert(assert(player.inputConfiguration).isDown[BOUND_KEY_NAME], "a new press of the key reaches the player")
   end)
 end
 

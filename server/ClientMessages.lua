@@ -30,7 +30,7 @@ function ClientMessages.sanitizeMessage(clientMessage)
   elseif clientMessage.game_over then
     return ClientMessages.sanitizeGameResult(clientMessage)
   elseif clientMessage.logout then
-    return clientMessage
+    return {logout = clientMessage.logout}
   elseif clientMessage.type and clientMessage.type == "roomRequest" then
     return ClientMessages.sanitizeRoomRequest(clientMessage)
   elseif clientMessage.type and clientMessage.type == "matchAbort" then
@@ -38,7 +38,9 @@ function ClientMessages.sanitizeMessage(clientMessage)
   elseif clientMessage.type and clientMessage.type == "pauseToggle" then
     return ClientMessages.sanitizePauseToggle(clientMessage)
   elseif clientMessage.error_report then
-    return clientMessage
+    return {error_report = clientMessage.error_report}
+  elseif clientMessage.bug_report then
+    return {bug_report = clientMessage.bug_report}
   else
     local errorMsg = "Received an unexpected message"
     local messageJson = json.encode(clientMessage)
@@ -97,6 +99,8 @@ end
 ---@field playerSettings ServerIncomingPlayerSettings
 ---@field login_request boolean
 ---@field understandsPingUpdates boolean true from clients that understand pingUpdate; older clients leave it in their queue
+---@field understandsLogoutRequests boolean true from clients that log out when they get a logoutRequest
+---@field shouldLogOutOtherClient boolean if a client already logged in to the account should be asked to log out
 ---@field user_id privateUserId
 ---@field engine_version string
 ---@field release_version string the name of the client's build, "Unknown" when the client didn't send one
@@ -118,6 +122,8 @@ function ClientMessages.sanitizeLoginRequest(loginRequest)
   sanitized.name = loginRequest.name
   sanitized.save_replays_publicly = loginRequest.save_replays_publicly
   sanitized.understandsPingUpdates = loginRequest.understandsPingUpdates == true
+  sanitized.understandsLogoutRequests = loginRequest.understandsLogoutRequests == true
+  sanitized.shouldLogOutOtherClient = loginRequest.shouldLogOutOtherClient == true
 
   return sanitized
 end

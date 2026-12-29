@@ -117,7 +117,7 @@ end
 -- Loads the bake scene baked at the given density, and as data, which draws each part on its own
 local function loadBakedAndPartByPart(drawScale, bakedAnimator, partByPartAnimator)
   local baked = AnimationLoader.loadFromFile({TEST_PATH}, TEST_PATH .. "bakeScene.json", bakedAnimator, drawScale)
-  local partByPart = AnimationLoader.loadFromData({TEST_PATH}, FileUtils.readJsonFile(TEST_PATH .. "bakeScene.json"), partByPartAnimator)
+  local partByPart = AnimationLoader.loadFromData({TEST_PATH}, assert(FileUtils.readJsonFile(TEST_PATH .. "bakeScene.json")), partByPartAnimator)
   assert(baked[1].bakedRun, "The file's still parts should be baked")
   return baked, partByPart
 end
@@ -163,7 +163,7 @@ end
 local function testShapeBetweenRunsDrawsInOrder()
   local filePath = TEST_PATH .. "shapeBetweenRuns.json"
   local baked = AnimationLoader.loadFromFile({TEST_PATH}, filePath, Animator(), 1)
-  local partByPart = AnimationLoader.loadFromData({TEST_PATH}, FileUtils.readJsonFile(filePath), Animator())
+  local partByPart = AnimationLoader.loadFromData({TEST_PATH}, assert(FileUtils.readJsonFile(filePath)), Animator())
   assert(baked[1].bakedRun, "The images before the shape should be baked")
 
   local bakedPixels = render(baked, 1)
@@ -188,7 +188,7 @@ end
 local function testSlicedImagesInASceneFileDrawTheSame()
   local filePath = TEST_PATH .. "slicedInScene.json"
   local fromFile = AnimationLoader.loadFromFile({TEST_PATH}, filePath, Animator(), 1)
-  local partByPart = AnimationLoader.loadFromData({TEST_PATH}, FileUtils.readJsonFile(filePath), Animator())
+  local partByPart = AnimationLoader.loadFromData({TEST_PATH}, assert(FileUtils.readJsonFile(filePath)), Animator())
   assert(fromFile[1].bakedRun, "The images before the sliced image should be baked")
   assert(nodeWithId(fromFile, "Sliced").texture == nodeWithId(fromFile, "Mover").texture,
     "The sliced image should be drawn from the page the moving image is on")
@@ -206,7 +206,7 @@ end
 local function testDrawablesPlacedFromTheirParentInASceneFileDrawTheSame()
   local filePath = TEST_PATH .. "placedFromParentInScene.json"
   local fromFile = AnimationLoader.loadFromFile({TEST_PATH}, filePath, Animator(), 1)
-  local partByPart = AnimationLoader.loadFromData({TEST_PATH}, FileUtils.readJsonFile(filePath), Animator())
+  local partByPart = AnimationLoader.loadFromData({TEST_PATH}, assert(FileUtils.readJsonFile(filePath)), Animator())
   assert(nodeWithId(fromFile, "Back").bakedRun, "The still images in the panel should be baked")
 
   local pixels = render(fromFile, 1)
@@ -227,7 +227,7 @@ end
 local function testRunIsCroppedToTheShownArea()
   local baked = AnimationLoader.loadFromFile({TEST_PATH}, TEST_PATH .. "runPastTheCanvas.json", Animator(), 1)
 
-  local run = baked[1].bakedRun.texture
+  local run = assert(baked[1].bakedRun).texture
   assertEqual(run:getPixelWidth(), consts.CANVAS_WIDTH - 1250, "The run should stop at the canvas's right edge")
 end
 

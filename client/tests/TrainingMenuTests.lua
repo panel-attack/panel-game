@@ -58,7 +58,7 @@ end
 ---@return string
 local function rowTitles(menu)
   local titles = {}
-  for i, item in ipairs(menu.page.menu.menuItems) do
+  for i, item in ipairs(menu.menuRows.menu.menuItems) do
     titles[i] = item.title.text
   end
   return table.concat(titles, ",")
@@ -68,7 +68,7 @@ end
 ---@param title string
 ---@return MenuItem
 local function itemTitled(menu, title)
-  for _, item in ipairs(menu.page.menu.menuItems) do
+  for _, item in ipairs(menu.menuRows.menu.menuItems) do
     if item.title.text == title then
       return item
     end
@@ -80,10 +80,10 @@ end
 ---@param menu TrainingMenuScene
 ---@param title string
 local function selectRow(menu, title)
-  local items = menu.page.menu.menuItems
+  local items = menu.menuRows.menu.menuItems
   for i, item in ipairs(items) do
     if item.title.text == title then
-      menu.page.menu:setSelectedIndex(i)
+      menu.menuRows.menu:setSelectedIndex(i)
       settle(menu)
       return
     end
@@ -132,7 +132,7 @@ local function testTheRowsAreThePatternItsSizeAndGoUnderTraining()
     assertEqual(rowTitles(menu), "training_garbage_pattern,width,height,go_", "The rows")
     assertEqual(menu.page.topBar.heading.text, loc("menu_training"), "The heading")
     assert(menu.page.topBar.backButton.isVisible, "the menu has the back arrow, as it opens from another")
-    assert(menu.page.card == menu.card, "the card showing the pattern is pinned over the rows")
+    assert(menu.menuRows.card == menu.card, "the card showing the pattern is pinned over the rows")
   end)
   logger.trace("passed test testTheRowsAreThePatternItsSizeAndGoUnderTraining")
 end

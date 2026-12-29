@@ -11,7 +11,8 @@ local LobbyLeaderboardTab = require("client.src.scenes.lobby.LobbyLeaderboardTab
 -- It logs in when it opens and again when the connection drops, passes what the server sends to its tabs, and logs out when it
 -- is left.
 ---@class LobbyScene : Scene
----@field page MenuPage the tabs
+---@field page MenuPage
+---@field menuRows MenuRows the tabs
 ---@field playersTab LobbyPlayersTab
 ---@field leaderboardTab LobbyLeaderboardTab
 ---@field isReconnectPending boolean? if the connection dropped unintentionally and the lobby logs back in on its next update
@@ -23,15 +24,15 @@ function(self, sceneParams)
   self.playersTab = LobbyPlayersTab(GAME.netClient, GAME.localPlayer, self.uiRoot)
   self.leaderboardTab = LobbyLeaderboardTab(GAME.netClient)
   local singlePlayerTab = LobbySinglePlayerTab.createOptions(GAME.netClient, GAME.localPlayer)
-  self.page = ui.MenuPage({title = "menu_online", translate = false,
-                           tabs = {self.playersTab.options, singlePlayerTab, self.leaderboardTab.options},
-                           onBack = function()
-                             self:exit()
-                           end})
-  self.playersTab:setPage(self.page)
-  self.leaderboardTab:setPage(self.page)
-  self:showPage()
-  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
+  self.menuRows = ui.MenuRows({translate = false,
+                               tabs = {self.playersTab.options, singlePlayerTab, self.leaderboardTab.options}})
+  self.playersTab:setMenuRows(self.menuRows)
+  self.leaderboardTab:setMenuRows(self.menuRows)
+  local page = ui.MenuPage({content = self.menuRows, onBack = function()
+    self:exit()
+  end})
+  self:showPage(page)
+  self.uiRoot:focusChild(page, InputSource.anyPlayer)
   self:load(sceneParams)
 end, Scene)
 
@@ -44,7 +45,7 @@ end
 
 -- Shows the lobby as it is now on coming back to it
 function LobbyScene:refresh()
-  self.page:refresh()
+  self.menuRows:refresh()
 end
 
 -- Logs in unless the net client is connected already, listens to the server, and lists who is in the lobby
@@ -58,6 +59,7 @@ function LobbyScene:load(sceneParams)
   GAME.netClient:connectSignal("clientDisconnected", self, self.onDisconnect)
   GAME.netClient:connectSignal("leaderboardUpdate", self, self.onLeaderboardUpdate)
   GAME.netClient:connectSignal("loginFinished", self, self.onLoginFinish)
+  GAME.netClient:connectSignal("loggedOutByServer", self, self.onLogoutByServer)
   self.playersTab:buildLobbyRows(GAME.netClient.lobbyDataV2)
   self:showLoginState()
 end
@@ -94,6 +96,11 @@ function LobbyScene:onLoginFinish(result)
   end
 end
 
+-- Leaves the lobby, from whichever scene over it is shown, saying that the account logged in elsewhere
+function LobbyScene:onLogoutByServer()
+  GAME.navigationStack:popFrom(self, MessageTransition(love.timer.getTime(), 5, "lb_logged_in_elsewhere"))
+end
+
 -- An unintended disconnect logs back in on the lobby's next update, which only runs while the lobby is the active scene.
 -- A room's scene returns to the lobby on the same disconnect, so this always reconnects once that transition finishes.
 ---@param voluntary boolean
@@ -101,12 +108,12 @@ function LobbyScene:onDisconnect(voluntary)
   self.isReconnectPending = not voluntary
 end
 
--- Takes no presses or touches on the tabs until logging in is through, and takes away the challenges of a player who may not be
--- in the lobby the login finds
+-- Takes no presses or touches but back until logging in is through, so back gives up the login, and takes away the challenges of a
+-- player who may not be in the lobby the login finds
 function LobbyScene:showLoginState()
   local isLoggingIn = GAME.netClient:isLoggingIn()
-  if self.page.isEnabled == isLoggingIn then
-    self.page:setEnabled(not isLoggingIn)
+  if self.page.bodyArea.isEnabled == isLoggingIn then
+    self.page:setBodyEnabled(not isLoggingIn)
   end
   if isLoggingIn then
     self.playersTab:closeChallenges()
@@ -116,7 +123,7 @@ end
 function LobbyScene:updateSelf(dt)
   if self.isReconnectPending then
     self.isReconnectPending = false
-    GAME.netClient:login(GAME.connected_server_ip, GAME.connected_server_port)
+    GAME.netClient:login(GAME.connected_server_ip, GAME.connected_server_port, true)
   end
   self:showLoginState()
   self.playersTab:update()

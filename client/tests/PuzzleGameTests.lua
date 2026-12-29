@@ -14,6 +14,7 @@ local TrackRecorder = require("client.tests.TrackRecorder")
 local TestUtils = require("common.tests.TestUtils")
 local logger = require("common.lib.logger")
 local TestScreen = require("client.tests.TestScreen")
+local InputSource = require("client.src.input.InputSource")
 
 -- a clear puzzle that has a recorded solution, so it plays the solution back at the solution level
 local function clearPuzzleWithSolution()
@@ -24,6 +25,9 @@ local function clearPuzzleWithSolution()
     solution = "A20",
   })
 end
+
+---@type PuzzleGameScene? the latest game the room of withPuzzleGame made for a match
+local latestGame
 
 -- Runs the room until its match has started and the puzzle game the match is played in is shown, and returns that game and
 -- the transition the game was put on the stack with, nil for one shown at once
@@ -39,27 +43,27 @@ local function runUntilMatchStarts(battleRoom)
   end
   assert(battleRoom.state == BattleRoom.states.MatchInProgress, "the match started")
   local scene = GAME.navigationStack.scenes[#GAME.navigationStack.scenes]
-  assert(scene.name == "PuzzleGameScene", "the puzzle game is on top, not " .. tostring(scene.name))
+  local game = assert(latestGame, "the room made a puzzle game for the match")
+  assert(scene == game, "the puzzle game is on top, not " .. tostring(scene.name))
   local transition = GAME.navigationStack.transition
   -- the first game fades in, and the player plays it once it is shown
   for _ = 1, 60 do
-    if GAME.navigationStack:getActiveScene() == scene then
+    if not GAME.navigationStack.transition then
       break
     end
     GAME.navigationStack:update(1 / 60)
   end
-  assert(GAME.navigationStack:getActiveScene() == scene, "the puzzle game is shown")
-  return scene, transition
+  assert(not GAME.navigationStack.transition and GAME.navigationStack:getActiveScene() == game, "the puzzle game is shown")
+  return game, transition
 end
 
--- Runs the test on a puzzle game started from the puzzle menu on the puzzle, for a player at the given level with a
--- controller configuration, on a navigation stack of its own; restores the player's level and the stack afterwards
+-- Runs the test on a puzzle game started from the puzzle menu on the puzzle at the given puzzle level, for a player with a
+-- controller configuration, on a navigation stack of its own; restores the stack afterwards
 ---@param puzzle Puzzle
 ---@param level integer
 ---@param test fun(game: PuzzleGameScene, player: Player, battleRoom: BattleRoom, transition: Transition?)
 local function withPuzzleGame(puzzle, level, test)
   local originalNavigationStack, originalBattleRoom = GAME.navigationStack, GAME.battleRoom
-  local previousLevel, previousLevelData = GAME.localPlayer.settings.level, GAME.localPlayer.settings.levelData
   local previousPuzzleLevel = config.puzzle_level
   local previousInputMethod = GAME.localPlayer.settings.inputMethod
   local previousLastUsedInputConfiguration = GAME.localPlayer.lastUsedInputConfiguration
@@ -67,9 +71,12 @@ local function withPuzzleGame(puzzle, level, test)
   TestScreen.put(GAME.navigationStack)
   local battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_PUZZLE), PuzzleGameScene)
   assert(battleRoom)
+  function battleRoom:createScene(sceneParams)
+    latestGame = PuzzleGameScene(sceneParams)
+    return latestGame
+  end
   GAME.battleRoom = battleRoom
   local player = battleRoom.players[1]
-  ---@cast player Player
 
   local ok, err = pcall(function()
     if not player.inputConfiguration then
@@ -87,25 +94,43 @@ local function withPuzzleGame(puzzle, level, test)
   battleRoom:shutdown()
   GAME.navigationStack, GAME.battleRoom = originalNavigationStack, originalBattleRoom
   config.puzzle_level = previousPuzzleLevel
-  GAME.localPlayer:setLevel(previousLevel)
-  GAME.localPlayer:setLevelData(previousLevelData)
   GAME.localPlayer:setInputMethod(previousInputMethod)
   GAME.localPlayer.lastUsedInputConfiguration = previousLastUsedInputConfiguration
   assert(ok, err)
 end
 
+-- The puzzle level is a setting of its own, apart from the level the player's other modes play at and the config saves
+local function testAPuzzlePlaysAtThePuzzleLevelAndLeavesThePlayersLevelAlone()
+  local savedLevel, savedEndlessLevel = config.level, config.endless_level
+  local level, levelData = GAME.localPlayer.settings.level, GAME.localPlayer.settings.levelData
+  local puzzleLevel = level % 10 + 1
+  withPuzzleGame(clearPuzzleWithSolution(), puzzleLevel, function(game, player)
+    local stack = game.playerStack
+    assert(stack)
+    local preset = LevelPresets.getStyleAndPreset(stack.engine.levelData)
+    assert(preset and preset.level == puzzleLevel, "the stack plays at the puzzle level")
+    assert(stack.level == puzzleLevel, "the stack shows the puzzle level, not " .. tostring(stack.level))
+    assert(player.settings.level == level, "the player's level stays " .. level .. ", not " .. player.settings.level)
+    assert(player.settings.levelData == levelData, "the player's level data stays the same")
+    assert(config.level == savedLevel, "the saved level stays the same")
+    assert(config.endless_level == savedEndlessLevel, "the saved Endless level stays the same")
+  end)
+  logger.trace("passed test testAPuzzlePlaysAtThePuzzleLevelAndLeavesThePlayersLevelAlone")
+end
+
 local function testPlayingTheSolutionLeavesThePlayersSettingsAlone()
   withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom)
-    local levelData = player.settings.levelData
+    local level, levelData = player.settings.level, player.settings.levelData
 
-    game:playPuzzleSolution(game:getCurrentPuzzle().solution)
+    game:playPuzzleSolution(assert(game:getCurrentPuzzle()).solution)
 
     local playback = runUntilMatchStarts(battleRoom)
     assert(playback ~= game, "the solution plays in a match of its own")
-    assert(player.settings.level == 3, "the player's level stays 3, not " .. tostring(player.settings.level))
+    assert(player.settings.level == level, "the player's level stays " .. level .. ", not " .. player.settings.level)
     assert(player.settings.levelData == levelData, "the player's level data stays the same")
     assert(player.settings.inputMethod == "controller", "the player's input method stays the same")
     local stack = playback.playerStack
+    assert(stack)
     local preset = LevelPresets.getStyleAndPreset(stack.engine.levelData)
     assert(preset and preset.level == Puzzle.SOLUTION_LEVEL, "the playback stack plays at the solution level")
     assert(stack.level == Puzzle.SOLUTION_LEVEL, "the playback stack shows the solution level")
@@ -116,9 +141,9 @@ local function testPlayingTheSolutionLeavesThePlayersSettingsAlone()
   logger.trace("passed test testPlayingTheSolutionLeavesThePlayersSettingsAlone")
 end
 
-local function testResettingAfterThePlaybackPlaysThePuzzleAtThePlayersLevel()
+local function testResettingAfterThePlaybackPlaysThePuzzleAtThePuzzleLevel()
   withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom)
-    game:playPuzzleSolution(game:getCurrentPuzzle().solution)
+    game:playPuzzleSolution(assert(game:getCurrentPuzzle()).solution)
     local playback = runUntilMatchStarts(battleRoom)
 
     playback:resetPuzzle()
@@ -127,10 +152,10 @@ local function testResettingAfterThePlaybackPlaysThePuzzleAtThePlayersLevel()
     assert(replay ~= playback, "the puzzle restarts in a new match")
     assert(#replay.queuedInputs == 0, "the player plays the puzzle themselves")
     assert(not replay.hintUsed, "no hint is used yet")
-    local preset = LevelPresets.getStyleAndPreset(replay.playerStack.engine.levelData)
-    assert(preset and preset.level == 3, "the stack plays at the player's level")
+    local preset = LevelPresets.getStyleAndPreset(assert(replay.playerStack).engine.levelData)
+    assert(preset and preset.level == 3, "the stack plays at the puzzle level")
   end)
-  logger.trace("passed test testResettingAfterThePlaybackPlaysThePuzzleAtThePlayersLevel")
+  logger.trace("passed test testResettingAfterThePlaybackPlaysThePuzzleAtThePuzzleLevel")
 end
 
 local function testRestartingKeepsTheInputConfigurationThePlayerHolds()
@@ -148,14 +173,14 @@ local function testRestartingKeepsTheInputConfigurationThePlayerHolds()
   logger.trace("passed test testRestartingKeepsTheInputConfigurationThePlayerHolds")
 end
 
--- The scene's root draws its children in order, so the pause menu, drawn last, covers the goal and help boxes
-local function testThePauseMenuDrawsOverThePuzzleGoals()
+-- The scene's root draws its children in order, so the pause screen, drawn last, covers the goal and help boxes
+local function testThePauseScreenDrawsOverThePuzzleGoals()
   withPuzzleGame(clearPuzzleWithSolution(), 3, function(game)
     assert(game.puzzleGoalDisplay, "the puzzle shows its goal")
     local children = game.uiRoot.children
-    assert(children[#children] == game.pauseMenu, "the pause menu is the last of the scene's elements drawn")
+    assert(children[#children] == game.pauseScreen, "the pause screen is the last of the scene's elements drawn")
   end)
-  logger.trace("passed test testThePauseMenuDrawsOverThePuzzleGoals")
+  logger.trace("passed test testThePauseScreenDrawsOverThePuzzleGoals")
 end
 
 -- Returns whether the element and every element above it up to the scene's root are visible
@@ -193,9 +218,133 @@ local function testAPuzzleWithoutHelpHidesItsHelpBox()
   withPuzzleGame(clearPuzzleWithSolution(), 3, function(game)
     game:update(1 / 60)
     GAME.navigationStack:getRoot():layOut()
-    assert(not game.puzzleHelpDisplay.isVisible, "the help box is hidden")
+    assert(not assert(game.puzzleHelpDisplay).isVisible, "the help box is hidden")
   end)
   logger.trace("passed test testAPuzzleWithoutHelpHidesItsHelpBox")
+end
+
+-- Returns the hints the puzzle's game names, in order
+---@param game PuzzleGameScene
+---@return string
+local function describeHints(game)
+  return table.concat(game:getHintActions(), " ")
+end
+
+-- Runs the test on a puzzle game played by touch
+---@param test fun(game: PuzzleGameScene, bar: HintBar, battleRoom: BattleRoom)
+local function withTouchedPuzzleGame(test)
+  withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom)
+    player.settings.inputMethod = "touch"
+    game:tellHintsChanged()
+    test(game, game.navigationStack.hintBar, battleRoom)
+  end)
+end
+
+-- Taps the button of the action on the hint bar
+---@param bar HintBar
+---@param action HintAction
+local function tapHint(bar, action)
+  for _, button in ipairs(bar.buttons) do
+    if button.action == action then
+      button:activate(InputSource.anyPlayer)
+      return
+    end
+  end
+  error("the bar has no " .. action .. " button")
+end
+
+local function testAPuzzleNamesItsKeysFromTheStart()
+  withPuzzleGame(clearPuzzleWithSolution(), 3, function(game)
+    local bar = game.navigationStack.hintBar
+    TestUtils.assertEqual(describeHints(game), "resetPuzzle puzzleSolution pause", "The hints of a clear puzzle")
+    TestUtils.assertEqual(#bar.hints, 3, "The hints on the bar")
+    TestUtils.assertEqual(#bar.buttons, 0, "The buttons a player with keys gets")
+    game.match:togglePause()
+    TestUtils.assertEqual(describeHints(game), "resume open", "The hints while paused")
+  end)
+  logger.trace("passed test testAPuzzleNamesItsKeysFromTheStart")
+end
+
+local function testATouchedPuzzleHasButtonsInPlaceOfHintsUntilItIsPaused()
+  withTouchedPuzzleGame(function(game, bar)
+    TestUtils.assertEqual(#bar.buttons, 3, "The buttons")
+    TestUtils.assertEqual(#bar.hints, 0, "The hints beside the buttons")
+    tapHint(bar, "pause")
+    assert(game.match.isPaused, "the Pause button pauses")
+    TestUtils.assertEqual(#bar.buttons, 0, "The buttons while paused")
+  end)
+  logger.trace("passed test testATouchedPuzzleHasButtonsInPlaceOfHintsUntilItIsPaused")
+end
+
+-- The names of the keys and the buttons to tap are whole, off the stack and off the goal box in every language
+local function testTheControlsFitInEveryLanguage()
+  local languageCode = Localization:getCurrentLanguageCode()
+  local previousDevice, previousIndex = input.lastDeviceType, input.lastConfigurationIndex
+  input.lastDeviceType, input.lastConfigurationIndex = "keyboard", 1
+  withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player)
+    local stack = game.match.stacks[1]
+    local stackRight = stack.frameOriginX * stack.gfxScale + stack:canvasWidth()
+    local bar = game.navigationStack.hintBar
+    local goal = assert(game.puzzleGoalDisplay)
+    for _, inputMethod in ipairs({"controller", "touch"}) do
+      player.settings.inputMethod = inputMethod
+      game:tellHintsChanged()
+      for _, code in ipairs(Localization:get_list_codes()) do
+        GAME:setLanguage(code)
+        game.uiRoot:refreshLocalization()
+        bar:update(0)
+        game.navigationStack:getRoot():layOut()
+        local case = " for " .. inputMethod .. " in " .. code
+        local barX, barY = bar:getScreenPos()
+        local shown = bar.hints
+        if inputMethod == "touch" then
+          shown = bar.buttons
+        end
+        assert(#shown == 3 and bar.isVisible, "the bar shows its three controls" .. case)
+        assert(barX >= stackRight, "the bar starts at " .. barX .. " over the stack ending at " .. stackRight .. case)
+        local _, goalY = goal:getScreenPos()
+        assert(barY >= goalY + goal.layoutRect.height, "the bar is under the goal box" .. case)
+        for _, control in ipairs(shown) do
+          assert(not control.label.isCut and control.label.layoutRect.width <= control.layoutRect.width, control.action .. " is cut" .. case)
+        end
+      end
+    end
+  end)
+  GAME:setLanguage(languageCode)
+  input.lastDeviceType, input.lastConfigurationIndex = previousDevice, previousIndex
+  logger.trace("passed test testTheControlsFitInEveryLanguage")
+end
+
+local function testAPuzzleWithoutASolutionOffersNoHint()
+  local puzzle = clearPuzzleWithSolution()
+  puzzle.solution = nil
+  withPuzzleGame(puzzle, 3, function(game)
+    TestUtils.assertEqual(describeHints(game), "resetPuzzle pause", "The hints of a puzzle without a solution")
+    local help = assert(game.puzzleHelpDisplay)
+    help:requestHint()
+    TestUtils.assertEqual(help.hintLabel.text, "puzzle_help_no_solution", "What the hint key says")
+  end)
+  logger.trace("passed test testAPuzzleWithoutASolutionOffersNoHint")
+end
+
+local function testTheResetButtonStartsThePuzzleOver()
+  withTouchedPuzzleGame(function(game, bar, battleRoom)
+    tapHint(bar, "resetPuzzle")
+    TestUtils.assertEqual(describeHints(game), "resetPuzzle puzzleSolution pause", "The hints while it starts over")
+    assert(runUntilMatchStarts(battleRoom) ~= game, "the puzzle starts over in a new match")
+  end)
+  logger.trace("passed test testTheResetButtonStartsThePuzzleOver")
+end
+
+local function testASolutionPlayingOffersOnlyAReset()
+  withTouchedPuzzleGame(function(game, bar, battleRoom)
+    tapHint(bar, "puzzleSolution")
+    local playback = runUntilMatchStarts(battleRoom)
+    assert(playback.hintUsed, "the Solution button plays the solution")
+    TestUtils.assertEqual(describeHints(playback), "resetPuzzle pause", "The hints while the solution plays")
+    assert(playback:isPlayedByTouch(), "a touch player keeps the buttons while the solution plays")
+  end)
+  logger.trace("passed test testASolutionPlayingOffersOnlyAReset")
 end
 
 -- Each retry replaces the game it retries, so backing out of the puzzle after retries takes one press
@@ -233,7 +382,7 @@ local function testRetryingPlaysOnInTheStageTrack()
   TrackRecorder.run({"main", "select_screen"}, function(tracks)
     withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom)
       local stageTrack = TrackRecorder.createTrack(tracks, "stage")
-      game.stageTrack = stageTrack --[[@as StageTrack]]
+      game.stageTrack = stageTrack
       SoundController:playMusic(stageTrack)
       game:resetPuzzle()
       game = runUntilMatchStarts(battleRoom)
@@ -247,11 +396,18 @@ end
 
 logger.info("running PuzzleGameTests")
 testRestartingKeepsTheInputConfigurationThePlayerHolds()
+testAPuzzlePlaysAtThePuzzleLevelAndLeavesThePlayersLevelAlone()
 testPlayingTheSolutionLeavesThePlayersSettingsAlone()
-testResettingAfterThePlaybackPlaysThePuzzleAtThePlayersLevel()
-testThePauseMenuDrawsOverThePuzzleGoals()
+testResettingAfterThePlaybackPlaysThePuzzleAtThePuzzleLevel()
+testThePauseScreenDrawsOverThePuzzleGoals()
 testPausingHidesTheGoalAndHelpBoxes()
 testAPuzzleWithoutHelpHidesItsHelpBox()
+testAPuzzleNamesItsKeysFromTheStart()
+testATouchedPuzzleHasButtonsInPlaceOfHintsUntilItIsPaused()
+testTheControlsFitInEveryLanguage()
+testAPuzzleWithoutASolutionOffersNoHint()
+testTheResetButtonStartsThePuzzleOver()
+testASolutionPlayingOffersOnlyAReset()
 testRetryingLeavesOneGameAboveThePuzzleMenu()
 testTheFirstGameFadesInAndARetryReplacesItAtOnce()
 testRetryingPlaysOnInTheStageTrack()

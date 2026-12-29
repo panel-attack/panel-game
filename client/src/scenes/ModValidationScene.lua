@@ -5,9 +5,11 @@ local Layout = require("client.src.ui.Layout")
 local ModLoader = require("client.src.mods.ModLoader")
 local Theme = require("client.src.mods.Theme")
 local UIKeyPress = require("client.src.input.UIKeyPress")
+local HintBar = require("client.src.ui.HintBar")
 
 local SCROLL_STEP = 14
 local SCREEN_PADDING = 24
+local PAGE_PADDING = {left = SCREEN_PADDING, right = SCREEN_PADDING, top = SCREEN_PADDING, bottom = SCREEN_PADDING + HintBar.HEIGHT}
 local WARNING_BUTTON_GAP = 24
 local CONTINUE_BUTTON_WIDTH = 160
 
@@ -19,21 +21,20 @@ local CONTINUE_BUTTON_WIDTH = 160
 local ModValidationScene = class(
 function(self, sceneParams)
   local page = ui.UiElement({layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW},
-                                            padding = Layout.padding(SCREEN_PADDING), childGap = WARNING_BUTTON_GAP,
+                                            padding = PAGE_PADDING, childGap = WARNING_BUTTON_GAP,
                                             layoutDirection = "topToBottom", childAlignment = Layout.CENTER_HORIZONTALLY}})
   self.scrollContainer = ui.ScrollContainer({
     scrollOrientation = "vertical",
     layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.GROW}}
   })
-  local text = self.describeInvalidMods(ModLoader.invalidMods) .. "\nWhat is mentioned above has been left out"
-  self.warningLabel = ui.Label({text = text, translate = false, wraps = true, breaksAfter = "/",
-                                fontName = Theme.FONT_NAMES.STRONG, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
+  local text = self.describeInvalidMods(ModLoader.invalidMods) .. "\n" .. loc("mod_errors_left_out")
+  self.warningLabel = ui.Label({text = text, translate = false, wraps = true, breaksAfter = "/"},
+                               Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
   self.scrollContainer:addChild(self.warningLabel)
   page:addChild(self.scrollContainer)
 
   self.continueButton = ui.TextButton({
-    label = ui.Label({text = "Continue", translate = false, fontName = Theme.FONT_NAMES.STRONG,
-                      textColorName = Theme.TEXT_COLOR_NAMES.NORMAL}),
+    label = ui.Label({text = "hint_continue"}, Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL),
     layoutRules = {sizing = {horizontal = Layout.fit(CONTINUE_BUTTON_WIDTH), vertical = Layout.fit(Layout.TOUCH_TARGET_SIZE)}},
     onClick = function()
       self:playValidationSfx()
@@ -64,16 +65,21 @@ function ModValidationScene.describeInvalidMods(invalidMods)
     if i > 1 then
       text = text .. "\n"
     end
-    local kind = "mod"
+    local errorKey = "mod_errors_mod"
     if mod.isFile then
-      kind = "file"
+      errorKey = "mod_errors_file"
     end
-    text = text .. "Failed to validate " .. kind .. " " .. mod.id .. " at path " .. mod.path .. ":\n"
+    text = text .. loc(errorKey, mod.id, mod.path) .. "\n"
     for problem in invalidMods[mod]:gmatch("[^\n]+") do
       text = text .. "- " .. problem .. "\n"
     end
   end
   return text
+end
+
+---@return HintAction[]
+function ModValidationScene:getHintActions()
+  return {"continue"}
 end
 
 -- Up and down scroll the list by a step, left and right by a page, and select presses Continue

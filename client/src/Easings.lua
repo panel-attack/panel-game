@@ -7,14 +7,6 @@ Easings.linear = function(progress)
   return progress
 end
 
-Easings.getQuadIn = function()
-  -- progress is a number value between 0 and 1
-  -- 0 is started, 1 is ended
-  return function(progress)
-    return progress * progress
-  end
-end
-
 Easings.getSineIn = function()
   -- progress is a number value between 0 and 1
   -- 0 is started, 1 is ended

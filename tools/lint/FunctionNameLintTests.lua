@@ -79,11 +79,9 @@ local function testAnExistingFunctionThatIsEditedOrMovedIsLeftAlone()
   assert(#problems == 0, describeProblems(problems))
 end
 
-local function testTestsAndLibrariesAreLeftAlone()
+local function testTestsAreLeftAlone()
   local diff = makeDiff("client/tests/MenuTests.lua", "@@ -1,0 +1,1 @@", {
     "+local function aMenuWithRows(rows)",
-  }) .. makeDiff("client/lib/flux/flux.lua", "@@ -1,0 +1,1 @@", {
-    "+function flux.to_tween()",
   })
   local problems = FunctionNameLint.findProblems(diff)
   assert(#problems == 0, describeProblems(problems))
@@ -106,7 +104,7 @@ local tests = {
   testNamesStartingWithAVerbOrAQuestionPass,
   testAnUnderscoreInANameIsFound,
   testAnExistingFunctionThatIsEditedOrMovedIsLeftAlone,
-  testTestsAndLibrariesAreLeftAlone,
+  testTestsAreLeftAlone,
   testLineNumbersFollowEachHunk,
 }
 for _, test in ipairs(tests) do

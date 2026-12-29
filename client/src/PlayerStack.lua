@@ -5,7 +5,6 @@ local GraphicsUtil = require("client.src.graphics.graphics_util")
 local TouchDataEncoding = require("common.data.TouchDataEncoding")
 local consts = require("common.engine.consts")
 local prof = require("common.lib.zoneProfiler")
-local EngineStack = require("common.engine.Stack")
 require("common.engine.checkMatches")
 local tableUtils = require("common.lib.tableUtils")
 local GameModes = require("common.data.GameModes")
@@ -15,7 +14,11 @@ local logger = require("common.lib.logger")
 require("client.src.analytics")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local MatchRules      = require("common.data.MatchRules")
+local LevelPresets = require("common.data.LevelPresets")
 local DebugSettings = require("client.src.debug.DebugSettings")
+local BackingPanel = require("client.src.ui.BackingPanel")
+local Layout = require("client.src.ui.Layout")
+local MenuCardTile = require("client.src.ui.MenuCardTile")
 ---@module "common.data.LevelData"
 
 local floor, min, max = math.floor, math.min, math.max
@@ -31,6 +34,9 @@ local floor, min, max = math.floor, math.min, math.max
 ---@field analytic table
 ---@field player Player
 ---@field swapHint {row: integer, column: integer, swapCount: integer}? the pair a puzzle hint asks a touch player to swap, until their next swap
+---@field level integer? the level of a player in the modern style
+---@field difficulty integer? the difficulty of a player in the classic style
+---@field difficultyPanel BackingPanel? the panel naming the classic difficulty, created when it is first drawn
 
 -- A client side stack that wraps an engine Stack
 -- engine functionality is masked by wrapping the relevant functions and fields Match interfaces with
@@ -207,12 +213,6 @@ function PlayerStack:onCursorMoved(previousRow, previousCol)
   end
 end
 
-function PlayerStack:onGarbagePushed(garbage)
-end
-
-function PlayerStack:onNewChainLink(chainGarbage)
-end
-
 function PlayerStack:onChainEnded(chainGarbage)
   if self:canPlaySfx() then
     self.sfxFanfare = #chainGarbage.linkTimes + 1
@@ -301,6 +301,24 @@ end
 ---------------------------------------------
 --- Overwrites for parent class functions ---
 ---------------------------------------------
+
+---@param stackIndex integer the index of the engine's stack in the replay
+---@return StackMetadata
+function PlayerStack:toReplayMetadata(stackIndex)
+  local metadata = ClientStack.toReplayMetadata(self, stackIndex)
+  metadata.name = self.player.name
+  metadata.publicId = self.player.publicId
+  if self.level then
+    metadata.level = self.level
+  else
+    metadata.difficulty = self.difficulty
+  end
+  local analytics = self.analytic.data
+  analytics.score = self.engine.score
+  analytics.rating = self.player.rating
+  metadata.analytics = analytics
+  return metadata
+end
 
 -- Should be called prior to clearing the stack.
 -- Consider recycling any memory that might leave around a lot of garbage.
@@ -1003,7 +1021,8 @@ end
 
 ---@return {row: integer, column: integer}? swapHint the pair to swap, nil once the player swapped after the hint was given
 function PlayerStack:currentSwapHint()
-  if self.swapHint and self.swapHint.swapCount ~= self.engine.swapCount then
+  local swapHint = self.swapHint
+  if swapHint and swapHint.swapCount ~= self.engine.swapCount then
     self.swapHint = nil
   end
   return self.swapHint
@@ -1094,6 +1113,10 @@ function PlayerStack:drawSpeed()
   self:drawNumber(self.engine.speed, self.theme.speed_Pos, self.theme.speed_Scale)
 end
 
+local UNSCALED_LEVEL_WIDTH, UNSCALED_LEVEL_HEIGHT = 28, 26
+local DIFFICULTY_PANEL_WIDTH = 100
+
+-- Draws the level, or the name of the difficulty in its place for a stack played at a classic difficulty
 function PlayerStack:drawLevel()
   if self.level then
     self:drawLabel(self.assets.level, self.theme.levelLabel_Pos, self.theme.levelLabel_Scale)
@@ -1101,8 +1124,39 @@ function PlayerStack:drawLevel()
     local x = self:elementOriginXWithOffset(self.theme.level_Pos, false)
     local y = self:elementOriginYWithOffset(self.theme.level_Pos, false)
     local levelAtlas = self.assets.levelAtlas
-    GraphicsUtil.drawQuad(levelAtlas.image, levelAtlas.quads[self.level], x, y, 0, 28 / levelAtlas.charWidth * self.theme.level_Scale, 26 / levelAtlas.charHeight * self.theme.level_Scale, 0, 0, self.multiplication)
+    GraphicsUtil.drawQuad(levelAtlas.image, levelAtlas.quads[self.level], x, y, 0, UNSCALED_LEVEL_WIDTH / levelAtlas.charWidth * self.theme.level_Scale, UNSCALED_LEVEL_HEIGHT / levelAtlas.charHeight * self.theme.level_Scale, 0, 0, self.multiplication)
+  elseif self.difficulty then
+    self:drawDifficulty()
   end
+end
+
+-- Returns the panel naming the difficulty, a tile of the menu's cards on the plate the menu puts under text over a picture
+---@param difficulty integer
+---@return BackingPanel
+function PlayerStack.createDifficultyPanel(difficulty)
+  local panel = BackingPanel({layoutRules = {sizing = {horizontal = Layout.fixed(DIFFICULTY_PANEL_WIDTH), vertical = Layout.FIT}}})
+  local name = loc(LevelPresets.CLASSIC_DIFFICULTY_NAME_KEYS[difficulty])
+  local tile = MenuCardTile({caption = "difficulty", value = name, centersText = true})
+  tile:setLayoutRule("padding", MenuCardTile.NARROW_PADDING)
+  panel:addChild(tile)
+  return panel
+end
+
+-- Draws the difficulty's panel centered on where the level's label and number would be
+function PlayerStack:drawDifficulty()
+  local difficultyPanel = self.difficultyPanel or PlayerStack.createDifficultyPanel(self.difficulty)
+  self.difficultyPanel = difficultyPanel
+  difficultyPanel:layOut()
+
+  local levelScale = self.theme.level_Scale
+  local centerX = self:elementOriginXWithOffset(self.theme.level_Pos, false) + self.mirror_x * UNSCALED_LEVEL_WIDTH / 2 * levelScale
+  local top = self:elementOriginYWithOffset(self.theme.levelLabel_Pos, false)
+  local bottom = self:elementOriginYWithOffset(self.theme.level_Pos, false) + UNSCALED_LEVEL_HEIGHT * levelScale
+  local rect = difficultyPanel.layoutRect
+  love.graphics.push("transform")
+  love.graphics.translate(math.round(centerX - rect.width / 2), math.round((top + bottom - rect.height) / 2))
+  difficultyPanel:draw()
+  love.graphics.pop()
 end
 
 function PlayerStack:drawAnalyticData()
@@ -1399,7 +1453,8 @@ end
 local MAX_TAUNT_PER_10_SEC = 4
 
 function PlayerStack:can_taunt()
-  if GAME.battleRoom and GAME.battleRoom.gameScene and GAME.battleRoom.gameScene.shouldDisableTauntSounds and GAME.battleRoom.gameScene:shouldDisableTauntSounds() then
+  local battleRoom = GAME.battleRoom
+  if battleRoom and battleRoom.gameScene and battleRoom.gameScene.shouldDisableTauntSounds and battleRoom.gameScene:shouldDisableTauntSounds() then
     return false
   end
   return self.taunt_queue:len() < MAX_TAUNT_PER_10_SEC or self.taunt_queue:peek() + 10 < love.timer.getTime()

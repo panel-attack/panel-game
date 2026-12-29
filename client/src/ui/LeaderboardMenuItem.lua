@@ -33,8 +33,8 @@ local DRAW_STATES = {"default", "shaded", "own", "selected", "pressed"}
 ---@param shrinksToFit boolean whether the text shrinks to fit its column
 ---@return Label # a text of a line, the rank, the name or the rating, each written alike
 local function createText(text, shrinksToFit)
-  return Label({text = text, translate = false, fontName = Theme.FONT_NAMES.STRONG, fontSize = TEXT_FONT_SIZE,
-                shrinksToFit = shrinksToFit, textColorName = Theme.TEXT_COLOR_NAMES.NORMAL})
+  return Label({text = text, translate = false, fontSize = TEXT_FONT_SIZE, shrinksToFit = shrinksToFit},
+               Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
 end
 
 -- A line of a leaderboard's table, a player's rank, their name, and their rating with the picture of their league right of it,

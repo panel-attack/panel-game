@@ -355,9 +355,8 @@ function InputConfigMenuScene:createConfigurationRow()
   self.configurationRow = ui.ButtonGroupMenuItem({
     title = "configuration",
     subtitle = EMPTY_CONFIGURATION_NAME,
-    leastWidth = 0,
-    buttonGroup = self.configurationGroup
-  })
+    leastWidth = 0
+}, self.configurationGroup)
   return self.configurationRow
 end
 
@@ -366,7 +365,7 @@ end
 ---@param onClick fun()
 ---@return ButtonMenuItem
 local function createButton(title, onClick)
-  return ui.ButtonMenuItem.createForButtonRow({title = title, onClick = onClick})
+  return ui.ButtonMenuItem.createForButtonRow({title = title}, onClick)
 end
 
 -- Returns the row of the buttons under the configuration row, which change all of its keys at once
@@ -489,26 +488,24 @@ function InputConfigMenuScene:loadUI()
   local header = ui.UiElement({layoutRules = HEADER_LAYOUT_RULES})
   self.newControllerLabel = ui.Label({
     text = "input_config_new_controller",
-    fontName = Theme.FONT_NAMES.BODY,
-    textColorName = Theme.TEXT_COLOR_NAMES.HIGHLIGHTED,
     fontSize = NEW_CONTROLLER_FONT_SIZE,
     textAlign = "center",
     wraps = true
-  })
+  }, Theme.FONT_NAMES.BODY, Theme.TEXT_COLOR_NAMES.HIGHLIGHTED)
   header:addChild(self.newControllerLabel)
   header:addChild(self:createConfigurationRow())
   header:addChild(self:createButtonRow())
   self.configurationRow.focusesOnTouch = true
   self.buttonRow.focusesOnTouch = true
 
-  self.page = ui.MenuPage({header = header, content = self:createKeysMenu(), onBack = function()
+  local page = ui.MenuPage({header = header, content = self:createKeysMenu(), onBack = function()
     self:exit()
   end})
-  self.page.onFocus = function(page, inputSource)
+  page.onFocus = function(_, inputSource)
     page:focusChild(self:getPart(self.focusedPart), inputSource)
   end
   -- a touch or the wheel that gave a part the presses moves the selection there too
-  self.page.onChildFocused = function(_, child)
+  page.onChildFocused = function(_, child)
     for _, part in pairs(PARTS) do
       if self:getPart(part) == child and part ~= self.focusedPart then
         self:showPartSelected(self.focusedPart, false)
@@ -517,9 +514,9 @@ function InputConfigMenuScene:loadUI()
       end
     end
   end
-  self:showPage()
+  self:showPage(page)
 
-  self.uiRoot:focusChild(self.page, InputSource.anyPlayer)
+  self.uiRoot:focusChild(page, InputSource.anyPlayer)
   self:showPartSelected(PARTS.KEYS, false)
   self:focusPart(PARTS.CONFIGURATION)
 end
@@ -571,9 +568,9 @@ function InputConfigMenuScene:refreshConfigurationChoices()
 
   local configuration = inputManager.inputConfigurations[self.configIndex]
   if configuration:isEmpty() or not configuration.deviceName then
-    self.configurationRow.subtitle:setText(EMPTY_CONFIGURATION_NAME, nil, true)
+    self.configurationRow:setSubtitle(EMPTY_CONFIGURATION_NAME, true)
   else
-    self.configurationRow.subtitle:setText(configuration.deviceName, nil, false)
+    self.configurationRow:setSubtitle(configuration.deviceName, false)
   end
 end
 

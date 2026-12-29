@@ -121,8 +121,7 @@ local function isBadRow(rowString)
   end
 
   for i = 1, rowString:len() do
-    local color = tonumber(rowString:sub(i, i))
-    ---@cast color -nil
+    local color = assert(tonumber(rowString:sub(i, i)))
     counts[color] = counts[color] + 1
   end
 

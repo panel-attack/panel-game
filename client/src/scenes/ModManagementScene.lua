@@ -99,10 +99,10 @@ end
 ---@param tab ModManagementTab
 function ModManagementScene:load(tab)
   local column = ui.UiElement({layoutRules = CONTENT_LAYOUT_RULES})
-  self.page = ui.MenuPage({content = column, mostWidth = COLUMN_MOST_WIDTH, onBack = function()
+  local page = ui.MenuPage({content = column, mostWidth = COLUMN_MOST_WIDTH, onBack = function()
     self:leave()
   end})
-  self:showPage()
+  self:showPage(page)
   column:addChild(self:createTabs(tab))
   column:addChild(self:createDetails())
   self.rowsMenu = ui.Menu({
@@ -137,11 +137,11 @@ end
 ---@param onClick fun()
 ---@return ButtonMenuItem
 function ModManagementScene:createButtonRow(title, onClick)
-  local item = ui.ButtonMenuItem({title = title, onClick = onClick})
+  local item = ui.ButtonMenuItem({title = title}, onClick)
   item.onSelectedFunction = function()
     self.details:setVisibility(false)
   end
-  item:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = item.layoutRules.sizing.vertical})
+  item:setHorizontalSizing(Layout.GROW)
   return item
 end
 
@@ -180,8 +180,8 @@ function ModManagementScene:createDetails()
                                              childAlignment = Layout.CENTER_VERTICALLY}})
   self.detailsName = ui.MenuCard.createHeading({text = "", translate = false})
   texts:addChild(self.detailsName)
-  self.detailsOrigin = ui.Label({text = "", translate = false, fontName = Theme.FONT_NAMES.BODY, fontSize = DETAILS_ORIGIN_FONT_SIZE,
-                                 textColorName = Theme.TEXT_COLOR_NAMES.SUBTITLE, shrinksToFit = true})
+  self.detailsOrigin = ui.Label({text = "", translate = false, fontSize = DETAILS_ORIGIN_FONT_SIZE, shrinksToFit = true},
+                                Theme.FONT_NAMES.BODY, Theme.TEXT_COLOR_NAMES.SUBTITLE)
   texts:addChild(self.detailsOrigin)
   row:addChild(texts)
   self.details:addChild(row)
@@ -306,8 +306,9 @@ end
 ---@return string name
 ---@return boolean translate
 local function getName(node)
-  if node.mod then
-    return node.mod.display_name or node.mod.name or node.mod.id, false
+  local mod = node.mod
+  if mod then
+    return mod.display_name or mod.name or mod.id, false
   elseif node.key == ModFolderTree.BUILTIN then
     return "mod_manage_builtin", true
   end
@@ -370,13 +371,14 @@ function ModManagementScene:createRow(tree, row)
   local node = row.node
   local status = tree:getEffectiveStatus(node)
   local name, translateName = getName(node)
-  local isMoving = self.movingNode ~= nil
+  local movingNode = self.movingNode
+  local isMoving = movingNode ~= nil
   local isOutsideMovingFolder = false
-  if isMoving then
-    isOutsideMovingFolder = row.linkedFrom ~= nil or not ModFolderTree.isInside(node, self.movingNode.parent)
+  if movingNode then
+    isOutsideMovingFolder = row.linkedFrom ~= nil or not ModFolderTree.isInside(node, movingNode.parent)
   end
   -- a sub mod listed under a bundle in another folder is listed again in its own, the row that moves
-  local isMovingRow = node == self.movingNode and row.linkedFrom == nil
+  local isMovingRow = node == movingNode and row.linkedFrom == nil
   local options = {
     title = name,
     translate = translateName,
@@ -416,7 +418,7 @@ function ModManagementScene:createRow(tree, row)
     end
   end
   local item = ui.ModMenuItem(options)
-  item:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = item.layoutRules.sizing.vertical})
+  item:setHorizontalSizing(Layout.GROW)
   item.onDragEnded = function(offsetY)
     self:dropDraggedRow(item, row, offsetY)
   end
@@ -435,8 +437,9 @@ function ModManagementScene:showDetails(row)
   self.details:setVisibility(true)
   if node.mod then
     local image = self.tab.getIcon(node.mod)
-    if self.detailsImage then
-      self.detailsImage:setImage(image)
+    local detailsImage = self.detailsImage
+    if detailsImage then
+      detailsImage:setImage(image)
     else
       self.detailsImage = ui.ImageContainer({
         image = image,

@@ -8,14 +8,15 @@ local function testRestoreDoesNotAdoptTheStoredChain()
 
   queue:addChainLink(10, 1, 1)
   queue:addChainLink(20, 1, 2)
-  assert(queue.currentChain.height == 2, "Expected a chain of height 2 but got " .. queue.currentChain.height)
+  assert(assert(queue.currentChain).height == 2, "Expected a chain of height 2 but got " .. assert(queue.currentChain).height)
 
   queue:saveIntoRollbackCopy(copy)
   queue:addChainLink(40, 1, 3)
-  assert(queue.currentChain.height == 3, "Expected a chain of height 3 but got " .. queue.currentChain.height)
+  assert(assert(queue.currentChain).height == 3, "Expected a chain of height 3 but got " .. assert(queue.currentChain).height)
 
   queue:restoreFromRollbackCopy(copy, 30, false)
-  assert(queue.currentChain.height == 2, "Expected the restore to give back a chain of height 2 but got " .. queue.currentChain.height)
+  local currentChain = assert(queue.currentChain)
+  assert(currentChain.height == 2, "Expected the restore to give back a chain of height 2 but got " .. currentChain.height)
 
   queue:addChainLink(50, 1, 4)
   assert(copy.currentChain.height == 2,

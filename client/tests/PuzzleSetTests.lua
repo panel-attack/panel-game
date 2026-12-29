@@ -3,6 +3,7 @@ local Puzzle = require("common.engine.Puzzle")
 local json = require('common.lib.dkjson')
 local FileUtils = require('client.src.FileUtils')
 local class = require("common.lib.class")
+local tableUtils = require("common.lib.tableUtils")
 
 local PuzzleSetTests = class(function() end)
 
@@ -21,172 +22,96 @@ function PuzzleSetTests.updatePuzzleValid()
   assert(updatedPuzzle.stack == "9876543210987654")
 end
 
-function PuzzleSetTests.generateSaveDataValid()
+function PuzzleSetTests.puzzleSaveDataValid()
   local puzzle1 = Puzzle({puzzleType = "moves", startTiming = "immediately", moves = 5, stack = "1254216999999952"})
   local puzzle2 = Puzzle({goals = {"x2"}, startTiming = "countdown", moves = 3, stack = "2134567890123456",
                           cursorStartLeft = {row = 2, column = 3}})
-  local puzzleSet = PuzzleSet("Test Set", "A test description", {puzzle1, puzzle2})
-  
-  local data = puzzleSet:generateSaveData()
-  
-  assert(data.Version == 4)
-  assert(data["Puzzle Sets"] ~= nil)
-  assert(#data["Puzzle Sets"] == 1)
-  
-  local puzzleSetData = data["Puzzle Sets"][1]
-  assert(puzzleSetData["Set Name"] == "Test Set")
-  assert(puzzleSetData["Description"] == "A test description")
-  assert(puzzleSetData["Puzzles"] ~= nil)
-  assert(#puzzleSetData["Puzzles"] == 2)
-  
-  local puzzleData1 = puzzleSetData["Puzzles"][1]
+
+  local puzzleData1 = puzzle1:getSaveData()
   assert(#puzzleData1["Puzzle Type"] == 1 and puzzleData1["Puzzle Type"][1] == "Empty Board")
   assert(puzzleData1["StartTiming"] == "Immediately")
   assert(puzzleData1["Moves"] == 5)
   assert(puzzleData1["Stack"] == "1254216999999952")
   assert(puzzleData1["CursorStartLeft"] == nil)
-  
-  local puzzleData2 = puzzleSetData["Puzzles"][2]
+
+  local puzzleData2 = puzzle2:getSaveData()
   assert(#puzzleData2["Puzzle Type"] == 1 and puzzleData2["Puzzle Type"][1] == "x2")
   assert(puzzleData2["StartTiming"] == "Countdown")
   assert(puzzleData2["Moves"] == 3)
   assert(puzzleData2["Stack"] == "2134567890123456")
-  assert(puzzleData2["CursorStartLeft"] ~= nil)
   assert(puzzleData2["CursorStartLeft"].Row == 2)
   assert(puzzleData2["CursorStartLeft"].Column == 3)
 end
 
 -- a goal list has no spelling for the chain rule of version 3 files, so a version 4 file cannot hold such a puzzle
-function PuzzleSetTests.generateSaveDataRefusesTheOldChainRule()
-  local puzzleSet = PuzzleSet("Test Set", "A test description", {Puzzle({puzzleType = "chain", stack = "011010"})})
+function PuzzleSetTests.puzzleSaveDataRefusesTheOldChainRule()
+  local puzzle = Puzzle({puzzleType = "chain", stack = "011010"})
 
-  local succeeded, message = pcall(puzzleSet.generateSaveData, puzzleSet)
+  local succeeded, message = pcall(puzzle.getSaveData, puzzle)
 
   assert(not succeeded, "writing it would make a puzzle that no longer loads")
   assert(string.find(tostring(message), "chain", 1, true))
 end
 
-function PuzzleSetTests.generateSaveDataNoPuzzles()
-  local puzzleSet = PuzzleSet("Test Set", "A test description", {})
-  
-  local data = puzzleSet:generateSaveData()
-  
-  assert(data.Version == 4)
-  assert(data["Puzzle Sets"] ~= nil)
-  assert(#data["Puzzle Sets"] == 1)
-  assert(data["Puzzle Sets"][1]["Set Name"] == "Test Set")
-  assert(data["Puzzle Sets"][1]["Description"] == "A test description")
-  assert(data["Puzzle Sets"][1]["Puzzles"] ~= nil)
-  assert(#data["Puzzle Sets"][1]["Puzzles"] == 0)
-end
-
-function PuzzleSetTests.generateSaveDataWithOptionalFields()
+function PuzzleSetTests.puzzleSaveDataWithOptionalFields()
   local puzzle = Puzzle({
-    puzzleType = "clear", 
-    startTiming = "firstSwap", 
-    moves = 10, 
+    puzzleType = "clear",
+    startTiming = "firstSwap",
+    moves = 10,
     stack = "9876543210987654",
     stopTime = 15,
     shakeTime = 8,
     panelBuffer = "111222333",
     garbagePanelBuffer = "444555666"
   })
-  local puzzleSet = PuzzleSet("Complex Set", nil, {puzzle})
-  
-  local data = puzzleSet:generateSaveData()
-  local puzzleData = data["Puzzle Sets"][1]["Puzzles"][1]
-  
+
+  local puzzleData = puzzle:getSaveData()
+
   assert(puzzleData["Stop"] == 15)
   assert(puzzleData["Shake"] == 8)
   assert(puzzleData["PanelBuffer"] == "111222333")
   assert(puzzleData["GarbagePanelBuffer"] == "444555666")
 end
 
-function PuzzleSetTests.testJSONValidityRequirement1()
-  local puzzle1 = Puzzle({puzzleType = "moves", startTiming = "immediately", moves = 1, stack = "2100001200001200"})
-  local puzzle2 = Puzzle({puzzleType = "moves", startTiming = "immediately", moves = 1, stack = "6400006400004600006400006400"})
-  local puzzleSet = PuzzleSet("Test Set", "Test description", {puzzle1, puzzle2})
-  
-  local data = puzzleSet:generateSaveData()
-  
-  local baseEncoded = json.encode(data, {indent = true, pretty = true, keyorder = PuzzleSet.keyOrder})
-  local encoded = FileUtils.prettifyJson(baseEncoded)
-  
-  -- Test that the JSON is valid by attempting to decode it
-  local decoded, pos, err = json.decode(encoded)
-  assert(decoded ~= nil, "JSON should be valid and decodable: " .. tostring(err or "unknown error"))
-  assert(err == nil, "JSON should not have decode errors: " .. tostring(err))
-  
-  -- Test that there are no duplicate keys by checking structure integrity
-  assert(decoded.Version == 4, "Version should be preserved correctly")
-  assert(decoded["Puzzle Sets"] ~= nil, "Puzzle Sets should exist")
-  assert(#decoded["Puzzle Sets"] == 1, "Should have exactly one puzzle set")
-  assert(decoded["Puzzle Sets"][1]["Puzzles"] ~= nil, "Puzzles should exist")
-  assert(#decoded["Puzzle Sets"][1]["Puzzles"] == 2, "Should have exactly two puzzles")
+-- Returns the contents of a version 4 file with one set, called Test Set, of the puzzles
+---@param puzzles Puzzle[]
+---@return table
+local function createFileData(puzzles)
+  local puzzlesData = {}
+  for i, puzzle in ipairs(puzzles) do
+    puzzlesData[i] = puzzle:getSaveData()
+  end
+  return {
+    ["Version"] = 4,
+    ["Puzzle Sets"] = {{["Set Name"] = "Test Set", ["Description"] = "Test description", ["Puzzles"] = puzzlesData}}
+  }
 end
 
-function PuzzleSetTests.testUnchangedPuzzlePreservationRequirement3()
-  -- Puzzles that were not edited shouldn't be changed when you use the puzzle editor
-  -- This tests that when we update one puzzle in a set, the other puzzles remain exactly the same
-  local puzzle1 = Puzzle({puzzleType = "moves", startTiming = "immediately", moves = 1, stack = "2100001200001200"})
-  local puzzle2 = Puzzle({puzzleType = "moves", startTiming = "immediately", moves = 2, stack = "6400006400004600006400006400"})
-  local puzzle3 = Puzzle({goals = {"x2"}, startTiming = "countdown", moves = 3, stack = "1234567890123456"})
-  
-  local originalPuzzleSet = PuzzleSet("Test Set", "Test description", {puzzle1, puzzle2, puzzle3})
-  
-  -- Generate the original save data
-  local originalData = originalPuzzleSet:generateSaveData()
-  local originalEncoded = json.encode(originalData, {indent = true, pretty = true, keyorder = PuzzleSet.keyOrder})
-  
-  -- Get the original puzzle data for comparison
-  local originalPuzzle1Data = originalData["Puzzle Sets"][1]["Puzzles"][1]
-  local originalPuzzle2Data = originalData["Puzzle Sets"][1]["Puzzles"][2]  
-  local originalPuzzle3Data = originalData["Puzzle Sets"][1]["Puzzles"][3]
-  
-  -- Now simulate editing only the second puzzle
-  local modifiedPuzzle2 = Puzzle({puzzleType = "moves", startTiming = "immediately", moves = 5, stack = "9999999999999999"})
-  originalPuzzleSet:updatePuzzle(2, modifiedPuzzle2)
-  
-  -- Generate the new save data
-  local newData = originalPuzzleSet:generateSaveData()
-  local newEncoded = json.encode(newData, {indent = true, pretty = true, keyorder = PuzzleSet.keyOrder})
-  
-  -- Get the new puzzle data for comparison
-  local newPuzzle1Data = newData["Puzzle Sets"][1]["Puzzles"][1]
-  local newPuzzle2Data = newData["Puzzle Sets"][1]["Puzzles"][2]
-  local newPuzzle3Data = newData["Puzzle Sets"][1]["Puzzles"][3]
-  
-  -- Test that puzzle 1 (unchanged) remains exactly the same
-  assert(originalPuzzle1Data["Stack"] == newPuzzle1Data["Stack"], "Puzzle 1 stack should be unchanged")
-  assert(originalPuzzle1Data["Moves"] == newPuzzle1Data["Moves"], "Puzzle 1 moves should be unchanged")
-  assert(originalPuzzle1Data["Puzzle Type"][1] == newPuzzle1Data["Puzzle Type"][1], "Puzzle 1 type should be unchanged")
-  assert(originalPuzzle1Data["StartTiming"] == newPuzzle1Data["StartTiming"], "Puzzle 1 start timing should be unchanged")
-  
-  -- Test that puzzle 3 (unchanged) remains exactly the same
-  assert(originalPuzzle3Data["Stack"] == newPuzzle3Data["Stack"], "Puzzle 3 stack should be unchanged")
-  assert(originalPuzzle3Data["Moves"] == newPuzzle3Data["Moves"], "Puzzle 3 moves should be unchanged")
-  assert(originalPuzzle3Data["Puzzle Type"][1] == newPuzzle3Data["Puzzle Type"][1], "Puzzle 3 type should be unchanged")
-  assert(originalPuzzle3Data["StartTiming"] == newPuzzle3Data["StartTiming"], "Puzzle 3 start timing should be unchanged")
-  
-  -- Test that puzzle 2 (changed) has been updated correctly
-  assert(newPuzzle2Data["Stack"] == "9999999999999999", "Puzzle 2 stack should be updated")
-  assert(newPuzzle2Data["Moves"] == 5, "Puzzle 2 moves should be updated")
-  assert(originalPuzzle2Data["Stack"] ~= newPuzzle2Data["Stack"], "Puzzle 2 stack should be different from original")
-  assert(originalPuzzle2Data["Moves"] ~= newPuzzle2Data["Moves"], "Puzzle 2 moves should be different from original")
+-- Saving a puzzle changes its entry in the file and leaves the other puzzles of the set as they were
+function PuzzleSetTests.testSavingAPuzzleLeavesTheOthersUnchanged()
+  local puzzles = {
+    Puzzle({puzzleType = "moves", startTiming = "immediately", moves = 1, stack = "2100001200001200"}),
+    Puzzle({puzzleType = "moves", startTiming = "immediately", moves = 2, stack = "6400006400004600006400006400"}),
+    Puzzle({goals = {"x2"}, startTiming = "countdown", moves = 3, stack = "1234567890123456"})
+  }
+  local puzzleSet = PuzzleSet("Test Set", "Test description", puzzles)
+  local fileData = createFileData(puzzles)
+  local modifiedPuzzle = Puzzle({puzzleType = "moves", startTiming = "immediately", moves = 5, stack = "9999999999999999"})
+
+  assert(puzzleSet:updatePuzzleInFileData(fileData, puzzleSet, 2, modifiedPuzzle))
+
+  local savedPuzzles = fileData["Puzzle Sets"][1]["Puzzles"]
+  assert(tableUtils.deep_content_equal(savedPuzzles[1], puzzles[1]:getSaveData()), "Puzzle 1 should be unchanged")
+  assert(tableUtils.deep_content_equal(savedPuzzles[2], modifiedPuzzle:getSaveData()), "Puzzle 2 should be the modified one")
+  assert(tableUtils.deep_content_equal(savedPuzzles[3], puzzles[3]:getSaveData()), "Puzzle 3 should be unchanged")
 end
 
 function PuzzleSetTests.testExactJSONFormatting()
-  local logger = require("common.lib.logger")
-  
-  -- Test exact character-for-character formatting
-  local puzzle = Puzzle({goals = {"Empty Board", "x2"}, startTiming = "immediately", moves = 1,
-                         stack = string.rep("0", 66) .. "060660"})
-  local puzzleSet = PuzzleSet("Test Set", "Test description", {puzzle})
-  
-  local data = puzzleSet:generateSaveData()
+  local data = createFileData({Puzzle({goals = {"Empty Board", "x2"}, startTiming = "immediately", moves = 1,
+                                       stack = string.rep("0", 66) .. "060660"})})
   local encoded = json.encode(data, {indent = true, pretty = true, keyorder = PuzzleSet.keyOrder})
   local prettified = FileUtils.prettifyJson(encoded)
-  
+
   -- Define the exact expected format
   local expected = [[{
   "Version": 4,
@@ -346,7 +271,7 @@ end
 -- files were saved as firstSwap and so on, while the loader since 292f5fda looked for First Swap, so both are read
 function PuzzleSetTests.testBothStartTimingSpellingsAreRead()
   local function load(startTiming)
-    return PuzzleSet.loadV3(clearPuzzleWithStartTiming(startTiming)).puzzles[1].startTiming
+    return assert(PuzzleSet.loadV3(clearPuzzleWithStartTiming(startTiming))).puzzles[1].startTiming
   end
 
   assert(load("firstSwap") == Puzzle.START_TIMINGS.firstSwap, "firstSwap is read")
@@ -384,6 +309,7 @@ end
 function PuzzleSetTests.testAClearPuzzleWithABufferIsWonByRunningPastIt()
   local twoRowsOfGarbage = "[==========]112122"
   local short = PuzzleSet.loadV3(clearPuzzleData(twoRowsOfGarbage, "1234"))
+  assert(short)
   assert(short.puzzles[1].garbageBuffer == "1234", "the buffer is kept")
   local rules = short.puzzles[1]:toGameMode().matchRules
   assert(rules.stackWinConditions["GARBAGE_BUFFER_EXCEEDED"] == 0, "a buffer is what the puzzle asks for")
@@ -404,11 +330,12 @@ end
 -- a puzzle lists the UUIDs it had before its data changed, which do not count towards its own
 function PuzzleSetTests.testOldUUIDsAreReadAndSavedBackWithoutChangingTheUUID()
   local entry = {["Puzzle Type"] = "moves", ["Moves"] = 1, ["Stack"] = "1111111111111111"}
-  local plain = PuzzleSet.loadV3({["Set Name"] = "Test Set", ["Puzzles"] = {entry}}).puzzles[1]
+  local plain = assert(PuzzleSet.loadV3({["Set Name"] = "Test Set", ["Puzzles"] = {entry}})).puzzles[1]
   entry["Old UUIDs"] = {"first", "second"}
-  local puzzle = PuzzleSet.loadV3({["Set Name"] = "Test Set", ["Puzzles"] = {entry}}).puzzles[1]
+  local puzzle = assert(PuzzleSet.loadV3({["Set Name"] = "Test Set", ["Puzzles"] = {entry}})).puzzles[1]
 
-  assert(puzzle.oldUUIDs[1] == "first" and puzzle.oldUUIDs[2] == "second", "the old UUIDs are read")
+  local oldUUIDs = assert(puzzle.oldUUIDs)
+  assert(oldUUIDs[1] == "first" and oldUUIDs[2] == "second", "the old UUIDs are read")
   assert(puzzle.UUID == plain.UUID, "the old UUIDs are not part of the puzzle's own")
   assert(puzzle:getSaveData()["Old UUIDs"] == puzzle.oldUUIDs, "the old UUIDs are saved back")
 end
@@ -485,12 +412,10 @@ end
 
 -- Run the tests
 PuzzleSetTests.updatePuzzleValid()
-PuzzleSetTests.generateSaveDataValid()
-PuzzleSetTests.generateSaveDataRefusesTheOldChainRule()
-PuzzleSetTests.generateSaveDataNoPuzzles()
-PuzzleSetTests.generateSaveDataWithOptionalFields()
-PuzzleSetTests.testJSONValidityRequirement1()
-PuzzleSetTests.testUnchangedPuzzlePreservationRequirement3()
+PuzzleSetTests.puzzleSaveDataValid()
+PuzzleSetTests.puzzleSaveDataRefusesTheOldChainRule()
+PuzzleSetTests.puzzleSaveDataWithOptionalFields()
+PuzzleSetTests.testSavingAPuzzleLeavesTheOthersUnchanged()
 PuzzleSetTests.testExactJSONFormatting()
 PuzzleSetTests.testLoadV3WithoutStartTiming()
 PuzzleSetTests.testLoadV3HidesInvalidPuzzles()

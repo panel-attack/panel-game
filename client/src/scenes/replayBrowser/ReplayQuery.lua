@@ -40,8 +40,9 @@ end
 function ReplayQuery:change(changeFilter)
   changeFilter(self.filter)
   self.droppedChangeCount = self.droppedChangeCount + 1
-  if self.found then
-    self.droppedChangeCount = self.droppedChangeCount + self.found.changeCount
+  local found = self.found
+  if found then
+    self.droppedChangeCount = self.droppedChangeCount + found.changeCount
   end
   for _, search in pairs(self.foundWithout) do
     self.droppedChangeCount = self.droppedChangeCount + search.changeCount
@@ -119,11 +120,13 @@ end
 ---@return integer
 function ReplayQuery:getChangeCount()
   local count = self.droppedChangeCount + self.library.changeCount + self.library.readingChangeCount
-  if self.found then
-    count = count + self.found.changeCount
+  local found = self.found
+  if found then
+    count = count + found.changeCount
   end
-  if self.inFolder then
-    count = count + self.inFolder.changeCount
+  local inFolder = self.inFolder
+  if inFolder then
+    count = count + inFolder.changeCount
   end
   for _, search in pairs(self.foundWithout) do
     count = count + search.changeCount

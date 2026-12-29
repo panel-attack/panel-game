@@ -4,6 +4,7 @@ local OnlinePlayer = require("common.data.OnlinePlayer")
 local ModeRating = require("common.data.ModeRating")
 local GameModes = require("common.data.GameModes")
 local logger = require("common.lib.logger")
+local Time = require("common.lib.Time")
 local assertEqual = require("common.tests.TestUtils").assertEqual
 
 local LADDER = LeagueLadder({{name = "Copper"}, {name = "Gold", minRating = 1500}})
@@ -11,7 +12,7 @@ local LADDER = LeagueLadder({{name = "Copper"}, {name = "Gold", minRating = 1500
 ---@param daysAgo integer
 ---@return string # the UTC day the given number of days before today, as the server writes it
 local function daysAgo(daysAgo)
-  return os.date("!%Y-%m-%d", os.time() - daysAgo * 24 * 60 * 60) --[[@as string]]
+  return Time.formatDate("!%Y-%m-%d", os.time() - daysAgo * 24 * 60 * 60)
 end
 
 ---@param lines LeaderboardLine[]

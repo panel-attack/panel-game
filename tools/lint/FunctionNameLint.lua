@@ -20,7 +20,7 @@ local VERBS = {
   "abort", "accept", "access", "accumulate", "acquire", "activate", "adapt", "add", "adjust", "advance", "aim", "align",
   "allocate", "allow", "alter", "analyze", "animate", "announce", "annotate", "append", "apply", "approve", "archive",
   "arrange", "ask", "assemble", "assert", "assign", "attach", "attempt", "authenticate", "authorize", "await", "award",
-  "bake", "ban", "begin", "bind", "blend", "block", "blink", "boot", "bounce", "break", "bring", "broadcast", "browse",
+  "back", "bake", "ban", "begin", "bind", "blend", "block", "blink", "boot", "bounce", "break", "bring", "broadcast", "browse",
   "build", "bump", "bundle", "cache", "calculate", "call", "cancel", "capture", "carry", "cast", "catch", "center",
   "change", "charge", "check", "choose", "claim", "clamp", "clean", "cleanup", "clear", "click", "clip", "clone",
   "close", "collapse", "collect", "combine", "commit", "compare", "compile", "complete", "compose", "compress",
@@ -90,7 +90,7 @@ end
 ---@param path string
 ---@return boolean
 local function isSkipped(path)
-  if not path:find("%.lua$") or not DiffLines.isWrittenHere(path) then
+  if not path:find("%.lua$") then
     return true
   end
   for _, pattern in ipairs(TEST_PATHS) do

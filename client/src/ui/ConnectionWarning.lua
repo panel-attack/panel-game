@@ -7,7 +7,6 @@ local utf8 = require("common.lib.utf8Additions")
 local ImageContainer = import("./ImageContainer")
 local Layout = require("client.src.ui.Layout")
 
--- a 2x1 element of the character select grid: two 100 units wide and one tall, less its 8 margins
 local WIDTH = 184
 local HEIGHT = 84
 local PADDING = 8
@@ -18,7 +17,6 @@ local ICON_GAP = 4
 local ROW_FONT_DELTA = -1
 local SMALL_FONT_DELTA = -2
 local ELLIPSIS = "..."
--- a default Button's colors, so the card looks like the change input button beside it
 local BACKGROUND_COLOR = {.3, .3, .3, .7}
 local OUTLINE_COLOR = {.5, .5, .5, .7}
 local TITLE_COLOR = {.8, .8, .8, 1}
@@ -44,17 +42,13 @@ local WARNING_COLOR = {1, .85, .3, 1}
 ---@class ConnectionWarningOptions : UiElementOptions
 ---@field players ConnectionWarningPlayer[] the players whose connections it watches, in the order it lists them
 ---@field pingOf (fun(publicId: PublicPlayerID): PingSummary?)? where pings come from, the net client by default
----@field alwaysShown boolean? shows the pings while every connection is fine too, without the warning
 
--- A card titled Network Latency with a row per watched player: their name and recent average ping. Its bottom
--- row warns that rollback is likely, with the warning icon, while any watched connection makes it so. It shows only
--- then, or always if asked to. It is a 2x1 character select grid element in size, or fills what it is in when told to,
--- and keeps its size whether it warns or not.
+-- A card warning that rollback is likely, shown only while a watched player's connection makes it so. It lists each
+-- player's name and recent average ping, and keeps its size whether it shows or not.
 ---@class ConnectionWarning : UiElement
 ---@operator call(ConnectionWarningOptions): ConnectionWarning
 ---@field players ConnectionWarningPlayer[]
 ---@field pingOf fun(publicId: PublicPlayerID): PingSummary?
----@field alwaysShown boolean
 ---@field icon ImageContainer
 ---@field rows ConnectionWarningRow[] reused for the rows on every rebuild
 ---@field pingColumnWidth number the widest ping
@@ -67,8 +61,6 @@ function(self, options)
   self.pingOf = options.pingOf or function(publicId)
     return GAME.netClient:pingOf(publicId)
   end
-  self.alwaysShown = options.alwaysShown == true
-  -- a 2x1 grid element in size unless it is told to grow to fill what it is in
   local sizing = (options.layoutRules or {}).sizing or {}
   self:setLayoutRule("sizing", {
     horizontal = sizing.horizontal and sizing.horizontal.type == "grow" and sizing.horizontal or Layout.fixed(WIDTH),
@@ -259,9 +251,9 @@ function ConnectionWarning:pingsChanged()
   return changed
 end
 
----@return boolean # true while the card is drawn: always if it was asked to be, otherwise while warning
+---@return boolean # true while the card is drawn, which is while it warns
 function ConnectionWarning:isShown()
-  return self.alwaysShown or self.icon.isVisible
+  return self.icon.isVisible
 end
 
 -- Shows the icon while warning, keeps it in the warning row and rebuilds the rows when a ping changed
@@ -310,10 +302,8 @@ function ConnectionWarning:drawSelf()
   for i, row in ipairs(self.rows) do
     self:drawRow(row, layout.rowTops[i], layout.rowHeight)
   end
-  if self.icon.isVisible then
-    printInRow(ConnectionWarning.warningText(), smallFont, PADDING + ICON_SIZE + ICON_GAP,
-      layout.warningTop, layout.warningHeight - (layout.warningHeight - smallFont:getHeight()) / 2, WARNING_COLOR)
-  end
+  printInRow(ConnectionWarning.warningText(), smallFont, PADDING + ICON_SIZE + ICON_GAP,
+    layout.warningTop, layout.warningHeight - (layout.warningHeight - smallFont:getHeight()) / 2, WARNING_COLOR)
   GraphicsUtil.setFont(GraphicsUtil.getGlobalFont())
 end
 

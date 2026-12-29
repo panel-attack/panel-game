@@ -80,9 +80,9 @@ function ReplaySearchMenu:getChangeCount()
   return self.query:getChangeCount()
 end
 
--- Makes the menu's page, typing into its field from the start when it has no filters and the keyboard was used last
-function ReplaySearchMenu:createPage()
-  ReplayListMenu.createPage(self)
+-- Shows the menu's rows, typing into its field from the start when it has no filters and the keyboard was used last
+function ReplaySearchMenu:showFirstTime()
+  ReplayListMenu.showFirstTime(self)
   if not ReplayFilterKind.isAnyInUse(self.query.filter) and inputManager.lastDeviceType == "keyboard" then
     self.searchField.field:startEditing()
   end

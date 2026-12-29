@@ -1,7 +1,6 @@
 local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
 local InputSource = require("client.src.input.InputSource")
-local touchHandler = require("client.src.ui.touchHandler")
 local TestScreen = require("client.tests.TestScreen")
 local TestUtils = require("common.tests.TestUtils")
 local logger = require("common.lib.logger")
@@ -26,9 +25,9 @@ local function createContent(height)
   return ui.UiElement({layoutRules = {sizing = {horizontal = Layout.GROW, vertical = Layout.fixed(height)}}})
 end
 
--- A page of a scene's own content shows it in the column 12 under the top bar, both as wide as the column, which is at most
--- 436 wide in the middle of the screen, and has no rows
-local function testAPageShowsItsContentUnderTheTopBarInPlaceOfRows()
+-- A page shows its content in the column 12 under the top bar, both as wide as the column, which is at most
+-- 436 wide in the middle of the screen
+local function testAPageShowsItsContentUnderTheTopBar()
   local content = createContent(200)
   local page = layOutPage({content = content}, 1280, 720)
   local barX, barY = page.topBar:getScreenPos()
@@ -38,8 +37,7 @@ local function testAPageShowsItsContentUnderTheTopBarInPlaceOfRows()
   assertEqual(contentX, 422, "The content's left, the column's")
   assertEqual(contentY, 14 + 46 + 12, "The content's top, 12 under the top bar")
   assertEqual(content.layoutRect.width, 436, "The content's width, the column's")
-  assert(page.menu == nil, "a page of content has no rows")
-  logger.trace("passed test testAPageShowsItsContentUnderTheTopBarInPlaceOfRows")
+  logger.trace("passed test testAPageShowsItsContentUnderTheTopBar")
 end
 
 -- On a screen narrower than the column, the column is the screen's width less 12 each side
@@ -109,49 +107,10 @@ local function testAPageHandsItsFocusToItsContent()
   logger.trace("passed test testAPageHandsItsFocusToItsContent")
 end
 
--- Rows can share a title, as replays of the same two players do, so coming back to the page stays on the row that was selected
--- rather than on the first of its title
-local function testRefreshingStaysOnTheSelectedRowOfASharedTitle()
-  local rows = {}
-  for i = 1, 6 do
-    rows[i] = {title = "Esme vs Rattles", translate = false}
-  end
-  local page = layOutPage({title = "Replays", translate = false, rows = rows}, 1280, 720)
-  page.menu:setSelectedIndex(5)
-
-  page:refresh()
-
-  assertEqual(page.menu.selectedIndex, 5, "The row selected after coming back to the page")
-  logger.trace("passed test testRefreshingStaysOnTheSelectedRowOfASharedTitle")
-end
-
--- A refresh during a touch on a row waits for it to end, so the touch keeps its row
-local function testARefreshWaitsForTheTouchOnTheRows()
-  local count = 1
-  local page = layOutPage({title = "Replays", translate = false, rows = function()
-    return {{title = tostring(count), translate = false, open = function()
-    end}}
-  end}, 1280, 720)
-  local touchedItem = page.menu.menuItems[1]
-  touchHandler.touchedElement = touchedItem
-  count = 2
-  page:refresh()
-  page:update(0)
-  local itemDuringTouch = page.menu.menuItems[1]
-  touchHandler.touchedElement = nil
-  page:update(0)
-
-  assert(itemDuringTouch == touchedItem, "the touched row's item stays during the touch")
-  assertEqual(page.shownRows[1].title, "2", "The row once the touch ended")
-  logger.trace("passed test testARefreshWaitsForTheTouchOnTheRows")
-end
-
 logger.info("running MenuPageTests")
-testAPageShowsItsContentUnderTheTopBarInPlaceOfRows()
+testAPageShowsItsContentUnderTheTopBar()
 testAPagesColumnStays12FromANarrowScreensSides()
 testAPagesColumnCanBeWider()
 testAPagesHeaderIsOnABarAcrossTheScreenOverItsContent()
 testTheBackArrowDoesWhatThePageWasGivenForBack()
 testAPageHandsItsFocusToItsContent()
-testRefreshingStaysOnTheSelectedRowOfASharedTitle()
-testARefreshWaitsForTheTouchOnTheRows()

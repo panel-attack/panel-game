@@ -7,23 +7,19 @@ local logger = require("common.lib.logger")
 
 local assertEqual = TestUtils.assertEqual
 
----@class DiscordInvitationRecording : SceneRecording
----@field openedUrls string[] the addresses opened in the browser
-
 -- Runs the test on a new invitation without touching the config, the sounds, the browser or the navigation stack
----@param testFunction fun(invitation: DiscordCommunitySetupScene, recording: DiscordInvitationRecording)
+---@param testFunction fun(invitation: DiscordCommunitySetupScene, recording: SceneRecording, openedUrls: string[])
 local function withInvitation(testFunction)
   local discordCommunityShown = config.discordCommunityShown
   local openURL = love.system.openURL
-  local ok, err = pcall(SceneRecorder.run, function(sceneRecording)
-    local recording = sceneRecording --[[@as DiscordInvitationRecording]]
-    recording.openedUrls = {}
+  local ok, err = pcall(SceneRecorder.run, function(recording)
+    local openedUrls = {}
     love.system.openURL = function(url)
-      recording.openedUrls[#recording.openedUrls + 1] = url
+      openedUrls[#openedUrls + 1] = url
       return true
     end
     config.discordCommunityShown = false
-    testFunction(SceneRecorder.show(DiscordCommunitySetupScene({})), recording)
+    testFunction(SceneRecorder.show(DiscordCommunitySetupScene({})), recording, openedUrls)
   end)
   love.system.openURL = openURL
   config.discordCommunityShown = discordCommunityShown
@@ -35,7 +31,7 @@ end
 local function testTheCardWelcomesOverNextAndJoining()
   withInvitation(function(invitation)
     local page = invitation.page
-    assert(page.card == invitation.card, "the page shows the card")
+    assert(invitation.menuRows.card == invitation.card, "the page shows the card")
     assertEqual(invitation.heading.text, "discord_welcome_title", "The card's heading")
     assertEqual(#invitation.paragraphs, 3, "The card's paragraphs")
     assertEqual(page.topBar.heading.text, "Panel Attack", "The top bar's heading")
@@ -48,9 +44,9 @@ local function testTheCardWelcomesOverNextAndJoining()
 end
 
 local function testJoiningOpensTheServerAndStays()
-  withInvitation(function(invitation, recording)
+  withInvitation(function(invitation, recording, openedUrls)
     invitation.answers.buttons[2]:activate(TestInput.playerSource())
-    assertEqual(recording.openedUrls[1], "https://discord.panelattack.com", "The address opened")
+    assertEqual(openedUrls[1], "https://discord.panelattack.com", "The address opened")
     assertEqual(recording.pops, 0, "The times joining left")
     assert(not config.discordCommunityShown, "joining doesn't count as going on")
     assertEqual(table.concat(recording.sounds, ","), "validation", "The sounds joining played")
