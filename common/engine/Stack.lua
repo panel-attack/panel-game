@@ -378,6 +378,7 @@ local function saveStackData(stack, copy)
 
   Stack.transferStateVariables(copy, stack)
   stack.tally:copyTo(copy.tally)
+  tableUtils.replaceContents(copy.swapStallingBackLog, stack.swapStallingBackLog)
 
   for garbageWidth = 1, #stack.currentGarbageDropColumnIndexes do
     copy.currentGarbageDropColumnIndexes[garbageWidth] = stack.currentGarbageDropColumnIndexes[garbageWidth]
@@ -397,6 +398,7 @@ local function restoreStackData(stack, copy, frame)
   Stack.transferStateVariables(stack, copy)
   -- the display reads the stack's own tally tables, so they are refilled rather than replaced
   copy.tally:copyTo(stack.tally)
+  tableUtils.replaceContents(stack.swapStallingBackLog, copy.swapStallingBackLog)
 
   for garbageWidth = 1, #copy.currentGarbageDropColumnIndexes do
     stack.currentGarbageDropColumnIndexes[garbageWidth] = copy.currentGarbageDropColumnIndexes[garbageWidth]
@@ -446,7 +448,7 @@ function Stack:saveIntoRollbackCopy(copy)
   assert(copy)
 
   if copy.stackData == nil then
-    copy.stackData = {panels = {}, currentGarbageDropColumnIndexes = {}, tally = ChainComboTally()}
+    copy.stackData = {panels = {}, currentGarbageDropColumnIndexes = {}, swapStallingBackLog = {}, tally = ChainComboTally()}
     copy.incomingGarbageData = {}
     copy.outgoingGarbageData = {}
     copy.panelSourceData = {}

@@ -525,3 +525,19 @@ local function testDebugCaptureSkipsAStackThatDoesNotRollBack()
 end
 
 testDebugCaptureSkipsAStackThatDoesNotRollBack()
+
+-- The record of swaps that stalled health loss goes back too, so swaps run again after late garbage cost the same health.
+local function testRollbackTakesBackStallingSwaps()
+  local match, stack = StackReplayTestingUtils.createEndlessMatch(nil, nil, 10)
+  stack:receiveConfirmedInput(string.rep("A", 300))
+  StackReplayTestingUtils:simulateMatchUntil(match, 300)
+  stack:saveForRollback()
+  stack.swapStallingBackLog[1] = {leftId = 1, rightId = 2, row = 1, col = 1, clock = 300}
+
+  assert(stack:rollbackRewindToFrame(300, false))
+  assertEqual(#stack.swapStallingBackLog, 0)
+
+  StackReplayTestingUtils:cleanup(match)
+end
+
+testRollbackTakesBackStallingSwaps()

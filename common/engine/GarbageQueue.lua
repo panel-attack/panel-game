@@ -174,6 +174,7 @@ function GarbageQueue:restoreFromRollbackCopy(copy, stopWatch, isRewind)
       local transitFrame = self.transitTimers[i]
       if transitFrame >= stopWatch + GARBAGE_DELAY_LAND_TIME then
         self.garbageInTransit[transitFrame] = nil
+        self.transitTimers[i] = nil
         self.transitTimers.last = self.transitTimers.last - 1
       end
     end
