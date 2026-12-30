@@ -266,7 +266,7 @@ Stack possesses certain behaviour flags under its `behaviours` table that can to
 Currently available toggles are  
 - passiveRaise, controls if the Stack will passively rise from the bottom
 If disabled, the player cannot lose health from being topped out.  
-The HEALTH condition may still be met by manually raising while topped out.
+Manually raising while topped out still takes health once there is no stop time left.
 - allowManualRaise, controls if Raise input can be used to manually raise the stack
 - swapStallingMode, controls how swaps are treated with respect to stalling passive raise
 - swapStallingPunish, controls how much health is deducted for stalling swaps

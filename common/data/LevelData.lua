@@ -39,6 +39,7 @@ require("common.lib.mathExtensions")
 ---@field colors integer How many colors are used for panel generation
 ---@field adjacentDenialFrequency number How frequently horizontally adjacent panels of the same color are rerolled during panel generation
 ---@field maxHealth integer Unconditional invincibility frames that run out while topped out with no other type of invincibility frames available
+---@field raiseKillsWhenToppedOut true? Raising while topped out puts the stack out at once instead of taking 1 health per frame
 ---@field healthLastsWholeMatch true? Lost health never comes back
 ---@field garbageDamage GarbageDamage? The health garbage sent to the stack takes, nil if it takes none. With it the stack is out as soon as it has no health left, even during shake time. An idea of Blinzer's
 ---@field stop StopData Dictionary of number values used to award stop time
@@ -130,6 +131,7 @@ function LevelData.__eq(a, b)
   return a.colors == b.colors and
          a.adjacentDenialFrequency == b.adjacentDenialFrequency and
          a.maxHealth == b.maxHealth and
+         a.raiseKillsWhenToppedOut == b.raiseKillsWhenToppedOut and
          a.healthLastsWholeMatch == b.healthLastsWholeMatch and
          tableUtils.deep_content_equal(a.garbageDamage, b.garbageDamage) and
          a.startingSpeed == b.startingSpeed and
@@ -319,6 +321,8 @@ function LevelData.validate(data)
   elseif not data.maxHealth or type(data.maxHealth) ~= "number" then
     return false
   elseif data.maxHealth < 1 then
+    return false
+  elseif data.raiseKillsWhenToppedOut ~= nil and data.raiseKillsWhenToppedOut ~= true then
     return false
   elseif data.healthLastsWholeMatch ~= nil and data.healthLastsWholeMatch ~= true then
     return false

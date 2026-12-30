@@ -979,20 +979,31 @@ function Stack:decrementInvincibilityTimers()
   end
 end
 
+-- Returns if raising while topped out puts the stack out at once, as it always did before engine version 050
+---@return boolean
+function Stack:isRaiseDeadlyWhenToppedOut()
+  return self.engineVersion < consts.ENGINE_VERSIONS.TEAMS or self.levelData.raiseKillsWhenToppedOut == true
+end
+
 function Stack:handleManualRaise()
   if self.behaviours.allowManualRaise and self.manual_raise then
     if not self.rise_lock then
       -- no rise lock, the manual raise proceeds in the standard case
-      self.stop_time = 0
-      if self.wasToppedOut then
-        -- why is this game over check needed?
-        -- manual raise halts passive raise and only passive raise leads to health reduction
-        -- replacing this with health reduction could be a viable alternative
-        -- see also: https://github.com/panel-attack/panel-game/issues/437 and comments within checkGameOver itself
+      if self.wasToppedOut and not self:isRaiseDeadlyWhenToppedOut() then
+        self.manual_raise = false
+        if self.stop_time == 0 then
+          self.health = self.health - 1
+        end
+        if self:checkGameOver() then
+          self:setGameOver()
+        end
+      elseif self.wasToppedOut then
+        self.stop_time = 0
         if self:checkGameOver() then
           self:setGameOver()
         end
       else
+        self.stop_time = 0
         self.has_risen = true
         self.displacement = self.displacement - 1
         if self.displacement == 1 then
@@ -1581,8 +1592,8 @@ function Stack:checkGameOver()
         local isShakeTimeProtecting = self.shake_time > 0 and not self.levelData.garbageDamage
         if self.health <= value and not isShakeTimeProtecting then
           return true
-        elseif not self.rise_lock and self.behaviours.allowManualRaise and self.wasToppedOut and self.manual_raise then
-          -- disputed in https://github.com/panel-attack/panel-game/issues/437: on low levels it makes a raise into a game over easy
+        elseif not self.rise_lock and self.behaviours.allowManualRaise and self.wasToppedOut and self.manual_raise
+               and self:isRaiseDeadlyWhenToppedOut() then
           return true
         end
       elseif not self:hasActivePanels() and not self:swapQueued() and self.stopWatchIsRunning then
