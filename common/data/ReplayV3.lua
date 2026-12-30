@@ -199,13 +199,22 @@ function ReplayV3.isStackWinner(replay, stackIndex)
   return winningTeam ~= nil and tableUtils.indexOf(winningTeam, stackIndex) ~= nil
 end
 
+-- Returns whether any players of the match play together, on a team of more than one
+---@return boolean
+function ReplayV3:hasTeammates()
+  local teams = self.rules.teams
+  return teams ~= nil and tableUtils.trueForAny(teams, function(team) return #team > 1 end)
+end
+
 ---@param pathSeparator ("/" | "\\")
 function ReplayV3:generatePath(pathSeparator)
   local now = os.date("*t", self.metadata.timestamp)
   local sep = pathSeparator
   local path = "replays" .. sep .. "v" .. self.engineVersion .. sep .. string.format("%04d" .. sep .. "%02d" .. sep .. "%02d", now.year, now.month, now.day)
 
-  if self.metadata.gameModeName == "timeattack" then
+  if self:hasTeammates() then
+    path = path .. sep .. "Teams"
+  elseif self.metadata.gameModeName == "timeattack" then
     path = path .. sep .. "Time Attack"
   elseif self.metadata.gameModeName == "endless" then
     path = path .. sep .. "Endless"

@@ -1,4 +1,5 @@
 local GameModes = require("common.data.GameModes")
+local ReplayV3 = require("common.data.ReplayV3")
 local logger = require("common.lib.logger")
 
 -- A server running another version names the game scene as its own code calls it, so the client plays a server's room
@@ -32,5 +33,21 @@ local function testTheNetworkDataLeavesOutTheGameScene()
   logger.trace("passed test testTheNetworkDataLeavesOutTheGameScene")
 end
 
+local function testTheReplayOfAMatchOfTeamsGoesInTheTeamsFolder()
+  for _, mode in ipairs({GameModes.IDs.TWO_PLAYER_VS, GameModes.IDs.TWO_PLAYER_TIME_ATTACK}) do
+    local gameMode = GameModes.getPreset(mode)
+    local rules = deepcpy(gameMode.matchRules)
+    rules.teams = {{1, 2}, {3}}
+    local replay = ReplayV3("050", rules, {sourceType = ReplayV3.panelSourceTypes.seedV2})
+    replay.metadata.gameModeName = gameMode.name
+    for i, name in ipairs({"Amy", "Bob", "Cat"}) do
+      replay.metadata.stacks[i] = {stackIndex = i, name = name}
+    end
+    assert(replay:generatePath("/"):match("/Teams$"), replay:generatePath("/"))
+  end
+  logger.trace("passed test testTheReplayOfAMatchOfTeamsGoesInTheTeamsFolder")
+end
+
+testTheReplayOfAMatchOfTeamsGoesInTheTeamsFolder()
 testAServerRoomPlaysInTheClientsOwnScene()
 testTheNetworkDataLeavesOutTheGameScene()
