@@ -1,11 +1,11 @@
--- Finds the functions a diff adds whose names break the naming rules in AGENTS.md: a name starts with a verb or a question
--- word, so a reader tells from a call alone whether it acts or answers, and has no _ in it. Only new names are checked;
--- a function the diff edits or moves keeps its name.
+-- Finds the functions a diff adds whose names break the naming rules in CONTRIBUTING.md: a name starts with a verb or a question
+-- word, so a reader tells from a call alone whether it acts or answers, has no _ in it, and says what it acts on if it
+-- takes parameters. Only new names are checked; a function the diff edits or moves keeps its name.
 local DiffLines = require("DiffLines")
 
 local FunctionNameLint = {}
 
--- Words a name may start with that say it answers rather than acts; AGENTS.md says what each promises
+-- Words a name may start with that say it answers rather than acts; CONTRIBUTING.md says what each promises
 local QUESTION_WORDS = {
   "get", "find", "count", "list", "is", "has", "can", "should", "was", "were", "are", "does", "did", "will", "needs",
   "contains", "exists", "supports", "to", "from",
@@ -70,6 +70,11 @@ local LOVE_CALLBACKS = {
   "threaderror", "errorhandler", "errhand", "run",
 }
 
+-- One-word names that say enough although they take parameters, as every class that has them means the same by them
+local WELL_KNOWN_WORDS = {
+  "activate", "clone", "contains", "create", "draw", "load", "pop", "push", "render", "update", "validate",
+}
+
 -- Tests, which name their helpers as they read best
 local TEST_PATHS = {"^client/tests/", "^common/tests/", "^server/tests/"}
 
@@ -82,6 +87,10 @@ end
 local isLoveCallback = {}
 for _, name in ipairs(LOVE_CALLBACKS) do
   isLoveCallback[name] = true
+end
+local isWellKnownWord = {}
+for _, word in ipairs(WELL_KNOWN_WORDS) do
+  isWellKnownWord[word] = true
 end
 
 ---@class FunctionNameProblem : LintProblem
@@ -103,10 +112,18 @@ end
 
 -- The name a line of code defines a function by, without the table it is on, if it defines one
 ---@param code string
----@return string?
-local function findDefinedName(code)
-  local fullName = code:match("^%s*local%s+function%s+([%w_]+)%s*%(") or code:match("^%s*function%s+([%w_.:]+)%s*%(")
-  return fullName and fullName:match("([%w_]+)$")
+---@return string? name
+---@return boolean takesParameters other than self; a list that goes on on the next line counts as some
+local function findDefinedFunction(code)
+  local fullName, parameters = code:match("^%s*local%s+function%s+([%w_]+)%s*%((.*)")
+  if not fullName then
+    fullName, parameters = code:match("^%s*function%s+([%w_.:]+)%s*%((.*)")
+  end
+  if not fullName then
+    return nil, false
+  end
+  local parametersAfterSelf = parameters:gsub("^%s*self%s*,?", "")
+  return fullName:match("([%w_]+)$"), not parametersAfterSelf:find("^%s*%)")
 end
 
 -- The first word of a camelCase name, lowercased
@@ -119,8 +136,9 @@ end
 
 -- What is wrong with the name, nil when nothing is
 ---@param name string
+---@param takesParameters boolean
 ---@return string?
-local function findProblemWith(name)
+local function findProblemWith(name, takesParameters)
   if name:find("^__") or isLoveCallback[name] then
     return nil
   elseif name:find("_") then
@@ -128,6 +146,8 @@ local function findProblemWith(name)
   elseif not isStartingWord[getFirstWord(name)] then
     return "doesn't start with a verb: start a query with get, find, is, has, can or should, an action with the verb for "
       .. "what it does. If \"" .. getFirstWord(name) .. "\" is a verb, add it to VERBS in tools/lint/FunctionNameLint.lua"
+  elseif takesParameters and not name:find("%u") and not isWellKnownWord[name] then
+    return "doesn't say what it acts on, which only its parameters do; add that to the name, such as landOnTarget for land"
   end
 end
 
@@ -135,6 +155,7 @@ end
 ---@field path string
 ---@field line integer
 ---@field name string
+---@field takesParameters boolean
 
 -- Reads the functions the diff defines on its added lines and the names it defines on its removed ones
 ---@param diff string the output of git diff -U0
@@ -144,11 +165,11 @@ local function readDefinitions(diff)
   local added = {}
   local isRemovedName = {}
   for _, diffLine in ipairs(DiffLines.read(diff)) do
-    local name = findDefinedName(diffLine.text)
+    local name, takesParameters = findDefinedFunction(diffLine.text)
     if name and not diffLine.isAdded then
       isRemovedName[name] = true
     elseif name and diffLine.path then
-      added[#added + 1] = {path = diffLine.path, line = diffLine.line, name = name}
+      added[#added + 1] = {path = diffLine.path, line = diffLine.line, name = name, takesParameters = takesParameters}
     end
   end
   return added, isRemovedName
@@ -163,7 +184,7 @@ function FunctionNameLint.findProblems(diff)
   local problems = {}
   for _, definition in ipairs(added) do
     if not isRemovedName[definition.name] and not isSkipped(definition.path) then
-      local message = findProblemWith(definition.name)
+      local message = findProblemWith(definition.name, definition.takesParameters)
       if message then
         problems[#problems + 1] = {path = definition.path, line = definition.line, name = definition.name,
           message = definition.name .. " " .. message}

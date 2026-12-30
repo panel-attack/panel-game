@@ -5,10 +5,10 @@ local class = require("common.lib.class")
 local consts = require("common.engine.consts")
 local AttackEngine = require("common.engine.AttackEngine")
 
+-- A simulated stack sends attacks and takes damage from a player, it "loses" if it takes too many attacks.
 ---@class SimulatedStack : BaseStack
 ---@field attackEngine AttackEngine
 ---@field healthEngine HealthEngine
--- A simulated stack sends attacks and takes damage from a player, it "loses" if it takes too many attacks.
 local SimulatedStack = class(
 function(self, args)
   self.max_runs_per_frame = 1

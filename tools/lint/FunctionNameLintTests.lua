@@ -66,6 +66,30 @@ local function testAnUnderscoreInANameIsFound()
   assert(problems[1].message:find("_"), problems[1].message)
 end
 
+local function testANewOneWordNameThatTakesParametersIsFound()
+  local diff = makeDiff("common/engine/GarbageRouter.lua", "@@ -1,0 +1,4 @@", {
+    "+function GarbageRouter:land(source, target, event)",
+    "+local function broadcast(self, message)",
+    "+function InputBundle.encode(inputsByPlayer)",
+    "+function Room:append(",
+  })
+  local problems = FunctionNameLint.findProblems(diff)
+  assert(#problems == 4, describeProblems(problems))
+  assert(problems[1].message:find("parameters"), problems[1].message)
+end
+
+local function testAOneWordNameWithoutParametersOrThatEveryoneKnowsPasses()
+  local diff = makeDiff("common/engine/GarbageRouter.lua", "@@ -1,0 +1,5 @@", {
+    "+function GarbageRouter:finish()",
+    "+local function begin(self)",
+    "+function GarbageRouter:update(dt)",
+    "+function GarbageRouter:draw(x, y)",
+    "+function Queue.push(self, value)",
+  })
+  local problems = FunctionNameLint.findProblems(diff)
+  assert(#problems == 0, describeProblems(problems))
+end
+
 local function testAnExistingFunctionThatIsEditedOrMovedIsLeftAlone()
   local diff = makeDiff("client/src/ui/Menu.lua", "@@ -5,1 +5,1 @@", {
     "-function Menu:sizing(rules)",
@@ -103,6 +127,8 @@ local tests = {
   testANewMethodNamedWithAnAdjectiveIsFound,
   testNamesStartingWithAVerbOrAQuestionPass,
   testAnUnderscoreInANameIsFound,
+  testANewOneWordNameThatTakesParametersIsFound,
+  testAOneWordNameWithoutParametersOrThatEveryoneKnowsPasses,
   testAnExistingFunctionThatIsEditedOrMovedIsLeftAlone,
   testTestsAreLeftAlone,
   testLineNumbersFollowEachHunk,

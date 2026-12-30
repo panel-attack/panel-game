@@ -1,10 +1,12 @@
 -- Reads a git diff -U0 on standard input and names what it adds that breaks the rules in CONTRIBUTING.md the checks in
--- tools/lint enforce: function names, assignments that chain and and or, casts to a class, and annotations that hide a nil.
+-- tools/lint enforce: function names, where class descriptions go, assignments that chain and and or, casts to a class, and
+-- annotations that hide a nil.
 --   luajit tools/lint/lintChanges.lua            exits 1 when it adds any, for the pre-commit hook
 --   luajit tools/lint/lintChanges.lua --github   writes them as GitHub warnings, and exits 1 only when one hides a nil or casts to
 --                                                a class, which it writes as an error, for pull requests
 package.path = (arg[0]:match("^(.*)/") or ".") .. "/?.lua;" .. package.path
 local ClassCastLint = require("ClassCastLint")
+local ClassDescriptionLint = require("ClassDescriptionLint")
 local FunctionNameLint = require("FunctionNameLint")
 local LogicChainLint = require("LogicChainLint")
 local SilencedNilLint = require("SilencedNilLint")
@@ -13,6 +15,7 @@ local isForGithub = arg[1] == "--github"
 local diff = io.read("*a")
 local checks = {
   {title = "Function name", findProblems = FunctionNameLint.findProblems},
+  {title = "Class description", findProblems = ClassDescriptionLint.findProblems},
   {title = "Logic chain", findProblems = LogicChainLint.findProblems},
   {title = "Class cast", findProblems = ClassCastLint.findProblems, failsPullRequest = true},
   {title = "Silenced nil", findProblems = SilencedNilLint.findProblems, failsPullRequest = true},
