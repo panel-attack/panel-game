@@ -297,7 +297,7 @@ Configuration:
 
 The position of the "game over" text.
 ```
-"gameover_text_Pos": [640, 60],
+"gameover_text_Pos": [640, 46],
 ```
 
 ##### Score

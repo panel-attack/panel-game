@@ -79,6 +79,8 @@ function(self, players, ranked)
   self:createSignal("matchEnded")
 end)
 
+local MAX_NAMED_WINNERS = 4
+
 ---@param players MatchParticipant[]
 ---@param stackSettings table<MatchParticipant, StackSettings>
 ---@param gameMode GameMode
@@ -647,6 +649,27 @@ function ClientMatch:showRichPresence(modeLabel)
     playersText = self.players[1].name .. " vs " .. self.players[2].name
   end
   GAME.rich_presence:setPresence(activity .. " a " .. modeLabel .. " match", playersText, true)
+end
+
+-- Returns who won as the text shown after a match of several players, naming at most MAX_NAMED_WINNERS of a team.
+---@return string
+function ClientMatch:getResultText()
+  local winningTeam = self:getWinningTeam()
+  if not winningTeam then
+    return loc("ss_draw")
+  elseif #winningTeam == 1 then
+    return loc("ss_p_wins", winningTeam[1].name)
+  end
+
+  local names = {}
+  for i = 1, math.min(#winningTeam, MAX_NAMED_WINNERS) do
+    names[i] = winningTeam[i].name
+  end
+  local text = table.concat(names, " & ")
+  if #winningTeam > MAX_NAMED_WINNERS then
+    text = text .. " +" .. #winningTeam - MAX_NAMED_WINNERS
+  end
+  return loc("ss_team_wins", text)
 end
 
 return ClientMatch

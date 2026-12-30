@@ -356,12 +356,12 @@ function PuzzleGameScene:recordPuzzleSolution()
   end
 end
 
-function PuzzleGameScene:drawEndGameText()
+function PuzzleGameScene:showResult()
   if self.isResetting or self.hintUsed then
     return
   end
 
-  GameBaseScene.drawEndGameText(self)
+  GameBaseScene.showResult(self)
 end
 
 function PuzzleGameScene:customGameOverSetup()

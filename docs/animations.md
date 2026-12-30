@@ -75,7 +75,7 @@ The elements drawn from a UI style file, and the states each can be in:
 | `ReplayCardPlayerDetails.json` | The fill behind one player on the replay browser's card: their character's icon, their name and their details in a line | none |
 | `ReplayWonChip.json` | The chip at the right of the player who won on the replay browser's card | none |
 | `Notification.json` | The card of a message that slides in from the right edge, and of a hold that opens a bug report | none |
-| `BackingPanel.json` | The box every other file's boxes are made of, from its templates `Box`, `BoxRim` and the fully round `Round`, and itself the dark panel under text that sits on a menu's background or a match's stage: System info's lines, the input configuration's section headings, a match's time and win counts, and the names below small stacks | none |
+| `BackingPanel.json` | The box every other file's boxes are made of, from its templates `Box`, `BoxRim` and the fully round `Round`, and itself the dark panel under text that sits on a menu's background or a match's stage: System info's lines, the input configuration's section headings, a match's time, win counts and result, and the names below small stacks | none |
 | `PuzzleGoalDisplay.json` | The box beside a puzzle with what it asks for | `default`, `highlighted` (just after the puzzle starts) |
 | `PuzzleHelpDisplay.json` | The box beside a puzzle with its help text and hints | none |
 | `PuzzleHierarchyDisplay.json` | The box naming the sets a puzzle is in | none |
@@ -88,7 +88,8 @@ The elements drawn from a UI style file, and the states each can be in:
 | `MenuButtonGroupChoice.json` | One choice of a menu row's group | `default`, `pressed`, `picked` (it is the group's chosen one), `pickedPressed`, as a button's |
 | `MenuButtonGroupDivider.json` | The line between two choices of a menu row's group, drawn only while neither choice beside it is picked; it has no width, so a drawable at its left edge reaches into the choice after it | none |
 | `MenuSwitch.json` | The switch of a menu row that switches something on or off | `default` (off), `on`, `pressed` (off, and a touch or click is holding it down), `onPressed` (on, and a touch or click is holding it down) |
-| `MenuSliderBar.json` | The track of a menu row's slider | none |
+| `MenuSliderBar.json` | The track of a menu row's slider and of how far a hold is | none |
+| `BarPart.json` | A part of a bar, drawn over only that part of it | `held` (how far a button is held) |
 | `MenuSliderFill.json` | The part of a menu slider's track filled up to its value, with the knob at its end | none |
 | `KeyBindingKey.json` | The pill of a key row that shows its key | `default`, `waiting` (the row waits for its new key) |
 | `FieldMenuItem.json` | A row of a menu holding a field the player types into, such as the online ID | as `ButtonMenuItem.json`'s |

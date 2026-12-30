@@ -12,6 +12,8 @@ local TOUCHED_STACK_SCALE_AT_720_WIDE = 5
 local ROOM_FOR_OPPONENT_AT_720_WIDE = 20
 local BOTTOM_MARGIN = 2
 local MAX_RAISE_BUTTON_WIDTH = 70
+local RESULT_Y = 84
+local RESULT_MAX_WIDTH = 460
 
 local PortraitGameScene = class(function(self, sceneParams)
   self.hintCorner = "leftTop"
@@ -39,6 +41,17 @@ function PortraitGameScene:customLoad()
     yScale = timerScale,
   })
   self.uiRoot:addChild(self.uiRoot.timer)
+  self.uiRoot.result = ui.Label.createBody({
+    text = "",
+    translate = false,
+    wraps = true,
+    textAlign = "center",
+    layoutRules = {
+      sizing = {horizontal = Layout.grow(0, RESULT_MAX_WIDTH)},
+      floating = Layout.floatAt("centerTop", 0, RESULT_Y)
+    }
+  })
+  self.uiRoot:addChild(self.uiRoot.result)
 
   self:flipToPortrait()
   self.match:connectSignal("pauseChanged", self, PortraitGameScene.onPauseChanged)
@@ -69,18 +82,6 @@ function PortraitGameScene:draw()
     end
 
     self.match.view:renderAttacksAndEffects()
-  end
-
-  if self.match.ended then
-    local winners = self.match:getWinners()
-    local pos = themes[config.theme].gameover_text_Pos
-    local message
-    if #winners == 1 then
-      message = loc("ss_p_wins", winners[1].name)
-    else
-      message = loc("ss_draw")
-    end
-    GraphicsUtil.printf(message, 0, pos[2], (GAME:getCanvasSize()), "center")
   end
 
   self.uiRoot:draw()
@@ -186,6 +187,11 @@ end
 
 function PortraitGameScene:customRun()
   self.uiRoot.timer:setText(self.match:getTimeText())
+end
+
+-- Shows it below the time
+function PortraitGameScene:showResult()
+  self.uiRoot.result:setText(self.text)
 end
 
 function PortraitGameScene:startNextScene()

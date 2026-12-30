@@ -378,6 +378,14 @@ function MatchView:addMatchLabel(image, themePosition, scale)
   return label
 end
 
+-- Hides whether the match is ranked or casual, where the result of the match goes
+function MatchView:hideMatchType()
+  local matchTypeLabel = self.matchTypeLabel
+  if matchTypeLabel then
+    matchTypeLabel:setVisibility(false)
+  end
+end
+
 -- Adds the names of who watches the match in the player's room
 function MatchView:addSpectators()
   local position = themes[config.theme].spectators_Pos

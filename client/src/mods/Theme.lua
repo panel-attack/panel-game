@@ -232,7 +232,7 @@ function Theme:loadVersion3DefaultValues()
     self.ratingLabel_Pos = {310, 180}
     self.rating_Scale = 0.5
     self.rating_Pos = {355, 206}
-    self.gameover_text_Pos = {640, 60}
+    self.gameover_text_Pos = {640, 46}
     self.healthbar_frame_Pos = {-51, -12}
     self.healthbar_frame_Scale = 1
     self.multibar_Pos = {-12, 589}

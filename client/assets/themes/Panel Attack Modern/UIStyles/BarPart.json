@@ -1,0 +1,11 @@
+{
+  "drawables": [
+    {
+      "states": {
+        "held": [
+          {"ref": "UIStyles/BackingPanel.json#Round", "overrides": {"tint": [0.91, 0.925, 0.973]}}
+        ]
+      }
+    }
+  ]
+}

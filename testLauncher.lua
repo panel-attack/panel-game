@@ -235,6 +235,7 @@ local allTests = {
   "client.tests.TelegraphTests",
   "client.tests.MatchViewTests",
   "client.tests.StackGridLayoutTests",
+  "client.tests.TeamWinTests",
   "client.tests.BugReportTests",
   "client.tests.BugReportReviewSceneTests",
   "client.tests.BugReportSceneTests",

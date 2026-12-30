@@ -274,6 +274,20 @@ end
 
 testSpectatorsAreListedAsTheyComeAndGo()
 
+local function testTheResultTakesThePlaceOfTheMatchType()
+  local match = createIdleMatch(2)
+  match.ranked = false
+  local view = showAllParts(match)
+  local matchTypeLabel = assert(view.matchTypeLabel, "the match doesn't say that it is casual")
+  local wasShown = matchTypeLabel.isVisible
+  local scene = setmetatable({match = match, text = "Draw"}, {__index = GameBaseScene})
+  scene:showResult()
+  match:deinit()
+  assert(wasShown and not matchTypeLabel.isVisible, "the match type is hidden before the result shows, or stays behind it")
+end
+
+testTheResultTakesThePlaceOfTheMatchType()
+
 local function testTheLocalPlayersStackIsFollowedInALargeMatch()
   local match = createIdleMatch(6, {3})
   local view = match.view

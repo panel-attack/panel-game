@@ -440,18 +440,16 @@ function GameBaseScene:setupGameOver()
   -- with multiple local players, one player mashing buttons could skip the screen before the other saw their stats
   self.holdToContinue = tableUtils.count(self.match.players, function(p) return p.isLocal and p.human end) >= 2
 
-  local winners = self.match:getWinners()
   if self.text == nil then
     if #self.match.players == 1 then
       self.text = loc("pl_gameover")
-    elseif #winners == 1 then
-      self.text = loc("ss_p_wins", winners[1].name)
     else
-      self.text = loc("ss_draw")
+      self.text = self.match:getResultText()
     end
   end
   
   self:customGameOverSetup()
+  self:showResult()
   self:tellHintsChanged()
 end
 
@@ -557,8 +555,7 @@ function GameBaseScene:update(dt)
 end
 
 function GameBaseScene:draw()
-  local isMatchShown = not self.match.isPaused or self.match.renderDuringPause
-  if isMatchShown then
+  if not self.match.isPaused or self.match.renderDuringPause then
     prof.push("GameBaseScene:draw")
     self:drawStageBackground()
     prof.push("Match:render")
@@ -572,9 +569,6 @@ function GameBaseScene:draw()
   end
 
   self.uiRoot:draw()
-  if isMatchShown then
-    self:drawEndGameText()
-  end
 
   if config.show_fps then
     GraphicsUtil.printf("Dropped Frames: " .. self.droppedFrameCount, 1, 12)
@@ -586,37 +580,20 @@ function GameBaseScene:drawStageBackground()
   GraphicsUtil.drawBackgroundCovering(self.stageBackground)
 end
 
-function GameBaseScene:drawEndGameText()
-  if self.match.ended then
-
-    local message = self.text
-    if message == nil then
-      message = ""
-    end
-
-    local gameOverPosition = themes[config.theme].gameover_text_Pos
-    local font = GraphicsUtil.getGlobalFont()
-    local padding = 4
-    local continueText = loc(self.holdToContinue and "hold_continue_button" or "continue_button")
-    local maxWidth = math.max(font:getWidth(message), font:getWidth(continueText))
-    local height = font:getHeight() * 2 + 3*padding
-    local drawY = gameOverPosition[2]
-    local continueY = drawY + padding + font:getHeight() + padding
-
-    GraphicsUtil.drawRectangle("fill", gameOverPosition[1] - maxWidth/2 - padding, drawY, maxWidth + 2*padding, height, 0, 0, 0, 0.8)
-
-    if self.holdToContinue then
-      local progress = self:getHoldToContinueProgress()
-      if progress > 0 then
-        local barWidth = font:getWidth(continueText) * progress
-        GraphicsUtil.drawRectangle("fill", gameOverPosition[1] - font:getWidth(continueText)/2, continueY, barWidth, font:getHeight(),
-                                   1, 1, 1, 0.4)
-      end
-    end
-
-    GraphicsUtil.print(message, gameOverPosition[1] - font:getWidth(message)/2, drawY + padding)
-    GraphicsUtil.print(continueText, gameOverPosition[1] - font:getWidth(continueText)/2, continueY)
+-- Shows the result of the match and how to continue, where the theme places it
+function GameBaseScene:showResult()
+  local getHoldProgress
+  if self.holdToContinue then
+    getHoldProgress = function() return self:getHoldToContinueProgress() end
   end
+  local position = themes[config.theme].gameover_text_Pos
+  local view = self.match.view
+  view.rootElement:addChild(ui.MatchResultBox({
+    result = self.text,
+    getHoldProgress = getHoldProgress,
+    layoutRules = {floating = Layout.floatAt("centerTop", position[1], position[2], "leftTop")}
+  }))
+  view:hideMatchType()
 end
 
 ---@param match ClientMatch

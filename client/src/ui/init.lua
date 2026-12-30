@@ -74,6 +74,8 @@ local ui = {
   LevelNumber = import("./LevelNumber"),
   ---@source LevelSlider.lua
   LevelSlider = import("./LevelSlider"),
+  ---@source MatchResultBox.lua
+  MatchResultBox = import("./MatchResultBox"),
   ---@source Menu.lua
   Menu = import("./Menu"),
   ---@source MenuButtonGroup.lua

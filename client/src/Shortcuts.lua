@@ -147,7 +147,7 @@ local function showBugReportHold(heldSeconds)
       bugReportHoldCard = HoldProgressCard({text = "bug_report_hold"})
       GAME.uiRoot:addChild(bugReportHoldCard)
     end
-    bugReportHoldCard.progress = heldSeconds / BUG_REPORT_HOLD_SECONDS
+    bugReportHoldCard.holdBar:setProgress(heldSeconds / BUG_REPORT_HOLD_SECONDS)
   elseif bugReportHoldCard then
     bugReportHoldCard:detach()
     bugReportHoldCard = nil
