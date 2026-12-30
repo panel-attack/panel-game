@@ -1508,6 +1508,16 @@ function PlayerStack:calculateMultibarFrameCount()
   -- while topped out, stop from combos is capped at 10 combo
   maxStop = math.max(maxStop, self.engine:calculateStopTime(10, true, false))
 
+  local framesBySize = self.engine.levelData.stop.framesBySize
+  if framesBySize then
+    for _, frames in ipairs(framesBySize.dangerCombo or {}) do
+      maxStop = math.max(maxStop, frames)
+    end
+    for _, frames in ipairs(framesBySize.dangerChain or {}) do
+      maxStop = math.max(maxStop, frames)
+    end
+  end
+
   local minFrameCount = maxStop + self.engine.levelData.maxHealth
 
   return math.max(240, minFrameCount)

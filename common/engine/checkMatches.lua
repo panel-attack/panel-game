@@ -803,10 +803,33 @@ function Stack:pushGarbage(coordinate, isChain, comboSize, metalCount)
   end
 end
 
+-- Returns the stop time the level data lists for the attack, nil if it leaves the attack to its formula
+---@param framesBySize StopFramesBySize
+---@param comboSize integer
+---@param toppedOut boolean
+---@param isChain boolean
+---@param chainCounter integer? the size of the chain, only needed if the attack is one
+---@return integer?
+local function getListedStopTime(framesBySize, comboSize, toppedOut, isChain, chainCounter)
+  local comboFrames, chainFrames = framesBySize.combo, framesBySize.chain
+  if toppedOut then
+    comboFrames, chainFrames = framesBySize.dangerCombo, framesBySize.dangerChain
+  end
+  if isChain then
+    return chainFrames and LevelData.getValueForSize(chainFrames, chainCounter - 1)
+  elseif comboSize > 3 then
+    return comboFrames and LevelData.getValueForSize(comboFrames, comboSize - 3)
+  end
+end
+
 -- calculates the stoptime that would be awarded for a certain chain/combo based on the stack's settings
 function Stack:calculateStopTime(comboSize, toppedOut, isChain, chainCounter)
   local stopTime = 0
   local stop = self.levelData.stop
+  local listedStopTime = stop.framesBySize and getListedStopTime(stop.framesBySize, comboSize, toppedOut, isChain, chainCounter)
+  if listedStopTime then
+    return listedStopTime
+  end
   if comboSize > 3 or isChain then
     if toppedOut and isChain then
       if stop.formula == LevelData.STOP_FORMULAS.MODERN then

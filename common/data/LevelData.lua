@@ -16,6 +16,15 @@ require("common.lib.mathExtensions")
 ---@field dangerConstant integer
 ---@field coefficient integer
 ---@field dangerCoefficient integer
+---@field framesBySize StopFramesBySize? Takes the place of the formula for the attacks it lists
+
+-- How many frames of stop time each size of attack gives. Sizes past the end of a list give as much as its last one, and
+-- an attack without a list gives what the formula says. Danger is being topped out.
+---@class StopFramesBySize
+---@field combo integer[]? out of danger, the first is for a combo of 4
+---@field chain integer[]? out of danger, the first is for a 2-chain
+---@field dangerCombo integer[]? in danger, the first is for a combo of 4
+---@field dangerChain integer[]? in danger, the first is for a 2-chain
 
 ---@class FrameData
 ---@field HOVER integer
@@ -144,6 +153,7 @@ function LevelData.__eq(a, b)
          a.stop.dangerConstant == b.stop.dangerConstant and
          a.stop.coefficient == b.stop.coefficient and
          a.stop.dangerCoefficient == b.stop.dangerCoefficient and
+         tableUtils.deep_content_equal(a.stop.framesBySize, b.stop.framesBySize) and
          a.frameConstants.HOVER == b.frameConstants.HOVER and
          a.frameConstants.GARBAGE_HOVER == b.frameConstants.GARBAGE_HOVER and
          a.frameConstants.FLASH == b.frameConstants.FLASH and
@@ -274,6 +284,24 @@ function LevelData:setStopDangerCoefficient(dangerCoefficient)
   return self
 end
 
+-- Returns if a setting is a valid list of stop times by size, or unset so that the formula applies
+---@param frames any
+---@return boolean
+local function isValidStopFrames(frames)
+  return frames == nil or hasOnlyValidSizes(frames, math.isWholeNumber)
+end
+
+-- Returns if every list of stop times in a setting is valid
+---@param framesBySize any
+---@return boolean
+local function isValidStopFramesBySize(framesBySize)
+  return type(framesBySize) == "table"
+         and isValidStopFrames(framesBySize.combo)
+         and isValidStopFrames(framesBySize.chain)
+         and isValidStopFrames(framesBySize.dangerCombo)
+         and isValidStopFrames(framesBySize.dangerChain)
+end
+
 function LevelData:setHover(hover)
   self.frameConstants.HOVER = hover
   return self
@@ -345,6 +373,8 @@ function LevelData.validate(data)
   elseif not data.stop.dangerCoefficient or type(data.stop.dangerCoefficient) ~= "number" then
     return false
   elseif not data.stop.comboConstant or type(data.stop.comboConstant) ~= "number" then
+    return false
+  elseif data.stop.framesBySize ~= nil and not isValidStopFramesBySize(data.stop.framesBySize) then
     return false
   elseif not data.frameConstants or type(data.frameConstants) ~= "table" then
     return false
