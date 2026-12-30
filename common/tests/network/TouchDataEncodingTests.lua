@@ -1,3 +1,4 @@
+local KeyDataEncoding = require("common.data.KeyDataEncoding")
 
 local TouchDataEncoding = require("common.data.TouchDataEncoding")
 
@@ -22,3 +23,22 @@ end
 testWithBoardSize(6, 12)
 testWithBoardSize(12, 12)
 testWithBoardSize(6, 20)
+
+local function testOnlyInputsATouchCanMakeAreValid()
+  assert(TouchDataEncoding.isValidInput(TouchDataEncoding.idle))
+  assert(TouchDataEncoding.isValidInput(TouchDataEncoding.touchDataToLatinString(true, 12, 6, 6)))
+  assert(not TouchDataEncoding.isValidInput(TouchDataEncoding.touchDataToLatinString(false, 13, 1, 6)), "above the stack")
+  for _, input in ipairs({KeyDataEncoding.idle, KeyDataEncoding.giveUp, "\255", ""}) do
+    assert(not TouchDataEncoding.isValidInput(input), input)
+  end
+end
+
+local function testOnlyInputsAControllerCanMakeAreValid()
+  assert(KeyDataEncoding.isValidInput(KeyDataEncoding.idle) and KeyDataEncoding.isValidInput("/"))
+  for _, input in ipairs({TouchDataEncoding.idle, KeyDataEncoding.giveUp, ",", ""}) do
+    assert(not KeyDataEncoding.isValidInput(input), input)
+  end
+end
+
+testOnlyInputsATouchCanMakeAreValid()
+testOnlyInputsAControllerCanMakeAreValid()

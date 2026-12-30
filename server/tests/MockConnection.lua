@@ -18,7 +18,7 @@ function MockConnection:update(t) end
 
 function MockConnection:send(message)
   local prefix = message:sub(1, 1)
-  if prefix == "I" or prefix == "J" then
+  if prefix == "I" or prefix == "J" or prefix == "B" then
     self.outgoingInputQueue:push(message)
   end
 end

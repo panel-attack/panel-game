@@ -70,6 +70,12 @@ function(self, privatePlayerID, connection, name, publicId)
   self:createSignal("settingsUpdated")
 end)
 
+-- Returns the player's name and the build of the game they run
+---@return string
+function Player:describeForLog()
+  return self.name .. " on " .. tostring(self.releaseVersion)
+end
+
 function Player:getSettings()
   return ServerProtocol.toSettings(
     self.ready,

@@ -13,6 +13,7 @@ local LevelData = require("common.data.LevelData")
 table.clear = require("table.clear")
 local WigglePay = require("common.engine.WigglePay")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
+local ReplayV3 = require("common.data.ReplayV3")
 local InputCompression= require("common.data.InputCompression")
 local MatchRules = require("common.data.MatchRules")
 local StackBehaviours = require("common.data.StackBehaviours")
@@ -25,7 +26,7 @@ local rollbackPanelBuffer = {}
 -- that creates a situation where more memory is allocated, the GC starts running faster and the odds of having to run double updates for the opponent is high
 -- by preallocating memory for the panels (which is responsible for 90% of rollback memory), the load is less concentrated and stacks are generally more "rollback ready"
 -- as each table gets cleared before reuse it can be shared by all stacks
-for i = 1, (15 * 6) * consts.MAX_LAG * 2 do
+for i = 1, (15 * consts.STACK_WIDTH) * consts.MAX_LAG * 2 do
   rollbackPanelBuffer[#rollbackPanelBuffer+1] = table.new(0, 24)
 end
 
@@ -177,8 +178,8 @@ local Stack = class(
 ---@param s Stack
 ---@param args {levelData: LevelData, stackSetupModifications: StackSetupModifications, panelSource: PanelSource, inputMethod: InputMethod, is_local: boolean, stackWinConditions: table<StackWinCondition, any>, stackOverCondition: table<StackOverCondition, any>}
   function(s, args)
-    s.width = 6
-    s.height = 12
+    s.width = consts.STACK_WIDTH
+    s.height = consts.STACK_HEIGHT
     assert(args.levelData ~= nil)
     assert(args.stackSetupModifications ~= nil)
     assert(args.panelSource)
@@ -806,9 +807,13 @@ function Stack:run()
   self:emitSignal("finishedRun")
 end
 
-local touchIdleInput = TouchDataEncoding.touchDataToLatinString(false, 0, 0, 6)
+-- Returns the input of a player who does nothing
+---@return string
 function Stack:idleInput()
-  return (self.inputMethod == "touch" and touchIdleInput) or KeyDataEncoding.base64encode[1]
+  if self.inputMethod == "touch" then
+    return TouchDataEncoding.idle
+  end
+  return KeyDataEncoding.idle
 end
 
 -- Grabs input from the buffer of inputs or from the controller and sends out to the network if needed.
@@ -827,6 +832,7 @@ function Stack:setupInput()
   self:controls()
 end
 
+---@param input string one or more inputs
 function Stack:receiveConfirmedInput(input)
   if utf8.len(input) == 1 then
     self.confirmedInput[#self.confirmedInput+1] = input
@@ -1836,13 +1842,7 @@ end
 
 ---@return ReplayStack
 function Stack:toReplayStack()
-  return {
-    stackType = 1,
-    levelData = self.levelData,
-    stackBehaviours = self.behaviours,
-    inputMethod = self.inputMethod,
-    inputs = InputCompression.compressInputTable(self.confirmedInput),
-  }
+  return ReplayV3.createStack(self.levelData, self.behaviours, self.inputMethod, InputCompression.compressInputTable(self.confirmedInput))
 end
 
 function Stack:deinit()

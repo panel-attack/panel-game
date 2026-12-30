@@ -13,6 +13,8 @@ local ServerProtocol = require("common.network.ServerProtocol")
 local Response = require("client.src.network.Response")
 local input = require("client.src.inputManager")
 local ClientMatch = require("client.src.ClientMatch")
+local MatchServerConnection = require("client.src.network.MatchServerConnection")
+local InputBundle = require("common.network.InputBundle")
 local LobbyScene = require("client.src.scenes.LobbyScene")
 local SoundController = require("client.src.music.SoundController")
 require("client.src.BattleRoom")
@@ -23,7 +25,7 @@ local assertEqual = TestUtils.assertEqual
 -- The tables whose own fields the tests replace or the code under test changes
 local function touchedTables()
   local netClient = GAME.netClient
-  return {netClient, netClient.tcpClient, GAME.navigationStack, GAME, ClientMatch}
+  return {netClient, netClient.tcpClient, GAME.navigationStack, GAME, MatchServerConnection}
 end
 
 -- A copy of every table's own fields, so they can be put back exactly
@@ -356,6 +358,7 @@ end
 ---@field server Server
 ---@field alice ServerPlayer
 ---@field ben ServerPlayer
+---@field serverRoom Room
 ---@field socket table the client's socket
 ---@field pushed Scene[] the scenes the client pushed
 ---@field room BattleRoom
@@ -370,7 +373,7 @@ local function aliceInARoomWithBen()
   t.server = ServerTesting.getTestServer()
   t.alice = ServerTesting.login(t.server, ServerTesting.players[2])
   t.ben = ServerTesting.login(t.server, ServerTesting.players[3])
-  ServerTesting.setupRoom(t.server, t.alice, t.ben, true)
+  t.serverRoom = ServerTesting.setupRoom(t.server, t.alice, t.ben, true)
 
   t.socket = GAME.netClient.tcpClient.socket
   t.pushed = {}
@@ -410,8 +413,26 @@ local function bothReadyUp(t)
   sendSettings(t.server, t.alice, t.localPlayer, true)
 end
 
+-- Has the server hear that everyone loaded the match it started, which begins it
+---@param server Server
+---@param room Room
+local function beginTheMatch(server, room)
+  ServerTesting.receiveLoaded(room, room.players, room.matchCount)
+  server:update()
+end
+
+-- Has the server hear from both players that the first one won the match
+---@param server Server
+---@param room Room
+local function reportTheResult(server, room)
+  for _, player in ipairs(room.players) do
+    ServerTesting.receiveResult(room, player, {1, 2})
+  end
+  server:update()
+end
+
 -- Ben is ready and Alice readies up and leaves at once.
--- The server starts the match on Alice's ready before it hears she left, so a match_start for the room she left
+-- The server starts the match on Alice's ready before it hears she left, so the load of a match in the room she left
 -- is on its way to her client ahead of the confirmation of her leave.
 local function testAMatchStartForARoomTheClientLeftStartsNoMatch()
   whileOnline(function(sent)
@@ -441,11 +462,12 @@ testAMatchStartForARoomTheClientLeftStartsNoMatch()
 -- Ben plays on without an input of Alice's reaching the server, until the server voids the match
 ---@return string[] logged
 local function voidTheMatchForAliceBeingBehind(t)
+  beginTheMatch(t.server, t.serverRoom)
   for _ = 1, consts.MAX_LAG + 1 do
     ServerTesting.receiveInput(t.ben, "A")
   end
   return ServerTesting.collectLogs(function()
-    t.server:update()
+    ServerTesting.advance(t.server, (consts.MAX_LAG + 2) / 60)
   end)
 end
 
@@ -470,7 +492,7 @@ local function testAMatchTheServerVoidedReturnsTheRoomToCharacterSelect()
     assert(roomState == BattleRoom.states.Setup, "the room should be back in character select after the abort")
     assert(roomMatch == nil, "the room should let go of the aborted match")
     assert(shownMessage == loc("ss_latency_error"), "the player who fell behind should be told, got " .. tostring(shownMessage))
-    assert(ServerTesting.countMatching(logged, "Alice fell too far behind: Ben on Unknown and Alice on Unknown") == 1,
+    assert(ServerTesting.countMatching(logged, "the inputs of Alice don't arrive in time: Ben on Unknown, Alice on Unknown") == 1,
            "the server should log both players' release versions, logged:\n" .. table.concat(logged, "\n"))
   end)
 end
@@ -496,14 +518,14 @@ local function testTheResultNamesTheFrameTheGameEndedOn()
     endTheMatch(match)
     local result
     for _, message in ipairs(sent) do
-      if message.game_over then
-        result = message
+      if message.type == "matchResult" then
+        result = message.content
       end
     end
 
     releaseAliceInARoomWithBen(t, {match})
     assert(result, "the client should report the result")
-    assert(result.game_over_clock == 1234, "the result should name the frame the game ended on, got " .. tostring(result.game_over_clock))
+    assert(result.gameOverClock == 1234, "the result should name the frame the game ended on, got " .. tostring(result.gameOverClock))
   end)
 end
 
@@ -547,29 +569,28 @@ local function testMessagesArrivingTogetherAreHandledInTheOrderTheyArrived()
   whileOnline(function()
     -- what each match was handed, as it was handed, since a match that ended lets go of its stacks' inputs
     local received = {}
-    local receiveInput = ClientMatch.receiveInput
-    ClientMatch.receiveInput = function(match, prefix, data)
-      received[match] = (received[match] or "") .. data
-      receiveInput(match, prefix, data)
-    end
     local t = aliceInARoomWithBen()
+    local receiveInputBundle = MatchServerConnection.receiveInputBundle
+    MatchServerConnection.receiveInputBundle = function(connection, body)
+      received[connection] = (received[connection] or "") .. InputBundle.decodeInputs(body)[t.remotePlayer.playerNumber]
+      receiveInputBundle(connection, body)
+    end
     bothReadyUp(t)
     deliverToClient(t.socket, t.alice)
     GAME.netClient:update()
     local firstMatch = t.room.match
 
+    beginTheMatch(t.server, t.serverRoom)
     ServerTesting.receiveInput(t.ben, "A")
-    t.server:update()
+    ServerTesting.advance(t.server, 0.1)
     deliverToClient(t.socket, t.alice)
-    for _, player in ipairs({t.alice, t.ben}) do
-      ServerTesting.receiveMessage(player, ClientProtocol.reportLocalGameResult(1).messageText)
-    end
-    t.server:update()
+    reportTheResult(t.server, t.serverRoom)
     deliverToClient(t.socket, t.alice)
     bothReadyUp(t)
     deliverToClient(t.socket, t.alice)
+    beginTheMatch(t.server, t.serverRoom)
     ServerTesting.receiveInput(t.ben, "B")
-    t.server:update()
+    ServerTesting.advance(t.server, 0.1)
     deliverToClient(t.socket, t.alice)
     GAME.netClient:update()
 
@@ -577,10 +598,10 @@ local function testMessagesArrivingTogetherAreHandledInTheOrderTheyArrived()
     local state = GAME.netClient.state
     releaseAliceInARoomWithBen(t, {firstMatch, secondMatch})
     assert(secondMatch and secondMatch ~= firstMatch, "the match start should start the second match")
-    assert(received[firstMatch] == "A",
-           "the first match should get only Ben's input sent during it, but got " .. tostring(received[firstMatch]))
-    assert(received[secondMatch] == "B",
-           "the second match should get only Ben's input sent during it, but got " .. tostring(received[secondMatch]))
+    assert(received[firstMatch.serverConnection] == "A",
+           "the first match should get only Ben's input sent during it, but got " .. tostring(received[firstMatch.serverConnection]))
+    assert(received[secondMatch.serverConnection] == "B",
+           "the second match should get only Ben's input sent during it, but got " .. tostring(received[secondMatch.serverConnection]))
     assert(state == NetClient.STATES.INGAME, "the client should be in the second match, but is in state " .. state)
   end)
 end
@@ -668,10 +689,8 @@ local function testASpectatorWhoLeftGetsNoMatchFromTheNextMatchStart()
     watchedMatch:disconnectSignal("matchEnded", room)
     watchedMatch:abort()
     room:shutdown()
-    for _, player in ipairs({t.alice, t.ben}) do
-      ServerTesting.receiveMessage(player, ClientProtocol.reportLocalGameResult(1).messageText)
-    end
-    t.server:update()
+    beginTheMatch(t.server, t.serverRoom)
+    reportTheResult(t.server, t.serverRoom)
     deliverToClient(t.socket, t.bob)
     spectatedPlayersReadyUp(t)
     deliverToClient(t.socket, t.bob)
@@ -701,10 +720,8 @@ local function testASpectatorsOldMatchEndingLeavesTheNextMatchAlone()
     GAME.netClient:update()
     local watchedMatch = room.match
 
-    for _, player in ipairs({t.alice, t.ben}) do
-      ServerTesting.receiveMessage(player, ClientProtocol.reportLocalGameResult(1).messageText)
-    end
-    t.server:update()
+    beginTheMatch(t.server, t.serverRoom)
+    reportTheResult(t.server, t.serverRoom)
     deliverToClient(t.socket, t.bob)
     spectatedPlayersReadyUp(t)
     deliverToClient(t.socket, t.bob)
@@ -738,6 +755,7 @@ local function testASpectatorWhoJoinedMidMatchHasTheNextMatchReplaceTheWatchedOn
     sendSettings(server, alice, t.players[1], false)
     sendSettings(server, ben, t.players[2], false)
     spectatedPlayersReadyUp(t)
+    beginTheMatch(server, serverRoom)
     ServerTesting.clearOutgoingMessages({alice, ben, bob})
     local socket = GAME.netClient.tcpClient.socket
     local pushed, replaced = {}, {}
@@ -761,10 +779,7 @@ local function testASpectatorWhoJoinedMidMatchHasTheNextMatchReplaceTheWatchedOn
       return watchedScene
     end
 
-    for _, player in ipairs({alice, ben}) do
-      ServerTesting.receiveMessage(player, ClientProtocol.reportLocalGameResult(1).messageText)
-    end
-    server:update()
+    reportTheResult(server, serverRoom)
     deliverToClient(socket, bob)
     GAME.netClient:update()
     spectatedPlayersReadyUp(t)
@@ -797,6 +812,7 @@ local function testASpectatorWhoJoinedMidMatchWatchesItInTheModesScene()
     ServerTesting.receiveMessage(alice, ClientProtocol.sendRoomRequest(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_VS_SELF)).messageText)
     server:update()
     sendSettings(server, alice, playerWithConfigMods("Alice", alice.publicPlayerID, false), true)
+    beginTheMatch(server, server.playerToRoom[alice])
     ServerTesting.clearOutgoingMessages({alice, bob})
     local pushed = {}
     GAME.navigationStack.push = function(_, scene)
@@ -926,30 +942,32 @@ end
 
 testAnOfflineMatchChangesTheWinRates()
 
--- Ben wins a match, then Alice aborts one without having fallen behind, which the server counts as another win for Ben
+-- Ben wins a match, then Alice aborts one, which the server counts as another win for Ben
 local function testAnAbortTheServerCountsAsALossCountsInTheWinRates()
   whileOnline(function(sent)
     local t = aliceInARoomWithBen()
     GAME.navigationStack.pop = function() end
-    local function replaceAlicesReportWithBensWin()
-      table.clear(sent)
-      ServerTesting.receiveMessage(t.alice, ClientProtocol.reportLocalGameResult(t.ben.player_number).messageText)
-    end
+    local placesWithBenFirst = {2, 2}
+    placesWithBenFirst[t.ben.player_number] = 1
     local matches = {}
-    for i, endMatch in ipairs({endTheMatch, ClientMatch.abort}) do
+    for i, isAborted in ipairs({false, true}) do
       bothReadyUp(t)
       deliverToClient(t.socket, t.alice)
       GAME.netClient:update()
       matches[i] = t.room.match
+      beginTheMatch(t.server, t.serverRoom)
       ServerTesting.clearOutgoingMessages({t.alice, t.ben})
       table.clear(sent)
 
-      endMatch(matches[i])
-      if endMatch == endTheMatch then
-        replaceAlicesReportWithBensWin()
+      if isAborted then
+        matches[i]:abort()
+        deliverToServer(sent, t.server, t.alice)
+      else
+        endTheMatch(matches[i])
+        ServerTesting.receiveResult(t.serverRoom, t.alice, placesWithBenFirst)
       end
-      ServerTesting.receiveMessage(t.ben, ClientProtocol.reportLocalGameResult(t.ben.player_number).messageText)
-      deliverToServer(sent, t.server, t.alice)
+      ServerTesting.receiveResult(t.serverRoom, t.ben, placesWithBenFirst)
+      t.server:update()
       deliverToClient(t.socket, t.alice)
       GAME.netClient:update()
     end

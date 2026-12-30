@@ -9,14 +9,13 @@ local logger = require("common.lib.logger")
 local Signal = require("common.lib.signal")
 local MatchSetupScene = require("client.src.scenes.MatchSetupScene")
 local SoundController = require("client.src.music.SoundController")
-local GameCatchUpScene = require("client.src.scenes.GameCatchUpScene")
 local LoginRoutine = require("client.src.network.LoginRoutine")
 local LeagueLadder = require("common.data.LeagueLadder")
 local OnlineLeaderboard = require("client.src.network.OnlineLeaderboard")
 local MessageTransition = require("client.src.scenes.Transitions.MessageTransition")
-local LevelData = require("common.data.LevelData")
 local GameModes = require("common.data.GameModes")
 local LobbyScene = require("client.src.scenes.LobbyScene")
+local system = require("client.src.system")
 
 ---@enum NetClientStates
 local states = { OFFLINE = 1, LOGIN = 2, ONLINE = 3, ROOM = 4, INGAME = 5, LEAVING_ROOM = 6 }
@@ -145,6 +144,15 @@ local function processGameResultMessage(self, message)
   self:setState(states.ROOM)
 end
 
+-- Tells the player why the server took them out of a room, in a notification, which doesn't hold them up on their way to the next match
+---@param message { reason: string? }
+local function showLeaveReason(message)
+  if message.reason and message.reason ~= "" then
+    GAME.notificationCenter:show(message.reason, false)
+  end
+end
+
+---@param self NetClient
 local function processLeaveRoomMessage(self, message)
   local room = self.room
   if room then
@@ -152,22 +160,20 @@ local function processLeaveRoomMessage(self, message)
     self.room = nil
     self.state = states.ONLINE
 
-    if room.match then
+    local match = room.match
+    if match then
       -- we're ending the game via an abort so we don't want to enter the standard onMatchEnd callback
-      room.match:disconnectSignal("matchEnded", room)
+      match:disconnectSignal("matchEnded", room)
       -- instead we actively abort the match ourselves
-      room.match:abort()
+      match:abort()
     end
 
     room:shutdown()
 
     GAME.navigationStack:popToLowest(LobbyScene)
 
-    if message.reason and message.reason ~= "" then
-      -- the server sends a reason for leaveRoom only if a player (not a spectator) in the room leaves/crashes/disconnects
-      -- the other player and spectators are told why in a notification, which doesn't hold them up on their way to the next match
-      GAME.notificationCenter:show(message.reason, false)
-    end
+    -- the server sends a reason for leaveRoom only if a player (not a spectator) in the room leaves/crashes/disconnects
+    showLeaveReason(message)
   end
 end
 
@@ -188,86 +194,6 @@ local function processTauntMessage(self, message)
     return player.playerNumber == message.player_number
   end), "the server sent a taunt of a player who isn't in the room")
   characters[tauntingPlayer.settings.characterId]:playTaunt(message.type, message.index)
-end
-
----@param self NetClient
----@param message { replay: ReplayV3, [string]: any }
-local function processMatchStartMessage(self, message)
-  local room = self.room
-  if not room then
-    return
-  end
-
-  for j, player in ipairs(room.players) do
-    for i, metadata in ipairs(message.replay.metadata.stacks) do
-      if player.playerNumber == metadata.stackIndex then
-        if player.human then
-          if metadata.level and metadata.level ~= player.settings.level then
-            player:setLevel(metadata.level)
-          end
-        end
-      end
-    end
-
-    for i, stackSettings in ipairs(message.replay.stacks) do
-      if player.playerNumber == i then
-        if player.human then
-          ---@cast stackSettings ReplayStack
-          if LevelData.validate(stackSettings.levelData) and not LevelData.__eq(stackSettings.levelData, player.settings.levelData) then
-            setmetatable(stackSettings.levelData, LevelData)
-            player:setLevelData(stackSettings.levelData)
-          end
-
-          if stackSettings.inputMethod ~= player.settings.inputMethod then
-            -- since only one player can claim touch, touch is unclaimed every time we return to character select
-            -- this also means they will send controller as their input method until they ready up
-            -- if the remote touch player readies up AFTER the local client, we never get informed about the change in input method
-            -- besides for the match start message itself
-            -- likewise if the local player readies up with touch and then unreadies their inputMethod will flip back to controller so we even have to overwrite the local player setting
-            -- so it's very important to set this here
-            player:setInputMethod(stackSettings.inputMethod)
-          end
-
-          if player.isLocal then
-            local lastUsedInputConfiguration = player.lastUsedInputConfiguration
-            if not player.inputConfiguration then
-              -- fallback in case the player lost their input config while the server sent the message
-              if player.settings.inputMethod == "touch" then
-                player:restrictInputs(GAME.input.getTouchInputConfiguration())
-              elseif lastUsedInputConfiguration then
-                if lastUsedInputConfiguration.deviceType == "touch" then
-                  -- there is no configuration and the last one is a touch configuration
-                  -- while we could assume that the player wanted to use touch after all, if the server reports the setting as controller, we can no longer change
-                  -- because the other client already has us clocked as controller and the inputs have to match
-                  -- there is no way to know which input configuration the player would want to use in this scenario so throw an error
-                  error("Player's input configuration does not match input method " .. player.settings.inputMethod .. " sent by server.")
-                else
-                  player:restrictInputs(lastUsedInputConfiguration)
-                end
-              end
-            end
-          end
-          -- other settings are not matched to the server's: they can only differ when a chosen mod is missing on this client
-        end
-      end
-    end
-  end
-
-  if room.match then
-    -- a match still in progress when receiving a match start means a spectator is behind on it or catching up to it
-    -- deinit and nil to cancel it, and let go of its end so it can't end the new match should it still run to its end
-    room.match:disconnectSignal("matchEnded", room)
-    room.match:deinit()
-    room.match = nil
-
-    -- although the most important thing is replacing the on-going transition but startMatch already does that as a default
-  end
-
-  local match = room:startMatch(message.replay)
-  self:setState(states.INGAME)
-  if match.supportsPause and match:hasLocalPlayer() then
-    match:connectSignal("pauseChanged", self, self.sendPauseToggle)
-  end
 end
 
 ---@param self NetClient
@@ -301,16 +227,6 @@ local function processMenuStateMessage(player, message)
 end
 
 ---@param self NetClient
-local function processInputMessage(self, message)
-  local room = self.room
-  if room and room.match then
-    for type, data in pairs(message) do
-      room.match:receiveInput(type, data)
-    end
-  end
-end
-
----@param self NetClient
 local function processChallengeUpdate(self, challengeUpdateMessage)
   if challengeUpdateMessage.challengeUpdate then
     local challengeUpdate = challengeUpdateMessage.challengeUpdate
@@ -325,49 +241,46 @@ local function processChallengeUpdate(self, challengeUpdateMessage)
   end
 end
 
--- Opens the online room the server let the client watch, catching up to its match if one is in progress
-local function openWatchedRoom(self, spectateRequestGrantedMessage)
+-- Opens the room the client asked to spectate; if a match runs in it, its load follows
+---@param self NetClient
+---@param spectateRequestGrantedMessage ServerMessage
+local function openSpectatedRoom(self, spectateRequestGrantedMessage)
   -- a grant that arrives after the request timed out still made the server count the client as a spectator, so it is taken too
   self.pendingResponses.spectateResponse = nil
   resetLobbyData(self)
   local room = BattleRoom.createFromServerMessage(spectateRequestGrantedMessage, self.leagueLadder)
   GAME.battleRoom = room
   self.room = room
-  if room.match then
-    self.state = states.INGAME
-    local matchScene = room:createScene(room:getSceneParameters(room.match))
-    matchScene:load()
-    room.matchScene = matchScene
-    local catchUp = GameCatchUpScene(matchScene)
-    -- character select goes under the match, so the pop on match end returns to it and not to the lobby; both pushes are
-    -- done at once, so it isn't shown
-    GAME.navigationStack:push(MatchSetupScene({battleRoom = room}))
-    GAME.navigationStack:push(catchUp)
-  else
-    self.state = states.ROOM
-    GAME.navigationStack:push(MatchSetupScene({battleRoom = room}))
-  end
+  self.state = states.ROOM
+  GAME.navigationStack:push(MatchSetupScene({battleRoom = room}))
 end
 
 ---@param self NetClient
 local function handleGameAbort(self, gameAbortMessage)
   local room = self.room
-  if room and self.state == states.INGAME and not room.match then
+  if not room or self.state ~= states.INGAME then
+    return
+  end
+
+  local match = room.match
+  if not match then
     -- the match already ended here and its game over screen returns to character select on its own,
     -- but the server sends no result for an aborted match
     self.state = states.ROOM
-  elseif room and self.state == states.INGAME then
+  else
     -- we're ending the game via an abort so we don't want to enter the standard onMatchEnd callback
-    room.match:disconnectSignal("matchEnded", room)
+    match:disconnectSignal("matchEnded", room)
     -- instead we actively abort the match ourselves
-    room.match:abort()
-    room.match:deinit()
+    match:abort()
+    match:deinit()
     -- and return the room to character select the way the callback would have
     room:endMatch()
     self.state = states.ROOM
     local infoMessage
     if gameAbortMessage.reason == "latency_error" then
       infoMessage = loc("ss_latency_error")
+    elseif gameAbortMessage.reason == "server_error" then
+      infoMessage = loc("ss_server_error")
     else
       infoMessage = loc("game_abort", gameAbortMessage.source)
     end
@@ -376,15 +289,62 @@ local function handleGameAbort(self, gameAbortMessage)
   end
 end
 
-local OPPONENT_INPUT = NetworkProtocol.serverMessageTypes.opponentInput.prefix
-local SECOND_OPPONENT_INPUT = NetworkProtocol.serverMessageTypes.secondOpponentInput.prefix
+-- Loads the match the server sent, enters it and tells the server that it has loaded
+---@param self NetClient
+---@param message { matchLoad: { matchNumber: integer, replay: table, hasBegun: boolean } }
+local function processMatchLoad(self, message)
+  local room = self.room
+  if not room then
+    return
+  end
+
+  local matchNumber = message.matchLoad.matchNumber
+  local match = room:loadMatch(matchNumber, message.matchLoad.replay, message.matchLoad.hasBegun)
+  self:setState(states.INGAME)
+  if match.supportsPause and match:hasLocalPlayer() then
+    match:connectSignal("pauseChanged", self, self.sendPauseToggle)
+  end
+  self:sendMatchLoaded(matchNumber)
+end
+
+-- Returns what connects the running match to the server, nil once the match ended here. The server sends bundles until it ends the
+-- match too.
+---@param self NetClient
+---@return MatchServerConnection?
+local function getMatchServerConnection(self)
+  local room = self.room
+  local match = room and room.match
+  return match and match.serverConnection
+end
+
+-- Begins the loaded match, unless the message is about an earlier one
+---@param self NetClient
+---@param message { matchBegin: { matchNumber: integer } }
+local function processMatchBegin(self, message)
+  local serverConnection = getMatchServerConnection(self)
+  if serverConnection and serverConnection.matchNumber == message.matchBegin.matchNumber then
+    serverConnection:begin()
+  end
+end
+
+local INPUT_BUNDLE = NetworkProtocol.serverMessageTypes.inputBundle.prefix
+
+-- Hands the inputs the server sent to the running match
+---@param self NetClient
+---@param message table<string, string>
+local function processInputBundle(self, message)
+  local serverConnection = getMatchServerConnection(self)
+  if serverConnection then
+    serverConnection:receiveInputBundle(message[INPUT_BUNDLE])
+  end
+end
 
 -- The key that marks each message the net client takes out of the queue, in the order a message's keys are checked.
 -- Responses to requests are none of these and stay in the queue for the request waiting on them.
 local MESSAGE_KEYS = {
-  OPPONENT_INPUT, SECOND_OPPONENT_INPUT, "create_room", "lobbyStateV2", "challengeUpdate", "spectate_request_granted", "menu_state",
-  "ranked_match_approved", "leave_room", "match_start", "taunt", "gameResult", "spectators", "gameAbort", "pingUpdate",
-  "logoutRequest",
+  "create_room", "lobbyStateV2", "challengeUpdate", "spectate_request_granted", "menu_state",
+  "ranked_match_approved", "leave_room", "taunt", "gameResult", "spectators", "gameAbort", "pingUpdate",
+  "logoutRequest", INPUT_BUNDLE, "matchLoad", "matchBegin",
 }
 
 local function createListener(self, messageType, callback)
@@ -395,22 +355,22 @@ end
 
 local function createListeners(self)
   local messageListeners = {}
-  messageListeners[OPPONENT_INPUT] = createListener(self, OPPONENT_INPUT, processInputMessage)
-  messageListeners[SECOND_OPPONENT_INPUT] = createListener(self, SECOND_OPPONENT_INPUT, processInputMessage)
   messageListeners.create_room = createListener(self, "create_room", openCreatedRoom)
   messageListeners.lobbyStateV2 = createListener(self, "lobbyStateV2", updateLobbyStateV2)
   messageListeners.challengeUpdate = createListener(self, "challengeUpdate", processChallengeUpdate)
-  messageListeners.spectate_request_granted = createListener(self, "spectate_request_granted", openWatchedRoom)
+  messageListeners.spectate_request_granted = createListener(self, "spectate_request_granted", openSpectatedRoom)
   messageListeners.ranked_match_approved = createListener(self, "ranked_match_approved", processRankedStatusMessage)
   messageListeners.leave_room = createListener(self, "leave_room", processLeaveRoomMessage)
   messageListeners.leaveConfirmation = createListener(self, "leave_room", processLeaveConfirmation)
-  messageListeners.match_start = createListener(self, "match_start", processMatchStartMessage)
   messageListeners.taunt = createListener(self, "taunt", processTauntMessage)
   messageListeners.gameResult = createListener(self, "gameResult", processGameResultMessage)
   messageListeners.spectators = createListener(self, "spectators", processSpectatorListMessage)
   messageListeners.gameAbort = createListener(self, "gameAbort", handleGameAbort)
   messageListeners.pingUpdate = createListener(self, "pingUpdate", processPingUpdate)
   messageListeners.logoutRequest = createListener(self, "logoutRequest", processLogoutRequest)
+  messageListeners.matchLoad = createListener(self, "matchLoad", processMatchLoad)
+  messageListeners.matchBegin = createListener(self, "matchBegin", processMatchBegin)
+  messageListeners[INPUT_BUNDLE] = createListener(self, INPUT_BUNDLE, processInputBundle)
 
   return messageListeners
 end
@@ -470,7 +430,7 @@ local function processMessages(self)
   end
 end
 
----@class NetClient : Signal
+---@class NetClient : Signal, MatchMessageSender
 ---@field tcpClient TcpClient
 ---@field pendingResponses table
 ---@field state NetClientStates
@@ -507,7 +467,7 @@ local NetClient = class(function(self)
   self.roomListeners = {
     ranked_match_approved = messageListeners.ranked_match_approved,
     leave_room = messageListeners.leave_room,
-    match_start = messageListeners.match_start,
+    matchLoad = messageListeners.matchLoad,
     spectators = messageListeners.spectators,
     gameResult = messageListeners.gameResult,
     pingUpdate = messageListeners.pingUpdate,
@@ -515,12 +475,11 @@ local NetClient = class(function(self)
   }
 
   self.matchListeners = {
-    [OPPONENT_INPUT] = messageListeners[OPPONENT_INPUT],
-    [SECOND_OPPONENT_INPUT] = messageListeners[SECOND_OPPONENT_INPUT],
+    [INPUT_BUNDLE] = messageListeners[INPUT_BUNDLE],
+    matchBegin = messageListeners.matchBegin,
     leave_room = messageListeners.leave_room,
     taunt = messageListeners.taunt,
-    -- for spectators catching up to an ongoing match, a match_start acts as a cancel
-    match_start = messageListeners.match_start,
+    matchLoad = messageListeners.matchLoad,
     spectators = messageListeners.spectators,
     gameResult = messageListeners.gameResult,
     gameAbort = messageListeners.gameAbort,
@@ -558,6 +517,7 @@ end)
 
 NetClient.STATES = states
 
+-- Leaves the room the client is in
 function NetClient:leaveRoom()
   if self:isConnected() and self.room then
     self.tcpClient:sendRequest(ClientMessages.leaveRoom())
@@ -566,18 +526,6 @@ function NetClient:leaveRoom()
     -- the server's confirmation of the leave puts the client back in ONLINE, see processLeaveConfirmation
     self.room = nil
     self:setState(states.LEAVING_ROOM)
-  end
-end
-
----@param winners table[] the match's winners
----@param gameOverClock integer? the frame the game was decided on, nil when no stack lost
-function NetClient:reportLocalGameResult(winners, gameOverClock)
-  if #winners == 2 then
-    -- we need to translate the result for the server to understand it
-    -- two winners means a draw which the server thinks of as 0
-    self.tcpClient:sendRequest(ClientMessages.reportLocalGameResult(0, gameOverClock))
-  elseif #winners == 1 then
-    self.tcpClient:sendRequest(ClientMessages.reportLocalGameResult(winners[1].playerNumber, gameOverClock))
   end
 end
 
@@ -634,6 +582,26 @@ function NetClient:withdrawChallengeForId(opponentId, gameModeId)
   end
 end
 
+-- Tells the server that this client has loaded the match
+---@param matchNumber integer
+function NetClient:sendMatchLoaded(matchNumber)
+  local room = self.room
+  if self:isConnected() and room then
+    self.tcpClient:sendRequest(ClientMessages.sendMatchLoaded(room.roomNumber, matchNumber))
+  end
+end
+
+-- Tells the server how the match ended on this client
+---@param matchNumber integer
+---@param places integer[] by player number
+---@param gameOverClock integer? nil when the match ran out of time
+function NetClient:sendMatchResult(matchNumber, places, gameOverClock)
+  local room = self.room
+  if self:isConnected() and room then
+    self.tcpClient:sendRequest(ClientMessages.sendMatchResult(room.roomNumber, matchNumber, places, gameOverClock))
+  end
+end
+
 function NetClient:requestSpectate(roomNumber)
   if not self.pendingResponses.spectateResponse then
     self.pendingResponses.spectateResponse = self.tcpClient:sendRequest(ClientMessages.requestSpectate(config.name, roomNumber))
@@ -647,7 +615,8 @@ function NetClient:requestRoom(gameMode)
   end
 end
 
--- Asks the server to end the match without a result, and goes back to the room
+-- Tells the server that the player aborts the match and goes back to the room.
+-- It ends without a result if they play alone, and counts as a loss for them otherwise.
 function NetClient:sendMatchAbort()
   if self:isConnected() then
     self.tcpClient:sendRequest(ClientMessages.sendMatchAbort())

@@ -15,7 +15,7 @@ local GraphicsUtil = require("client.src.graphics.graphics_util")
 local Telegraph = require("client.src.graphics.Telegraph")
 local MatchParticipant = require("client.src.MatchParticipant")
 local ChallengeModePlayerStack = require("client.src.ChallengeModePlayerStack")
-local NetworkProtocol = require("common.network.NetworkProtocol")
+local MatchServerConnection = require("client.src.network.MatchServerConnection")
 local DebugSettings = require("client.src.debug.DebugSettings")
 ---@module "client.src.ChallengeModePlayerStack"
 
@@ -38,6 +38,7 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 ---@field winners (Player|ChallengeModePlayer)[]? nil until the match has ended
 ---@field panelSource PanelSource
 ---@field gameMode GameMode
+---@field serverConnection MatchServerConnection? nil for an offline match
 ---@field stackSettings table<MatchParticipant, StackSettings> what each player's stack is created with, unless made from a replay
 
 -- What a human player's stack is created with
@@ -204,12 +205,8 @@ function ClientMatch:setupFromGameMode()
       self.engine:addTarget(engineStack, self:getStackOfPlayer(player).engine)
       self.stacks[#self.stacks+1] = attackEngineHost
     end
-  elseif self.stackInteraction == GameModes.StackInteractions.SELF then
-    for _, stack in ipairs(self.stacks) do
-      self.engine:addTarget(stack.engine, stack.engine)
-    end
-  elseif self.stackInteraction == GameModes.StackInteractions.VERSUS then
-    self.engine:addVersusTargets()
+  else
+    self.engine:addGarbageFlows(ReplayV3.createGarbageFlows(self.stackInteraction, #self.stacks, self.matchRules.teams))
   end
 
   self:sharedSetup()
@@ -223,18 +220,19 @@ function ClientMatch:sharedSetup()
 end
 
 function ClientMatch:run()
-  if self.isPaused or self.engine:hasEnded() then
+  if self.isPaused or self.ended then
     self:runGameOver()
     return
   end
 
-  for _, stack in ipairs(self.stacks) do
-    if stack.is_local and not stack:game_ended() then
-      stack:sendControls()
-    end
-  end
+  self:recordInputs()
 
   local runs = math.max(unpack(self.engine:run()))
+
+  local serverConnection = self.serverConnection
+  if serverConnection then
+    serverConnection:update()
+  end
 
   if self.panicTickStartTime and self.panicTickStartTime == self.engine.clock then
     self:updateDangerMusic()
@@ -255,10 +253,86 @@ function ClientMatch:run()
   end
 end
 
+-- Connects the match to the server, which passes on every player's inputs and hears how the match ends
+---@param matchNumber integer
+---@param messageSender MatchMessageSender
+---@param hasBegun boolean if the match already runs, so the server won't begin it
+function ClientMatch:connectToServer(matchNumber, messageSender, hasBegun)
+  local localStacks = tableUtils.filter(self.engine.stacks, function(stack) return stack.is_local end)
+  local serverConnection = MatchServerConnection(self.engine, matchNumber, localStacks, messageSender)
+  if hasBegun then
+    serverConnection:begin()
+  end
+  self.serverConnection = serverConnection
+end
+
+-- Takes what the local players press as the inputs of their stacks' next frame, which an online match sends to the server
+function ClientMatch:recordInputs()
+  local serverConnection = self.serverConnection
+  for _, stack in ipairs(self.stacks) do
+    if stack.is_local and self:isStackTakingInput(stack) then
+      local input = stack:readControls()
+      if input then
+        stack.engine:receiveConfirmedInput(input)
+        if serverConnection then
+          serverConnection:sendInput(stack.engine, input)
+        end
+      end
+    end
+  end
+end
+
+-- Returns if what the local player of the stack presses next is part of the match
+---@param stack ClientStack
+---@return boolean
+function ClientMatch:isStackTakingInput(stack)
+  local serverConnection = self.serverConnection
+  if serverConnection then
+    return serverConnection:isTakingInput(stack.engine)
+  end
+  return not stack:game_ended() and not stack:hasInputsToPlay()
+end
+
+-- Returns if the server hasn't started the match's clock yet, before which the match can't run
+---@return boolean
+function ClientMatch:isWaitingToBegin()
+  local serverConnection = self.serverConnection
+  return serverConnection ~= nil and serverConnection:isWaitingToBegin()
+end
+
+-- Returns if nobody on this client is still playing in the match, so leaving it doesn't give it up
+---@return boolean
+function ClientMatch:isOnlyWatched()
+  local serverConnection = self.serverConnection
+  if serverConnection then
+    return serverConnection:isWatching()
+  end
+  return not self:hasLocalPlayer()
+end
+
+-- Returns the stack that is furthest behind of those catching up with their player, nil once the match has caught up
+---@return ClientStack?
+function ClientMatch:findStackToCatchUp()
+  local furthestBehind
+  if not self.ended then
+    for _, stack in ipairs(self.stacks) do
+      local isFurtherBehind = not furthestBehind or stack.engine.clock < furthestBehind.engine.clock
+      if isFurtherBehind and stack:isCatchingUp() then
+        furthestBehind = stack
+      end
+    end
+  end
+  return furthestBehind
+end
+
 function ClientMatch:handleMatchEnd()
   self.ended = true
   -- this prepares everything about the replay except the save location
   self:finalizeReplay()
+  local serverConnection = self.serverConnection
+  if serverConnection then
+    serverConnection:reportResult()
+  end
   self:emitSignal("matchEnded", self)
 end
 
@@ -697,28 +771,6 @@ function ClientMatch:playWinSfx()
   local winningTeam = self:getWinningTeam()
   if winningTeam then
     self:getStackOfPlayer(tableUtils.getRandomElement(winningTeam)).character:playWinSfx()
-  end
-end
-
----@param prefix "I" | "U"
----@param input string
-function ClientMatch:receiveInput(prefix, input)
-  if self:hasLocalPlayer() then
-    if self.players[1].human and self.players[1].isLocal then
-      ---@diagnostic disable-next-line: param-type-mismatch
-      self.stacks[2]:receiveConfirmedInput(input)
-    elseif self.players[2].human and self.players[2].isLocal then
-      ---@diagnostic disable-next-line: param-type-mismatch
-      self.stacks[1]:receiveConfirmedInput(input)
-    end
-  else
-    if prefix == NetworkProtocol.serverMessageTypes.opponentInput.prefix then
-      ---@diagnostic disable-next-line: param-type-mismatch
-      self.stacks[2]:receiveConfirmedInput(input)
-    else
-      ---@diagnostic disable-next-line: param-type-mismatch
-      self.stacks[1]:receiveConfirmedInput(input)
-    end
   end
 end
 

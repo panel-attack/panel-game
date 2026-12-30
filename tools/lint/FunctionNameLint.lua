@@ -17,7 +17,8 @@ local KIND_WORDS = {"on", "new", "custom", "test"}
 -- Verbs a name may start with. A verb missing here is added in the commit that first uses it; a word that is mostly a noun
 -- (title, score, color, icon, size of a thing) stays out, since a name starting with it reads as the thing, not the act.
 local VERBS = {
-  "abort", "accept", "access", "accumulate", "acquire", "activate", "adapt", "add", "adjust", "advance", "aim", "align",
+  "abort", "accept", "access", "accumulate", "acknowledge", "acquire", "activate", "adapt", "add", "adjust", "advance",
+  "aim", "align",
   "allocate", "allow", "alter", "analyze", "animate", "announce", "annotate", "append", "apply", "approve", "archive",
   "arrange", "ask", "assemble", "assert", "assign", "attach", "attempt", "authenticate", "authorize", "await", "award",
   "back", "bake", "ban", "begin", "bind", "blend", "block", "blink", "boot", "bounce", "break", "bring", "broadcast", "browse",
@@ -57,7 +58,7 @@ local VERBS = {
   "switch", "sync", "synchronize", "take", "taunt", "tell", "terminate", "throttle", "tick", "toggle", "trace", "track",
   "train", "transfer", "transform", "translate", "trap", "traverse", "trigger", "trim", "truncate", "try", "turn",
   "tween", "undo", "unfold", "uninstall", "unload", "unlock", "unmount", "unmute", "unpack", "unpause", "unregister",
-  "unrestrict", "unsubscribe", "update", "upgrade", "upload", "use", "validate", "verify", "visit", "wait", "wake",
+  "unrestrict", "unsubscribe", "update", "upgrade", "upload", "use", "validate", "verify", "visit", "void", "wait", "wake",
   "walk", "warn", "watch", "withdraw", "wrap", "write", "yield",
 }
 

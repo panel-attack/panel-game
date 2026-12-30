@@ -2,14 +2,34 @@
 -- into the format used by the server's internals
 -- so that changes in the ClientProtocol only affect this abstraction layer and not server code
 -- and changes in server code likewise only affect this abstraction layer instead of the ClientProtocol
+require("common.lib.mathExtensions")
 local logger = require("common.lib.logger")
 local LevelData = require("common.data.LevelData")
 local GameModes = require("common.data.GameModes")
+local tableUtils = require("common.lib.tableUtils")
 
 local ClientMessages = {}
 
 -- the most characters of a client's release version the server keeps
 ClientMessages.RELEASE_VERSION_LENGTH_LIMIT = 100
+
+---@type table<InputMethod, boolean>
+local INPUT_METHODS = {controller = true, touch = true}
+
+---@type table<string, fun(content: table): MatchMessage?>
+local MATCH_SANITIZERS = {
+  matchLoaded = function(content)
+    return {matchNumber = content.matchNumber, hasLoaded = true}
+  end,
+  matchResult = function(content)
+    local places, gameOverClock = content.places, content.gameOverClock
+    local arePlacesValid = type(places) == "table" and tableUtils.count(places, math.isWholeNumber) == #places
+    local isGameOverClockValid = gameOverClock == nil or math.isWholeNumber(gameOverClock)
+    if arePlacesValid and isGameOverClockValid then
+      return {matchNumber = content.matchNumber, result = {places = places, gameOverClock = gameOverClock}}
+    end
+  end,
+}
 
 -- central sanitization function that picks a sanitization function based on the presence of key fields
 function ClientMessages.sanitizeMessage(clientMessage)
@@ -27,8 +47,6 @@ function ClientMessages.sanitizeMessage(clientMessage)
     return ClientMessages.sanitizeLeaveRoom(clientMessage)
   elseif clientMessage.taunt then
     return ClientMessages.sanitizeTaunt(clientMessage)
-  elseif clientMessage.game_over then
-    return ClientMessages.sanitizeGameResult(clientMessage)
   elseif clientMessage.logout then
     return {logout = clientMessage.logout}
   elseif clientMessage.type and clientMessage.type == "roomRequest" then
@@ -37,6 +55,8 @@ function ClientMessages.sanitizeMessage(clientMessage)
     return ClientMessages.sanitizeMatchAbort(clientMessage)
   elseif clientMessage.type and clientMessage.type == "pauseToggle" then
     return ClientMessages.sanitizePauseToggle(clientMessage)
+  elseif clientMessage.type and MATCH_SANITIZERS[clientMessage.type] then
+    return ClientMessages.sanitizeMatchMessage(clientMessage)
   elseif clientMessage.error_report then
     return {error_report = clientMessage.error_report}
   elseif clientMessage.bug_report then
@@ -78,7 +98,10 @@ function ClientMessages.sanitizeMenuState(playerSettings)
   sanitized.character = playerSettings.character
   sanitized.character_is_random = playerSettings.character_is_random
   sanitized.cursor = playerSettings.cursor -- nil when from login
-  sanitized.inputMethod = (playerSettings.inputMethod or "controller")
+  sanitized.inputMethod = "controller"
+  if INPUT_METHODS[playerSettings.inputMethod] then
+    sanitized.inputMethod = playerSettings.inputMethod
+  end
   sanitized.level = playerSettings.level
   sanitized.panels_dir = playerSettings.panels_dir
   sanitized.ready = playerSettings.ready -- nil when from login
@@ -176,20 +199,6 @@ function ClientMessages.sanitizeLeaveRoom(leaveRoom)
   return sanitized
 end
 
-function ClientMessages.sanitizeGameResult(gameResult)
-  local sanitized =
-  {
-    game_over = gameResult.game_over,
-    outcome = gameResult.outcome,
-  }
-  local gameOverClock = gameResult.game_over_clock
-  if type(gameOverClock) == "number" and gameOverClock >= 0 and gameOverClock == math.floor(gameOverClock) then
-    sanitized.game_over_clock = gameOverClock
-  end
-
-  return sanitized
-end
-
 function ClientMessages.sanitizeTaunt(taunt)
   local sanitized =
   {
@@ -230,6 +239,21 @@ function ClientMessages.sanitizePauseToggle(pauseToggle)
   }
 
   return sanitized
+end
+
+-- Checks what a client reports about a match and keeps only the fields the server uses
+---@param message table
+---@return table # with unknown set if the report is invalid
+function ClientMessages.sanitizeMatchMessage(message)
+  local sanitized
+  if type(message.content) == "table" and math.isWholeNumber(message.content.matchNumber) then
+    sanitized = MATCH_SANITIZERS[message.type](message.content)
+  end
+  if not sanitized then
+    logger.error("Received an invalid " .. message.type .. " message")
+    return {unknown = true}
+  end
+  return {matchMessage = sanitized}
 end
 
 return ClientMessages

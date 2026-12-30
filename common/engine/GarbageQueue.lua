@@ -1,4 +1,5 @@
 local logger = require("common.lib.logger")
+local consts = require("common.engine.consts")
 local class = require("common.lib.class")
 local tableUtils = require("common.lib.tableUtils")
 local Queue = require("common.lib.Queue")
@@ -341,7 +342,7 @@ function GarbageQueue:addChainLink(frameEarned, row, column)
   local currentChain = self.currentChain
   if currentChain == nil then
     currentChain = {
-      width = 6,
+      width = consts.STACK_WIDTH,
       height = 1,
       isMetal = false,
       isChain = true,

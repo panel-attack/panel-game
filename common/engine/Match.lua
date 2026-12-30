@@ -1,14 +1,17 @@
 local class = require("common.lib.class")
 local tableUtils = require("common.lib.tableUtils")
 local GameModes = require("common.data.GameModes")
+local BaseStack = require("common.engine.BaseStack")
 local SimulatedStack = require("common.engine.SimulatedStack")
 local Stack = require("common.engine.Stack")
 require("common.engine.checkMatches")
 local consts = require("common.engine.consts")
+local utf8 = require("common.lib.utf8Additions")
 local GeneratorSource = require("common.engine.GeneratorSource")
 local PuzzleSource    = require("common.engine.PuzzleSource")
 local LegacyPanelSource = require("common.compatibility.LegacyPanelSource")
 local InputCompression = require("common.data.InputCompression")
+local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local ReplayV3 = require("common.data.ReplayV3")
 local MatchRules = require("common.data.MatchRules")
 local GarbageRouter = require("common.engine.GarbageRouter")
@@ -235,7 +238,7 @@ function Match:run()
       hasRunInStep[i] = self:shouldRun(stack, runsSoFar)
       if hasRunInStep[i] then
         self:pushGarbageToStack(stack)
-        stack.oldestFrameNeeded = self:findOldestFrameNeeded()
+        stack.oldestFrameNeeded = self:findOldestFrameNeeded(stack)
         stack:run()
         self.garbageRouter:readAttacksOfStack(stack)
 
@@ -271,13 +274,13 @@ function Match:run()
   return runs
 end
 
--- Returns the clock of the stack furthest behind of those still in, math.huge if all are out.
+-- Returns the clock of the stack furthest behind of those still in, math.huge if all are out. What happened before it is final.
 ---@return number
 function Match:findSlowestClock()
   local slowestClock = math.huge
   for _, stack in ipairs(self.stacks) do
-    if stack.clock < slowestClock and not stack:game_ended() then
-      slowestClock = stack.clock
+    if not stack:hasEndedForGood() then
+      slowestClock = math.min(slowestClock, stack:getFinalClock())
     end
   end
   return slowestClock
@@ -292,10 +295,41 @@ function Match:pushGarbageToStack(stack)
   end
 end
 
--- Returns the oldest frame a stack may still have to go back to for a late attack, math.huge if there is none.
+-- Returns the oldest frame the stack may still have to go back to, for a late attack or for inputs of its own that aren't final,
+-- math.huge if there is none.
+---@param stack BaseStack
 ---@return number
-function Match:findOldestFrameNeeded()
-  return self.slowestClock + GARBAGE_DELAY_LAND_TIME
+function Match:findOldestFrameNeeded(stack)
+  local firstReplaceableInput = stack.acknowledgedInputCount or math.huge
+  return math.min(firstReplaceableInput, self.slowestClock + GARBAGE_DELAY_LAND_TIME)
+end
+
+-- Takes the inputs of a stack played here as the server passed them on, which it can't replace anymore. They are what was played
+-- unless the server gave up for the player, which takes the stack back to that frame and drops all it played from there on.
+---@param stack Stack
+---@param inputs string
+---@return boolean hasServerGivenUp if the server gave up for the player
+function Match:acknowledgeInputs(stack, inputs)
+  local frame = stack.acknowledgedInputCount + utf8.len(inputs)
+  local hasServerGivenUp = inputs:sub(-1) == KeyDataEncoding.giveUp and stack.confirmedInput[frame] ~= KeyDataEncoding.giveUp
+  if hasServerGivenUp then
+    self:dropInputsFromFrame(stack, frame)
+    stack:receiveConfirmedInput(KeyDataEncoding.giveUp)
+  end
+  stack.acknowledgedInputCount = frame
+  return hasServerGivenUp
+end
+
+-- Takes back a stack's inputs from a frame on, rolling the stack back if it already played them
+---@param stack Stack
+---@param frame integer the first frame whose input is dropped
+function Match:dropInputsFromFrame(stack, frame)
+  if stack.clock >= frame then
+    assert(self:rollbackToFrame(stack, frame - 1), "can't roll back from frame " .. stack.clock .. " to " .. frame - 1)
+  end
+  for i = #stack.confirmedInput, frame, -1 do
+    stack.confirmedInput[i] = nil
+  end
 end
 
 -- attempt to rollback the specified stack to the specified stopWatch
@@ -452,12 +486,7 @@ function Match.createFromReplay(replay)
   if replay.rules.teams then
     match:addVersusTargets()
   end
-  for _, garbageFlow in ipairs(replay.garbageFlows) do
-    local senderStack = match.stacks[garbageFlow.source]
-    for _, recipientIndex in ipairs(garbageFlow.recipients) do
-      match:addTarget(senderStack, match.stacks[recipientIndex])
-    end
-  end
+  match:addGarbageFlows(replay.garbageFlows)
 
   match:setEngineVersion(replay.engineVersion)
   match:setAlwaysSaveRollbacks(replay.metadata.completed)
@@ -506,7 +535,7 @@ function Match:hasEnded()
       -- because if they haven't they might still go gameover before that time
       -- > instead of >= because game over clock is set to the frame it was running when it died but increments only at the end of the frame
       -- so a stack running to gameOverClock won't have found out it's dying on the next frame
-      if tableUtils.trueForAll(self.stacks, function(stack) return stack.clock and stack.clock > gameOverClock end) then
+      if tableUtils.trueForAll(self.stacks, function(stack) return stack:getFinalClock() > gameOverClock end) then
         self.ended = true
         return true
       end
@@ -524,13 +553,18 @@ function Match:hasEnded()
     end
   end
 
-  if deadCount == #self.stacks then
+  if deadCount == #self.stacks and tableUtils.trueForAll(self.stacks, BaseStack.hasEndedForGood) then
     self.ended = true
     return true
   end
 
   if self.timeLimit then
-    if tableUtils.trueForAll(self.stacks, function(stack) return stack:game_ended() or stack.stopWatch >= self.timeLimit end) then
+    if tableUtils.trueForAll(self.stacks, function(stack)
+      if stack:getFinalClock() ~= stack.clock then
+        return false
+      end
+      return stack:game_ended() or stack.stopWatch >= self.timeLimit
+    end) then
       self.ended = true
       return true
     end
@@ -553,6 +587,20 @@ function Match:getTeamGameOverClock(stacks)
   return teamGameOverClock
 end
 
+-- Returns the place the team of a stack finished in by the rules' matchWinRuleset, nil while the team is still in and nobody won.
+-- Teams the rules can't tell apart share a place.
+---@param stackIndex integer
+---@return integer?
+function Match:getPlaceOfStack(stackIndex)
+  local teams = self:getStacksByTeam()
+  local ownTeam = assert(tableUtils.first(teams, function(stacks) return tableUtils.indexOf(stacks, self.stacks[stackIndex]) end),
+                         "stack " .. stackIndex .. " is in no team")
+  if not self:getTeamGameOverClock(ownTeam) and not self.ended then
+    return nil
+  end
+  return 1 + tableUtils.count(teams, function(stacks) return self:isTeamBetterThanOther(stacks, ownTeam) end)
+end
+
 -- Returns the frame that got the match down to at most teamsActive teams, nil while more are left
 ---@param teamsActive integer
 ---@return integer?
@@ -569,7 +617,7 @@ end
 ---@param frame integer
 ---@return boolean
 function Match:hasEveryStackPassedFrame(frame)
-  return tableUtils.trueForAll(self.stacks, function(stack) return stack:game_ended() or stack.clock > frame end)
+  return tableUtils.trueForAll(self.stacks, function(stack) return stack:hasEndedForGood() or stack:getFinalClock() > frame end)
 end
 
 function Match:handleMatchEnd()
@@ -684,26 +732,17 @@ end
 
 -- Makes each stack send its garbage to every stack of the other teams, or to every other stack in a match without teams.
 function Match:addVersusTargets()
-  for sourceIndex, source in ipairs(self.stacks) do
-    for targetIndex, target in ipairs(self.stacks) do
-      if sourceIndex ~= targetIndex and not self:areTeammates(sourceIndex, targetIndex) then
-        self:addTarget(source, target)
-      end
-    end
-  end
+  self:addGarbageFlows(ReplayV3.createGarbageFlows(GameModes.StackInteractions.VERSUS, #self.stacks, self.rules.teams))
 end
 
--- Returns if both stacks are in one team, which is never so in a match without teams
----@param stackIndex integer
----@param otherStackIndex integer
----@return boolean
-function Match:areTeammates(stackIndex, otherStackIndex)
-  for _, team in ipairs(self.rules.teams or {}) do
-    if tableUtils.contains(team, stackIndex) then
-      return tableUtils.contains(team, otherStackIndex)
+-- Makes stacks send their garbage to others
+---@param garbageFlows GarbageFlow[]
+function Match:addGarbageFlows(garbageFlows)
+  for _, garbageFlow in ipairs(garbageFlows) do
+    for _, recipientIndex in ipairs(garbageFlow.recipients) do
+      self:addTarget(self.stacks[garbageFlow.source], self.stacks[recipientIndex])
     end
   end
-  return false
 end
 
 ---@param source BaseStack

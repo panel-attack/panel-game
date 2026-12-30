@@ -6,7 +6,7 @@ local NetworkProtocol = {}
 -- Version 002 we supported unicode JSON
 -- Version 003 we updated login requirements and started sending the network version
 -- Version 004 server communicates replays in a new standardised format
-NetworkProtocol.NETWORK_VERSION = "006"
+NetworkProtocol.NETWORK_VERSION = "007"
 
 local messageEndMarker = "←J←"
 local JSON_ESCAPED_ARROW = "\\u2190"
@@ -28,8 +28,7 @@ end
 
 NetworkProtocol.serverMessageTypes = {
   jsonMessage = {prefix="J", size=nil}, -- Generic JSON message sent from the server
-  opponentInput = {prefix="I", size=nil, verbose = true}, -- Player input (touch or controller) sent to the client about it's opponent
-  secondOpponentInput = {prefix="U", size=nil, verbose = true}, -- Player input (touch or controller) sent to the client for player two if spectating
+  inputBundle = {prefix="B", size=nil, verbose = true}, -- The inputs of every player of the running match since the last bundle
   versionCorrect = {prefix="H", size=1}, -- Sent to the client if the NETWORK_VERSION they sent is allowed
   versionWrong = {prefix="N", size=1}, -- Sent to the client if the NETWORK_VERSION they sent is not allowed
   ping = {prefix="E", size=1, verbose = true} -- Sent to the client to confirm they are still connected

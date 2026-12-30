@@ -91,14 +91,6 @@ function ServerMessages.sanitizeRoomMessage(message)
       player.rating = nil
     end
     return { gameResult = message.content }
-  elseif message.type == "matchStart" then
-    local replay = ReplayV3.createFromTable(message.content, false)
-
-    return
-    {
-      replay = replay,
-      match_start = true,
-    }
   elseif message.type == "spectatorUpdate" then
     return { spectators = message.content }
   elseif message.type == "rankedUpdate" then
@@ -108,6 +100,11 @@ function ServerMessages.sanitizeRoomMessage(message)
     }
   elseif message.type == "gameAbort" then
     return { gameAbort = true, source = message.content.source, reason = message.content.reason }
+  elseif message.type == "matchLoad" then
+    message.content.replay = ReplayV3.createFromTable(message.content.replay, false)
+    return { matchLoad = message.content }
+  elseif message.type == "matchBegin" then
+    return { matchBegin = message.content }
   end
   return message
 end
@@ -192,21 +189,15 @@ function ServerMessages.sanitizeServerMessage(message)
       }
     end
 
-    if message.content.replay then
-      message.content.replay = ReplayV3.createFromTable(message.content.replay, false)
-    end
-
     return
     {
       spectate_request_granted = true,
       roomNumber = message.content.roomNumber,
-      stageId = message.content.stage,
       ranked = message.content.ranked,
       reasons = message.content.reasons,
       winCounts = winCounts,
       players = players,
       gameMode = message.content.gameMode,
-      replay = message.content.replay
     }
   elseif message.type == "createRoom" then
     local players = {}

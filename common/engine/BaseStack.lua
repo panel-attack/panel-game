@@ -24,6 +24,8 @@ local MatchRules = require("common.data.MatchRules")
 ---@field rollbackCount integer How many times the stack has been rolled back
 ---@field lastRollbackFrame integer the clock time before the Stack was last rolled back \n
 --- -1 if it has not been rolled back yet (or should not run back to its pre-rollback frame)
+---@field acknowledgedInputCount integer? how many inputs of a stack played here the server of an online match passed on, the only
+--- ones it can't replace anymore; nil for a stack whose inputs are all final
 ---@field health integer Reaching 0 typically means game over (depends on the stackOverConditions)
 ---@field play_to_end boolean?
 ---@field max_runs_per_frame integer How many times run() may be called within a single Match:run; used to keep stacks synchronous in various scenarios
@@ -197,6 +199,21 @@ end
 
 function BaseStack:starting_state()
   error("did not implement starting_state")
+end
+
+-- Returns the clock until which the inputs the stack ran can't be replaced anymore
+---@return integer
+function BaseStack:getFinalClock()
+  if self.acknowledgedInputCount then
+    return math.min(self.clock, self.acknowledgedInputCount)
+  end
+  return self.clock
+end
+
+-- Returns if the stack went game over from inputs that can't be replaced anymore
+---@return boolean
+function BaseStack:hasEndedForGood()
+  return self:game_ended() and self:getFinalClock() == self.clock
 end
 
 ---@return boolean

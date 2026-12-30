@@ -149,49 +149,6 @@ function ServerProtocol.sendLeaderboard(report, players)
   }
 end
 
-local addToRoomTemplate = {
-  sender = "server",
-  type = "addToRoom",
-  content = {
-    roomNumber = 0,
-    ranked = nil,
-    replay = nil,
-    stage = nil,
-    players = nil
-  },
-}
-
----@param room Room
----@param replay ReplayV3?
-function ServerProtocol.addToRoom(room, replay)
-  local addToRoomMessage = addToRoomTemplate
-  local content = addToRoomMessage.content
-  content.roomNumber = room.roomNumber
-  content.gameMode = room.gameMode
-  content.ranked = (replay and replay.metadata.ranked or room.ranked)
-  content.replay = replay
-  content.stage = (replay and replay.metadata.stageId or nil)
-  local players = {}
-  content.players = players
-
-  for i, player in ipairs(room.players) do
-    -- publicId can't be the key as it would disallow developers playing against themselves for testing
-    players[player.player_number] = {
-      settings = player:getSettings(),
-      rating = room.ratings[i],
-      winCount = room.win_counts[i],
-      name = player.name,
-      publicId = player.publicPlayerID,
-      playerNumber = player.player_number
-    }
-  end
-
-  return {
-    messageType = msgTypes.jsonMessage,
-    messageText = addToRoomMessage,
-  }
-end
-
 local spectateRequestGrantedTemplate = {
   sender = "server",
   type = "spectateRequestGranted",
@@ -199,26 +156,20 @@ local spectateRequestGrantedTemplate = {
     roomNumber = 0,
     ranked = nil,
     reasons = nil,
-    replay = nil,
-    stage = nil,
     players = nil
   },
 }
 
--- effectively spectate grant is just a super set of create room and both can be summarized into addToRoom
--- we need to keep them separate for the client to tell apart for now though
+-- Has the same content as createRoom, but tells the client that it only watches. A running match follows in a loadMatch.
 ---@param room Room
----@param replay ReplayV3?
 ---@return {messageType: table, messageText: ServerMessage}
-function ServerProtocol.spectateRequestGranted(room, replay)
+function ServerProtocol.spectateRequestGranted(room)
   local spectateRequestGrantedMessage = spectateRequestGrantedTemplate
   local content = spectateRequestGrantedMessage.content
   content.roomNumber = room.roomNumber
   content.gameMode = room.gameMode
-  content.ranked = (replay and replay.metadata.ranked or room.ranked)
+  content.ranked = room.ranked
   content.reasons = room.rankedReasons
-  content.replay = replay
-  content.stage = (replay and replay.metadata.stageId or nil)
   local players = {}
   content.players = players
 
@@ -280,24 +231,38 @@ function ServerProtocol.createRoom(room)
 end
 
 
-local matchStartTemplate = {
-  sender = "room",
-  senderId = nil,
-  type = "matchStart",
-  content = nil
-}
-
+-- Tells a player or spectator to load a match, with every input until now in its replay.
+-- The clock starts with beginMatch, once every player answered with sendMatchLoaded or time is up.
 ---@param roomNumber integer
+---@param matchNumber integer
+---@param hasBegun boolean if the clock already runs, so there is no beginMatch
 ---@param replay ReplayV3
 ---@return {messageType: table, messageText: ServerMessage}
-function ServerProtocol.startMatch(roomNumber, replay)
-  local startMatchMessage = matchStartTemplate
-  startMatchMessage.senderId = roomNumber
-  startMatchMessage.content = replay
-
+function ServerProtocol.loadMatch(roomNumber, matchNumber, hasBegun, replay)
   return {
     messageType = msgTypes.jsonMessage,
-    messageText = startMatchMessage,
+    messageText = {
+      sender = "room",
+      senderId = roomNumber,
+      type = "matchLoad",
+      content = {matchNumber = matchNumber, hasBegun = hasBegun, replay = replay},
+    },
+  }
+end
+
+-- Tells a client to begin the match it has loaded
+---@param roomNumber integer
+---@param matchNumber integer
+---@return {messageType: table, messageText: ServerMessage}
+function ServerProtocol.beginMatch(roomNumber, matchNumber)
+  return {
+    messageType = msgTypes.jsonMessage,
+    messageText = {
+      sender = "room",
+      senderId = roomNumber,
+      type = "matchBegin",
+      content = {matchNumber = matchNumber},
+    },
   }
 end
 
@@ -561,7 +526,7 @@ local abortGameTemplate = {
   content = { source = nil }
 }
 
----@param source ServerPlayer who requested the abort or fell too far behind
+---@param source {name: string} the player who requested the abort or fell too far behind, or the server
 ---@param reason string? additional information to localize; may be nil for 1p aborts
 function ServerProtocol.sendGameAbort(source, reason)
   local abortGameMessage = abortGameTemplate

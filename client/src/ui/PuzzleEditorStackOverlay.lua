@@ -2,6 +2,7 @@ local ui = require("client.src.ui")
 local TouchInputDetector = require("client.src.TouchInputDetector")
 local class = require("common.lib.class")
 local logger = require("common.lib.logger")
+local consts = require("common.engine.consts")
 
 -- Handles touch/mouse interaction overlay for editing puzzle panels in the puzzle editor
 ---@class PuzzleEditorStackOverlay : UiElement
@@ -123,8 +124,8 @@ function PuzzleEditorStackOverlay:drawGarbagePreview()
   elseif height > 1 and not self.puzzleEditor.shockGarbageMode then
     -- Regular garbage can expand to 6-wide when dragging vertically
     minCol = 1
-    maxCol = 6
-    width = 6
+    maxCol = consts.STACK_WIDTH
+    width = consts.STACK_WIDTH
   end
 
   if maxCol > stack.engine.width then

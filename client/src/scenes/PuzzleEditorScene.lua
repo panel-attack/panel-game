@@ -2,6 +2,7 @@ local Panel = require("common.engine.Panel")
 local Puzzle = require("common.engine.Puzzle")
 local class = require("common.lib.class")
 local logger = require("common.lib.logger")
+local consts = require("common.engine.consts")
 local ui = require("client.src.ui")
 local TouchInputDetector = require("client.src.TouchInputDetector")
 local GameBaseScene = require("client.src.scenes.GameBaseScene")
@@ -474,8 +475,8 @@ function PuzzleEditorScene:placeGarbageBlock()
   elseif height > 1 and not self.shockGarbageMode then
     -- Regular garbage can expand to 6-wide when dragging vertically
     minCol = 1
-    maxCol = 6
-    width = 6
+    maxCol = consts.STACK_WIDTH
+    width = consts.STACK_WIDTH
   end
 
   if maxCol > stack.engine.width then

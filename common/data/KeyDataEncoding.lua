@@ -26,4 +26,11 @@ local KeyDataEncoding = {
   giveUp = "!"
 }
 
+-- Returns if the input is one a controller's buttons can make, which giving up isn't
+---@param input string
+---@return boolean
+function KeyDataEncoding.isValidInput(input)
+  return base64decode[input] ~= nil
+end
+
 return KeyDataEncoding

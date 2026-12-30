@@ -246,10 +246,6 @@ function ChallengeMode:onMatchEnded(match)
   -- so always record the result, even if it may have been an abort
   self:recordStageResult(match)
 
-  if self.online and match:hasLocalPlayer() then
-    GAME.netClient:reportLocalGameResult(match:getWinners(), match.engine.gameOverClock)
-  end
-
   -- nilling the match here doesn't keep the game scene from rendering it as it has its own reference
   self.match = nil
   self.state = BattleRoom.states.Setup

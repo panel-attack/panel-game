@@ -24,9 +24,9 @@ local function testGetMessage(messageBuffer, expectedTypes, expectedMessages, is
   end
 end
 
--- Test we can send I and U unicode messages with part of the next message after
+-- Test we can send I and B unicode messages with part of the next message after
 testGetMessage("H048" .. NetworkProtocol.markedMessageForTypeAndBody("I", "Ā") .. "I", {"H", "I"}, {"048", "Ā"}, false)
-testGetMessage("H" .. NetworkProtocol.markedMessageForTypeAndBody("U", "Ā") .. "U", {"H", "U"}, {"", "Ā"}, true)
+testGetMessage("H" .. NetworkProtocol.markedMessageForTypeAndBody("B", "Ā") .. "B", {"H", "B"}, {"", "Ā"}, true)
 
 -- Test we can send a J and then H message
 testGetMessage(NetworkProtocol.markedMessageForTypeAndBody("J", "{body=1}") .. "H", {"J", "H"}, {"{body=1}", ""}, true)

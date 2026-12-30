@@ -26,6 +26,7 @@ local PauseScreen = require("client.src.scenes.components.PauseScreen")
 
 local LEAVE_HINT_SECONDS = 3
 local PAUSE_MENU_SIZING = {horizontal = Layout.grow(0, ui.MenuItem.WIDTH)}
+local SECONDS_BEFORE_BACK_LEAVES = 2
 
 -- Scene template for running any type of game instance (endless, vs-self, replays, etc.)
 ---@class GameBaseScene : Scene
@@ -39,6 +40,7 @@ local PAUSE_MENU_SIZING = {horizontal = Layout.grow(0, ui.MenuItem.WIDTH)}
 ---@field fadeOutMusicOnGameOver boolean
 ---@field frameInfo table
 ---@field droppedFrameCount integer
+---@field lastPlayTime number? the love.timer time a local player was last still in the match
 ---@field match ClientMatch
 ---@field customDraw (fun(self: GameBaseScene))?
 ---@field stage Stage
@@ -319,7 +321,13 @@ function GameBaseScene:pauseIfUnattended()
   end
 end
 
--- Start pauses the match and resumes it, and a back leaves a match that has no local player
+-- Returns if the local player went out so recently that a press may still be meant for their stack
+---@return boolean
+function GameBaseScene:hasJustPlayed()
+  return self.lastPlayTime ~= nil and love.timer.getTime() - self.lastPlayTime < SECONDS_BEFORE_BACK_LEAVES
+end
+
+-- Start pauses the match and resumes it, and a back leaves a match that is only watched
 ---@param inputSource InputSource
 ---@param dt number
 ---@return boolean
@@ -327,7 +335,7 @@ function GameBaseScene:handlePress(inputSource, dt)
   if self.match.ended then
     return false
   end
-  if not self.match:hasLocalPlayer() and inputSource:isPressed(UIKeyPress.BACK) then
+  if self.match:isOnlyWatched() and not self:hasJustPlayed() and inputSource:isPressed(UIKeyPress.BACK) then
     self:leaveWatchedMatch()
     return true
   end
@@ -350,7 +358,7 @@ function GameBaseScene:getHintActions()
     return {}
   elseif match.isPaused then
     return self:isPlayedByTouch() and {} or {"resume", "open"}
-  elseif not match:hasLocalPlayer() then
+  elseif match:isOnlyWatched() then
     return self.leaveHintSecondsLeft > 0 and {"leaveMatch"} or {}
   end
   return match.supportsPause and {"pause"} or {}
@@ -359,7 +367,7 @@ end
 -- Returns whether a local player plays by touch, or the player watching a match touched the screen last
 ---@return boolean
 function GameBaseScene:isPlayedByTouch()
-  if not self.match:hasLocalPlayer() then
+  if self.match:isOnlyWatched() then
     return input.lastDeviceType == "touch"
   end
   return tableUtils.trueForAny(self.match.players, function(player)
@@ -393,7 +401,7 @@ end
 -- Shows a player watching a match how to leave for a few seconds after each press, so it isn't over the match all the time
 ---@param dt number seconds since the last update
 function GameBaseScene:updateLeaveHint(dt)
-  if self.match:hasLocalPlayer() then
+  if not self.match:isOnlyWatched() then
     return
   end
   if isAnythingPressed() then
@@ -496,6 +504,10 @@ function GameBaseScene:startNextScene()
 end
 
 function GameBaseScene:runGame(dt)
+  if self.match:isWaitingToBegin() then
+    return
+  end
+
   self:pauseIfUnattended()
 
   if self.frameInfo.startTime == nil then
@@ -504,6 +516,9 @@ function GameBaseScene:runGame(dt)
 
   local framesRun = 0
   self.frameInfo.currentTime = love.timer.getTime()
+  if not self.match:isOnlyWatched() then
+    self.lastPlayTime = self.frameInfo.currentTime
+  end
   self.frameInfo.expectedFrameCount = math.ceil((self.frameInfo.currentTime - self.frameInfo.startTime) * 60)
   repeat
     prof.push("Match:run")
@@ -700,9 +715,9 @@ end
 function GameBaseScene:genericOnMatchEnded(match)
   GAME.lastFinishedMatchReplay = match.replay
   self:setupGameOver()
-  -- matches always sort players to have locals in front so if 1 isn't local, none is
-  if match.players[1].isLocal then
-    analytics.game_ends(match.stacks[1].analytic)
+  local localPlayer = tableUtils.first(match.players, function(player) return player.isLocal end)
+  if localPlayer then
+    analytics.game_ends(match:getStackOfPlayer(localPlayer).analytic)
   end
 
   if self.saveReplay then

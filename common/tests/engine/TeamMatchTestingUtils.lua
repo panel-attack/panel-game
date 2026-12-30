@@ -68,14 +68,25 @@ end
 
 -- Creates the match of everyone who played in the recorded versus matches, each a team of their own
 ---@return Match match its stacks have no inputs yet
----@return string[] inputs of the players of recorded versus matches, by stack
+---@return string[] inputs of the players, by stack
+---@return Stack[] stacks
 function TeamMatchTestingUtils.createMatchOfRecordedPlayers()
-  local inputs = {}
-  local stackCount = 0
   local teams = TeamMatchTestingUtils.createTeamsOfOne(2 * #TeamMatchTestingUtils.VERSUS_REPLAYS)
-  local match = Match(GeneratorSource(1, true), TeamMatchTestingUtils.createTeamRules(teams))
+  return TeamMatchTestingUtils.createMatchOfReplays(TeamMatchTestingUtils.VERSUS_REPLAYS, TeamMatchTestingUtils.createTeamRules(teams))
+end
+
+---@param fileNames string[] of recorded versus matches
+---@param rules MatchRules
+---@return Match match its stacks have no inputs yet
+---@return string[] inputs of the players of the replays, by stack
+---@return Stack[] stacks
+function TeamMatchTestingUtils.createMatchOfReplays(fileNames, rules)
+  local inputs = {}
+  local stacks = {}
+  local stackCount = 0
+  local match = Match(GeneratorSource(1, true), rules)
   match:setCountdown(true)
-  for _, fileName in ipairs(TeamMatchTestingUtils.VERSUS_REPLAYS) do
+  for _, fileName in ipairs(fileNames) do
     local replay = TeamMatchTestingUtils.loadReplay(fileName)
     for _, replayStack in ipairs(replay.stacks) do
       local panelSource = LegacyPanelSource(replay.panelSource.seed, replay.panelSource.shockEnabled)
@@ -83,12 +94,13 @@ function TeamMatchTestingUtils.createMatchOfRecordedPlayers()
       match.panelSource = panelSource
       stackCount = stackCount + 1
       inputs[stackCount] = InputCompression.decompressInputString2(replayStack.inputs)
-      match:createStackWithSettings(replayStack.levelData, false, replayStack.inputMethod):setMaxRunsPerFrame(1)
+      stacks[stackCount] = match:createStackWithSettings(replayStack.levelData, false, replayStack.inputMethod)
+      stacks[stackCount]:setMaxRunsPerFrame(1)
     end
   end
   match:addVersusTargets()
   match:start()
-  return match, inputs
+  return match, inputs, stacks
 end
 
 return TeamMatchTestingUtils

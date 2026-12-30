@@ -8,6 +8,7 @@ local prof = require("common.lib.zoneProfiler")
 require("common.engine.checkMatches")
 local tableUtils = require("common.lib.tableUtils")
 local GameModes = require("common.data.GameModes")
+local ReplayV3 = require("common.data.ReplayV3")
 local TouchInputController = require("client.src.TouchInputController")
 local TouchInputDetector = require("client.src.TouchInputDetector")
 local logger = require("common.lib.logger")
@@ -309,13 +310,7 @@ end
 ---@return StackMetadata
 function PlayerStack:toReplayMetadata(stackIndex)
   local metadata = ClientStack.toReplayMetadata(self, stackIndex)
-  metadata.name = self.player.name
-  metadata.publicId = self.player.publicId
-  if self.level then
-    metadata.level = self.level
-  else
-    metadata.difficulty = self.difficulty
-  end
+  ReplayV3.addPlayerToMetadata(metadata, self.player.name, self.player.publicId, self.engine.levelData, self.level or self.difficulty)
   local analytics = self.analytic.data
   analytics.score = self.engine.score
   analytics.rating = self.player.rating

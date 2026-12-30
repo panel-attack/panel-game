@@ -2,7 +2,6 @@
 local MockPersistence = require("server.tests.MockPersistence")
 local ClientProtocol = require("common.network.ClientProtocol")
 local json = require("common.lib.dkjson")
-local NetworkProtocol = require("common.network.NetworkProtocol")
 local ServerTesting = require("server.tests.ServerTesting")
 local Leaderboard = require("server.Leaderboard")
 local GameModes = require("common.data.GameModes")
@@ -132,29 +131,33 @@ local function testGameplay()
   local roomNumber, lobbyRoomV2 = next(message.content.rooms)
   assert(lobbyRoomV2 and lobbyRoomV2.state == "playing" and lobbyRoomV2.roomNumber == 1)
 
-  local matchStart = alice.connection.outgoingMessageQueue:pop().messageText
-  assert(matchStart.type == "matchStart")
-  matchStart = ben.connection.outgoingMessageQueue:pop().messageText
-  assert(matchStart.type == "matchStart")
+  local room = server.playerToRoom[alice]
+  for _, player in ipairs({alice, ben}) do
+    message = player.connection.outgoingMessageQueue:pop().messageText
+    assert(message.type == "matchLoad" and message.content.matchNumber == 1)
+  end
+  ServerTesting.receiveLoaded(room, {alice, ben}, 1)
+  server:update()
+  for _, player in ipairs({alice, ben}) do
+    message = player.connection.outgoingMessageQueue:pop().messageText
+    assert(message.type == "matchBegin" and message.content.matchNumber == 1)
+  end
 
   alice.connection:receiveInput("A")
   ben.connection:receiveInput("g")
   server:update()
-  local _, input = NetworkProtocol.getMessageFromString(alice.connection.outgoingInputQueue:pop(), true)
-  assert(input and input == "g")
-  _, input = NetworkProtocol.getMessageFromString(ben.connection.outgoingInputQueue:pop(), true)
-  assert(input and input == "A")
+  assert(ServerTesting.takeInputsOf(alice, 1) == "g", "the player who challenged first should be player two")
+  assert(ServerTesting.takeInputsOf(ben, 2) == "A")
 
   bob.connection:receiveMessage(json.encode(ClientProtocol.requestSpectate("Bob", 1).messageText))
   server:update()
 
   message = bob.connection.outgoingMessageQueue:pop().messageText
   assert(message.type == "spectateRequestGranted")
-  assert(message.content.replay)
+  message = bob.connection.outgoingMessageQueue:pop().messageText
+  assert(message.type == "matchLoad" and message.content.hasBegun)
   ---@type ReplayV3
   local replay = message.content.replay
-  -- by convention the player challenging first ends up as player two
-  -- not formally required but something the test relies on, feel free to change if it crashes here due to that
   assert(replay.stacks[2].inputs == "A1")
   assert(replay.stacks[1].inputs == "g1")
 
@@ -166,9 +169,9 @@ local function testGameplay()
   message = bob.connection.outgoingMessageQueue:pop().messageText
   assert(message.type == "spectatorUpdate" and message.content and message.content[1] == "Bob")
 
-  alice.connection:receiveMessage(json.encode(ClientProtocol.reportLocalGameResult(2).messageText))
+  ServerTesting.receiveResult(room, alice, {2, 1})
   server:update()
-  ben.connection:receiveMessage(json.encode(ClientProtocol.reportLocalGameResult(2).messageText))
+  ServerTesting.receiveResult(room, ben, {2, 1})
   server:update()
 
   message = alice.connection.outgoingMessageQueue:pop().messageText
@@ -189,7 +192,7 @@ local function testGameplay()
 
   -- we checked before that players get the message but not yet for spectators
   message = bob.connection.outgoingMessageQueue:pop().messageText
-  assert(message.type == "matchStart")
+  assert(message.type == "matchLoad" and message.content.matchNumber == 2 and not message.content.hasBegun)
 
   -- surely this will work properly the second time as well for everyone else
   ServerTesting.clearOutgoingMessages({alice, ben, bob})
@@ -318,7 +321,7 @@ local function testSinglePlayer()
   message = bob.connection.outgoingMessageQueue:pop().messageText
   assert(message.type == "spectatorUpdate")
   message = alice.connection.outgoingMessageQueue:pop().messageText
-  assert(message.type == "spectateRequestGranted" and message.content.replay == nil)
+  assert(message.type == "spectateRequestGranted")
   assert(tableUtils.deep_content_equal(message.content.gameMode, GameModes.getJSONData(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_VS_SELF))))
   message = alice.connection.outgoingMessageQueue:pop().messageText
   assert(message.type == "spectatorUpdate")
@@ -327,9 +330,9 @@ local function testSinglePlayer()
   server:update()
 
   message = bob.connection.outgoingMessageQueue:pop().messageText
-  assert(message.type == "matchStart")
+  assert(message.type == "matchLoad")
   message = alice.connection.outgoingMessageQueue:pop().messageText
-  assert(message.type == "matchStart")
+  assert(message.type == "matchLoad")
 
   alice.connection:receiveMessage(json.encode(ClientProtocol.leaveRoom().messageText))
   server:update()
@@ -348,7 +351,9 @@ local function testSinglePlayer()
   message = bob.connection.outgoingMessageQueue:pop().messageText
   assert(message.type == "spectatorUpdate")
   message = alice.connection.outgoingMessageQueue:pop().messageText
-  assert(message.type == "spectateRequestGranted" and message.content.replay ~= nil)
+  assert(message.type == "spectateRequestGranted")
+  message = alice.connection.outgoingMessageQueue:pop().messageText
+  assert(message.type == "matchLoad" and message.content.replay)
   message = alice.connection.outgoingMessageQueue:pop().messageText
   assert(message.type == "spectatorUpdate")
 
