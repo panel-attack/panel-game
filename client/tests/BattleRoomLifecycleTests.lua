@@ -1,3 +1,4 @@
+local consts = require("common.engine.consts")
 local Player = require("client.src.Player")
 local GameModes = require("common.data.GameModes")
 local NetClient = require("client.src.network.NetClient")
@@ -437,60 +438,30 @@ end
 
 testAMatchStartForARoomTheClientLeftStartsNoMatch()
 
--- Both clients desync and abort. Ben's abort reaches the server first, so the server tells Alice about it after her
--- client already went back to character select on its own abort.
-local function testAnAbortThatCrossedOursLeavesTheNextMatchAlone()
-  whileOnline(function(sent)
-    local t = aliceInARoomWithBen()
-    bothReadyUp(t)
-    deliverToClient(t.socket, t.alice)
-    GAME.netClient:update()
-    local firstMatch = t.room.match
-    -- the server only takes an abort for a desync when one player sent far more inputs than the other
-    for _ = 1, 101 do
-      ServerTesting.receiveInput(t.ben, "A")
-    end
+-- Ben plays on without an input of Alice's reaching the server, until the server voids the match
+---@return string[] logged
+local function voidTheMatchForAliceBeingBehind(t)
+  for _ = 1, consts.MAX_LAG + 1 do
+    ServerTesting.receiveInput(t.ben, "A")
+  end
+  return ServerTesting.collectLogs(function()
     t.server:update()
-    ServerTesting.clearOutgoingMessages({t.alice})
-
-    firstMatch:abort()
-    ServerTesting.receiveMessage(t.ben, ClientProtocol.sendMatchAbort().messageText)
-    t.server:update()
-    deliverToServer(sent, t.server, t.alice)
-    deliverToClient(t.socket, t.alice)
-    GAME.netClient:update()
-
-    bothReadyUp(t)
-    deliverToClient(t.socket, t.alice)
-    GAME.netClient:update()
-    local secondMatch = t.room.match
-    GAME.netClient:update()
-
-    local aborted = secondMatch and secondMatch.engine.aborted
-    releaseAliceInARoomWithBen(t, {firstMatch, secondMatch})
-    assert(secondMatch and secondMatch ~= firstMatch, "the players readying up again should start a new match")
-    assert(not aborted, "the abort of the first match should not abort the second one")
   end)
 end
 
-testAnAbortThatCrossedOursLeavesTheNextMatchAlone()
-
--- Ben aborts a match on a desync; Alice's client hears of it mid-match
-local function testAMatchTheServerAbortedReturnsTheRoomToCharacterSelect()
-  whileOnline(function(sent)
+-- Alice's client only learns from the server that the match is void
+local function testAMatchTheServerVoidedReturnsTheRoomToCharacterSelect()
+  whileOnline(function()
     local t = aliceInARoomWithBen()
     bothReadyUp(t)
     deliverToClient(t.socket, t.alice)
     GAME.netClient:update()
     local match = t.room.match
-    for _ = 1, 101 do
-      ServerTesting.receiveInput(t.ben, "A")
-    end
-    t.server:update()
-    ServerTesting.clearOutgoingMessages({t.alice})
+    local shownMessage
+    GAME.navigationStack.pop = function(_, transition) shownMessage = transition.message end
+    ServerTesting.clearOutgoingMessages({t.alice, t.ben})
 
-    ServerTesting.receiveMessage(t.ben, ClientProtocol.sendMatchAbort().messageText)
-    t.server:update()
+    local logged = voidTheMatchForAliceBeingBehind(t)
     deliverToClient(t.socket, t.alice)
     GAME.netClient:update()
 
@@ -498,54 +469,13 @@ local function testAMatchTheServerAbortedReturnsTheRoomToCharacterSelect()
     releaseAliceInARoomWithBen(t, {match})
     assert(roomState == BattleRoom.states.Setup, "the room should be back in character select after the abort")
     assert(roomMatch == nil, "the room should let go of the aborted match")
+    assert(shownMessage == loc("ss_latency_error"), "the player who fell behind should be told, got " .. tostring(shownMessage))
+    assert(ServerTesting.countMatching(logged, "Alice fell too far behind: Ben on Unknown and Alice on Unknown") == 1,
+           "the server should log both players' release versions, logged:\n" .. table.concat(logged, "\n"))
   end)
 end
 
-testAMatchTheServerAbortedReturnsTheRoomToCharacterSelect()
-
--- Alice's match aborts, for latency when lagging; returns what the server logged on hearing of her abort
----@param lagging boolean
----@return string[] logged
-local function serverLogsOfAliceAborting(lagging)
-  local logged
-  whileOnline(function(sent)
-    local t = aliceInARoomWithBen()
-    bothReadyUp(t)
-    deliverToClient(t.socket, t.alice)
-    GAME.netClient:update()
-    local match = t.room.match
-    GAME.navigationStack.pop = function() end
-    ServerTesting.clearOutgoingMessages({t.alice, t.ben})
-
-    match.engine.latencyError = lagging or nil
-    match:abort()
-    logged = ServerTesting.collectLogs(function()
-      deliverToServer(sent, t.server, t.alice)
-    end)
-
-    releaseAliceInARoomWithBen(t, {match})
-  end)
-  return logged
-end
-
-local function testALatencyAbortIsReportedToTheServer()
-  local logged = serverLogsOfAliceAborting(true)
-
-  local allLogged = table.concat(logged, "\n")
-  assert(ServerTesting.countMatching(logged, "Match aborted for latency in room") == 1, "the server should log the latency abort, logged:\n" .. allLogged)
-  assert(ServerTesting.countMatching(logged, "by Alice on Unknown, playing Ben on Unknown") == 1,
-         "the server should log both players' release versions, logged:\n" .. allLogged)
-end
-
-testALatencyAbortIsReportedToTheServer()
-
-local function testAnAbortWithoutLatencyIsNotLoggedAsOne()
-  local logged = serverLogsOfAliceAborting(false)
-
-  assert(ServerTesting.countMatching(logged, "latency") == 0, "an abort without latency should not be logged as one")
-end
-
-testAnAbortWithoutLatencyIsNotLoggedAsOne()
+testAMatchTheServerVoidedReturnsTheRoomToCharacterSelect()
 
 -- Ends match the way a game over does, without playing it to one
 ---@param match ClientMatch
@@ -579,7 +509,7 @@ end
 
 testTheResultNamesTheFrameTheGameEndedOn()
 
--- Alice's client sees the match end and is on the game over screen when Ben's abort on a desync reaches it
+-- Alice's client sees the match end and is on the game over screen when the server's void reaches it
 local function testAnAbortAfterTheMatchEndedLetsTheNextMatchStart()
   whileOnline(function(sent)
     local t = aliceInARoomWithBen()
@@ -587,15 +517,10 @@ local function testAnAbortAfterTheMatchEndedLetsTheNextMatchStart()
     deliverToClient(t.socket, t.alice)
     GAME.netClient:update()
     local firstMatch = t.room.match
-    for _ = 1, 101 do
-      ServerTesting.receiveInput(t.ben, "A")
-    end
-    t.server:update()
     ServerTesting.clearOutgoingMessages({t.alice})
 
     endTheMatch(firstMatch)
-    ServerTesting.receiveMessage(t.ben, ClientProtocol.sendMatchAbort().messageText)
-    t.server:update()
+    voidTheMatchForAliceBeingBehind(t)
     deliverToServer(sent, t.server, t.alice)
     deliverToClient(t.socket, t.alice)
     GAME.netClient:update()

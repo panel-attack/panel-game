@@ -588,19 +588,7 @@ function BattleRoom:onMatchEnded(match)
 
     if self.online and match:hasLocalPlayer() then
       -- as the abort is client side we NEED to tell the server we aborted as otherwise the server match stalls
-      if match.engine.latencyError then
-        GAME.netClient:sendMatchAbort("latency")
-        -- match could have a latency error
-        -- -> back to select screen, battleRoom stays intact
-        -- ^ this behaviour is different to the past but until the server tells us the room is dead there is no reason to assume it to be dead
-        local transition = MessageTransition(GAME.timer, 5, "ss_latency_error")
-        GAME.navigationStack:pop(transition)
-      else
-        GAME.netClient:sendMatchAbort()
-        -- local player could pause and leave
-        -- -> back to select screen, battleRoom stays intact
-        -- the UI used to abort handles the pop directly
-      end
+      GAME.netClient:sendMatchAbort()
     end
 
     -- other aborts come via network and are directly handled in response to the network message (or lack thereof)

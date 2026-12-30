@@ -382,69 +382,46 @@ function Room:updateWinCounts(game)
   end
 end
 
----@param sender ServerPlayer
----@param reason ("latency")? why the sender's client aborted, nil when the player chose to leave the match
-function Room:handleGameAbort(sender, reason)
+-- Voids the match once a player fell too far behind the others, who can't go on without them
+function Room:update()
   local game = self.game
-  if not game then
+  local latePlayer = game and game:findPlayerTooFarBehind()
+  if game and latePlayer then
+    logger.warn("Match voided in room " .. self.roomNumber .. ", " .. latePlayer.name .. " fell too far behind: " .. game:describePlayers())
+    self:broadcastJson(ServerProtocol.sendGameAbort(latePlayer, "latency_error"))
+    self:endAbortedGame()
+  end
+end
+
+-- Ends a game its only player leaves; one of two players who leaves loses, or ties if both do, which the ladder discards
+---@param sender ServerPlayer
+function Room:handleGameAbort(sender)
+  if not self.game then
     logger.warn(self.roomNumber .. ": Ignored an abort from " .. sender.name .. ", as no game is running")
     return
   end
-  if reason == "latency" then
-    self:logLatencyAbort(sender)
-  end
   if #self.players == 1 and self.players[1] == sender then
     logger.debug(sender.name .. " aborted the game")
-    self:abortGame(sender)
+    self:broadcastJson(ServerProtocol.sendGameAbort(sender), sender)
+    self:endAbortedGame()
   elseif #self.players == 2 and tableUtils.trueForAny(self.players, function(p) return p.publicPlayerID == sender.publicPlayerID end) then
     -- aborts in multiplayer room are a bigger deal so we should log them as info
-    logger.info(sender.name .. " aborted the game")
+    logger.info(sender.name .. " aborted the game, which counts as a loss for them")
 
-    -- there is obviously some abuse potential here, e.g. by sending aborts instead of a game result
-    -- the room should only accept the abort if there is a significant difference in inputs on Game, suggesting the abort is legitimate
-    local inputCountDifference = game:getInputCountDifference()
-    if inputCountDifference > 100 then
-      logger.info("abort was judged as legitimate with an inputCountDifference of " .. inputCountDifference)
-      self:abortGame(sender, "latency_error")
+    local outcome
+    if sender.player_number == 1 then
+      outcome = 2
     else
-      logger.info("abort was judged as illegitimate with an inputCountDifference of " .. inputCountDifference)
-      -- an abort that is not judged legitimate counts as a loss for its sender
-      -- if both players send one, the game resolves as a tie, which the ladder discards
-      local outcome
-      if sender.player_number == 1 then
-        outcome = 2
-      else
-        outcome = 1
-      end
-      self:handleGameOverOutcome({outcome = outcome}, sender)
-
-      -- it could naturally still happen that one player aborts and the other reports a win leading to a win instead of a tie
-      -- while clients could be manipulated to just report a win instead of an abort in this scenario,
-      --  the general occurence of the situation should be rare enough that consequences of abuse in this manner should be minimal
-      --  as the abuser does only have control over their own connection to the server
+      outcome = 1
     end
+    self:handleGameOverOutcome({outcome = outcome}, sender)
   else
     logger.warn(self.roomNumber .. ": Unexpected abort from player with publicID " .. sender.publicPlayerID)
   end
 end
 
--- Logs that sender's client aborted the match for latency, with the release version of everyone in the room
----@param sender ServerPlayer
-function Room:logLatencyAbort(sender)
-  local opponents = {}
-  for _, player in ipairs(self.players) do
-    if player ~= sender then
-      opponents[#opponents + 1] = player.name .. " on " .. tostring(player.releaseVersion)
-    end
-  end
-  logger.warn("Match aborted for latency in room " .. self.roomNumber .. " by " .. sender.name .. " on " .. tostring(sender.releaseVersion)
-              .. ", playing " .. table.concat(opponents, " and "))
-end
-
----@param sender ServerPlayer
----@param reason string?
-function Room:abortGame(sender, reason)
-  self:broadcastJson(ServerProtocol.sendGameAbort(sender, reason), sender)
+-- Returns the room to character select from a game that ends without a result
+function Room:endAbortedGame()
   self:emitSignal("matchEnd", self.game)
   self:prepare_character_select()
   self.game = nil

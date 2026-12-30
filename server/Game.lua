@@ -1,4 +1,5 @@
 local class = require("common.lib.class")
+local consts = require("common.engine.consts")
 local GameModes = require("common.data.GameModes")
 local logger = require("common.lib.logger")
 local StackBehaviours = require("common.data.StackBehaviours")
@@ -279,14 +280,18 @@ function Game:getPlacement(player)
   end
 end
 
----@return integer
-function Game:getInputCountDifference()
-  if #self.inputs == 1 then
-    return 0
-  elseif #self.inputs == 2 then
-    return math.abs(#self.inputs[1] - #self.inputs[2])
-  else
-    return 0
+-- Returns the player whose inputs are more than MAX_LAG frames behind another's, nil if nobody is.
+-- Who reported the outcome has none left to send.
+---@return ServerPlayer?
+function Game:findPlayerTooFarBehind()
+  local newestFrame = 0
+  for _, inputs in ipairs(self.inputs) do
+    newestFrame = math.max(newestFrame, #inputs)
+  end
+  for i, inputs in ipairs(self.inputs) do
+    if not self.outcomeReports[i] and newestFrame - #inputs > consts.MAX_LAG then
+      return self.players[i]
+    end
   end
 end
 

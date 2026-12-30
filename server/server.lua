@@ -424,6 +424,7 @@ function Server:update()
 
   self:updateConnections()
   self:processMessages()
+  self:updateRooms()
 
   -- Only check once a second to avoid over checking
   -- (we are relying on time() returning a number rounded to the second)
@@ -535,6 +536,12 @@ local function handleError(msg)
 	p = p:gsub("%[string \"(.-)\"%]", "%1")
 
   logger.error(p)
+end
+
+function Server:updateRooms()
+  for _, room in pairs(self.rooms) do
+    room:update()
+  end
 end
 
 function Server:processMessages()
@@ -650,7 +657,7 @@ function Server:processMessage(message, connection)
       self.playerToRoom[player]:handleGameOverOutcome(message, player)
       return true
     elseif (player.state == "playing" or player.state == "paused") and message.matchAbort then
-      self.playerToRoom[player]:handleGameAbort(player, message.reason)
+      self.playerToRoom[player]:handleGameAbort(player)
     elseif (player.state == "playing" or player.state == "character select" or player.state == "paused") and message.leave_room then
       self:handleLeaveRoom(player, player.name .. " left")
       return true

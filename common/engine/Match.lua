@@ -1,5 +1,4 @@
 local class = require("common.lib.class")
-local logger = require("common.lib.logger")
 local tableUtils = require("common.lib.tableUtils")
 local GameModes = require("common.data.GameModes")
 local SimulatedStack = require("common.engine.SimulatedStack")
@@ -32,9 +31,8 @@ local GarbageRouter = require("common.engine.GarbageRouter")
 ---@field ended boolean
 ---@field gameOverClock integer?
 ---@field aborted boolean the game stopped in the middle because of crash, desync, game leave, online player left, etc.
----@field latencyError boolean? the match stopped because a stack fell more than MAX_LAG frames behind another
 ---@field stackInteraction StackInteractions? TODO: nothing sets it on a Match, see https://github.com/panel-attack/panel-game/issues/920
----@field stacksByTeam BaseStack[][]? the stacks of each team of a match with teams, set once the match started
+---@field stacksByTeam (Stack | SimulatedStack)[][]? the stacks of each team of a match with teams, set once the match started
 ---@field garbageRouter GarbageRouter moves the garbage between the stacks, set once the match started
 ---@field slowestClock integer the clock of the stack furthest behind of those still in, math.huge if all are out
 ---@field hasRunInStep boolean[] by stack index, whether the stack ran in the latest step of Match:run
@@ -115,7 +113,7 @@ function Match:getWinners()
 end
 
 -- Returns the stacks of the team that won, nil if several tied or none won.
----@return BaseStack[]?
+---@return (Stack | SimulatedStack)[]?
 function Match:getWinningTeam()
   local winners = self:getWinners()
   local team = tableUtils.first(self:getStacksByTeam(), function(stacks) return tableUtils.indexOf(stacks, winners[1]) end)
@@ -538,14 +536,6 @@ function Match:hasEnded()
     end
   end
 
-  if self:isAStackTooFarBehind() then
-    logger.info("Match aborted, a stack fell too far behind")
-    self.ended = true
-    self.aborted = true
-    self.latencyError = true
-    return true
-  end
-
   return false
 end
 
@@ -588,25 +578,6 @@ function Match:handleMatchEnd()
   else
     self.winners = self:getWinners()
   end
-end
-
----@return boolean
--- returns true when a stack still running is more than MAX_LAG frames behind a stack it sends garbage to
--- never in a match with teams, which late inputs don't end
-function Match:isAStackTooFarBehind()
-  if self.rules.teams then
-    return false
-  end
-
-  for target, sourceArray in pairs(self.garbageSources) do
-    for i, source in ipairs(sourceArray) do
-      if not source:game_ended() and source.clock + MAX_LAG < target.clock then
-        return true
-      end
-    end
-  end
-
-  return false
 end
 
 -- returns true if the stack should run once more during the current match:run

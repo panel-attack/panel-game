@@ -595,7 +595,7 @@ function ClientMatch:render()
         GraphicsUtil.draw(themes[config.theme].images.IMG_bug, x, y, 0, iconSize / icon_width, iconSize / icon_height)
       end
     else
-      if tableUtils.trueForAny(self.stacks, function(stack) return stack.engine.framesBehind > MAX_LAG * 0.75 end) then
+      if tableUtils.trueForAny(self.stacks, function(stack) return stack.engine.framesBehind > consts.MAX_LAG * 0.75 end) then
         local iconSize = 60
         local icon_width, icon_height = themes[config.theme].images.IMG_bug:getDimensions()
         local x = (consts.CANVAS_WIDTH / 2) - (iconSize / 2)

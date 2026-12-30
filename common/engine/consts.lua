@@ -39,6 +39,8 @@ consts.COUNTDOWN_CURSOR_SPEED = 4 --one move every this many frames
 consts.COUNTDOWN_START = 8
 consts.COUNTDOWN_LENGTH = 180 --3 seconds at 60 fps
 
+consts.MAX_LAG = 245
+
 consts.PUZZLES_SAVE_DIRECTORY = "puzzles"
 consts.PUZZLES_LOAD_DIRECTORY = "client/assets/default_data/puzzles"
 

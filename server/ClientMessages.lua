@@ -216,7 +216,6 @@ function ClientMessages.sanitizeMatchAbort(matchAbort)
   {
     roomNumber = matchAbort.recipientId,
     matchAbort = true,
-    reason = matchAbort.reason == "latency" and "latency" or nil,
   }
 
   return sanitized

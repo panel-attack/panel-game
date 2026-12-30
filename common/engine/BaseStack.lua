@@ -1,3 +1,4 @@
+local consts = require("common.engine.consts")
 local class = require("common.lib.class")
 local Signal = require("common.lib.signal")
 local GarbageQueue = require("common.engine.GarbageQueue")
@@ -75,7 +76,7 @@ function(self, args)
   -- after completing the inTransit delay garbage sits in this queue ready to be popped as soon as the stack allows it
   self.incomingGarbage = GarbageQueue()
 
-  self.rollbackBuffer = RollbackBuffer(MAX_LAG + 1)
+  self.rollbackBuffer = RollbackBuffer(consts.MAX_LAG + 1)
   self.oldestFrameNeeded = math.huge
   self.rollbackCount = 0
   self.lastRollbackFrame = -1

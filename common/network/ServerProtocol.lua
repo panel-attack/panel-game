@@ -561,7 +561,7 @@ local abortGameTemplate = {
   content = { source = nil }
 }
 
----@param source ServerPlayer who requested the abort
+---@param source ServerPlayer who requested the abort or fell too far behind
 ---@param reason string? additional information to localize; may be nil for 1p aborts
 function ServerProtocol.sendGameAbort(source, reason)
   local abortGameMessage = abortGameTemplate

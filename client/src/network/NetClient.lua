@@ -365,16 +365,14 @@ local function handleGameAbort(self, gameAbortMessage)
     -- and return the room to character select the way the callback would have
     room:endMatch()
     self.state = states.ROOM
-    if gameAbortMessage.source ~= GAME.localPlayer.name then
-      -- only pop if the local player is not the source of the abort, whom the server always names
-      -- otherwise this might obscure the network error
-      local infoMessage = loc("game_abort", gameAbortMessage.source)
-      if gameAbortMessage.reason and gameAbortMessage.reason == "latency_error" then
-        infoMessage = infoMessage .. ": " .. loc("ss_latency_error")
-      end
-      local transition = MessageTransition(love.timer.getTime(), 5, infoMessage, false)
-      GAME.navigationStack:pop(transition)
+    local infoMessage
+    if gameAbortMessage.reason == "latency_error" then
+      infoMessage = loc("ss_latency_error")
+    else
+      infoMessage = loc("game_abort", gameAbortMessage.source)
     end
+    local transition = MessageTransition(love.timer.getTime(), 5, infoMessage, false)
+    GAME.navigationStack:pop(transition)
   end
 end
 
@@ -649,10 +647,10 @@ function NetClient:requestRoom(gameMode)
   end
 end
 
----@param reason ("latency")? why the match was aborted, nil when the player chose to leave it
-function NetClient:sendMatchAbort(reason)
+-- Asks the server to end the match without a result, and goes back to the room
+function NetClient:sendMatchAbort()
   if self:isConnected() then
-    self.tcpClient:sendRequest(ClientMessages.sendMatchAbort(nil, reason))
+    self.tcpClient:sendRequest(ClientMessages.sendMatchAbort())
     if self.state == states.INGAME then
       self:setState(states.ROOM)
     end

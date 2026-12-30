@@ -177,14 +177,15 @@ function ClientProtocol.sendRoomRequest(gameMode)
   }
 end
 
----@param reason ("latency")? why the client aborted, nil when the player chose to leave the match
-function ClientProtocol.sendMatchAbort(roomNumber, reason)
+-- Asks the server to end the match without a result
+---@param roomNumber integer?
+---@return {messageType: table, messageText: table}
+function ClientProtocol.sendMatchAbort(roomNumber)
   local matchAbortMessage = {
     recipient = "room",
     recipientId = roomNumber,
     type = "matchAbort",
     content = true,
-    reason = reason,
   }
   return {
     messageType = msgTypes.jsonMessage,

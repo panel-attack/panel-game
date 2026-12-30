@@ -92,6 +92,7 @@ function ServerTesting.getTestServer()
   -- messages just get injected into the MockConnection queues
   testServer.update = function(self)
     self:processMessages()
+    self:updateRooms()
     self:broadCastLobbyIfChanged()
     self.lastProcessTime = os.time()
   end

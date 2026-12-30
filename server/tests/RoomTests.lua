@@ -5,6 +5,7 @@ local ClientProtocol = require("common.network.ClientProtocol")
 local ServerProtocol = require("common.network.ServerProtocol")
 local ServerTesting = require("server.tests.ServerTesting")
 local GameModes = require("common.data.GameModes")
+local consts = require("common.engine.consts")
 
 COMPRESS_REPLAYS_ENABLED = true
 
@@ -98,22 +99,47 @@ local function basicTest()
   end
 end
 
--- p1 aborts after getting significantly ahead
-local function abortTest1()
-  local room, p1, p2, gameCatcher = getRoom()
-  room:start_match()
-  for i = 1, 120 do
-    -- simulate inputs
-    room:broadcastInput("A", p1)
+---@param room Room
+---@param player ServerPlayer
+---@param count integer
+local function sendInputs(room, player, count)
+  for _ = 1, count do
+    room:broadcastInput("A", player)
   end
-  p2.connection.outgoingMessageQueue:clear()
-  room:handleGameAbort(p1)
-  assert(room.game == nil)
+end
 
-  local game = gameCatcher.game
-  assert(game.complete ~= true)
-  local message = p2.connection.outgoingMessageQueue:pop().messageText
-  assert(message.type == "gameAbort" and message.content.source == ServerTesting.players[1].name)
+local function testAPlayerTooFarBehindVoidsTheMatchForEveryone()
+  local room, p1, p2, gameCatcher = getRoom()
+  local spectator = ServerTesting.players[3]
+  room:add_spectator(spectator)
+  room:start_match()
+  sendInputs(room, p2, 5)
+  sendInputs(room, p1, 5 + consts.MAX_LAG)
+  room:update()
+  assert(room.game, consts.MAX_LAG .. " frames behind is allowed")
+
+  ServerTesting.clearOutgoingMessages({p1, p2, spectator})
+  sendInputs(room, p1, 1)
+  room:update()
+  assert(room.game == nil and gameCatcher.game.complete ~= true)
+  assert(room.win_counts[1] == 0 and room.win_counts[2] == 0)
+  for _, player in ipairs({p1, p2, spectator}) do
+    local message = player.connection.outgoingMessageQueue:pop().messageText
+    assert(message.type == "gameAbort" and message.content.reason == "latency_error" and message.content.source == p2.name)
+  end
+  room:remove_spectator(spectator)
+end
+
+-- p2 went out and stopped sending, which p1's client doesn't know yet
+local function testAPlayerWhoReportedTheResultIsNotTooFarBehind()
+  local room, p1, p2 = getRoom()
+  room:start_match()
+  sendInputs(room, p2, 5)
+  sendInputs(room, p1, 10)
+  room:handleGameOverOutcome({outcome = 1}, p2)
+  sendInputs(room, p1, consts.MAX_LAG)
+  room:update()
+  assert(room.game)
 end
 
 -- p1 aborts for no reason while p2 reports a win
@@ -150,8 +176,7 @@ local function abortTest2()
   assert(message.type == "gameResult" and message.content[1].placement == 2 and message.content[2].placement == 1)
 end
 
--- both players abort despite no sufficiently significant difference in input count
--- I don't know if this is true but I would assume congestion and dropping of messages can be unidirectional so it seems possible that the server has the inputs but fails to get them to the player
+-- both players abort, which is a loss for each and so a tie
 local function abortTest3()
   local room, p1, p2, gameCatcher = getRoom()
   room:start_match()
@@ -432,7 +457,8 @@ end
 basicTest()
 replayWinnerTest()
 anonymousReplayTest()
-abortTest1()
+testAPlayerTooFarBehindVoidsTheMatchForEveryone()
+testAPlayerWhoReportedTheResultIsNotTooFarBehind()
 abortTest2()
 abortTest3()
 testAReportWithoutARunningGameIsIgnored()

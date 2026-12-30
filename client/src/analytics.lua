@@ -1,3 +1,4 @@
+local consts = require("common.engine.consts")
 local fileUtils = require("client.src.FileUtils")
 local class = require("common.lib.class")
 ---@module "common.interface.Rollback"
@@ -73,7 +74,7 @@ AnalyticsInstance =
     self.lastGPM = "0"
     self.lastAPM = "0"
 
-    self.rollbackBuffer = RollbackBuffer(MAX_LAG + 1)
+    self.rollbackBuffer = RollbackBuffer(consts.MAX_LAG + 1)
   end
 )
 
