@@ -40,6 +40,8 @@ local ui = {
   ConfirmOverlay = import("./ConfirmOverlay"),
   ---@source ConnectionWarning.lua
   ConnectionWarning = import("./ConnectionWarning"),
+  ---@source DifficultyPanel.lua
+  DifficultyPanel = import("./DifficultyPanel"),
   ---@source FieldMenuItem.lua
   FieldMenuItem = import("./FieldMenuItem"),
   ---@source FieldSuggestionList.lua
@@ -66,6 +68,8 @@ local ui = {
   LeagueRatingCaption = import("./LeagueRatingCaption"),
   ---@source LeagueRatingPicture.lua
   LeagueRatingPicture = import("./LeagueRatingPicture"),
+  ---@source LevelNumber.lua
+  LevelNumber = import("./LevelNumber"),
   ---@source LevelSlider.lua
   LevelSlider = import("./LevelSlider"),
   ---@source Menu.lua
@@ -100,6 +104,14 @@ local ui = {
   MenuTabs = import("./MenuTabs"),
   ---@source ModMenuItem.lua
   ModMenuItem = import("./ModMenuItem"),
+  ---@source MultibarElement.lua
+  MultibarElement = import("./MultibarElement"),
+  ---@source HealthNumber.lua
+  HealthNumber = import("./HealthNumber"),
+  ---@source NameAndHealthPlate.lua
+  NameAndHealthPlate = import("./NameAndHealthPlate"),
+  ---@source NumberLabel.lua
+  NumberLabel = import("./NumberLabel"),
   ---@source PillMenuItem.lua
   PillMenuItem = import("./PillMenuItem"),
   ---@source PixelFontLabel.lua
@@ -126,18 +138,28 @@ local ui = {
   SliderMenuItem = import("./SliderMenuItem"),
   ---@source StackElement.lua
   StackElement = import("./StackElement"),
+  ---@source StackHUD.lua
+  StackHUD = import("./StackHUD"),
   ---@source StackPanel.lua
   StackPanel = import("./StackPanel"),
+  ---@source StackStatistics.lua
+  StackStatistics = import("./StackStatistics"),
+  ---@source StatisticsRow.lua
+  StatisticsRow = import("./StatisticsRow"),
   ---@source SwitchMenuItem.lua
   SwitchMenuItem = import("./SwitchMenuItem"),
   ---@source TabsMenuItem.lua
   TabsMenuItem = import("./TabsMenuItem"),
   ---@source TextButton.lua
   TextButton = import("./TextButton"),
+  ---@source TimePlate.lua
+  TimePlate = import("./TimePlate"),
   ---@source TopBar.lua
   TopBar = import("./TopBar"),
   ---@source UiElement.lua
   UiElement = import("./UIElement"),
+  ---@source WinCountPlate.lua
+  WinCountPlate = import("./WinCountPlate"),
 }
 
 return ui

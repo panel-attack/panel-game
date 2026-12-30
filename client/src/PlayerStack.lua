@@ -15,11 +15,7 @@ local logger = require("common.lib.logger")
 require("client.src.analytics")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local MatchRules      = require("common.data.MatchRules")
-local LevelPresets = require("common.data.LevelPresets")
 local DebugSettings = require("client.src.debug.DebugSettings")
-local BackingPanel = require("client.src.ui.BackingPanel")
-local Layout = require("client.src.ui.Layout")
-local MenuCardTile = require("client.src.ui.MenuCardTile")
 ---@module "common.data.LevelData"
 
 local floor, min, max = math.floor, math.min, math.max
@@ -37,7 +33,6 @@ local floor, min, max = math.floor, math.min, math.max
 ---@field swapHint {row: integer, column: integer, swapCount: integer}? the pair a puzzle hint asks a touch player to swap, until their next swap
 ---@field level integer? the level of a player in the modern style
 ---@field difficulty integer? the difficulty of a player in the classic style
----@field difficultyPanel BackingPanel? the panel naming the classic difficulty, created when it is first drawn
 
 -- A client side stack that wraps an engine Stack
 -- engine functionality is masked by wrapping the relevant functions and fields Match interfaces with
@@ -68,7 +63,6 @@ function(self, args)
   self.engine:connectSignal("chainEnded", self, self.onChainEnded)
 
   self.analytic = AnalyticsInstance(self.is_local, self.engine.tally, self.engine.levelData.garbageSent)
-  self.drawsAnalytics = true
 
   -- level and difficulty only for icon display and score saving, all actual data is in levelData
   self.difficulty = args.difficulty
@@ -945,18 +939,12 @@ function PlayerStack:renderEffects()
   self:drawDebug()
 end
 
-function PlayerStack:drawRating()
-  local rating
-  if self.player.rating and tonumber(self.player.rating) then
-    rating = self.player.rating
-  elseif DebugSettings.showStackDebugInfo() then
-    rating = 1544 + self.player.playerNumber
+function PlayerStack:getRating()
+  local rating = tonumber(self.player.rating)
+  if not rating and DebugSettings.showStackDebugInfo() then
+    return 1544 + self.player.playerNumber
   end
-
-  if rating then
-    self:drawLabel(self.assets.rating, self.theme.ratingLabel_Pos, self.theme.ratingLabel_Scale, true)
-    self:drawNumber(rating, self.theme.rating_Pos, self.theme.rating_Scale, true)
-  end
+  return rating
 end
 
 -- Draw the stacks cursor
@@ -1036,248 +1024,30 @@ function PlayerStack:drawSwapHint(shake)
   end
 end
 
--- Draw the stop time and healthbars
-function PlayerStack:drawMultibar()
+-- Returns how much health the stack starts with, as its level sets it
+---@return integer
+function PlayerStack:getMaxHealth()
+  return self.engine.levelData.maxHealth
+end
+
+function PlayerStack:getSurvivalTimes()
   local engine = self.engine
-  local stop_time = engine.stop_time
-  local shake_time = engine.shake_time
-
-  if self.theme.multibar_is_absolute then
-    -- absolute multibar is *only* supported for v3 themes
-    self:drawAbsoluteMultibar(stop_time, shake_time, engine.pre_stop_time)
-  else
-    self:drawRelativeMultibar(stop_time, shake_time)
-  end
+  return engine.stop_time, engine.shake_time, engine.pre_stop_time, engine.peak_shake_time
 end
 
-function PlayerStack:drawRelativeMultibar(stop_time, shake_time)
-  local engine = self.engine
-  self:drawLabel(self.assets.multibar.frameRelative, self.theme.healthbar_frame_Pos, self.theme.healthbar_frame_Scale)
-
-  local healthbar = engine.health * (self.assets.multibar.health:getHeight() / engine.levelData.maxHealth)
-  self.healthQuad:setViewport(0, self.assets.multibar.health:getHeight() - healthbar, self.assets.multibar.health:getWidth(), healthbar)
-  local x = self:elementOriginXWithOffset(self.theme.healthbar_Pos, false) / self.gfxScale
-  local y = self:elementOriginYWithOffset(self.theme.healthbar_Pos, false) + (self.assets.multibar.health:getHeight() - healthbar) / self.gfxScale
-  drawQuadGfxScaled(self, self.assets.multibar.health, self.healthQuad, x, y, self.theme.healthbar_Rotate, self.theme.healthbar_Scale, self.theme.healthbar_Scale, 0, 0, self.multiplication)
-
-  if engine.pre_stop_time == 0 or self.maxPrestop == nil then
-    self.maxPrestop = 0
-  end
-  if engine.pre_stop_time > self.maxPrestop then
-    self.maxPrestop = engine.pre_stop_time
-  end
-
-  if stop_time == 0 or self.maxStop == nil then
-    self.maxStop = 0
-  end
-  if stop_time > self.maxStop then
-    self.maxStop = stop_time
-  end
-
-  local multi_shake_bar, multi_stop_bar, multi_prestop_bar = 0, 0, 0
-  if engine.peak_shake_time > 0 and shake_time >= engine.pre_stop_time + stop_time then
-    multi_shake_bar = shake_time * (self.assets.multibar.shake:getHeight() / engine.peak_shake_time) * 3
-  end
-  if self.maxStop > 0 and shake_time < engine.pre_stop_time + stop_time then
-    multi_stop_bar = stop_time * (self.assets.multibar.stop:getHeight() / self.maxStop) * 1.5
-  end
-  if self.maxPrestop > 0 and shake_time < engine.pre_stop_time + stop_time then
-    multi_prestop_bar = engine.pre_stop_time * (self.assets.multibar.preStop:getHeight() / self.maxPrestop) * 1.5
-  end
-  self.multi_shakeQuad:setViewport(0, self.assets.multibar.shake:getHeight() - multi_shake_bar, self.assets.multibar.shake:getWidth(), multi_shake_bar)
-  self.multi_stopQuad:setViewport(0, self.assets.multibar.stop:getHeight() - multi_stop_bar, self.assets.multibar.stop:getWidth(), multi_stop_bar)
-  self.multi_prestopQuad:setViewport(0, self.assets.multibar.preStop:getHeight() - multi_prestop_bar, self.assets.multibar.preStop:getWidth(), multi_prestop_bar)
-
-  x = self:elementOriginXWithOffset(self.theme.multibar_Pos, false)
-  y = self:elementOriginYWithOffset(self.theme.multibar_Pos, false)
-  if self.assets.multibar.shake then
-    GraphicsUtil.drawQuad(self.assets.multibar.shake, self.multi_shakeQuad, x, y + self.assets.multibar.shake:getHeight() - multi_shake_bar, 0, self.theme.multibar_Scale, self.theme.multibar_Scale, 0, 0, self.multiplication)
-  end
-  if self.assets.multibar.stop then
-    GraphicsUtil.drawQuad(self.assets.multibar.stop, self.multi_stopQuad, x, y - multi_shake_bar + self.assets.multibar.stop:getHeight() - multi_stop_bar, 0, self.theme.multibar_Scale, self.theme.multibar_Scale, 0, 0, self.multiplication)
-  end
-  if self.assets.multibar.preStop then
-    GraphicsUtil.drawQuad(self.assets.multibar.preStop, self.multi_prestopQuad, x, y - multi_shake_bar + multi_stop_bar + self.assets.multibar.preStop:getHeight() - multi_prestop_bar, 0, self.theme.multibar_Scale, self.theme.multibar_Scale, 0, 0, self.multiplication)
-  end
+function PlayerStack:getScore()
+  return self.engine.score
 end
 
-function PlayerStack:drawScore()
-  self:drawLabel(self.assets.score, self.theme.scoreLabel_Pos, self.theme.scoreLabel_Scale)
-  self:drawNumber(self.engine.score, self.theme.score_Pos, self.theme.score_Scale)
+function PlayerStack:getSpeed()
+  return self.engine.speed
 end
 
-function PlayerStack:drawSpeed()
-  self:drawLabel(self.assets.speed, self.theme.speedLabel_Pos, self.theme.speedLabel_Scale)
-  self:drawNumber(self.engine.speed, self.theme.speed_Pos, self.theme.speed_Scale)
-end
-
-local UNSCALED_LEVEL_WIDTH, UNSCALED_LEVEL_HEIGHT = 28, 26
-local DIFFICULTY_PANEL_WIDTH = 100
-
--- Draws the level, or the name of the difficulty in its place for a stack played at a classic difficulty
-function PlayerStack:drawLevel()
-  if self.level then
-    self:drawLabel(self.assets.level, self.theme.levelLabel_Pos, self.theme.levelLabel_Scale)
-
-    local x = self:elementOriginXWithOffset(self.theme.level_Pos, false)
-    local y = self:elementOriginYWithOffset(self.theme.level_Pos, false)
-    local levelAtlas = self.assets.levelAtlas
-    GraphicsUtil.drawQuad(levelAtlas.image, levelAtlas.quads[self.level], x, y, 0, UNSCALED_LEVEL_WIDTH / levelAtlas.charWidth * self.theme.level_Scale, UNSCALED_LEVEL_HEIGHT / levelAtlas.charHeight * self.theme.level_Scale, 0, 0, self.multiplication)
-  elseif self.difficulty then
-    self:drawDifficulty()
+function PlayerStack:getSwapsLeft()
+  local swapLimit = self.engine.stackOverConditions[MatchRules.StackOverConditions.SWAPS]
+  if swapLimit then
+    return swapLimit - self.engine.swapCount
   end
-end
-
--- Returns the panel naming the difficulty, a tile of the menu's cards on the plate the menu puts under text over a picture
----@param difficulty integer
----@return BackingPanel
-function PlayerStack.createDifficultyPanel(difficulty)
-  local panel = BackingPanel({layoutRules = {sizing = {horizontal = Layout.fixed(DIFFICULTY_PANEL_WIDTH), vertical = Layout.FIT}}})
-  local name = loc(LevelPresets.CLASSIC_DIFFICULTY_NAME_KEYS[difficulty])
-  local tile = MenuCardTile({caption = "difficulty", value = name, centersText = true})
-  tile:setLayoutRule("padding", MenuCardTile.NARROW_PADDING)
-  panel:addChild(tile)
-  return panel
-end
-
--- Draws the difficulty's panel centered on where the level's label and number would be
-function PlayerStack:drawDifficulty()
-  local difficultyPanel = self.difficultyPanel or PlayerStack.createDifficultyPanel(self.difficulty)
-  self.difficultyPanel = difficultyPanel
-  difficultyPanel:layOut()
-
-  local levelScale = self.theme.level_Scale
-  local centerX = self:elementOriginXWithOffset(self.theme.level_Pos, false) + self.mirror_x * UNSCALED_LEVEL_WIDTH / 2 * levelScale
-  local top = self:elementOriginYWithOffset(self.theme.levelLabel_Pos, false)
-  local bottom = self:elementOriginYWithOffset(self.theme.level_Pos, false) + UNSCALED_LEVEL_HEIGHT * levelScale
-  local rect = difficultyPanel.layoutRect
-  love.graphics.push("transform")
-  love.graphics.translate(math.round(centerX - rect.width / 2), math.round((top + bottom - rect.height) / 2))
-  difficultyPanel:draw()
-  love.graphics.pop()
-end
-
-function PlayerStack:drawAnalyticData()
-  if not config.enable_analytics or not self.drawsAnalytics then
-    return
-  end
-
-  local analytic = self.analytic
-  local backgroundPadding = 18
-  local paddingToAnalytics = 16
-  local width = 160
-  local height = 600
-  local x = paddingToAnalytics + backgroundPadding
-  if self.renderIndex == 2 then
-    x = consts.CANVAS_WIDTH - paddingToAnalytics - width + backgroundPadding
-  end
-  local y = self.frameOriginY * self.gfxScale + backgroundPadding
-
-  local iconToTextSpacing = 30
-  local nextIconIncrement = 30
-  local column2Distance = 70
-
-  local fontIncrement = 8
-  local iconSize = 24
-  local icon_width
-  local icon_height
-
-  local font = GraphicsUtil.getGlobalFontWithSize(GraphicsUtil.fontSize + fontIncrement)
-  GraphicsUtil.setFont(font)
-  GraphicsUtil.drawRectangle("fill", x - backgroundPadding , y - backgroundPadding, width, height, 0, 0, 0, 0.5)
-
-  panels[self.panels_dir]:drawPanelFrame(1, "face", x, y, iconSize)
-  GraphicsUtil.printf(analytic.data.destroyed_panels, x + iconToTextSpacing, y - 2, consts.CANVAS_WIDTH, "left", nil, 1)
-
-  y = y + nextIconIncrement
-
-
-
-  icon_width, icon_height = self.character.images.face:getDimensions()
-  GraphicsUtil.draw(self.character.images.face, x, y, 0, iconSize / icon_width, iconSize / icon_height)
-  GraphicsUtil.printf(analytic.data.sent_garbage_lines, x + iconToTextSpacing, y - 2, consts.CANVAS_WIDTH, "left", nil, 1)
-
-  y = y + nextIconIncrement
-
-  icon_width, icon_height = self.theme.images.IMG_gpm:getDimensions()
-  GraphicsUtil.draw(self.theme.images.IMG_gpm, x, y, 0, iconSize / icon_width, iconSize / icon_height)
-  GraphicsUtil.printf(analytic.lastGPM .. "/m", x + iconToTextSpacing, y - 2, consts.CANVAS_WIDTH, "left", nil, 1)
-
-  y = y + nextIconIncrement
-
-  icon_width, icon_height = self.theme.images.IMG_cursorCount:getDimensions()
-  GraphicsUtil.draw(self.theme.images.IMG_cursorCount, x, y, 0, iconSize / icon_width, iconSize / icon_height)
-  GraphicsUtil.printf(analytic.data.move_count, x + iconToTextSpacing, y - 2, consts.CANVAS_WIDTH, "left", nil, 1)
-
-  y = y + nextIconIncrement
-
-  if self.theme.images.IMG_swap then
-    icon_width, icon_height = self.theme.images.IMG_swap:getDimensions()
-    GraphicsUtil.draw(self.theme.images.IMG_swap, x, y, 0, iconSize / icon_width, iconSize / icon_height)
-  end
-  GraphicsUtil.printf(analytic.data.swap_count, x + iconToTextSpacing, y - 2, consts.CANVAS_WIDTH, "left", nil, 1)
-
-  y = y + nextIconIncrement
-
-  if self.theme.images.IMG_apm then
-    icon_width, icon_height = self.theme.images.IMG_apm:getDimensions()
-    GraphicsUtil.draw(self.theme.images.IMG_apm, x, y, 0, iconSize / icon_width, iconSize / icon_height)
-  end
-  GraphicsUtil.printf(analytic.lastAPM .. "/m", x + iconToTextSpacing, y - 2, consts.CANVAS_WIDTH, "left", nil, 1)
-
-  y = y + nextIconIncrement
-
-
-
-  -- preserve the offset for combos as chains and combos are drawn in columns side by side
-  local yCombo = y
-
-  local chainCountAboveLimit = analytic:compute_above_chain_card_limit(self.theme.chainCardLimit)
-
-  for i = 2, self.theme.chainCardLimit do
-    if analytic.data.reached_chains[i] and analytic.data.reached_chains[i] > 0 then
-      local cardImage = self.theme:chainImage(i)
-      if cardImage then
-        icon_width, icon_height = cardImage:getDimensions()
-        GraphicsUtil.draw(cardImage, x, y, 0, iconSize / icon_width, iconSize / icon_height)
-        GraphicsUtil.printf(analytic.data.reached_chains[i], x + iconToTextSpacing, y - 2, consts.CANVAS_WIDTH, "left", nil, 1)
-        y = y + nextIconIncrement
-      end
-    end
-  end
-
-  if chainCountAboveLimit > 0 then
-    local cardImage = self.theme:chainImage(0)
-    GraphicsUtil.draw(cardImage, x, y, 0, iconSize / icon_width, iconSize / icon_height)
-    GraphicsUtil.printf(chainCountAboveLimit, x + iconToTextSpacing, y - 2, consts.CANVAS_WIDTH, "left", nil, 1)
-  end
-
-  local xCombo = x + column2Distance
-
-  for i = 4, 72 do
-    if analytic.data.used_combos[i] and analytic.data.used_combos[i] > 0 then
-      local cardImage = self.theme:comboImage(i)
-      if cardImage then
-        icon_width, icon_height = cardImage:getDimensions()
-        GraphicsUtil.draw(cardImage, xCombo, yCombo, 0, iconSize / icon_width, iconSize / icon_height)
-        GraphicsUtil.printf(analytic.data.used_combos[i], xCombo + iconToTextSpacing, yCombo - 2, consts.CANVAS_WIDTH, "left", nil, 1)
-        yCombo = yCombo + nextIconIncrement
-      end
-    end
-  end
-
-  GraphicsUtil.setFont(GraphicsUtil.getGlobalFont())
-end
-
-function PlayerStack:drawMoveCount()
-  local moveNumber
-  self:drawLabel(self.assets.moves, GAME.theme.moveLabel_Pos, GAME.theme.moveLabel_Scale, false, true)
-  if self.engine.stackOverConditions[MatchRules.StackOverConditions.SWAPS] then
-    moveNumber = self.engine.stackOverConditions[MatchRules.StackOverConditions.SWAPS] - self.engine.swapCount
-  else
-    moveNumber = self.engine.swapCount
-  end
-  self:drawNumber(moveNumber, themes[config.theme].move_Pos, themes[config.theme].move_Scale, true)
 end
 
 local function shouldFlashForFrame(frame)

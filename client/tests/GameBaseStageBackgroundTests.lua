@@ -2,6 +2,8 @@ local GameBaseScene = require("client.src.scenes.GameBaseScene")
 local Animator = require("client.src.graphics.Animator")
 local Stage = require("client.src.mods.Stage")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
+local ImageContainer = require("client.src.ui.ImageContainer")
+local Layout = require("client.src.ui.Layout")
 local consts = require("common.engine.consts")
 
 local TEST_DATA = "client/tests/StageBackgroundTestData/"
@@ -61,8 +63,13 @@ end
 
 -- The theme's background overlay sits over the stage background, drawn at the 1280x720 size backgrounds are made for
 local function testDrawsTheThemesBackgroundOverlayAtTheDesignSize()
-  local overlay = themes[config.theme].images.bg_overlay
-  assert(overlay, "The default theme should have a background overlay")
+  local images = themes[config.theme].images
+  local themeOverlay = images.bg_overlay
+  local overlay = ImageContainer({
+    image = love.graphics.newImage(love.image.newImageData(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)),
+    layoutRules = {sizing = Layout.fixedSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)}
+  })
+  images.bg_overlay = overlay
   local game = gameOnStage("StaticStage")
   game.stageBackground.draw = function() end
   local drawnWidth, drawnHeight
@@ -74,6 +81,7 @@ local function testDrawsTheThemesBackgroundOverlayAtTheDesignSize()
   end
   local ok, err = pcall(game.drawBackground, game)
   GraphicsUtil.draw = draw
+  images.bg_overlay = themeOverlay
   assert(ok, err)
 
   assert(drawnWidth == consts.CANVAS_WIDTH and drawnHeight == consts.CANVAS_HEIGHT,

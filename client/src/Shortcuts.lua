@@ -117,23 +117,23 @@ local function modifyWinCounts(functionIndex)
     local players = battleRoom.players
     if players[1] then
       if functionIndex == 1 then -- Add to P1's win count
-        players[1].modifiedWins = math.max(0, players[1].modifiedWins + 1)
+        players[1]:setModifiedWins(players[1].modifiedWins + 1)
       end
       if functionIndex == 2 then -- Subtract from P1's win count
-        players[1].modifiedWins = math.max(0, players[1].modifiedWins - 1)
+        players[1]:setModifiedWins(players[1].modifiedWins - 1)
       end
     end
     if players[2] then
       if functionIndex == 3 then -- Add to P2's win count
-        players[2].modifiedWins = math.max(0, players[2].modifiedWins + 1)
+        players[2]:setModifiedWins(players[2].modifiedWins + 1)
       end
       if functionIndex == 4 then -- Subtract from P2's win count
-        players[2].modifiedWins = math.max(0, players[2].modifiedWins - 1)
+        players[2]:setModifiedWins(players[2].modifiedWins - 1)
       end
     end
     if functionIndex == 5 then -- Reset key
       for i = 1, #players do
-        players[i].modifiedWins = 0
+        players[i]:setModifiedWins(0)
       end
     end
   end

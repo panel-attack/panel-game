@@ -55,6 +55,21 @@ local function testAReplayPlaysAndCanBePaused()
   logger.trace("passed test testAReplayPlaysAndCanBePaused")
 end
 
+-- The attack engine of a training match has no health to show
+local function testATrainingReplayPlays()
+  local trainingReplayPath = "common/tests/engine/replays/3x2TrainingModeGarbageMatch.json"
+  local game = ReplayGameScene.createFromReplay(ReplayV3.createFromTable(FileUtils.readJsonFile(trainingReplayPath), true))
+  local match = game.match
+  local clock = match.engine.clock
+
+  game:update(1 / 60)
+
+  assert(match.stacks[2].engine.healthEngine == nil, "the second stack only attacks")
+  assert(match.engine.clock > clock, "the replay advances")
+  match:deinit()
+  logger.trace("passed test testATrainingReplayPlays")
+end
+
 local function testAdvancingAFrameKeepsThePauseScreen()
   local game = ReplayGameScene.createFromReplay(ReplayV3.createFromTable(FileUtils.readJsonFile(replayPath), true))
   local match = game.match
@@ -220,6 +235,7 @@ end
 
 logger.info("running ReplayGameTests")
 testAReplayPlaysAndCanBePaused()
+testATrainingReplayPlays()
 testAdvancingAFrameKeepsThePauseScreen()
 testRewindingFromTheEndTakesTheWinBack()
 testReachingTheEndAgainCreditsTheWinOnce()

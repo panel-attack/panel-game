@@ -578,24 +578,25 @@ function ClientMatch:matchelementOriginY()
   return y
 end
 
-function ClientMatch:drawMatchLabel(drawable, themePositionOffset, scale)
+-- Returns where a theme's label for the whole match is drawn
+---@param image love.Texture
+---@param themePositionOffset number[]
+---@param scale number
+---@return number x
+---@return number y
+function ClientMatch:getMatchLabelPosition(image, themePositionOffset, scale)
   local x = self:matchelementOriginX() + themePositionOffset[1]
   local y = self:matchelementOriginY() + themePositionOffset[2]
 
   if themes[config.theme]:offsetsAreFixed() then
-    x = x - math.floor(drawable:getWidth() * 0.5 * scale)
-  else 
+    x = x - math.floor(image:getWidth() * 0.5 * scale)
   end
-  GraphicsUtil.draw(drawable, x, y, 0, scale, scale)
+  return x, y
 end
 
-function ClientMatch:drawMatchTime(timeString, themePositionOffset, scale)
-  local x = self:matchelementOriginX() + themePositionOffset[1]
-  local y = self:matchelementOriginY() + themePositionOffset[2]
-  GraphicsUtil.draw_time(timeString, x, y, scale)
-end
-
-function ClientMatch:drawTimer()
+-- Returns the time as the match shows it
+---@return string text of the time played, or left in a match with a time limit
+function ClientMatch:getTimeText()
   local frames = 0
   local stack = self.stacks[1]
   if stack ~= nil and stack.engine.stopWatch ~= nil and tonumber(stack.engine.stopWatch) ~= nil then
@@ -609,27 +610,17 @@ function ClientMatch:drawTimer()
     end
   end
 
-  local timeString = frames_to_time_string(frames, self.engine.ended)
-
-  self:drawMatchLabel(themes[config.theme].images.IMG_time, themes[config.theme].timeLabel_Pos, themes[config.theme].timeLabel_Scale)
-  self:drawMatchTime(timeString, themes[config.theme].time_Pos, themes[config.theme].time_Scale)
+  return frames_to_time_string(frames, self.engine.ended)
 end
 
-function ClientMatch:drawMatchType()
-  local matchImage = nil
-  if self.ranked then
-    matchImage = themes[config.theme].images.IMG_ranked
-  else
-    matchImage = themes[config.theme].images.IMG_casual
+-- Returns if the match is one of a room, which is ranked or casual
+---@return boolean
+function ClientMatch:isRankedOrCasual()
+  local isVersus = self.stackInteraction == GameModes.StackInteractions.VERSUS or self.replay.metadata.gameModeName == "VS"
+  if not isVersus then
+    return false
   end
-
-  self:drawMatchLabel(matchImage, themes[config.theme].matchtypeLabel_Pos, themes[config.theme].matchtypeLabel_Scale)
-end
-
-function ClientMatch:drawCommunityMessage()
-  if not DebugSettings.showStackDebugInfo() then
-    GraphicsUtil.printf(join_community_msg or "", 0, 668, consts.CANVAS_WIDTH, "center")
-  end
+  return self.ranked or tableUtils.trueForAll(self.players, MatchParticipant.isHuman)
 end
 
 local function isRollbackActive(stack)
@@ -708,14 +699,6 @@ function ClientMatch:render()
     end
 
     self:renderAttacksAndEffects()
-
-    if self.stackInteraction == GameModes.StackInteractions.VERSUS or self.replay.metadata.gameModeName == "VS" then
-      if tableUtils.trueForAll(self.players, MatchParticipant.isHuman) or self.ranked then
-        self:drawMatchType()
-      end
-    end
-
-    self:drawTimer()
   end
 end
 

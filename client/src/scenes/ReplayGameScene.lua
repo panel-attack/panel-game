@@ -5,8 +5,6 @@ local consts = require("common.engine.consts")
 local util = require("common.lib.util")
 local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
-local prof = require("common.lib.zoneProfiler")
-local DebugSettings = require("client.src.debug.DebugSettings")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local PauseScreen = require("client.src.scenes.components.PauseScreen")
 
@@ -154,29 +152,8 @@ function ReplayGameScene:customDraw()
   GraphicsUtil.printf(playbackText, textPos[0], textPos[1], consts.CANVAS_WIDTH, "center", nil, 1, 10)
 end
 
-function ReplayGameScene:drawHUD()
-  for i, stack in ipairs(self.match.stacks) do
-    if config.show_ingame_infos then
-      stack:drawScore()
-      stack:drawSpeed()
-      prof.push("Stack:drawMultibar")
-      stack:drawMultibar()
-      prof.pop("Stack:drawMultibar")
-    end
-
-    if stack.player then
-      stack:drawPlayerName()
-      stack:drawWinCount()
-      stack:drawRating()
-    end
-
-    stack:drawLevel()
-    if stack.analytic and not DebugSettings.showStackDebugInfo() then
-      prof.push("Stack:drawAnalyticData")
-      stack:drawAnalyticData()
-      prof.pop("Stack:drawAnalyticData")
-    end
-  end
+function ReplayGameScene:isCommunityShown()
+  return false
 end
 
 -- A replay has no battle room to credit its winners, so it credits them itself, showing the win count after the match

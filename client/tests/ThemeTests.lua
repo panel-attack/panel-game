@@ -297,6 +297,45 @@ local textColorsNotByNameReason = reasonConfigIsInvalid('{"version": 4, "id": "C
 assert(textColorsNotByNameReason and textColorsNotByNameReason:find("textColors", 1, true),
        "text colors that aren't colors by name should make the theme invalid, got: " .. tostring(textColorsNotByNameReason))
 
+local function assertTeamColor(theme, teamNumber, expected)
+  local color = theme:getTeamColor(teamNumber)
+  assert(color[1] == expected[1] and color[2] == expected[2] and color[3] == expected[3],
+         "team " .. teamNumber .. " has the color " .. table.concat(color, " "))
+end
+
+-- A theme's own team colors replace the default theme's, and a team after them has the default color
+local function aThemesOwnTeamColorsAreUsed()
+  local path = Theme.themeDirectoryPath .. "OwnTeamColors"
+  love.filesystem.createDirectory(path)
+  love.filesystem.write(path .. "/config.json", '{"version": 4, "id": "OwnTeamColors", "teamColors": [[0.1, 0.2, 0.3]]}')
+  local theme = Theme(path, "OwnTeamColors")
+  assert(theme:validate())
+  theme:json_init()
+  assertTeamColor(theme, 1, {0.1, 0.2, 0.3})
+  assertTeamColor(theme, 2, {1, 1, 1})
+  recursiveRemoveDirectory(path)
+end
+
+local function theDefaultThemeColorsFourTeams()
+  local theme = Theme(Theme.defaultThemeDirectoryPath, "DefaultTeamColors")
+  for i = 1, 4 do
+    local color = theme:getTeamColor(i)
+    assert(color[1] < 1 or color[2] < 1 or color[3] < 1, "team " .. i .. " is white")
+  end
+  assertTeamColor(theme, 5, {1, 1, 1})
+  assertTeamColor(theme, 99, {1, 1, 1})
+end
+
+aThemesOwnTeamColorsAreUsed()
+theDefaultThemeColorsFourTeams()
+
+local shortTeamColorReason = reasonConfigIsInvalid('{"version": 4, "id": "ConfigCheck", "teamColors": [[1, 0, 0], [1, 0]]}')
+assert(shortTeamColorReason and shortTeamColorReason:find("color 2 of its teamColors", 1, true), tostring(shortTeamColorReason))
+local teamColorsNotAListReason = reasonConfigIsInvalid('{"version": 4, "id": "ConfigCheck", "teamColors": "red"}')
+assert(teamColorsNotAListReason and teamColorsNotAListReason:find("teamColors", 1, true), tostring(teamColorsNotAListReason))
+local wordAsDefaultReason = reasonConfigIsInvalid('{"version": 4, "id": "ConfigCheck", "defaultTeamColor": "white"}')
+assert(wordAsDefaultReason and wordAsDefaultReason:find("defaultTeamColor", 1, true), tostring(wordAsDefaultReason))
+
 local twoProblemsReason = reasonConfigIsInvalid('{"version": 4, "id": "ConfigCheck", "fonts": {"title": "fonts/Own.ttf", ' ..
                                                 '"body": "fonts/Missing.ttf"}, "textColors": {"caption": [1, 0, 0]}}')
 assert(twoProblemsReason and twoProblemsReason:find("title", 1, true) and twoProblemsReason:find("fonts/Missing.ttf", 1, true)

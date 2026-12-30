@@ -17,11 +17,11 @@ local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
 local FileUtils = require("client.src.FileUtils")
 local ClientStack = require("client.src.ClientStack")
-local MatchRules = require("common.data.MatchRules")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local InputSource = require("client.src.input.InputSource")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local LobbyScene = require("client.src.scenes.LobbyScene")
+local MatchHUD = require("client.src.scenes.components.MatchHUD")
 local PauseScreen = require("client.src.scenes.components.PauseScreen")
 
 local LEAVE_HINT_SECONDS = 3
@@ -42,6 +42,7 @@ local SECONDS_BEFORE_BACK_LEAVES = 2
 ---@field droppedFrameCount integer
 ---@field lastPlayTime number? the love.timer time a local player was last still in the match
 ---@field match ClientMatch
+---@field matchHUD MatchHUD? over the match, drawn below the theme's foreground overlay
 ---@field customDraw (fun(self: GameBaseScene))?
 ---@field stage Stage
 ---@field stageBackground SceneAnimation the stage's animation, drawing its background image when it has none
@@ -220,7 +221,42 @@ function GameBaseScene:load()
 
   self:customLoad()
 
+  self:createMatchHUD()
   self:createPauseScreen()
+end
+
+-- Creates what is over and around the stacks, which are in their places by now
+function GameBaseScene:createMatchHUD()
+  local stackHUDs = {}
+  for i, stack in ipairs(self.match.stacks) do
+    stackHUDs[i] = ui.StackHUD({stack = stack})
+    self:addStackParts(stackHUDs[i])
+  end
+  local matchHUD = MatchHUD({match = self.match, showsTime = self:isTimeShown(), stackHUDs = stackHUDs})
+  if self:isCommunityShown() then
+    matchHUD:addSpectators()
+    matchHUD:addCommunityMessage()
+  end
+  self.matchHUD = matchHUD
+end
+
+-- Creates them again, with the pictures the theme has now
+function GameBaseScene:onThemeReloaded()
+  self:createMatchHUD()
+end
+
+-- Adds what this kind of match shows around a stack
+---@param stackHUD StackHUD
+function GameBaseScene:addStackParts(stackHUD)
+  stackHUD:addProgress()
+  if config.show_ingame_infos then
+    stackHUD:addMultibar()
+  end
+  if stackHUD.stack.player then
+    stackHUD:addRating()
+  end
+  stackHUD:addLevel()
+  stackHUD:addStatistics()
 end
 
 -- Creates the pause screen with its menu, shown while the match is paused
@@ -577,9 +613,15 @@ function GameBaseScene:loadStageBackground()
   self.stageBackground = SceneAnimation(Stage.ANIMATED_BACKGROUND_FILE, self.stage.path, self.animator, image)
 end
 
--- Plays the stage's background on the scene's animator and advances it, see Scene.updateAnimations
+-- Plays the stage's background on the scene's animator and advances it, see Scene.updateAnimations, and brings what is written
+-- over the match up to date
 ---@param dt number seconds since the last update
 function GameBaseScene:updateAnimations(dt)
+  local matchHUD = self.matchHUD
+  if matchHUD then
+    matchHUD:update(dt)
+    matchHUD:layOut()
+  end
   self.stageBackground:play(self.animator)
   Scene.updateAnimations(self, dt)
 end
@@ -643,38 +685,9 @@ function GameBaseScene:drawForegroundOverlay()
 end
 
 function GameBaseScene:drawHUD()
-  if not self.match.isPaused then
-    for i, stack in ipairs(self.match.stacks) do
-      if stack.engine.stackOverConditions[MatchRules.StackOverConditions.SWAPS] then
-        stack:drawMoveCount()
-      end
-      if config.show_ingame_infos then
-        if not stack.engine.stackOverConditions[MatchRules.StackOverConditions.SWAPS] then
-          stack:drawScore()
-          stack:drawSpeed()
-        end
-        stack:drawMultibar()
-      end
-
-      if stack.player then
-        stack:drawPlayerName()
-        stack:drawWinCount()
-        stack:drawRating()
-      end
-
-      stack:drawLevel()
-      if stack.analytic and not DebugSettings.showStackDebugInfo() then
-        stack:drawAnalyticData()
-      end
-    end
-
-    local battleRoom = GAME.battleRoom
-    local isSpectatorSpaceFreeOfDebugInfo = not DebugSettings.showStackDebugInfo()
-    if isSpectatorSpaceFreeOfDebugInfo and battleRoom and battleRoom.spectatorString then
-      GraphicsUtil.print(battleRoom.spectatorString, themes[config.theme].spectators_Pos[1], themes[config.theme].spectators_Pos[2])
-    end
-
-    self:drawCommunityMessage()
+  local matchHUD = self.matchHUD
+  if matchHUD then
+    matchHUD:draw()
   end
 end
 
@@ -723,6 +736,18 @@ function GameBaseScene:genericOnMatchEnded(match)
   if self.saveReplay then
     FileUtils.saveReplay(match.replay)
   end
+end
+
+-- Override this method in subclasses to leave out the time
+---@return boolean
+function GameBaseScene:isTimeShown()
+  return true
+end
+
+-- Returns if the match shows who watches it and where to meet other players
+---@return boolean
+function GameBaseScene:isCommunityShown()
+  return true
 end
 
 -- Override this method in subclasses to disable taunt sounds

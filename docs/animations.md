@@ -75,7 +75,7 @@ The elements drawn from a UI style file, and the states each can be in:
 | `ReplayCardPlayerDetails.json` | The fill behind one player on the replay browser's card: their character's icon, their name and their details in a line | none |
 | `ReplayWonChip.json` | The chip at the right of the player who won on the replay browser's card | none |
 | `Notification.json` | The card of a message that slides in from the right edge, and of a hold that opens a bug report | none |
-| `BackingPanel.json` | The box every other file's boxes are made of, from its templates `Box`, `BoxRim` and the fully round `Round`, and itself the dark panel under text that sits on the menu background: System info's lines and the input configuration's section headings | none |
+| `BackingPanel.json` | The box every other file's boxes are made of, from its templates `Box`, `BoxRim` and the fully round `Round`, and itself the dark panel under text that sits on a menu's background or a match's stage: System info's lines, the input configuration's section headings and a match's time and win counts | none |
 | `PuzzleGoalDisplay.json` | The box beside a puzzle with what it asks for | `default`, `highlighted` (just after the puzzle starts) |
 | `PuzzleHelpDisplay.json` | The box beside a puzzle with its help text and hints | none |
 | `PuzzleHierarchyDisplay.json` | The box naming the sets a puzzle is in | none |

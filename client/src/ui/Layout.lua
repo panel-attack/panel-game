@@ -42,13 +42,17 @@ function Layout.grow(min, max)
   return {type = "grow", min = min, max = max}
 end
 
--- The floating rule pinning a point of the element to the same point of its parent, moved by the offset
+-- The floating rule pinning a point of the element to the same point of its parent, or to another one, moved by the offset
 ---@param point LayoutAttachPoint
 ---@param x number?
 ---@param y number?
+---@param parentPoint LayoutAttachPoint? the same point when nil
 ---@return LayoutFloating
-function Layout.floatAt(point, x, y)
-  return {attachTo = "parent", attachPoints = {element = point, parent = point}, offset = {x = x or 0, y = y or 0}}
+function Layout.floatAt(point, x, y, parentPoint)
+  local attachPoints = {element = point, parent = parentPoint or point}
+  local offsetX = x or 0
+  local offsetY = y or 0
+  return {attachTo = "parent", attachPoints = attachPoints, offset = {x = offsetX, y = offsetY}}
 end
 
 -- Sizing rules fixing both axes

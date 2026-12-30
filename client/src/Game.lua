@@ -921,7 +921,6 @@ function Game:setLanguage(lang_code)
     GraphicsUtil.setGlobalFont(languageFont.fontPath, NO_FALLBACK_PATHS, languageFont.fontSize, self:newCanvasSnappedScale())
   end
 
-  Localization:refresh_global_strings()
 end
 
 -- Opens the debug settings over the game, or closes them; nothing while something else is open over it

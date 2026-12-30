@@ -43,6 +43,8 @@ local flags = {
 ---@field fontFiles table<ThemeFontName, string> the theme's own font files by font name, relative to its folder
 ---@field fontPathsByLanguage table<string, table<ThemeFontName, {fontPath: string, fallbackPaths: string[]}>> see getFontPathWithFallbacks
 ---@field textColors table<ThemeTextColorName, number[]> the theme's own text colors by name, each red, green and blue from 0 to 1
+---@field teamColors number[][]? the theme's own colors of the first teams, see Theme:getTeamColor
+---@field defaultTeamColor number[]? the theme's own color of the teams after those
 ---@field defaultStage Stage
 ---@field colors table<string, number[]> color palette where each value is an RGBA array of four numbers (0-1 range)
 ---@field menuImages table<string, love.Texture> the menu images loadMenuImage loaded by path, each loaded once until the theme
@@ -118,12 +120,6 @@ function Theme:configurableKeys()
   result["levelLabel_Scale"] = "number"
   result["level_Pos"] = "table"
   result["level_Scale"] = "number"
-  result["winLabel_Pos"] = "table"
-  result["winLabel_Scale"] = "number"
-  result["win_Pos"] = "table"
-  result["win_Scale"] = "number"
-  result["name_Pos"] = "table"
-  result["name_Font_Size"] = "number"
   result["ratingLabel_Pos"] = "table"
   result["ratingLabel_Scale"] = "number"
   result["rating_Pos"] = "table"
@@ -166,8 +162,6 @@ function Theme:loadVersion1DefaultValues()
   self.timeLabel_Scale = 2
   self.time_Pos = {26, 26} -- the position of the timer
   self.time_Scale = 2 -- the scale size of the timer
-  self.name_Pos = {20, -30}
-  self.name_Font_Size = 12
   self.moveLabel_Pos = {468, 170}
   self.moveLabel_Scale = 2
   self.move_Pos = {40, 34} -- the position of the move
@@ -184,10 +178,6 @@ function Theme:loadVersion1DefaultValues()
   self.levelLabel_Scale = 2
   self.level_Pos = {112, 66} -- the position of the level
   self.level_Scale = 1 -- the scale size of the level
-  self.winLabel_Pos = {10, 190}
-  self.winLabel_Scale = 2
-  self.win_Pos = {40, 220}
-  self.win_Scale = 2
   self.ratingLabel_Pos = {5, 140}
   self.ratingLabel_Scale = 2
   self.rating_Pos = {38, 160}
@@ -220,8 +210,6 @@ function Theme:loadVersion2DefaultValues()
   -- All of the default values below are legacy "version 2" values, the modern values are are loaded from the default theme config file
   self.timeLabel_Pos = {-4, 2}
   self.time_Pos = {26, 26} -- the position of the timer
-  self.name_Pos = {20, -30}
-  self.name_Font_Size = 12
   self.scoreLabel_Pos = {104, 25}
   self.score_Pos = {116, 34} -- the position of the score
   self.speedLabel_Pos = {104, 42}
@@ -233,8 +221,6 @@ function Theme:loadVersion2DefaultValues()
   self.ratingLabel_Pos = {0, 140}
   self.rating_Pos = {38, 162}
   self.spectators_Pos = {547, 460}
-  self.winLabel_Pos = {10, 190}
-  self.win_Pos = {40, 212}
   self.moveLabel_Scale = 1
   self.moveLabel_Pos = {468, 170}
   self.move_Scale = 1 -- the scale size of the move
@@ -251,8 +237,6 @@ function Theme:loadVersion3DefaultValues()
     self.time_Scale = 0.70
     self.time_Pos = {640, 8}
     self.spectators_Pos = {546, 460}
-    self.name_Pos = {184, -108}
-    self.name_Font_Size = 20
     self.levelLabel_Scale = 1
     self.levelLabel_Pos = {318, 0}
     self.level_Scale = 1
@@ -273,10 +257,6 @@ function Theme:loadVersion3DefaultValues()
     self.ratingLabel_Pos = {310, 180}
     self.rating_Scale = 0.5
     self.rating_Pos = {355, 206}
-    self.winLabel_Scale = 1
-    self.winLabel_Pos = {318, -246}
-    self.win_Scale = 0.75
-    self.win_Pos = {260, -112}
     self.gameover_text_Pos = {640, 60}
     self.healthbar_frame_Pos = {-51, -12}
     self.healthbar_frame_Scale = 1
@@ -567,6 +547,38 @@ function Theme:applyTextColors()
   end
 end
 
+-- Adds to the problems each way the team colors of the theme's config aren't three numbers each
+---@param configData table the theme's config as read from its file
+---@param problems string[]
+function Theme:addTeamColorProblems(configData, problems)
+  local configPath = self.path .. "/config.json"
+  local teamColors = configData.teamColors
+  if teamColors ~= nil and type(teamColors) ~= "table" then
+    problems[#problems + 1] = configPath .. " needs its teamColors as a list of colors: the first team's, the second team's and so on"
+    teamColors = nil
+  end
+  for i, color in ipairs(teamColors or {}) do
+    if not tableUtils.isNumbers(color, 3) then
+      problems[#problems + 1] = configPath .. " needs three numbers from 0 to 1 for color " .. i ..
+        " of its teamColors: its red, green and blue"
+    end
+  end
+  if configData.defaultTeamColor ~= nil and not tableUtils.isNumbers(configData.defaultTeamColor, 3) then
+    problems[#problems + 1] = configPath .. " needs three numbers from 0 to 1 for its defaultTeamColor: its red, green and blue"
+  end
+end
+
+-- Returns the color of a team, the default theme's if the theme has none of its own: the default color for the teams after
+-- those with a color.
+---@param teamNumber integer 1 for the team at the left, which the local player is in, then as the teams are shown
+---@return number[] color its red, green and blue from 0 to 1
+function Theme:getTeamColor(teamNumber)
+  local defaultConfig = getDefaultThemeConfig()
+  local teamColors = self.teamColors or defaultConfig.teamColors
+  local defaultTeamColor = self.defaultTeamColor or defaultConfig.defaultTeamColor
+  return teamColors[teamNumber] or defaultTeamColor
+end
+
 -- Returns the first font file in the theme's folder by name, nil when it has none
 ---@return string? file the file's name in the theme's folder
 function Theme:findFolderFontFile()
@@ -780,7 +792,7 @@ function Theme:loadIngameLabels()
 
   self.images.IMG_time = self:load_theme_img("time")
   self.images.IMG_moves = self:load_theme_img("moves")
-  self.images.IMG_wins = self:load_theme_img("wins")
+  self.images.IMG_heart = self:load_theme_img("heart")
 
   self.images.IMG_casual = self:load_theme_img("casual")
   self.images.IMG_ranked = self:load_theme_img("ranked")
@@ -1094,6 +1106,8 @@ function Theme:applyJSONData(read_data)
   self.fontFiles = read_data.fonts or {}
   self.fontPathsByLanguage = {}
   self.textColors = read_data.textColors or {}
+  self.teamColors = read_data.teamColors
+  self.defaultTeamColor = read_data.defaultTeamColor
   self.version = self:versionForJSONVersion(read_data.version)
 end
 
@@ -1356,6 +1370,7 @@ function Theme:validate()
   local problems = {}
   self:addFontProblems(configData.fonts, problems)
   self:addTextColorProblems(configData.textColors, problems)
+  self:addTeamColorProblems(configData, problems)
   self:addUIStyleFileProblems(problems)
   self:addLeaguePicturesFileProblems(problems)
   if #problems > 0 then
@@ -1426,16 +1441,6 @@ end
 
 function Theme:playMoveSfx()
   SoundController:playSfx(self.sounds.menu_move)
-end
-
----@return love.Texture
-function Theme:getWinsLabel()
-  index = index or 1
-  if not self.images.IMG_wins then
-    self:loadIngameLabels()
-  end
-
-  return self.images.IMG_wins
 end
 
 ---@return love.Texture
@@ -1639,7 +1644,6 @@ function Theme:getIngameAssetPack(index)
     frame = self:getFrame(index),
     wall = self:getWall(index),
     multibar = self:getMultibar(index),
-    wins = self:getWinsLabel(),
     moves = self:getMovesLabel(),
   }
 
@@ -1651,12 +1655,14 @@ function Theme:reload()
   self:json_init()
   self:graphics_init()
 
-  local match = GAME.navigationStack:getActiveScene().match
+  local scene = GAME.navigationStack:getActiveScene()
+  local match = scene.match
   if match then
     for i, stack in ipairs(match.stacks) do
       stack:assignAssets(self:getIngameAssetPack(stack.renderIndex))
     end
   end
+  scene:onThemeReloaded()
 end
 
 return Theme

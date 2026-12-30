@@ -1,186 +1,209 @@
 local PATH = (...):gsub('%.[^%.]+$', '')
-local UIElement = require(PATH .. ".UIElement")
+local UiElement = require(PATH .. ".UIElement")
+local Layout = require(PATH .. ".Layout")
 local class = require("common.lib.class")
+local consts = require("common.engine.consts")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
+local StackLayout = require("client.src.graphics.StackLayout")
+
+local HEIGHT_AT_USUAL_SCALE = 589
+local LEFTOVER_FONT_SIZE = 20
+local LONGEST_SHAKE_IN_IMAGE_HEIGHTS = 3
+local LONGEST_STOP_IN_IMAGE_HEIGHTS = 1.5
 
 ---@class MultibarElementOptions : UiElementOptions
----@field stack ClientStack The client stack to get multibar data from
----@field framePos {[1]: number, [2]: number} Frame position offset relative to element
----@field barPos {[1]: number, [2]: number} Bar position offset relative to element
----@field overtimePos {[1]: number, [2]: number} Overtime text position offset relative to element
----@field frameScale number Scale for the frame
----@field barScale number Scale for the bars
----@field overtimeDecimals number Decimals for overtime display
+---@field stack ClientStack
 
+-- The multibar beside a stack, where its theme places it: how long the stack stays alive while topped out. It floats there in a
+-- parent that covers the canvas, so it is created once the stack has its place.
 ---@class MultibarElement : UiElement
 ---@field stack ClientStack
----@field framePos {[1]: number, [2]: number}
----@field barPos {[1]: number, [2]: number}
----@field overtimePos {[1]: number, [2]: number}
----@field frameScale number
----@field barScale number
----@field overtimeDecimals number
----@field frameAsset love.Texture
----@field healthAsset love.Texture
----@field shakeAsset love.Texture
----@field stopAsset love.Texture
----@field preStopAsset love.Texture
----@field healthQuad love.Quad
----@field shakeQuad love.Quad
----@field stopQuad love.Quad
----@field preStopQuad love.Quad
----@field multiBarFrameCount number
----@field multiBarMaxHeight number
+---@field x number on the canvas
+---@field y number on the canvas
+---@field barQuad love.Quad of the part of an image that a bar shows
+---@field longestStopTime integer since the stack last had none
+---@field longestPreStopTime integer since the stack last had none
 ---@overload fun(options: MultibarElementOptions): MultibarElement
 local MultibarElement = class(
-  function(self, options)
-    self.stack = options.stack
-    
-    self.framePos = options.framePos
-    self.barPos = options.barPos
-    self.overtimePos = options.overtimePos
-    
-    self.frameScale = options.frameScale
-    self.barScale = options.barScale
-    self.overtimeDecimals = options.overtimeDecimals
-    
-    self.frameAsset = self.stack.assets.multibar.frameAbsolute
-    self.healthAsset = self.stack.assets.multibar.health
-    self.shakeAsset = self.stack.assets.multibar.shake
-    self.stopAsset = self.stack.assets.multibar.stop
-    self.preStopAsset = self.stack.assets.multibar.preStop
-    
-    local width, height = self.healthAsset:getDimensions()
-    self.healthQuad = GraphicsUtil:newRecycledQuad(0, 0, width, height, width, height)
-    width, height = self.preStopAsset:getDimensions()
-    self.preStopQuad = GraphicsUtil:newRecycledQuad(0, 0, width, height, width, height)
-    width, height = self.stopAsset:getDimensions()
-    self.stopQuad = GraphicsUtil:newRecycledQuad(0, 0, width, height, width, height)
-    width, height = self.shakeAsset:getDimensions()
-    self.shakeQuad = GraphicsUtil:newRecycledQuad(0, 0, width, height, width, height)
-    self.multiBarFrameCount = self.stack.multiBarFrameCount
-    self.multiBarMaxHeight = 589 * (self.stack.gfxScale / 3) * self.barScale
-    self.leftoverTimeDecimals = self.overtimeDecimals
-  end,
-  UIElement
-)
+---@param self MultibarElement
+---@param options MultibarElementOptions
+function(self, options)
+  self.stack = options.stack
+  self.barQuad = love.graphics.newQuad(0, 0, 1, 1, 1, 1)
+  self.longestStopTime = 0
+  self.longestPreStopTime = 0
+  self:placeBesideStack()
+end, UiElement)
+
 MultibarElement.TYPE = "MultibarElement"
 
----Draws a bar at the specified relative position within the element
----@param image love.Texture The bar image
----@param quad love.Quad The quad for the bar
----@param relativeBarPos {[1]: number, [2]: number} Position relative to the element
----@param height number Height of the bar
----@param yOffset number Y offset from the bottom
----@param rotate number Rotation (unused)
----@param scale number Scale factor
-function MultibarElement:drawBar(image, quad, relativeBarPos, height, yOffset, rotate, scale)
+-- Returns how large the stack is compared to the usual size, which themes give their positions and scales for
+---@return number
+function MultibarElement:getStackScale()
+  return self.stack.gfxScale / StackLayout.USUAL_SCALE
+end
+
+-- Returns where on the canvas a position is that the theme gives for a part of the multibar, which goes where the stack is,
+-- unlike the labels
+---@param themePosition number[]
+---@return number x
+---@return number y
+function MultibarElement:getCanvasPosition(themePosition)
+  local stack = self.stack
+  local position = themePosition
+  if stack.theme:offsetsAreFixed() then
+    local stackScale = self:getStackScale()
+    position = {themePosition[1] * stackScale, themePosition[2] * stackScale}
+  end
+  local distanceFromLabels = (stack.panelOriginY - stack.labelOriginY) * stack.gfxScale
+  return stack:elementOriginXWithOffset(position, false), stack:elementOriginYWithOffset(position, false) + distanceFromLabels
+end
+
+---@return love.Texture
+function MultibarElement:getFrameImage()
+  local images = self.stack.assets.multibar
+  if self.stack.theme.multibar_is_absolute then
+    return images.frameAbsolute
+  end
+  return images.frameRelative
+end
+
+-- Follows the stack to the place and size it has now
+function MultibarElement:placeBesideStack()
+  local stack = self.stack
+  local frameWidth, frameHeight = self:getFrameImage():getDimensions()
+  local scale = stack.theme.healthbar_frame_Scale * self:getStackScale()
+  local x, y = self:getCanvasPosition(stack.theme.healthbar_frame_Pos)
+  if stack.mirror_x == -1 then
+    x = x - frameWidth * scale
+  end
+  self:setFixedSize(frameWidth * scale, frameHeight * scale)
+  self:setLayoutRule("floating", Layout.floatAt("leftTop", x, y))
+  self.x, self.y = x, y
+end
+
+-- Keeps the longest times, which the bars of a relative multibar are measured against
+function MultibarElement:updateSelf()
+  local stopTime, _, preStopTime = self.stack:getSurvivalTimes()
+  if stopTime == 0 then
+    self.longestStopTime = 0
+  end
+  if preStopTime == 0 then
+    self.longestPreStopTime = 0
+  end
+  self.longestStopTime = math.max(self.longestStopTime, stopTime)
+  self.longestPreStopTime = math.max(self.longestPreStopTime, preStopTime)
+end
+
+-- Draws the lower part of the image as high as given, stretching the image if it is too short
+---@param image love.Texture
+---@param x number
+---@param y number of the lower end
+---@param height number
+---@param scale number
+---@param endsAtX boolean if the bar is left of x instead of right of it
+---@param rotation number? in radians, around the upper left corner
+function MultibarElement:drawBar(image, x, y, height, scale, endsAtX, rotation)
+  if height <= 0 then
+    return
+  end
   local imageWidth, imageHeight = image:getDimensions()
-  local barYScale = height / imageHeight
-  local quadY = 0
-  if barYScale < 1 then
-    barYScale = 1
-    quadY = imageHeight - height
+  local shownHeight = math.min(imageHeight, height / scale)
+  self.barQuad:setViewport(0, imageHeight - shownHeight, imageWidth, shownHeight, imageWidth, imageHeight)
+  local left = x
+  if endsAtX then
+    left = x - imageWidth * scale
   end
-  
-  local x = relativeBarPos[1]
-  local y = relativeBarPos[2]
-  
-  quad:setViewport(0, quadY, imageWidth, imageHeight - quadY)
-  
-  GraphicsUtil.drawQuad(image, quad, x, y - height - yOffset, rotate, scale, scale * barYScale, 0, 0, self.stack.mirror_x)
+  GraphicsUtil.drawQuad(image, self.barQuad, left, y - height, rotation or 0, scale, height / shownHeight)
 end
 
----Draws a label at the specified relative position within the element
----@param drawable love.Drawable The drawable to render
----@param relativePos {[1]: number, [2]: number} Position relative to the element
----@param scale number Scale factor
-function MultibarElement:drawLabel(drawable, relativePos, scale)
-  local x = relativePos[1]
-  local y = relativePos[2]
-  GraphicsUtil.draw(drawable, x, y, 0, scale, scale)
-end
+-- Draws the bars as long as their times are, one on top of the other, and the seconds that don't fit as a number
+function MultibarElement:drawAbsoluteBars()
+  local stack = self.stack
+  local theme, images, frameCount = stack.theme, stack.assets.multibar, stack.multiBarFrameCount
+  local stopTime, shakeTime, preStopTime = self.stack:getSurvivalTimes()
+  local x, y = self:getCanvasPosition(theme.multibar_Pos)
+  local scale = theme.multibar_Scale * self:getStackScale()
+  local heightPerFrame = HEIGHT_AT_USUAL_SCALE * scale / frameCount
+  local endsAtX = stack.mirror_x == 1
 
----Draws a string at the specified relative position within the element
----@param text string The text to draw
----@param relativePos {[1]: number, [2]: number} Position relative to the element
----@param fontSize number Font size
-function MultibarElement:drawString(text, relativePos, fontSize)
-  local x = relativePos[1]
-  local y = relativePos[2]
-  
-  if fontSize == nil then
-    fontSize = GraphicsUtil.fontSize
+  local health = math.min(stack.engine.health, frameCount)
+  self:drawBar(images.health, x, y, health * heightPerFrame, scale, endsAtX)
+  y = y - health * heightPerFrame
+
+  if shakeTime > stopTime + preStopTime then
+    self:drawBar(images.shake, x, y, shakeTime * heightPerFrame, scale, endsAtX)
+    return
   end
-  local fontDelta = fontSize - GraphicsUtil.fontSize
-  local screenX = self:getScreenPos()
-  local limit = self:getRoot().layoutRect.width - (screenX + x)
-  local alignment = "left"
-  
-  GraphicsUtil.printf(text, x, y, limit, alignment, nil, nil, fontDelta)
-end
 
----Draws the multibar with all its components
----@param stop_time number Stop time in frames
----@param shake_time number Shake time in frames
----@param pre_stop_time number Pre-stop time in frames
-function MultibarElement:drawMultibar(stop_time, shake_time, pre_stop_time)
-  local relativeFramePos = self.framePos
-  local relativeBarPos = self.barPos
-  local relativeOvertimePos = self.overtimePos
-  
-  self:drawLabel(self.frameAsset, relativeFramePos, self.frameScale * (self.stack.gfxScale / 3))
+  local shownStopTime = math.min(stopTime, frameCount - health)
+  self:drawBar(images.stop, x, y, shownStopTime * heightPerFrame, scale, endsAtX)
+  y = y - shownStopTime * heightPerFrame
+  self:drawBar(images.preStop, x, y, math.min(preStopTime, frameCount - health - shownStopTime) * heightPerFrame, scale, endsAtX)
 
-  local bottomOffset = 0
-
-  local healthHeight = (self.stack.engine.health / self.multiBarFrameCount) * self.multiBarMaxHeight
-  healthHeight = math.min(healthHeight, self.multiBarMaxHeight)
-  self:drawBar(self.healthAsset, self.healthQuad, relativeBarPos, healthHeight, 0, 0, self.barScale)
-
-  bottomOffset = healthHeight
-
-  local stopHeight = 0
-  local preStopHeight = 0
-
-  if shake_time > 0 and shake_time > (stop_time + pre_stop_time) then
-    -- shake is only drawn if it is greater than prestop + stop
-    -- shake is always guaranteed to fit
-    local shakeHeight = (shake_time / self.multiBarFrameCount) * self.multiBarMaxHeight
-    self:drawBar(self.shakeAsset, self.shakeQuad, relativeBarPos, shakeHeight, bottomOffset, 0, self.barScale)
-  else
-    -- stop/prestop are only drawn if greater than shake
-    if stop_time > 0 then
-      stopHeight = math.min(stop_time, self.multiBarFrameCount - self.stack.engine.health) / self.multiBarFrameCount * self.multiBarMaxHeight
-      self:drawBar(self.stopAsset, self.stopQuad, relativeBarPos, stopHeight, bottomOffset, 0, self.barScale)
-
-      bottomOffset = bottomOffset + stopHeight
-    end
-
-    local totalInvincibility = self.stack.engine.health + stop_time + pre_stop_time
-    local remainingSeconds = 0
-    if totalInvincibility > self.multiBarFrameCount then
-      -- total invincibility exceeds what the multibar can display -> fill only the remaining space with prestop
-      preStopHeight = (1 - (self.stack.engine.health + stop_time) / self.multiBarFrameCount) * self.multiBarMaxHeight
-      remainingSeconds = (totalInvincibility - self.multiBarFrameCount) / 60
-    else
-      preStopHeight = pre_stop_time / self.multiBarFrameCount * self.multiBarMaxHeight
-    end
-
-    if pre_stop_time and pre_stop_time > 0 then
-      self:drawBar(self.preStopAsset, self.preStopQuad, relativeBarPos, preStopHeight, bottomOffset, 0, self.barScale)
-    end
-
-    if remainingSeconds > 0 then
-      self:drawString(string.format("%." .. self.leftoverTimeDecimals .. "f", remainingSeconds), relativeOvertimePos, 20)
-    end
+  local leftoverTime = health + stopTime + preStopTime - frameCount
+  if leftoverTime > 0 then
+    self:drawLeftoverSeconds(leftoverTime / consts.FRAMES_PER_SECOND)
   end
 end
 
+-- Writes the seconds that don't fit on the bars where the theme places them
+---@param seconds number
+function MultibarElement:drawLeftoverSeconds(seconds)
+  local theme = self.stack.theme
+  local x, y = self:getCanvasPosition(theme.multibar_LeftoverTime_Pos)
+  local text = string.format("%." .. theme.multibar_LeftoverTime_Decimals .. "f", seconds)
+  local left, width, alignment = x, consts.CANVAS_WIDTH, "left"
+  if theme:offsetsAreFixed() and self.stack.mirror_x == 1 then
+    left, width, alignment = 0, x, "right"
+  end
+  GraphicsUtil.printf(text, left, y, width, alignment, nil, nil, LEFTOVER_FONT_SIZE - GraphicsUtil.fontSize)
+end
+
+-- Draws the health, whose distance down themes give before the labels' origin is scaled, and the other bars as long as their
+-- times are compared to the longest they were
+function MultibarElement:drawRelativeBars()
+  local stack = self.stack
+  local theme, images = stack.theme, stack.assets.multibar
+  local stopTime, shakeTime, preStopTime, peakShakeTime = stack:getSurvivalTimes()
+  local endsAtX = stack.mirror_x == -1
+
+  local healthScale = theme.healthbar_Scale * stack.gfxScale
+  local healthX = self:getCanvasPosition(theme.healthbar_Pos)
+  local distanceFromLabels = (stack.panelOriginY - stack.labelOriginY) * stack.gfxScale
+  local healthY = stack:elementOriginYWithOffset(theme.healthbar_Pos, false) * stack.gfxScale + distanceFromLabels
+  local fullHealthHeight = images.health:getHeight() * healthScale
+  local healthHeight = fullHealthHeight * stack.engine.health / stack:getMaxHealth()
+  self:drawBar(images.health, healthX, healthY + fullHealthHeight, healthHeight, healthScale, endsAtX, theme.healthbar_Rotate)
+
+  local scale = theme.multibar_Scale * self:getStackScale()
+  local x, top = self:getCanvasPosition(theme.multibar_Pos)
+  local y = top + images.shake:getHeight() * scale
+  if shakeTime >= stopTime + preStopTime then
+    local fullShakeHeight = images.shake:getHeight() * scale * LONGEST_SHAKE_IN_IMAGE_HEIGHTS
+    self:drawBar(images.shake, x, y, fullShakeHeight * shakeTime / math.max(1, peakShakeTime), scale, endsAtX)
+    return
+  end
+  local stopHeight = images.stop:getHeight() * scale * LONGEST_STOP_IN_IMAGE_HEIGHTS * stopTime / math.max(1, self.longestStopTime)
+  self:drawBar(images.stop, x, y, stopHeight, scale, endsAtX)
+  local fullPreStopHeight = images.preStop:getHeight() * scale * LONGEST_STOP_IN_IMAGE_HEIGHTS
+  self:drawBar(images.preStop, x, y + stopHeight, fullPreStopHeight * preStopTime / math.max(1, self.longestPreStopTime), scale, endsAtX)
+end
+
+-- Draws the frame with the bars over it at the exact place of the stack, which can be odd while the layout only has even ones
 function MultibarElement:drawSelf()
-  local stop_time = self.stack.engine.stop_time or 0
-  local shake_time = self.stack.engine.shake_time or 0
-  local pre_stop_time = self.stack.engine.pre_stop_time or 0
-  self:drawMultibar(stop_time, shake_time, pre_stop_time)
+  local stack = self.stack
+  local screenX, screenY = self:getScreenPos()
+  local frameScale = stack.theme.healthbar_frame_Scale * self:getStackScale()
+  love.graphics.push("transform")
+  love.graphics.translate(-screenX, -screenY)
+  GraphicsUtil.draw(self:getFrameImage(), self.x, self.y, 0, frameScale, frameScale)
+  if stack.theme.multibar_is_absolute then
+    self:drawAbsoluteBars()
+  else
+    self:drawRelativeBars()
+  end
+  love.graphics.pop()
 end
 
 return MultibarElement

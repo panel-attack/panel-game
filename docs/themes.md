@@ -103,7 +103,9 @@ Like the regular backgrounds they need to be placed inside of the background sub
 
 Background drawn on top of the stage background.  
 Use this to give sufficient background contrast to your other theme elements!  
-Usually this should be a .png that is transparent in most parts.
+Usually this should be a .png that is transparent in most parts.  
+It is optional.
+The time, the win counts, and each player's name and health already have a plate of their own.
 
 #### fg_overlay
 
@@ -333,14 +335,6 @@ Configuration:
 "spectators_Pos": [546, 460],
 ```
 
-##### Player names
-
-The position and font size of the player names are configurable:
-```
-"name_Pos": [184, -108],
-"name_Font_Size": 20,
-```
-
 ##### Game Over text
 
 The position of the "game over" text.
@@ -396,19 +390,10 @@ Configuration:
 "rating_Pos": [355, 206],
 ```
 
-##### Wins
+##### Health
 
-Refers to the `wins` label.  
-Win count itself is drawn from the `numbers_1P` and `numbers_2P` tile maps.  
-Configuration:
-```
-"winLabel_Scale": 1,
-"winLabel_Pos": [318, -246],
-"win_Scale": 0.75,
-"win_Pos": [260, -112],
-```
-
-In the current default config the win label is offscreen to align the wincounts with the background overlay instead.
+`heart` is drawn small beside the health below each stack that has more than 1 health.  
+Recommended size: 80x74px (2x resolution)
 
 ##### Moves
 
@@ -560,6 +545,18 @@ Give them in config.json with `textColors`, each as its red, green and blue from
 
 A color you leave out is the default theme's.  
 Only text in menus and boxes is written in these colors so far: numbers drawn from sprite fonts and a few screens that draw their text directly are not.
+
+### Team colors
+
+Win counts are written in the color of the team. Give the colors in config.json with `teamColors`, the first team's first, each as its red, green and blue from 0 to 1, and with `defaultTeamColor` the color of every team after those:
+
+```json
+"teamColors": [[0.51, 0.64, 1], [1, 0.54, 0.55], [0.45, 0.9, 0.5], [1, 0.85, 0.35]],
+"defaultTeamColor": [1, 1, 1]
+```
+
+The first team is the one at the left, which the local player is in. Without teammates, every player is a team.  
+A theme without `teamColors` or `defaultTeamColor` uses the default theme's.
 
 ### Character selection filters
 

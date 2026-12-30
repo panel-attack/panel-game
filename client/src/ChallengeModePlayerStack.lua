@@ -123,43 +123,28 @@ function ChallengeModePlayerStack:setGarbageTarget(garbageTarget)
   ClientStack.setGarbageTarget(self, garbageTarget)
 end
 
-function ChallengeModePlayerStack:drawScore()
-  -- no fake score for simulated stacks yet
-  -- could be fun for fake 1p time attack vs later on, lol
-end
-
-function ChallengeModePlayerStack:drawMoveCount()
-end
-
-function ChallengeModePlayerStack:drawAnalyticData()
-end
-
-function ChallengeModePlayerStack:drawSpeed()
-  if self.engine.healthEngine then
-    self:drawLabel(self.assets.speed, themes[config.theme].speedLabel_Pos, themes[config.theme].speedLabel_Scale)
-    self:drawNumber(self.engine.healthEngine.currentRiseSpeed, themes[config.theme].speed_Pos, themes[config.theme].speed_Scale)
-  end
+function ChallengeModePlayerStack:getSpeed()
+  local healthEngine = self.engine.healthEngine
+  return healthEngine and healthEngine.currentRiseSpeed
 end
 
 -- rating is substituted for challenge mode difficulty here
-function ChallengeModePlayerStack:drawRating()
-  if self.player.settings.difficulty then
-    self:drawLabel(self.assets.rating, themes[config.theme].ratingLabel_Pos, themes[config.theme].ratingLabel_Scale, true)
-    self:drawNumber(self.player.settings.difficulty, themes[config.theme].rating_Pos, themes[config.theme].rating_Scale)
-  end
+function ChallengeModePlayerStack:getRating()
+  return self.player.settings.difficulty
 end
 
-function ChallengeModePlayerStack:drawLevel()
-  -- no level
-  -- thought about drawing stage number here but it would be
-  -- a) redundant with human player win count
-  -- b) not offset nicely because level is an image, not a number
+-- Returns how much health the stack starts with, the seconds it can stay topped out, or 1 if all it does is attack
+---@return integer
+function ChallengeModePlayerStack:getMaxHealth()
+  local healthEngine = self.engine.healthEngine
+  if not healthEngine then
+    return 1
+  end
+  return healthEngine.maxSecondsToppedOutToLose
 end
 
-function ChallengeModePlayerStack:drawMultibar()
-  if self.engine.healthEngine then
-    self:drawAbsoluteMultibar(0, 0, 0)
-  end
+function ChallengeModePlayerStack:hasMultibar()
+  return self.engine.healthEngine ~= nil
 end
 
 function ChallengeModePlayerStack:drawDebug()

@@ -10,12 +10,6 @@ local FONT_SIZE = 10
 local PLAIN_OUTLINE_COLOR = {0.03, 0.04, 0.12, 0.9}
 local PICTURE_MIDDLE = {0.5, 0.5}
 local SHINE_OVERHANG_IN_TEXT_HEIGHTS = 0.8
----@param position number in points
----@return number # the position on the canvas's pixel grid nearest it, in points
-local function snapToPixel(position)
-  local scale = GAME.globalCanvas:getDPIScale()
-  return math.round(position * scale) / scale
-end
 
 local SHIMMER_SHADER = love.graphics.newShader([[
   varying vec2 textPosition;
@@ -134,7 +128,7 @@ function LeagueRatingCaption:getTextShift()
   local textX = labelX + math.round(self.label:getTextX())
   local textY = labelY + math.round(self.label.paddingTop)
   local inkX, inkY = self:getInkCenter()
-  return snapToPixel(middleX - inkX) - textX, snapToPixel(middleY - inkY) - textY
+  return GraphicsUtil.snapToPixel(middleX - inkX) - textX, GraphicsUtil.snapToPixel(middleY - inkY) - textY
 end
 
 -- Draws the rating shifted onto its middle, see getTextShift

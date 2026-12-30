@@ -218,6 +218,20 @@ function UIElement:setVerticalSizing(vertical)
   self:setLayoutRule("sizing", {horizontal = sizing and sizing.horizontal, vertical = vertical})
 end
 
+-- Returns whether the layout gives the element both its width and its height, as its sizing grows along both axes
+---@return boolean
+function UIElement:hasGrowingSize()
+  local sizing = self.layoutRules.sizing
+  if not sizing then
+    return false
+  end
+  local horizontal, vertical = sizing.horizontal, sizing.vertical
+  if not horizontal or not vertical then
+    return false
+  end
+  return horizontal.type == "grow" and vertical.type == "grow"
+end
+
 -- overridable function to define extra behaviour to the element itself on resize
 function UIElement:onResize()
 end

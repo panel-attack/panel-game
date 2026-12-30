@@ -41,19 +41,20 @@ function Game1pChallengeScene:pauseChanged(match)
   self.statusPanel:setVisibility(not match.isPaused)
 end
 
-function Game1pChallengeScene:drawHUD()
-  if not self.match.isPaused then
-    for i, stack in ipairs(self.match.stacks) do
-      if stack.player and stack.player.human then
-        if config.show_ingame_infos then
-          stack:drawMultibar()
-          stack:drawAnalyticData()
-        end
-      else
-        stack:drawMultibar()
-      end
-    end
+---@param stackHUD StackHUD
+function Game1pChallengeScene:addStackParts(stackHUD)
+  local player = stackHUD.stack.player
+  local isHuman = player ~= nil and player.human
+  if config.show_ingame_infos or not isHuman then
+    stackHUD:addMultibar()
   end
+  if config.show_ingame_infos and isHuman then
+    stackHUD:addStatistics()
+  end
+end
+
+function Game1pChallengeScene:isCommunityShown()
+  return false
 end
 
 return Game1pChallengeScene

@@ -7,6 +7,8 @@ local logger = require("common.lib.logger")
 local LevelPresets = require("common.data.LevelPresets")
 
 local Theme = require("client.src.mods.Theme")
+local StackHUD = require("client.src.ui.StackHUD")
+local StackLayout = require("client.src.graphics.StackLayout")
 
 local function test(func)
   func()
@@ -95,9 +97,9 @@ local function testNewThemeStackGraphics()
   -- disabled because we no longer use origin x to draw that in modern theme versions
   --assert(stack.origin_x == 184)
   assert(stack:elementOriginX(false, false) == stack.origin_x * stack.gfxScale)
-  assert(stack:elementOriginY(false, false) == stack.panelOriginY * stack.gfxScale)
+  assert(stack:elementOriginY(false, false) == stack.labelOriginY * stack.gfxScale)
   assert(stack:elementOriginX(true, false) == stack.origin_x * stack.gfxScale)
-  assert(stack:elementOriginY(true, false) == stack.panelOriginY * stack.gfxScale)
+  assert(stack:elementOriginY(true, false) == stack.labelOriginY * stack.gfxScale)
 end
 
 test(testNewThemeStackGraphics)
@@ -110,12 +112,23 @@ local function testNewThemeStackGraphicsPlayer2()
   -- disabled because we no longer use origin x to draw that in modern theme versions
   --assert(stack.origin_x * stack.gfxScale == 728)
   assert(stack:elementOriginX(false, false) == stack.origin_x * stack.gfxScale)
-  assert(stack:elementOriginY(false, false) == stack.panelOriginY * stack.gfxScale)
+  assert(stack:elementOriginY(false, false) == stack.labelOriginY * stack.gfxScale)
   assert(stack:elementOriginX(true, false) == stack.origin_x * stack.gfxScale)
-  assert(stack:elementOriginY(true, false) == stack.panelOriginY * stack.gfxScale)
+  assert(stack:elementOriginY(true, false) == stack.labelOriginY * stack.gfxScale)
 end
 
 test(testNewThemeStackGraphicsPlayer2)
+
+-- Themes place the labels beside a stack that is 108 units down the canvas, lower than where it is drawn
+local function testLabelsStayWhereThemesPutThem()
+  local match = createEndlessClientMatch(2, defaultTheme)
+  for _, stack in ipairs(match.stacks) do
+    assert(stack:elementOriginYWithOffset({0, 100}, false) == 108 + stack.panelOriginYOffset * stack.gfxScale + 100)
+    assert(stack.frameOriginY * stack.gfxScale < 108)
+  end
+end
+
+test(testLabelsStayWhereThemesPutThem)
 
 -- ORIGIN SHIFT TESTING 
 
@@ -126,7 +139,7 @@ local function testOriginalThemeOffset()
   assert(match ~= nil)
   -- non "score" based values WERE in stack.gfxScale coordinates
   assert(stack:elementOriginXWithOffset({100, 100}, false) == stack.origin_x * stack.gfxScale + 100 * stack.gfxScale)
-  assert(stack:elementOriginYWithOffset({100, 100}, false) == stack.panelOriginY * stack.gfxScale + 100 * stack.gfxScale)
+  assert(stack:elementOriginYWithOffset({100, 100}, false) == stack.labelOriginY * stack.gfxScale + 100 * stack.gfxScale)
   -- legacy score offsets were in absolute coordinates
   assert(stack:elementOriginXWithOffset({100, 100}, true) == legacyScoreX + 100)
   assert(stack:elementOriginYWithOffset({100, 100}, true) == legacyScoreY + 100)
@@ -145,7 +158,7 @@ local function testOriginalThemeOffsetPlayer2()
   assert(match ~= nil)
   -- non "score" based values WERE in stack.gfxScale coordinates, and mirror
   assert(stack:elementOriginXWithOffset({100, 100}, false) == stack.origin_x * stack.gfxScale - 100 * stack.gfxScale)
-  assert(stack:elementOriginYWithOffset({100, 100}, false) == stack.panelOriginY * stack.gfxScale + 100 * stack.gfxScale)
+  assert(stack:elementOriginYWithOffset({100, 100}, false) == stack.labelOriginY * stack.gfxScale + 100 * stack.gfxScale)
   -- legacy score offsets were in absolute coordinates, and did NOT mirror
   assert(stack:elementOriginXWithOffset({100, 100}, true) == legacyScoreXP2 + 100)
   assert(stack:elementOriginYWithOffset({100, 100}, true) == legacyScoreY + 100)
@@ -164,10 +177,9 @@ local function testNewThemeOffset()
   assert(match ~= nil)
   -- non "score" based values in new themes are in absolute coordinates
   assert(stack:elementOriginXWithOffset({100, 100}, false) == stack.origin_x * stack.gfxScale + 100)
-  assert(stack:elementOriginYWithOffset({100, 100}, false) == stack.panelOriginY * stack.gfxScale + 100)
-  -- legacy score offsets in the new themes are the same as above, absolute coordinates from the origin_x / panelOriginY
+  assert(stack:elementOriginYWithOffset({100, 100}, false) == stack.labelOriginY * stack.gfxScale + 100)
   assert(stack:elementOriginXWithOffset({100, 100}, true) == stack.origin_x * stack.gfxScale + 100)
-  assert(stack:elementOriginYWithOffset({100, 100}, true) == stack.panelOriginY * stack.gfxScale + 100)
+  assert(stack:elementOriginYWithOffset({100, 100}, true) == stack.labelOriginY * stack.gfxScale + 100)
 
   -- player 1 doesn't offset by width
   assert(stack:labelOriginXWithOffset({100, 100}, 1, false, 100, 0) == stack.origin_x * stack.gfxScale + 100 - 0)
@@ -183,10 +195,9 @@ local function testNewThemeOffsetPlayer2()
   assert(match ~= nil)
   -- non "score" based values in new themes are in absolute coordinates
   assert(stack:elementOriginXWithOffset({100, 100}, false) == stack.origin_x * stack.gfxScale - 100)
-  assert(stack:elementOriginYWithOffset({100, 100}, false) == stack.panelOriginY * stack.gfxScale + 100)
-  -- legacy score offsets in the new themes are the same as above, absolute coordinates from the origin_x / panelOriginY
+  assert(stack:elementOriginYWithOffset({100, 100}, false) == stack.labelOriginY * stack.gfxScale + 100)
   assert(stack:elementOriginXWithOffset({100, 100}, true) == stack.origin_x * stack.gfxScale - 100)
-  assert(stack:elementOriginYWithOffset({100, 100}, true) == stack.panelOriginY * stack.gfxScale + 100)
+  assert(stack:elementOriginYWithOffset({100, 100}, true) == stack.labelOriginY * stack.gfxScale + 100)
 
   -- player 2 offsets by width in absolute coordinates
   assert(stack:labelOriginXWithOffset({100, 100}, 1, false, 100, 1) == stack.origin_x * stack.gfxScale - 100 - 100)
@@ -408,6 +419,9 @@ local function testCenterPositioning()
   assert(math.floor(stack.origin_x * 100) == 16333)     -- 163.33333333333 * 100
   assert(stack.renderIndex == 1)
   assert(stack.mirror_x == 1)
+
+  local healthArea = StackLayout.getHealthArea(stack)
+  assert(healthArea.y + healthArea.height <= consts.CANVAS_HEIGHT, "the health below the stack is cut off")
 end
 
 test(testCenterPositioning)
@@ -428,17 +442,18 @@ local function createClassicStack(difficulty)
   return match:getStackOfPlayer(player)
 end
 
-local function testClassicStackDrawsItsDifficultyName()
+local function testClassicStackShowsItsDifficultyName()
   for difficulty, name in ipairs({"easy", "normal", "hard", "ss_ex_mode"}) do
     local stack = createClassicStack(difficulty)
-    stack:drawLevel()
-    local tile = assert(stack.difficultyPanel).children[1]
+    local stackHUD = StackHUD({stack = stack})
+    stackHUD:addLevel()
+    local tile = assert(stackHUD.difficultyPanel).tile
     assert(tile.captionLabel.shownText == loc("difficulty"))
     assert(tile.valueLabel.shownText == loc(name), "expected " .. loc(name) .. ", got " .. tile.valueLabel.shownText)
   end
 end
 
-test(testClassicStackDrawsItsDifficultyName)
+test(testClassicStackShowsItsDifficultyName)
 
 local function testClassicReplayKeepsItsDifficulty()
   local player = Player.createFromReplayMetadata({name = "Rattles", publicId = 1, stackIndex = 1, wins = 0, difficulty = 3})

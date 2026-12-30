@@ -8,8 +8,6 @@
 "time_Scale": 0.70,
 "time_Pos": [640, 8],
 "spectators_Pos": [546, 460],
-"name_Pos": [184, -108],
-"name_Font_Size": 20,
 "levelLabel_Scale": 1,
 "levelLabel_Pos": [318, 0],
 "level_Scale": 1,
@@ -30,10 +28,6 @@
 "ratingLabel_Pos": [310, 180],
 "rating_Scale": 0.5,
 "rating_Pos": [355, 206],
-"winLabel_Scale": 1,
-"winLabel_Pos": [318, -246],
-"win_Scale": 0.75,
-"win_Pos": [260, -112],
 "gameover_text_Pos": [640, 60],
 "healthbar_frame_Pos": [-51, -12],
 "healthbar_frame_Scale": 1,
@@ -73,5 +67,7 @@
   "subtitle": [0.7216, 0.7529, 0.8784],
   "keyBinding": [0.102, 0.1255, 0.2745],
   "picked": [0.1412, 0.0941, 0.2824]
-}
+},
+"teamColors": [[0.51, 0.64, 1], [1, 0.54, 0.55], [0.45, 0.9, 0.5], [1, 0.85, 0.35]],
+"defaultTeamColor": [1, 1, 1]
 }

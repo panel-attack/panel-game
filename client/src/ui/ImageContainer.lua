@@ -37,7 +37,7 @@ function ImageContainer:setImage(image, width, height, scale)
   self.image = image
   self.imageWidth, self.imageHeight = self.image:getDimensions()
 
-  if self:grows() then
+  if self:hasGrowingSize() then
     self:fitToBox()
   else
     scale = scale or 1
@@ -55,16 +55,6 @@ function ImageContainer:setImage(image, width, height, scale)
   end
 end
 
----@return boolean # true if the sizing along both axes grows, so the layout gives the container its box
-function ImageContainer:grows()
-  local sizing = self.layoutRules.sizing
-  if not sizing then
-    return false
-  end
-  local horizontal, vertical = sizing.horizontal, sizing.vertical
-  return horizontal ~= nil and horizontal.type == "grow" and vertical ~= nil and vertical.type == "grow"
-end
-
 -- Fits the image into the box the last layout gave the container, keeping its aspect ratio
 function ImageContainer:fitToBox()
   self.scale = math.min(self.layoutRect.width / self.imageWidth, self.layoutRect.height / self.imageHeight)
@@ -72,7 +62,7 @@ end
 
 -- A growing container fits its image into its new box
 function ImageContainer:onResize()
-  if self:grows() then
+  if self:hasGrowingSize() then
     self:fitToBox()
   end
 end
@@ -80,7 +70,7 @@ end
 ---@return number x, number y, number width, number height # where the image is drawn in the container
 function ImageContainer:getImageRect()
   local width, height = self.layoutRect.width, self.layoutRect.height
-  if not self:grows() then
+  if not self:hasGrowingSize() then
     return 0, 0, width, height
   end
   local imageWidth, imageHeight = self.imageWidth * self.scale, self.imageHeight * self.scale
