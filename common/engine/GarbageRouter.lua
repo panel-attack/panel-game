@@ -236,6 +236,7 @@ end
 ---@param event AttackEvent of the attack leaving the telegraph
 ---@return GarbageLanding # the one that was taken back if this is the same garbage once more
 function GarbageRouter:landOnTarget(senderIndex, targetIndex, event)
+  event.garbage.senderIndex = senderIndex
   local landing = {
     frame = event.frame + GARBAGE_DELAY_LAND_TIME,
     senderIndex = senderIndex,

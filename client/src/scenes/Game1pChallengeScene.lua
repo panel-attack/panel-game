@@ -21,7 +21,7 @@ local Game1pChallengeScene = class(function(self, sceneParams)
 end, GameBaseScene)
 
 Game1pChallengeScene.name = "Game1pChallengeScene"
-
+Game1pChallengeScene.matchParts = {hasTime = true, hasStatistics = true}
 
 function Game1pChallengeScene:customLoad()
   self.match:connectSignal("pauseChanged", self, self.pauseChanged)
@@ -39,22 +39,6 @@ end
 ---@param match ClientMatch
 function Game1pChallengeScene:pauseChanged(match)
   self.statusPanel:setVisibility(not match.isPaused)
-end
-
----@param stackHUD StackHUD
-function Game1pChallengeScene:addStackParts(stackHUD)
-  local player = stackHUD.stack.player
-  local isHuman = player ~= nil and player.human
-  if config.show_ingame_infos or not isHuman then
-    stackHUD:addMultibar()
-  end
-  if config.show_ingame_infos and isHuman then
-    stackHUD:addStatistics()
-  end
-end
-
-function Game1pChallengeScene:isCommunityShown()
-  return false
 end
 
 return Game1pChallengeScene

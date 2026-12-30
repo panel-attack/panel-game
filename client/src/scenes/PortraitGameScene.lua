@@ -54,8 +54,8 @@ function PortraitGameScene:onPauseChanged(match)
   end
 end
 
--- Leaves it out: this scene has its own in its ui root
-function PortraitGameScene:createMatchHUD()
+-- Leaves them out: this scene has its own in its ui root
+function PortraitGameScene:showMatchParts()
 end
 
 function PortraitGameScene:draw()
@@ -68,7 +68,7 @@ function PortraitGameScene:draw()
       end
     end
 
-    self.match:renderAttacksAndEffects()
+    self.match.view:renderAttacksAndEffects()
   end
 
   if self.match.ended then

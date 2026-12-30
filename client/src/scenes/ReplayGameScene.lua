@@ -25,6 +25,13 @@ local ReplayGameScene = class(
 )
 
 ReplayGameScene.name = "ReplayGameScene"
+ReplayGameScene.matchParts = {
+  hasTime = true,
+  hasProgress = true,
+  hasRating = true,
+  hasLevel = true,
+  hasStatistics = true
+}
 
 -- Returns a scene playing the replay, its match started and able to be paused
 ---@param replay ReplayV3
@@ -139,10 +146,6 @@ function ReplayGameScene:customDraw()
   local textPos = themes[config.theme].gameover_text_Pos
   local playbackText = self.playbackSpeeds[self.playbackSpeedIndex] .. "x"
   GraphicsUtil.printf(playbackText, textPos[0], textPos[1], consts.CANVAS_WIDTH, "center", nil, 1, 10)
-end
-
-function ReplayGameScene:isCommunityShown()
-  return false
 end
 
 -- A replay has no battle room to credit its winners, so it credits them itself, showing the win count after the match

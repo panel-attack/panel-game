@@ -93,25 +93,6 @@ Configuration variables and default values:
 "bg_title_speed_y": 0,
 ```
 
-### Background overlays
-
-Background overlays are displayed during gameplay and cannot be scrolling.  
-
-Like the regular backgrounds they need to be placed inside of the background subdirectory as well.
-
-#### bg_overlay
-
-Background drawn on top of the stage background.  
-Use this to give sufficient background contrast to your other theme elements!  
-Usually this should be a .png that is transparent in most parts.  
-It is optional.
-The time, the win counts, and each player's name and health already have a plate of their own.
-
-#### fg_overlay
-
-This is drawn on top of everything else!  
-Although usually not necessary you can use it to obstruct certain parts of the game.
-
 #### Pause
 
 The pause image is displayed when pausing the game in single player game modes.  
@@ -296,14 +277,11 @@ Configuration:
 
 ##### Time
 
-Refers to the `time` label and the time displayed.
-Time itself is drawn from the `time_numbers` tile map.
+Refers to the time displayed, which is always in the middle of the top.
+It is drawn from the `time_numbers` tile map.
 Configuration:
 ```
-"timeLabel_Scale": 1,
-"timeLabel_Pos": [640, -126],
 "time_Scale": 0.70,
-"time_Pos": [640, 8],
 ```
 
 ##### Spectator position

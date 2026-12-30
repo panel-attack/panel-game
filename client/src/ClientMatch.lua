@@ -12,7 +12,7 @@ local Signal = require("common.lib.signal")
 local CharacterLoader = require("client.src.mods.CharacterLoader")
 local ReplayV3 = require("common.data.ReplayV3")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
-local Telegraph = require("client.src.graphics.Telegraph")
+local MatchView = require("client.src.graphics.MatchView")
 local MatchParticipant = require("client.src.MatchParticipant")
 local ChallengeModePlayerStack = require("client.src.ChallengeModePlayerStack")
 local MatchServerConnection = require("client.src.network.MatchServerConnection")
@@ -39,6 +39,7 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 ---@field winners (Player|ChallengeModePlayer)[]? nil until the match has ended
 ---@field panelSource PanelSource
 ---@field gameMode GameMode
+---@field view MatchView draws the match, set once it started
 ---@field serverConnection MatchServerConnection? nil for an offline match
 ---@field stackSettings table<MatchParticipant, StackSettings> what each player's stack is created with, unless made from a replay
 
@@ -234,6 +235,11 @@ function ClientMatch:advance()
 
   local previousClock = self.engine.clock
   self.engine:run()
+  for _, stack in ipairs(self.stacks) do
+    if stack:game_ended() then
+      stack:runGameOver()
+    end
+  end
 
   local serverConnection = self.serverConnection
   if serverConnection then
@@ -342,14 +348,7 @@ function ClientMatch:start()
 
   self.engine:start()
 
-  -- outgoing garbage is already correctly directed by Match
-  -- but the relationship is indirect between engine stacks to reduce coupling
-  -- for rendering telegraph, it helps to explicitly know where garbage is being sent
-  -- match already tracks garbage directions as n to n to theoretically support more than 2 players
-  -- (there are some other pieces missing still to actually support that)
-  -- here on client side we can simply acknowledge that only up to 2 players per match are supported
-
-  self:moveStacks()
+  self.view = MatchView(self)
   self.soundCoordinator = MatchSoundCoordinator(self)
 end
 
@@ -371,33 +370,6 @@ end
 function ClientMatch:deinit()
   for i = 1, #self.stacks do
     self.stacks[i]:deinit()
-  end
-end
-
-function ClientMatch:moveStacks()
-  if self.replay and self.replay.metadata.completed then
-    if tableUtils.trueForAll(self.replay.metadata.stacks, function(s) return s.renderIndex end) then
-      for _, stackMetadata in ipairs(self.replay.metadata.stacks) do
-        self.stacks[stackMetadata.stackIndex]:moveForRenderIndex(stackMetadata.renderIndex)
-      end
-      return
-    end
-  end
-
-  -- we want to render the stacks in a particular order so that the local player ends up as P1 (left side)
-  -- BUT: we want to keep player indexing consistent over boundaries (client <-> replay <- server) to not mess with replay saving
-  -- so we solve the rendering requirement via a shallowcpy and assigning positions directly to the stacks rather than starting reordering shenanigans all across the code base
-  local stacks = shallowcpy(self.stacks)
-  table.sort(stacks, function(a, b)
-    if a.is_local == b.is_local then
-      return a.player_number < b.player_number
-    else
-      return a.is_local
-    end
-  end)
-
-  for i, stack in ipairs(stacks) do
-    stack:moveForRenderIndex(i)
   end
 end
 
@@ -488,7 +460,7 @@ function ClientMatch:initializeTelegraphRelationships()
     local recipientIndex = tableUtils.indexOf(self.engine.stacks, recipientStack)
     for _, engineStack in ipairs(garbageSources) do
       local index = tableUtils.indexOf(self.engine.stacks, engineStack)
-      self.stacks[recipientIndex]:setGarbageSource(self.stacks[index])
+      self.stacks[recipientIndex]:addGarbageSource(self.stacks[index])
     end
   end
 end
@@ -529,13 +501,12 @@ function ClientMatch:getMatchLabelPosition(image, themePositionOffset, scale)
   return x, y
 end
 
--- Returns the time as the match shows it
+-- Returns the time as the match shows it, that of whoever played longest, since a stack's time stops when it is out
 ---@return string text of the time played, or left in a match with a time limit
 function ClientMatch:getTimeText()
   local frames = 0
-  local stack = self.stacks[1]
-  if stack ~= nil and stack.engine.stopWatch ~= nil and tonumber(stack.engine.stopWatch) ~= nil then
-    frames = stack.engine.stopWatch
+  for _, stack in ipairs(self.stacks) do
+    frames = math.max(frames, stack.engine.stopWatch)
   end
 
   if self.engine.timeLimit then
@@ -562,23 +533,8 @@ local function isRollbackActive(stack)
   return stack.engine.framesBehind > GARBAGE_DELAY_LAND_TIME
 end
 
--- Draws what goes over the stacks once every stack is on screen: first every telegraph, because attack sprites fly over
--- the receiving stack, then every stack's cards and pop effects, which stay readable over the sprites.
--- Scenes that draw the stacks themselves call this after them.
-function ClientMatch:renderAttacksAndEffects()
-  for _, stack in ipairs(self.stacks) do
-    if stack.garbageTarget then
-      Telegraph:render(stack, stack.garbageTarget)
-    end
-  end
-
-  for _, stack in ipairs(self.stacks) do
-    stack:renderEffects()
-  end
-end
-
 function ClientMatch:render()
-  if config.show_fps and #self.stacks > 1 then
+  if config.show_fps and #self.stacks == 2 then
     local drawY = 23
     for i = 1, #self.stacks do
       local stack = self.stacks[i]
@@ -625,16 +581,11 @@ function ClientMatch:render()
     end
   end
 
-  if not self.isPaused or self.renderDuringPause then
-    for _, stack in ipairs(self.stacks) do
-      -- don't render stacks that only have an attack engine
-      if stack.player or stack.engine.healthEngine then
-        stack:render(self.engine.ended)
-      end
-    end
-
-    self:renderAttacksAndEffects()
+  if self.isPaused and not self.renderDuringPause then
+    return
   end
+
+  self.view:render()
 end
 
 -- Returns the stack the player plays on in this match, once it has started
@@ -682,6 +633,20 @@ function ClientMatch:getWinningTeam()
   if #winners > 0 then
     return winners
   end
+end
+
+-- Shows friends of the local player which match of several players they play or watch
+---@param modeLabel string
+function ClientMatch:showRichPresence(modeLabel)
+  local activity = "Spectating"
+  if self:hasLocalPlayer() then
+    activity = "Playing"
+  end
+  local playersText = #self.players .. " players"
+  if #self.players == 2 then
+    playersText = self.players[1].name .. " vs " .. self.players[2].name
+  end
+  GAME.rich_presence:setPresence(activity .. " a " .. modeLabel .. " match", playersText, true)
 end
 
 return ClientMatch

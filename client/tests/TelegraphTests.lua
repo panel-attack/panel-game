@@ -53,10 +53,9 @@ end
 
 test(testAttackFrameUsesStopWatch)
 
--- Records the order in which the match draws its stacks, telegraphs and effects
+-- Records the order in which the match draws its stacks, attacks and effects
 ---@param match ClientMatch
 ---@return string[] order
----@return function restore puts Telegraph.render back
 local function recordDrawOrder(match)
   local order = {}
   for i, stack in ipairs(match.stacks) do
@@ -67,14 +66,10 @@ local function recordDrawOrder(match)
       order[#order + 1] = "effects" .. i
     end
   end
-  local originalRender = Telegraph.render
-  ---@diagnostic disable-next-line: duplicate-set-field
-  Telegraph.render = function(_, sender)
-    order[#order + 1] = "telegraph" .. (sender == match.stacks[1] and 1 or 2)
+  match.view.renderAttacks = function()
+    order[#order + 1] = "attacks"
   end
-  return order, function()
-    Telegraph.render = originalRender
-  end
+  return order
 end
 
 ---@return ClientMatch
@@ -87,29 +82,25 @@ local function createRunningVersusClientMatch()
   return match
 end
 
--- attack sprites fly over the receiver's stack but under the cards, so the match draws every stack, then every telegraph,
+-- attack sprites fly over the receiver's stack but under the cards, so the match draws every stack, then every attack,
 -- then every stack's effects
-local function testTelegraphsDrawBetweenStacksAndEffects()
+local function testAttacksDrawBetweenStacksAndEffects()
   local match = createRunningVersusClientMatch()
-  local order, restore = recordDrawOrder(match)
-  local ok, err = pcall(match.render, match)
-  restore()
-  assert(ok, err)
+  local order = recordDrawOrder(match)
+  match:render()
 
-  assert(table.concat(order, " ") == "stack1 stack2 telegraph1 telegraph2 effects1 effects2", table.concat(order, " "))
+  assert(table.concat(order, " ") == "stack1 stack2 attacks effects1 effects2", table.concat(order, " "))
 end
 
-test(testTelegraphsDrawBetweenStacksAndEffects)
+test(testAttacksDrawBetweenStacksAndEffects)
 
--- scenes that draw the stacks themselves share the telegraph and effects passes with the match
-local function testRenderAttacksAndEffectsDrawsTelegraphsBeforeEffects()
+-- scenes that draw the stacks themselves share the attacks and effects with the match
+local function testRenderAttacksAndEffectsDrawsAttacksBeforeEffects()
   local match = createRunningVersusClientMatch()
-  local order, restore = recordDrawOrder(match)
-  local ok, err = pcall(match.renderAttacksAndEffects, match)
-  restore()
-  assert(ok, err)
+  local order = recordDrawOrder(match)
+  match.view:renderAttacksAndEffects()
 
-  assert(table.concat(order, " ") == "telegraph1 telegraph2 effects1 effects2", table.concat(order, " "))
+  assert(table.concat(order, " ") == "attacks effects1 effects2", table.concat(order, " "))
 end
 
-test(testRenderAttacksAndEffectsDrawsTelegraphsBeforeEffects)
+test(testRenderAttacksAndEffectsDrawsAttacksBeforeEffects)

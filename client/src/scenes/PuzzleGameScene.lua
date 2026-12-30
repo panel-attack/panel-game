@@ -75,6 +75,7 @@ local PuzzleGameScene = class(
 )
 
 PuzzleGameScene.name = "PuzzleGameScene"
+PuzzleGameScene.matchParts = {hasLevel = true, alwaysHasMultibars = true}
 
 -- Returns the stage track the puzzle before it left playing, so a retry or the next puzzle plays on in it, or else the game's own
 ---@return StageTrack? stageTrack
@@ -386,27 +387,6 @@ function PuzzleGameScene:customGameOverSetup()
       self:savePuzzleRecordResult(false)
     end
   end
-end
-
----@param stackHUD StackHUD
-function PuzzleGameScene:addStackParts(stackHUD)
-  stackHUD:addLevel()
-  stackHUD:addMultibar()
-end
-
-function PuzzleGameScene:isCommunityShown()
-  return false
-end
-
-function PuzzleGameScene:drawBackground()
-  self:drawStageBackground()
-  -- Skip drawing bg_overlay for puzzles
-end
-
--- Puzzles count moves, not time
----@return boolean
-function PuzzleGameScene:isTimeShown()
-  return false
 end
 
 -- Disable taunt sounds in puzzle mode

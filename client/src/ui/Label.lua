@@ -462,6 +462,12 @@ for radius = 1, OUTLINE_WIDTH do
   end
 end
 
+-- Returns how far the line around the text's letters reaches from them
+---@return number
+function Label:getOutlineWidth()
+  return OUTLINE_WIDTH
+end
+
 -- Returns the left of the text in the label: wrapped text is aligned line by line as it is laid out, and other text is placed
 -- by its alignment in the room the label leaves beside it
 ---@return number
@@ -492,8 +498,9 @@ function Label:drawSelf()
   local outline = self.outlineColor
   if outline then
     GraphicsUtil.setColor(outline[1], outline[2], outline[3], outline[4] * self.opacity)
+    local offsetScale = self:getOutlineWidth() / OUTLINE_WIDTH
     for _, offset in ipairs(OUTLINE_RING_OFFSETS) do
-      GraphicsUtil.draw(self.drawable, textX + offset[1], textY + offset[2])
+      GraphicsUtil.draw(self.drawable, textX + offset[1] * offsetScale, textY + offset[2] * offsetScale)
     end
   end
   local textColor = self.textColor

@@ -9,11 +9,12 @@ local LAST_SECONDS = 15
 local MUSIC_FADE_SECONDS = 3
 
 -- Decides everything that is heard of a match, sounds and music, and plays it on the SoundController. The stacks only report
--- what happened on them.
+-- what happened on them. Of more than two stacks only some are heard in full, and attacks are also heard by whom they are aimed at.
 ---@class MatchSoundCoordinator
 ---@field match ClientMatch
 ---@field recorders StackSoundRecorder[]
 ---@field stackFrames StackSoundFrame[] what happened on the stacks since the last update, in order
+---@field unheardAttacksByStack table<ClientStack, table<integer, AttackSound>> by the frame each was made on
 ---@field lastPopSoundByStack table<ClientStack, love.Source> the one the next pop or attack of the stack cuts off
 ---@field isOutByStack table<ClientStack, boolean> which stacks were out at the last update
 ---@field lastSecondsStart integer? the clock from which a match with a time limit counts down its last seconds
@@ -28,6 +29,7 @@ function(self, match)
   self.match = match
   self.recorders = {}
   self.stackFrames = {}
+  self.unheardAttacksByStack = {}
   self.lastPopSoundByStack = {}
   self.isOutByStack = {}
   self.fadesMusicAtEnd = true
@@ -35,6 +37,7 @@ function(self, match)
 
   for i, stack in ipairs(match.stacks) do
     self.recorders[i] = StackSoundRecorder(stack, self.stackFrames)
+    self.unheardAttacksByStack[stack] = {}
     stack:connectSignal("taunted", self, self.playTaunt)
   end
 
@@ -64,19 +67,45 @@ function MatchSoundCoordinator:isMusicPlaying()
   return stageTrack ~= nil and stageTrack:isPlaying()
 end
 
+-- Returns if everything that happens on the stack is heard: on every stack of a match of up to two, and of more only on those of
+-- the local players, or the first one when watching
+---@param stack ClientStack
+---@return boolean
+function MatchSoundCoordinator:isHeardInFull(stack)
+  if #self.match.stacks <= 2 then
+    return true
+  end
+  return stack.is_local or stack == self.match.view.followedStack
+end
+
 -- Plays what is heard of the frames the match has just run
 ---@param previousClock integer the match's clock before them
 function MatchSoundCoordinator:update(previousClock)
   for i, frame in ipairs(self.stackFrames) do
-    self:playStackFrame(frame)
+    local attack = frame.attack
+    if self:isHeardInFull(frame.stack) then
+      self:playStackFrame(frame)
+    elseif attack then
+      self.unheardAttacksByStack[frame.stack][attack.frame] = attack
+    end
     self.stackFrames[i] = nil
   end
+  self:playAttacksOnHeardStacks()
   for _ = 1, self:updateStacksOut() do
     SoundController:playSfx(themes[config.theme].sounds.game_over)
   end
   self:playCountdown(previousClock)
   self:playLastSeconds(previousClock)
-  self:updateMusic()
+  if not self:isMatchOver() then
+    self:updateMusic()
+  end
+end
+
+-- Returns if too few stacks are in for the match to go on, also while some stacks still have to catch up with its last frame
+---@return boolean
+function MatchSoundCoordinator:isMatchOver()
+  local engine = self.match.engine
+  return engine:hasEnded() or engine.gameOverClock ~= nil
 end
 
 -- Looks up which stacks are out, which a rollback and a rewind can take back
@@ -144,6 +173,25 @@ function MatchSoundCoordinator:playAttack(attacker, attack)
   attacker.character:playAttackSfx(attack)
 end
 
+-- Plays the attacks not heard yet that are aimed at a stack heard in full, also those aimed at it only now that their target is
+-- out. Of a chain that is its newest link.
+function MatchSoundCoordinator:playAttacksOnHeardStacks()
+  local match = self.match
+  for i, attacker in ipairs(match.stacks) do
+    local unheardAttacks = self.unheardAttacksByStack[attacker]
+    local history = attacker.engine.outgoingGarbage.history
+    for _, telegraphed in ipairs(match.engine.garbageRouter.attackTurnsByStack[i]:getLatestDecision().telegraphedAttacks) do
+      local target = match.stacks[telegraphed.targetIndex]
+      local frame = history[telegraphed.historyIndex].frameEarned
+      local attack = unheardAttacks[frame]
+      if attack and target and self:isHeardInFull(target) then
+        attacker.character:playAttackSfx(attack)
+        unheardAttacks[frame] = nil
+      end
+    end
+  end
+end
+
 ---@param chainSize integer
 function MatchSoundCoordinator:playFanfare(chainSize)
   local sounds = themes[config.theme].sounds
@@ -179,7 +227,9 @@ end
 ---@param direction string names up or down
 ---@param index integer
 function MatchSoundCoordinator:playTaunt(stack, direction, index)
-  stack.character:playTaunt(direction, index)
+  if self:isHeardInFull(stack) then
+    stack.character:playTaunt(direction, index)
+  end
 end
 
 -- Returns if the match has just run past the frame
@@ -242,13 +292,18 @@ function MatchSoundCoordinator:updateMusic()
   end
 end
 
--- A match with a time limit has danger music in its last seconds only, any other one while a stack is in danger
+-- A match with a time limit has danger music in its last seconds only, any other one while a stack heard in full is in danger
 ---@return boolean
 function MatchSoundCoordinator:shouldPlayDangerMusic()
   if self.lastSecondsStart then
     return self.match.engine.clock >= self.lastSecondsStart
   end
-  return tableUtils.trueForAny(self.match.stacks, "danger_music")
+  for _, stack in ipairs(self.match.stacks) do
+    if stack.danger_music and not stack:game_ended() and self:isHeardInFull(stack) then
+      return true
+    end
+  end
+  return false
 end
 
 ---@param match ClientMatch

@@ -244,10 +244,6 @@ function UIElement:onLayoutSized(width, height)
   if self.resizePending or width ~= self.sizedWidth or height ~= self.sizedHeight then
     self.sizedWidth, self.sizedHeight = width, height
     self.resizePending = false
-    local loadedUIStyle = self.loadedUIStyle
-    if loadedUIStyle then
-      loadedUIStyle:resize(width, height)
-    end
     self:resizeScrollCues()
     self:onResize()
   end
@@ -580,6 +576,15 @@ function UIElement:update(dt)
   end
 end
 
+-- Returns the area the UI style file is drawn over, from the element's top left: all of it, unless a class draws it over a part
+---@return number x
+---@return number y
+---@return number width
+---@return number height
+function UIElement:getUIStyleArea()
+  return 0, 0, self.layoutRect.width, self.layoutRect.height
+end
+
 -- Runs the tracks of the UI style file the element's class names, puts it in the state the element is in and loads the file for
 -- the current theme if it isn't yet
 ---@param dt number seconds since the last update
@@ -590,7 +595,8 @@ function UIElement:updateUIStyle(dt)
       loadedUIStyle = UIStyle(self.uiStyle, self:getAllDrawStates())
       self.loadedUIStyle = loadedUIStyle
     end
-    loadedUIStyle:update(dt, self.layoutRect.width, self.layoutRect.height, self:getCurrentDrawState())
+    local _, _, width, height = self:getUIStyleArea()
+    loadedUIStyle:update(dt, width, height, self:getCurrentDrawState())
   end
 end
 
@@ -724,8 +730,8 @@ function UIElement:drawSelf()
   end
 end
 
--- Draws the UI style file the element's class names over its layout rect, as the element's last update left it. Drawn before the
--- first update or layout loads the file, it stops a debug build and draws nothing in a player's build.
+-- Draws the UI style file the element's class names over its area, as the element's last update left it. Drawn before the first
+-- update or layout loads the file, it stops a debug build and draws nothing in a player's build.
 function UIElement:drawUIStyle()
   local loadedUIStyle = self.loadedUIStyle
   if not loadedUIStyle then
@@ -734,7 +740,12 @@ function UIElement:drawUIStyle()
     end
     return
   end
+  local x, y, width, height = self:getUIStyleArea()
+  loadedUIStyle:resize(width, height)
+  love.graphics.push("transform")
+  love.graphics.translate(x, y)
   loadedUIStyle:draw()
+  love.graphics.pop()
 end
 
 -- Draws the children; an element that clips draws the children in its flow scrolled inside its rect with a cue on each side

@@ -33,7 +33,7 @@ end
 ---@field multiBarFrameCount integer at how many frames the BaseStack's multibar tops out
 ---@field player MatchParticipant
 ---@field danger_music boolean
----@field garbageSource ClientStack The stack the garbage assets are used from
+---@field garbageSourcesByIndex ClientStack[] every stack that sends this one garbage, by the index of its engine stack
 ---@field labelOriginY number what the theme's positions beside the stack count from
 ---@field assets IngameAssetPack
 ---@field renderIndex integer determines the position of the stack and how some elements are rendered
@@ -74,6 +74,7 @@ function(self, args)
   self.canvas = true
   self.portraitFade = 0
 
+  self.garbageSourcesByIndex = {}
   self.danger_music = false
 
   Signal.turnIntoEmitter(self)
@@ -356,8 +357,8 @@ end
 
 -- Remembers a stack whose garbage this one may get, to draw the garbage with its art
 ---@param garbageSource ClientStack
-function ClientStack:setGarbageSource(garbageSource)
-  self.garbageSource = garbageSource
+function ClientStack:addGarbageSource(garbageSource)
+  self.garbageSourcesByIndex[garbageSource.engine.which] = garbageSource
 end
 
 function ClientStack:setMaxRunsPerFrame(maxRunsPerFrame)
@@ -392,7 +393,7 @@ function ClientStack:deinit()
   ModController:releaseModsFor(self)
 end
 
----@alias GarbageTarget {frameOriginX: number, frameOriginY: number, mirror_x: integer, canvasWidth: number}
+---@alias GarbageTarget {frameOriginX: number, frameOriginY: number, mirror_x: integer, gfxScale: number, canvasWidth: fun(self: GarbageTarget): number}
 
 ---@param garbageTarget GarbageTarget
 function ClientStack:setGarbageTarget(garbageTarget)

@@ -406,9 +406,8 @@ function BattleRoom:startMatch(replay, options)
     match:connectSignal("matchEnded", player, player.onMatchEnded)
   end
 
-  if (#match.players > 1 or match.stackInteraction == GameModes.StackInteractions.VERSUS) then
-    GAME.rich_presence:setPresence((match:hasLocalPlayer() and "Playing" or "Spectating") .. " a " .. (self.mode.richPresenceLabel or self.mode.gameScene) ..
-                                       " match", match.players[1].name .. " vs " .. (match.players[2].name), true)
+  if #match.players > 1 or match.stackInteraction == GameModes.StackInteractions.VERSUS then
+    match:showRichPresence(self.mode.richPresenceLabel or self.mode.gameScene)
   else
     GAME.rich_presence:setPresence("Playing " .. self.mode.richPresenceLabel .. " mode", nil, true)
   end
@@ -489,9 +488,11 @@ end
 ---@param sceneParams table
 function BattleRoom:createScene(sceneParams)
   -- for touch android players load a different scene
-  if (system.isMobileOS() or DebugSettings.simulateMobileOS()) and self.gameScene ~= PuzzleGameScene and
+  local isOnMobile = system.isMobileOS() or DebugSettings.simulateMobileOS()
+  local fitsInPortrait = self.gameScene ~= PuzzleGameScene and #self.players <= 2
   --but only if they are the only local player cause for 2p vs local using portrait mode would be bad
-      tableUtils.count(self.players, function(p) return p.isLocal and p.human end) == 1 then
+  local localHumanCount = tableUtils.count(self.players, function(p) return p.isLocal and p.human end)
+  if isOnMobile and fitsInPortrait and localHumanCount == 1 then
     for _, player in ipairs(self.players) do
       if player:isLocalTouchPlayer() then
         return PortraitGameScene(sceneParams)

@@ -48,6 +48,8 @@ local ui = {
   FieldSuggestionList = import("./FieldSuggestionList"),
   ---@source HintBar.lua
   HintBar = import("./HintBar"),
+  ---@source HiddenAttacksBadge.lua
+  HiddenAttacksBadge = import("./HiddenAttacksBadge"),
   ---@source HintGlyph.lua
   HintGlyph = import("./HintGlyph"),
   ---@source ImageButton.lua
@@ -110,6 +112,8 @@ local ui = {
   HealthNumber = import("./HealthNumber"),
   ---@source NameAndHealthPlate.lua
   NameAndHealthPlate = import("./NameAndHealthPlate"),
+  ---@source NameBelowHealthPlate.lua
+  NameBelowHealthPlate = import("./NameBelowHealthPlate"),
   ---@source NumberLabel.lua
   NumberLabel = import("./NumberLabel"),
   ---@source PillMenuItem.lua
@@ -136,8 +140,14 @@ local ui = {
   Slider = import("./Slider"),
   ---@source SliderMenuItem.lua
   SliderMenuItem = import("./SliderMenuItem"),
+  ---@source StackPlate.lua
+  StackPlate = import("./StackPlate"),
+  ---@source StackCell.lua
+  StackCell = import("./StackCell"),
   ---@source StackElement.lua
   StackElement = import("./StackElement"),
+  ---@source StackGridElement.lua
+  StackGridElement = import("./StackGridElement"),
   ---@source StackHUD.lua
   StackHUD = import("./StackHUD"),
   ---@source StackPanel.lua

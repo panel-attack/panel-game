@@ -16,6 +16,7 @@ local Signal = require("common.lib.signal")
 ---@field frameEarned integer the stopWatch of the origin of this piece of garbage when it is first created, which lags behind the clock by countdowns and other pauses of the physics
 ---@field rowEarned integer? the row the piece of garbage was earned at, nil for a chain, which has the row of each link in links
 ---@field colEarned integer? the column the piece of garbage was earned at, nil for a chain, which has the column of each link in links
+---@field senderIndex integer? the index of the stack that sent it, set once it left the telegraph
 ---@field finalized boolean? if the chain has stopped growing
 ---@field finalizedClock integer? the time the chain ended at; relevant only for generating attack patterns
 ---@field links table<integer, {rowEarned: integer, colEarned: integer}>? all individual chain links that added rows, by clock with the position they were earned at

@@ -42,29 +42,9 @@ function MenuSliderFill:getFilledWidth()
   return self.filledFraction * self.layoutRect.width
 end
 
--- Fills the fraction of the track
----@param filledFraction number from 0 to 1
-function MenuSliderFill:setFilledFraction(filledFraction)
-  self.filledFraction = filledFraction
-  self:fitStyleToFilledPart()
-end
-
--- Gives the style file the filled part's size, where the layout and its update give it the whole track's
-function MenuSliderFill:fitStyleToFilledPart()
-  local loadedUIStyle = self.loadedUIStyle
-  if loadedUIStyle then
-    loadedUIStyle:resize(self:getFilledWidth(), self.layoutRect.height)
-  end
-end
-
-function MenuSliderFill:onResize()
-  self:fitStyleToFilledPart()
-end
-
----@param dt number
-function MenuSliderFill:updateUIStyle(dt)
-  UiElement.updateUIStyle(self, dt)
-  self:fitStyleToFilledPart()
+---@return number, number, number, number # the filled part of the track
+function MenuSliderFill:getUIStyleArea()
+  return 0, 0, self:getFilledWidth(), self.layoutRect.height
 end
 
 -- Sets an amount at the right of a menu row by filling a track up to it, with the amount written out before the track.
@@ -98,7 +78,7 @@ function MenuSlider:showValue()
   self.amount:setText(self.formatValue(self.value), nil, false)
   local range = self.max - self.min
   local filledFraction = range > 0 and (self.value - self.min) / range or 0
-  self.fill:setFilledFraction(filledFraction)
+  self.fill.filledFraction = filledFraction
 end
 
 -- Returns the value of the point of the track at the screen's x, the nearest end's left or right of the track

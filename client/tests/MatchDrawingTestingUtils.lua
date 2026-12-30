@@ -9,10 +9,16 @@ local MatchDrawingTestingUtils = {}
 
 -- Leaves out the drawing that needs a character's pictures, which these matches don't load.
 ---@param match ClientMatch
+---@return integer[] draws how often each stack was drawn since
 function MatchDrawingTestingUtils.skipDrawingOfCharacters(match)
-  for _, stack in ipairs(match.stacks) do
-    stack.render = function() end
+  local draws = {}
+  for i, stack in ipairs(match.stacks) do
+    draws[i] = 0
+    stack.render = function()
+      draws[i] = draws[i] + 1
+    end
   end
+  return draws
 end
 
 -- Returns the labels an element shows, after an update and a layout as every frame has
@@ -20,7 +26,7 @@ end
 ---@return Label[]
 function MatchDrawingTestingUtils.getShownLabels(root)
   root:update(0)
-  root:layOut()
+  root:getRoot():layOut()
   local labels = MatchDrawingTestingUtils.findElements(root, "Label")
   return tableUtils.filter(labels, function(label)
     local element = label
@@ -147,6 +153,7 @@ function MatchDrawingTestingUtils.checkWinCountsBesideTheTime(match, root)
   local narrowWidth
   for _, winCount in ipairs({0, 12345678}) do
     match.players[1]:setWinCount(winCount)
+    root:getRoot():layOut()
     local plates = MatchDrawingTestingUtils.findElements(root, "WinCountPlate")
     assert(#plates == 2)
     local areas = tableUtils.map(plates, MatchDrawingTestingUtils.getScreenArea)

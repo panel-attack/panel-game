@@ -289,6 +289,7 @@ local Stack = class(
     s:createSignal("swapDenied")
     s:createSignal("swapAccepted")
     s:createSignal("garbageMatched")
+    s:createSignal("garbageDropped")
     s:createSignal("newRow")
     s:createSignal("chainEnded")
   end,
@@ -1345,6 +1346,7 @@ function Stack:tryDropGarbage()
   logger.debug(string.format("%d Dropping garbage on stack %d - height %d  width %d  %s", self.stopWatch, self.which, garbage.height, garbage.width, garbage.isMetal and "Metal" or ""))
 
   self:dropGarbage(garbage.width, garbage.height, garbage.isMetal)
+  self:emitSignal("garbageDropped", garbage, self.garbageCreatedCount)
 
   return true
 end

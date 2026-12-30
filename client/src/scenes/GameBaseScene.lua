@@ -19,7 +19,6 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 local InputSource = require("client.src.input.InputSource")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local LobbyScene = require("client.src.scenes.LobbyScene")
-local MatchHUD = require("client.src.scenes.components.MatchHUD")
 local PauseScreen = require("client.src.scenes.components.PauseScreen")
 
 local LEAVE_HINT_SECONDS = 3
@@ -39,7 +38,7 @@ local SECONDS_BEFORE_BACK_LEAVES = 2
 ---@field droppedFrameCount integer
 ---@field lastPlayTime number? the love.timer time a local player was last still in the match
 ---@field match ClientMatch
----@field matchHUD MatchHUD? over the match, drawn below the theme's foreground overlay
+---@field matchParts MatchParts what this kind of match shows besides its stacks
 ---@field customDraw (fun(self: GameBaseScene))?
 ---@field stage Stage
 ---@field stageBackground SceneAnimation the stage's animation, drawing its background image when it has none
@@ -80,6 +79,14 @@ local GameBaseScene = class(
 )
 
 GameBaseScene.name = "GameBaseScene"
+GameBaseScene.matchParts = {
+  hasTime = true,
+  hasProgress = true,
+  hasRating = true,
+  hasLevel = true,
+  hasStatistics = true,
+  hasCommunityMessage = true
+}
 
 -- seconds a button has to be held to leave the game over screen when holdToContinue is active
 GameBaseScene.HOLD_TO_CONTINUE_DURATION = 0.5
@@ -209,44 +216,21 @@ function GameBaseScene:load()
 
   self:initializeFrameInfo()
 
+  self.uiRoot:addChild(self.match.view.rootElement)
   self:customLoad()
 
-  self:createMatchHUD()
+  self:showMatchParts()
   self:createPauseScreen()
 end
 
--- Creates what is over and around the stacks, which are in their places by now
-function GameBaseScene:createMatchHUD()
-  local stackHUDs = {}
-  for i, stack in ipairs(self.match.stacks) do
-    stackHUDs[i] = ui.StackHUD({stack = stack})
-    self:addStackParts(stackHUDs[i])
-  end
-  local matchHUD = MatchHUD({match = self.match, showsTime = self:isTimeShown(), stackHUDs = stackHUDs})
-  if self:isCommunityShown() then
-    matchHUD:addSpectators()
-    matchHUD:addCommunityMessage()
-  end
-  self.matchHUD = matchHUD
+-- Shows what this kind of match has besides its stacks, which are in their places by now
+function GameBaseScene:showMatchParts()
+  self.match.view:showParts(self.matchParts, self.navigationStack)
 end
 
 -- Creates them again, with the pictures the theme has now
 function GameBaseScene:onThemeReloaded()
-  self:createMatchHUD()
-end
-
--- Adds what this kind of match shows around a stack
----@param stackHUD StackHUD
-function GameBaseScene:addStackParts(stackHUD)
-  stackHUD:addProgress()
-  if config.show_ingame_infos then
-    stackHUD:addMultibar()
-  end
-  if stackHUD.stack.player then
-    stackHUD:addRating()
-  end
-  stackHUD:addLevel()
-  stackHUD:addStatistics()
+  self:showMatchParts()
 end
 
 -- Creates the pause screen with its menu, shown while the match is paused
@@ -551,15 +535,11 @@ function GameBaseScene:loadStageBackground()
   self.stageBackground = SceneAnimation(Stage.ANIMATED_BACKGROUND_FILE, self.stage.path, self.animator, image)
 end
 
--- Plays the stage's background on the scene's animator and advances it, see Scene.updateAnimations, and brings what is written
--- over the match up to date
+-- Plays the stage's background on the scene's animator and advances it, see Scene.updateAnimations, and brings the places of the
+-- stacks and what is written over the match up to date
 ---@param dt number seconds since the last update
 function GameBaseScene:updateAnimations(dt)
-  local matchHUD = self.matchHUD
-  if matchHUD then
-    matchHUD:update(dt)
-    matchHUD:layOut()
-  end
+  self.match.view:update()
   self.stageBackground:play(self.animator)
   Scene.updateAnimations(self, dt)
 end
@@ -577,25 +557,24 @@ function GameBaseScene:update(dt)
 end
 
 function GameBaseScene:draw()
-  if not self.match.isPaused or self.match.renderDuringPause then
+  local isMatchShown = not self.match.isPaused or self.match.renderDuringPause
+  if isMatchShown then
     prof.push("GameBaseScene:draw")
-    self:drawBackground()
+    self:drawStageBackground()
     prof.push("Match:render")
     self.match:render()
     prof.pop("Match:render")
-    prof.push("GameBaseScene:drawHUD")
-    self:drawHUD()
-    self:drawEndGameText()
-    prof.pop("GameBaseScene:drawHUD")
     local customDraw = self.customDraw
     if customDraw then
       customDraw(self)
     end
-    self:drawForegroundOverlay()
     prof.pop("GameBaseScene:draw")
   end
 
   self.uiRoot:draw()
+  if isMatchShown then
+    self:drawEndGameText()
+  end
 
   if config.show_fps then
     GraphicsUtil.printf("Dropped Frames: " .. self.droppedFrameCount, 1, 12)
@@ -605,28 +584,6 @@ end
 -- Draws the stage's animation, or its background image when it has none
 function GameBaseScene:drawStageBackground()
   GraphicsUtil.drawBackgroundCovering(self.stageBackground)
-end
-
-function GameBaseScene:drawBackground()
-  self:drawStageBackground()
-  local backgroundOverlay = themes[config.theme].images.bg_overlay
-  if backgroundOverlay then
-    GraphicsUtil.drawBackgroundCovering(backgroundOverlay)
-  end
-end
-
-function GameBaseScene:drawForegroundOverlay()
-  local foregroundOverlay = themes[config.theme].images.fg_overlay
-  if foregroundOverlay then
-    GraphicsUtil.drawBackgroundCovering(foregroundOverlay)
-  end
-end
-
-function GameBaseScene:drawHUD()
-  local matchHUD = self.matchHUD
-  if matchHUD then
-    matchHUD:draw()
-  end
 end
 
 function GameBaseScene:drawEndGameText()
@@ -674,18 +631,6 @@ function GameBaseScene:genericOnMatchEnded(match)
   if self.saveReplay then
     FileUtils.saveReplay(match.replay)
   end
-end
-
--- Override this method in subclasses to leave out the time
----@return boolean
-function GameBaseScene:isTimeShown()
-  return true
-end
-
--- Returns if the match shows who watches it and where to meet other players
----@return boolean
-function GameBaseScene:isCommunityShown()
-  return true
 end
 
 -- Override this method in subclasses to disable taunt sounds

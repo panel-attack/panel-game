@@ -10,6 +10,7 @@ local LARGEST_GARBAGE_THUD = 3
 ---@class AttackSound
 ---@field type integer one of consts.ATTACK_TYPE
 ---@field size integer panels of a combo, links of a chain or metal panels of a shock
+---@field frame integer the stopWatch of the stack that attacked, as its garbage was earned
 
 -- What happened in one frame of a stack that can make a sound
 ---@class StackSoundFrame
@@ -81,12 +82,13 @@ end
 ---@param comboSize integer
 ---@param metalCount integer
 function StackSoundRecorder:recordAttack(isChainLink, chainSize, comboSize, metalCount)
+  local frame = self.engine.stopWatch
   if metalCount > 0 then
-    self:getRunningFrame().attack = {type = consts.ATTACK_TYPE.shock, size = metalCount}
+    self:getRunningFrame().attack = {type = consts.ATTACK_TYPE.shock, size = metalCount, frame = frame}
   elseif isChainLink then
-    self:getRunningFrame().attack = {type = consts.ATTACK_TYPE.chain, size = chainSize}
+    self:getRunningFrame().attack = {type = consts.ATTACK_TYPE.chain, size = chainSize, frame = frame}
   elseif comboSize > 3 then
-    self:getRunningFrame().attack = {type = consts.ATTACK_TYPE.combo, size = comboSize}
+    self:getRunningFrame().attack = {type = consts.ATTACK_TYPE.combo, size = comboSize, frame = frame}
   end
 end
 

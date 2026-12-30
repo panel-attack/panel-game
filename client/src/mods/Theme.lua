@@ -4,8 +4,6 @@ local logger = require("common.lib.logger")
 local fileUtils = require("client.src.FileUtils")
 local levelPresets = require("common.data.LevelPresets")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
-local ImageContainer = require("client.src.ui.ImageContainer")
-local Layout = require("client.src.ui.Layout")
 local Music = require("client.src.music.Music")
 local tableUtils = require("common.lib.tableUtils")
 local SoundController = require("client.src.music.SoundController")
@@ -102,9 +100,6 @@ function Theme:configurableKeys()
   result["version"] = "number"
   result["matchtypeLabel_Pos"] = "table"
   result["matchtypeLabel_Scale"] = "number"
-  result["timeLabel_Pos"] = "table"
-  result["timeLabel_Scale"] = "number"
-  result["time_Pos"] = "table"
   result["time_Scale"] = "number"
   result["moveLabel_Pos"] = "table"
   result["moveLabel_Scale"] = "number"
@@ -155,9 +150,6 @@ function Theme:loadVersion1DefaultValues()
   -- Old themes inherit these values if they do not specify a version.
   self.matchtypeLabel_Pos = {-40, -30}
   self.matchtypeLabel_Scale = 3
-  self.timeLabel_Pos = {-4, 2}
-  self.timeLabel_Scale = 2
-  self.time_Pos = {26, 26} -- the position of the timer
   self.time_Scale = 2 -- the scale size of the timer
   self.moveLabel_Pos = {468, 170}
   self.moveLabel_Scale = 2
@@ -197,8 +189,6 @@ end
 function Theme:loadVersion2DefaultValues()
   -- Version 2 values
   -- All of the default values below are legacy "version 2" values, the modern values are are loaded from the default theme config file
-  self.timeLabel_Pos = {-4, 2}
-  self.time_Pos = {26, 26} -- the position of the timer
   self.scoreLabel_Pos = {104, 25}
   self.score_Pos = {116, 34} -- the position of the score
   self.speedLabel_Pos = {104, 42}
@@ -220,10 +210,7 @@ function Theme:loadVersion3DefaultValues()
     self.version = 3
     self.matchtypeLabel_Scale = 1
     self.matchtypeLabel_Pos = {640, 60}
-    self.timeLabel_Scale = 1
-    self.timeLabel_Pos = {640, -126}
     self.time_Scale = 0.70
-    self.time_Pos = {640, 8}
     self.spectators_Pos = {546, 460}
     self.levelLabel_Scale = 1
     self.levelLabel_Pos = {318, 0}
@@ -719,22 +706,6 @@ local FRAME_HEIGHT = 612
 local WALL_WIDTH = 288
 
 function Theme:loadIngameGraphics()
-  local bgOverlay = self:loadOptionalImage("background/bg_overlay")
-  local fgOverlay = self:loadOptionalImage("background/fg_overlay")
-  if bgOverlay then
-    self.images.bg_overlay = ImageContainer({
-      image = bgOverlay,
-      layoutRules = {sizing = Layout.fixedSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)}
-    })
-  end
-
-  if fgOverlay then
-    self.images.fg_overlay = ImageContainer({
-      image = fgOverlay,
-      layoutRules = {sizing = Layout.fixedSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)}
-    })
-  end
-
   self.images.pause = self:load_theme_img("pause")
 
   self.images.frames = {}
@@ -773,7 +744,6 @@ function Theme:loadIngameLabels()
     self.fontMaps.numbers[i] = GraphicsUtil.createPixelFontMap(numberAtlasCharacters, numberAtlas)
   end
 
-  self.images.IMG_time = self:load_theme_img("time")
   self.images.IMG_moves = self:load_theme_img("moves")
   self.images.IMG_heart = self:load_theme_img("heart")
 

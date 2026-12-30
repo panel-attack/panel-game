@@ -21,7 +21,7 @@ local STATISTICS_DISTANCE_FROM_SIDE = 16
 ---@field number PixelFontLabel
 
 -- What a match shows around one of its stacks, each part where the theme places it. Every kind of match adds the parts it has.
--- It covers the canvas, which a theme can place parts past, and is created once the stack has its place.
+-- It covers the screen, which a theme can place parts past, and is created once the stack has its place.
 ---@class StackHUD : UiElement
 ---@field stack PlayerStack|ChallengeModePlayerStack
 ---@field numbers StackNumber[]
@@ -34,7 +34,7 @@ local StackHUD = class(
 function(self, options)
   self.stack = options.stack
   self.numbers = {}
-  self:setFixedSize(GAME:getCanvasSize())
+  self:setLayoutRule("sizing", {horizontal = Layout.GROW, vertical = Layout.GROW})
   self:setLayoutRule("floating", Layout.floatAt("leftTop"))
   self:setLayoutRule("clip", {horizontal = true, vertical = true})
 end, UiElement)

@@ -1,42 +1,30 @@
 local PATH = (...):gsub('%.[^%.]+$', '')
-local UiElement = require(PATH .. ".UIElement")
 local HealthNumber = require(PATH .. ".HealthNumber")
-local Label = require(PATH .. ".Label")
 local Layout = require(PATH .. ".Layout")
+local StackPlate = require(PATH .. ".StackPlate")
 local class = require("common.lib.class")
 local MatchPlates = require("client.src.graphics.MatchPlates")
 local StackLayout = require("client.src.graphics.StackLayout")
-local Theme = require("client.src.mods.Theme")
 
 local NAME_FONT_SIZE = 26
 
----@class NameAndHealthPlateOptions : UiElementOptions
+---@class NameAndHealthPlateOptions : StackPlateOptions
 ---@field stack PlayerStack|ChallengeModePlayerStack
 
--- One plate below a stack of the usual size and its multibar, with its name and, if it has more than 1, its health at the outer
--- end. It floats there in a parent that covers the canvas, so it is created once the stack has its place.
----@class NameAndHealthPlate : UiElement
+-- One plate below a large stack and its multibar, with its name and, if it has more than 1, its health at the
+-- outer end. It floats there in a parent that covers the canvas, so it is created once the stack has its place.
+---@class NameAndHealthPlate : StackPlate
 ---@field stack PlayerStack|ChallengeModePlayerStack
----@field nameLabel Label
----@field healthNumber HealthNumber?
 ---@overload fun(options: NameAndHealthPlateOptions): NameAndHealthPlate
 local NameAndHealthPlate = class(
 ---@param self NameAndHealthPlate
 ---@param options NameAndHealthPlateOptions
 function(self, options)
-  self.stack = options.stack
-  self.nameLabel = Label({
-    text = self.stack.player.name,
-    translate = false,
-    fontSize = NAME_FONT_SIZE,
-    shrinksToFit = true,
-    textAlign = "center",
-    layoutRules = {sizing = {horizontal = Layout.GROW}}
-  }, Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
-  self:addChild(self.nameLabel)
+  local shareOfUsualSize = options.stack.gfxScale / StackLayout.USUAL_SCALE
+  self:addChild(self:createNameRoom(math.floor(NAME_FONT_SIZE * shareOfUsualSize)))
   self:setLayoutRule("childAlignment", Layout.CENTER_VERTICALLY)
   self:placeBelowStack()
-end, UiElement)
+end, StackPlate)
 
 NameAndHealthPlate.TYPE = "NameAndHealthPlate"
 
@@ -52,34 +40,23 @@ function NameAndHealthPlate:placeBelowStack()
   local previousHealthNumber = self.healthNumber
   if previousHealthNumber then
     previousHealthNumber:detach()
-    self.healthNumber = nil
   end
-  if stack:hasHealthToSpare() then
-    local outerSide = "right"
-    if stack.mirror_x == 1 then
-      outerSide = "left"
-    end
-    local healthNumber = HealthNumber({
-      stack = stack,
-      width = area.width * HealthNumber.PLATE_WIDTH_SHARE_BESIDE_NAME,
-      plateHeight = area.height,
-      heartSide = outerSide
-    })
-    self.healthNumber = healthNumber
-    self:addChild(healthNumber)
-    if outerSide == "left" then
-      self:moveChild(healthNumber, 1)
-    end
+  local outerSide = "right"
+  if stack.mirror_x == 1 then
+    outerSide = "left"
   end
-end
-
--- Dims the name of a stack that is out
-function NameAndHealthPlate:updateSelf()
-  if self.stack:game_ended() then
-    self.nameLabel:setTextColorName(Theme.TEXT_COLOR_NAMES.DIMMED)
-  else
-    self.nameLabel:setTextColorName(Theme.TEXT_COLOR_NAMES.NORMAL)
+  local healthNumber = HealthNumber({
+    stack = stack,
+    width = area.width * HealthNumber.PLATE_WIDTH_SHARE_BESIDE_NAME,
+    plateHeight = area.height,
+    heartSide = outerSide
+  })
+  self.healthNumber = healthNumber
+  self:addChild(healthNumber)
+  if outerSide == "left" then
+    self:moveChild(healthNumber, 1)
   end
+  self:updateSelf()
 end
 
 -- Draws the plate below the stack, whose frame can be at an odd place while the layout only has even ones
@@ -88,7 +65,7 @@ function NameAndHealthPlate:drawSelf()
   local area = StackLayout.getHealthArea(stack)
   local screenX, screenY = self:getScreenPos()
   local left, top = area.x - screenX, area.y - screenY
-  if stack:hasHealthToSpare() then
+  if self:isShowingHealth() then
     MatchPlates.drawHealthPlate(stack, left, top, area.width, area.height)
   else
     MatchPlates.drawFramedPlate(stack, left, top, area.width, area.height)

@@ -45,3 +45,15 @@ local function testAPlayersNextMatchLeavesTheStackOfTheLastOne()
 end
 
 testAPlayersNextMatchLeavesTheStackOfTheLastOne()
+
+local function testTheTimeGoesOnAfterTheFirstPlayerIsOut()
+  local match = createMatch(GameModes.IDs.TWO_PLAYER_VS, 2)
+  match:start()
+  match.stacks[1].engine.stopWatch = 60
+  match.stacks[2].engine.stopWatch = 180
+  local expected = frames_to_time_string(180, false)
+  assert(match:getTimeText() == expected, "the time should be " .. expected .. ", not " .. match:getTimeText())
+  match:deinit()
+end
+
+testTheTimeGoesOnAfterTheFirstPlayerIsOut()

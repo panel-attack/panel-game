@@ -52,6 +52,7 @@ function(self, args)
   self.engine:connectSignal("swapDenied", self, self.onSwapDenied)
   self.engine:connectSignal("gameOver", self, self.onGameOver)
   self.engine:connectSignal("newRow", self, self.onNewRow)
+  self.engine:connectSignal("garbageDropped", self, self.onGarbageDropped)
   self.engine:connectSignal("finishedRun", self, self.onRun)
   self.engine:connectSignal("rollbackPerformed", self, self.onRollback)
   self.engine:connectSignal("rollbackSaved", self, self.onRollbackSaved)
@@ -74,6 +75,7 @@ function(self, args)
 
   self.danger_col = {false, false, false, false, false, false}
   self.danger_timer = 0
+  self.garbageSenders = {}
 
   self.multiBarFrameCount = self:calculateMultibarFrameCount()
 
@@ -153,6 +155,15 @@ function PlayerStack:onPanelsSwapped()
 end
 
 function PlayerStack:onSwapDenied()
+end
+
+-- Notes who sent a block of garbage that drops. After a rollback the block drops again with the same garbageId.
+---@param garbage Garbage
+---@param garbageId integer
+function PlayerStack:onGarbageDropped(garbage, garbageId)
+  if garbage.senderIndex then
+    self.garbageSenders[garbageId] = self.garbageSourcesByIndex[garbage.senderIndex]
+  end
 end
 
 function PlayerStack:onNewRow(engine)
@@ -814,20 +825,9 @@ function PlayerStack:render(matchEnded, xOffset, yOffset)
 
   self:setDrawArea(xOffset, yOffset)
   self:drawCharacter()
-  local garbageCharacter
-  local metalPanelSet
-
-  if not self.garbageSource then
-    garbageCharacter = self.character
-    metalPanelSet = panels[self.panels_dir]
-  else
-    garbageCharacter = self.garbageSource.character
-    metalPanelSet = panels[self.garbageSource.panels_dir]
-  end
-
   local shakeOffset = self:currentShakeOffset() / self.gfxScale
 
-  self:drawPanels(garbageCharacter, metalPanelSet, shakeOffset)
+  self:drawPanels(shakeOffset)
   self:drawFrame()
   self:drawWall(shakeOffset, self.engine.height)
   self:render_cursor(shakeOffset, matchEnded)
@@ -967,15 +967,19 @@ local function shouldFlashForFrame(frame)
   return frame % (flashFrames * 2) < flashFrames
 end
 
----@param garbageCharacter Character
----@param metalPanelSet Panels
-function PlayerStack:drawPanels(garbageCharacter, metalPanelSet, shakeOffset)
+-- Returns the stack whose art the garbage a panel is part of is drawn with: its sender, or the stack itself if nobody sent it.
+---@param panel Panel
+---@return ClientStack
+function PlayerStack:getGarbageArtSource(panel)
+  return self.garbageSenders[panel.garbageId] or self
+end
+
+-- Draws every panel and garbage of the stack
+---@param shakeOffset number how far up garbage that landed shakes the stack
+function PlayerStack:drawPanels(shakeOffset)
   prof.push("Stack:drawPanels")
   local panelSet = panels[self.panels_dir]
   panelSet:prepareDraw()
-
-  local metall_w, metall_h = metalPanelSet.images.metals.left:getDimensions()
-  local metalr_w, metalr_h = metalPanelSet.images.metals.right:getDimensions()
 
   for row = 0, self.engine.height do
     for col = self.engine.width, 1, -1 do
@@ -984,60 +988,7 @@ function PlayerStack:drawPanels(garbageCharacter, metalPanelSet, shakeOffset)
       local draw_y = 4 + (11 - (row)) * 16 + self.engine.displacement - shakeOffset
       if panel.color ~= 0 and panel.state ~= "popped" then
         if panel.isGarbage then
-
-          -- this is the bottom right corner panel, meaning the first that will reappear when popping
-          if panel.x_offset == (panel.width - 1) and panel.y_offset == 0 then
-            if panel.state ~= "matched" or panel.timer <= panel.pop_time then
-              if panel.metal then
-                metalPanelSet:drawMetalGarbage(draw_x, draw_y, panel.width, self.gfxScale)
-              else
-                -- any chain where the face is situated above row 12 is going to look the same so there is no need to render it accurately
-                -- filler sprites at the bottom of the garbage alternate in a sequence of 4 so we can use a block with the same pattern
-                local drawHeight = math.min(panel.height, 28 + panel.height % 4)
-                local garbageX = draw_x - (panel.width - 1) * 16
-                local garbageY = draw_y - (drawHeight - 1) * 16
-
----@diagnostic disable-next-line: param-type-mismatch
-                garbageCharacter:drawGarbage(garbageX, garbageY, panel.width, drawHeight, self.gfxScale)
-              end
-            end
-          end
-
-          if panel.state == "matched" then
-            local flash_time = panel.initial_time - panel.timer
-            if flash_time >= self.engine.levelData.frameConstants.FLASH then
-              if panel.timer > panel.pop_time then
-                if panel.metal then
-                  drawGfxScaled(self, metalPanelSet.images.metals.left, draw_x, draw_y, 0, 8 / metall_w, 16 / metall_h)
-                  drawGfxScaled(self, metalPanelSet.images.metals.right, draw_x + 8, draw_y, 0, 8 / metalr_w, 16 / metalr_h)
-                else
-                  local popped_w, popped_h = garbageCharacter.images.pop:getDimensions()
-                  drawGfxScaled(self, garbageCharacter.images.pop, draw_x, draw_y, 0, 16 / popped_w, 16 / popped_h)
-                end
-              elseif panel.y_offset == -1 then
-                panelSet:addToDraw(panel, draw_x, draw_y, self.gfxScale, self.danger_col, self.danger_timer, self.engine.stop_time)
-              end
-            else
-              if shouldFlashForFrame(flash_time) == false then
-                if panel.metal then
-                  drawGfxScaled(self, metalPanelSet.images.metals.left, draw_x, draw_y, 0, 8 / metall_w, 16 / metall_h)
-                  drawGfxScaled(self, metalPanelSet.images.metals.right, draw_x + 8, draw_y, 0, 8 / metalr_w, 16 / metalr_h)
-                else
-                  local popped_w, popped_h = garbageCharacter.images.pop:getDimensions()
-                  drawGfxScaled(self, garbageCharacter.images.pop, draw_x, draw_y, 0, 16 / popped_w, 16 / popped_h)
-                end
-              else
-                local flashImage
-                if panel.metal then
-                  flashImage = metalPanelSet.images.metals.flash
-                else
-                  flashImage = garbageCharacter.images.flash
-                end
-                local flashed_w, flashed_h = flashImage:getDimensions()
-                drawGfxScaled(self, flashImage, draw_x, draw_y, 0, 16 / flashed_w, 16 / flashed_h)
-              end
-            end
-          end
+          self:drawGarbagePanel(panel, draw_x, draw_y, panelSet)
         else
           panelSet:addToDraw(panel, draw_x, draw_y, self.gfxScale, self.danger_col, self.danger_timer, self.engine.stop_time)
         end
@@ -1047,6 +998,74 @@ function PlayerStack:drawPanels(garbageCharacter, metalPanelSet, shakeOffset)
 
   panelSet:drawBatch()
   prof.pop("Stack:drawPanels")
+end
+
+-- Draws one panel's part of a garbage. The panel at the garbage's bottom right corner draws all of it.
+---@param panel Panel
+---@param x number
+---@param y number
+---@param panelSet Panels the set to draw the panel hidden in the garbage with
+function PlayerStack:drawGarbagePanel(panel, x, y, panelSet)
+  local artSource = self:getGarbageArtSource(panel)
+
+  local isBottomRightCorner = panel.x_offset == panel.width - 1 and panel.y_offset == 0
+  if isBottomRightCorner then
+    if panel.state ~= "matched" or panel.timer <= panel.pop_time then
+      if panel.metal then
+        panels[artSource.panels_dir]:drawMetalGarbage(x, y, panel.width, self.gfxScale)
+      else
+        -- any chain where the face is situated above row 12 is going to look the same so there is no need to render it accurately
+        -- filler sprites at the bottom of the garbage alternate in a sequence of 4 so we can use a block with the same pattern
+        local drawHeight = math.min(panel.height, 28 + panel.height % 4)
+        local garbageX = x - (panel.width - 1) * 16
+        local garbageY = y - (drawHeight - 1) * 16
+
+---@diagnostic disable-next-line: param-type-mismatch
+        artSource.character:drawGarbage(garbageX, garbageY, panel.width, drawHeight, self.gfxScale)
+      end
+    end
+  end
+
+  if panel.state == "matched" then
+    local flash_time = panel.initial_time - panel.timer
+    if flash_time >= self.engine.levelData.frameConstants.FLASH then
+      if panel.timer > panel.pop_time then
+        self:drawMatchedGarbagePanel(panel, x, y, artSource)
+      elseif panel.y_offset == -1 then
+        panelSet:addToDraw(panel, x, y, self.gfxScale, self.danger_col, self.danger_timer, self.engine.stop_time)
+      end
+    elseif shouldFlashForFrame(flash_time) == false then
+      self:drawMatchedGarbagePanel(panel, x, y, artSource)
+    else
+      local flashImage
+      if panel.metal then
+        flashImage = panels[artSource.panels_dir].images.metals.flash
+      else
+        flashImage = artSource.character.images.flash
+      end
+      local flashed_w, flashed_h = flashImage:getDimensions()
+      drawGfxScaled(self, flashImage, x, y, 0, 16 / flashed_w, 16 / flashed_h)
+    end
+  end
+end
+
+-- Draws a panel of matched garbage that hasn't popped yet.
+---@param panel Panel
+---@param x number
+---@param y number
+---@param artSource ClientStack
+function PlayerStack:drawMatchedGarbagePanel(panel, x, y, artSource)
+  if panel.metal then
+    local metals = panels[artSource.panels_dir].images.metals
+    local metall_w, metall_h = metals.left:getDimensions()
+    local metalr_w, metalr_h = metals.right:getDimensions()
+    drawGfxScaled(self, metals.left, x, y, 0, 8 / metall_w, 16 / metall_h)
+    drawGfxScaled(self, metals.right, x + 8, y, 0, 8 / metalr_w, 16 / metalr_h)
+  else
+    local popImage = artSource.character.images.pop
+    local popped_w, popped_h = popImage:getDimensions()
+    drawGfxScaled(self, popImage, x, y, 0, 16 / popped_w, 16 / popped_h)
+  end
 end
 
 
