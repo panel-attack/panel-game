@@ -19,7 +19,7 @@ local function registeringDoesNotCountASecondTime()
   tally:addCombo(5)
   instance:register_destroyed_panels(5)
   tally:addChain(3)
-  instance:register_chain(3)
+  instance:register_chain(3, 2)
 
   assert(instance.data.used_combos[5] == 1, "the stack already counted the combo")
   assert(instance.data.reached_chains[3] == 1, "the stack already counted the chain")

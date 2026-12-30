@@ -60,11 +60,13 @@ end
 ---@field lastGPM string formatted GPM for display
 ---@field lastAPM string formatted APM for display
 ---@field rollbackBuffer RollbackBuffer
+---@field garbageSent GarbageSent? what the stack's attacks send, nil for the usual garbage
 ---@field tally ChainComboTally the stack's own tally; the stack counts into it and rolls it back, this only shows it
 AnalyticsInstance =
   class(
-  function(self, save_to_overall, tally)
+  function(self, save_to_overall, tally, garbageSent)
     self.save_to_overall = save_to_overall -- whether this data should count towards the overall
+    self.garbageSent = garbageSent
     self.tally = tally or ChainComboTally()
     self.data = create_blank_data(self.tally)
 
@@ -334,7 +336,7 @@ function AnalyticsInstance:register_destroyed_panels(amount)
   for _, analytic in pairs(analytics_filters) do
     analytic.destroyed_panels = analytic.destroyed_panels + amount
     if amount > 3 then
-      analytic.sent_garbage_lines = analytic.sent_garbage_lines + Stack.getEstimatedGarbageLinesForCombo(amount)
+      analytic.sent_garbage_lines = analytic.sent_garbage_lines + Stack.getEstimatedGarbageLinesForCombo(amount, self.garbageSent)
     end
   end
   if amount > 3 and self.save_to_overall then
@@ -343,10 +345,12 @@ function AnalyticsInstance:register_destroyed_panels(amount)
 end
 
 -- the game's own chains are counted by its stack, only the all time count is kept here
-function AnalyticsInstance:register_chain(size)
+---@param size integer
+---@param rowsSent integer
+function AnalyticsInstance:register_chain(size, rowsSent)
   local analytics_filters = self:data_update_list()
   for _, analytic in pairs(analytics_filters) do
-    analytic.sent_garbage_lines = analytic.sent_garbage_lines + (size - 1)
+    analytic.sent_garbage_lines = analytic.sent_garbage_lines + rowsSent
   end
   if self.save_to_overall then
     overallTally():addChain(size)

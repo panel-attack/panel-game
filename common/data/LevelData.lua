@@ -7,7 +7,10 @@
 local class = require("common.lib.class")
 local logger = require("common.lib.logger")
 local tableUtils = require("common.lib.tableUtils")
+local consts = require("common.engine.consts")
 require("common.lib.mathExtensions")
+
+local MOST_PANELS_IN_STACK = consts.STACK_WIDTH * consts.STACK_HEIGHT
 
 ---@class StopData
 ---@field formula STOP_FORMULA
@@ -40,6 +43,12 @@ require("common.lib.mathExtensions")
 ---@field chain integer[] by the height of the block, which is 1 for a 2-chain
 ---@field metal integer for each block, of which a shock sends one per metal panel past the second
 
+-- What each attack sends. Sizes past the end of a list send as much as its last one.
+---@class GarbageSent
+---@field combo integer[][] the widths of the blocks each combo sends, each 1 to 6, the first is for a combo of 4
+---@field chain integer[] how many rows each link adds to the chain's block, the first is for the 2-chain. A chain without rows sends no block
+---@field metal integer[] how many metal blocks a shock sends, the first is for 3 metal panels
+
 ---@class LevelData
 ---@field startingSpeed integer The speed the stack should start at
 ---@field speedIncreaseMode SPEED_INCREASE_MODE The manner in which speed increases throughout the game
@@ -51,6 +60,7 @@ require("common.lib.mathExtensions")
 ---@field raiseKillsWhenToppedOut true? Raising while topped out puts the stack out at once instead of taking 1 health per frame
 ---@field healthLastsWholeMatch true? Lost health never comes back
 ---@field garbageDamage GarbageDamage? The health garbage sent to the stack takes, nil if it takes none. With it the stack is out as soon as it has no health left, even during shake time. An idea of Blinzer's
+---@field garbageSent GarbageSent? What the stack's attacks send, nil sends what createDefaultGarbageSent says
 ---@field stop StopData Dictionary of number values used to award stop time
 ---@field frameConstants FrameData Dictionary of number values used to determine panel physics 
 
@@ -143,6 +153,7 @@ function LevelData.__eq(a, b)
          a.raiseKillsWhenToppedOut == b.raiseKillsWhenToppedOut and
          a.healthLastsWholeMatch == b.healthLastsWholeMatch and
          tableUtils.deep_content_equal(a.garbageDamage, b.garbageDamage) and
+         tableUtils.deep_content_equal(a.garbageSent, b.garbageSent) and
          a.startingSpeed == b.startingSpeed and
          a.speedIncreaseMode == b.speedIncreaseMode and
          a.shockFrequency == b.shockFrequency and
@@ -247,6 +258,55 @@ local function isValidGarbageDamage(garbageDamage)
          and hasOnlyValidSizes(garbageDamage.combo, math.isWholeNumber)
          and hasOnlyValidSizes(garbageDamage.chain, math.isWholeNumber)
          and math.isWholeNumber(garbageDamage.metal)
+end
+
+-- Creates what attacks send unless the level data says otherwise
+---@return GarbageSent
+function LevelData.createDefaultGarbageSent()
+  local metal = {}
+  for metalPanelCount = 3, MOST_PANELS_IN_STACK do
+    metal[metalPanelCount - 2] = metalPanelCount - 2
+  end
+
+  local widthsByComboSize = {
+    [4] = {3}, [5] = {4}, [6] = {5}, [7] = {6}, [8] = {3, 4}, [9] = {4, 4}, [10] = {5, 5}, [11] = {5, 6}, [12] = {6, 6},
+    [13] = {6, 6, 6}, [14] = {6, 6, 6, 6}, [20] = {6, 6, 6, 6, 6, 6}, [27] = {6, 6, 6, 6, 6, 6, 6, 6},
+  }
+  local combo = {}
+  local widths
+  for comboSize = 4, 27 do
+    widths = widthsByComboSize[comboSize] or widths
+    combo[comboSize - 3] = {unpack(widths)}
+  end
+
+  return {combo = combo, chain = {1}, metal = metal}
+end
+
+-- Returns if a block of garbage can have the width
+---@param width any
+---@return boolean
+local function isValidGarbageWidth(width)
+  if not math.isWholeNumber(width) then
+    return false
+  end
+  return width >= 1 and width <= consts.STACK_WIDTH
+end
+
+-- Returns if a setting is a list of widths that blocks of garbage can have, which may be empty
+---@param widths any
+---@return boolean
+local function hasOnlyValidGarbageWidths(widths)
+  return type(widths) == "table" and tableUtils.trueForAll(widths, isValidGarbageWidth)
+end
+
+-- Returns if a setting says for every kind and size of attack what garbage it sends
+---@param garbageSent any
+---@return boolean
+local function isValidGarbageSent(garbageSent)
+  return type(garbageSent) == "table"
+         and hasOnlyValidSizes(garbageSent.combo, hasOnlyValidGarbageWidths)
+         and hasOnlyValidSizes(garbageSent.chain, math.isWholeNumber)
+         and hasOnlyValidSizes(garbageSent.metal, math.isWholeNumber)
 end
 
 ---@param formula STOP_FORMULA
@@ -355,6 +415,8 @@ function LevelData.validate(data)
   elseif data.healthLastsWholeMatch ~= nil and data.healthLastsWholeMatch ~= true then
     return false
   elseif data.garbageDamage ~= nil and not isValidGarbageDamage(data.garbageDamage) then
+    return false
+  elseif data.garbageSent ~= nil and not isValidGarbageSent(data.garbageSent) then
     return false
   elseif not data.stop or type(data.stop) ~= "table" then
     return false

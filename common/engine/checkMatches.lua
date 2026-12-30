@@ -21,52 +21,68 @@ local SCORE_CHAIN_TA = {  0,   50,   80,  150,  300,
                         400,  500,  700,  900, 1100,
                        1300, 1500, 1800, [0]=0}
 
-local COMBO_GARBAGE = {{}, {}, {},
-                  --  +4      +5     +6
-                      {3},     {4},   {5},
-                  --  +7      +8     +9
-                      {6},   {3,4}, {4,4},
-                  --  +10     +11    +12
-                      {5,5}, {5,6}, {6,6},
-                  --  +13         +14
-                      {6,6,6},  {6,6,6,6},
-                 [20]={6,6,6,6,6,6},
-                 [27]={6,6,6,6,6,6,6,6}}
-for i=1,72 do
-  COMBO_GARBAGE[i] = COMBO_GARBAGE[i] or COMBO_GARBAGE[i-1]
-end
+local DEFAULT_GARBAGE_SENT = LevelData.createDefaultGarbageSent()
 
-local ESTIMATED_GARBAGE_LINES_PER_COMBO = {}
-for comboSize, pieces in ipairs(COMBO_GARBAGE) do
-  local lines = 0
-  for _, width in ipairs(pieces) do
-    lines = lines + (width == 3 and 0.5 or 1)
-  end
-  ESTIMATED_GARBAGE_LINES_PER_COMBO[comboSize] = lines
-end
-
----Returns the garbage lines a combo sends, counting a width-3 piece as half a line and wider pieces as a full line
+---Returns the widths of the blocks a combo sends
+---@param garbageSent GarbageSent?
 ---@param comboSize integer
+---@return integer[]
+local function getComboGarbageWidths(garbageSent, comboSize)
+  if comboSize <= 3 then
+    return {}
+  end
+  return LevelData.getValueForSize((garbageSent or DEFAULT_GARBAGE_SENT).combo, comboSize - 3)
+end
+
+---Returns the garbage lines a combo sends, counting a piece up to 3 wide as half a line and wider pieces as a full line
+---@param comboSize integer
+---@param garbageSent GarbageSent? what the stack's attacks send, nil for the usual garbage
 ---@return number
-function Stack.getEstimatedGarbageLinesForCombo(comboSize)
-  return ESTIMATED_GARBAGE_LINES_PER_COMBO[comboSize]
+function Stack.getEstimatedGarbageLinesForCombo(comboSize, garbageSent)
+  local lines = 0
+  for _, width in ipairs(getComboGarbageWidths(garbageSent, comboSize)) do
+    if width <= 3 then
+      lines = lines + 0.5
+    else
+      lines = lines + 1
+    end
+  end
+  return lines
+end
+
+---Returns how many metal blocks a match with the metal panels sends
+---@param metalCount integer
+---@param garbageSent GarbageSent? what the stack's attacks send, nil for the usual garbage
+---@return integer
+function Stack.getMetalBlockCount(metalCount, garbageSent)
+  if metalCount < 3 then
+    return 0
+  end
+  return LevelData.getValueForSize((garbageSent or DEFAULT_GARBAGE_SENT).metal, metalCount - 2)
+end
+
+---Returns how many rows the chain's newest link adds to its garbage
+---@return integer
+function Stack:getChainLinkRowCount()
+  local garbageSent = self.levelData.garbageSent or DEFAULT_GARBAGE_SENT
+  return LevelData.getValueForSize(garbageSent.chain, self.chain_counter - 1)
 end
 
 ---Returns the smallest combo that sends exactly the pieces of the widths, or the widest piece's width + 1 if no combo sends them
 ---@param widths integer[] the widths of the combo garbage pieces sent together, smallest first and at least one
 ---@return integer
 function Stack.getComboSizeForGarbageWidths(widths)
-  for comboSize, pieces in ipairs(COMBO_GARBAGE) do
+  for i, pieces in ipairs(DEFAULT_GARBAGE_SENT.combo) do
     if #pieces == #widths then
       local sendsThesePieces = true
-      for i = 1, #pieces do
-        if pieces[i] ~= widths[i] then
+      for j = 1, #pieces do
+        if pieces[j] ~= widths[j] then
           sendsThesePieces = false
           break
         end
       end
       if sendsThesePieces then
-        return comboSize
+        return i + 3
       end
     end
   end
@@ -767,9 +783,10 @@ end
 
 function Stack:pushGarbage(coordinate, isChain, comboSize, metalCount)
   logger.debug("P" .. self.which .. "@" .. self.stopWatch .. ": Pushing garbage for " .. (isChain and "chain" or "combo") .. " with " .. comboSize .. " panels")
-  for i = 3, metalCount do
+  local garbageSent = self.levelData.garbageSent
+  for _ = 1, Stack.getMetalBlockCount(metalCount, garbageSent) do
     self.outgoingGarbage:push({
-      width = 6,
+      width = consts.STACK_WIDTH,
       height = 1,
       isMetal = true,
       isChain = false,
@@ -779,7 +796,7 @@ function Stack:pushGarbage(coordinate, isChain, comboSize, metalCount)
     })
   end
 
-  local combo_pieces = COMBO_GARBAGE[comboSize]
+  local combo_pieces = getComboGarbageWidths(garbageSent, comboSize)
   for i = 1, #combo_pieces do
     -- Give out combo garbage based on the lookup table, even if we already made shock garbage,
     self.outgoingGarbage:push({
@@ -799,7 +816,9 @@ function Stack:pushGarbage(coordinate, isChain, comboSize, metalCount)
       -- If we did a combo also, we need to enqueue the attack graphic one row higher cause thats where the chain card will be.
       rowOffset = 1
     end
-    self.outgoingGarbage:addChainLink(self.stopWatch, coordinate.row + rowOffset, coordinate.column)
+    for _ = 1, self:getChainLinkRowCount() do
+      self.outgoingGarbage:addChainLink(self.stopWatch, coordinate.row + rowOffset, coordinate.column)
+    end
   end
 end
 

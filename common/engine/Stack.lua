@@ -289,6 +289,7 @@ local Stack = class(
     s:createSignal("swapAccepted")
     s:createSignal("garbageMatched")
     s:createSignal("newRow")
+    s:createSignal("chainEnded")
   end,
   BaseStack
 )
@@ -944,12 +945,19 @@ function Stack:runPhysics()
   self:updatePanels()
   self:updateActivePanelCount()
   if self.chain_counter ~= 0 and not self:hasChainingPanels() then
-    self.tally:addChain(self.chain_counter)
+    local chainSize = self.chain_counter
+    self.tally:addChain(chainSize)
     self.chain_counter = 0
 
     if self.outgoingGarbage then
       logger.debug("Player " .. self.which .. " chain ended at " .. self.stopWatch)
-      self.outgoingGarbage:finalizeCurrentChain(self.stopWatch)
+      local rowsSent = 0
+      local chainGarbage = self.outgoingGarbage.currentChain
+      if chainGarbage then
+        rowsSent = chainGarbage.height
+        self.outgoingGarbage:finalizeCurrentChain(self.stopWatch)
+      end
+      self:emitSignal("chainEnded", chainSize, rowsSent)
     end
   end
 

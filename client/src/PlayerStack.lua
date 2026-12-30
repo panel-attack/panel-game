@@ -64,9 +64,9 @@ function(self, args)
   self.engine:connectSignal("finishedRun", self, self.onRun)
   self.engine:connectSignal("rollbackPerformed", self, self.onRollback)
   self.engine:connectSignal("rollbackSaved", self, self.onRollbackSaved)
-  self.engine.outgoingGarbage:connectSignal("chainEnded", self, self.onChainEnded)
+  self.engine:connectSignal("chainEnded", self, self.onChainEnded)
 
-  self.analytic = AnalyticsInstance(self.is_local, self.engine.tally)
+  self.analytic = AnalyticsInstance(self.is_local, self.engine.tally, self.engine.levelData.garbageSent)
   self.drawsAnalytics = true
 
   -- level and difficulty only for icon display and score saving, all actual data is in levelData
@@ -119,7 +119,7 @@ function PlayerStack:onEngineMatched(engine, attackGfxOrigin, isChainLink, combo
 
   self.analytic:register_destroyed_panels(comboSize)
 
-  for i = 3, metalCount do
+  for _ = 1, engine.getMetalBlockCount(metalCount, engine.levelData.garbageSent) do
     self.analytic:registerShock()
   end
 
@@ -213,11 +213,14 @@ function PlayerStack:onCursorMoved(previousRow, previousCol)
   end
 end
 
-function PlayerStack:onChainEnded(chainGarbage)
+-- Plays the fanfare for the chain and counts it in the analytics
+---@param chainSize integer
+---@param rowsSent integer
+function PlayerStack:onChainEnded(chainSize, rowsSent)
   if self:canPlaySfx() then
-    self.sfxFanfare = #chainGarbage.linkTimes + 1
+    self.sfxFanfare = chainSize
   end
-  self.analytic:register_chain(#chainGarbage.linkTimes + 1)
+  self.analytic:register_chain(chainSize, rowsSent)
 end
 
 function PlayerStack:onPanelsSwapped()

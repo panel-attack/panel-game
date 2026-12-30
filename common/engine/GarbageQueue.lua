@@ -17,8 +17,8 @@ local Signal = require("common.lib.signal")
 ---@field colEarned integer? the column the piece of garbage was earned at, nil for a chain, which has the column of each link in links
 ---@field finalized boolean? if the chain has stopped growing
 ---@field finalizedClock integer? the time the chain ended at; relevant only for generating attack patterns
----@field links table<integer, {rowEarned: integer, colEarned: integer}>? all individual chain links by clock with the position they were earned at
----@field linkTimes integer[]? array of the clock times the chain links were achieved at (iterate and access links with the value)
+---@field links table<integer, {rowEarned: integer, colEarned: integer}>? all individual chain links that added rows, by clock with the position they were earned at
+---@field linkTimes integer[]? array of the clock times the chain links were achieved at, once for each row they add (iterate and access links with the value)
 
 ---@class ChainGarbage : Garbage a chain the queue grows link by link
 ---@field links table<integer, {rowEarned: integer, colEarned: integer}>
@@ -370,6 +370,7 @@ function GarbageQueue:addChainLink(frameEarned, row, column)
   return currentChain
 end
 
+-- Ends the growing chain, so that its garbage can be sent
 ---@param clock integer
 function GarbageQueue:finalizeCurrentChain(clock)
   local currentChain = assert(self.currentChain, "there is no chain to finalize")
