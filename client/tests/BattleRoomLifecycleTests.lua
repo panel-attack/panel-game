@@ -959,6 +959,22 @@ end
 
 testASpectatorHearsWhyTheRoomIsCasual()
 
+local function testEveryWinnerCanBeHeard()
+  local soundCounts = {0, 0}
+  local match = {
+    getWinningTeam = function() return {1, 2} end,
+    getStackOfPlayer = function(_, player)
+      return {character = {playWinSfx = function() soundCounts[player] = soundCounts[player] + 1 end}}
+    end,
+  }
+  for _ = 1, 100 do
+    ClientMatch.playWinSfx(match)
+  end
+  assert(soundCounts[1] > 0 and soundCounts[2] > 0 and soundCounts[1] + soundCounts[2] == 100, table.concat(soundCounts, " "))
+end
+
+testEveryWinnerCanBeHeard()
+
 local function testAnOfflineMatchChangesTheWinRates()
   local room = BattleRoom(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS))
   local first, second = Player("First", 1, true), Player("Second", 2, true)
@@ -971,8 +987,8 @@ local function testAnOfflineMatchChangesTheWinRates()
     room:onMatchEnded({
       ---@diagnostic disable-next-line: missing-fields
       engine = {aborted = isAborted},
-      getSoleWinner = function() return winner end,
-      getStackOfPlayer = function() return {character = {playWinSfx = function() end}} end,
+      getWinningTeam = function() return winner and {winner} end,
+      playWinSfx = function() end,
     })
   end
   endMatch(first, false)

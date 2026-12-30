@@ -99,13 +99,15 @@ function ReplayGameScene:runGame()
 
 end
 
--- Rewinds the replay to the frame, taking back the win credited at its end when it rewinds from there
+-- Rewinds the replay to the frame, taking back the wins credited at its end when it rewinds from there
 ---@param frame integer
 function ReplayGameScene:rewindToFrame(frame)
-  local winner = self.match.ended and self.match:getSoleWinner()
+  local winningTeam = self.match.ended and self.match:getWinningTeam()
   self.match:rewindToFrame(frame)
-  if winner and not self.match.ended then
-    winner:setWinCount(winner.wins - 1)
+  if winningTeam and not self.match.ended then
+    for _, winner in ipairs(winningTeam) do
+      winner:setWinCount(winner.wins - 1)
+    end
   end
 end
 
@@ -177,14 +179,13 @@ function ReplayGameScene:drawHUD()
   end
 end
 
--- A replay has no battle room to credit its winner, so it credits them itself, showing the win count after the match
+-- A replay has no battle room to credit its winners, so it credits them itself, showing the win count after the match
 ---@param match ClientMatch
 function ReplayGameScene:genericOnMatchEnded(match)
   GameBaseScene.genericOnMatchEnded(self, match)
 
-  local winner = match:getSoleWinner()
-  if winner then
-    match:getStackOfPlayer(winner).character:playWinSfx()
+  match:playWinSfx()
+  for _, winner in ipairs(match:getWinningTeam() or {}) do
     winner:incrementWinCount()
   end
 end

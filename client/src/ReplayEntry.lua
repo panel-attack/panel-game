@@ -16,12 +16,11 @@ local TIMESTAMP = 3
 local MODE = 4
 local RANKED = 5
 local DURATION = 6
-local WINNER_STACK_INDEX = 7
-local STAGE_ID = 8
-local ENGINE_VERSION = 9
-local HAS_BROKEN_GARBAGE = 10
-local PLAYER_COUNT = 11
-local FIELD_COUNT = 11
+local STAGE_ID = 7
+local ENGINE_VERSION = 8
+local HAS_BROKEN_GARBAGE = 9
+local PLAYER_COUNT = 10
+local FIELD_COUNT = 10
 
 local NAME = 0
 local PUBLIC_ID = 1
@@ -30,7 +29,7 @@ local LEVEL = 3
 local DIFFICULTY = 4
 local STARTING_SPEED = 5
 local WINS = 6
-local STACK_INDEX = 7
+local IS_WINNER = 7
 local CHALLENGE_DIFFICULTY = 8
 local CHALLENGE_STAGE = 9
 local SCORE = 10
@@ -212,7 +211,6 @@ function ReplayEntry.createFromReplay(path, replay)
   entry[MODE] = getModeOf(metadata)
   entry[RANKED] = metadata.ranked == true
   entry[DURATION] = getDurationOf(replay)
-  entry[WINNER_STACK_INDEX] = tonumber(metadata.winnerIndex)
   entry[STAGE_ID] = keepString(metadata.stageId)
   entry[ENGINE_VERSION] = replay.engineVersion
   entry[HAS_BROKEN_GARBAGE] = ReplayV3.hasBrokenGarbage(replay)
@@ -231,7 +229,7 @@ function ReplayEntry.createFromReplay(path, replay)
     local levelData = stack and stack.levelData
     entry[getPlayerSlot(i, STARTING_SPEED)] = levelData and tonumber(levelData.startingSpeed)
     entry[getPlayerSlot(i, WINS)] = tonumber(player.wins)
-    entry[getPlayerSlot(i, STACK_INDEX)] = player.stackIndex
+    entry[getPlayerSlot(i, IS_WINNER)] = ReplayV3.isStackWinner(replay, player.stackIndex)
     entry[getPlayerSlot(i, CHALLENGE_DIFFICULTY)] = tonumber(player.challengeModeDifficulty)
     entry[getPlayerSlot(i, CHALLENGE_STAGE)] = tonumber(player.stageIndex)
     if type(analytics) == "table" then
@@ -514,12 +512,11 @@ function ReplayEntry:getPlayerKey(index)
   return name and "@" .. name:lower() or nil
 end
 
--- Returns whether the player won the game
+-- Returns whether the player won the game, alone or with their team
 ---@param index integer
 ---@return boolean
 function ReplayEntry:isPlayerWinner(index)
-  local winner = self[WINNER_STACK_INDEX]
-  return winner ~= nil and winner == self[getPlayerSlot(index, STACK_INDEX)]
+  return self[getPlayerSlot(index, IS_WINNER)] == true
 end
 
 return ReplayEntry

@@ -679,15 +679,24 @@ function ClientMatch:getWinners()
   return winners
 end
 
--- Returns the player who won the match alone, nil while it runs and when it was aborted, drawn or won by several
----@return (Player|ChallengeModePlayer)?
-function ClientMatch:getSoleWinner()
-  if self.engine.aborted then
+-- Returns the players of the team that won, a player without teammates being a team of one.
+-- Nil while the match runs and when it was aborted, drawn or won by a stack without a player, such as training's attacks.
+---@return (Player|ChallengeModePlayer)[]?
+function ClientMatch:getWinningTeam()
+  if self.engine.aborted or not self.engine:hasEnded() or not self.engine:getWinningTeam() then
     return nil
   end
   local winners = self:getWinners()
-  if #winners == 1 then
-    return winners[1]
+  if #winners > 0 then
+    return winners
+  end
+end
+
+-- Plays the win sound of a random player of the winning team, or nothing if no team won
+function ClientMatch:playWinSfx()
+  local winningTeam = self:getWinningTeam()
+  if winningTeam then
+    self:getStackOfPlayer(tableUtils.getRandomElement(winningTeam)).character:playWinSfx()
   end
 end
 

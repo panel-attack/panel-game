@@ -114,6 +114,16 @@ function Match:getWinners()
   return self.winners
 end
 
+-- Returns the stacks of the team that won, nil if several tied or none won.
+---@return BaseStack[]?
+function Match:getWinningTeam()
+  local winners = self:getWinners()
+  local team = tableUtils.first(self:getStacksByTeam(), function(stacks) return tableUtils.indexOf(stacks, winners[1]) end)
+  if team and #team == #winners then
+    return team
+  end
+end
+
 -- Returns the stacks of each team, each stack being its own team in a match without teams.
 ---@return (Stack | SimulatedStack)[][]
 function Match:getStacksByTeam()

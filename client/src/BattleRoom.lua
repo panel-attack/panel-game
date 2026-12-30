@@ -569,15 +569,12 @@ end
 ---@param match ClientMatch
 function BattleRoom:onMatchEnded(match)
   if not match.engine.aborted then
-    local winner = match:getSoleWinner()
-    if winner then
-      match:getStackOfPlayer(winner).character:playWinSfx()
-      -- in online play the win counts get updated by the server sending out the game result instead
-      if not self.online then
+    match:playWinSfx()
+    -- in online play the win counts get updated by the server sending out the game result instead
+    if not self.online then
+      for _, winner in ipairs(match:getWinningTeam() or {}) do
         winner:incrementWinCount()
       end
-    end
-    if not self.online then
       self:countPlayedMatch()
     end
     if self.online and match:hasLocalPlayer() then

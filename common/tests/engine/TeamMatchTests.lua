@@ -100,6 +100,8 @@ local function testThreeTeamsPlayUntilOneIsLeft()
 
   local winners = match:getWinners()
   assert(#winners == 2 and winners[1] == stacks[4] and winners[2] == stacks[5], "the last team didn't win")
+  local winningTeam = match:getWinningTeam()
+  assert(winningTeam and #winningTeam == 2 and winningTeam[1] == stacks[4], "the last team isn't the winning team")
 end
 
 testThreeTeamsPlayUntilOneIsLeft()
@@ -118,6 +120,7 @@ local function testTheLastTeamsOutOnTheSameFrameTie()
 
   local winners = match:getWinners()
   assert(#winners == 2 and winners[1] == stacks[2] and winners[2] == stacks[3], "the last two teams didn't tie")
+  assert(not match:getWinningTeam(), "a team won alone although two tied")
 end
 
 testTheLastTeamsOutOnTheSameFrameTie()
