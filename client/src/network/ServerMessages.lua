@@ -147,6 +147,7 @@ function ServerMessages.sanitizeServerMessage(message)
         reason = message.content.reason,
         ban_duration = message.content.banDuration,
         isAccountInUse = message.content.isAccountInUse,
+        isServerRestarting = message.content.isServerRestarting,
       }
     end
   elseif message.type == "logoutRequest" then
@@ -165,7 +166,7 @@ function ServerMessages.sanitizeServerMessage(message)
     content.rooms = tableUtils.reassignIntegerKeysAfterJsonification(content.rooms)
 
     ---@type LobbyState
-    local lobbyState = {players = players, rooms = content.rooms}
+    local lobbyState = {players = players, rooms = content.rooms, isClosedToNewRooms = content.isClosedToNewRooms == true}
     return { lobbyStateV2 = true, content = lobbyState }
   elseif message.type == "bugReportResult" then
     return { bugReportResult = {saved = type(message.content) == "table" and message.content.saved == true} }

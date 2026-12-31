@@ -168,3 +168,83 @@ local function testAReconnectWaitsWithoutLoggingTheOtherComputerOut()
 end
 
 testAReconnectWaitsWithoutLoggingTheOtherComputerOut()
+
+local RESTARTING = {login_denied = true, isServerRestarting = true, reason = "The server is restarting"}
+
+-- Runs a login the server denies since it is restarting, a tenth of a second passing each time the routine runs
+---@param secondsUntilBack number how long the server takes no connections after the denial
+---@param repliesOnceBack table[] the replies to what the login sends from then on, in order
+---@return table result
+---@return table<string, boolean> statuses every status the routine gave once the login was denied
+---@return number seconds how long the login took
+local function loginDuringRestart(secondsUntilBack, repliesOnceBack)
+  local connectedIp, connectedPort = GAME.connected_server_ip, GAME.connected_server_port
+  local replies = {{versionCompatible = true}, RESTARTING}
+  for _, reply in ipairs(repliesOnceBack) do
+    replies[#replies + 1] = reply
+  end
+  local getTime = love.timer.getTime
+  local seconds = 0
+  love.timer.getTime = function()
+    return seconds
+  end
+  local tcpClient = fakeTcpClient(replies)
+  function tcpClient:getServerAddress()
+    return "127.0.0.1"
+  end
+  function tcpClient:startConnecting() end
+  function tcpClient:finishConnecting()
+    return seconds >= secondsUntilBack
+  end
+  local routine = LoginRoutine(tcpClient, "127.0.0.1", 49569, true)
+  local statuses = {}
+  local done, result = routine:progress()
+  while not done do
+    assert(routine.isServerRestarting, "the routine should say that it waits for a restart")
+    statuses[result] = true
+    seconds = seconds + 0.1
+    done, result = routine:progress()
+  end
+  love.timer.getTime = getTime
+  GAME.connected_server_ip, GAME.connected_server_port = connectedIp, connectedPort
+  return result, statuses, seconds
+end
+
+local function testALoginWaitsOutARestartSayingItLogsInAutomatically()
+  local result, statuses, seconds = loginDuringRestart(30, {{versionCompatible = true}, {login_successful = true}})
+
+  assert(result.loggedIn, "the login should go through once the server is back")
+  assert(seconds >= 30 and seconds < 35, "the login should go through soon after the server is back, but took " .. seconds)
+  assert(statuses[loc("lb_server_restarting")], "the player should be told that they are logged in automatically")
+  statuses[loc("lb_server_restarting")] = nil
+  assert(next(statuses) == nil, "the note should stay the same through the wait, but was also " .. tostring(next(statuses)))
+end
+
+testALoginWaitsOutARestartSayingItLogsInAutomatically()
+
+local function testALoginKeepsWaitingWhileTheOldServerStillDeniesIt()
+  local result = loginDuringRestart(0, {{versionCompatible = true}, RESTARTING, {versionCompatible = true}, {login_successful = true}})
+
+  assert(result.loggedIn, "the login should go through once the server is back")
+end
+
+testALoginKeepsWaitingWhileTheOldServerStillDeniesIt()
+
+local function testALoginDeniedForAnotherReasonAfterARestartSaysWhy()
+  local result = loginDuringRestart(10, {{versionCompatible = false}})
+
+  assert(not result.loggedIn)
+  assert(result.message == loc("nt_ver_err"), "the player should be told to update, got " .. result.message)
+end
+
+testALoginDeniedForAnotherReasonAfterARestartSaysWhy()
+
+local function testALoginGivesUpOnAServerThatStaysAway()
+  local result, _, seconds = loginDuringRestart(math.huge, {})
+
+  assert(not result.loggedIn)
+  assert(result.message == loc("lb_restart_too_long"), "the player should be told that the server didn't come back, got " .. result.message)
+  assert(seconds >= 300 and seconds < 305, "the login should wait five minutes, but waited " .. seconds)
+end
+
+testALoginGivesUpOnAServerThatStaysAway()

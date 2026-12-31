@@ -275,12 +275,14 @@ local lobbyState2Template = {
   content = { }
 }
 
+---@param isClosedToNewRooms boolean if no rooms can open because the server is about to restart
 ---@return {messageType: table, messageText: LobbyStateV2Message}
-function ServerProtocol.lobbyStateV2(players, rooms)
+function ServerProtocol.lobbyStateV2(players, rooms, isClosedToNewRooms)
   local lobbyStateV2Message = lobbyState2Template
 
   lobbyStateV2Message.content.players = players
   lobbyStateV2Message.content.rooms = rooms
+  lobbyStateV2Message.content.isClosedToNewRooms = isClosedToNewRooms
 
   return {
     messageType = msgTypes.jsonMessage,
@@ -325,14 +327,16 @@ end
 ---@param reason string
 ---@param banDuration string?
 ---@param isAccountInUse boolean? if the account is logged in on another client, so the login can go through once that one is gone
+---@param isServerRestarting boolean? if the server is about to restart, so the login can go through once it is back
 ---@return {messageType: table, messageText: ServerMessage}
-function ServerProtocol.denyLogin(reason, banDuration, isAccountInUse)
+function ServerProtocol.denyLogin(reason, banDuration, isAccountInUse, isServerRestarting)
   local denyLoginMessage = loginResponseTemplate
   local content = {}
   content.approved = false
   content.reason = reason
   content.banDuration = banDuration
   content.isAccountInUse = isAccountInUse
+  content.isServerRestarting = isServerRestarting
 
   denyLoginMessage.content = content
   return {

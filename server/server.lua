@@ -23,6 +23,7 @@ local tableUtils = require("common.lib.tableUtils")
 local Player = require("server.Player")
 local util = require("common.lib.util")
 local FileIO = require("server.FileIO")
+local ServerRestart = require("server.ServerRestart")
 local GameModes = require("common.data.GameModes")
 local OnlinePlayer = require("common.data.OnlinePlayer")
 local playerName = require("common.lib.playerName")
@@ -58,6 +59,7 @@ local time = os.time
 ---@field leaderboard Leaderboard
 ---@field persistence Persistence
 ---@field _shuttingDown boolean
+---@field restart ServerRestart
 ---@field errorReportDirectory string the folder error report files are written to
 ---@field errorReportWindowsByAddress table<string, {startTime: integer, reportCount: integer}> each reporting address's current window and how many reports it sent in it
 ---@field bugReportWindow {startTime: integer, storedBytes: integer, loggedFull: boolean?} the current window of bug reports from every address and the bytes of them stored in it
@@ -85,6 +87,7 @@ local Server = class(
     self.lobbyChanged = false
     self.clock = socket.gettime
     self._shuttingDown = false
+    self.restart = ServerRestart(self, ".")
     self.errorReportDirectory = "reports"
     self.errorReportWindowsByAddress = {}
     self.bugReportWindow = {startTime = self.lastProcessTime, storedBytes = 0}
@@ -228,7 +231,7 @@ end
 
 ---@alias LobbyPlayerV2 { publicId: PublicPlayerID, name: string, state: string, ratings: table<GameModeID, number?>, roomNumber: roomNumber?, player: OnlinePlayerMessage }
 ---@alias LobbyRoomV2 { roomNumber: roomNumber, state: string, gameModeId: GameModeID, players: PublicPlayerID[], spectators: PublicPlayerID[], wins: integer[], gameStartTime: osdateparam? }
----@alias LobbyStateV2 { players: table<PublicPlayerID, LobbyPlayerV2>, rooms: table<roomNumber, LobbyRoomV2> }
+---@alias LobbyStateV2 { players: table<PublicPlayerID, LobbyPlayerV2>, rooms: table<roomNumber, LobbyRoomV2>, isClosedToNewRooms: boolean }
 
 ---@return LobbyStateV2
 function Server:lobbyStateV2()
@@ -282,7 +285,7 @@ function Server:lobbyStateV2()
     rooms[lobbyRoom.roomNumber] = lobbyRoom
   end
 
-  return { players = players, rooms = rooms }
+  return { players = players, rooms = rooms, isClosedToNewRooms = self.restart:isBlockingRooms() }
 end
 
 ---@param sender ServerPlayer
@@ -327,6 +330,8 @@ function Server:clearProposals(player)
   end
 end
 
+-- Opens a room for the players. While a restart keeps new rooms from opening it closes again at once, as the reason a room
+-- closed is the only thing released clients show a player in the lobby.
 ---@param gameMode GameMode
 ---@param ... ServerPlayer
 function Server:create_room(gameMode, ...)
@@ -354,6 +359,9 @@ function Server:create_room(gameMode, ...)
   for _, player in ipairs(players) do
     self:clearProposals(player)
     self.playerToRoom[player] = newRoom
+  end
+  if self.restart:isBlockingRooms() then
+    self:closeRoom(newRoom, ServerRestart.NO_ROOMS_MESSAGE)
   end
 end
 
@@ -435,6 +443,7 @@ function Server:update()
   if currentTime ~= self.lastProcessTime then
     self:flushLogs(currentTime)
     self.lastProcessTime = currentTime
+    self.restart:update(currentTime)
     if currentTime - self.lastPingBroadcastTime >= Connection.PING_INTERVAL then
       self:broadcastPings()
       self.lastPingBroadcastTime = currentTime
@@ -644,6 +653,11 @@ function Server:processMessage(message, connection)
     connection:sendJson(ServerProtocol.sendBugReportResult(saved))
     connection.closesOnceSent = true
     return false
+  elseif self.restart:isUnderWay() then
+    if message.login_request then
+      connection:sendJson(ServerProtocol.denyLogin(ServerRestart.MESSAGE, nil, nil, true))
+    end
+    return false
   elseif not connection.loggedIn then
     if message.login_request then
       local IP_logging_in, port = connection.socket:getpeername()
@@ -836,7 +850,7 @@ end
 function Server:broadCastLobbyIfChanged()
   if self.lobbyChanged then
     local lobbyStateV2 = self:lobbyStateV2()
-    local messageV2 = ServerProtocol.lobbyStateV2(lobbyStateV2.players, lobbyStateV2.rooms)
+    local messageV2 = ServerProtocol.lobbyStateV2(lobbyStateV2.players, lobbyStateV2.rooms, lobbyStateV2.isClosedToNewRooms)
     for _, connection in pairs(self.connections) do
       local player = self.connectionToPlayer[connection]
       if player and player.state == "lobby" then

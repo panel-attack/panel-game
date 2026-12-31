@@ -15,6 +15,10 @@ players.txt
 leaderboard.csv
 ftp
 reports
+restartWhenIdle
+restartNow
+blockNewRooms
+noRoomsOpen
 # for developing and debugging updater related features you may want to drop these in
 updater
 releaseStreams.json
