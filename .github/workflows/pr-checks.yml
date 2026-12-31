@@ -216,6 +216,7 @@ jobs:
           luajit tools/lint/LogicChainLintTests.lua
           luajit tools/lint/SilencedNilLintTests.lua
           luajit tools/lint/ClassCastLintTests.lua
+          luajit tools/lint/ClassDescriptionLintTests.lua
 
       - name: Check new code against the lint rules
         run: |

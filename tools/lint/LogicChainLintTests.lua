@@ -49,11 +49,34 @@ local function testOneAndOrOneOrPasses()
   assert(#problems == 0, describeLines(problems))
 end
 
-local function testLinesThatAreNotAssignmentsPass()
+local function testAReturnWithMoreThanOneIsFound()
+  local problems = LogicChainLint.findProblems(makeDiff("client/src/Game.lua", {
+    "  return a and b or c",
+    "  return a and b",
+    "  return a and b and c",
+    "  table.sort(values, function(a, b) return a.x < b.x or a.x == b.x and a.y < b.y end)",
+    "  if a and b then return c or d end",
+  }))
+  local found = describeLines(problems)
+  assert(found == "client/src/Game.lua:1, client/src/Game.lua:3, client/src/Game.lua:4", found)
+end
+
+local function testAConditionThatMixesAndWithOrIsFound()
   local problems = LogicChainLint.findProblems(makeDiff("client/src/Game.lua", {
     "  if a and b or c then",
-    "  return a and b or c",
-    "  if x == y and z ~= w or v <= u then",
+    "  elseif x == y and (z ~= w or v <= u) then",
+    "  while a and (b or c) do",
+    "  until a or b and c",
+  }))
+  assert(#problems == 4, describeLines(problems))
+end
+
+local function testAConditionOfOnlyAndsOrOnlyOrsPasses()
+  local problems = LogicChainLint.findProblems(makeDiff("client/src/Game.lua", {
+    "  if a and b and c then",
+    "  elseif a or b or c then",
+    "  if a and b then d(e or f) end",
+    "  notify = a or b",
   }))
   assert(#problems == 0, describeLines(problems))
 end
@@ -89,7 +112,9 @@ local tests = {
   testDashesInALongStringDoNotEndTheCode,
   testAnAssignmentWithAndThenOrIsFound,
   testOneAndOrOneOrPasses,
-  testLinesThatAreNotAssignmentsPass,
+  testAReturnWithMoreThanOneIsFound,
+  testAConditionThatMixesAndWithOrIsFound,
+  testAConditionOfOnlyAndsOrOnlyOrsPasses,
   testWordsInStringsAndCommentsAreNotCounted,
   testARemovedCommentDoesNotEndTheFile,
 }

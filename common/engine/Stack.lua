@@ -13,6 +13,7 @@ local LevelData = require("common.data.LevelData")
 table.clear = require("table.clear")
 local WigglePay = require("common.engine.WigglePay")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
+local ReplayV3 = require("common.data.ReplayV3")
 local InputCompression= require("common.data.InputCompression")
 local MatchRules = require("common.data.MatchRules")
 local StackBehaviours = require("common.data.StackBehaviours")
@@ -25,7 +26,7 @@ local rollbackPanelBuffer = {}
 -- that creates a situation where more memory is allocated, the GC starts running faster and the odds of having to run double updates for the opponent is high
 -- by preallocating memory for the panels (which is responsible for 90% of rollback memory), the load is less concentrated and stacks are generally more "rollback ready"
 -- as each table gets cleared before reuse it can be shared by all stacks
-for i = 1, (15 * 6) * MAX_LAG * 2 do
+for i = 1, (15 * consts.STACK_WIDTH) * consts.MAX_LAG * 2 do
   rollbackPanelBuffer[#rollbackPanelBuffer+1] = table.new(0, 24)
 end
 
@@ -177,8 +178,8 @@ local Stack = class(
 ---@param s Stack
 ---@param args {levelData: LevelData, stackSetupModifications: StackSetupModifications, panelSource: PanelSource, inputMethod: InputMethod, is_local: boolean, stackWinConditions: table<StackWinCondition, any>, stackOverCondition: table<StackOverCondition, any>}
   function(s, args)
-    s.width = 6
-    s.height = 12
+    s.width = consts.STACK_WIDTH
+    s.height = consts.STACK_HEIGHT
     assert(args.levelData ~= nil)
     assert(args.stackSetupModifications ~= nil)
     assert(args.panelSource)
@@ -289,6 +290,7 @@ local Stack = class(
     s:createSignal("swapAccepted")
     s:createSignal("garbageMatched")
     s:createSignal("newRow")
+    s:createSignal("chainEnded")
   end,
   BaseStack
 )
@@ -557,6 +559,31 @@ function Stack:toPuzzleInfo()
   return puzzleInfo
 end
 
+-- Returns how much health the block takes when it arrives
+---@param garbage Garbage
+---@param garbageDamage GarbageDamage
+---@return integer
+local function getDamageOfGarbage(garbage, garbageDamage)
+  if garbage.isMetal then
+    return garbageDamage.metal
+  elseif garbage.isChain then
+    return LevelData.getValueForSize(garbageDamage.chain, garbage.height)
+  end
+  return LevelData.getValueForSize(garbageDamage.combo, garbage.width)
+end
+
+-- Takes the garbage that arrives, which costs health if the level says so
+---@param garbageDelivery Garbage[]
+function Stack:receiveGarbage(garbageDelivery)
+  BaseStack.receiveGarbage(self, garbageDelivery)
+  local garbageDamage = self.levelData.garbageDamage
+  if garbageDamage then
+    for _, garbage in ipairs(garbageDelivery) do
+      self.health = max(0, self.health - getDamageOfGarbage(garbage, garbageDamage))
+    end
+  end
+end
+
 function Stack:hasMatchableGarbage()
   -- garbage is more likely to be found at the top of the stack
   for row = self.height, 1, -1 do
@@ -771,14 +798,22 @@ function Stack:run()
     self.stopWatch = self.stopWatch + 1
   end
 
+  if self:isGivingUp() then
+    self:setGameOver()
+  end
+
   self.clock = self.clock + 1
   prof.pop("Stack:run")
   self:emitSignal("finishedRun")
 end
 
-local touchIdleInput = TouchDataEncoding.touchDataToLatinString(false, 0, 0, 6)
+-- Returns the input of a player who does nothing
+---@return string
 function Stack:idleInput()
-  return (self.inputMethod == "touch" and touchIdleInput) or KeyDataEncoding.base64encode[1]
+  if self.inputMethod == "touch" then
+    return TouchDataEncoding.idle
+  end
+  return KeyDataEncoding.idle
 end
 
 -- Grabs input from the buffer of inputs or from the controller and sends out to the network if needed.
@@ -787,6 +822,9 @@ function Stack:setupInput()
 
   if self:game_ended() == false then
     self.input_state = self.confirmedInput[self.clock + 1]
+    if self.input_state == KeyDataEncoding.giveUp then
+      self.input_state = self:idleInput()
+    end
   else
     self.input_state = self:idleInput()
   end
@@ -794,6 +832,7 @@ function Stack:setupInput()
   self:controls()
 end
 
+---@param input string one or more inputs
 function Stack:receiveConfirmedInput(input)
   if utf8.len(input) == 1 then
     self.confirmedInput[#self.confirmedInput+1] = input
@@ -870,6 +909,17 @@ function Stack:shouldDropGarbage()
   end
 end
 
+-- Returns if the stack's health is refilled on this frame
+---@return boolean
+function Stack:canRegainHealth()
+  if self.levelData.healthLastsWholeMatch then
+    return false
+  elseif self.levelData.garbageDamage and self.health <= 0 then
+    return false
+  end
+  return not self.wasToppedOut and not self:hasFallingGarbage()
+end
+
 -- One run of the engine routine.
 function Stack:runPhysics()
   table.clear(self.garbageLandedThisFrame)
@@ -888,7 +938,7 @@ function Stack:runPhysics()
     end
   end
 
-  if not self.wasToppedOut and not self:hasFallingGarbage() then
+  if self:canRegainHealth() then
     self.health = self.levelData.maxHealth
   end
 
@@ -908,12 +958,19 @@ function Stack:runPhysics()
   self:updatePanels()
   self:updateActivePanelCount()
   if self.chain_counter ~= 0 and not self:hasChainingPanels() then
-    self.tally:addChain(self.chain_counter)
+    local chainSize = self.chain_counter
+    self.tally:addChain(chainSize)
     self.chain_counter = 0
 
     if self.outgoingGarbage then
       logger.debug("Player " .. self.which .. " chain ended at " .. self.stopWatch)
-      self.outgoingGarbage:finalizeCurrentChain(self.stopWatch)
+      local rowsSent = 0
+      local chainGarbage = self.outgoingGarbage.currentChain
+      if chainGarbage then
+        rowsSent = chainGarbage.height
+        self.outgoingGarbage:finalizeCurrentChain(self.stopWatch)
+      end
+      self:emitSignal("chainEnded", chainSize, rowsSent)
     end
   end
 
@@ -943,20 +1000,31 @@ function Stack:decrementInvincibilityTimers()
   end
 end
 
+-- Returns if raising while topped out puts the stack out at once, as it always did before engine version 050
+---@return boolean
+function Stack:isRaiseDeadlyWhenToppedOut()
+  return self.engineVersion < consts.ENGINE_VERSIONS.TEAMS or self.levelData.raiseKillsWhenToppedOut == true
+end
+
 function Stack:handleManualRaise()
   if self.behaviours.allowManualRaise and self.manual_raise then
     if not self.rise_lock then
       -- no rise lock, the manual raise proceeds in the standard case
-      self.stop_time = 0
-      if self.wasToppedOut then
-        -- why is this game over check needed?
-        -- manual raise halts passive raise and only passive raise leads to health reduction
-        -- replacing this with health reduction could be a viable alternative
-        -- see also: https://github.com/panel-attack/panel-game/issues/437 and comments within checkGameOver itself
+      if self.wasToppedOut and not self:isRaiseDeadlyWhenToppedOut() then
+        self.manual_raise = false
+        if self.stop_time == 0 then
+          self.health = self.health - 1
+        end
+        if self:checkGameOver() then
+          self:setGameOver()
+        end
+      elseif self.wasToppedOut then
+        self.stop_time = 0
         if self:checkGameOver() then
           self:setGameOver()
         end
       else
+        self.stop_time = 0
         self.has_risen = true
         self.displacement = self.displacement - 1
         if self.displacement == 1 then
@@ -1115,19 +1183,26 @@ function Stack:game_ended()
   end
 end
 
+-- Returns if the player's input for the frame that is running gives up
+---@return boolean
+function Stack:isGivingUp()
+  return self.game_over_clock <= 0 and self.confirmedInput[self.clock + 1] == KeyDataEncoding.giveUp
+end
+
 -- Sets the current stack as "lost"
 -- Also begins drawing game over effects
 function Stack:setGameOver()
 
+  local gameOverClock = max(self.clock, 1)
   if self.game_over_clock > 0 then
     -- it is possible that game over is set twice on the same frame
     -- this happens if someone died to passive raise while holding manual raise
     -- we shouldn't try to set game over again under any other circumstances however
-    assert(self.clock == self.game_over_clock, "game over was already set to a different clock time")
+    assert(gameOverClock == self.game_over_clock, "game over was already set to a different clock time")
     return
   end
 
-  self.game_over_clock = self.clock
+  self.game_over_clock = gameOverClock
 
   self:emitSignal("gameOver", self)
 end
@@ -1542,10 +1617,11 @@ function Stack:checkGameOver()
   if self.game_over_clock <= 0 then
     for stackOverCondition, value in pairs(self.stackOverConditions) do
       if stackOverCondition == MatchRules.StackOverConditions.HEALTH then
-        if self.health <= value and self.shake_time <= 0 then
+        local isShakeTimeProtecting = self.shake_time > 0 and not self.levelData.garbageDamage
+        if self.health <= value and not isShakeTimeProtecting then
           return true
-        elseif not self.rise_lock and self.behaviours.allowManualRaise and self.wasToppedOut and self.manual_raise then
-          -- disputed in https://github.com/panel-attack/panel-game/issues/437: on low levels it makes a raise into a game over easy
+        elseif not self.rise_lock and self.behaviours.allowManualRaise and self.wasToppedOut and self.manual_raise
+               and self:isRaiseDeadlyWhenToppedOut() then
           return true
         end
       elseif not self:hasActivePanels() and not self:swapQueued() and self.stopWatchIsRunning then
@@ -1766,13 +1842,7 @@ end
 
 ---@return ReplayStack
 function Stack:toReplayStack()
-  return {
-    stackType = 1,
-    levelData = self.levelData,
-    stackBehaviours = self.behaviours,
-    inputMethod = self.inputMethod,
-    inputs = InputCompression.compressInputTable(self.confirmedInput),
-  }
+  return ReplayV3.createStack(self.levelData, self.behaviours, self.inputMethod, InputCompression.compressInputTable(self.confirmedInput))
 end
 
 function Stack:deinit()

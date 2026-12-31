@@ -16,4 +16,4 @@ Guidance for coding agents working in this repository. The rules every contribut
 
 ## When a reviewer corrects you
 
-Fix the mistake, and if it shows a rule [CONTRIBUTING.md](CONTRIBUTING.md) doesn't have, add the rule there. Prefer a rule a check can enforce, as `tools/lint` enforces the first word and `_` rules of function names and the one `and` or `or` an assignment may use.
+Fix the mistake, and if it shows a rule [CONTRIBUTING.md](CONTRIBUTING.md) doesn't have, add the rule there. Prefer a rule a check can enforce, as `tools/lint` enforces the first word and `_` rules of function names and the one `and` or `or` an assignment or `return` may use.

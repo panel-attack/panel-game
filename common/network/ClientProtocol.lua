@@ -136,16 +136,6 @@ function ClientProtocol.leaveRoom()
   }
 end
 
----@param outcome integer the winner's player number, 0 for a draw
----@param gameOverClock integer? the frame the game was decided on, nil when no stack lost
-function ClientProtocol.reportLocalGameResult(outcome, gameOverClock)
-  local gameResultMessage = {game_over = true, outcome = outcome, game_over_clock = gameOverClock}
-  return {
-    messageType = msgTypes.jsonMessage,
-    messageText = gameResultMessage,
-  }
-end
-
 function ClientProtocol.sendPlayerSettings(menuState)
   local menuStateMessage = {menu_state = menuState}
   return {
@@ -177,14 +167,16 @@ function ClientProtocol.sendRoomRequest(gameMode)
   }
 end
 
----@param reason ("latency")? why the client aborted, nil when the player chose to leave the match
-function ClientProtocol.sendMatchAbort(roomNumber, reason)
+-- Tells the server that the player aborts the match.
+-- It ends without a result if they play alone, and counts as a loss for them otherwise.
+---@param roomNumber integer?
+---@return {messageType: table, messageText: table}
+function ClientProtocol.sendMatchAbort(roomNumber)
   local matchAbortMessage = {
     recipient = "room",
     recipientId = roomNumber,
     type = "matchAbort",
     content = true,
-    reason = reason,
   }
   return {
     messageType = msgTypes.jsonMessage,
@@ -204,6 +196,35 @@ function ClientProtocol.sendPauseToggle(roomNumber, pause)
   return {
     messageType = msgTypes.jsonMessage,
     messageText = pauseToggleMessage
+  }
+end
+
+-- Tells the server that the client has loaded the match
+---@param roomNumber integer
+---@param matchNumber integer the match the client has loaded
+---@return {messageType: table, messageText: table}
+function ClientProtocol.sendMatchLoaded(roomNumber, matchNumber)
+  return {
+    messageType = msgTypes.jsonMessage,
+    messageText = {recipient = "room", recipientId = roomNumber, type = "matchLoaded", content = {matchNumber = matchNumber}},
+  }
+end
+
+-- Tells the server how the match ended on this client
+---@param roomNumber integer
+---@param matchNumber integer
+---@param places integer[] by player number
+---@param gameOverClock integer? the frame the match was decided on, nil when it ran out of time
+---@return {messageType: table, messageText: table}
+function ClientProtocol.sendMatchResult(roomNumber, matchNumber, places, gameOverClock)
+  return {
+    messageType = msgTypes.jsonMessage,
+    messageText = {
+      recipient = "room",
+      recipientId = roomNumber,
+      type = "matchResult",
+      content = {matchNumber = matchNumber, places = places, gameOverClock = gameOverClock},
+    },
   }
 end
 

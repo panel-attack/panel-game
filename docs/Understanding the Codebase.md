@@ -185,6 +185,18 @@ Garbage queues act as the primary mechanism for Stacks to indirectly interact wi
 
 The workings of the garbage queue are explained in [GarbageQueue.md](GarbageQueue.md).
 
+### GarbageRouter.lua
+Moves every match's garbage from the stacks that send it to those it lands on, and rolls back the stacks it landed on wrongly because inputs arrived late.
+
+### AttackTurns.lua
+Decides which opponent each attack of a stack goes to. The docs of its functions say by which rules.
+
+### MatchServerConnection.lua
+Connects an online match to the server, which passes on everyone's inputs in bundles.
+
+### server/Game.lua
+Runs an online match on the server, which passes on inputs and never simulates it. The `Room` that holds it decides who plays and when a match starts.
+
 ### client/src/graphics/Telegraph.lua
 The telegraph is the visual representation of a Stack's outgoing garbage queue. It is only present if the Stack also has a target for its garbage.
 
@@ -260,7 +272,7 @@ Stack possesses certain behaviour flags under its `behaviours` table that can to
 Currently available toggles are  
 - passiveRaise, controls if the Stack will passively rise from the bottom
 If disabled, the player cannot lose health from being topped out.  
-The HEALTH condition may still be met by manually raising while topped out.
+Manually raising while topped out still takes health once there is no stop time left.
 - allowManualRaise, controls if Raise input can be used to manually raise the stack
 - swapStallingMode, controls how swaps are treated with respect to stalling passive raise
 - swapStallingPunish, controls how much health is deducted for stalling swaps
@@ -275,7 +287,7 @@ As a short version for understanding "roughly" what is going on as part of a sin
 Inside of a `BattleRoom`, after the `Player` has readied up a `ClientMatch` is being created and started.  
 In the start process, the `Match` creates the engine `Stack` based on the `Player`'s settings and `Player:createClientStack` wraps it in a `PlayerStack`.  
 Every frame, `ClientMatch:run()` is called on the game scene which in turn runs the engine match and the `Stack`s.  
-`PlayerStack:sendControls` encodes the player's input configuration (kept up to date by `inputManager.lua`) and injects it into the `Stack`'s `confirmedInput` via `receiveConfirmedInput`.
+`ClientMatch:recordInputs` takes what `PlayerStack:readControls` encodes from the player's input configuration (kept up to date by `inputManager.lua`) and injects it into the `Stack`'s `confirmedInput` via `receiveConfirmedInput`, or hands it to the match's connection online.
 `Stack:run` applies the inputs as part of `Stack:runPhysics` and advances its state by one frame.  
 If you read the comments for `Stack:runPhysics`, you may notice a suspicious absence of phase 1 and 2, mostly because they already got extracted into separate functions.
 

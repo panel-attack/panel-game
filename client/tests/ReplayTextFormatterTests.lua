@@ -26,7 +26,7 @@ end
 ---@return integer time
 local function versusReplay()
   local timestamp, time = recordedToday(21, 42)
-  local replay = {engineVersion = consts.ENGINE_VERSION, stacks = {{stackType = 1}, {stackType = 1}},
+  local replay = {engineVersion = consts.ENGINE_VERSION, rules = {}, stacks = {{stackType = 1}, {stackType = 1}},
                   metadata = {timestamp = timestamp, gameModeName = "VS", ranked = true, duration = 151 * 60, winnerIndex = 1,
                               stageId = "noSuchStage",
                               stacks = {{stackIndex = 1, name = "Rattles", characterId = "noSuchCharacter", level = 10, wins = 2},
@@ -40,7 +40,7 @@ end
 ---@return ReplayV3
 local function soloReplay(mode, player)
   player.stackIndex = 1
-  local replay = {engineVersion = consts.ENGINE_VERSION, stacks = {{stackType = 1, levelData = {startingSpeed = 1}}},
+  local replay = {engineVersion = consts.ENGINE_VERSION, rules = {}, stacks = {{stackType = 1, levelData = {startingSpeed = 1}}},
                   metadata = {timestamp = recordedToday(18, 18), gameModeName = mode, duration = 401 * 60, stacks = {player}}}
   return replay
 end
@@ -50,7 +50,7 @@ end
 ---@param stage integer
 ---@return ReplayV3
 local function challengeReplay(difficulty, stage)
-  local replay = {engineVersion = consts.ENGINE_VERSION, stacks = {{stackType = 1}, {stackType = 2}},
+  local replay = {engineVersion = consts.ENGINE_VERSION, rules = {}, stacks = {{stackType = 1}, {stackType = 2}},
                   metadata = {timestamp = recordedToday(18, 18), gameModeName = "challenge", duration = 401 * 60,
                               stacks = {{stackIndex = 1, name = "Rattles", characterId = "noSuchCharacter", level = 5},
                                         {stackIndex = 2, characterId = "noSuchCharacter", challengeModeDifficulty = difficulty,

@@ -578,6 +578,7 @@ garbageAboveTheTopRowIsNotLostBeforeTheFirstSwap()
 local function aChainLinkRecordsTheRowAndColumnItWasMadeAt()
   local match, stack = StackReplayTestingUtils.createEndlessMatch(nil, nil, 10)
 
+  stack.chain_counter = 2
   stack:pushGarbage({row = 3, column = 2}, true, 3, 0)
   local link = assert(stack.outgoingGarbage.currentChain).links[stack.stopWatch]
 

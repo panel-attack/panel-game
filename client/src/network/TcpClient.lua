@@ -9,6 +9,17 @@ local Request = require("client.src.network.Request")
 local ServerMessages = require("client.src.network.ServerMessages")
 local Queue = require("common.lib.Queue")
 
+local INPUT_BUNDLE = NetworkProtocol.serverMessageTypes.inputBundle.prefix
+
+-- Makes every game roll other random numbers, also games started in the same second
+local function seedRandomNumbers()
+  local microseconds = love.timer.getTime() * 1000000
+  math.randomseed(os.time() + microseconds)
+  for _ = 1, 4 do
+    math.random()
+  end
+end
+
 ---@class TcpClient
 ---@field data string
 ---@field connectionUptime integer
@@ -29,10 +40,7 @@ local TcpClient = class(function(tcpClient)
   tcpClient.outgoingMessageQueue = Queue()
   tcpClient.sendRetryCount = 0
   tcpClient.sendRetryLimit = 5
-  math.randomseed(os.time())
-  for i = 1, 4 do
-    math.random()
-  end
+  seedRandomNumbers()
 end)
 
 -- Seconds without data from the server after which the connection counts as dead.
@@ -183,7 +191,7 @@ end
 
 -- Adds the message to the network queue or processes it immediately in a couple cases
 function TcpClient:queueMessage(type, data)
-  if type == NetworkProtocol.serverMessageTypes.opponentInput.prefix or type == NetworkProtocol.serverMessageTypes.secondOpponentInput.prefix then
+  if type == INPUT_BUNDLE then
     local dataMessage = {}
     dataMessage[type] = data
     logger.trace("Queuing: " .. type .. " with data:" .. data)

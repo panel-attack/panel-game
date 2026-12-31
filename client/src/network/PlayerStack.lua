@@ -1,4 +1,3 @@
-local TouchDataEncoding = require("common.data.TouchDataEncoding")
 ---@class PlayerStack
 local PlayerStack = require("client.src.PlayerStack")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
@@ -16,40 +15,28 @@ function PlayerStack.handle_input_taunt(self)
   end
 end
 
-local touchIdleInput = TouchDataEncoding.touchDataToLatinString(false, 0, 0, 6)
-function PlayerStack.idleInput(self)
-  return (self.inputMethod == "touch" and touchIdleInput) or KeyDataEncoding.base64encode[1]
+-- Returns if the stack has inputs it hasn't played yet
+---@return boolean
+function PlayerStack:hasInputsToPlay()
+  return #self.engine.confirmedInput > self.engine.clock
 end
 
-function PlayerStack:sendControls()
-  if self.is_local and GAME.netClient:isConnected() and #self.engine.confirmedInput > 0 and self.garbageTarget and #self.garbageTarget.engine.confirmedInput == 0 then
-    -- Send 1 frame at clock time 0 then wait till we get our first input from the other player.
-    -- This will cause a player that got the start message earlier than the other player to wait for the other player just once.
-    return
-  end
-
-  local buffer_len = #self.engine.confirmedInput - self.engine.clock
-  if buffer_len > 0 then
-    return
-  end
-
-  local to_send
-  if self.inputMethod == "controller" then
-    local input = self.player.inputSource:getDevice()
-    to_send = KeyDataEncoding.base64encode[
-      ((input.isDown["Raise1"] or input.isDown["Raise2"] or input.isPressed["Raise1"] or input.isPressed["Raise2"]) and 32 or 0) +
-      ((input.isDown["Swap1"] or input.isDown["Swap2"]) and 16 or 0) +
-      ((input.isDown["Up"] or input.isPressed["Up"]) and 8 or 0) +
-      ((input.isDown["Down"] or input.isPressed["Down"]) and 4 or 0) +
-      ((input.isDown["Left"] or input.isPressed["Left"]) and 2 or 0) +
-      ((input.isDown["Right"] or input.isPressed["Right"]) and 1 or 0) + 1
-    ]
-  elseif self.inputMethod == "touch" then
-    to_send = self.touchInputDetector:encodedCharacterForCurrentTouchInput()
-  end
-  GAME.netClient:sendInput(to_send)
-
+-- Takes what the local player presses right now, which may be a taunt too
+---@return string input
+function PlayerStack:readControls()
   self:handle_input_taunt()
 
-  self.engine:receiveConfirmedInput(to_send)
+  if self.inputMethod == "touch" then
+    return self.touchInputDetector:encodedCharacterForCurrentTouchInput()
+  end
+
+  local input = self.player.inputSource:getDevice()
+  return KeyDataEncoding.base64encode[
+    ((input.isDown["Raise1"] or input.isDown["Raise2"] or input.isPressed["Raise1"] or input.isPressed["Raise2"]) and 32 or 0) +
+    ((input.isDown["Swap1"] or input.isDown["Swap2"]) and 16 or 0) +
+    ((input.isDown["Up"] or input.isPressed["Up"]) and 8 or 0) +
+    ((input.isDown["Down"] or input.isPressed["Down"]) and 4 or 0) +
+    ((input.isDown["Left"] or input.isPressed["Left"]) and 2 or 0) +
+    ((input.isDown["Right"] or input.isPressed["Right"]) and 1 or 0) + 1
+  ]
 end

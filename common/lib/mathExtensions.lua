@@ -30,6 +30,16 @@ function math.integerAwayFromZero(number)
   end
 end
 
+-- Returns if a value is a whole number from 0 up, which infinity isn't
+---@param value any
+---@return boolean
+function math.isWholeNumber(value)
+  if type(value) ~= "number" then
+    return false
+  end
+  return value >= 0 and value % 1 == 0
+end
+
 -- Returns if two floats are equal within a certain number of decimal places
 ---@param a number
 ---@param b number

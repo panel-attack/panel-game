@@ -16,12 +16,15 @@ local GeneratorSource = require("common.engine.GeneratorSource")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local PuzzleGameScene = require("client.src.scenes.PuzzleGameScene")
 local PortraitGameScene = require("client.src.scenes.PortraitGameScene")
+local GameCatchUpScene = require("client.src.scenes.GameCatchUpScene")
+local LevelData = require("common.data.LevelData")
 local LobbyScene = require("client.src.scenes.LobbyScene")
 
 -- What one start of a match changes from the room's usual matches
 ---@class MatchStartOptions
 ---@field sceneParameters table? parameters for this match's scene alone, over the room's sceneParameters
 ---@field stackSettingOverrides table<MatchParticipant, StackSettingOverrides>? settings players' stacks play with in this match alone, over the room's
+---@field needsCatchUp boolean? if the match has run without this client, which catches up with it before showing it
 
 -- A Battle Room is a session of matches, keeping track of the room number, player settings, wins / losses etc
 ---@class BattleRoom : Signal
@@ -84,23 +87,11 @@ function BattleRoom.createFromServerMessage(message, leagueLadder)
   battleRoom.roomNumber = message.roomNumber
 
   if message.spectate_request_granted then
-    logger.debug("Joining a match as spectator")
-    if message.replay then
-      local replay = message.replay
-      local match = ClientMatch.createFromReplay(replay)
-      for i = 1, #match.players do
-        battleRoom:addPlayer(match.players[i])
-      end
-
-      battleRoom.match = match
-      battleRoom.match:start()
-      battleRoom.state = BattleRoom.states.MatchInProgress
-    else
-      for i = 1, #message.players do
-        local player = Player(message.players[i].name, message.players[i].publicId or -i, false)
-        battleRoom:addPlayer(player)
-        player:updateSettings(message.players[i].settings)
-      end
+    logger.debug("Joining a room as spectator")
+    for i = 1, #message.players do
+      local player = Player(message.players[i].name, message.players[i].publicId or -i, false)
+      battleRoom:addPlayer(player)
+      player:updateSettings(message.players[i].settings)
     end
 
     for i = 1, #battleRoom.players do
@@ -332,6 +323,70 @@ function BattleRoom:updateRankedStatus(rankedStatus, comments)
   end
 end
 
+-- Gives the room's players their settings in the match the server started, which may have changed since this client last heard.
+-- Mods aren't matched to the server's: they can only differ when a chosen mod is missing on this client.
+---@param replay ReplayV3
+function BattleRoom:applyReplaySettings(replay)
+  for _, player in ipairs(self.players) do
+    if player.human then
+      local stack = replay.stacks[player.playerNumber]
+      local metadata = tableUtils.first(replay.metadata.stacks, function(s) return s.stackIndex == player.playerNumber end)
+      if metadata and metadata.level and metadata.level ~= player.settings.level then
+        player:setLevel(metadata.level)
+      end
+      if LevelData.validate(stack.levelData) and not LevelData.__eq(stack.levelData, player.settings.levelData) then
+        setmetatable(stack.levelData, LevelData)
+        player:setLevelData(stack.levelData)
+      end
+      if stack.inputMethod ~= player.settings.inputMethod then
+        -- Touch is unclaimed on every return to character select, so a player who readies up with it last, or takes that back,
+        -- can have a setting here that differs from what the server started the match with.
+        player:setInputMethod(stack.inputMethod)
+      end
+      if player.isLocal and not player.inputConfiguration then
+        self:restoreInputConfigurationForMatch(player)
+      end
+    end
+  end
+end
+
+-- Gives a player who lost their input configuration while the server started the match one that fits their input method
+---@param player Player
+function BattleRoom:restoreInputConfigurationForMatch(player)
+  local lastUsedInputConfiguration = player.lastUsedInputConfiguration
+  if player.settings.inputMethod == "touch" then
+    player:restrictInputs(GAME.input.getTouchInputConfiguration())
+  elseif lastUsedInputConfiguration then
+    -- the other clients already play the match with the server's input method, so a touch configuration can't be used
+    assert(lastUsedInputConfiguration.deviceType ~= "touch",
+           "Player's input configuration does not match input method " .. player.settings.inputMethod .. " sent by server.")
+    player:restrictInputs(lastUsedInputConfiguration)
+  end
+end
+
+-- Drops a match a spectator is behind on or still catching up with, so that its end doesn't end the next one
+function BattleRoom:dropMatch()
+  if self.match then
+    self.match:disconnectSignal("matchEnded", self)
+    self.match:deinit()
+    self.match = nil
+  end
+end
+
+-- Loads a match the server started and shows it. It waits for the server to begin it, or catches up with it if it already runs.
+---@param matchNumber integer
+---@param replay ReplayV3 with the inputs until now
+---@param hasBegun boolean
+---@return ClientMatch match
+function BattleRoom:loadMatch(matchNumber, replay, hasBegun)
+  self:applyReplaySettings(replay)
+
+  self:dropMatch()
+  local match = self:startMatch(replay, {needsCatchUp = hasBegun})
+  match:connectToServer(matchNumber, GAME.netClient, hasBegun)
+  return match
+end
+
 -- creates a match based on the room and player settings, starts it up and switches to the Game scene
 ---@param replay ReplayV3?
 ---@param options MatchStartOptions?
@@ -364,12 +419,19 @@ function BattleRoom:startMatch(replay, options)
 
   local scene = self:createScene(self:getSceneParameters(match, options.sceneParameters))
   scene:load()
+  local shownScene = scene
+  ---@type BlackFadeTransition?
+  local transition = BlackFadeTransition(GAME.timer, 0.4, Easings.getSineIn())
+  if options.needsCatchUp then
+    shownScene = GameCatchUpScene(scene)
+    transition = nil
+  end
   -- a match started while the last one is still showing, as a puzzle's retry or next puzzle, takes its place at once; any
   -- other fades in through black
   if self.matchScene and not GAME.navigationStack.transition and GAME.navigationStack:getActiveScene() == self.matchScene then
-    GAME.navigationStack:replace(scene)
+    GAME.navigationStack:replace(shownScene)
   else
-    GAME.navigationStack:push(scene, BlackFadeTransition(GAME.timer, 0.4, Easings.getSineIn()))
+    GAME.navigationStack:push(shownScene, transition)
   end
   self.matchScene = scene
 
@@ -569,19 +631,13 @@ end
 ---@param match ClientMatch
 function BattleRoom:onMatchEnded(match)
   if not match.engine.aborted then
-    local winner = match:getSoleWinner()
-    if winner then
-      match:getStackOfPlayer(winner).character:playWinSfx()
-      -- in online play the win counts get updated by the server sending out the game result instead
-      if not self.online then
+    match:playWinSfx()
+    -- in online play the win counts get updated by the server sending out the game result instead
+    if not self.online then
+      for _, winner in ipairs(match:getWinningTeam() or {}) do
         winner:incrementWinCount()
       end
-    end
-    if not self.online then
       self:countPlayedMatch()
-    end
-    if self.online and match:hasLocalPlayer() then
-      GAME.netClient:reportLocalGameResult(match:getWinners(), match.engine.gameOverClock)
     end
   else
     -- in the case of a network based abort (== opponent left / disconnected in some way),
@@ -591,19 +647,7 @@ function BattleRoom:onMatchEnded(match)
 
     if self.online and match:hasLocalPlayer() then
       -- as the abort is client side we NEED to tell the server we aborted as otherwise the server match stalls
-      if match.engine.latencyError then
-        GAME.netClient:sendMatchAbort("latency")
-        -- match could have a latency error
-        -- -> back to select screen, battleRoom stays intact
-        -- ^ this behaviour is different to the past but until the server tells us the room is dead there is no reason to assume it to be dead
-        local transition = MessageTransition(GAME.timer, 5, "ss_latency_error")
-        GAME.navigationStack:pop(transition)
-      else
-        GAME.netClient:sendMatchAbort()
-        -- local player could pause and leave
-        -- -> back to select screen, battleRoom stays intact
-        -- the UI used to abort handles the pop directly
-      end
+      GAME.netClient:sendMatchAbort()
     end
 
     -- other aborts come via network and are directly handled in response to the network message (or lack thereof)

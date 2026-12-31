@@ -1,4 +1,5 @@
 local logger = require("common.lib.logger")
+local consts = require("common.engine.consts")
 local class = require("common.lib.class")
 local tableUtils = require("common.lib.tableUtils")
 local Queue = require("common.lib.Queue")
@@ -17,8 +18,8 @@ local Signal = require("common.lib.signal")
 ---@field colEarned integer? the column the piece of garbage was earned at, nil for a chain, which has the column of each link in links
 ---@field finalized boolean? if the chain has stopped growing
 ---@field finalizedClock integer? the time the chain ended at; relevant only for generating attack patterns
----@field links table<integer, {rowEarned: integer, colEarned: integer}>? all individual chain links by clock with the position they were earned at
----@field linkTimes integer[]? array of the clock times the chain links were achieved at (iterate and access links with the value)
+---@field links table<integer, {rowEarned: integer, colEarned: integer}>? all individual chain links that added rows, by clock with the position they were earned at
+---@field linkTimes integer[]? array of the clock times the chain links were achieved at, once for each row they add (iterate and access links with the value)
 
 ---@class ChainGarbage : Garbage a chain the queue grows link by link
 ---@field links table<integer, {rowEarned: integer, colEarned: integer}>
@@ -169,7 +170,6 @@ function GarbageQueue:restoreFromRollbackCopy(copy, stopWatch, isRewind)
     -- the transit tables interact with the outside world and are consumed elsewhere
     -- so we cannot roll them back completely as that may lead to duplicate consumption
     -- only eliminate transits that are going to be readded with further pushes and processing
-    -- this assumes the consumer is behind whenever this queue rolls back, which only holds with a single opponent
     for i = self.transitTimers.last, self.transitTimers.first, -1 do
       local transitFrame = self.transitTimers[i]
       if transitFrame >= stopWatch + GARBAGE_DELAY_LAND_TIME then
@@ -259,21 +259,21 @@ function GarbageQueue:pop()
   return garbage
 end
 
----@return integer
+---@return integer? # nil if no garbage is in transit
 function GarbageQueue:getOldestFinishedTransitTime()
   return Queue.peek(self.transitTimers)
 end
 
----@param clock integer
-function GarbageQueue:popFinishedTransitsAt(clock)
-  if Queue.peek(self.transitTimers) == clock then
-    -- regular garbage queues can only pop garbage for the exact clock time desired
-    Queue.pop(self.transitTimers)
-    return self.garbageInTransit[clock]
-  elseif self.illegalStuffIsAllowed and Queue.peek(self.transitTimers) < clock then
-    -- but when illegal stuff is allowed (attack engines) they can also pop garbage that was supposed to be popped earlier
-    clock = Queue.pop(self.transitTimers)
-    return self.garbageInTransit[clock]
+-- Takes garbage out of transit, for when it landed. Does nothing if it isn't in transit anymore.
+---@param transitTime integer the time it was due
+function GarbageQueue:removeTransit(transitTime)
+  self.garbageInTransit[transitTime] = nil
+  local transitTimers = self.transitTimers
+  for i = transitTimers.first, transitTimers.last do
+    if transitTimers[i] == transitTime then
+      Queue.removeAtIndex(transitTimers, i)
+      return
+    end
   end
 end
 
@@ -342,7 +342,7 @@ function GarbageQueue:addChainLink(frameEarned, row, column)
   local currentChain = self.currentChain
   if currentChain == nil then
     currentChain = {
-      width = 6,
+      width = consts.STACK_WIDTH,
       height = 1,
       isMetal = false,
       isChain = true,
@@ -371,6 +371,7 @@ function GarbageQueue:addChainLink(frameEarned, row, column)
   return currentChain
 end
 
+-- Ends the growing chain, so that its garbage can be sent
 ---@param clock integer
 function GarbageQueue:finalizeCurrentChain(clock)
   local currentChain = assert(self.currentChain, "there is no chain to finalize")

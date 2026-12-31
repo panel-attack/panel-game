@@ -55,6 +55,8 @@ Before adding a helper, constant, field, callback or mechanism, find the one the
 ### Naming
 
 - A name tells the reader what a value holds or what a function does without reading its body; a function's name is the action and what it acts on.
+- A name says it all without the parameters, which a reader sees only where the function is defined: `landOnTarget(source, target)`, not `land(source, target)`. A name of one word that takes parameters is only for what every class means the same by, such as `update` and `draw`.
+- A field's name says what is in it, not only what state that is in: `telegraphedAttacks`, not `telegraphed`.
 - A function's name starts with a verb or a question word, never a noun or an adjective (`title`, `sizing`, `pressed`), so a call alone tells whether it answers or acts. The first word promises:
   - `get`, `find`, `count`, `list`: returns a value and changes nothing a caller can see; filling a cache doesn't count
   - `is`, `has`, `can`, `should`, `does`: returns a boolean
@@ -62,7 +64,7 @@ Before adding a helper, constant, field, callback or mechanism, find the one the
   - `on`: runs when the named event happens; `to`: returns the value converted; `create`, `new`: returns a new object
   - any other verb: does what the verb says to what the rest of the name says
 - The verb names everything a caller sees happen, not one step of it: a function that saves a config isn't `nameFolderFontInConfig`, and one that starts a transition isn't `showTopScene`.
-- A function's comment says what each argument does and how the arguments affect each other, such as which one is ignored when another is given and when a callback runs.
+- Every function, other than helpers of a test, has a comment that says what it does, with a `---@param` for each argument and a `---@return` for each value. It says what each argument does and how the arguments affect each other, such as which one is ignored when another is given and when a callback runs.
 - Function names are camelCase with no `_`, except Lua's metamethods such as `__index`.
 - `sh tools/setup.sh` makes git check the names of the functions each commit adds, and refuse the commit when one breaks these rules; pull requests get a warning for each.
 - A boolean, and a function returning one, reads as a yes/no question: `isPressed`, `isOnScreen`, `shouldDispatchInputs`.
@@ -73,6 +75,7 @@ Before adding a helper, constant, field, callback or mechanism, find the one the
 ### Documentation
 
 - Document each fact once, in the file that owns it, usually its class docs; other docs point there. `docs/Understanding the Codebase.md` only points to where each part is documented.
+- How the code works is documented in the code, by its names and by the docs of the class or function that does it, never in a separate file.
 - Document the contract and the intent: what a class is for, what a function does and what its callers must know. Leave out defaults a reader would assume, implementation details that may change, and how the code happens to be used today.
 - The docs for modders in `docs/` describe only what is released and supported; leave out features and formats that aren't ready for mods to rely on.
 
@@ -81,7 +84,7 @@ Before adding a helper, constant, field, callback or mechanism, find the one the
 A comment says what no name, test or commit message can, and stays true after the commit that adds it. Four kinds are worth writing:
 
 - A file header: what the file is for, and how to run it when no runner finds it.
-- A class doc: a short overview of what the class is for, in three lines or fewer.
+- A class doc: a short overview of what the class is for, in three lines or fewer, above its `---@class` line.
 - A function doc: what the function does and what its callers must know, such as side effects, the order calls must come in and what it returns at the edges, in three lines or fewer. A test's doc says the behavior the test holds.
 - Why code that looks wrong is right because of something outside the game: LÖVE, a library, a platform or the server's protocol.
 
@@ -194,7 +197,7 @@ Data from outside our code, such as decoded JSON, has no type of its own: declar
 - You should set your editor to use 2 spaces of identation. (not tabs)
 - Avoid lines longer than 140 characters
 - All control flow like `if` and functions should be on multiple lines, not condensed into a single line. Putting it all on a single line can make it harder to follow the flow.
-- An assignment uses at most one `and` or `or`. `x = a and b or c` and `x = not a or b or c` make the reader work out which operator binds first and what each value falls back to; write an `if`, or name the parts with locals. The checks `sh tools/setup.sh` installs refuse a commit that adds one.
+- An assignment or a `return` uses at most one `and` or `or`, and a condition uses only `and`s or only `or`s. A `return` that checks a longer list of things joins them with `and` alone, each on its own line. `x = a and b or c` and `x = not a or b or c` make the reader work out which operator binds first and what each value falls back to; write an `if`, or name the parts with locals. The checks `sh tools/setup.sh` installs refuse a commit that adds one.
 
 For those using VSCode we recommend using this [styling extension](https://marketplace.visualstudio.com/items?itemName=Koihik.vscode-lua-format) with the configuration file in the repository named VsCodeStyleConfig.lua-format
 

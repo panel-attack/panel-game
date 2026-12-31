@@ -177,7 +177,7 @@ function Telegraph:renderStageGarbageIcon(sender, receiver, garbage, telegraphIn
     if config.renderAttacks then
       if garbage.links then
         local displayHeight = 0
-        for frameEarned, _ in pairs(garbage.links) do
+        for _, frameEarned in ipairs(garbage.linkTimes) do
           if self:attackFrame(sender, frameEarned) > self:attackAnimationEndFrame() then
             displayHeight = displayHeight + 1
           end

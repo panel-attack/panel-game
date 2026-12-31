@@ -18,6 +18,12 @@ leaderboard.consts.PLACEMENT_MATCHES_ENABLED = true
 leaderboard.consts.MIN_LEVEL_FOR_RANKED = 1
 leaderboard.consts.MAX_LEVEL_FOR_RANKED = 10
 
+---@param players ServerPlayer[]
+---@return ServerGame
+local function createGame(players)
+  return ServerGame(players, 1, GameModes.getJSONData(leaderboard.gameMode), "stage", true, 0)
+end
+
 for i, player in ipairs(ServerTesting.players) do
   ServerTesting.addToLeaderboard(leaderboard, player)
 end
@@ -70,7 +76,7 @@ local function testRankedApproved()
 end
 
 local function testSimpleGameProcessing()
-  local game = ServerGame({p2, p3})
+  local game = createGame({p2, p3})
   game.winnerId = p2.publicPlayerID
 
   local ratingChanges = leaderboard:processGameResult(game)
@@ -142,14 +148,14 @@ local function testSheetData()
 end
 
 local function testImpossibleGameProcessing()
-  local game = ServerGame({p1, p4})
+  local game = createGame({p1, p4})
   game.winnerId = p1.publicPlayerID
 
   local ratingChanges = leaderboard:processGameResult(game)
 
   assert(#ratingChanges == 0)
 
-  game = ServerGame({p1})
+  game = createGame({p1})
   game.winnerId = p1.publicPlayerID
 
   ratingChanges = leaderboard:processGameResult(game)
@@ -167,7 +173,7 @@ local function assertCanBeSent(ratingChanges)
 end
 
 local function testPlacementGameProcessing()
-  local game = ServerGame({p4, p5})
+  local game = createGame({p4, p5})
   game.winnerId = p5.publicPlayerID
 
   local ratingChanges = leaderboard:processGameResult(game)

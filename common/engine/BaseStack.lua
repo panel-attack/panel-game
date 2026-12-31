@@ -1,3 +1,4 @@
+local consts = require("common.engine.consts")
 local class = require("common.lib.class")
 local Signal = require("common.lib.signal")
 local GarbageQueue = require("common.engine.GarbageQueue")
@@ -13,15 +14,18 @@ local MatchRules = require("common.data.MatchRules")
 ---@field clock integer how many times run has been called; this is equivalent to how many inputs have been processed;<br>This is the chief timer to measure synchronicity and the driver of rollback and inputs
 ---@field stopWatch integer how many times the game physics have run; unlike a clock and just like a stopWatch this frame timer only runs when the simulation is running
 ---@field stopWatchIsRunning boolean if the stack is running the game physics during runs
----@field game_over_clock integer What the clock time was when the Stack went game over
+---@field game_over_clock integer What the clock time was when the Stack went game over; 0 or less while it is still in
 ---@field do_countdown boolean if the stack is currently performing a countdown / will perform a countdown at the start of the match;<br> this is state, the value will change at the end of countdown
 ---@field countdown_timer boolean? ephemeral timer used for tracking countdown progress at the start of the game
 ---@field outgoingGarbage GarbageQueue
 ---@field incomingGarbage GarbageQueue
 ---@field rollbackBuffer RollbackBuffer A specialized class to manage memory for rollback data
+---@field oldestFrameNeeded number the oldest frame the stack may still go back to, whose copies are kept; math.huge if there is none
 ---@field rollbackCount integer How many times the stack has been rolled back
 ---@field lastRollbackFrame integer the clock time before the Stack was last rolled back \n
 --- -1 if it has not been rolled back yet (or should not run back to its pre-rollback frame)
+---@field acknowledgedInputCount integer? how many inputs of a stack played here the server of an online match passed on, the only
+--- ones it can't replace anymore; nil for a stack whose inputs are all final
 ---@field health integer Reaching 0 typically means game over (depends on the stackOverConditions)
 ---@field play_to_end boolean?
 ---@field max_runs_per_frame integer How many times run() may be called within a single Match:run; used to keep stacks synchronous in various scenarios
@@ -74,7 +78,8 @@ function(self, args)
   -- after completing the inTransit delay garbage sits in this queue ready to be popped as soon as the stack allows it
   self.incomingGarbage = GarbageQueue()
 
-  self.rollbackBuffer = RollbackBuffer(MAX_LAG + 1)
+  self.rollbackBuffer = RollbackBuffer(consts.MAX_LAG + 1)
+  self.oldestFrameNeeded = math.huge
   self.rollbackCount = 0
   self.lastRollbackFrame = -1
 end)
@@ -93,16 +98,6 @@ function BaseStack:updateFramesBehind(matchClock)
   local framesBehind = matchClock - self.clock
   self.framesBehindArray[matchClock] = framesBehind
   self.framesBehind = framesBehind
-end
-
----@return integer
-function BaseStack:getOldestFinishedGarbageTransitTime()
-  return self.outgoingGarbage:getOldestFinishedTransitTime()
-end
-
----@param clock integer
-function BaseStack:getReadyGarbageAt(clock)
-  return self.outgoingGarbage:popFinishedTransitsAt(clock)
 end
 
 function BaseStack:receiveGarbage(garbageDelivery)
@@ -156,6 +151,7 @@ end
 -- Saves state in backups in case its needed for rollback
 -- NOTE: the clock time is the save state for simulating right BEFORE that clock time is simulated
 function BaseStack:saveForRollback()
+  self.rollbackBuffer:growToKeepFrame(self.oldestFrameNeeded)
   local copy = self.rollbackBuffer:getOldest()
   if copy == nil then
     copy = {}
@@ -195,8 +191,29 @@ function BaseStack:restoreFromRollbackCopy(copy, clock, isRewind)
   error("did not implement restoreFromRollbackCopy")
 end
 
+-- Takes the stack's next inputs
+---@param input string one or more inputs
+function BaseStack:receiveConfirmedInput(input)
+  error("did not implement receiveConfirmedInput")
+end
+
 function BaseStack:starting_state()
   error("did not implement starting_state")
+end
+
+-- Returns the clock until which the inputs the stack ran can't be replaced anymore
+---@return integer
+function BaseStack:getFinalClock()
+  if self.acknowledgedInputCount then
+    return math.min(self.clock, self.acknowledgedInputCount)
+  end
+  return self.clock
+end
+
+-- Returns if the stack went game over from inputs that can't be replaced anymore
+---@return boolean
+function BaseStack:hasEndedForGood()
+  return self:game_ended() and self:getFinalClock() == self.clock
 end
 
 ---@return boolean

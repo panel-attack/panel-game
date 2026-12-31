@@ -8,6 +8,7 @@ local prof = require("common.lib.zoneProfiler")
 require("common.engine.checkMatches")
 local tableUtils = require("common.lib.tableUtils")
 local GameModes = require("common.data.GameModes")
+local ReplayV3 = require("common.data.ReplayV3")
 local TouchInputController = require("client.src.TouchInputController")
 local TouchInputDetector = require("client.src.TouchInputDetector")
 local logger = require("common.lib.logger")
@@ -64,9 +65,9 @@ function(self, args)
   self.engine:connectSignal("finishedRun", self, self.onRun)
   self.engine:connectSignal("rollbackPerformed", self, self.onRollback)
   self.engine:connectSignal("rollbackSaved", self, self.onRollbackSaved)
-  self.engine.outgoingGarbage:connectSignal("chainEnded", self, self.onChainEnded)
+  self.engine:connectSignal("chainEnded", self, self.onChainEnded)
 
-  self.analytic = AnalyticsInstance(self.is_local, self.engine.tally)
+  self.analytic = AnalyticsInstance(self.is_local, self.engine.tally, self.engine.levelData.garbageSent)
   self.drawsAnalytics = true
 
   -- level and difficulty only for icon display and score saving, all actual data is in levelData
@@ -119,7 +120,7 @@ function PlayerStack:onEngineMatched(engine, attackGfxOrigin, isChainLink, combo
 
   self.analytic:register_destroyed_panels(comboSize)
 
-  for i = 3, metalCount do
+  for _ = 1, engine.getMetalBlockCount(metalCount, engine.levelData.garbageSent) do
     self.analytic:registerShock()
   end
 
@@ -213,11 +214,14 @@ function PlayerStack:onCursorMoved(previousRow, previousCol)
   end
 end
 
-function PlayerStack:onChainEnded(chainGarbage)
+-- Plays the fanfare for the chain and counts it in the analytics
+---@param chainSize integer
+---@param rowsSent integer
+function PlayerStack:onChainEnded(chainSize, rowsSent)
   if self:canPlaySfx() then
-    self.sfxFanfare = #chainGarbage.linkTimes + 1
+    self.sfxFanfare = chainSize
   end
-  self.analytic:register_chain(#chainGarbage.linkTimes + 1)
+  self.analytic:register_chain(chainSize, rowsSent)
 end
 
 function PlayerStack:onPanelsSwapped()
@@ -253,7 +257,7 @@ function PlayerStack:onRollback(engine, isRewind)
 end
 
 function PlayerStack:onRollbackSaved(frame)
-  self.analytic:saveForRollback(frame)
+  self.analytic:saveForRollback(frame, self.engine.oldestFrameNeeded)
 end
 
 --- callback for operations to run after each single run of the engine Stack
@@ -306,13 +310,7 @@ end
 ---@return StackMetadata
 function PlayerStack:toReplayMetadata(stackIndex)
   local metadata = ClientStack.toReplayMetadata(self, stackIndex)
-  metadata.name = self.player.name
-  metadata.publicId = self.player.publicId
-  if self.level then
-    metadata.level = self.level
-  else
-    metadata.difficulty = self.difficulty
-  end
+  ReplayV3.addPlayerToMetadata(metadata, self.player.name, self.player.publicId, self.engine.levelData, self.level or self.difficulty)
   local analytics = self.analytic.data
   analytics.score = self.engine.score
   analytics.rating = self.player.rating
@@ -782,7 +780,7 @@ function PlayerStack:drawDebug()
     GraphicsUtil.print(loc("pl_cleared", (engine.panels_cleared or 0)), x, y + 165)
     GraphicsUtil.print(loc("pl_metal", (engine.metalPanelsQueued or 0)), x, y + 180)
 
-    local input = engine.confirmedInput[engine.clock]
+    local input = engine.input_state
 
     if input or self.taunt_up or self.taunt_down then
       local iraise, iswap, iup, idown, ileft, iright
@@ -1507,6 +1505,16 @@ function PlayerStack:calculateMultibarFrameCount()
 
   -- while topped out, stop from combos is capped at 10 combo
   maxStop = math.max(maxStop, self.engine:calculateStopTime(10, true, false))
+
+  local framesBySize = self.engine.levelData.stop.framesBySize
+  if framesBySize then
+    for _, frames in ipairs(framesBySize.dangerCombo or {}) do
+      maxStop = math.max(maxStop, frames)
+    end
+    for _, frames in ipairs(framesBySize.dangerChain or {}) do
+      maxStop = math.max(maxStop, frames)
+    end
+  end
 
   local minFrameCount = maxStop + self.engine.levelData.maxHealth
 

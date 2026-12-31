@@ -1,5 +1,6 @@
 local class = require("common.lib.class")
 local consts = require("common.engine.consts")
+local ReplayV3 = require("common.data.ReplayV3")
 local Signal = require("common.lib.signal")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local ModController = require("client.src.mods.ModController")
@@ -377,6 +378,10 @@ function ClientStack:canvasHeight()
   return self.baseHeight * self.gfxScale
 end
 
+-- Draws the multibar at the place the theme gives it, and the seconds that don't fit on it as a number
+---@param stop_time integer in frames
+---@param shake_time integer in frames
+---@param pre_stop_time integer in frames
 function ClientStack:drawAbsoluteMultibar(stop_time, shake_time, pre_stop_time)
   local framePos = themes[config.theme].healthbar_frame_Pos
   local barPos = themes[config.theme].multibar_Pos
@@ -475,10 +480,12 @@ function ClientStack:setCountdown(doCountdown)
   self.engine:setCountdown(doCountdown)
 end
 
+---@return boolean
 function ClientStack:isCatchingUp()
-  return self.engine.play_to_end
+  return self.engine.play_to_end == true and not self:game_ended()
 end
 
+-- Remembers a stack whose garbage this one may get, to draw the garbage with its art
 ---@param garbageSource ClientStack
 function ClientStack:setGarbageSource(garbageSource)
   self.garbageSource = garbageSource
@@ -512,21 +519,13 @@ end
 function ClientStack:enableCatchup(enable)
 end
 
--- Gives the engine the inputs of the player this frame, and sends them to the server, for a stack that is played
-function ClientStack:sendControls()
-end
-
 -- Returns who played the stack and what it looked like, as a replay keeps it
 ---@param stackIndex integer the index of the engine's stack in the replay
 ---@return StackMetadata
 function ClientStack:toReplayMetadata(stackIndex)
-  return {
-    stackIndex = stackIndex,
-    renderIndex = self.renderIndex,
-    characterId = self.character.id,
-    panelId = self.panels_dir,
-    wins = self.player and self.player.wins,
-  }
+  local metadata = ReplayV3.createStackMetadata(stackIndex, self.character.id, self.panels_dir, self.player and self.player.wins)
+  metadata.renderIndex = self.renderIndex
+  return metadata
 end
 
 function ClientStack:deinit()
@@ -550,6 +549,17 @@ end
 
 function ClientStack:runGameOver()
   error("did not implement runGameOver")
+end
+
+-- Returns if the stack has inputs it hasn't played yet
+---@return boolean
+function ClientStack:hasInputsToPlay()
+  return false
+end
+
+-- Takes what the player of the stack presses this frame
+---@return string? input nil for a stack that plays by itself
+function ClientStack:readControls()
 end
 
 ---@return boolean

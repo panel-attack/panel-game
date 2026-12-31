@@ -51,7 +51,7 @@ local REPLAY_VERSION = 3
 ---@field timestamp integer The time the replay got created as a system dependent timestamp; this denotes the start time
 ---@field stacks StackMetadata[]
 ---@field stageId string? The stage that was picked for the match on the machine saving the replay
----@field winnerIndex integer? index of players that won the match; nil if incomplete or the match concluded with a tie
+---@field winnerIndex integer? index of the stack that won the match, the first of its team in a match with teams; nil if incomplete or the match concluded with a tie
 ---@field winnerId integer? publicId of the player that won the match; negative if unknown; nil if incomplete or the match concluded with a tie
 ---@field ranked boolean? If the match counted towards a ladder
 ---@field incomplete boolean? If the match was finished by an abort
@@ -91,6 +91,82 @@ ReplayV3.keyOrder = {keyorder = {"engineVersion", "replayVersion", "panelSource"
 ReplayV3.panelSourceTypes = { seedV1 = 1, puzzle = 2, seedV2 = 3 }
 ---@enum StackType
 ReplayV3.stackTypes = { Stack = 1, SimulatedStack = 2 }
+
+-- Creates the part of a replay that a player's stack is played again from
+---@param levelData LevelData
+---@param stackBehaviours StackBehaviours
+---@param inputMethod InputMethod
+---@param inputs string
+---@return ReplayStack
+function ReplayV3.createStack(levelData, stackBehaviours, inputMethod, inputs)
+  return {
+    stackType = ReplayV3.stackTypes.Stack,
+    levelData = levelData,
+    stackBehaviours = stackBehaviours,
+    inputMethod = inputMethod,
+    inputs = inputs,
+  }
+end
+
+-- Creates what a replay says about how a stack looked
+---@param stackIndex integer
+---@param characterId string?
+---@param panelId string?
+---@param wins integer? how many matches its player had won before
+---@return StackMetadata
+function ReplayV3.createStackMetadata(stackIndex, characterId, panelId, wins)
+  return {
+    stackIndex = stackIndex,
+    characterId = characterId,
+    panelId = panelId,
+    wins = wins,
+  }
+end
+
+-- Adds who played the stack and on which level, or on which difficulty if the level data is a classic one
+---@param metadata StackMetadata
+---@param name string
+---@param publicId integer?
+---@param levelData LevelData
+---@param shownLevel integer? the number of the level or difficulty, nil if the level data is no preset
+function ReplayV3.addPlayerToMetadata(metadata, name, publicId, levelData, shownLevel)
+  metadata.name = name
+  metadata.publicId = publicId
+  if levelData.frameConstants.GARBAGE_HOVER then
+    metadata.level = shownLevel
+  else
+    -- TODO: https://github.com/panel-attack/panel-game/issues/602
+    metadata.difficulty = shownLevel
+  end
+end
+
+-- Returns who sends garbage to whom among the players. Attack engines aren't players, so theirs isn't included.
+---@param stackInteraction StackInteractions
+---@param stackCount integer
+---@param teams integer[][]? the stacks of each team, which don't attack each other
+---@return GarbageFlow[]
+function ReplayV3.createGarbageFlows(stackInteraction, stackCount, teams)
+  teams = teams or {}
+  local garbageFlows = {}
+  for source = 1, stackCount do
+    local recipients = {}
+    if stackInteraction == GameModes.StackInteractions.SELF then
+      recipients[1] = source
+    elseif stackInteraction == GameModes.StackInteractions.VERSUS then
+      local team = tableUtils.first(teams, function(stackIndices) return tableUtils.contains(stackIndices, source) end)
+      local allies = team or {source}
+      for recipient = 1, stackCount do
+        if not tableUtils.contains(allies, recipient) then
+          recipients[#recipients + 1] = recipient
+        end
+      end
+    end
+    if #recipients > 0 then
+      garbageFlows[#garbageFlows + 1] = {source = source, recipients = recipients}
+    end
+  end
+  return garbageFlows
+end
 
 ---@param ranked boolean
 function ReplayV3:setRanked(ranked)
@@ -160,7 +236,7 @@ function ReplayV3:generateFileName()
   return filename
 end
 
----@param outcome (0 | 1 | 2 | nil)
+---@param outcome integer? index of the stack that won, the first of its team in a match with teams, 0 for a tie, nil for an aborted game
 function ReplayV3:setOutcome(outcome)
   if outcome == nil then
     self.metadata.incomplete = true
@@ -184,13 +260,37 @@ function ReplayV3:setOutcome(outcome)
   self.metadata.completed = true
 end
 
+-- Returns whether the stack won the replay's match, alone or with its team
+---@param replay ReplayV3
+---@param stackIndex integer
+---@return boolean
+function ReplayV3.isStackWinner(replay, stackIndex)
+  local winnerIndex = tonumber(replay.metadata.winnerIndex)
+  if not winnerIndex then
+    return false
+  elseif not replay.rules.teams then
+    return winnerIndex == stackIndex
+  end
+  local winningTeam = tableUtils.first(replay.rules.teams, function(team) return tableUtils.indexOf(team, winnerIndex) end)
+  return winningTeam ~= nil and tableUtils.indexOf(winningTeam, stackIndex) ~= nil
+end
+
+-- Returns whether any players of the match play together, on a team of more than one
+---@return boolean
+function ReplayV3:hasTeammates()
+  local teams = self.rules.teams
+  return teams ~= nil and tableUtils.trueForAny(teams, function(team) return #team > 1 end)
+end
+
 ---@param pathSeparator ("/" | "\\")
 function ReplayV3:generatePath(pathSeparator)
   local now = os.date("*t", self.metadata.timestamp)
   local sep = pathSeparator
   local path = "replays" .. sep .. "v" .. self.engineVersion .. sep .. string.format("%04d" .. sep .. "%02d" .. sep .. "%02d", now.year, now.month, now.day)
 
-  if self.metadata.gameModeName == "timeattack" then
+  if self:hasTeammates() then
+    path = path .. sep .. "Teams"
+  elseif self.metadata.gameModeName == "timeattack" then
     path = path .. sep .. "Time Attack"
   elseif self.metadata.gameModeName == "endless" then
     path = path .. sep .. "Endless"
@@ -234,10 +334,10 @@ function ReplayV3.finalizeReplay(match, replay)
     if match.aborted then
       replay:setOutcome()
     else
-      local winners = match:getWinners()
-      if #winners == 1 then
-        replay:setOutcome(tableUtils.indexOf(match.stacks, match.winners[1]))
-      elseif #winners > 1 then
+      local winningTeam = match:getWinningTeam()
+      if winningTeam then
+        replay:setOutcome(tableUtils.indexOf(match.stacks, winningTeam[1]))
+      elseif #match:getWinners() > 1 then
         replay:setOutcome(0)
       end
     end
@@ -518,21 +618,7 @@ function ReplayV3.loadFromV2Replay(v2Replay)
       end
     end
 
-    if v2Replay.gameMode.stackInteraction == GameModes.StackInteractions.SELF then
-      replay.garbageFlows[#replay.garbageFlows+1] = {
-        source = 1,
-        recipients = { 1 }
-      }
-    elseif v2Replay.gameMode.stackInteraction == GameModes.StackInteractions.VERSUS then
-      replay.garbageFlows[#replay.garbageFlows+1] = {
-        source = 1,
-        recipients = { 2 }
-      }
-      replay.garbageFlows[#replay.garbageFlows+1] = {
-        source = 2,
-        recipients = { 1 }
-      }
-    end
+    replay.garbageFlows = ReplayV3.createGarbageFlows(v2Replay.gameMode.stackInteraction, #v2Replay.players)
   end
 
   if v2Replay.gameMode.stackInteraction == GameModes.StackInteractions.NONE then

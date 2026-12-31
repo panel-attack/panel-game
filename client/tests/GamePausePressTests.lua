@@ -22,7 +22,7 @@ local function runningGamePressing(press, supportsPause, leaveWarning)
     ended = false,
     players = {},
     supportsPause = supportsPause ~= false,
-    hasLocalPlayer = function() return true end,
+    isOnlyWatched = function() return false end,
     togglePause = ClientMatch.togglePause,
   }
   Signal.turnIntoEmitter(match)
@@ -93,7 +93,7 @@ local function testTheHintsNameWhatTheMatchOffers()
   game:handlePress(TestInput.sourcePressing(UIKeyPress.PAUSE), 0)
   game.match.supportsPause = false
   assertHints("", "in a match that can't pause")
-  game.match.hasLocalPlayer = function() return false end
+  game.match.isOnlyWatched = function() return true end
   assertHints("", "while watching without a press")
   game.leaveHintSecondsLeft = 1
   assertHints("leaveMatch", "while watching just after a press")
@@ -104,7 +104,7 @@ end
 
 local function testAWatchedMatchShowsHowToLeaveForAFewSecondsAfterAPress()
   local game = runningGamePressing(UIKeyPress.BACK)
-  game.match.hasLocalPlayer = function() return false end
+  game.match.isOnlyWatched = function() return true end
   game:updateLeaveHint(1 / 60)
   assert(#game:getHintActions() == 0, "nothing is shown before a press")
   input.mouse.isDown[1] = 1

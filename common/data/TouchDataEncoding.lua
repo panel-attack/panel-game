@@ -1,3 +1,4 @@
+local consts = require("common.engine.consts")
 local utf8 = require("common.lib.utf8Additions")
 
 -- Represents an encoding scheme that saves a panel column, row, and raise data into a single unicode character
@@ -50,6 +51,32 @@ function TouchDataEncoding.touchDataToLatinString(raise, row, column, width)
   codePoint = codePoint + START_LATIN_NUMBER
   local result = utf8.char(codePoint)
   return result
+end
+
+TouchDataEncoding.idle = TouchDataEncoding.touchDataToLatinString(false, 0, 0, consts.STACK_WIDTH)
+
+-- Creates the set of inputs that touches of a full size stack can make
+---@return table<string, boolean>
+local function createValidInputs()
+  local validInputs = {}
+  for _, isRaising in ipairs({true, false}) do
+    validInputs[TouchDataEncoding.touchDataToLatinString(isRaising, 0, 0, consts.STACK_WIDTH)] = true
+    for row = 1, consts.STACK_HEIGHT do
+      for column = 1, consts.STACK_WIDTH do
+        validInputs[TouchDataEncoding.touchDataToLatinString(isRaising, row, column, consts.STACK_WIDTH)] = true
+      end
+    end
+  end
+  return validInputs
+end
+
+local VALID_INPUTS = createValidInputs()
+
+-- Returns if the input is one a touch of the stack can make, which giving up isn't
+---@param input string
+---@return boolean
+function TouchDataEncoding.isValidInput(input)
+  return VALID_INPUTS[input] == true
 end
 
 return TouchDataEncoding

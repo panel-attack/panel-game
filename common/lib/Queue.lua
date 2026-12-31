@@ -37,6 +37,15 @@ function Queue:pop()
   return ret
 end
 
+-- Removes the element at index, moving those before it one back
+---@param index integer between first and last
+function Queue:removeAtIndex(index)
+  for i = index, self.first + 1, -1 do
+    self[i] = self[i - 1]
+  end
+  self:pop()
+end
+
 function Queue.peek(self)
   return self[self.first]
 end

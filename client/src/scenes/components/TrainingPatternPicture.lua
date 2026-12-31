@@ -94,8 +94,9 @@ function TrainingPatternPicture.dropFirstGarbage(attackSettings)
       attackEngine:run()
     end
     outgoing:processStagedGarbageForClock(clock)
-    if outgoing:getOldestFinishedTransitTime() then
-      incoming:pushTable(outgoing:popFinishedTransitsAt(clock))
+    if outgoing:getOldestFinishedTransitTime() == clock then
+      incoming:pushTable(outgoing.garbageInTransit[clock])
+      outgoing:removeTransit(clock)
     end
     while incoming:len() > 0 do
       local garbage = incoming:pop()

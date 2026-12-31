@@ -3,6 +3,7 @@ local PingStats = require("common.network.PingStats")
 local Server = require("server.server")
 local MockPersistence = require("server.tests.MockPersistence")
 local ClientProtocol = require("common.network.ClientProtocol")
+local InputBundle = require("common.network.InputBundle")
 local MockConnection = require("server.tests.MockConnection")
 local Player = require("server.Player")
 local json = require("common.lib.dkjson")
@@ -62,13 +63,27 @@ function ServerTesting.addToLeaderboard(lb, player)
   lb:importData({rowHeader, dataRow})
 end
 
--- Returns a server with the test players and no real sockets or database, and the list its logins are recorded in
+-- Makes the connections of the players stand in for new ones nobody has logged in on
+function ServerTesting.resetConnections()
+  ServerTesting.clearOutgoingMessages(ServerTesting.players)
+  for _, player in ipairs(ServerTesting.players) do
+    player.connection.loggedIn = false
+    player.connection.incomingMessageQueue:clear()
+    player.connection.incomingInputQueue:clear()
+  end
+end
+
+-- Returns a server with the test players, no real sockets or database and a clock that only moves when a test says so, and the
+-- list its logins are recorded in
 ---@return Server server
 ---@return {publicPlayerID: integer, releaseVersion: string?}[] logins
 function ServerTesting.getTestServer()
+  ServerTesting.resetConnections()
   MockPersistence.setTestData(ServerTesting.players)
   local testServer = Server(false, MockPersistence)
   testServer:initializePlayerData("", playerData)
+  testServer.now = 1000
+  testServer.clock = function() return testServer.now end
 
   -- records logins instead of writing them to the database
   local logins = {}
@@ -92,11 +107,19 @@ function ServerTesting.getTestServer()
   -- messages just get injected into the MockConnection queues
   testServer.update = function(self)
     self:processMessages()
+    self:updateRooms()
     self:broadCastLobbyIfChanged()
     self.lastProcessTime = os.time()
   end
 
   return testServer, logins
+end
+
+---@param server Server
+---@param seconds number
+function ServerTesting.advance(server, seconds)
+  server.now = server.now + seconds
+  server:update()
 end
 
 ---@param server Server
@@ -131,7 +154,14 @@ end
 ---@param player ServerPlayer
 ---@param messageText table
 function ServerTesting.receiveMessage(player, messageText)
-  player.connection:receiveMessage(json.encode(messageText))
+  ServerTesting.receiveEncodedMessage(player, json.encode(messageText))
+end
+
+-- Hands the server json exactly as written, for messages the game's own encoder would not write
+---@param player ServerPlayer
+---@param encodedMessage string
+function ServerTesting.receiveEncodedMessage(player, encodedMessage)
+  player.connection:receiveMessage(encodedMessage)
 end
 
 -- Hands the server an input as if player's client had sent it, for the next server update
@@ -173,10 +203,46 @@ end
 
 local readyMessage = json.encode({menu_state = {wants_ready = true, loaded = true, ready = true}})
 
+-- Hands the server the message of each player's client that it has loaded a match, for the next server update
+---@param room Room
+---@param players ServerPlayer[]
+---@param matchNumber integer
+function ServerTesting.receiveLoaded(room, players, matchNumber)
+  for _, player in ipairs(players) do
+    ServerTesting.receiveMessage(player, ClientProtocol.sendMatchLoaded(room.roomNumber, matchNumber).messageText)
+  end
+end
+
+-- Hands the server the result of the room's running match as player's client reports it, for the next server update
+---@param room Room
+---@param player ServerPlayer
+---@param places integer[]
+function ServerTesting.receiveResult(room, player, places)
+  local gameOverClock = 500
+  ServerTesting.receiveMessage(player, ClientProtocol.sendMatchResult(room.roomNumber, room.matchCount, places, gameOverClock).messageText)
+end
+
+-- Takes the bundles the server sent player out of their connection
+---@param player ServerPlayer
+---@param playerNumber integer
+---@return string inputs of the player number in the bundles
+function ServerTesting.takeInputsOf(player, playerNumber)
+  local _, bundles = ServerTesting.takeSentMessages(player)
+  local inputs = ""
+  for _, message in ipairs(bundles) do
+    local body = message:match("^B(.*)←J←$")
+    inputs = inputs .. InputBundle.decodeInputs(body)[playerNumber]
+  end
+  return inputs
+end
+
+-- Readies everyone in the room up and has their clients load the match, which begins
 function ServerTesting.startGame(server, room)
   for i, player in ipairs(room.players) do
     player.connection:receiveMessage(readyMessage)
   end
+  server:update()
+  ServerTesting.receiveLoaded(room, room.players, room.matchCount)
   server:update()
   ServerTesting.clearOutgoingMessages(room.players)
   ServerTesting.clearOutgoingMessages(room.spectators)

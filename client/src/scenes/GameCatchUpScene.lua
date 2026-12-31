@@ -25,6 +25,7 @@ local GameCatchUpScene = class(function(self, sceneParams)
 
   self.timePassed = 0
   self.progress = 0
+  self.framesToCatchUp = 0
 
   local state = states.catchingUp
 
@@ -69,22 +70,17 @@ function GameCatchUpScene:update(dt)
 
   self.timePassed = self.timePassed + dt
 
-  if not self.match.stacks[1].engine.play_to_end then
+  local stack = self.match:findStackToCatchUp()
+  if not stack then
     modLoadValidation(self.match)
     self.progress = 1
     GAME.navigationStack:replace(self.vsScene, nil, self.callback)
   else
-    self.progress = self.match.stacks[1].engine.clock / #self.match.stacks[1].engine.confirmedInput
+    self.framesToCatchUp = #stack.engine.confirmedInput
+    self.progress = stack.engine.clock / self.framesToCatchUp
   end
   local t = love.timer.getTime()
-  local shouldCatchUp = not not ModLoader.loading_mod
-  for _, stack in ipairs(self.match.stacks) do
-    if shouldCatchUp then
-      break
-    elseif stack.engine.play_to_end then
-      shouldCatchUp = true
-    end
-  end
+  local shouldCatchUp = ModLoader.loading_mod ~= nil or stack ~= nil
 
   -- spend 90% of frame time on catchup
   -- since we're not drawing anything big that should be realistic for catching ASAP
@@ -109,7 +105,7 @@ function GameCatchUpScene:draw()
   GraphicsUtil.setColor(1, 1, 1, 1)
   GraphicsUtil.drawRectangle("line", consts.CANVAS_WIDTH / 4 - 5, consts.CANVAS_HEIGHT / 2 - 25, consts.CANVAS_WIDTH / 2 + 10, 50)
   GraphicsUtil.drawRectangle("fill", consts.CANVAS_WIDTH / 4, consts.CANVAS_HEIGHT / 2 - 20, consts.CANVAS_WIDTH / 2 * self.progress, 40)
-  GraphicsUtil.printf("Catching up: " .. match.engine.clock .. " out of " .. #match.stacks[1].engine.confirmedInput .. " frames", 0, 500, consts.CANVAS_WIDTH, "center")
+  GraphicsUtil.printf("Catching up: " .. match.engine.clock .. " out of " .. self.framesToCatchUp .. " frames", 0, 500, consts.CANVAS_WIDTH, "center")
 end
 
 return GameCatchUpScene

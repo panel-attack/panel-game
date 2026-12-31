@@ -36,6 +36,15 @@ assert(math.integerAwayFromZero(-1.1) == -2)
 assert(math.integerAwayFromZero(-1.5) == -2)
 assert(math.integerAwayFromZero(-1.51) == -2)
 
+local function testIsWholeNumber()
+  assert(math.isWholeNumber(0) and math.isWholeNumber(7))
+  assert(not math.isWholeNumber(-1) and not math.isWholeNumber(1.5))
+  assert(not math.isWholeNumber(math.huge) and not math.isWholeNumber(0 / 0))
+  assert(not math.isWholeNumber("1") and not math.isWholeNumber(nil))
+end
+
+testIsWholeNumber()
+
 local function testFramesToTimeStringPartialSeconds()
   assert(frames_to_time_string(0, false) == "0:00")
   assert(frames_to_time_string(0, true) == "0:00'00")

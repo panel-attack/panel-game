@@ -170,6 +170,18 @@ local function testAnEntryHoldsWhatItsFileSays()
   logger.trace("passed test testAnEntryHoldsWhatItsFileSays")
 end
 
+local function testEveryPlayerOfTheWinningTeamIsAWinner()
+  local data = makeVersusReplayData({winnerIndex = 2})
+  data.rules.teams = {{1}, {2, 3}}
+  data.stacks[3] = deepcpy(data.stacks[2])
+  data.metadata.stacks[3] = {stackIndex = 3, name = "Cleo", publicId = 33, level = 10, characterId = "windy", wins = 1}
+  writeReplays({["v050/2026/12/14/match.json"] = json.encode(data)})
+  local entry = entryAt(loadLibrary(), "v050/2026/12/14/match.json")
+  assert(not entry:isPlayerWinner(1) and entry:isPlayerWinner(2) and entry:isPlayerWinner(3))
+  removeReplays()
+  logger.trace("passed test testEveryPlayerOfTheWinningTeamIsAWinner")
+end
+
 local ENTRY_GETTERS = {"getProblem", "getMode", "getTimestamp", "isRanked", "getDurationFrames",
                        "getStageId", "canBeViewed", "getPlayerCount"}
 local PLAYER_GETTERS = {"getPlayerName", "getPlayerPublicId", "getPlayerCharacterId", "getPlayerLevel", "getPlayerDifficulty",
@@ -737,6 +749,7 @@ end
 
 logger.info("running ReplayLibraryTests")
 testAnEntryHoldsWhatItsFileSays()
+testEveryPlayerOfTheWinningTeamIsAWinner()
 testEachOlderFormatIsReadInFull()
 testAnOddFileDoesntStopTheReading()
 testAnEntryThroughAChannelIsRestored()
