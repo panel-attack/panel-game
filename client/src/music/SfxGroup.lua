@@ -6,28 +6,43 @@ local tableUtils = require("common.lib.tableUtils")
 -- playing another SFX from the group will interrupt other ongoing SFX
 ---@class SfxGroup
 ---@field fileGroup FileGroup
----@field sources love.Source[]
+---@field fileNames string[]
+---@field sources table<integer, love.Source> the opened files by their index in fileNames
 ---@field volumeMultiplier number
+---@field volume number
 ---@field lastPlaying love.Source
----@overload fun(fileGroup: FileGroup, volumeMultiplier: number?): SfxGroup
+---@overload fun(fileGroup: FileGroup, volumeMultiplier: number?, opensOnPlay: boolean?): SfxGroup
 local SfxGroup = class(
 ---@param fileGroup FileGroup
-function(self, fileGroup, volumeMultiplier)
+---@param volumeMultiplier number?
+---@param opensOnPlay boolean? opens each file the first time it is played instead of all of them now
+function(self, fileGroup, volumeMultiplier, opensOnPlay)
   self.fileGroup = fileGroup
   self.volumeMultiplier = volumeMultiplier or 1
+  self.volume = 1
 
   -- fileGroup.indexedFiles may have gaps; this may be relevant to a SfxGroupGroup but not for a SfxGroup, just use all files
-  local continuouslyIndexedFiles = tableUtils.toContinuouslyIndexedTable(fileGroup.indexedFiles)
+  self.fileNames = tableUtils.toContinuouslyIndexedTable(fileGroup.indexedFiles)
   self.sources = {}
-  for i, filename in ipairs(continuouslyIndexedFiles) do
-    self.sources[i] = love.audio.newSource(fileGroup.path .. "/" .. filename, "static")
+  if not opensOnPlay then
+    for i = 1, #self.fileNames do
+      self:openSource(i)
+    end
   end
 end)
 
 SfxGroup.TYPE = "SfxGroup"
 
+---@param index integer
+function SfxGroup:openSource(index)
+  local source = love.audio.newSource(self.fileGroup.path .. "/" .. self.fileNames[index], "static")
+  source:setVolume(self.volume * self.volumeMultiplier)
+  self.sources[index] = source
+end
+
 function SfxGroup:setVolume(volume)
-  for _, source in ipairs(self.sources) do
+  self.volume = volume
+  for _, source in pairs(self.sources) do
     source:setVolume(volume * self.volumeMultiplier)
   end
 end
@@ -36,12 +51,14 @@ end
 function SfxGroup:play(index)
   self:stop()
 
-  if index and self.sources[index] then
-    self.lastPlaying = self.sources[index]
-  else
-    self.lastPlaying = self.sources[math.random(#self.sources)]
+  if not index or not self.fileNames[index] then
+    index = math.random(#self.fileNames)
+  end
+  if not self.sources[index] then
+    self:openSource(index)
   end
 
+  self.lastPlaying = self.sources[index]
   self.lastPlaying:play()
 end
 
@@ -66,8 +83,10 @@ function SfxGroup:clone()
   local clone = setmetatable({}, SfxGroup)
   clone.fileGroup = self.fileGroup
   clone.volumeMultiplier = self.volumeMultiplier
+  clone.volume = self.volume
+  clone.fileNames = self.fileNames
   clone.sources = {}
-  for i, source in ipairs(self.sources) do
+  for i, source in pairs(self.sources) do
     clone.sources[i] = source:clone()
   end
 
