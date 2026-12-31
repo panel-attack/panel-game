@@ -198,10 +198,14 @@ function LobbyPlayersTab:showWelcome(message)
   self.lobbyMessage = message:gsub("\n", " ")
 end
 
----@return string # the note over the players: what logging in has got to, the server's welcome, then what to do in the lobby
+---@return string # the note over the players: what logging in has got to, that no games can start before a restart, the server's
+--- welcome, then what to do in the lobby
 function LobbyPlayersTab:getHeading()
   if self.netClient:isLoggingIn() then
     return self.netClient.loginState or loc("lb_login")
+  end
+  if self.netClient.lobbyDataV2.isClosedToNewRooms then
+    return loc("lb_no_new_rooms")
   end
   return self.lobbyMessage
 end

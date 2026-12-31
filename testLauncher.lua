@@ -149,6 +149,7 @@ local allTests = {
   "server.tests.ConnectionPingTests",
   "server.tests.ConnectionClosingTests",
   "server.tests.ServerPingTests",
+  "server.tests.ServerRestartTests",
   "server.tests.ErrorReportTests",
   "client.tests.FileUtilsTests",
   "client.tests.SaveTests",

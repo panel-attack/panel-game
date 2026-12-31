@@ -7,6 +7,8 @@ local LobbyPlayersTab = require("client.src.scenes.lobby.LobbyPlayersTab")
 local LobbySinglePlayerTab = require("client.src.scenes.lobby.LobbySinglePlayerTab")
 local LobbyLeaderboardTab = require("client.src.scenes.lobby.LobbyLeaderboardTab")
 
+local PLAYERS_TAB_INDEX = 1
+
 -- Online's lobby: tabs of the players and rooms in the lobby, the single player modes played on the server, and the leaderboard.
 -- It logs in when it opens and again when the connection drops, passes what the server sends to its tabs, and logs out when it
 -- is left.
@@ -14,6 +16,7 @@ local LobbyLeaderboardTab = require("client.src.scenes.lobby.LobbyLeaderboardTab
 ---@field page MenuPage
 ---@field menuRows MenuRows the tabs
 ---@field playersTab LobbyPlayersTab
+---@field singlePlayerTab MenuRowsTabOptions
 ---@field leaderboardTab LobbyLeaderboardTab
 ---@field isReconnectPending boolean? if the connection dropped unintentionally and the lobby logs back in on its next update
 ---@overload fun(sceneParams: {serverIp: string?, serverPort: integer?}): LobbyScene
@@ -23,9 +26,9 @@ function(self, sceneParams)
   self:setMenuBackground()
   self.playersTab = LobbyPlayersTab(GAME.netClient, GAME.localPlayer, self.uiRoot)
   self.leaderboardTab = LobbyLeaderboardTab(GAME.netClient)
-  local singlePlayerTab = LobbySinglePlayerTab.createOptions(GAME.netClient, GAME.localPlayer)
+  self.singlePlayerTab = LobbySinglePlayerTab.createOptions(GAME.netClient, GAME.localPlayer)
   self.menuRows = ui.MenuRows({translate = false,
-                               tabs = {self.playersTab.options, singlePlayerTab, self.leaderboardTab.options}})
+                               tabs = {self.playersTab.options, self.singlePlayerTab, self.leaderboardTab.options}})
   self.playersTab:setMenuRows(self.menuRows)
   self.leaderboardTab:setMenuRows(self.menuRows)
   local page = ui.MenuPage({content = self.menuRows, onBack = function()
@@ -78,6 +81,9 @@ end
 ---@param lobbyData PersonalizedLobbyDataV2
 function LobbyScene:onLobbyStateUpdate(lobbyData)
   self.playersTab:showLobby(lobbyData)
+  if self.menuRows.shown == self.singlePlayerTab then
+    self.menuRows:refreshHeading()
+  end
 end
 
 ---@param leaderboard OnlineLeaderboard
@@ -109,7 +115,8 @@ function LobbyScene:onDisconnect(voluntary)
 end
 
 -- Takes no presses or touches but back until logging in is through, so back gives up the login, and takes away the challenges of a
--- player who may not be in the lobby the login finds
+-- player who may not be in the lobby the login finds. The players' tab, whose note says how far the login is, shows while the
+-- server restarts.
 function LobbyScene:showLoginState()
   local isLoggingIn = GAME.netClient:isLoggingIn()
   if self.page.bodyArea.isEnabled == isLoggingIn then
@@ -117,6 +124,10 @@ function LobbyScene:showLoginState()
   end
   if isLoggingIn then
     self.playersTab:closeChallenges()
+  end
+  local tabs = self.menuRows.tabs
+  if tabs and tabs:getPickedIndex() ~= PLAYERS_TAB_INDEX and GAME.netClient:isWaitingForServerRestart() then
+    tabs:pickTabBeside(PLAYERS_TAB_INDEX - tabs:getPickedIndex())
   end
 end
 

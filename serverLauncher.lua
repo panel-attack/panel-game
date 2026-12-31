@@ -40,6 +40,6 @@ if isPlayerTableEmpty then
 end
 server:start()
 
-while true do
+while not server.restart:shouldExit() do
   server:update()
 end
