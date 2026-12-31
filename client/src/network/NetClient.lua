@@ -37,6 +37,7 @@ local LOGOUT_TIMEOUT_SECONDS = 0.5
 ---@class LobbyState
 ---@field players table<PublicPlayerID, LobbyPlayer>
 ---@field rooms table<roomNumber, LobbyRoomV2>
+---@field isClosedToNewRooms boolean if no rooms can open because the server is about to restart
 
 -- Empties the lobby data and tells the lobby, so it stops showing players and rooms until the server sends them again
 local function resetLobbyData(self)
@@ -45,11 +46,13 @@ local function resetLobbyData(self)
   ---@field outgoingChallenges table<PublicPlayerID, table<GameModeID, boolean>>
   ---@field incomingChallenges table<PublicPlayerID, table<GameModeID, boolean>>
   ---@field rooms table<roomNumber, LobbyRoomV2>
+  ---@field isClosedToNewRooms boolean if no rooms can open because the server is about to restart
   self.lobbyDataV2 = {
     players = {},
     outgoingChallenges = {},
     incomingChallenges = {},
-    rooms = {}
+    rooms = {},
+    isClosedToNewRooms = false
   }
   self:emitSignal("lobbyStateV2Update", self.lobbyDataV2)
 end
@@ -81,6 +84,7 @@ local function updateLobbyStateV2(self, lobbyStateV2Message)
   end
 
   self.lobbyDataV2.rooms = lobbyStateV2.rooms
+  self.lobbyDataV2.isClosedToNewRooms = lobbyStateV2.isClosedToNewRooms
 
   self:emitSignal("lobbyStateV2Update", self.lobbyDataV2)
 end
@@ -711,6 +715,16 @@ function NetClient:isLoggingIn()
   return self.state == states.LOGIN
 end
 
+-- Returns whether the login waits for the server to come back from a restart, which can take minutes
+---@return boolean
+function NetClient:isWaitingForServerRestart()
+  local loginRoutine = self.loginRoutine
+  if not loginRoutine or not self:isLoggingIn() then
+    return false
+  end
+  return loginRoutine.isServerRestarting
+end
+
 function NetClient:isConnected()
   return self.tcpClient:isConnected()
 end
@@ -777,6 +791,13 @@ function NetClient:update()
       end
       self:emitSignal("loginFinished", result)
     end
+  end
+
+  if self:isWaitingForServerRestart() then
+    if self:isConnected() and not self.tcpClient:processIncomingMessages() then
+      self.tcpClient:resetNetwork()
+    end
+    return
   end
 
   if not self.tcpClient:processIncomingMessages() then

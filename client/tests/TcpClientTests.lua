@@ -26,6 +26,30 @@ local function connectClient()
 end
 
 local function testConnectDisconnect()
+
+local function testConnectingWithoutHoldingUpTheGame()
+  local server, ip, port = createLocalServer()
+  local tcpClient = TcpClient()
+  tcpClient:startConnecting(ip, port)
+  local serverSideSocket = assert(server:accept())
+  local deadline = love.timer.getTime() + 5
+  local isConnected = tcpClient:finishConnecting()
+  while not isConnected and love.timer.getTime() < deadline do
+    love.timer.sleep(0.001)
+    isConnected = tcpClient:finishConnecting()
+  end
+  assert(isConnected and tcpClient:getServerAddress() == ip)
+  assert(tcpClient:processIncomingMessages(), "the connection should be open for messages")
+  serverSideSocket:close()
+  server:close()
+
+  tcpClient:startConnecting(ip, port)
+  love.timer.sleep(0.05)
+  assert(not tcpClient:finishConnecting(), "nothing takes connections on the port anymore")
+  tcpClient:resetNetwork()
+end
+
+testConnectingWithoutHoldingUpTheGame()
   local tcpClient, server, serverSideSocket = connectClient()
   tcpClient:resetNetwork()
   assert(not tcpClient:isConnected())

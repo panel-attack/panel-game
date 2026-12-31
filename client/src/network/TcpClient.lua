@@ -69,6 +69,36 @@ function TcpClient:connectToServer(ip, port)
   return true
 end
 
+-- Starts connecting without holding up the game, with nothing left to read from the last connection
+---@param address string an IP address, as looking up a name would hold up the game
+---@param port integer
+function TcpClient:startConnecting(address, port)
+  self:resetNetwork()
+  self.ip = address
+  self.port = port
+  self.data = ""
+  self.receivedMessageQueue:clear()
+  self.socket = socket.tcp()
+  self.socket:settimeout(0)
+  self.socket:connect(address, port)
+end
+
+-- Readies the connection startConnecting started for messages once it is through
+---@return boolean # if it is; a connection that failed never is
+function TcpClient:finishConnecting()
+  if not self:isConnected() then
+    return false
+  end
+  self.socket:setoption("tcp-nodelay", true)
+  self.lastReceiveTime = love.timer.getTime()
+  return true
+end
+
+---@return string? # the IP address of the server, nil when not connected
+function TcpClient:getServerAddress()
+  return self.socket and (self.socket:getpeername())
+end
+
 ---@return boolean
 function TcpClient:isConnected()
   return self.socket and self.socket:getpeername() ~= nil

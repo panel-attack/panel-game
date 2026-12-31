@@ -7,7 +7,12 @@ local LobbySinglePlayerTab = {}
 ---@param localPlayer Player you, who play the modes
 ---@return MenuRowsTabOptions
 function LobbySinglePlayerTab.createOptions(netClient, localPlayer)
-  return {title = loc("menu_single_player"), icon = "singlePlayer", rows = {
+  return {title = loc("menu_single_player"), icon = "singlePlayer", heading = function()
+    if netClient.lobbyDataV2.isClosedToNewRooms then
+      return loc("lb_no_new_rooms")
+    end
+    return nil
+  end, rows = {
     {icon = "endless", title = loc("menu_endless"), subtitle = loc("menu_endless_sub"), open = function()
       netClient:requestRoom(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_ENDLESS))
     end},

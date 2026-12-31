@@ -1,6 +1,7 @@
 local PATH = (...):gsub('%.[^%.]+$', '')
 local UIElement = require(PATH .. ".UIElement")
 local Layout = require(PATH .. ".Layout")
+local LayoutSolver = require(PATH .. ".LayoutSolver")
 local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local Theme = require("client.src.mods.Theme")
@@ -35,6 +36,24 @@ local function getWidestCharacterWidth(font, text)
   return widest
 end
 
+-- Returns the width the text needs to not wrap: its widest line, without the spaces at its end, as LÖVE measures it when it wraps.
+-- Font:getWidth can return less, as LÖVE builds before 2026-06-21 cut its result to a whole number.
+---@param font love.Font
+---@param text string
+---@return number
+local function getUnwrappedWidth(font, text)
+  local width = font:getWrap(text, math.huge)
+  return width
+end
+
+-- Returns the limit to wrap text at in a label of the width. It is slightly wider, as the layout ignores float error when it
+-- rounds the text's width and LÖVE would wrap the text over it.
+---@param width number
+---@return number
+local function getWrapLimit(width)
+  return width + 2 * LayoutSolver.FLOAT_TOLERANCE
+end
+
 -- Returns the text's parts that a line may break after, each ending in one of the characters, the last ending the text
 ---@param text string
 ---@param characters string
@@ -62,7 +81,7 @@ local function breakAfter(font, text, characters, width)
   local lines = {}
   local line = ""
   for _, part in ipairs(splitAfter(text, characters)) do
-    if line ~= "" and font:getWidth(line .. part) > width then
+    if line ~= "" and getUnwrappedWidth(font, line .. part) > width then
       lines[#lines + 1] = line
       line = part
     else
@@ -305,7 +324,7 @@ function Label:breakShownText(width)
   if not self.breaksAfter then
     return self.shownText
   end
-  return breakAfter(self.drawable:getFont(), self.shownText, self.breaksAfter, width)
+  return breakAfter(self.drawable:getFont(), self.shownText, self.breaksAfter, getWrapLimit(width))
 end
 
 -- Lays the text out at the width, its padding included: wrapped, fitted, or on one line without a width
@@ -314,9 +333,10 @@ function Label:formatAt(width)
   local textWidth = width and math.max(0, width - self.paddingLeft - self.paddingRight)
   self.isCut = false
   if self.wraps and textWidth then
+    local wrapLimit = getWrapLimit(textWidth)
     local text = self:breakShownText(textWidth)
-    self.drawable:setf(text, textWidth, self.textAlign)
-    local _, lines = self.drawable:getFont():getWrap(text, textWidth)
+    self.drawable:setf(text, wrapLimit, self.textAlign)
+    local _, lines = self.drawable:getFont():getWrap(text, wrapLimit)
     self.lineCount = #lines
     self.shownFontSize = self.fontSize
   elseif self.shrinksToFit then
@@ -348,9 +368,9 @@ function Label:measureText()
   if self.wraps then
     local font = self.drawable:getFont()
     if textCap then
-      width = font:getWrap(self:breakShownText(textCap), textCap) + paddingX
+      width = font:getWrap(self:breakShownText(textCap), getWrapLimit(textCap)) + paddingX
     else
-      width = font:getWidth(self.shownText) + paddingX
+      width = getUnwrappedWidth(font, self.shownText) + paddingX
     end
     smallest = math.min(width, getWidestCharacterWidth(font, self.shownText) + paddingX)
   elseif self.shrinksToFit then

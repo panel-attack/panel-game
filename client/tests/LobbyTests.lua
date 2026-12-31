@@ -3,6 +3,7 @@ local LeagueRatingCaption = require("client.src.ui.LeagueRatingCaption")
 local ConnectionWarning = require("client.src.ui.ConnectionWarning")
 local MainMenuScene = require("client.src.scenes.MainMenuScene")
 local NetClient = require("client.src.network.NetClient")
+local LoginRoutine = require("client.src.network.LoginRoutine")
 local OnlineLeaderboard = require("client.src.network.OnlineLeaderboard")
 local OnlinePlayer = require("common.data.OnlinePlayer")
 local ModeRating = require("common.data.ModeRating")
@@ -56,7 +57,7 @@ local function lobbyDataWith(publicIds)
   for _, publicId in ipairs(publicIds) do
     players[publicId] = lobbyPlayer(publicId)
   end
-  return {players = players, outgoingChallenges = {}, incomingChallenges = {}, rooms = {}}
+  return {players = players, outgoingChallenges = {}, incomingChallenges = {}, rooms = {}, isClosedToNewRooms = false}
 end
 
 ---@param lobby LobbyScene
@@ -1150,6 +1151,41 @@ local function testTheLobbyShowsTheLoginAndTakesNothingWhileLoggingIn()
   logger.trace("passed test testTheLobbyShowsTheLoginAndTakesNothingWhileLoggingIn")
 end
 
+-- The wait for a restarting server can take minutes, so the tab with the note on it shows, whichever was open
+local function testTheLobbyShowsTheNoteWhileTheServerRestarts()
+  withLobby(function(lobby)
+    local tabs = assert(lobby.menuRows.tabs)
+    press(UIKeyPress.PREVIOUS_PAGE)
+    assertEqual(tabs:getPickedIndex(), 3, "The tab picked before the restart")
+    local client = GAME.netClient
+    local loginRoutine = client.loginRoutine
+    client.loginRoutine = LoginRoutine(client.tcpClient, "127.0.0.1", 49569, true)
+    client.loginRoutine.isServerRestarting = true
+    client.state, client.loginState = NetClient.STATES.LOGIN, "Restarting"
+    settle()
+    assertEqual(tabs:getPickedIndex(), 1, "The tab picked while the server restarts")
+    assertEqual(shownMenuRows().menu.children[1].label.text, "Restarting", "The note while the server restarts")
+    client.loginRoutine = loginRoutine
+  end)
+  logger.trace("passed test testTheLobbyShowsTheNoteWhileTheServerRestarts")
+end
+
+local function testTheTabsThatStartGamesSayWhenNoNewRoomsCanOpen()
+  withLobby(function(lobby)
+    local lobbyData = lobbyDataWith({9001, 9002})
+    lobbyData.isClosedToNewRooms = true
+    updateLobby(lobby, lobbyData)
+    settle()
+    assertEqual(shownMenuRows().menu.children[1].label.text, loc("lb_no_new_rooms"), "The players tab's note")
+    press(UIKeyPress.NEXT_PAGE)
+    assertEqual(shownMenuRows().menu.children[1].label.text, loc("lb_no_new_rooms"), "The single player tab's note")
+    updateLobby(lobby, lobbyDataWith({9001, 9002}))
+    settle()
+    assertEqual(#shownMenuRows().headings, 0, "The single player tab's notes once rooms can open again")
+  end)
+  logger.trace("passed test testTheTabsThatStartGamesSayWhenNoNewRoomsCanOpen")
+end
+
 -- Back while logging in, a press or a tap on the back arrow, gives up the login and leaves the lobby
 local function testBackWhileLoggingInLogsOutAndLeaves()
   for _, how in ipairs({"press", "tap"}) do
@@ -1280,6 +1316,8 @@ testWithoutALeagueLadderTheLeaderboardShowsEveryLeague()
 testBackOnOnlineLogsOutAndLeaves()
 testADroppedConnectionTakesAPlayersChallengesAway()
 testTheLobbyShowsTheLoginAndTakesNothingWhileLoggingIn()
+testTheLobbyShowsTheNoteWhileTheServerRestarts()
+testTheTabsThatStartGamesSayWhenNoNewRoomsCanOpen()
 testBackWhileLoggingInLogsOutAndLeaves()
 testAFailedLoginLeavesWithItsReason()
 testALogoutByTheServerLeavesSayingWhy()

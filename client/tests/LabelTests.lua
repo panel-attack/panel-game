@@ -450,12 +450,57 @@ local function testAWrappingLabelAlsoBreaksAfterTheCharactersItIsGiven()
   local natural, smallest = label:measureContentWidth()
   local brokenText = label:breakShownText(label.layoutRect.width - label.paddingLeft - label.paddingRight)
   assert(brokenText == "/aaaa/\nbbbb/cc", "the lines break after a slash, got " .. brokenText)
-  local widestLine = math.max(strongTextWidth("/aaaa/", 20), strongTextWidth("bbbb/cc", 20))
+  local widestLine = GAME.theme:getFont(Theme.FONT_NAMES.STRONG, 20):getWrap("/aaaa/\nbbbb/cc", 100)
   assert(natural == widestLine and smallest == getWidestCharacterWidth("/abc"), "the label measures its widest line at its wrap width, "
          .. widestLine .. ", and its widest character, got " .. natural .. ", " .. smallest)
   local twoLines = LayoutSolver.toEvenPointsUp(2 * GAME.theme:getFont(Theme.FONT_NAMES.STRONG, 20):getHeight())
   assert(label.layoutRect.height == twoLines, "the label is two lines high, got " .. label.layoutRect.height)
   logger.trace("passed test testAWrappingLabelAlsoBreaksAfterTheCharactersItIsGiven")
+end
+
+-- LÖVE builds before 2026-06-21 return a text's width cut to a whole number while they wrap at its exact width, and their exact
+-- width can be a float error above the even width the layout gives the label. Either would wrap the text's last letter or word.
+local function testAWrappingLabelWithRoomIsWideEnoughForItsTextAtEveryCanvasScale()
+  local dpiScale = GraphicsUtil.fontDpiScale
+  local wrapped = {}
+  for _, scale in ipairs({1, 1.5, 2, 2.5, 3}) do
+    GraphicsUtil.setFontDpiScale(scale)
+    for _, key in ipairs({"pause", "leave", "lb_login", "menu_debug_only", "input_reset_to_default", "challenge_best_continues"}) do
+      for _, fontSize in ipairs({12, 22}) do
+        local root = UIElement({layoutRules = {sizing = Layout.fixedSize(600, 100)}})
+        local label = Label.createBody({text = key, fontSize = fontSize, wraps = true})
+        root:addChild(label)
+        root:layOut()
+        if label.lineCount > 1 then
+          wrapped[#wrapped + 1] = label.shownText .. " in " .. fontSize .. " at " .. scale
+        end
+      end
+    end
+  end
+  GraphicsUtil.setFontDpiScale(dpiScale)
+  assert(#wrapped == 0, "text with room for it should stay on one line, wrapped: " .. table.concat(wrapped, ", "))
+  logger.trace("passed test testAWrappingLabelWithRoomIsWideEnoughForItsTextAtEveryCanvasScale")
+end
+
+-- A line a fraction of a point too wide would wrap again in the middle of a word
+local function testALabelBreakingAfterCharactersOnlyFillsLinesThatFit()
+  local dpiScale = GraphicsUtil.fontDpiScale
+  GraphicsUtil.setFontDpiScale(1.5)
+  local font = GAME.theme:getFont(Theme.FONT_NAMES.STRONG, 20)
+  local wrappedAgain = {}
+  for length = 1, 12 do
+    local path = string.rep("a", length) .. "/" .. string.rep("b", length) .. "/"
+    local width = math.floor((font:getWrap(path, math.huge)))
+    local label = Label({text = path, translate = false, fontSize = 20, wrapWidth = width, breaksAfter = "/"},
+                        Theme.FONT_NAMES.STRONG, Theme.TEXT_COLOR_NAMES.NORMAL)
+    local _, breaks = label:breakShownText(width):gsub("\n", "")
+    if label.lineCount ~= breaks + 1 then
+      wrappedAgain[#wrappedAgain + 1] = path
+    end
+  end
+  GraphicsUtil.setFontDpiScale(dpiScale)
+  assert(#wrappedAgain == 0, "lines should only break after a slash, broken elsewhere: " .. table.concat(wrappedAgain, ", "))
+  logger.trace("passed test testALabelBreakingAfterCharactersOnlyFillsLinesThatFit")
 end
 
 testALabelWithAFontNameIsWrittenInThatFontOfTheTheme()
@@ -477,6 +522,8 @@ testAFittingLabelShrinksToTheWidthItsParentLeavesIt()
 testAWrappingLabelWithAWrapWidthIsAsWideAsItsWidestLineThere()
 testAWrappingLabelBreaksAWordTooWideForItAtTheCharacterThatFits()
 testAWrappingLabelAlsoBreaksAfterTheCharactersItIsGiven()
+testAWrappingLabelWithRoomIsWideEnoughForItsTextAtEveryCanvasScale()
+testALabelBreakingAfterCharactersOnlyFillsLinesThatFit()
 -- a label needs a window to draw on
 if love.graphics.isActive() then
   testALabelsTextIsDrawnOnceInItsTextColor()
