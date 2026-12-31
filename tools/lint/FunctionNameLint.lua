@@ -50,7 +50,7 @@ local VERBS = {
   "repair", "repeat", "replace", "report", "request", "require", "reserve", "reset", "resign", "resize", "resolve",
   "respond", "restart", "restore", "restrict", "resume", "retry", "return", "reveal", "reverse", "revert", "rewind",
   "rewrite", "roll", "rollback", "rotate", "route", "run", "sanitize", "save", "scale", "scan", "schedule", "scroll",
-  "search", "seek", "select", "send", "separate", "serialize", "serve", "set", "settle", "setup", "shake", "share",
+  "search", "seed", "seek", "select", "send", "separate", "serialize", "serve", "set", "settle", "setup", "shake", "share",
   "shift", "show", "shrink", "shuffle", "shutdown", "sign", "simulate", "skip", "sleep", "slice", "slide", "snap",
   "solve", "sort", "spawn", "spectate", "split", "squash", "start", "step", "stop", "store", "stretch", "strip",
   "submit", "subscribe", "substitute", "subtract", "suggest", "sum", "summarize", "supply", "suppress", "swap",

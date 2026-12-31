@@ -35,6 +35,16 @@ end
 
 testConnectDisconnect()
 
+local function testClientsCreatedInTheSameSecondRollDifferently()
+  TcpClient()
+  local first = math.random(1, 1000000000)
+  TcpClient()
+  local second = math.random(1, 1000000000)
+  assert(first ~= second, "both rolled " .. first)
+end
+
+testClientsCreatedInTheSameSecondRollDifferently()
+
 local function testSendData()
   local tcpClient, server, serverSideSocket = connectClient()
   local message = NetworkProtocol.clientMessageTypes.versionCheck.prefix .. NetworkProtocol.NETWORK_VERSION
