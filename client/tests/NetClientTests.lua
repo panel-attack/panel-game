@@ -2,6 +2,7 @@
 local loveSocket = require("socket")
 local NetClient = require("client.src.network.NetClient")
 local TcpClient = require("client.src.network.TcpClient")
+local LoginRoutine = require("client.src.network.LoginRoutine")
 local Player = require("client.src.Player")
 local NetworkProtocol = require("common.network.NetworkProtocol")
 local ClientProtocol = require("common.network.ClientProtocol")
@@ -406,7 +407,7 @@ local function testTheServersPlayersComeBackAsOnlinePlayers()
   local VS = GameModes.IDs.TWO_PLAYER_VS
   local amy = OnlinePlayer(7, "Amy", {[VS] = ModeRating({rating = 1650, lastRankedGameDate = "2026-12-17"})})
   local lobbyPlayers = {[7] = {publicId = 7, name = "Amy", state = "lobby", ratings = {[VS] = 1650}, player = amy:toMessage()}}
-  local lobby = ServerMessages.sanitizeMessage(json.decode(json.encode(ServerProtocol.lobbyStateV2(lobbyPlayers, {}).messageText)))
+  local lobby = ServerMessages.sanitizeMessage(json.decode(json.encode(ServerProtocol.lobbyStateV2(lobbyPlayers, {}, false).messageText)))
   local lobbyAmy = lobby.content.players[7].player
   assert(lobbyAmy.publicPlayerID == 7 and assert(lobbyAmy:getRating(VS)).rating == 1650, "the lobby's player is an online player")
 
@@ -417,3 +418,39 @@ local function testTheServersPlayersComeBackAsOnlinePlayers()
 end
 
 testTheServersPlayersComeBackAsOnlinePlayers()
+
+local function testADenialKeepsThatTheServerIsRestarting()
+  local denial = json.decode(json.encode(ServerProtocol.denyLogin("restarting", nil, nil, true).messageText))
+  assert(ServerMessages.sanitizeMessage(denial).isServerRestarting, "the denial should say that the server is restarting")
+end
+
+testADenialKeepsThatTheServerIsRestarting()
+
+-- The restarting server closes the connection, or there is none, which the login that waits for it carries on through
+local function testLosingTheConnectionWhileTheServerRestartsKeepsLoggingIn()
+  withStandInLocalPlayer(function()
+    local netClient, socket = connectedClientIn(NetClient.STATES.LOGIN)
+    local loginRoutine = LoginRoutine(netClient.tcpClient, "127.0.0.1", 49569, true)
+    loginRoutine.isServerRestarting = true
+    function loginRoutine:progress()
+      return false, "waiting"
+    end
+    netClient.loginRoutine = loginRoutine
+    local disconnects = 0
+    netClient:connectSignal("clientDisconnected", netClient, function()
+      disconnects = disconnects + 1
+    end)
+    function socket:receive()
+      return nil, "closed", ""
+    end
+
+    netClient:update()
+    assert(not netClient:isConnected(), "the closed connection should be dropped")
+    netClient:update()
+
+    assert(disconnects == 0 and netClient:isLoggingIn(), "the login should go on without a connection")
+    assert(netClient:isWaitingForServerRestart())
+  end)
+end
+
+testLosingTheConnectionWhileTheServerRestartsKeepsLoggingIn()

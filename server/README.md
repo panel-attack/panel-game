@@ -187,6 +187,14 @@ go into that directory
 luajit serverLauncher.lua
 ```
 
+### Restarting without interrupting matches
+
+Create an empty file named `restartWhenIdle` in the folder the server runs in. From then on no new rooms open, and the lobby says why. Rooms that are still open after 30 minutes are closed. Once no room is open, the server removes the file, tells everyone that it is restarting, and exits a few seconds later. pm2, or whatever else keeps it running, starts it again. Clients wait for that and log in again by themselves. Deleting the file while rooms are still open calls the restart off.
+
+A file named `restartNow` skips the wait: it closes every room with the same message, which ends the matches in progress.
+
+To stop several servers together, create `blockNewRooms` for each. It keeps new rooms from opening and closes the open ones after 30 minutes too, but doesn't restart. The server creates `noRoomsOpen` once its last room has closed; `restartNow` then restarts it. Deleting `blockNewRooms` lets rooms open again.
+
 ### Running for development purposes on Windows
 
 Love, the game framework we use for the client, uses LuaJIT and comes with luasocket and lua-utf8 baked in.  
