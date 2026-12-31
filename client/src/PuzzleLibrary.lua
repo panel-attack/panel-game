@@ -163,54 +163,68 @@ function PuzzleLibrary.cleanupDefaultPuzzles(savePuzzleDirectory)
   end
 end
 
-local ONE_HOUR = 60 * 60
-local ALMOST_A_DAY = ONE_HOUR * 23
-local DAY = ONE_HOUR * 24
--- Returns how long until the next training given a win streak
-function PuzzleLibrary:trainIntervalForStreak(streakCount)
-  if streakCount >= 10 then
-    return ALMOST_A_DAY + 30 * DAY
-  elseif streakCount >= 5 then
-    return ALMOST_A_DAY + 14 * DAY
-  elseif streakCount >= 4 then
-    return ALMOST_A_DAY + 5 * DAY
-  elseif streakCount >= 3 then
-    return ALMOST_A_DAY + DAY
-  elseif streakCount >= 2 then
-    return ALMOST_A_DAY
-  elseif streakCount >= 1 then
-    return ONE_HOUR
+local HOUR = 60 * 60
+local DAY = 24 * HOUR
+
+local MINIMUM_TRAINING_WAIT_IN_DAYS = 1
+local ATTEMPTS_IN_WIN_RATE = 8
+local WAIT_MULTIPLIER_FOR_LOSS = 0.25
+local DAILY_TRAINING_LEEWAY = HOUR
+
+-- The share of wins among the attempts up to and including the given one, going back ATTEMPTS_IN_WIN_RATE at most
+---@param records table[] a puzzle's attempts, oldest first
+---@param lastIndex integer
+---@return number
+local function getRecentWinRate(records, lastIndex)
+  local firstIndex = math.max(1, lastIndex - ATTEMPTS_IN_WIN_RATE + 1)
+  local wins = 0
+  for i = firstIndex, lastIndex do
+    if records[i].success then
+      wins = wins + 1
+    end
   end
-
-  return 0
+  return wins / (lastIndex - firstIndex + 1)
 end
 
--- Returns a train inverval taking into account the win rate and streak count
-function PuzzleLibrary:trainIntervalForResults(streakCount, winRate)
-  local interval = self:trainIntervalForStreak(streakCount)
-  local result = interval * winRate
-  return result
+---@param winRate number
+---@return number
+local function getWaitMultiplierForWin(winRate)
+  if winRate >= 0.9 then
+    return 2
+  elseif winRate >= 0.8 then
+    return 1.5
+  end
+  return 1
 end
 
--- Returns the next timestamp this puzzle UUID should be trained
+-- Returns how many days a puzzle waits after its latest attempt before it is trained again. The multipliers aim for
+-- 80 to 90% of training attempts being won: puzzles the player knows spread out without a maximum, missed ones come back soon.
+---@param records table[] the puzzle's attempts, oldest first
+---@return number
+function PuzzleLibrary.getTrainingWaitInDays(records)
+  local waitInDays = MINIMUM_TRAINING_WAIT_IN_DAYS
+  for i = 2, #records do
+    local multiplier = WAIT_MULTIPLIER_FOR_LOSS
+    if records[i].success then
+      multiplier = getWaitMultiplierForWin(getRecentWinRate(records, i))
+    end
+    waitInDays = math.max(MINIMUM_TRAINING_WAIT_IN_DAYS, waitInDays * multiplier)
+  end
+  return waitInDays
+end
+
+-- Returns the next timestamp this puzzle UUID should be trained, 0 while its latest attempt is not a win.
+-- It is an hour early, so a player who trains at the same time every day finds a one day wait over
+---@param UUID string
+---@return number
 function PuzzleLibrary:getNextTrainingDateForPuzzleUUID(UUID)
-  local winStreak = self.puzzleResults:puzzleUUIDWinStreak(UUID)
-  if winStreak == 0 then
+  local records = self.puzzleResults:getRecordsForPuzzleUUID(UUID)
+  local latestRecord = records[#records]
+  if not latestRecord or not latestRecord.success then
     return 0
   end
 
-  local successRecord = self.puzzleResults:getLatestSuccessForPuzzleUUID(UUID)
-  if successRecord == nil then
-    return 0
-  end
-  assert(successRecord.success == true)
-  assert(successRecord.timestamp > 0)
-  assert(successRecord.UUID == nil)
-
-  local winRate = self.puzzleResults:puzzleSuccessRateForUUID(UUID)
-  local trainInterval = self:trainIntervalForResults(winStreak, winRate)
-  local nextTrainingDate = successRecord.timestamp + trainInterval
-  return nextTrainingDate
+  return latestRecord.timestamp + PuzzleLibrary.getTrainingWaitInDays(records) * DAY - DAILY_TRAINING_LEEWAY
 end
 
 local invalidSetsForTraining = { "puzzle_name_classic_set_1",

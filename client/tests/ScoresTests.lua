@@ -1,4 +1,5 @@
 local Scores = require("client.src.scores")
+local fileUtils = require("client.src.FileUtils")
 
 local function record(timestamp)
   return {inputs = "A", timestamp = timestamp, success = true}
@@ -51,7 +52,36 @@ local function nothingToCarryMovesNothing()
   assert(#scores.puzzleRecords["new"] == 1)
 end
 
+-- an old version of the puzzle can have been played after the new one, as with a save used by two versions of the game
+local function carriedRecordsAreOrderedByTime()
+  local scores = Scores()
+  scores.puzzleRecords["old"] = {record(1), record(4)}
+  scores.puzzleRecords["new"] = {record(2), record(5)}
+
+  scores:carryRecordsToPuzzle({UUID = "new", oldUUIDs = {"old"}})
+
+  for i, timestamp in ipairs({1, 2, 4, 5}) do
+    assert(scores.puzzleRecords["new"][i].timestamp == timestamp, "record " .. i .. " is out of order")
+  end
+end
+
+-- saves written before carried records were ordered hold records out of order
+local function loadedRecordsAreOrderedByTime()
+  local readJsonFile = fileUtils.readJsonFile
+  fileUtils.readJsonFile = function()
+    return {version = 5, puzzleRecords = {uuid = {record(3), record(1), record(2)}}}
+  end
+  local scores = Scores.createFromScoreFile()
+  fileUtils.readJsonFile = readJsonFile
+
+  for i, record in ipairs(scores.puzzleRecords["uuid"]) do
+    assert(record.timestamp == i, "record " .. i .. " is out of order")
+  end
+end
+
 recordsUnderAnOldUUIDMoveToThePuzzle()
 carriedRecordsGoBeforeTheNewOnes()
 recordsUnderEveryOldUUIDMoveInListOrder()
 nothingToCarryMovesNothing()
+carriedRecordsAreOrderedByTime()
+loadedRecordsAreOrderedByTime()
