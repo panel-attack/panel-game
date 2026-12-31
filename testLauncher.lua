@@ -209,6 +209,7 @@ local allTests = {
   "client.tests.ServerQueueTests",
   "client.tests.SoundGroupTests",
   "client.tests.SoundControllerTests",
+  "client.tests.MusicTests",
   "client.tests.TcpClientTests",
   "client.tests.ThemeTests",
   "client.tests.ModValidationSceneTests",
