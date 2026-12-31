@@ -7,8 +7,6 @@ local BACKGROUND_PADDING = 8
 local SEPARATOR_WIDTH = 16
 
 local COLORS = {
-  background = {0.05, 0.05, 0.1, 0.75},
-  border = {1.0, 0.8, 0.1, 0.4}, -- Bright gold border  
   white = {1, 1, 1, 1}
 }
 
@@ -44,6 +42,7 @@ local PuzzleHierarchyDisplay = class(function(self, options)
   self.cachedParts = nil
   self:buildParts()
 end, UiElement)
+PuzzleHierarchyDisplay.uiStyle = "PuzzleHierarchyDisplay"
 
 function PuzzleHierarchyDisplay:buildParts()
   if not self.puzzleSet then
@@ -136,15 +135,10 @@ function PuzzleHierarchyDisplay:drawHierarchyWithStyling()
     return
   end
 
-  GraphicsUtil.setColor(COLORS.background)
-  local width, height = self.layoutRect.width, self.layoutRect.height
-  love.graphics.rectangle("fill", 0, 0, width, height)
-
-  GraphicsUtil.setColor(COLORS.border)
-  love.graphics.rectangle("line", 0, 0, width, height)
+  self:drawUIStyle()
 
   local contentWidth = self:calculateContentWidth()
-  local startX = (width - contentWidth) / 2
+  local startX = (self.layoutRect.width - contentWidth) / 2
   local drawY = BACKGROUND_PADDING
   local xOffset = 0
 

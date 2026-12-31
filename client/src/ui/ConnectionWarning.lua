@@ -17,8 +17,6 @@ local ICON_GAP = 4
 local ROW_FONT_DELTA = -1
 local SMALL_FONT_DELTA = -2
 local ELLIPSIS = "..."
-local BACKGROUND_COLOR = {.3, .3, .3, .7}
-local OUTLINE_COLOR = {.5, .5, .5, .7}
 local TITLE_COLOR = {.8, .8, .8, 1}
 local NAME_COLOR = {1, 1, 1, 1}
 local WARNING_COLOR = {1, .85, .3, 1}
@@ -82,6 +80,7 @@ end,
 UiElement)
 
 ConnectionWarning.TYPE = "ConnectionWarning"
+ConnectionWarning.uiStyle = "ConnectionWarning"
 ConnectionWarning.WIDTH = WIDTH
 ConnectionWarning.HEIGHT = HEIGHT
 -- the space around the card's contents and between it and what it sits beside
@@ -293,9 +292,7 @@ function ConnectionWarning:drawSelf()
     return
   end
   local layout = self.layoutInfo
-  local width, height = self.layoutRect.width, self.layoutRect.height
-  GraphicsUtil.drawRectangle("fill", 0, 0, width, height, unpack(BACKGROUND_COLOR))
-  GraphicsUtil.drawRectangle("line", 0, 0, width, height, unpack(OUTLINE_COLOR))
+  self:drawUIStyle()
   local smallFont = fontOfDelta(SMALL_FONT_DELTA)
   GraphicsUtil.setFont(smallFont)
   GraphicsUtil.print(ConnectionWarning.title(), PADDING, layout.titleTop, TITLE_COLOR)

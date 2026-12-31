@@ -17,7 +17,7 @@ local PATH_GAP = 10
 local PATH_HEIGHT = 46
 local PATH_PADDING = {left = 20, right = 22, top = 0, bottom = 0}
 
--- The crumb and the heading on a dark pill drawn from its theme's UI style file, matching the back arrow's circle, so they read
+-- The crumb and the heading on a dark box drawn from its theme's UI style file, in the back arrow's colors, so they read
 -- over any background.
 ---@class TopBarPath : UiElement
 ---@overload fun(options: UiElementOptions): TopBarPath
@@ -41,7 +41,7 @@ TopBarPath.uiStyle = "TopBarPath"
 ---@class TopBar : UiElement
 ---@field showsBackArrow boolean whether the back arrow shows
 ---@field backButton RoundIconButton
----@field pathRow TopBarPath the row of the crumb and the heading, on its pill
+---@field pathRow TopBarPath the row of the crumb and the heading, on its box
 ---@field crumb Label the menus above the current one
 ---@field heading Label the current menu
 ---@overload fun(options: TopBarOptions): TopBar

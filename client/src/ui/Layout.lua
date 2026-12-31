@@ -14,6 +14,7 @@ Layout.CENTER_HORIZONTALLY = {x = "center"}
 Layout.CENTER_VERTICALLY = {y = "center"}
 -- the least height of anything a touch picks, such as a menu row, Apple's 44 points
 Layout.TOUCH_TARGET_SIZE = 44
+Layout.CORNER_RADIUS = 8
 -- the floating rule of an element left out of its parent's flow, taking no room there, usually while it is hidden
 ---@type LayoutFloating
 Layout.OUT_OF_FLOW = {attachTo = "parent"}

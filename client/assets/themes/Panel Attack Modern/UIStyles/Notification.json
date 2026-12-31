@@ -1,0 +1,12 @@
+{
+  "drawables": [
+    {
+      "children": [
+        {"id": "Shadow", "ref": "UIStyles/BackingPanel.json#Box",
+         "overrides": {"position": {"x": 0, "y": 3}, "tint": [0, 0, 0], "alpha": 0.35}},
+        {"id": "Card", "ref": "UIStyles/BackingPanel.json#Box", "overrides": {"tint": [0.137, 0.176, 0.306]}},
+        {"id": "Rim", "ref": "UIStyles/BackingPanel.json#BoxRim", "overrides": {"tint": [0, 0.404, 0.424]}}
+      ]
+    }
+  ]
+}

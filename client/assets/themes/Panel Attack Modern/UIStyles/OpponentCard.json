@@ -9,13 +9,16 @@
         "readyCard": [
           {"ref": "UIStyles/MenuCard.json#Fill"},
           {"ref": "UIStyles/MenuCard.json#Edge"},
-          {"ref": "UIStyles/ReadyMenuItem.json#ReadyGlint", "overrides": {"xScale": 2.43, "yScale": 2.43, "position": {"x": -60, "y": 0}}}
+          {"ref": "UIStyles/ReadyMenuItem.json#ReadyGlint",
+           "overrides": {"xScale": 2.43, "yScale": 2.43, "position": {"x": -60, "y": 0}}}
         ],
         "row": [
-          {"id": "OpponentRowPlate", "type": "SlicedImage", "filePath": "menu/Row", "slice": [16, 16, 16, 16]}
+          {"id": "OpponentRowPlate", "ref": "UIStyles/BackingPanel.json#PanelFill"},
+          {"id": "OpponentRowRim", "ref": "UIStyles/BackingPanel.json#PanelRim"}
         ],
         "readyRow": [
-          {"id": "OpponentRowPlate", "type": "SlicedImage", "filePath": "menu/Row", "slice": [16, 16, 16, 16]},
+          {"id": "OpponentRowPlate", "ref": "UIStyles/BackingPanel.json#PanelFill"},
+          {"id": "OpponentRowRim", "ref": "UIStyles/BackingPanel.json#PanelRim"},
           {"ref": "UIStyles/ReadyMenuItem.json#ReadyGlint"}
         ]
       }

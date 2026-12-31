@@ -29,7 +29,7 @@ local HoldProgressCard = class(
 
 -- Draws the card and the bar under its label
 function HoldProgressCard:drawSelf()
-  Notification.drawSelf(self)
+  self:drawUIStyle()
   local width = self.layoutRect.width - 2 * PADDING_X
   local y = self.layoutRect.height - PADDING_Y - BAR_HEIGHT
   GraphicsUtil.drawRectangle("fill", PADDING_X, y, width, BAR_HEIGHT, 0, 0, 0, 0.5)

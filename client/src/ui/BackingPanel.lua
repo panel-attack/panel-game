@@ -2,7 +2,7 @@ local PATH = (...):gsub('%.[^%.]+$', '')
 local UIElement = require(PATH .. ".UIElement")
 local class = require("common.lib.class")
 
--- A dark rounded panel like a menu row's plate, put under text that sits on the menu background so it reads over any picture there.
+-- A dark panel with a soft edge, put under text that sits on the menu background so it reads over any picture there.
 ---@class BackingPanel : UiElement
 ---@overload fun(options: UiElementOptions): BackingPanel
 local BackingPanel = class(

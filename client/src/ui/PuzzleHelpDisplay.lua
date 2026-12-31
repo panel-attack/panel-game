@@ -1,18 +1,11 @@
 local UIElement = require("client.src.ui.UIElement")
 local ui = require("client.src.ui")
 local class = require("common.lib.class")
-local GraphicsUtil = require("client.src.graphics.graphics_util")
 local PuzzleHintHelper = require("client.src.PuzzleHintHelper")
 
 local BACKGROUND_PADDING = 8
 local BACKGROUND_PADDING_VERTICAL = 4
 local LABEL_GAP = 10
-
-local COLORS = {
-  background = {0.05, 0.05, 0.15, 0.85},
-  border = {0.2, 0.8, 1.0, 0.6},
-  white = {1, 1, 1, 1}
-}
 
 ---@class PuzzleHelpDisplayOptions : UiElementOptions
 ---@field puzzle Puzzle The puzzle instance to provide help for
@@ -53,6 +46,7 @@ local PuzzleHelpDisplay = class(
   UIElement
 )
 PuzzleHelpDisplay.TYPE = "PuzzleHelpDisplay"
+PuzzleHelpDisplay.uiStyle = "PuzzleHelpDisplay"
 
 
 -- Lays the panel out as a column of the help and, under it, what became of the hint
@@ -154,16 +148,6 @@ function PuzzleHelpDisplay:updateDimensions()
   if self.isVisible ~= self.visible then
     self:setHiddenAndFloating(not self.visible)
   end
-end
-
-function PuzzleHelpDisplay:drawSelf()
-  GraphicsUtil.setColor(COLORS.background)
-  love.graphics.rectangle("fill", 0, 0, self.layoutRect.width, self.layoutRect.height)
-
-  GraphicsUtil.setColor(COLORS.border)
-  love.graphics.rectangle("line", 0, 0, self.layoutRect.width, self.layoutRect.height)
-  
-  GraphicsUtil.setColor(COLORS.white)
 end
 
 function PuzzleHelpDisplay:executeHint()

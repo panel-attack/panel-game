@@ -38,10 +38,9 @@ local GLOW_LAYERS = {
 -- a finished card is darkened to this grey level so the check over it is what stands out
 local COMPLETE_CARD_SHADE = 0.35
 
+local DRAW_STATES = {"default", "highlighted"}
+
 local COLORS = {
-  background = {0.05, 0.05, 0.1, 0.75},
-  backgroundHighlight = {0.12, 0.12, 0.2, 0.85},
-  border = {1.0, 0.8, 0.1, 0.4},
   complete = {0.4, 0.9, 0.4, 1.0},
   white = {1, 1, 1, 1}
 }
@@ -107,6 +106,20 @@ local PuzzleGoalDisplay = class(
   UIElement
 )
 PuzzleGoalDisplay.TYPE = "PuzzleGoalDisplay"
+PuzzleGoalDisplay.uiStyle = "PuzzleGoalDisplay"
+
+---@return string[]
+function PuzzleGoalDisplay:getAllDrawStates()
+  return DRAW_STATES
+end
+
+---@return string
+function PuzzleGoalDisplay:getCurrentDrawState()
+  if self.highlightTimer > 0 then
+    return "highlighted"
+  end
+  return "default"
+end
 
 -- One card per chain and combo goal, a goal asked for twice getting two
 ---@return PuzzleGoalCard[]
@@ -317,7 +330,7 @@ function PuzzleGoalDisplay:cardStripHeight()
   return lines * CARD_SIZE + (lines - 1) * CARD_SPACING + CARD_STRIP_BOTTOM_MARGIN
 end
 
-function PuzzleGoalDisplay:update(dt)
+function PuzzleGoalDisplay:updateSelf(dt)
   if self.highlightTimer > 0 then
     self.highlightTimer = self.highlightTimer - dt
   end
@@ -449,15 +462,7 @@ function PuzzleGoalDisplay:drawCard(card, x, y)
 end
 
 function PuzzleGoalDisplay:drawSelf()
-  if self.highlightTimer > 0 then
-    GraphicsUtil.setColor(COLORS.backgroundHighlight)
-  else
-    GraphicsUtil.setColor(COLORS.background)
-  end
-  love.graphics.rectangle("fill", 0, 0, self.layoutRect.width, self.layoutRect.height)
-
-  GraphicsUtil.setColor(COLORS.border)
-  love.graphics.rectangle("line", 0, 0, self.layoutRect.width, self.layoutRect.height)
+  self:drawUIStyle()
 
   local strip = self.cardStrip.layoutRect
   for i, card in ipairs(self.cards) do

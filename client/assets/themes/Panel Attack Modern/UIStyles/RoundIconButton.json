@@ -5,11 +5,11 @@
     {
       "states": {
         "default": [
-          {"id": "Fill", "type": "Circle", "color": [0.078, 0.102, 0.22], "alpha": 0.85},
+          {"id": "Fill", "ref": "UIStyles/BackingPanel.json#Round", "overrides": {"tint": [0.078, 0.102, 0.22], "alpha": 0.85}},
           {"ref": "Ring"}
         ],
         "pressed": [
-          {"id": "PressedFill", "type": "Circle", "color": [0.078, 0.102, 0.22]},
+          {"id": "PressedFill", "ref": "UIStyles/BackingPanel.json#Round", "overrides": {"tint": [0.078, 0.102, 0.22]}},
           {"ref": "Ring"}
         ]
       }

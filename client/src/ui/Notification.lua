@@ -2,7 +2,6 @@ local class = require("common.lib.class")
 local UiElement = require("client.src.ui.UIElement")
 local Label = require("client.src.ui.Label")
 local Layout = require("client.src.ui.Layout")
-local GraphicsUtil = require("client.src.graphics.graphics_util")
 
 local ENTER_SECONDS = 0.45
 local HOLD_SECONDS = 3
@@ -11,12 +10,6 @@ local PADDING_X = 18
 local PADDING_Y = 10
 -- wide enough for the usual messages, so notifications stacked together line up
 local MIN_WIDTH = 240
-local CORNER_RADIUS = 10
-local RIM_WIDTH = 2
-local SHADOW_OFFSET = 3
--- the navy and teal of the match HUD
-local CARD_COLOR = {0.137, 0.176, 0.306}
-local RIM_COLOR = {0, 0.404, 0.424}
 
 ---@class NotificationOptions
 ---@field text string the raw text or localization key
@@ -54,6 +47,7 @@ local Notification = class(
   UiElement
 )
 
+Notification.uiStyle = "Notification"
 Notification.ENTER_SECONDS = ENTER_SECONDS
 Notification.HOLD_SECONDS = HOLD_SECONDS
 Notification.LEAVE_SECONDS = LEAVE_SECONDS
@@ -96,19 +90,6 @@ function Notification:draw()
   love.graphics.translate(self.slideOffset, 0)
   UiElement.draw(self)
   love.graphics.pop()
-end
-
--- Draws the card behind the label
-function Notification:drawSelf()
-  local x, y, width, height = 0, 0, self.layoutRect.width, self.layoutRect.height
-  local inset = RIM_WIDTH / 2
-  GraphicsUtil.drawRectangle("fill", x, y + SHADOW_OFFSET, width, height, 0, 0, 0, 0.35, CORNER_RADIUS, CORNER_RADIUS)
-  GraphicsUtil.drawRectangle("fill", x, y, width, height, CARD_COLOR[1], CARD_COLOR[2], CARD_COLOR[3], 1, CORNER_RADIUS, CORNER_RADIUS)
-  local lineWidth = love.graphics.getLineWidth()
-  love.graphics.setLineWidth(RIM_WIDTH)
-  GraphicsUtil.drawRectangle("line", x + inset, y + inset, width - RIM_WIDTH, height - RIM_WIDTH,
-                             RIM_COLOR[1], RIM_COLOR[2], RIM_COLOR[3], 1, CORNER_RADIUS - inset, CORNER_RADIUS - inset)
-  love.graphics.setLineWidth(lineWidth)
 end
 
 return Notification

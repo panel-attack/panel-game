@@ -1,8 +1,14 @@
 {
   "drawables": [
+    {"id": "Box", "templateOnly": true, "type": "SlicedImage", "filePath": "menu/Box", "slice": [10, 10, 10, 10]},
+    {"id": "BoxRim", "templateOnly": true, "type": "SlicedImage", "filePath": "menu/BoxOutline", "slice": [10, 10, 10, 10]},
+    {"id": "Round", "templateOnly": true, "type": "SlicedImage", "filePath": "menu/Round", "slice": [26, 26, 26, 26]},
+    {"id": "PanelFill", "templateOnly": true, "ref": "Box", "overrides": {"tint": [0.078, 0.102, 0.22], "alpha": 0.9}},
+    {"id": "PanelRim", "templateOnly": true, "ref": "BoxRim", "overrides": {"alpha": 0.12}},
     {
       "children": [
-        {"ref": "UIStyles/ButtonMenuItem.json#Plate"}
+        {"ref": "PanelFill"},
+        {"ref": "PanelRim"}
       ]
     }
   ]
