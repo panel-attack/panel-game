@@ -6,8 +6,6 @@ local json = require("common.lib.dkjson")
 local PREFIX_OF_IGNORED_DIRECTORIES = "__"
 -- how much of an undecodable file is logged, enough to recognise it without copying a large file into the log
 local LOGGED_CONTENT_LENGTH = 200
--- how many times its file size a sound may decode to before loadSoundData stops decoding it
-local MAX_DECODED_TO_FILE_SIZE_RATIO = 500
 
 -- Collection of functions for file operations
 local fileUtils = {}
@@ -236,57 +234,6 @@ function fileUtils.loadSoundFromSupportExtensions(path_and_filename, streamed)
     end
   end
   return nil
-end
-
----@param path string the path to the file without the filename itself
----@param exactFilename string the filename including extension
----@return love.SoundData?
-function fileUtils.loadSoundData(path, exactFilename)
-  local fullPath = path .. "/" .. exactFilename
-  local info = love.filesystem.getInfo(fullPath)
-  if info then
-    local buffersize = 4096
-    local decoder = love.sound.newDecoder(fullPath, buffersize)
-    local sampleRate = decoder:getSampleRate()
-    local chunks = {}
-    local channelCount = decoder:getChannelCount()
-    local chunk = decoder:decode()
-    -- far beyond what audio compression reaches, so only a broken file hits the limit
-    local chunkLimit = math.ceil(info.size / buffersize) * MAX_DECODED_TO_FILE_SIZE_RATIO
-    local totalSampleCount = 0
-    while chunk and #chunks <= chunkLimit do
-      totalSampleCount = totalSampleCount + chunk:getSampleCount()
-      chunks[#chunks + 1] = chunk
-      chunk = decoder:decode()
-    end
-
-    if chunk and #chunks > chunkLimit then
-      error("Failed to load " .. fullPath ..
-            "\ndata seems to loop infinitely")
-    end
-
-    local soundData = love.sound.newSoundData(totalSampleCount, sampleRate, decoder:getBitDepth(), channelCount)
-    local position = 0
-    if system.meetsLoveVersionRequirement(12, 0) then
-      for i, chunk in ipairs(chunks) do
-        local sampleCount = chunk:getSampleCount()
-        soundData:copyFrom(chunk, 0, sampleCount, position)
-        position = position + sampleCount
-      end
-    else
-      for i, chunk in ipairs(chunks) do
-        for j = 0, chunk:getSampleCount() - 1 do
-          for channel = 1, channelCount do
-            local sample = chunk:getSample(j, channel)
-            soundData:setSample(position, channel, sample)
-          end
-          position = position + 1
-        end
-      end
-    end
-
-    return soundData
-  end
 end
 
 ---@param soundName string

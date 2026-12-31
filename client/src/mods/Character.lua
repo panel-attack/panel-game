@@ -474,7 +474,7 @@ local other_musics = {"normal_music", "danger_music"}
 function Character.sound_init(self, full, yields)
   local character_sfx = full and other_sfx or basic_sfx
   for _, sfx in ipairs(character_sfx) do
-    self.sounds[sfx] = self:loadSfx(sfx)
+    self.sounds[sfx] = self:loadSfx(sfx, not full)
     if self.sounds[sfx] then
       if yields then
         coroutine.yield()
@@ -548,6 +548,17 @@ function Character:validate()
   valid, err = Music.validate(self.path, "danger_music")
   if not valid then
     return valid, err
+  end
+
+  for _, sfx in ipairs(basic_sfx) do
+    local fileGroup = FileGroup(self.path, sfx, fileUtils.SUPPORTED_SOUND_FORMATS)
+    for _, fileName in ipairs(tableUtils.toContinuouslyIndexedTable(fileGroup.indexedFiles)) do
+      local decoder = Music.tryGetDecoder(self.path .. "/" .. fileName, Music.buffersize)
+      if not decoder then
+        return false, "Could not decode the sound file " .. fileName
+      end
+      decoder:release()
+    end
   end
 
   if self.combo_style == comboStyle.classic then
@@ -792,12 +803,13 @@ The level of sound loading is determined via the presence of the key in "perSize
 local perSizeSfxStart = { chain = 2, combo = 4, shock = 3}
 
 ---@param name string
+---@param opensOnPlay boolean opens a sound's files as they are first played, for a sound without sub sfx, see SfxGroup
 ---@return SfxGroup | table<integer, SfxGroup> | nil
-function Character:loadSfx(name)
+function Character:loadSfx(name, opensOnPlay)
   if not perSizeSfxStart[name] then
     local fileGroup = FileGroup(self.path, name, fileUtils.SUPPORTED_SOUND_FORMATS)
     if next(fileGroup.matchingFiles) then
-      return SfxGroup(fileGroup, self.sfx_volume)
+      return SfxGroup(fileGroup, self.sfx_volume, opensOnPlay)
     else
       return nil
     end
