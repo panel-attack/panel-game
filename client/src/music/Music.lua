@@ -16,7 +16,8 @@ local BUFFER_COUNT = 32
 ---@class Music
 ---@operator call:Music
 ---@field package mainDecoder love.Decoder
----@field package startData love.SoundData? start source of the music
+---@field package startDecoder love.Decoder? start source of the music
+---@field package hasDecodedStart boolean if the start has been decoded to its end since the music last started from the beginning
 ---@field package paused boolean? if the music is currently playing (false), paused (true) or stopped (nil)
 ---@field package queueableSource love.Source
 ---@field path string?
@@ -26,38 +27,51 @@ local BUFFER_COUNT = 32
 -- construct a music object with a looping `main` music and an optional `start` played as the intro
 -- the music is streamed via a queueable source 
 ---@class Music
----@overload fun(main: love.Decoder, start: love.SoundData?): Music
+---@overload fun(main: love.Decoder, start: love.Decoder?): Music
 local Music = class(
 ---@param music Music
 ---@param mainDecoder love.Decoder
----@param startData love.SoundData?
-function(music, mainDecoder, startData)
+---@param startDecoder love.Decoder?
+function(music, mainDecoder, startDecoder)
   music.mainDecoder = mainDecoder
-  music.startData = startData
+  music.startDecoder = startDecoder
+  music.hasDecodedStart = false
   -- with the default buffer count of 8, in some scenarios the music would end prematurely due to Music:update not being called frequently enough
   music.queueableSource = love.audio.newQueueableSource(mainDecoder:getSampleRate(), mainDecoder:getBitDepth(), mainDecoder:getChannelCount(), BUFFER_COUNT)
 end)
 
 Music.TYPE = "Music"
-Music.buffersize = 4096
+Music.buffersize = BUFFER_SIZE
+
+-- Decodes the next piece of the music: the start once, then the main music over and over
+---@return love.SoundData
+function Music:decodeNextChunk()
+  local startDecoder = self.startDecoder
+  if startDecoder and not self.hasDecodedStart then
+    local startChunk = startDecoder:decode()
+    if startChunk then
+      return startChunk
+    end
+    self.hasDecodedStart = true
+  end
+
+  local chunk = self.mainDecoder:decode()
+  if not chunk then
+    self.mainDecoder:seek(0)
+    chunk = self.mainDecoder:decode()
+  end
+  return chunk
+end
 
 function Music:buffer()
   local freeBufferCount = self.queueableSource:getFreeBufferCount()
   for i = 1, freeBufferCount do
-    local chunk = self.mainDecoder:decode()
-    if not chunk then
-      self.mainDecoder:seek(0)
-      chunk = self.mainDecoder:decode()
-    end
-    self.queueableSource:queue(chunk)
+    self.queueableSource:queue(self:decodeNextChunk())
   end
 end
 
 -- starts playing the music if it was not already playing
 function Music:play()
-  if self.paused == nil and self.startData then
-    self.queueableSource:queue(self.startData)
-  end
   self:buffer()
 
   logger.debug("playing " .. (self.path or "Unknown") .. "/" .. (self.mainFilename or "Unknown"))
@@ -77,6 +91,11 @@ function Music:stop()
   self.paused = nil
   self.queueableSource:stop()
   self.mainDecoder:seek(0)
+  local startDecoder = self.startDecoder
+  if startDecoder then
+    startDecoder:seek(0)
+    self.hasDecodedStart = false
+  end
 end
 
 -- pauses the music
@@ -116,7 +135,7 @@ end
 ---@param name string
 ---@return Music?
 function Music.load(path, name)
-  local startData
+  local startDecoder
   local startName = FileUtils.getSoundFileName(name .. "_start", path)
   local mainName = FileUtils.getSoundFileName(name, path)
 
@@ -125,13 +144,13 @@ function Music.load(path, name)
   end
 
   if startName then
-    startData = FileUtils.loadSoundData(path, startName)
+    startDecoder = love.sound.newDecoder(path .. "/" .. startName, BUFFER_SIZE)
   end
 
   local mainDecoder = love.sound.newDecoder(path .. "/" .. mainName, BUFFER_SIZE)
 
-  if startData then
-    if mainDecoder:getSampleRate() ~= startData:getSampleRate() or mainDecoder:getBitDepth() ~= startData:getBitDepth() or mainDecoder:getChannelCount() ~= startData:getChannelCount() then
+  if startDecoder then
+    if mainDecoder:getSampleRate() ~= startDecoder:getSampleRate() or mainDecoder:getBitDepth() ~= startDecoder:getBitDepth() or mainDecoder:getChannelCount() ~= startDecoder:getChannelCount() then
       error("Failed to load music " .. name .. " for " .. path .. ":\n"
       .. "Sample rate, bit depth or channel count are different between " .. startName .. " and " .. mainName)
     end
@@ -143,7 +162,7 @@ function Music.load(path, name)
     .. "The looping portion of music has to be at least 3 seconds long")
   end
 
-  local m = Music(mainDecoder, startData)
+  local m = Music(mainDecoder, startDecoder)
   m.path = path
   m.mainFilename = mainName
   m.startFilename = startName
@@ -183,6 +202,9 @@ function Music.validate(path, name)
       end
       if mainDecoder:getChannelCount() ~= startDecoder:getChannelCount() then
         return false, name .. " music at " .. path .. " failed to validate: The channel count has to be identical between start and main music file."
+      end
+      if not startDecoder:decode() then
+        return false, name .. " music at " .. path .. " failed to validate: The start music file has no sound in it."
       end
 
       startDecoder:release()
