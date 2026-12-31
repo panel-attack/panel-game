@@ -1,5 +1,5 @@
 -- Reads a git diff -U0 on standard input and names what it adds that breaks the rules in CONTRIBUTING.md the checks in
--- tools/lint enforce: function names, where class descriptions go, assignments that chain and and or, casts to a class, and
+-- tools/lint enforce: function names, where class descriptions go, lines that chain or mix and and or, casts to a class, and
 -- annotations that hide a nil.
 --   luajit tools/lint/lintChanges.lua            exits 1 when it adds any, for the pre-commit hook
 --   luajit tools/lint/lintChanges.lua --github   writes them as GitHub warnings, and exits 1 only when one hides a nil or casts to

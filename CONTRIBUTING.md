@@ -197,7 +197,7 @@ Data from outside our code, such as decoded JSON, has no type of its own: declar
 - You should set your editor to use 2 spaces of identation. (not tabs)
 - Avoid lines longer than 140 characters
 - All control flow like `if` and functions should be on multiple lines, not condensed into a single line. Putting it all on a single line can make it harder to follow the flow.
-- An assignment uses at most one `and` or `or`. `x = a and b or c` and `x = not a or b or c` make the reader work out which operator binds first and what each value falls back to; write an `if`, or name the parts with locals. The checks `sh tools/setup.sh` installs refuse a commit that adds one.
+- An assignment or a `return` uses at most one `and` or `or`, and a condition uses only `and`s or only `or`s. A `return` that checks a longer list of things joins them with `and` alone, each on its own line. `x = a and b or c` and `x = not a or b or c` make the reader work out which operator binds first and what each value falls back to; write an `if`, or name the parts with locals. The checks `sh tools/setup.sh` installs refuse a commit that adds one.
 
 For those using VSCode we recommend using this [styling extension](https://marketplace.visualstudio.com/items?itemName=Koihik.vscode-lua-format) with the configuration file in the repository named VsCodeStyleConfig.lua-format
 
