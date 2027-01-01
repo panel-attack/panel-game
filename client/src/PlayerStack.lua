@@ -1032,7 +1032,7 @@ end
 
 function PlayerStack:getSurvivalTimes()
   local engine = self.engine
-  return engine.stop_time, engine.shake_time, engine.pre_stop_time, engine.peak_shake_time
+  return engine.stop_time, engine.shake_time, engine.pre_stop_time
 end
 
 function PlayerStack:getScore()
@@ -1266,12 +1266,9 @@ end
 
 -- calculates at how many frames the stack's multibar tops out
 function PlayerStack:calculateMultibarFrameCount()
-  -- the multibar needs a realistic height that can encompass the sum of health and a realistic maximum stop time
-  local maxStop = 0
-
   -- for a realistic max stop, let's only compare obtainable stop while topped out - while not topped out, stop doesn't matter after all
   -- x5 chain while topped out (bonus stop from extra chain links is capped at x5)
-  maxStop = math.max(maxStop, self.engine:calculateStopTime(3, true, true, 5))
+  local maxStop = self.engine:calculateStopTime(3, true, true, 5)
 
   -- while topped out, stop from combos is capped at 10 combo
   maxStop = math.max(maxStop, self.engine:calculateStopTime(10, true, false))
@@ -1286,9 +1283,7 @@ function PlayerStack:calculateMultibarFrameCount()
     end
   end
 
-  local minFrameCount = maxStop + self.engine.levelData.maxHealth
-
-  return math.max(240, minFrameCount)
+  return math.max(240, maxStop)
 end
 
 function PlayerStack:updateDangerMusic()

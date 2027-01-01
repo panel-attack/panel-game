@@ -93,6 +93,8 @@ Theme.TYPE = "theme"
 -- name of the top level save directory for mods of this type
 Theme.SAVE_DIR = "themes"
 
+local MULTIBAR_PLACE_KEYS = {"healthbar_frame_Pos", "healthbar_frame_Scale", "multibar_Pos", "multibar_Scale"}
+
 -- Returns a list of keys and their type allowed in theme config files
 function Theme:configurableKeys() 
   local result = {}
@@ -127,13 +129,8 @@ function Theme:configurableKeys()
   result["spectators_Pos"] = "table"
   result["healthbar_frame_Pos"] = "table"
   result["healthbar_frame_Scale"] = "number"
-  result["healthbar_Pos"] = "table"
-  result["healthbar_Scale"] = "number"
-  result["healthbar_Rotate"] = "number"
   result["multibar_Pos"] = "table"
   result["multibar_Scale"] = "number"
-  result["multibar_is_absolute"] = "boolean"
-  result["multibar_LeftoverTime_Pos"] = "table"
   result["multibar_LeftoverTime_Decimals"] = "number"
   result["bg_title_speed_x"] = "number"
   result["bg_title_speed_y"] = "number"
@@ -183,14 +180,6 @@ function Theme:loadVersion1DefaultValues()
   self.rating_Pos = {38, 160}
   self.rating_Scale = 1
   self.spectators_Pos = {547, 460}
-  self.healthbar_frame_Pos = {-17, -4}
-  self.healthbar_frame_Scale = 3
-  self.healthbar_Pos = {-13, 148} -- the position of the healthbar
-  self.healthbar_Scale = 1 -- the scale size of the healthbar
-  self.healthbar_Rotate = 0
-  self.multibar_Pos = {-13, 96}
-  self.multibar_Scale = 1
-  self.multibar_is_absolute = false
   self.bg_title_is_tiled = false
   self.bg_title_speed_x = 0
   self.bg_title_speed_y = 0
@@ -225,7 +214,6 @@ function Theme:loadVersion2DefaultValues()
   self.moveLabel_Pos = {468, 170}
   self.move_Scale = 1 -- the scale size of the move
   self.move_Pos = {40, 34} -- the position of the move
-  self.healthbar_frame_Pos = {-17, -4}
 end
 
 function Theme:loadVersion3DefaultValues()
@@ -260,14 +248,9 @@ function Theme:loadVersion3DefaultValues()
     self.gameover_text_Pos = {640, 60}
     self.healthbar_frame_Pos = {-51, -12}
     self.healthbar_frame_Scale = 1
-    self.healthbar_Pos = {-39, 68}
-    self.healthbar_Scale = 0.33
-    self.healthbar_Rotate = 0
-    self.multibar_Pos = {-12, 589} -- edit to {-39, 288} for relative multibar
+    self.multibar_Pos = {-12, 589}
     self.multibar_Scale = 1
-    self.multibar_LeftoverTime_Pos = {-19, 5}
     self.multibar_LeftoverTime_Decimals = 0
-    self.multibar_is_absolute = true
     self.bg_title_is_tiled = false
     self.bg_title_speed_x = 0
     self.bg_title_speed_y = 0
@@ -802,14 +785,9 @@ end
 
 function Theme:loadMultibar()
   self.images.healthbarFrames = {}
-  self.images.healthbarFrames.relative = {}
-  self.images.healthbarFrames.absolute = {}
   for i = 1, MAX_SUPPORTED_PLAYERS do
-    self.images.healthbarFrames.relative[i]  = self:load_theme_img("healthbar_frame_" .. i .. "P")
-    self.images.healthbarFrames.absolute[i] = self:load_theme_img("healthbar_frame_" .. i .. "P_absolute")
+    self.images.healthbarFrames[i] = self:load_theme_img("healthbar_frame_" .. i .. "P_absolute")
   end
-
-  self.images.IMG_healthbar = self:load_theme_img("healthbar")
 
   self.images.IMG_multibar_prestop_bar = self:load_theme_img("multibar_prestop_bar")
   self.images.IMG_multibar_stop_bar = self:load_theme_img("multibar_stop_bar")
@@ -1093,9 +1071,25 @@ function Theme:versionForJSONVersion(jsonVersion)
   end
 end
 
+-- Returns whether the config places the multibar the game draws. Themes that could only have or chose the multibar that earlier
+-- versions drew shorter and lower place that one.
+---@param configData table
+---@return boolean
+function Theme:isPlacingMultibar(configData)
+  if self:versionForJSONVersion(configData.version) < Theme.THEME_VERSIONS.fixedOffsets then
+    return false
+  end
+  return configData.multibar_is_absolute ~= false
+end
+
 -- applies all the JSON values from a table
 function Theme:applyJSONData(read_data)
   local configurableKeys = self:configurableKeys()
+  if not self:isPlacingMultibar(read_data) then
+    for _, key in ipairs(MULTIBAR_PLACE_KEYS) do
+      configurableKeys[key] = nil
+    end
+  end
   for key, value in pairs(read_data) do
     if configurableKeys[key] ~= nil and type(value) == configurableKeys[key] then
       self[key] = read_data[key]
@@ -1594,24 +1588,13 @@ end
 
 ---@param index integer?
 ---@return love.Texture
-function Theme:getHealthBarFrameAbsolute(index)
+function Theme:getHealthBarFrame(index)
   index = index or 1
-  if not (self.images.healthbarFrames and self.images.healthbarFrames.absolute and self.images.healthbarFrames.absolute[index]) then
+  if not (self.images.healthbarFrames and self.images.healthbarFrames[index]) then
     self:loadMultibar()
   end
 
-  return self.images.healthbarFrames.absolute[index]
-end
-
----@param index integer?
----@return love.Texture
-function Theme:getHealthBarFrameRelative(index)
-  index = index or 1
-  if not (self.images.healthbarFrames and self.images.healthbarFrames.relative and self.images.healthbarFrames.relative[index]) then
-    self:loadMultibar()
-  end
-
-  return self.images.healthbarFrames.relative[index]
+  return self.images.healthbarFrames[index]
 end
 
 ---@param index integer
@@ -1619,9 +1602,7 @@ end
 function Theme:getMultibar(index)
   ---@class MultiBarPack
   local multibar = {
-    frameAbsolute = self:getHealthBarFrameAbsolute(index),
-    frameRelative = self:getHealthBarFrameRelative(index),
-    health = self.images.IMG_healthbar,
+    frame = self:getHealthBarFrame(index),
     preStop = self.images.IMG_multibar_prestop_bar,
     stop = self.images.IMG_multibar_stop_bar,
     shake = self.images.IMG_multibar_shake_bar,

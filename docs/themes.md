@@ -246,54 +246,34 @@ Recommended width: 576px (2x resolution)
 
 #### Multibar 
 
-The multibar is being drawn to the side of the stack to indicate remaining invincibility frames
-The multibar supports two different display modes, configured in the theme's config.json:
-```
-"multibar_is_absolute": true,
-```
-
-##### Absolute multibar
-
-When set to true, the multibar will be filled up depending on how many invincibility frames were gained.
-The depletion speed is constant.  
-
-##### Relative Multibar
-
-When set to false, each type of invincibility frame has its own maximum height.  
-When gained, the bar for the type always caps out and then depletes at a rate relative to how much invincibility frames were actually obtained.  
-There are plans to discontinue the relative multibar in the future, so please create new themes only with the absolute multibar.
+The multibar is being drawn to the side of the stack to indicate remaining invincibility frames.  
+It is filled up depending on how many invincibility frames were gained and depletes at a constant speed.
 
 ##### Multibar Frame
 
-Depending on which mode is chosen, different images will be used.  
-For an absolute multibar, use `healthbar_frame_1P_absolute`.  
-This expects a single compartment shared by health and invincibility frames.
-For a relative multibar, use `healthbar_frame_1P`.  
-This expects separate compartments for health and invincibility frames.
+`healthbar_frame_1P_absolute` and `healthbar_frame_2P_absolute` are the frames around the bars.  
+They have a single compartment for the invincibility frames.
 
-Position and scale have to be configured separately in the config.json:
+Position and scale of the bars are configured in the theme's config.json, the y-offset being that of their bottom:
 ```
 "multibar_Pos": [-12, 589],
 "multibar_Scale": 1,
 ```
 
-For absolute multibars, the y-offset refers to the bottom of the multibar, not the top.
-
-For a relative multibar, the compartment for health bar needs to be specified separately:
+The frame has its own position and scale:
 ```
 "healthbar_frame_Pos": [-51, -12],
 "healthbar_frame_Scale": 1,
 ```
 
-For absolute multibars, the healthbar setting is obsolete as health will be part of the multibar.  
-Absolute multibar is only supported for themes of version 3 or later.  
+Themes of version 1 or 2, and those with `"multibar_is_absolute": false`, were made for a multibar that the game no longer has.  
+Their multibar is where it is in the default theme, whatever they set here.
 
 ##### Multibars
 
 Multibars are colered bars for display inside of the multibar frame.  
-They will get scaled vertically to match the available invincibility frames / health at the respective moment.  
+They will get scaled vertically to match the available invincibility frames at the respective moment.  
 
-`healthbar` for the remaining health  
 `multibar_shake_bar` for remaining shake time
 `multibar_stop_bar` for remaining stop time
 `multibar_prestop_bar` for remaining pre-stop time

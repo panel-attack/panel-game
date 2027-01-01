@@ -466,9 +466,8 @@ end
 ---@return integer stopTime
 ---@return integer shakeTime
 ---@return integer preStopTime
----@return integer peakShakeTime what the shake time was when the shaking started
 function ClientStack:getSurvivalTimes()
-  return 0, 0, 0, 0
+  return 0, 0, 0
 end
 
 -- Returns how many swaps the player has left in a match that limits them
