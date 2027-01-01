@@ -15,6 +15,7 @@ local MODES = {
 }
 local MODE_BY_FOLDER_NAME = {["Time Attack"] = "timeattack", Endless = "endless", Puzzle = "puzzle", ["Vs Self"] = "vsSelf",
                       Training = "training", ["Challenge Mode"] = "challenge"}
+local TEAMS_FOLDER_NAME = "Teams"
 local SETTINGS_MODES = {endless = true, timeattack = true, vsSelf = true}
 local SCORE_MODES = {endless = true, timeattack = true}
 
@@ -292,14 +293,16 @@ function ReplayTextFormatter.formatMatchCount(count)
   return loc("rp_matches", count)
 end
 
--- Returns the title of a folder the game saves a day's replays in, by its name: the mode's name for a mode's folder, the players'
--- names for a versus folder
+-- Returns the title of a folder the game saves a day's replays in, by its name: the mode's name for a mode's folder, Teams for
+-- the one of matches with teams, the players' names for a versus folder
 ---@param name string
 ---@return string
 function ReplayTextFormatter.getDayFolderTitle(name)
   local mode = MODE_BY_FOLDER_NAME[name]
   if mode then
     return ReplayTextFormatter.getNameOfMode(mode)
+  elseif name == TEAMS_FOLDER_NAME then
+    return loc("rp_teams")
   end
   return (name:gsub("%-vs%-", " vs "))
 end

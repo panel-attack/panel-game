@@ -9,15 +9,12 @@ local consts = require("common.engine.consts")
 local StageLoader = require("client.src.mods.StageLoader")
 local Stage = require("client.src.mods.Stage")
 local ModController = require("client.src.mods.ModController")
-local SoundController = require("client.src.music.SoundController")
 local SceneAnimation = require("client.src.graphics.SceneAnimation")
 local UpdatingImage = require("client.src.graphics.UpdatingImage")
 local prof = require("common.lib.zoneProfiler")
 local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
 local FileUtils = require("client.src.FileUtils")
-local ClientStack = require("client.src.ClientStack")
-local MatchRules = require("common.data.MatchRules")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local InputSource = require("client.src.input.InputSource")
 local UIKeyPress = require("client.src.input.UIKeyPress")
@@ -32,7 +29,6 @@ local SECONDS_BEFORE_BACK_LEAVES = 2
 ---@class GameBaseScene : Scene
 ---@field saveReplay boolean
 ---@field text string?
----@field pauseState table
 ---@field minDisplayTime number
 ---@field maxDisplayTime number
 ---@field gameOverStartTime number?
@@ -42,10 +38,10 @@ local SECONDS_BEFORE_BACK_LEAVES = 2
 ---@field droppedFrameCount integer
 ---@field lastPlayTime number? the love.timer time a local player was last still in the match
 ---@field match ClientMatch
+---@field matchParts MatchParts what this kind of match shows besides its stacks
 ---@field customDraw (fun(self: GameBaseScene))?
 ---@field stage Stage
 ---@field stageBackground SceneAnimation the stage's animation, drawing its background image when it has none
----@field stageTrack StageTrack?
 ---@field leaveWarning string? localization key of a warning the pause menu shows before leaving the game
 ---@field pauseScreen PauseScreen covers the scene while the match is paused
 ---@field pauseMenu Menu
@@ -56,9 +52,6 @@ local GameBaseScene = class(
 ---@param self GameBaseScene
   function (self, sceneParams)
     self.saveReplay = true
-    self.pauseState = {
-      musicWasPlaying = false
-    }
 
     self.minDisplayTime = 1 -- the minimum amount of seconds the game over screen will be displayed for
     self.maxDisplayTime = -1 -- the maximum amount of seconds the game over screen will be displayed for, -1 means no max time
@@ -86,6 +79,14 @@ local GameBaseScene = class(
 )
 
 GameBaseScene.name = "GameBaseScene"
+GameBaseScene.matchParts = {
+  hasTime = true,
+  hasProgress = true,
+  hasRating = true,
+  hasLevel = true,
+  hasStatistics = true,
+  hasCommunityMessage = true
+}
 
 -- seconds a button has to be held to leave the game over screen when holdToContinue is active
 GameBaseScene.HOLD_TO_CONTINUE_DURATION = 0.5
@@ -172,8 +173,7 @@ end
 -- Returns whether the game's stage track plays, which goes on whatever the game's music names
 ---@return boolean
 function GameBaseScene:isPlayingOwnTrack()
-  local stageTrack = self.stageTrack
-  return stageTrack ~= nil and stageTrack:isPlaying()
+  return self.match.soundCoordinator:isMusicPlaying()
 end
 
 -- unlike regular asset load, this function connects the used assets to the match so they cannot be unloaded
@@ -207,20 +207,30 @@ end
 function GameBaseScene:load()
   self:loadAssets(self.match)
   self.match:connectSignal("matchEnded", self, self.genericOnMatchEnded)
-  self.match:connectSignal("dangerMusicChanged", self, self.changeMusic)
-  self.match:connectSignal("countdownEnded", self, self.onGameStart)
 
   self.stage = stages[self.match.stageId]
   self:loadStageBackground()
-  self.stageTrack = self:getStageTrack()
+  self.match.soundCoordinator:setMusic(self:getStageTrack(), self.fadeOutMusicOnGameOver)
 
   leftover_time = 1 / 120
 
   self:initializeFrameInfo()
 
+  self.uiRoot:addChild(self.match.view.rootElement)
   self:customLoad()
 
+  self:showMatchParts()
   self:createPauseScreen()
+end
+
+-- Shows what this kind of match has besides its stacks, which are in their places by now
+function GameBaseScene:showMatchParts()
+  self.match.view:showParts(self.matchParts, self.navigationStack)
+end
+
+-- Creates them again, with the pictures the theme has now
+function GameBaseScene:onThemeReloaded()
+  self:showMatchParts()
 end
 
 -- Creates the pause screen with its menu, shown while the match is paused
@@ -293,23 +303,14 @@ function GameBaseScene:pause()
   self.match:togglePause()
   self:showPauseMenu(1)
   self.uiRoot:focusChild(self.pauseMenu, InputSource.anyPlayer)
-
-  local stageTrack = self.stageTrack
-  if stageTrack then
-    self.pauseState.musicWasPlaying = stageTrack:isPlaying()
-    SoundController:pauseMusic()
-  end
   self:playValidationSfx()
 end
 
--- Resumes the paused match and its music
+-- Resumes the paused match
 function GameBaseScene:resume()
   self:playValidationSfx()
   self.pauseMenu:resignFocus(InputSource.anyPlayer)
   self.match:togglePause()
-  if self.stageTrack and self.pauseState.musicWasPlaying then
-    SoundController:playMusic(self.stageTrack)
-  end
   self:initializeFrameInfo()
 end
 
@@ -439,22 +440,16 @@ function GameBaseScene:setupGameOver()
   -- with multiple local players, one player mashing buttons could skip the screen before the other saw their stats
   self.holdToContinue = tableUtils.count(self.match.players, function(p) return p.isLocal and p.human end) >= 2
 
-  if self.fadeOutMusicOnGameOver then
-    SoundController:fadeOutActiveTrack(3)
-  end
-
-  local winners = self.match:getWinners()
   if self.text == nil then
     if #self.match.players == 1 then
       self.text = loc("pl_gameover")
-    elseif #winners == 1 then
-      self.text = loc("ss_p_wins", winners[1].name)
     else
-      self.text = loc("ss_draw")
+      self.text = self.match:getResultText()
     end
   end
   
   self:customGameOverSetup()
+  self:showResult()
   self:tellHintsChanged()
 end
 
@@ -532,54 +527,17 @@ function GameBaseScene:runGame(dt)
   self:customRun()
 end
 
-function GameBaseScene:musicCanChange()
-  -- technically this condition shouldn't keep music from changing, just from actually playing above 0% volume
-  -- this may become a use case when users can change volume from any scene in the game
-  if GAME.muteSound then
-    return false
-  end
-
-  if self.match.isPaused then
-    return false
-  end
-
-  if tableUtils.trueForAny(self.match.stacks, ClientStack.isCatchingUp) then
-    return false
-  end
-
-  if self.match.engine.doCountdown and self.match.engine.clock < (consts.COUNTDOWN_START + consts.COUNTDOWN_LENGTH) then
-    return false
-  end
-
-  if self.match.ended then
-    return false
-  end
-
-  return true
-end
-
-function GameBaseScene:onGameStart()
-  if self.stageTrack then
-    SoundController:playMusic(self.stageTrack)
-  end
-end
-
-function GameBaseScene:changeMusic(useDangerMusic)
-  local stageTrack = self.stageTrack
-  if stageTrack and self:musicCanChange() then
-    stageTrack:changeMusic(useDangerMusic)
-  end
-end
-
 -- Loads the stage's animation, or its background image when it has none
 function GameBaseScene:loadStageBackground()
   local image = UpdatingImage(self.stage.images.background, false, 0, 0, consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
   self.stageBackground = SceneAnimation(Stage.ANIMATED_BACKGROUND_FILE, self.stage.path, self.animator, image)
 end
 
--- Plays the stage's background on the scene's animator and advances it, see Scene.updateAnimations
+-- Plays the stage's background on the scene's animator and advances it, see Scene.updateAnimations, and brings the places of the
+-- stacks and what is written over the match up to date
 ---@param dt number seconds since the last update
 function GameBaseScene:updateAnimations(dt)
+  self.match.view:update()
   self.stageBackground:play(self.animator)
   Scene.updateAnimations(self, dt)
 end
@@ -599,19 +557,14 @@ end
 function GameBaseScene:draw()
   if not self.match.isPaused or self.match.renderDuringPause then
     prof.push("GameBaseScene:draw")
-    self:drawBackground()
+    self:drawStageBackground()
     prof.push("Match:render")
     self.match:render()
     prof.pop("Match:render")
-    prof.push("GameBaseScene:drawHUD")
-    self:drawHUD()
-    self:drawEndGameText()
-    prof.pop("GameBaseScene:drawHUD")
     local customDraw = self.customDraw
     if customDraw then
       customDraw(self)
     end
-    self:drawForegroundOverlay()
     prof.pop("GameBaseScene:draw")
   end
 
@@ -627,88 +580,20 @@ function GameBaseScene:drawStageBackground()
   GraphicsUtil.drawBackgroundCovering(self.stageBackground)
 end
 
-function GameBaseScene:drawBackground()
-  self:drawStageBackground()
-  local backgroundOverlay = themes[config.theme].images.bg_overlay
-  if backgroundOverlay then
-    GraphicsUtil.drawBackgroundCovering(backgroundOverlay)
+-- Shows the result of the match and how to continue, where the theme places it
+function GameBaseScene:showResult()
+  local getHoldProgress
+  if self.holdToContinue then
+    getHoldProgress = function() return self:getHoldToContinueProgress() end
   end
-end
-
-function GameBaseScene:drawForegroundOverlay()
-  local foregroundOverlay = themes[config.theme].images.fg_overlay
-  if foregroundOverlay then
-    GraphicsUtil.drawBackgroundCovering(foregroundOverlay)
-  end
-end
-
-function GameBaseScene:drawHUD()
-  if not self.match.isPaused then
-    for i, stack in ipairs(self.match.stacks) do
-      if stack.engine.stackOverConditions[MatchRules.StackOverConditions.SWAPS] then
-        stack:drawMoveCount()
-      end
-      if config.show_ingame_infos then
-        if not stack.engine.stackOverConditions[MatchRules.StackOverConditions.SWAPS] then
-          stack:drawScore()
-          stack:drawSpeed()
-        end
-        stack:drawMultibar()
-      end
-
-      if stack.player then
-        stack:drawPlayerName()
-        stack:drawWinCount()
-        stack:drawRating()
-      end
-
-      stack:drawLevel()
-      if stack.analytic and not DebugSettings.showStackDebugInfo() then
-        stack:drawAnalyticData()
-      end
-    end
-
-    local battleRoom = GAME.battleRoom
-    local isSpectatorSpaceFreeOfDebugInfo = not DebugSettings.showStackDebugInfo()
-    if isSpectatorSpaceFreeOfDebugInfo and battleRoom and battleRoom.spectatorString then
-      GraphicsUtil.print(battleRoom.spectatorString, themes[config.theme].spectators_Pos[1], themes[config.theme].spectators_Pos[2])
-    end
-
-    self:drawCommunityMessage()
-  end
-end
-
-function GameBaseScene:drawEndGameText()
-  if self.match.ended then
-
-    local message = self.text
-    if message == nil then
-      message = ""
-    end
-
-    local gameOverPosition = themes[config.theme].gameover_text_Pos
-    local font = GraphicsUtil.getGlobalFont()
-    local padding = 4
-    local continueText = loc(self.holdToContinue and "hold_continue_button" or "continue_button")
-    local maxWidth = math.max(font:getWidth(message), font:getWidth(continueText))
-    local height = font:getHeight() * 2 + 3*padding
-    local drawY = gameOverPosition[2]
-    local continueY = drawY + padding + font:getHeight() + padding
-
-    GraphicsUtil.drawRectangle("fill", gameOverPosition[1] - maxWidth/2 - padding, drawY, maxWidth + 2*padding, height, 0, 0, 0, 0.8)
-
-    if self.holdToContinue then
-      local progress = self:getHoldToContinueProgress()
-      if progress > 0 then
-        local barWidth = font:getWidth(continueText) * progress
-        GraphicsUtil.drawRectangle("fill", gameOverPosition[1] - font:getWidth(continueText)/2, continueY, barWidth, font:getHeight(),
-                                   1, 1, 1, 0.4)
-      end
-    end
-
-    GraphicsUtil.print(message, gameOverPosition[1] - font:getWidth(message)/2, drawY + padding)
-    GraphicsUtil.print(continueText, gameOverPosition[1] - font:getWidth(continueText)/2, continueY)
-  end
+  local position = themes[config.theme].gameover_text_Pos
+  local view = self.match.view
+  view.rootElement:addChild(ui.MatchResultBox({
+    result = self.text,
+    getHoldProgress = getHoldProgress,
+    layoutRules = {floating = Layout.floatAt("centerTop", position[1], position[2], "leftTop")}
+  }))
+  view:hideMatchType()
 end
 
 ---@param match ClientMatch

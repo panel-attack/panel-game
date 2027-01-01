@@ -79,6 +79,13 @@ function MatchParticipant:setWinCount(count)
   self:emitSignal("winsChanged", self:getWinCountForDisplay())
 end
 
+-- Sets the number of wins added to the player's wins for display, no lower than 0.
+---@param count integer
+function MatchParticipant:setModifiedWins(count)
+  self.modifiedWins = math.max(0, count)
+  self:emitSignal("winsChanged", self:getWinCountForDisplay())
+end
+
 function MatchParticipant:incrementWinCount()
   self:setWinCount(self.wins + 1)
 end

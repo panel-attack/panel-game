@@ -4,8 +4,6 @@ local logger = require("common.lib.logger")
 local fileUtils = require("client.src.FileUtils")
 local levelPresets = require("common.data.LevelPresets")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
-local ImageContainer = require("client.src.ui.ImageContainer")
-local Layout = require("client.src.ui.Layout")
 local Music = require("client.src.music.Music")
 local tableUtils = require("common.lib.tableUtils")
 local SoundController = require("client.src.music.SoundController")
@@ -43,6 +41,8 @@ local flags = {
 ---@field fontFiles table<ThemeFontName, string> the theme's own font files by font name, relative to its folder
 ---@field fontPathsByLanguage table<string, table<ThemeFontName, {fontPath: string, fallbackPaths: string[]}>> see getFontPathWithFallbacks
 ---@field textColors table<ThemeTextColorName, number[]> the theme's own text colors by name, each red, green and blue from 0 to 1
+---@field teamColors number[][]? the theme's own colors of the first teams, see Theme:getTeamColor
+---@field defaultTeamColor number[]? the theme's own color of the teams after those
 ---@field defaultStage Stage
 ---@field colors table<string, number[]> color palette where each value is an RGBA array of four numbers (0-1 range)
 ---@field menuImages table<string, love.Texture> the menu images loadMenuImage loaded by path, each loaded once until the theme
@@ -91,6 +91,8 @@ Theme.TYPE = "theme"
 -- name of the top level save directory for mods of this type
 Theme.SAVE_DIR = "themes"
 
+local MULTIBAR_PLACE_KEYS = {"healthbar_frame_Pos", "healthbar_frame_Scale", "multibar_Pos", "multibar_Scale"}
+
 -- Returns a list of keys and their type allowed in theme config files
 function Theme:configurableKeys() 
   local result = {}
@@ -98,9 +100,6 @@ function Theme:configurableKeys()
   result["version"] = "number"
   result["matchtypeLabel_Pos"] = "table"
   result["matchtypeLabel_Scale"] = "number"
-  result["timeLabel_Pos"] = "table"
-  result["timeLabel_Scale"] = "number"
-  result["time_Pos"] = "table"
   result["time_Scale"] = "number"
   result["moveLabel_Pos"] = "table"
   result["moveLabel_Scale"] = "number"
@@ -118,12 +117,6 @@ function Theme:configurableKeys()
   result["levelLabel_Scale"] = "number"
   result["level_Pos"] = "table"
   result["level_Scale"] = "number"
-  result["winLabel_Pos"] = "table"
-  result["winLabel_Scale"] = "number"
-  result["win_Pos"] = "table"
-  result["win_Scale"] = "number"
-  result["name_Pos"] = "table"
-  result["name_Font_Size"] = "number"
   result["ratingLabel_Pos"] = "table"
   result["ratingLabel_Scale"] = "number"
   result["rating_Pos"] = "table"
@@ -131,13 +124,8 @@ function Theme:configurableKeys()
   result["spectators_Pos"] = "table"
   result["healthbar_frame_Pos"] = "table"
   result["healthbar_frame_Scale"] = "number"
-  result["healthbar_Pos"] = "table"
-  result["healthbar_Scale"] = "number"
-  result["healthbar_Rotate"] = "number"
   result["multibar_Pos"] = "table"
   result["multibar_Scale"] = "number"
-  result["multibar_is_absolute"] = "boolean"
-  result["multibar_LeftoverTime_Pos"] = "table"
   result["multibar_LeftoverTime_Decimals"] = "number"
   result["bg_title_speed_x"] = "number"
   result["bg_title_speed_y"] = "number"
@@ -162,12 +150,7 @@ function Theme:loadVersion1DefaultValues()
   -- Old themes inherit these values if they do not specify a version.
   self.matchtypeLabel_Pos = {-40, -30}
   self.matchtypeLabel_Scale = 3
-  self.timeLabel_Pos = {-4, 2}
-  self.timeLabel_Scale = 2
-  self.time_Pos = {26, 26} -- the position of the timer
   self.time_Scale = 2 -- the scale size of the timer
-  self.name_Pos = {20, -30}
-  self.name_Font_Size = 12
   self.moveLabel_Pos = {468, 170}
   self.moveLabel_Scale = 2
   self.move_Pos = {40, 34} -- the position of the move
@@ -184,23 +167,11 @@ function Theme:loadVersion1DefaultValues()
   self.levelLabel_Scale = 2
   self.level_Pos = {112, 66} -- the position of the level
   self.level_Scale = 1 -- the scale size of the level
-  self.winLabel_Pos = {10, 190}
-  self.winLabel_Scale = 2
-  self.win_Pos = {40, 220}
-  self.win_Scale = 2
   self.ratingLabel_Pos = {5, 140}
   self.ratingLabel_Scale = 2
   self.rating_Pos = {38, 160}
   self.rating_Scale = 1
   self.spectators_Pos = {547, 460}
-  self.healthbar_frame_Pos = {-17, -4}
-  self.healthbar_frame_Scale = 3
-  self.healthbar_Pos = {-13, 148} -- the position of the healthbar
-  self.healthbar_Scale = 1 -- the scale size of the healthbar
-  self.healthbar_Rotate = 0
-  self.multibar_Pos = {-13, 96}
-  self.multibar_Scale = 1
-  self.multibar_is_absolute = false
   self.bg_title_is_tiled = false
   self.bg_title_speed_x = 0
   self.bg_title_speed_y = 0
@@ -218,10 +189,6 @@ end
 function Theme:loadVersion2DefaultValues()
   -- Version 2 values
   -- All of the default values below are legacy "version 2" values, the modern values are are loaded from the default theme config file
-  self.timeLabel_Pos = {-4, 2}
-  self.time_Pos = {26, 26} -- the position of the timer
-  self.name_Pos = {20, -30}
-  self.name_Font_Size = 12
   self.scoreLabel_Pos = {104, 25}
   self.score_Pos = {116, 34} -- the position of the score
   self.speedLabel_Pos = {104, 42}
@@ -233,26 +200,18 @@ function Theme:loadVersion2DefaultValues()
   self.ratingLabel_Pos = {0, 140}
   self.rating_Pos = {38, 162}
   self.spectators_Pos = {547, 460}
-  self.winLabel_Pos = {10, 190}
-  self.win_Pos = {40, 212}
   self.moveLabel_Scale = 1
   self.moveLabel_Pos = {468, 170}
   self.move_Scale = 1 -- the scale size of the move
   self.move_Pos = {40, 34} -- the position of the move
-  self.healthbar_frame_Pos = {-17, -4}
 end
 
 function Theme:loadVersion3DefaultValues()
     self.version = 3
     self.matchtypeLabel_Scale = 1
     self.matchtypeLabel_Pos = {640, 60}
-    self.timeLabel_Scale = 1
-    self.timeLabel_Pos = {640, -126}
     self.time_Scale = 0.70
-    self.time_Pos = {640, 8}
     self.spectators_Pos = {546, 460}
-    self.name_Pos = {184, -108}
-    self.name_Font_Size = 20
     self.levelLabel_Scale = 1
     self.levelLabel_Pos = {318, 0}
     self.level_Scale = 1
@@ -273,21 +232,12 @@ function Theme:loadVersion3DefaultValues()
     self.ratingLabel_Pos = {310, 180}
     self.rating_Scale = 0.5
     self.rating_Pos = {355, 206}
-    self.winLabel_Scale = 1
-    self.winLabel_Pos = {318, -246}
-    self.win_Scale = 0.75
-    self.win_Pos = {260, -112}
-    self.gameover_text_Pos = {640, 60}
+    self.gameover_text_Pos = {640, 46}
     self.healthbar_frame_Pos = {-51, -12}
     self.healthbar_frame_Scale = 1
-    self.healthbar_Pos = {-39, 68}
-    self.healthbar_Scale = 0.33
-    self.healthbar_Rotate = 0
-    self.multibar_Pos = {-12, 589} -- edit to {-39, 288} for relative multibar
+    self.multibar_Pos = {-12, 589}
     self.multibar_Scale = 1
-    self.multibar_LeftoverTime_Pos = {-19, 5}
     self.multibar_LeftoverTime_Decimals = 0
-    self.multibar_is_absolute = true
     self.bg_title_is_tiled = false
     self.bg_title_speed_x = 0
     self.bg_title_speed_y = 0
@@ -567,6 +517,38 @@ function Theme:applyTextColors()
   end
 end
 
+-- Adds to the problems each way the team colors of the theme's config aren't three numbers each
+---@param configData table the theme's config as read from its file
+---@param problems string[]
+function Theme:addTeamColorProblems(configData, problems)
+  local configPath = self.path .. "/config.json"
+  local teamColors = configData.teamColors
+  if teamColors ~= nil and type(teamColors) ~= "table" then
+    problems[#problems + 1] = configPath .. " needs its teamColors as a list of colors: the first team's, the second team's and so on"
+    teamColors = nil
+  end
+  for i, color in ipairs(teamColors or {}) do
+    if not tableUtils.isNumbers(color, 3) then
+      problems[#problems + 1] = configPath .. " needs three numbers from 0 to 1 for color " .. i ..
+        " of its teamColors: its red, green and blue"
+    end
+  end
+  if configData.defaultTeamColor ~= nil and not tableUtils.isNumbers(configData.defaultTeamColor, 3) then
+    problems[#problems + 1] = configPath .. " needs three numbers from 0 to 1 for its defaultTeamColor: its red, green and blue"
+  end
+end
+
+-- Returns the color of a team, the default theme's if the theme has none of its own: the default color for the teams after
+-- those with a color.
+---@param teamNumber integer 1 for the team at the left, which the local player is in, then as the teams are shown
+---@return number[] color its red, green and blue from 0 to 1
+function Theme:getTeamColor(teamNumber)
+  local defaultConfig = getDefaultThemeConfig()
+  local teamColors = self.teamColors or defaultConfig.teamColors
+  local defaultTeamColor = self.defaultTeamColor or defaultConfig.defaultTeamColor
+  return teamColors[teamNumber] or defaultTeamColor
+end
+
 -- Returns the first font file in the theme's folder by name, nil when it has none
 ---@return string? file the file's name in the theme's folder
 function Theme:findFolderFontFile()
@@ -724,22 +706,6 @@ local FRAME_HEIGHT = 612
 local WALL_WIDTH = 288
 
 function Theme:loadIngameGraphics()
-  local bgOverlay = self:loadOptionalImage("background/bg_overlay")
-  local fgOverlay = self:loadOptionalImage("background/fg_overlay")
-  if bgOverlay then
-    self.images.bg_overlay = ImageContainer({
-      image = bgOverlay,
-      layoutRules = {sizing = Layout.fixedSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)}
-    })
-  end
-
-  if fgOverlay then
-    self.images.fg_overlay = ImageContainer({
-      image = fgOverlay,
-      layoutRules = {sizing = Layout.fixedSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)}
-    })
-  end
-
   self.images.pause = self:load_theme_img("pause")
 
   self.images.frames = {}
@@ -778,9 +744,8 @@ function Theme:loadIngameLabels()
     self.fontMaps.numbers[i] = GraphicsUtil.createPixelFontMap(numberAtlasCharacters, numberAtlas)
   end
 
-  self.images.IMG_time = self:load_theme_img("time")
   self.images.IMG_moves = self:load_theme_img("moves")
-  self.images.IMG_wins = self:load_theme_img("wins")
+  self.images.IMG_heart = self:load_theme_img("heart")
 
   self.images.IMG_casual = self:load_theme_img("casual")
   self.images.IMG_ranked = self:load_theme_img("ranked")
@@ -790,14 +755,9 @@ end
 
 function Theme:loadMultibar()
   self.images.healthbarFrames = {}
-  self.images.healthbarFrames.relative = {}
-  self.images.healthbarFrames.absolute = {}
   for i = 1, MAX_SUPPORTED_PLAYERS do
-    self.images.healthbarFrames.relative[i]  = self:load_theme_img("healthbar_frame_" .. i .. "P")
-    self.images.healthbarFrames.absolute[i] = self:load_theme_img("healthbar_frame_" .. i .. "P_absolute")
+    self.images.healthbarFrames[i] = self:load_theme_img("healthbar_frame_" .. i .. "P_absolute")
   end
-
-  self.images.IMG_healthbar = self:load_theme_img("healthbar")
 
   self.images.IMG_multibar_prestop_bar = self:load_theme_img("multibar_prestop_bar")
   self.images.IMG_multibar_stop_bar = self:load_theme_img("multibar_stop_bar")
@@ -1081,9 +1041,25 @@ function Theme:versionForJSONVersion(jsonVersion)
   end
 end
 
+-- Returns whether the config places the multibar the game draws. Themes that could only have or chose the multibar that earlier
+-- versions drew shorter and lower place that one.
+---@param configData table
+---@return boolean
+function Theme:isPlacingMultibar(configData)
+  if self:versionForJSONVersion(configData.version) < Theme.THEME_VERSIONS.fixedOffsets then
+    return false
+  end
+  return configData.multibar_is_absolute ~= false
+end
+
 -- applies all the JSON values from a table
 function Theme:applyJSONData(read_data)
   local configurableKeys = self:configurableKeys()
+  if not self:isPlacingMultibar(read_data) then
+    for _, key in ipairs(MULTIBAR_PLACE_KEYS) do
+      configurableKeys[key] = nil
+    end
+  end
   for key, value in pairs(read_data) do
     if configurableKeys[key] ~= nil and type(value) == configurableKeys[key] then
       self[key] = read_data[key]
@@ -1094,6 +1070,8 @@ function Theme:applyJSONData(read_data)
   self.fontFiles = read_data.fonts or {}
   self.fontPathsByLanguage = {}
   self.textColors = read_data.textColors or {}
+  self.teamColors = read_data.teamColors
+  self.defaultTeamColor = read_data.defaultTeamColor
   self.version = self:versionForJSONVersion(read_data.version)
 end
 
@@ -1356,6 +1334,7 @@ function Theme:validate()
   local problems = {}
   self:addFontProblems(configData.fonts, problems)
   self:addTextColorProblems(configData.textColors, problems)
+  self:addTeamColorProblems(configData, problems)
   self:addUIStyleFileProblems(problems)
   self:addLeaguePicturesFileProblems(problems)
   if #problems > 0 then
@@ -1426,16 +1405,6 @@ end
 
 function Theme:playMoveSfx()
   SoundController:playSfx(self.sounds.menu_move)
-end
-
----@return love.Texture
-function Theme:getWinsLabel()
-  index = index or 1
-  if not self.images.IMG_wins then
-    self:loadIngameLabels()
-  end
-
-  return self.images.IMG_wins
 end
 
 ---@return love.Texture
@@ -1589,24 +1558,13 @@ end
 
 ---@param index integer?
 ---@return love.Texture
-function Theme:getHealthBarFrameAbsolute(index)
+function Theme:getHealthBarFrame(index)
   index = index or 1
-  if not (self.images.healthbarFrames and self.images.healthbarFrames.absolute and self.images.healthbarFrames.absolute[index]) then
+  if not (self.images.healthbarFrames and self.images.healthbarFrames[index]) then
     self:loadMultibar()
   end
 
-  return self.images.healthbarFrames.absolute[index]
-end
-
----@param index integer?
----@return love.Texture
-function Theme:getHealthBarFrameRelative(index)
-  index = index or 1
-  if not (self.images.healthbarFrames and self.images.healthbarFrames.relative and self.images.healthbarFrames.relative[index]) then
-    self:loadMultibar()
-  end
-
-  return self.images.healthbarFrames.relative[index]
+  return self.images.healthbarFrames[index]
 end
 
 ---@param index integer
@@ -1614,9 +1572,7 @@ end
 function Theme:getMultibar(index)
   ---@class MultiBarPack
   local multibar = {
-    frameAbsolute = self:getHealthBarFrameAbsolute(index),
-    frameRelative = self:getHealthBarFrameRelative(index),
-    health = self.images.IMG_healthbar,
+    frame = self:getHealthBarFrame(index),
     preStop = self.images.IMG_multibar_prestop_bar,
     stop = self.images.IMG_multibar_stop_bar,
     shake = self.images.IMG_multibar_shake_bar,
@@ -1639,7 +1595,6 @@ function Theme:getIngameAssetPack(index)
     frame = self:getFrame(index),
     wall = self:getWall(index),
     multibar = self:getMultibar(index),
-    wins = self:getWinsLabel(),
     moves = self:getMovesLabel(),
   }
 
@@ -1651,12 +1606,14 @@ function Theme:reload()
   self:json_init()
   self:graphics_init()
 
-  local match = GAME.navigationStack:getActiveScene().match
+  local scene = GAME.navigationStack:getActiveScene()
+  local match = scene.match
   if match then
     for i, stack in ipairs(match.stacks) do
       stack:assignAssets(self:getIngameAssetPack(stack.renderIndex))
     end
   end
+  scene:onThemeReloaded()
 end
 
 return Theme

@@ -1,3 +1,4 @@
+local GraphicsUtil = require("client.src.graphics.graphics_util")
 local ModLoader = require("client.src.mods.ModLoader")
 local ModController = require("client.src.mods.ModController")
 local Player = require("client.src.Player")
@@ -274,3 +275,41 @@ testDisablingResolvedRandomSelectionsDoesNotCrash()
 testDisablingSelectedModsFallsBackToRandom()
 testHidingTheSelectedStageFallsBackToRandom()
 testHidingTheSelectedCharacterFallsBackToRandom()
+
+-- Returns a mod that is neither loaded in full nor a bundle and has the image itself, rather than take the theme's
+---@param mods table<string, Character|Stage>
+---@param imageName string
+---@return Character|Stage
+local function findModWithoutFullLoad(mods, imageName)
+  for _, mod in pairs(mods) do
+    local canLoad = not mod.fullyLoaded and not mod:isBundle()
+    if canLoad and GraphicsUtil.loadImageFromSupportedExtensions(mod.path .. "/" .. imageName) then
+      return mod
+    end
+  end
+  error("every installed mod with a " .. imageName .. " is loaded in full")
+end
+
+-- Resizing the window takes the images of a mod loaded in full again, whoever uses it and though it is hidden, and loads no others in full
+---@param loader ModTypeLoader CharacterLoader or StageLoader
+---@param mod Character|Stage
+---@param imageName string an image only a mod loaded in full has
+---@param reloadGraphics fun()
+local function testReloadingGraphicsKeepsHowAModIsLoaded(loader, mod, imageName, reloadGraphics)
+  reloadGraphics()
+  assert(mod.images[imageName] == nil, mod.id .. " isn't loaded in full, but reloading loaded its " .. imageName)
+
+  local restoreMod = setStatus(loader, mod, "hidden")
+  mod:load(true)
+  local previousImage = mod.images[imageName]
+  reloadGraphics()
+  local reloadedImage = mod.images[imageName]
+  mod:unload()
+  restoreMod()
+
+  assert(previousImage, mod.id .. " has no " .. imageName)
+  assert(reloadedImage and reloadedImage ~= previousImage, "the " .. imageName .. " of " .. mod.id .. " was not reloaded")
+end
+
+testReloadingGraphicsKeepsHowAModIsLoaded(CharacterLoader, findModWithoutFullLoad(characters, "portrait"), "portrait", characters_reload_graphics)
+testReloadingGraphicsKeepsHowAModIsLoaded(StageLoader, findModWithoutFullLoad(stages, "background"), "background", stages_reload_graphics)

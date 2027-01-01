@@ -2,7 +2,7 @@
   "drawables": [
     {
       "children": [
-        {"id": "Fill", "type": "Rectangle", "cornerRadius": 14, "color": [1, 1, 1], "alpha": 0.08}
+        {"id": "Fill", "ref": "UIStyles/BackingPanel.json#Box", "overrides": {"alpha": 0.08}}
       ]
     }
   ]

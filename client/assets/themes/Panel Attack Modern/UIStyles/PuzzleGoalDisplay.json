@@ -1,0 +1,17 @@
+{
+  "drawables": [
+    {"id": "GoalRim", "templateOnly": true, "ref": "UIStyles/BackingPanel.json#BoxRim", "overrides": {"tint": [1, 0.8, 0.1], "alpha": 0.4}},
+    {
+      "states": {
+        "default": [
+          {"ref": "UIStyles/BackingPanel.json#Box", "overrides": {"tint": [0.05, 0.05, 0.1], "alpha": 0.75}},
+          {"ref": "GoalRim"}
+        ],
+        "highlighted": [
+          {"ref": "UIStyles/BackingPanel.json#Box", "overrides": {"tint": [0.12, 0.12, 0.2], "alpha": 0.85}},
+          {"ref": "GoalRim"}
+        ]
+      }
+    }
+  ]
+}

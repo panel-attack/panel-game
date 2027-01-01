@@ -67,3 +67,28 @@ local function testTheFieldAndTheRaiseButtonFitACanvasThatFollowsTheWindow()
 end
 
 testTheFieldAndTheRaiseButtonFitACanvasThatFollowsTheWindow()
+
+local function testTheResultOfALargeTeamFitsAboveTheField()
+  GAME:setCanvasSize(consts.CANVAS_HEIGHT, consts.CANVAS_WIDTH)
+  local match = createTouchMatch()
+  local scene = PortraitGameScene({match = match})
+  scene:load()
+  scene.text = loc("ss_team_wins", string.rep("WWWWWWWWWWWWWWWW", 4, " & ") .. " +2")
+  scene:setupGameOver()
+  scene.uiRoot:setLayoutRule("sizing", Layout.fixedSize(GAME:getCanvasSize()))
+  scene.uiRoot:layOut()
+
+  local result, timer = scene.uiRoot.result, scene.uiRoot.timer
+  local _, resultTop = result:getScreenPos()
+  local _, timerTop = timer:getScreenPos()
+  local fieldTop = match.stacks[1].frameOriginY * match.stacks[1].gfxScale
+  assert(result.shownText == scene.text, "the scene shows " .. result.shownText)
+  assert(resultTop >= timerTop + timer.layoutRect.height, "the result starts at " .. resultTop .. ", on the time")
+  assert(resultTop + result.layoutRect.height <= fieldTop, "the result ends at " .. resultTop + result.layoutRect.height .. ", on the field")
+
+  match:deinit()
+  GAME:setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  logger.trace("passed test testTheResultOfALargeTeamFitsAboveTheField")
+end
+
+testTheResultOfALargeTeamFitsAboveTheField()

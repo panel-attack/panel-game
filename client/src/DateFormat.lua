@@ -12,15 +12,16 @@ function DateFormat.toLocalDate(utcTime)
   return Time.getDate("*t", fromUTC(utcTime))
 end
 
--- Returns the day of the month as an ordinal, as "1st", "12th" or "23rd" in English
----@param day integer
+-- Returns a day of the month or a place as an ordinal, as "1st", "12th" or "23rd" in English
+---@param number integer below 111
 ---@return string
-local function formatOrdinalDay(day)
-  local lastDigit = day % 10
-  if (day < 11 or day > 13) and lastDigit >= 1 and lastDigit <= 3 then
-    return loc("date_ordinal_" .. lastDigit, day)
+function DateFormat.formatOrdinal(number)
+  local lastDigit = number % 10
+  local isEleventhToThirteenth = number >= 11 and number <= 13
+  if not isEleventhToThirteenth and lastDigit >= 1 and lastDigit <= 3 then
+    return loc("date_ordinal_" .. lastDigit, number)
   end
-  return loc("date_ordinal_other", day)
+  return loc("date_ordinal_other", number)
 end
 
 -- Returns the day with its month shortened and its year, the day as an ordinal, as "Dec 5th 2026"
@@ -29,7 +30,7 @@ end
 ---@param day integer
 ---@return string
 function DateFormat.formatDayWithYear(year, month, day)
-  return loc("date_day_year", loc("date_month_short_" .. month), formatOrdinalDay(day), year, month)
+  return loc("date_day_year", loc("date_month_short_" .. month), DateFormat.formatOrdinal(day), year, month)
 end
 
 -- Returns the date's time of day, as "9:42 PM" on a 12 hour clock or "21:42" on a 24 hour one

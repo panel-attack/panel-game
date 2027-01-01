@@ -1,8 +1,6 @@
 local class = require("common.lib.class")
 local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
-local GraphicsUtil = require("client.src.graphics.graphics_util")
-local DebugSettings = require("client.src.debug.DebugSettings")
 local Animator = require("client.src.graphics.Animator")
 local InputSource = require("client.src.input.InputSource")
 local UIKeyPress = require("client.src.input.UIKeyPress")
@@ -175,12 +173,6 @@ function Scene:refreshLocalization()
   self:showPath(self.navigationStack:getPath(self))
 end
 
-function Scene:drawCommunityMessage()
-  if not DebugSettings.showStackDebugInfo() then
-    GraphicsUtil.printf(join_community_msg or "", 0, (668 / 720) * GAME.globalCanvas:getHeight(), GAME.globalCanvas:getWidth(), "center")
-  end
-end
-
 -- Returns whether the scene is drawn right now, rather than under another scene or replaced by a transition's message
 ---@return boolean
 function Scene:isOnScreen()
@@ -317,6 +309,10 @@ function Scene:getCrumb(namesBelow)
     crumb[#crumb + 1] = namesBelow[i]
   end
   return crumb
+end
+
+-- Runs after the theme loaded its pictures again, for a scene to replace elements that keep one; nothing by default
+function Scene:onThemeReloaded()
 end
 
 -- if a scene displays information within UI elements it will often not directly bind to the fields

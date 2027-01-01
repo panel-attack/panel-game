@@ -4,11 +4,12 @@ local SoundController = require("client.src.music.SoundController")
 -- Runs a test with the theme's music replaced by stand-in tracks that record when each starts and stops, and the music on
 local TrackRecorder = {}
 
--- A stand-in for a theme's or a stage's track that writes each start and stop to a list of events instead of playing
+-- A stand-in for a theme's or a stage's track that writes what it is told to a list of events instead of playing
 ---@class RecordingTrack : StageTrack
 ---@field name string
----@field events string[] "start <name>" and "stop <name>" in the order they happened
+---@field events string[] what the track was told, such as "start <name>", in the order it happened
 ---@field isStarted boolean
+---@field state string "danger" or "normal"
 ---@overload fun(name: string, events: string[]): RecordingTrack
 local RecordingTrack = class(
 ---@param self RecordingTrack
@@ -18,12 +19,20 @@ function(self, name, events)
   self.name = name
   self.events = events
   self.isStarted = false
+  self.state = "normal"
 end)
 
 function RecordingTrack:play()
   if not self.isStarted then
     self.events[#self.events + 1] = "start " .. self.name
     self.isStarted = true
+  end
+end
+
+function RecordingTrack:pause()
+  if self.isStarted then
+    self.events[#self.events + 1] = "pause " .. self.name
+    self.isStarted = false
   end
 end
 
@@ -47,8 +56,13 @@ function RecordingTrack:getVolume()
   return 1
 end
 
--- What a stage track does when its stack's danger changes: nothing here
+---@param useDangerMusic boolean
 function RecordingTrack:changeMusic(useDangerMusic)
+  self.state = "normal"
+  if useDangerMusic then
+    self.state = "danger"
+  end
+  self.events[#self.events + 1] = self.state .. " " .. self.name
 end
 
 ---@class TrackRecording

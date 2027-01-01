@@ -5,8 +5,6 @@ local consts = require("common.engine.consts")
 local util = require("common.lib.util")
 local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
-local prof = require("common.lib.zoneProfiler")
-local DebugSettings = require("client.src.debug.DebugSettings")
 local UIKeyPress = require("client.src.input.UIKeyPress")
 local PauseScreen = require("client.src.scenes.components.PauseScreen")
 
@@ -15,7 +13,6 @@ local PauseScreen = require("client.src.scenes.components.PauseScreen")
 ---@field frameAdvance boolean whether the paused replay moves by a frame on the next update
 ---@field playbackSpeeds number[] the speeds to pick from, in frames per update; negative ones rewind
 ---@field playbackSpeedIndex integer the index of the current speed in playbackSpeeds
----@field musicSource {stageTrack: StageTrack}? TODO: nothing sets it, so pausing doesn't pause the music, see https://github.com/panel-attack/panel-game/issues/919
 local ReplayGameScene = class(
   function (self, sceneParams)
     self.frameAdvance = false
@@ -28,6 +25,13 @@ local ReplayGameScene = class(
 )
 
 ReplayGameScene.name = "ReplayGameScene"
+ReplayGameScene.matchParts = {
+  hasTime = true,
+  hasProgress = true,
+  hasRating = true,
+  hasLevel = true,
+  hasStatistics = true
+}
 
 -- Returns a scene playing the replay, its match started and able to be paused
 ---@param replay ReplayV3
@@ -48,14 +52,6 @@ end
 function ReplayGameScene:togglePause()
   self.match:togglePause()
   self:playValidationSfx()
-  local musicSource = self.musicSource
-  if musicSource then
-    if self.match.isPaused then
-      SoundController:pauseMusic()
-    else
-      SoundController:playMusic(musicSource.stageTrack)
-    end
-  end
 end
 
 function ReplayGameScene:update(dt)
@@ -86,14 +82,12 @@ function ReplayGameScene:runGame()
     end
   else
     if self.frameAdvance then
-      self.match:togglePause()
       if playbackSpeed > 0 then
-        self.match:run()
+        self.match:advance()
       elseif playbackSpeed < 0 then
         self:rewindToFrame(self.match.engine.clock - 1)
       end
       self.frameAdvance = false
-      self.match:togglePause()
     end
   end
 
@@ -154,37 +148,11 @@ function ReplayGameScene:customDraw()
   GraphicsUtil.printf(playbackText, textPos[0], textPos[1], consts.CANVAS_WIDTH, "center", nil, 1, 10)
 end
 
-function ReplayGameScene:drawHUD()
-  for i, stack in ipairs(self.match.stacks) do
-    if config.show_ingame_infos then
-      stack:drawScore()
-      stack:drawSpeed()
-      prof.push("Stack:drawMultibar")
-      stack:drawMultibar()
-      prof.pop("Stack:drawMultibar")
-    end
-
-    if stack.player then
-      stack:drawPlayerName()
-      stack:drawWinCount()
-      stack:drawRating()
-    end
-
-    stack:drawLevel()
-    if stack.analytic and not DebugSettings.showStackDebugInfo() then
-      prof.push("Stack:drawAnalyticData")
-      stack:drawAnalyticData()
-      prof.pop("Stack:drawAnalyticData")
-    end
-  end
-end
-
 -- A replay has no battle room to credit its winners, so it credits them itself, showing the win count after the match
 ---@param match ClientMatch
 function ReplayGameScene:genericOnMatchEnded(match)
   GameBaseScene.genericOnMatchEnded(self, match)
 
-  match:playWinSfx()
   for _, winner in ipairs(match:getWinningTeam() or {}) do
     winner:incrementWinCount()
   end

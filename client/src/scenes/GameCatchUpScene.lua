@@ -13,16 +13,6 @@ local states = { loadingMods = 1, catchingUp = 2 }
 local GameCatchUpScene = class(function(self, sceneParams)
   self.vsScene = sceneParams
   self.match = self.vsScene.match
-  -- normally the game starts music only on countdown via its onGameStart callback
-  -- game catchup stalls the music start so if the music should have started (at countdownEnded) already
-  -- we need to make sure we start it afterwards
-  self.match:connectSignal("countdownEnded", self, function()
-    self.callback = function()
-      self.vsScene:changeMusic(self.match.currentMusicIsDanger)
-      self.vsScene:onGameStart()
-    end
-  end)
-
   self.timePassed = 0
   self.progress = 0
   self.framesToCatchUp = 0
@@ -74,7 +64,7 @@ function GameCatchUpScene:update(dt)
   if not stack then
     modLoadValidation(self.match)
     self.progress = 1
-    GAME.navigationStack:replace(self.vsScene, nil, self.callback)
+    GAME.navigationStack:replace(self.vsScene)
   else
     self.framesToCatchUp = #stack.engine.confirmedInput
     self.progress = stack.engine.clock / self.framesToCatchUp

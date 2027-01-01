@@ -3,7 +3,10 @@ local consts = require("common.engine.consts")
 local ReplayV3 = require("common.data.ReplayV3")
 local Signal = require("common.lib.signal")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
+local StackLayout = require("client.src.graphics.StackLayout")
 local ModController = require("client.src.mods.ModController")
+
+local STACK_Y_THEMES_PLACE_LABELS_FOR = 108
 
 -- Draws an image at the given spot while scaling all coordinate and scale values with stack.gfxScale
 local function drawGfxScaled(stack, img, x, y, rot, xScale, yScale)
@@ -29,16 +32,12 @@ end
 ---@field engine BaseStack the engine actually running the physics
 ---@field multiBarFrameCount integer at how many frames the BaseStack's multibar tops out
 ---@field player MatchParticipant
----@field healthQuad love.Quad
----@field multi_prestopQuad love.Quad
----@field multi_stopQuad love.Quad
----@field multi_shakeQuad love.Quad
 ---@field danger_music boolean
----@field garbageSource ClientStack The stack the garbage assets are used from
+---@field garbageSourcesByIndex ClientStack[] every stack that sends this one garbage, by the index of its engine stack
+---@field labelOriginY number what the theme's positions beside the stack count from
 ---@field assets IngameAssetPack
 ---@field renderIndex integer determines the position of the stack and how some elements are rendered
 ---@field player_number integer used for display ordering
----@field combo_chain_play {type: integer, size: integer}? the attack whose character sound plays with the frame's other sounds
 
 ---@class ClientStack
 local ClientStack = class(
@@ -69,17 +68,17 @@ function(self, args)
   self.baseHeight = 204
   self.panelOriginXOffset = 4
   self.panelOriginYOffset = 4
-  self.gfxScale = 3
+  self.gfxScale = StackLayout.USUAL_SCALE
   -- stacks no longer have a canvas but some functions bool check it to determine whether they should run or not
   -- mostly for tests / not running extra in some scenarios; should be removed once they have been adjusted
   self.canvas = true
   self.portraitFade = 0
 
+  self.garbageSourcesByIndex = {}
   self.danger_music = false
-  self.combo_chain_play = nil
 
   Signal.turnIntoEmitter(self)
-  self:createSignal("dangerMusicChanged")
+  self:createSignal("taunted")
 end)
 
 -- Provides the X origin to draw an element of the stack
@@ -107,7 +106,7 @@ function ClientStack:elementOriginY(cameFromLegacyScoreOffset, legacyOffsetIsAlr
   assert(legacyOffsetIsAlreadyScaled ~= nil)
   local y = 208
   if cameFromLegacyScoreOffset == false or themes[config.theme]:offsetsAreFixed() then
-    y = self.panelOriginY
+    y = self.labelOriginY
     if legacyOffsetIsAlreadyScaled == false or themes[config.theme]:offsetsAreFixed() then
       y = y * self.gfxScale
     end
@@ -164,71 +163,25 @@ function ClientStack:labelOriginXWithOffset(themePositionOffset, scale, cameFrom
   return x
 end
 
-function ClientStack:drawLabel(drawable, themePositionOffset, scale, cameFromLegacyScoreOffset, legacyOffsetIsAlreadyScaled)
-  if cameFromLegacyScoreOffset == nil then
-    cameFromLegacyScoreOffset = false
-  end
-
+-- Returns where a theme's label for the stack is drawn
+---@param image love.Texture
+---@param themePositionOffset number[]
+---@param scale number
+---@param cameFromLegacyScoreOffset boolean if old themes place it from the score
+---@param legacyOffsetIsAlreadyScaled boolean? if old themes scale its position themselves
+---@return number x
+---@return number y
+function ClientStack:getLabelPosition(image, themePositionOffset, scale, cameFromLegacyScoreOffset, legacyOffsetIsAlreadyScaled)
   local percentWidthShift = 0
   -- If we are mirroring from the right, move the full width left
   if cameFromLegacyScoreOffset == false or themes[config.theme]:offsetsAreFixed() then
-    if self.multiplication > 0 then
-      percentWidthShift = 1
-    end
+    percentWidthShift = self.multiplication
   end
 
-  local x = self:labelOriginXWithOffset(themePositionOffset, scale, cameFromLegacyScoreOffset, drawable:getWidth(), percentWidthShift, legacyOffsetIsAlreadyScaled)
+  local x = self:labelOriginXWithOffset(themePositionOffset, scale, cameFromLegacyScoreOffset, image:getWidth(), percentWidthShift,
+                                        legacyOffsetIsAlreadyScaled)
   local y = self:elementOriginYWithOffset(themePositionOffset, cameFromLegacyScoreOffset, legacyOffsetIsAlreadyScaled)
-
-  GraphicsUtil.draw(drawable, x, y, 0, scale, scale)
-end
-
-function ClientStack:drawBar(image, quad, themePositionOffset, height, yOffset, rotate, scale)
-  local imageWidth, imageHeight = image:getDimensions()
-  local barYScale = height / imageHeight
-  local quadY = 0
-  if barYScale < 1 then
-    barYScale = 1
-    quadY = imageHeight - height
-  end
-  local x = self:elementOriginXWithOffset(themePositionOffset, false)
-  local y = self:elementOriginYWithOffset(themePositionOffset, false)
-  quad:setViewport(0, quadY, imageWidth, imageHeight - quadY)
-  GraphicsUtil.drawQuad(image, quad, x, y - height - yOffset, rotate, scale, scale * barYScale, 0, 0, self.mirror_x)
-end
-
-function ClientStack:drawNumber(number, themePositionOffset, scale, cameFromLegacyScoreOffset)
-  if cameFromLegacyScoreOffset == nil then
-    cameFromLegacyScoreOffset = false
-  end
-  local x = self:elementOriginXWithOffset(themePositionOffset, cameFromLegacyScoreOffset)
-  local y = self:elementOriginYWithOffset(themePositionOffset, cameFromLegacyScoreOffset)
-  GraphicsUtil.drawPixelFont(number, self.assets.numberPixelFont, x, y, scale, scale, "center", 0)
-end
-
-function ClientStack:drawString(string, themePositionOffset, cameFromLegacyScoreOffset, fontSize)
-  if cameFromLegacyScoreOffset == nil then
-    cameFromLegacyScoreOffset = false
-  end
-  local x = self:elementOriginXWithOffset(themePositionOffset, cameFromLegacyScoreOffset)
-  local y = self:elementOriginYWithOffset(themePositionOffset, cameFromLegacyScoreOffset)
-
-  local limit = consts.CANVAS_WIDTH - x
-  local alignment = "left"
-  if themes[config.theme]:offsetsAreFixed() then
-    if self.renderIndex == 1 then
-      limit = x
-      x = 0
-      alignment = "right"
-    end
-  end
-
-  if fontSize == nil then
-    fontSize = GraphicsUtil.fontSize
-  end
-  local fontDelta = fontSize - GraphicsUtil.fontSize
-
-  GraphicsUtil.printf(string, x, y, limit, alignment, nil, nil, fontDelta)
+  return x, y
 end
 
 -- Sets up renderIndex-specific properties and assets
@@ -263,7 +216,14 @@ function ClientStack:moveForRenderIndex(renderIndex)
     frameOriginNonScaled = outerNonScaled - stackWidth
   end
   
-  self:moveToPosition(frameOriginNonScaled, self.baseWidth + self.panelOriginXOffset)
+  self:moveToUsualHeight(frameOriginNonScaled)
+end
+
+-- Moves the stack where its health fits below it, and leaves its labels where themes place them.
+---@param x integer in screen coordinates
+function ClientStack:moveToUsualHeight(x)
+  self:moveToPosition(x, StackLayout.USUAL_Y)
+  self.labelOriginY = STACK_Y_THEMES_PLACE_LABELS_FOR / self.gfxScale + self.panelOriginYOffset
 end
 
 -- Positions the stack centered on screen (for puzzle mode)
@@ -271,7 +231,7 @@ function ClientStack:moveToCenterPosition()
   local stackWidthUnscaled = self.baseWidth + self.panelOriginXOffset
   local centeredX = (consts.CANVAS_WIDTH - stackWidthUnscaled * self.gfxScale) / 2
 
-  self:moveToPosition(centeredX, self.baseWidth + self.panelOriginXOffset)
+  self:moveToUsualHeight(centeredX)
 end
 
 ---@param x integer in screen coordinates
@@ -281,9 +241,16 @@ function ClientStack:moveToPosition(x, y)
   self.frameOriginY = y / self.gfxScale
   self.panelOriginX = self.frameOriginX + self.panelOriginXOffset
   self.panelOriginY = self.frameOriginY + self.panelOriginYOffset
+  self.labelOriginY = self.panelOriginY
   local stackWidth = self.mirror_x == -1 and self:canvasWidth() or 0
   local outerNonScaled = x + stackWidth
   self.origin_x = (self.panelOriginXOffset * self.mirror_x) + (outerNonScaled / self.gfxScale)
+end
+
+-- Returns if the stack starts with more than 1 health. A stack with only 1 is out as soon as it stays topped out.
+---@return boolean
+function ClientStack:hasHealthToSpare()
+  return self:getMaxHealth() > 1
 end
 
 -- to be used in conjunction with resetDrawArea
@@ -378,103 +345,6 @@ function ClientStack:canvasHeight()
   return self.baseHeight * self.gfxScale
 end
 
--- Draws the multibar at the place the theme gives it, and the seconds that don't fit on it as a number
----@param stop_time integer in frames
----@param shake_time integer in frames
----@param pre_stop_time integer in frames
-function ClientStack:drawAbsoluteMultibar(stop_time, shake_time, pre_stop_time)
-  local framePos = themes[config.theme].healthbar_frame_Pos
-  local barPos = themes[config.theme].multibar_Pos
-  local overtimePos = themes[config.theme].multibar_LeftoverTime_Pos
-
-  self:drawLabel(self.assets.multibar.frameAbsolute, framePos, themes[config.theme].healthbar_frame_Scale * (self.gfxScale / 3))
-
-  local multiBarFrameCount = self.multiBarFrameCount
-  local multiBarMaxHeight = 589 * (self.gfxScale / 3) * themes[config.theme].multibar_Scale
-  local bottomOffset = 0
-
-  local healthHeight = (self.engine.health / multiBarFrameCount) * multiBarMaxHeight
-  healthHeight = math.min(healthHeight, multiBarMaxHeight)
-  self:drawBar(self.assets.multibar.health, self.healthQuad, barPos, healthHeight, 0, 0, themes[config.theme].multibar_Scale)
-
-  bottomOffset = healthHeight
-
-  local stopHeight = 0
-  local preStopHeight = 0
-
-  if shake_time > 0 and shake_time > (stop_time + pre_stop_time) then
-    -- shake is only drawn if it is greater than prestop + stop
-    -- shake is always guaranteed to fit
-    local shakeHeight = (shake_time / multiBarFrameCount) * multiBarMaxHeight
-    self:drawBar(self.assets.multibar.shake, self.multi_shakeQuad, barPos, shakeHeight, bottomOffset, 0, themes[config.theme].multibar_Scale)
-  else
-    if stop_time > 0 then
-      stopHeight = math.min(stop_time, multiBarFrameCount - self.engine.health) / multiBarFrameCount * multiBarMaxHeight
-      self:drawBar(self.assets.multibar.stop, self.multi_stopQuad, barPos, stopHeight, bottomOffset, 0, themes[config.theme].multibar_Scale)
-
-      bottomOffset = bottomOffset + stopHeight
-    end
-
-    local totalInvincibility = self.engine.health + stop_time + pre_stop_time
-    local remainingSeconds = 0
-    if totalInvincibility > multiBarFrameCount then
-      -- total invincibility exceeds what the multibar can display -> fill only the remaining space with prestop
-      preStopHeight = (1 - (self.engine.health + stop_time) / multiBarFrameCount) * multiBarMaxHeight
-      remainingSeconds = (totalInvincibility - multiBarFrameCount) / 60
-    else
-      preStopHeight = pre_stop_time / multiBarFrameCount * multiBarMaxHeight
-    end
-
-    if pre_stop_time and pre_stop_time > 0 then
-      self:drawBar(self.assets.multibar.preStop, self.multi_prestopQuad, barPos, preStopHeight, bottomOffset, 0, themes[config.theme].multibar_Scale)
-    end
-
-    if remainingSeconds > 0 then
-      self:drawString(string.format("%." .. themes[config.theme].multibar_LeftoverTime_Decimals .. "f", remainingSeconds), overtimePos, false, 20)
-    end
-  end
-end
-
-function ClientStack:drawPlayerName()
-  local username = (self.player.name or "")
-  self:drawString(username, themes[config.theme].name_Pos, true, themes[config.theme].name_Font_Size)
-end
-
-function ClientStack:drawWinCount()
-  self:drawLabel(self.assets.wins, themes[config.theme].winLabel_Pos, themes[config.theme].winLabel_Scale, true)
-  self:drawNumber(self.player:getWinCountForDisplay(), themes[config.theme].win_Pos, themes[config.theme].win_Scale, true)
-end
-
-function ClientStack.attackSoundInfoForMatch(isChainLink, chainSize, comboSize, metalCount)
-  if metalCount > 0 then
-    return {type = consts.ATTACK_TYPE.shock, size = metalCount}
-  elseif isChainLink then
-    return {type = consts.ATTACK_TYPE.chain, size = chainSize}
-  elseif comboSize > 3 then
-    return {type = consts.ATTACK_TYPE.combo, size = comboSize}
-  end
-  return nil
-end
-
--- Queues the character sound for an attack to play with the frame's other sounds, if the attack is big enough for one
----@param isChainLink boolean
----@param chainSize integer
----@param comboSize integer
----@param metalCount integer
-function ClientStack:queueAttackSoundEffect(isChainLink, chainSize, comboSize, metalCount)
-  if self:canPlaySfx() then
-    self.combo_chain_play = self.attackSoundInfoForMatch(isChainLink, chainSize, comboSize, metalCount)
-  end
-end
-
--- Plays the character sound of the queued attack, if there is one
-function ClientStack:playQueuedAttackSound()
-  if self.combo_chain_play then
-    self.character:playAttackSfx(self.combo_chain_play)
-    self.combo_chain_play = nil
-  end
-end
-
 ---@param doCountdown boolean if the stack should have a countdown at the beginning
 function ClientStack:setCountdown(doCountdown)
   self.engine:setCountdown(doCountdown)
@@ -487,8 +357,8 @@ end
 
 -- Remembers a stack whose garbage this one may get, to draw the garbage with its art
 ---@param garbageSource ClientStack
-function ClientStack:setGarbageSource(garbageSource)
-  self.garbageSource = garbageSource
+function ClientStack:addGarbageSource(garbageSource)
+  self.garbageSourcesByIndex[garbageSource.engine.which] = garbageSource
 end
 
 function ClientStack:setMaxRunsPerFrame(maxRunsPerFrame)
@@ -503,15 +373,6 @@ end
 ---@param assetPack IngameAssetPack
 function ClientStack:assignAssets(assetPack)
   self.assets = assetPack
-
-  local width, height = self.assets.multibar.health:getDimensions()
-  self.healthQuad = GraphicsUtil:newRecycledQuad(0, 0, width, height, width, height)
-  width, height = self.assets.multibar.preStop:getDimensions()
-  self.multi_prestopQuad = GraphicsUtil:newRecycledQuad(0, 0, width, height, width, height)
-  width, height = self.assets.multibar.stop:getDimensions()
-  self.multi_stopQuad = GraphicsUtil:newRecycledQuad(0, 0, width, height, width, height)
-  width, height = self.assets.multibar.shake:getDimensions()
-  self.multi_shakeQuad = GraphicsUtil:newRecycledQuad(0, 0, width, height, width, height)
 end
 
 -- Runs a stack that plays recorded inputs up to its newest input as fast as it can
@@ -530,13 +391,9 @@ end
 
 function ClientStack:deinit()
   ModController:releaseModsFor(self)
-  GraphicsUtil:releaseQuad(self.healthQuad)
-  GraphicsUtil:releaseQuad(self.multi_prestopQuad)
-  GraphicsUtil:releaseQuad(self.multi_stopQuad)
-  GraphicsUtil:releaseQuad(self.multi_shakeQuad)
 end
 
----@alias GarbageTarget {frameOriginX: number, frameOriginY: number, mirror_x: integer, canvasWidth: number}
+---@alias GarbageTarget {frameOriginX: number, frameOriginY: number, mirror_x: integer, gfxScale: number, canvasWidth: fun(self: GarbageTarget): number}
 
 ---@param garbageTarget GarbageTarget
 function ClientStack:setGarbageTarget(garbageTarget)
@@ -551,6 +408,12 @@ function ClientStack:runGameOver()
   error("did not implement runGameOver")
 end
 
+-- Returns how much health the stack starts with
+---@return integer
+function ClientStack:getMaxHealth()
+  error("did not implement getMaxHealth")
+end
+
 -- Returns if the stack has inputs it hasn't played yet
 ---@return boolean
 function ClientStack:hasInputsToPlay()
@@ -562,9 +425,39 @@ end
 function ClientStack:readControls()
 end
 
+-- Returns if the stack can stay alive for a while when topped out, which a multibar shows
 ---@return boolean
-function ClientStack:canPlaySfx()
-  error("did not implement canPlaySfx")
+function ClientStack:hasMultibar()
+  return true
+end
+
+-- Returns the times that keep the stack alive while topped out, in frames. A stack without panels has none.
+---@return integer stopTime
+---@return integer shakeTime
+---@return integer preStopTime
+function ClientStack:getSurvivalTimes()
+  return 0, 0, 0
+end
+
+-- Returns how many swaps the player has left in a match that limits them
+---@return integer?
+function ClientStack:getSwapsLeft()
+end
+
+---@return integer? score nil for a stack that has none
+function ClientStack:getScore()
+end
+
+-- Returns the speed the stack rises at
+---@return number? speed nil for a stack that doesn't rise
+function ClientStack:getSpeed()
+  error("did not implement getSpeed")
+end
+
+-- Returns the player's rating, or what is shown in its place
+---@return number?
+function ClientStack:getRating()
+  error("did not implement getRating")
 end
 
 ---@param matchEnded boolean?

@@ -74,7 +74,12 @@ The elements drawn from a UI style file, and the states each can be in:
 | `TrainingPatternPicture.json` | The well on Training's card behind the picked pattern's garbage, which the character's garbage art draws over | none |
 | `ReplayCardPlayerDetails.json` | The fill behind one player on the replay browser's card: their character's icon, their name and their details in a line | none |
 | `ReplayWonChip.json` | The chip at the right of the player who won on the replay browser's card | none |
-| `BackingPanel.json` | The dark panel under text that sits on the menu background: System info's lines and the input configuration's section headings | none |
+| `Notification.json` | The card of a message that slides in from the right edge, and of a hold that opens a bug report | none |
+| `BackingPanel.json` | The box every other file's boxes are made of, from its templates `Box`, `BoxRim` and the fully round `Round`, and itself the dark panel under text that sits on a menu's background or a match's stage: System info's lines, the input configuration's section headings, a match's time, win counts and result, and the names below small stacks | none |
+| `PuzzleGoalDisplay.json` | The box beside a puzzle with what it asks for | `default`, `highlighted` (just after the puzzle starts) |
+| `PuzzleHelpDisplay.json` | The box beside a puzzle with its help text and hints | none |
+| `PuzzleHierarchyDisplay.json` | The box naming the sets a puzzle is in | none |
+| `ConnectionWarning.json` | The box with everyone's ping when players are challenged | none |
 | `MenuPageRowsArea.json` | The room holding a menu screen's card over its rows | `default`, `table` (the card heads a table whose lines are the rows, such as the online leaderboard's: the plate under the card and the rows) |
 | `LeaderboardHeader.json` | The bar naming the columns of the online leaderboard's table, pinned over its lines on the table's plate | none |
 | `LeaderboardMenuItem.json` | A line of the online leaderboard's table, on the table's plate | `default`, `shaded` (every other line), `own` (the player's own line), `selected`, `pressed` |
@@ -83,7 +88,8 @@ The elements drawn from a UI style file, and the states each can be in:
 | `MenuButtonGroupChoice.json` | One choice of a menu row's group | `default`, `pressed`, `picked` (it is the group's chosen one), `pickedPressed`, as a button's |
 | `MenuButtonGroupDivider.json` | The line between two choices of a menu row's group, drawn only while neither choice beside it is picked; it has no width, so a drawable at its left edge reaches into the choice after it | none |
 | `MenuSwitch.json` | The switch of a menu row that switches something on or off | `default` (off), `on`, `pressed` (off, and a touch or click is holding it down), `onPressed` (on, and a touch or click is holding it down) |
-| `MenuSliderBar.json` | The track of a menu row's slider | none |
+| `MenuSliderBar.json` | The track of a menu row's slider and of how far a hold is | none |
+| `BarPart.json` | A part of a bar, drawn over only that part of it | `held` (how far a button is held) |
 | `MenuSliderFill.json` | The part of a menu slider's track filled up to its value, with the knob at its end | none |
 | `KeyBindingKey.json` | The pill of a key row that shows its key | `default`, `waiting` (the row waits for its new key) |
 | `FieldMenuItem.json` | A row of a menu holding a field the player types into, such as the online ID | as `ButtonMenuItem.json`'s |
@@ -237,7 +243,7 @@ A shape or sliced image with no `size` fills its parent, so its parent must have
 Only on a `"Rectangle"` or a `"DashedRectangle"`. When given, a rectangle is drawn as an outline of this width, centered on the edges of its size, instead of filled. A dashed rectangle needs one: the width of its dashes, centered alike.
 
 #### `cornerRadius`
-Only on a `"Rectangle"` or a `"DashedRectangle"`. Rounds its corners by this radius (default: square corners).
+Only on a `"Rectangle"` or a `"DashedRectangle"`. Rounds its corners by this radius (default: square corners). Every box of the default theme that isn't a button is rounded by 8, less its `inset`, so the corners of one drawn inside another's edge stay parallel to it.
 
 #### `dashLength` and `gapLength`
 Only on a `"DashedRectangle"`, which needs both, and a `lineWidth` for the width of its dashes. How long each dash is along the outline, and the gap after it. The dashes start where the top edge leaves the top left corner and run clockwise, bending around rounded corners, and both lengths are stretched a little so a whole number of dashes shares the outline evenly.

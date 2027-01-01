@@ -12,7 +12,6 @@ assert(defaultTheme ~= nil)
 assert(defaultTheme.name ~= nil)
 assert(defaultTheme.version == defaultTheme.THEME_VERSIONS.current)
 assert(defaultTheme.images.bg_main ~= nil)
-assert(defaultTheme.multibar_is_absolute == true)
 assert(defaultTheme.images.IMG_cards[true][0] ~= nil)
 assert(defaultTheme.images.IMG_cards[true][2] ~= nil)
 assert(defaultTheme.images.IMG_cards[true][13] ~= nil)
@@ -107,7 +106,6 @@ assert(v2Theme ~= nil)
 assert(v2Theme.name == "V2Test")
 assert(v2Theme.version == 2)
 assert(v2Theme.images.bg_main ~= nil)
-assert(v2Theme.multibar_is_absolute == true)
 assert(v2Theme.bg_main_is_tiled == true)
 assert(not v2Theme:hasTitleScreen()) -- neither a title scene nor a title image
 recursiveRemoveDirectory(Theme.themeDirectoryPath .. v2Theme.name)
@@ -118,24 +116,24 @@ assert(v1Theme ~= nil)
 assert(v1Theme.name == "V1Test")
 assert(v1Theme.version == v1Theme.THEME_VERSIONS.two) -- it was upgraded
 assert(v1Theme.images.bg_main ~= nil)
-assert(v1Theme.multibar_is_absolute == false) -- old v1 default
+assert(v1Theme.multibar_Pos[2] == defaultTheme.multibar_Pos[2], "an old theme keeps its position of the relative multibar")
 assert(v1Theme.bg_main_is_tiled == true) -- override from v1 default
 recursiveRemoveDirectory(Theme.themeDirectoryPath .. v1Theme.name)
 
-local v2AbsoluteTheme = Theme(Theme.themeDirectoryPath .. "V2AbsoluteTheme", "V2AbsoluteTheme")
-v2AbsoluteTheme:load()
-assert(v2AbsoluteTheme ~= nil)
-assert(v2AbsoluteTheme.name == "V2AbsoluteTheme")
-assert(v2AbsoluteTheme.version == 2)
-assert(v2AbsoluteTheme.multibar_is_absolute == false) -- override
-assert(v2AbsoluteTheme.images.IMG_cards[true][0] ~= nil)
-assert(v2AbsoluteTheme.images.IMG_cards[true][2] ~= nil)
-assert(v2AbsoluteTheme.chainCardLimit == 99)
-recursiveRemoveDirectory(Theme.themeDirectoryPath .. v2AbsoluteTheme.name)
+local relativeMultibarTheme = Theme(Theme.themeDirectoryPath .. "RelativeMultibarTheme", "RelativeMultibarTheme")
+relativeMultibarTheme:load()
+assert(relativeMultibarTheme ~= nil)
+assert(relativeMultibarTheme.name == "RelativeMultibarTheme")
+assert(relativeMultibarTheme.version == 3)
+assert(relativeMultibarTheme.multibar_Pos[2] == defaultTheme.multibar_Pos[2])
+assert(relativeMultibarTheme.images.IMG_cards[true][0] ~= nil)
+assert(relativeMultibarTheme.images.IMG_cards[true][2] ~= nil)
+assert(relativeMultibarTheme.chainCardLimit == 99)
+recursiveRemoveDirectory(Theme.themeDirectoryPath .. relativeMultibarTheme.name)
 
 local legacyChainImages = Theme(Theme.themeDirectoryPath .. "LegacyChainImages", "LegacyChainImages")
 legacyChainImages:load()
-assert(v2AbsoluteTheme ~= nil)
+assert(relativeMultibarTheme ~= nil)
 assert(legacyChainImages.images.IMG_cards[true][0] ~= nil)
 assert(legacyChainImages.images.IMG_cards[true][2] ~= nil)
 assert(legacyChainImages.images.IMG_cards[true][13] ~= nil)
@@ -296,6 +294,45 @@ assert(wordReason and wordReason:find("highlighted", 1, true), "a text color wri
 local textColorsNotByNameReason = reasonConfigIsInvalid('{"version": 4, "id": "ConfigCheck", "textColors": "white"}')
 assert(textColorsNotByNameReason and textColorsNotByNameReason:find("textColors", 1, true),
        "text colors that aren't colors by name should make the theme invalid, got: " .. tostring(textColorsNotByNameReason))
+
+local function assertTeamColor(theme, teamNumber, expected)
+  local color = theme:getTeamColor(teamNumber)
+  assert(color[1] == expected[1] and color[2] == expected[2] and color[3] == expected[3],
+         "team " .. teamNumber .. " has the color " .. table.concat(color, " "))
+end
+
+-- A theme's own team colors replace the default theme's, and a team after them has the default color
+local function aThemesOwnTeamColorsAreUsed()
+  local path = Theme.themeDirectoryPath .. "OwnTeamColors"
+  love.filesystem.createDirectory(path)
+  love.filesystem.write(path .. "/config.json", '{"version": 4, "id": "OwnTeamColors", "teamColors": [[0.1, 0.2, 0.3]]}')
+  local theme = Theme(path, "OwnTeamColors")
+  assert(theme:validate())
+  theme:json_init()
+  assertTeamColor(theme, 1, {0.1, 0.2, 0.3})
+  assertTeamColor(theme, 2, {1, 1, 1})
+  recursiveRemoveDirectory(path)
+end
+
+local function theDefaultThemeColorsFourTeams()
+  local theme = Theme(Theme.defaultThemeDirectoryPath, "DefaultTeamColors")
+  for i = 1, 4 do
+    local color = theme:getTeamColor(i)
+    assert(color[1] < 1 or color[2] < 1 or color[3] < 1, "team " .. i .. " is white")
+  end
+  assertTeamColor(theme, 5, {1, 1, 1})
+  assertTeamColor(theme, 99, {1, 1, 1})
+end
+
+aThemesOwnTeamColorsAreUsed()
+theDefaultThemeColorsFourTeams()
+
+local shortTeamColorReason = reasonConfigIsInvalid('{"version": 4, "id": "ConfigCheck", "teamColors": [[1, 0, 0], [1, 0]]}')
+assert(shortTeamColorReason and shortTeamColorReason:find("color 2 of its teamColors", 1, true), tostring(shortTeamColorReason))
+local teamColorsNotAListReason = reasonConfigIsInvalid('{"version": 4, "id": "ConfigCheck", "teamColors": "red"}')
+assert(teamColorsNotAListReason and teamColorsNotAListReason:find("teamColors", 1, true), tostring(teamColorsNotAListReason))
+local wordAsDefaultReason = reasonConfigIsInvalid('{"version": 4, "id": "ConfigCheck", "defaultTeamColor": "white"}')
+assert(wordAsDefaultReason and wordAsDefaultReason:find("defaultTeamColor", 1, true), tostring(wordAsDefaultReason))
 
 local twoProblemsReason = reasonConfigIsInvalid('{"version": 4, "id": "ConfigCheck", "fonts": {"title": "fonts/Own.ttf", ' ..
                                                 '"body": "fonts/Missing.ttf"}, "textColors": {"caption": [1, 0, 0]}}')

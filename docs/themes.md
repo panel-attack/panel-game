@@ -93,23 +93,6 @@ Configuration variables and default values:
 "bg_title_speed_y": 0,
 ```
 
-### Background overlays
-
-Background overlays are displayed during gameplay and cannot be scrolling.  
-
-Like the regular backgrounds they need to be placed inside of the background subdirectory as well.
-
-#### bg_overlay
-
-Background drawn on top of the stage background.  
-Use this to give sufficient background contrast to your other theme elements!  
-Usually this should be a .png that is transparent in most parts.
-
-#### fg_overlay
-
-This is drawn on top of everything else!  
-Although usually not necessary you can use it to obstruct certain parts of the game.
-
 #### Pause
 
 The pause image is displayed when pausing the game in single player game modes.  
@@ -244,54 +227,34 @@ Recommended width: 576px (2x resolution)
 
 #### Multibar 
 
-The multibar is being drawn to the side of the stack to indicate remaining invincibility frames
-The multibar supports two different display modes, configured in the theme's config.json:
-```
-"multibar_is_absolute": true,
-```
-
-##### Absolute multibar
-
-When set to true, the multibar will be filled up depending on how many invincibility frames were gained.
-The depletion speed is constant.  
-
-##### Relative Multibar
-
-When set to false, each type of invincibility frame has its own maximum height.  
-When gained, the bar for the type always caps out and then depletes at a rate relative to how much invincibility frames were actually obtained.  
-There are plans to discontinue the relative multibar in the future, so please create new themes only with the absolute multibar.
+The multibar is being drawn to the side of the stack to indicate remaining invincibility frames.  
+It is filled up depending on how many invincibility frames were gained and depletes at a constant speed.
 
 ##### Multibar Frame
 
-Depending on which mode is chosen, different images will be used.  
-For an absolute multibar, use `healthbar_frame_1P_absolute`.  
-This expects a single compartment shared by health and invincibility frames.
-For a relative multibar, use `healthbar_frame_1P`.  
-This expects separate compartments for health and invincibility frames.
+`healthbar_frame_1P_absolute` and `healthbar_frame_2P_absolute` are the frames around the bars.  
+They have a single compartment for the invincibility frames.
 
-Position and scale have to be configured separately in the config.json:
+Position and scale of the bars are configured in the theme's config.json, the y-offset being that of their bottom:
 ```
 "multibar_Pos": [-12, 589],
 "multibar_Scale": 1,
 ```
 
-For absolute multibars, the y-offset refers to the bottom of the multibar, not the top.
-
-For a relative multibar, the compartment for health bar needs to be specified separately:
+The frame has its own position and scale:
 ```
 "healthbar_frame_Pos": [-51, -12],
 "healthbar_frame_Scale": 1,
 ```
 
-For absolute multibars, the healthbar setting is obsolete as health will be part of the multibar.  
-Absolute multibar is only supported for themes of version 3 or later.  
+Themes of version 1 or 2, and those with `"multibar_is_absolute": false`, were made for a multibar that the game no longer has.  
+Their multibar is where it is in the default theme, whatever they set here.
 
 ##### Multibars
 
 Multibars are colered bars for display inside of the multibar frame.  
-They will get scaled vertically to match the available invincibility frames / health at the respective moment.  
+They will get scaled vertically to match the available invincibility frames at the respective moment.  
 
-`healthbar` for the remaining health  
 `multibar_shake_bar` for remaining shake time
 `multibar_stop_bar` for remaining stop time
 `multibar_prestop_bar` for remaining pre-stop time
@@ -314,14 +277,11 @@ Configuration:
 
 ##### Time
 
-Refers to the `time` label and the time displayed.
-Time itself is drawn from the `time_numbers` tile map.
+Refers to the time displayed, which is always in the middle of the top.
+It is drawn from the `time_numbers` tile map.
 Configuration:
 ```
-"timeLabel_Scale": 1,
-"timeLabel_Pos": [640, -126],
 "time_Scale": 0.70,
-"time_Pos": [640, 8],
 ```
 
 ##### Spectator position
@@ -333,19 +293,11 @@ Configuration:
 "spectators_Pos": [546, 460],
 ```
 
-##### Player names
-
-The position and font size of the player names are configurable:
-```
-"name_Pos": [184, -108],
-"name_Font_Size": 20,
-```
-
 ##### Game Over text
 
 The position of the "game over" text.
 ```
-"gameover_text_Pos": [640, 60],
+"gameover_text_Pos": [640, 46],
 ```
 
 ##### Score
@@ -396,19 +348,10 @@ Configuration:
 "rating_Pos": [355, 206],
 ```
 
-##### Wins
+##### Health
 
-Refers to the `wins` label.  
-Win count itself is drawn from the `numbers_1P` and `numbers_2P` tile maps.  
-Configuration:
-```
-"winLabel_Scale": 1,
-"winLabel_Pos": [318, -246],
-"win_Scale": 0.75,
-"win_Pos": [260, -112],
-```
-
-In the current default config the win label is offscreen to align the wincounts with the background overlay instead.
+`heart` is drawn small beside the health below each stack that has more than 1 health.  
+Recommended size: 80x74px (2x resolution)
 
 ##### Moves
 
@@ -560,6 +503,18 @@ Give them in config.json with `textColors`, each as its red, green and blue from
 
 A color you leave out is the default theme's.  
 Only text in menus and boxes is written in these colors so far: numbers drawn from sprite fonts and a few screens that draw their text directly are not.
+
+### Team colors
+
+Win counts are written in the color of the team. Give the colors in config.json with `teamColors`, the first team's first, each as its red, green and blue from 0 to 1, and with `defaultTeamColor` the color of every team after those:
+
+```json
+"teamColors": [[0.51, 0.64, 1], [1, 0.54, 0.55], [0.45, 0.9, 0.5], [1, 0.85, 0.35]],
+"defaultTeamColor": [1, 1, 1]
+```
+
+The first team is the one at the left, which the local player is in. Without teammates, every player is a team.  
+A theme without `teamColors` or `defaultTeamColor` uses the default theme's.
 
 ### Character selection filters
 

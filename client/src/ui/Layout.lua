@@ -14,6 +14,7 @@ Layout.CENTER_HORIZONTALLY = {x = "center"}
 Layout.CENTER_VERTICALLY = {y = "center"}
 -- the least height of anything a touch picks, such as a menu row, Apple's 44 points
 Layout.TOUCH_TARGET_SIZE = 44
+Layout.CORNER_RADIUS = 8
 -- the floating rule of an element left out of its parent's flow, taking no room there, usually while it is hidden
 ---@type LayoutFloating
 Layout.OUT_OF_FLOW = {attachTo = "parent"}
@@ -41,13 +42,17 @@ function Layout.grow(min, max)
   return {type = "grow", min = min, max = max}
 end
 
--- The floating rule pinning a point of the element to the same point of its parent, moved by the offset
+-- The floating rule pinning a point of the element to the same point of its parent, or to another one, moved by the offset
 ---@param point LayoutAttachPoint
 ---@param x number?
 ---@param y number?
+---@param parentPoint LayoutAttachPoint? the same point when nil
 ---@return LayoutFloating
-function Layout.floatAt(point, x, y)
-  return {attachTo = "parent", attachPoints = {element = point, parent = point}, offset = {x = x or 0, y = y or 0}}
+function Layout.floatAt(point, x, y, parentPoint)
+  local attachPoints = {element = point, parent = parentPoint or point}
+  local offsetX = x or 0
+  local offsetY = y or 0
+  return {attachTo = "parent", attachPoints = attachPoints, offset = {x = offsetX, y = offsetY}}
 end
 
 -- Sizing rules fixing both axes

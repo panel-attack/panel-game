@@ -2,6 +2,7 @@ local ChallengeModePlayerStack = require("client.src.ChallengeModePlayerStack")
 local handleShortcuts = require("client.src.Shortcuts")
 local input = require("client.src.inputManager")
 local FileUtils = require("client.src.FileUtils")
+local Player = require("client.src.Player")
 local NotificationCenter = require("client.src.ui.NotificationCenter")
 local BugReport = require("client.src.BugReport")
 local UIElement = require("client.src.ui.UIElement")
@@ -185,9 +186,9 @@ local function testHoldingUpAndStartShowsHowFarTheHoldIs()
   holdUpAndStart(overlay, nil, 0.5)
   assert(#shown == 0, "Start alone should show no hold")
   holdUpAndStart(overlay, 0.25, 0.5)
-  assert(#shown == 1 and shown[1].progress == 0.25, "The hold should show a quarter of the way")
+  assert(#shown == 1 and shown[1].holdBar.fill.endFraction == 0.25, "The hold should show a quarter of the way")
   holdUpAndStart(overlay, 0.75, 1.0)
-  assert(#shown == 1 and shown[1].progress == 0.75, "The same card should show three quarters of the way")
+  assert(#shown == 1 and shown[1].holdBar.fill.endFraction == 0.75, "The same card should show three quarters of the way")
   holdUpAndStart(overlay, nil, 1.1)
   assert(#shown == 0, "Letting go should take the card away")
 
@@ -298,3 +299,20 @@ testHoldingUpAndStartInABugReportFromHelpOpensNoOther()
 testHoldingUpAndStartOpensABugReportOverAMatchThatCannotPause()
 testABugReportOpenedByHoldShowsTheFrameFromBeforeStartWentDown()
 testLettingGoOfStartReleasesTheCopiedFrame()
+
+local function testAltWithANumberChangesTheWinCounts()
+  local players = {Player("Left", 1), Player("Right", 2)}
+  local standIns = {{target = GAME, key = "battleRoom", value = {players = players}}}
+  local presses = {
+    {number = "1", left = 1, right = 0}, {number = "1", left = 2, right = 0}, {number = "3", left = 2, right = 1},
+    {number = "2", left = 1, right = 1}, {number = "4", left = 1, right = 0}, {number = "4", left = 1, right = 0},
+    {number = "3", left = 1, right = 1}, {number = "5", left = 0, right = 0}, {number = "2", left = 0, right = 0},
+  }
+  for i, press in ipairs(presses) do
+    withShortcutState({allKeys = {press.number}, pressed = {"Alt"}}, standIns, handleShortcuts)
+    local left, right = players[1]:getWinCountForDisplay(), players[2]:getWinCountForDisplay()
+    assert(left == press.left and right == press.right, "press " .. i .. ", Alt+" .. press.number .. ", left " .. left .. " and " .. right .. " wins")
+  end
+end
+
+testAltWithANumberChangesTheWinCounts()

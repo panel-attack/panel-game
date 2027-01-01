@@ -1,0 +1,10 @@
+{
+  "drawables": [
+    {
+      "children": [
+        {"ref": "UIStyles/BackingPanel.json#Box", "overrides": {"tint": [0.05, 0.05, 0.15], "alpha": 0.85}},
+        {"ref": "UIStyles/BackingPanel.json#BoxRim", "overrides": {"tint": [0.2, 0.8, 1], "alpha": 0.6}}
+      ]
+    }
+  ]
+}

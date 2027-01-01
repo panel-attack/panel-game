@@ -1,6 +1,5 @@
 -- TODO rename
 local FILENAME = "client/assets/localization.csv"
-local consts = require("common.engine.consts")
 local logger = require("common.lib.logger")
 local class = require("common.lib.class")
 local fileUtils = require("client.src.FileUtils")
@@ -35,10 +34,6 @@ end
 
 function Localization:get_language()
   return self.codes[self.lang_index]
-end
-
-function Localization.refresh_global_strings(self)
-  join_community_msg = loc("join_community" ,"\ndiscord." .. consts.SERVER_LOCATION)
 end
 
 function Localization.csv_line(line, acc)

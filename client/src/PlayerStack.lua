@@ -6,8 +6,6 @@ local TouchDataEncoding = require("common.data.TouchDataEncoding")
 local consts = require("common.engine.consts")
 local prof = require("common.lib.zoneProfiler")
 require("common.engine.checkMatches")
-local tableUtils = require("common.lib.tableUtils")
-local GameModes = require("common.data.GameModes")
 local ReplayV3 = require("common.data.ReplayV3")
 local TouchInputController = require("client.src.TouchInputController")
 local TouchInputDetector = require("client.src.TouchInputDetector")
@@ -15,20 +13,15 @@ local logger = require("common.lib.logger")
 require("client.src.analytics")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local MatchRules      = require("common.data.MatchRules")
-local LevelPresets = require("common.data.LevelPresets")
 local DebugSettings = require("client.src.debug.DebugSettings")
-local BackingPanel = require("client.src.ui.BackingPanel")
-local Layout = require("client.src.ui.Layout")
-local MenuCardTile = require("client.src.ui.MenuCardTile")
 ---@module "common.data.LevelData"
 
-local floor, min, max = math.floor, math.min, math.max
+local floor = math.floor
 
 ---@class PlayerStack : ClientStack, Signal
 ---@field engine Stack
 ---@field garbageTarget PlayerStack
 ---@field panels_dir string the id of the panel set id used for its shock garbage images
----@field poppedPanelIndex integer
 ---@field danger boolean if there is any panel in the two top-most visible rows
 ---@field danger_timer integer Decides the bounce frame while the column is in danger, increments and stops according to certain rules
 ---@field danger_col boolean[] Tracks for each column if it is considered in danger for the danger animation. Danger means high rows being filled in that column.
@@ -37,7 +30,6 @@ local floor, min, max = math.floor, math.min, math.max
 ---@field swapHint {row: integer, column: integer, swapCount: integer}? the pair a puzzle hint asks a touch player to swap, until their next swap
 ---@field level integer? the level of a player in the modern style
 ---@field difficulty integer? the difficulty of a player in the classic style
----@field difficultyPanel BackingPanel? the panel naming the classic difficulty, created when it is first drawn
 
 -- A client side stack that wraps an engine Stack
 -- engine functionality is masked by wrapping the relevant functions and fields Match interfaces with
@@ -50,11 +42,9 @@ function(self, args)
   self = self
   assert(args.player)
   self.player = args.player
-  self.stackInteraction = args.stackInteraction
 
   assert(self.engine.TYPE == "Stack")
   self.engine.is_local = self.player.isLocal
-  self.engine:connectSignal("panelLanded", self, self.onPanelLand)
   self.engine:connectSignal("panelPop", self, self.onPanelPop)
   self.engine:connectSignal("matched", self, self.onEngineMatched)
   self.engine:connectSignal("cursorMoved", self, self.onCursorMoved)
@@ -62,13 +52,13 @@ function(self, args)
   self.engine:connectSignal("swapDenied", self, self.onSwapDenied)
   self.engine:connectSignal("gameOver", self, self.onGameOver)
   self.engine:connectSignal("newRow", self, self.onNewRow)
+  self.engine:connectSignal("garbageDropped", self, self.onGarbageDropped)
   self.engine:connectSignal("finishedRun", self, self.onRun)
   self.engine:connectSignal("rollbackPerformed", self, self.onRollback)
   self.engine:connectSignal("rollbackSaved", self, self.onRollbackSaved)
   self.engine:connectSignal("chainEnded", self, self.onChainEnded)
 
   self.analytic = AnalyticsInstance(self.is_local, self.engine.tally, self.engine.levelData.garbageSent)
-  self.drawsAnalytics = true
 
   -- level and difficulty only for icon display and score saving, all actual data is in levelData
   self.difficulty = args.difficulty
@@ -85,25 +75,10 @@ function(self, args)
 
   self.danger_col = {false, false, false, false, false, false}
   self.danger_timer = 0
+  self.garbageSenders = {}
 
   self.multiBarFrameCount = self:calculateMultibarFrameCount()
 
-  -- sfx
-  -- index used for picking a pop sound
-  self.poppedPanelIndex = 1
-  self.lastPopLevelPlayed = 1
-  self.lastPopIndexPlayed = 1
-  self.sfx_land = false
-  self.sfx_garbage_thud = 0
-  self.sfxSwap = false
-  self.sfxCursorMove = false
-  self.sfxGarbageMatch = false
-  self.sfxFanfare = 0
-  self.sfxPop = false
-  self.sfxGarbagePop = 0
-
-  self.taunt_up = nil -- will hold an index
-  self.taunt_down = nil -- will hold an index
   self.taunt_queue = Queue()
 end,
 ClientStack)
@@ -112,26 +87,17 @@ ClientStack)
 --- Callbacks from engine subscriptions ---
 -------------------------------------------
 
-function PlayerStack:onEngineMatched(engine, attackGfxOrigin, isChainLink, comboSize, metalCount, garbagePanelCount)
+function PlayerStack:onEngineMatched(engine, attackGfxOrigin, isChainLink, comboSize, metalCount)
   self:enqueueCards(attackGfxOrigin, isChainLink, comboSize)
-  if isChainLink or comboSize > 3 or metalCount > 0 then
-    self:queueAttackSoundEffect(isChainLink, engine.chain_counter, comboSize, metalCount)
-  end
 
   self.analytic:register_destroyed_panels(comboSize)
 
   for _ = 1, engine.getMetalBlockCount(metalCount, engine.levelData.garbageSent) do
     self.analytic:registerShock()
   end
-
-  if garbagePanelCount > 0 then
-    self:onGarbageMatched(garbagePanelCount)
-  end
 end
 
 function PlayerStack:onGameOver(engine)
-  SoundController:playSfx(themes[config.theme].sounds.game_over)
-
   if self.canvas then
     local popsize = "small"
     local panels = engine.panels
@@ -153,9 +119,6 @@ function PlayerStack:onPanelPop(panel)
     if config.popfx == true then
       self:enqueue_popfx(panel.column, panel.row, self.popSizeThisFrame)
     end
-    if self:canPlaySfx() then
-      self.sfxGarbagePop = panel.pop_index
-    end
   else
     if config.popfx == true then
       if (panel.combo_size > 6) or self.engine.chain_counter > 1 then
@@ -169,74 +132,37 @@ function PlayerStack:onPanelPop(panel)
       end
       self:enqueue_popfx(panel.column, panel.row, self.popSizeThisFrame)
     end
-
-    if self:canPlaySfx() then
-      self.sfxPop = true
-    end
-    self.poppedPanelIndex = panel.combo_index
-  end
-end
-
----@param panel Panel
-function PlayerStack:onPanelLand(panel)
-  if panel.isGarbage then
-    if panel.shake_time
-    -- only parts of the garbage that are on the visible board can be considered for shake
-    and panel.row <= self.engine.height then
-    --runtime optimization to not repeatedly update shaketime for the same piece of garbage
-    if not tableUtils.contains(self.engine.garbageLandedThisFrame, panel.garbageId) then
-      if self:canPlaySfx() then
-        if panel.height > 3 then
-          self.sfx_garbage_thud = 3
-        else
-          self.sfx_garbage_thud = panel.height
-        end
-      end
-    end
-  end
-  else
-    if panel.state == "falling" and self:canPlaySfx() then
-      self.sfx_land = true
-    end
   end
 end
 
 function PlayerStack:onCursorMoved(previousRow, previousCol)
-  local playMoveSounds = true -- set this to false to disable move sounds for debugging
   local engine = self.engine
-  if (playMoveSounds and (engine.cur_timer == 0 or engine.cur_timer == engine.cur_wait_time) and (engine.cur_row ~= previousRow or engine.cur_col ~= previousCol)) then
-    if self:canPlaySfx() then
-      self.sfxCursorMove = true
-    end
-    if engine.cur_timer ~= engine.cur_wait_time then
-      self.analytic:register_move()
-    end
+  local hasMoved = engine.cur_row ~= previousRow or engine.cur_col ~= previousCol
+  if hasMoved and engine.cur_timer == 0 and engine.cur_wait_time ~= 0 then
+    self.analytic:register_move()
   end
 end
 
--- Plays the fanfare for the chain and counts it in the analytics
+-- Counts the chain in the analytics
 ---@param chainSize integer
 ---@param rowsSent integer
 function PlayerStack:onChainEnded(chainSize, rowsSent)
-  if self:canPlaySfx() then
-    self.sfxFanfare = chainSize
-  end
   self.analytic:register_chain(chainSize, rowsSent)
 end
 
 function PlayerStack:onPanelsSwapped()
-  if self:canPlaySfx() then
-    self.sfxSwap = true
-  end
   self.analytic:register_swap()
 end
 
 function PlayerStack:onSwapDenied()
 end
 
-function PlayerStack:onGarbageMatched(garbagePanelCount)
-  if self:canPlaySfx() then
-    self.sfxGarbageMatch = true
+-- Notes who sent a block of garbage that drops. After a rollback the block drops again with the same garbageId.
+---@param garbage Garbage
+---@param garbageId integer
+function PlayerStack:onGarbageDropped(garbage, garbageId)
+  if garbage.senderIndex then
+    self.garbageSenders[garbageId] = self.garbageSourcesByIndex[garbage.senderIndex]
   end
 end
 
@@ -262,16 +188,12 @@ end
 
 --- callback for operations to run after each single run of the engine Stack
 function PlayerStack:onRun()
-  self:processTaunts()
-
-  self:playSfx()
-
   self:update_popfxs()
   self:update_cards()
 
   self.popSizeThisFrame = "small"
   self:updateDangerBounce()
-  self:updateDangerMusic()
+  self.danger_music = self:shouldPlayDangerMusic()
 
   -- we don't want to refresh analytics display every frame to prevent rapid flickering, only once per second
   if self.engine.clock > 0 and self.engine.clock > self.engine.lastRollbackFrame and self.engine.clock % 60 == 0 then
@@ -782,7 +704,7 @@ function PlayerStack:drawDebug()
 
     local input = engine.input_state
 
-    if input or self.taunt_up or self.taunt_down then
+    if input then
       local iraise, iswap, iup, idown, ileft, iright
       if engine.inputMethod == "touch" then
         iraise, _, _ = TouchDataEncoding.latinStringToTouchData(input, engine.width)
@@ -807,12 +729,6 @@ function PlayerStack:drawDebug()
       end
       if iright then
         inputs_to_print = inputs_to_print .. "\nright"
-      end
-      if self.taunt_down then
-        inputs_to_print = inputs_to_print .. "\ntaunt_down"
-      end
-      if self.taunt_up then
-        inputs_to_print = inputs_to_print .. "\ntaunt_up"
       end
       if engine.inputMethod == "touch" then
         inputs_to_print = inputs_to_print .. self.touchInputDetector:debugString()
@@ -909,20 +825,9 @@ function PlayerStack:render(matchEnded, xOffset, yOffset)
 
   self:setDrawArea(xOffset, yOffset)
   self:drawCharacter()
-  local garbageCharacter
-  local metalPanelSet
-
-  if not self.garbageSource then
-    garbageCharacter = self.character
-    metalPanelSet = panels[self.panels_dir]
-  else
-    garbageCharacter = self.garbageSource.character
-    metalPanelSet = panels[self.garbageSource.panels_dir]
-  end
-
   local shakeOffset = self:currentShakeOffset() / self.gfxScale
 
-  self:drawPanels(garbageCharacter, metalPanelSet, shakeOffset)
+  self:drawPanels(shakeOffset)
   self:drawFrame()
   self:drawWall(shakeOffset, self.engine.height)
   self:render_cursor(shakeOffset, matchEnded)
@@ -945,18 +850,12 @@ function PlayerStack:renderEffects()
   self:drawDebug()
 end
 
-function PlayerStack:drawRating()
-  local rating
-  if self.player.rating and tonumber(self.player.rating) then
-    rating = self.player.rating
-  elseif DebugSettings.showStackDebugInfo() then
-    rating = 1544 + self.player.playerNumber
+function PlayerStack:getRating()
+  local rating = tonumber(self.player.rating)
+  if not rating and DebugSettings.showStackDebugInfo() then
+    return 1544 + self.player.playerNumber
   end
-
-  if rating then
-    self:drawLabel(self.assets.rating, self.theme.ratingLabel_Pos, self.theme.ratingLabel_Scale, true)
-    self:drawNumber(rating, self.theme.rating_Pos, self.theme.rating_Scale, true)
-  end
+  return rating
 end
 
 -- Draw the stacks cursor
@@ -1036,248 +935,30 @@ function PlayerStack:drawSwapHint(shake)
   end
 end
 
--- Draw the stop time and healthbars
-function PlayerStack:drawMultibar()
+-- Returns how much health the stack starts with, as its level sets it
+---@return integer
+function PlayerStack:getMaxHealth()
+  return self.engine.levelData.maxHealth
+end
+
+function PlayerStack:getSurvivalTimes()
   local engine = self.engine
-  local stop_time = engine.stop_time
-  local shake_time = engine.shake_time
-
-  if self.theme.multibar_is_absolute then
-    -- absolute multibar is *only* supported for v3 themes
-    self:drawAbsoluteMultibar(stop_time, shake_time, engine.pre_stop_time)
-  else
-    self:drawRelativeMultibar(stop_time, shake_time)
-  end
+  return engine.stop_time, engine.shake_time, engine.pre_stop_time
 end
 
-function PlayerStack:drawRelativeMultibar(stop_time, shake_time)
-  local engine = self.engine
-  self:drawLabel(self.assets.multibar.frameRelative, self.theme.healthbar_frame_Pos, self.theme.healthbar_frame_Scale)
-
-  local healthbar = engine.health * (self.assets.multibar.health:getHeight() / engine.levelData.maxHealth)
-  self.healthQuad:setViewport(0, self.assets.multibar.health:getHeight() - healthbar, self.assets.multibar.health:getWidth(), healthbar)
-  local x = self:elementOriginXWithOffset(self.theme.healthbar_Pos, false) / self.gfxScale
-  local y = self:elementOriginYWithOffset(self.theme.healthbar_Pos, false) + (self.assets.multibar.health:getHeight() - healthbar) / self.gfxScale
-  drawQuadGfxScaled(self, self.assets.multibar.health, self.healthQuad, x, y, self.theme.healthbar_Rotate, self.theme.healthbar_Scale, self.theme.healthbar_Scale, 0, 0, self.multiplication)
-
-  if engine.pre_stop_time == 0 or self.maxPrestop == nil then
-    self.maxPrestop = 0
-  end
-  if engine.pre_stop_time > self.maxPrestop then
-    self.maxPrestop = engine.pre_stop_time
-  end
-
-  if stop_time == 0 or self.maxStop == nil then
-    self.maxStop = 0
-  end
-  if stop_time > self.maxStop then
-    self.maxStop = stop_time
-  end
-
-  local multi_shake_bar, multi_stop_bar, multi_prestop_bar = 0, 0, 0
-  if engine.peak_shake_time > 0 and shake_time >= engine.pre_stop_time + stop_time then
-    multi_shake_bar = shake_time * (self.assets.multibar.shake:getHeight() / engine.peak_shake_time) * 3
-  end
-  if self.maxStop > 0 and shake_time < engine.pre_stop_time + stop_time then
-    multi_stop_bar = stop_time * (self.assets.multibar.stop:getHeight() / self.maxStop) * 1.5
-  end
-  if self.maxPrestop > 0 and shake_time < engine.pre_stop_time + stop_time then
-    multi_prestop_bar = engine.pre_stop_time * (self.assets.multibar.preStop:getHeight() / self.maxPrestop) * 1.5
-  end
-  self.multi_shakeQuad:setViewport(0, self.assets.multibar.shake:getHeight() - multi_shake_bar, self.assets.multibar.shake:getWidth(), multi_shake_bar)
-  self.multi_stopQuad:setViewport(0, self.assets.multibar.stop:getHeight() - multi_stop_bar, self.assets.multibar.stop:getWidth(), multi_stop_bar)
-  self.multi_prestopQuad:setViewport(0, self.assets.multibar.preStop:getHeight() - multi_prestop_bar, self.assets.multibar.preStop:getWidth(), multi_prestop_bar)
-
-  x = self:elementOriginXWithOffset(self.theme.multibar_Pos, false)
-  y = self:elementOriginYWithOffset(self.theme.multibar_Pos, false)
-  if self.assets.multibar.shake then
-    GraphicsUtil.drawQuad(self.assets.multibar.shake, self.multi_shakeQuad, x, y + self.assets.multibar.shake:getHeight() - multi_shake_bar, 0, self.theme.multibar_Scale, self.theme.multibar_Scale, 0, 0, self.multiplication)
-  end
-  if self.assets.multibar.stop then
-    GraphicsUtil.drawQuad(self.assets.multibar.stop, self.multi_stopQuad, x, y - multi_shake_bar + self.assets.multibar.stop:getHeight() - multi_stop_bar, 0, self.theme.multibar_Scale, self.theme.multibar_Scale, 0, 0, self.multiplication)
-  end
-  if self.assets.multibar.preStop then
-    GraphicsUtil.drawQuad(self.assets.multibar.preStop, self.multi_prestopQuad, x, y - multi_shake_bar + multi_stop_bar + self.assets.multibar.preStop:getHeight() - multi_prestop_bar, 0, self.theme.multibar_Scale, self.theme.multibar_Scale, 0, 0, self.multiplication)
-  end
+function PlayerStack:getScore()
+  return self.engine.score
 end
 
-function PlayerStack:drawScore()
-  self:drawLabel(self.assets.score, self.theme.scoreLabel_Pos, self.theme.scoreLabel_Scale)
-  self:drawNumber(self.engine.score, self.theme.score_Pos, self.theme.score_Scale)
+function PlayerStack:getSpeed()
+  return self.engine.speed
 end
 
-function PlayerStack:drawSpeed()
-  self:drawLabel(self.assets.speed, self.theme.speedLabel_Pos, self.theme.speedLabel_Scale)
-  self:drawNumber(self.engine.speed, self.theme.speed_Pos, self.theme.speed_Scale)
-end
-
-local UNSCALED_LEVEL_WIDTH, UNSCALED_LEVEL_HEIGHT = 28, 26
-local DIFFICULTY_PANEL_WIDTH = 100
-
--- Draws the level, or the name of the difficulty in its place for a stack played at a classic difficulty
-function PlayerStack:drawLevel()
-  if self.level then
-    self:drawLabel(self.assets.level, self.theme.levelLabel_Pos, self.theme.levelLabel_Scale)
-
-    local x = self:elementOriginXWithOffset(self.theme.level_Pos, false)
-    local y = self:elementOriginYWithOffset(self.theme.level_Pos, false)
-    local levelAtlas = self.assets.levelAtlas
-    GraphicsUtil.drawQuad(levelAtlas.image, levelAtlas.quads[self.level], x, y, 0, UNSCALED_LEVEL_WIDTH / levelAtlas.charWidth * self.theme.level_Scale, UNSCALED_LEVEL_HEIGHT / levelAtlas.charHeight * self.theme.level_Scale, 0, 0, self.multiplication)
-  elseif self.difficulty then
-    self:drawDifficulty()
+function PlayerStack:getSwapsLeft()
+  local swapLimit = self.engine.stackOverConditions[MatchRules.StackOverConditions.SWAPS]
+  if swapLimit then
+    return swapLimit - self.engine.swapCount
   end
-end
-
--- Returns the panel naming the difficulty, a tile of the menu's cards on the plate the menu puts under text over a picture
----@param difficulty integer
----@return BackingPanel
-function PlayerStack.createDifficultyPanel(difficulty)
-  local panel = BackingPanel({layoutRules = {sizing = {horizontal = Layout.fixed(DIFFICULTY_PANEL_WIDTH), vertical = Layout.FIT}}})
-  local name = loc(LevelPresets.CLASSIC_DIFFICULTY_NAME_KEYS[difficulty])
-  local tile = MenuCardTile({caption = "difficulty", value = name, centersText = true})
-  tile:setLayoutRule("padding", MenuCardTile.NARROW_PADDING)
-  panel:addChild(tile)
-  return panel
-end
-
--- Draws the difficulty's panel centered on where the level's label and number would be
-function PlayerStack:drawDifficulty()
-  local difficultyPanel = self.difficultyPanel or PlayerStack.createDifficultyPanel(self.difficulty)
-  self.difficultyPanel = difficultyPanel
-  difficultyPanel:layOut()
-
-  local levelScale = self.theme.level_Scale
-  local centerX = self:elementOriginXWithOffset(self.theme.level_Pos, false) + self.mirror_x * UNSCALED_LEVEL_WIDTH / 2 * levelScale
-  local top = self:elementOriginYWithOffset(self.theme.levelLabel_Pos, false)
-  local bottom = self:elementOriginYWithOffset(self.theme.level_Pos, false) + UNSCALED_LEVEL_HEIGHT * levelScale
-  local rect = difficultyPanel.layoutRect
-  love.graphics.push("transform")
-  love.graphics.translate(math.round(centerX - rect.width / 2), math.round((top + bottom - rect.height) / 2))
-  difficultyPanel:draw()
-  love.graphics.pop()
-end
-
-function PlayerStack:drawAnalyticData()
-  if not config.enable_analytics or not self.drawsAnalytics then
-    return
-  end
-
-  local analytic = self.analytic
-  local backgroundPadding = 18
-  local paddingToAnalytics = 16
-  local width = 160
-  local height = 600
-  local x = paddingToAnalytics + backgroundPadding
-  if self.renderIndex == 2 then
-    x = consts.CANVAS_WIDTH - paddingToAnalytics - width + backgroundPadding
-  end
-  local y = self.frameOriginY * self.gfxScale + backgroundPadding
-
-  local iconToTextSpacing = 30
-  local nextIconIncrement = 30
-  local column2Distance = 70
-
-  local fontIncrement = 8
-  local iconSize = 24
-  local icon_width
-  local icon_height
-
-  local font = GraphicsUtil.getGlobalFontWithSize(GraphicsUtil.fontSize + fontIncrement)
-  GraphicsUtil.setFont(font)
-  GraphicsUtil.drawRectangle("fill", x - backgroundPadding , y - backgroundPadding, width, height, 0, 0, 0, 0.5)
-
-  panels[self.panels_dir]:drawPanelFrame(1, "face", x, y, iconSize)
-  GraphicsUtil.printf(analytic.data.destroyed_panels, x + iconToTextSpacing, y - 2, consts.CANVAS_WIDTH, "left", nil, 1)
-
-  y = y + nextIconIncrement
-
-
-
-  icon_width, icon_height = self.character.images.face:getDimensions()
-  GraphicsUtil.draw(self.character.images.face, x, y, 0, iconSize / icon_width, iconSize / icon_height)
-  GraphicsUtil.printf(analytic.data.sent_garbage_lines, x + iconToTextSpacing, y - 2, consts.CANVAS_WIDTH, "left", nil, 1)
-
-  y = y + nextIconIncrement
-
-  icon_width, icon_height = self.theme.images.IMG_gpm:getDimensions()
-  GraphicsUtil.draw(self.theme.images.IMG_gpm, x, y, 0, iconSize / icon_width, iconSize / icon_height)
-  GraphicsUtil.printf(analytic.lastGPM .. "/m", x + iconToTextSpacing, y - 2, consts.CANVAS_WIDTH, "left", nil, 1)
-
-  y = y + nextIconIncrement
-
-  icon_width, icon_height = self.theme.images.IMG_cursorCount:getDimensions()
-  GraphicsUtil.draw(self.theme.images.IMG_cursorCount, x, y, 0, iconSize / icon_width, iconSize / icon_height)
-  GraphicsUtil.printf(analytic.data.move_count, x + iconToTextSpacing, y - 2, consts.CANVAS_WIDTH, "left", nil, 1)
-
-  y = y + nextIconIncrement
-
-  if self.theme.images.IMG_swap then
-    icon_width, icon_height = self.theme.images.IMG_swap:getDimensions()
-    GraphicsUtil.draw(self.theme.images.IMG_swap, x, y, 0, iconSize / icon_width, iconSize / icon_height)
-  end
-  GraphicsUtil.printf(analytic.data.swap_count, x + iconToTextSpacing, y - 2, consts.CANVAS_WIDTH, "left", nil, 1)
-
-  y = y + nextIconIncrement
-
-  if self.theme.images.IMG_apm then
-    icon_width, icon_height = self.theme.images.IMG_apm:getDimensions()
-    GraphicsUtil.draw(self.theme.images.IMG_apm, x, y, 0, iconSize / icon_width, iconSize / icon_height)
-  end
-  GraphicsUtil.printf(analytic.lastAPM .. "/m", x + iconToTextSpacing, y - 2, consts.CANVAS_WIDTH, "left", nil, 1)
-
-  y = y + nextIconIncrement
-
-
-
-  -- preserve the offset for combos as chains and combos are drawn in columns side by side
-  local yCombo = y
-
-  local chainCountAboveLimit = analytic:compute_above_chain_card_limit(self.theme.chainCardLimit)
-
-  for i = 2, self.theme.chainCardLimit do
-    if analytic.data.reached_chains[i] and analytic.data.reached_chains[i] > 0 then
-      local cardImage = self.theme:chainImage(i)
-      if cardImage then
-        icon_width, icon_height = cardImage:getDimensions()
-        GraphicsUtil.draw(cardImage, x, y, 0, iconSize / icon_width, iconSize / icon_height)
-        GraphicsUtil.printf(analytic.data.reached_chains[i], x + iconToTextSpacing, y - 2, consts.CANVAS_WIDTH, "left", nil, 1)
-        y = y + nextIconIncrement
-      end
-    end
-  end
-
-  if chainCountAboveLimit > 0 then
-    local cardImage = self.theme:chainImage(0)
-    GraphicsUtil.draw(cardImage, x, y, 0, iconSize / icon_width, iconSize / icon_height)
-    GraphicsUtil.printf(chainCountAboveLimit, x + iconToTextSpacing, y - 2, consts.CANVAS_WIDTH, "left", nil, 1)
-  end
-
-  local xCombo = x + column2Distance
-
-  for i = 4, 72 do
-    if analytic.data.used_combos[i] and analytic.data.used_combos[i] > 0 then
-      local cardImage = self.theme:comboImage(i)
-      if cardImage then
-        icon_width, icon_height = cardImage:getDimensions()
-        GraphicsUtil.draw(cardImage, xCombo, yCombo, 0, iconSize / icon_width, iconSize / icon_height)
-        GraphicsUtil.printf(analytic.data.used_combos[i], xCombo + iconToTextSpacing, yCombo - 2, consts.CANVAS_WIDTH, "left", nil, 1)
-        yCombo = yCombo + nextIconIncrement
-      end
-    end
-  end
-
-  GraphicsUtil.setFont(GraphicsUtil.getGlobalFont())
-end
-
-function PlayerStack:drawMoveCount()
-  local moveNumber
-  self:drawLabel(self.assets.moves, GAME.theme.moveLabel_Pos, GAME.theme.moveLabel_Scale, false, true)
-  if self.engine.stackOverConditions[MatchRules.StackOverConditions.SWAPS] then
-    moveNumber = self.engine.stackOverConditions[MatchRules.StackOverConditions.SWAPS] - self.engine.swapCount
-  else
-    moveNumber = self.engine.swapCount
-  end
-  self:drawNumber(moveNumber, themes[config.theme].move_Pos, themes[config.theme].move_Scale, true)
 end
 
 local function shouldFlashForFrame(frame)
@@ -1286,15 +967,19 @@ local function shouldFlashForFrame(frame)
   return frame % (flashFrames * 2) < flashFrames
 end
 
----@param garbageCharacter Character
----@param metalPanelSet Panels
-function PlayerStack:drawPanels(garbageCharacter, metalPanelSet, shakeOffset)
+-- Returns the stack whose art the garbage a panel is part of is drawn with: its sender, or the stack itself if nobody sent it.
+---@param panel Panel
+---@return ClientStack
+function PlayerStack:getGarbageArtSource(panel)
+  return self.garbageSenders[panel.garbageId] or self
+end
+
+-- Draws every panel and garbage of the stack
+---@param shakeOffset number how far up garbage that landed shakes the stack
+function PlayerStack:drawPanels(shakeOffset)
   prof.push("Stack:drawPanels")
   local panelSet = panels[self.panels_dir]
   panelSet:prepareDraw()
-
-  local metall_w, metall_h = metalPanelSet.images.metals.left:getDimensions()
-  local metalr_w, metalr_h = metalPanelSet.images.metals.right:getDimensions()
 
   for row = 0, self.engine.height do
     for col = self.engine.width, 1, -1 do
@@ -1303,60 +988,7 @@ function PlayerStack:drawPanels(garbageCharacter, metalPanelSet, shakeOffset)
       local draw_y = 4 + (11 - (row)) * 16 + self.engine.displacement - shakeOffset
       if panel.color ~= 0 and panel.state ~= "popped" then
         if panel.isGarbage then
-
-          -- this is the bottom right corner panel, meaning the first that will reappear when popping
-          if panel.x_offset == (panel.width - 1) and panel.y_offset == 0 then
-            if panel.state ~= "matched" or panel.timer <= panel.pop_time then
-              if panel.metal then
-                metalPanelSet:drawMetalGarbage(draw_x, draw_y, panel.width, self.gfxScale)
-              else
-                -- any chain where the face is situated above row 12 is going to look the same so there is no need to render it accurately
-                -- filler sprites at the bottom of the garbage alternate in a sequence of 4 so we can use a block with the same pattern
-                local drawHeight = math.min(panel.height, 28 + panel.height % 4)
-                local garbageX = draw_x - (panel.width - 1) * 16
-                local garbageY = draw_y - (drawHeight - 1) * 16
-
----@diagnostic disable-next-line: param-type-mismatch
-                garbageCharacter:drawGarbage(garbageX, garbageY, panel.width, drawHeight, self.gfxScale)
-              end
-            end
-          end
-
-          if panel.state == "matched" then
-            local flash_time = panel.initial_time - panel.timer
-            if flash_time >= self.engine.levelData.frameConstants.FLASH then
-              if panel.timer > panel.pop_time then
-                if panel.metal then
-                  drawGfxScaled(self, metalPanelSet.images.metals.left, draw_x, draw_y, 0, 8 / metall_w, 16 / metall_h)
-                  drawGfxScaled(self, metalPanelSet.images.metals.right, draw_x + 8, draw_y, 0, 8 / metalr_w, 16 / metalr_h)
-                else
-                  local popped_w, popped_h = garbageCharacter.images.pop:getDimensions()
-                  drawGfxScaled(self, garbageCharacter.images.pop, draw_x, draw_y, 0, 16 / popped_w, 16 / popped_h)
-                end
-              elseif panel.y_offset == -1 then
-                panelSet:addToDraw(panel, draw_x, draw_y, self.gfxScale, self.danger_col, self.danger_timer, self.engine.stop_time)
-              end
-            else
-              if shouldFlashForFrame(flash_time) == false then
-                if panel.metal then
-                  drawGfxScaled(self, metalPanelSet.images.metals.left, draw_x, draw_y, 0, 8 / metall_w, 16 / metall_h)
-                  drawGfxScaled(self, metalPanelSet.images.metals.right, draw_x + 8, draw_y, 0, 8 / metalr_w, 16 / metalr_h)
-                else
-                  local popped_w, popped_h = garbageCharacter.images.pop:getDimensions()
-                  drawGfxScaled(self, garbageCharacter.images.pop, draw_x, draw_y, 0, 16 / popped_w, 16 / popped_h)
-                end
-              else
-                local flashImage
-                if panel.metal then
-                  flashImage = metalPanelSet.images.metals.flash
-                else
-                  flashImage = garbageCharacter.images.flash
-                end
-                local flashed_w, flashed_h = flashImage:getDimensions()
-                drawGfxScaled(self, flashImage, draw_x, draw_y, 0, 16 / flashed_w, 16 / flashed_h)
-              end
-            end
-          end
+          self:drawGarbagePanel(panel, draw_x, draw_y, panelSet)
         else
           panelSet:addToDraw(panel, draw_x, draw_y, self.gfxScale, self.danger_col, self.danger_timer, self.engine.stop_time)
         end
@@ -1368,85 +1000,80 @@ function PlayerStack:drawPanels(garbageCharacter, metalPanelSet, shakeOffset)
   prof.pop("Stack:drawPanels")
 end
 
+-- Draws one panel's part of a garbage. The panel at the garbage's bottom right corner draws all of it.
+---@param panel Panel
+---@param x number
+---@param y number
+---@param panelSet Panels the set to draw the panel hidden in the garbage with
+function PlayerStack:drawGarbagePanel(panel, x, y, panelSet)
+  local artSource = self:getGarbageArtSource(panel)
+
+  local isBottomRightCorner = panel.x_offset == panel.width - 1 and panel.y_offset == 0
+  if isBottomRightCorner then
+    if panel.state ~= "matched" or panel.timer <= panel.pop_time then
+      if panel.metal then
+        panels[artSource.panels_dir]:drawMetalGarbage(x, y, panel.width, self.gfxScale)
+      else
+        -- any chain where the face is situated above row 12 is going to look the same so there is no need to render it accurately
+        -- filler sprites at the bottom of the garbage alternate in a sequence of 4 so we can use a block with the same pattern
+        local drawHeight = math.min(panel.height, 28 + panel.height % 4)
+        local garbageX = x - (panel.width - 1) * 16
+        local garbageY = y - (drawHeight - 1) * 16
+
+---@diagnostic disable-next-line: param-type-mismatch
+        artSource.character:drawGarbage(garbageX, garbageY, panel.width, drawHeight, self.gfxScale)
+      end
+    end
+  end
+
+  if panel.state == "matched" then
+    local flash_time = panel.initial_time - panel.timer
+    if flash_time >= self.engine.levelData.frameConstants.FLASH then
+      if panel.timer > panel.pop_time then
+        self:drawMatchedGarbagePanel(panel, x, y, artSource)
+      elseif panel.y_offset == -1 then
+        panelSet:addToDraw(panel, x, y, self.gfxScale, self.danger_col, self.danger_timer, self.engine.stop_time)
+      end
+    elseif shouldFlashForFrame(flash_time) == false then
+      self:drawMatchedGarbagePanel(panel, x, y, artSource)
+    else
+      local flashImage
+      if panel.metal then
+        flashImage = panels[artSource.panels_dir].images.metals.flash
+      else
+        flashImage = artSource.character.images.flash
+      end
+      local flashed_w, flashed_h = flashImage:getDimensions()
+      drawGfxScaled(self, flashImage, x, y, 0, 16 / flashed_w, 16 / flashed_h)
+    end
+  end
+end
+
+-- Draws a panel of matched garbage that hasn't popped yet.
+---@param panel Panel
+---@param x number
+---@param y number
+---@param artSource ClientStack
+function PlayerStack:drawMatchedGarbagePanel(panel, x, y, artSource)
+  if panel.metal then
+    local metals = panels[artSource.panels_dir].images.metals
+    local metall_w, metall_h = metals.left:getDimensions()
+    local metalr_w, metalr_h = metals.right:getDimensions()
+    drawGfxScaled(self, metals.left, x, y, 0, 8 / metall_w, 16 / metall_h)
+    drawGfxScaled(self, metals.right, x + 8, y, 0, 8 / metalr_w, 16 / metalr_h)
+  else
+    local popImage = artSource.character.images.pop
+    local popped_w, popped_h = popImage:getDimensions()
+    drawGfxScaled(self, popImage, x, y, 0, 16 / popped_w, 16 / popped_h)
+  end
+end
+
 
 ----------------------------------------------------------------
 --- Functions to be converted to PlayerStack use over engine ---
 ---   this will primarily consist of SFX related functions   ---
 ----------------------------------------------------------------
 
-
-function PlayerStack:playSfx()
-  if self:canPlaySfx() then
-    if self.sfxSwap then
-      SoundController:playSfx(themes[config.theme].sounds.swap)
-      self.sfxSwap = false
-    end
-    if self.sfxCursorMove then
-      -- in versus, as in TA, a cursor move makes no sound while the swap sound plays
-      if not (self.stackInteraction ~= GameModes.StackInteractions.NONE and themes[config.theme].sounds.swap:isPlaying()) and not self.engine.do_countdown then
-        SoundController:playSfx(themes[config.theme].sounds.cur_move)
-      end
-      self.sfxCursorMove = false
-    end
-    if self.sfx_land then
-      SoundController:playSfx(themes[config.theme].sounds.land)
-      self.sfx_land = false
-    end
-    if self.combo_chain_play then
-      SoundController:stopSfx(themes[config.theme].sounds.land)
-      -- and cancel it because an attack is performed on the exact same frame (takes priority)
-      self.sfx_land = false
-      SoundController:stopSfx(themes[config.theme].sounds.pops[self.lastPopLevelPlayed][self.lastPopIndexPlayed])
-      self:playQueuedAttackSound()
-    end
-    if self.sfxGarbageMatch then
-      self.character:playGarbageMatchSfx()
-      self.sfxGarbageMatch = false
-    end
-    if self.sfxFanfare == 0 then
-    elseif self.sfxFanfare >= 6 then
-      SoundController:playSfx(themes[config.theme].sounds.fanfare3)
-    elseif self.sfxFanfare >= 5 then
-      SoundController:playSfx(themes[config.theme].sounds.fanfare2)
-    elseif self.sfxFanfare >= 4 then
-      SoundController:playSfx(themes[config.theme].sounds.fanfare1)
-    end
-    self.sfxFanfare = 0
-    if self.sfx_garbage_thud >= 1 and self.sfx_garbage_thud <= 3 then
-      local interrupted_thud = nil
-      for i = 1, 3 do
-        if themes[config.theme].sounds.garbage_thud[i]:isPlaying() and self.engine.shake_time > self.engine.prev_shake_time then
-          SoundController:stopSfx(themes[config.theme].sounds.garbage_thud[i])
-          interrupted_thud = i
-        end
-      end
-      if interrupted_thud and interrupted_thud > self.sfx_garbage_thud then
-        SoundController:playSfx(themes[config.theme].sounds.garbage_thud[interrupted_thud])
-      else
-        SoundController:playSfx(themes[config.theme].sounds.garbage_thud[self.sfx_garbage_thud])
-      end
-      if interrupted_thud == nil then
-        self.character:playGarbageLandSfx()
-      end
-      self.sfx_garbage_thud = 0
-    end
-    if self.sfxPop or self.sfxGarbagePop > 0 then
-      local popLevel = min(max(self.engine.chain_counter, 1), 4)
-      local popIndex = 1
-      if self.sfxGarbagePop > 0 then
-        popIndex = min(self.sfxGarbagePop + self.poppedPanelIndex, 10)
-      else
-        popIndex = min(self.poppedPanelIndex, 10)
-      end
-      SoundController:stopSfx(themes[config.theme].sounds.pops[self.lastPopLevelPlayed][self.lastPopIndexPlayed])
-      SoundController:playSfx(themes[config.theme].sounds.pops[popLevel][popIndex])
-      self.lastPopLevelPlayed = popLevel
-      self.lastPopIndexPlayed = popIndex
-      self.sfxPop = false
-      self.sfxGarbagePop = 0
-    end
-  end
-end
 
 local MAX_TAUNT_PER_10_SEC = 4
 
@@ -1458,50 +1085,25 @@ function PlayerStack:can_taunt()
   return self.taunt_queue:len() < MAX_TAUNT_PER_10_SEC or self.taunt_queue:peek() + 10 < love.timer.getTime()
 end
 
-function PlayerStack:taunt(taunt_type)
+-- Plays a random one of the character's taunts here and for the other players
+---@param direction "up"|"down"
+---@param taunts SfxGroup
+function PlayerStack:taunt(direction, taunts)
   while self.taunt_queue:len() >= MAX_TAUNT_PER_10_SEC do
     self.taunt_queue:pop()
   end
   self.taunt_queue:push(love.timer.getTime())
-end
 
-function PlayerStack:processTaunts()
-  if self:canPlaySfx() then
-    if self.taunt_up ~= nil then
-      self.character:playTauntUpSfx(self.taunt_up)
-      self:taunt("taunt_up")
-      self.taunt_up = nil
-    elseif self.taunt_down ~= nil then
-      self.character:playTauntDownSfx(self.taunt_down)
-      self:taunt("taunt_down")
-      self.taunt_down = nil
-    end
-  end
-end
-
-function PlayerStack:canPlaySfx()
-
-  -- If we are still catching up from rollback don't play sounds again
-  if self.engine:behindRollback() then
-    return false
-  end
-
-  -- this is catchup mode, don't play sfx during this
-  if self.engine.play_to_end then
-    return false
-  end
-
-  return true
+  local index = math.random(#taunts.sources)
+  self:emitSignal("taunted", self, direction, index)
+  GAME.netClient:sendTaunt(direction, index)
 end
 
 -- calculates at how many frames the stack's multibar tops out
 function PlayerStack:calculateMultibarFrameCount()
-  -- the multibar needs a realistic height that can encompass the sum of health and a realistic maximum stop time
-  local maxStop = 0
-
   -- for a realistic max stop, let's only compare obtainable stop while topped out - while not topped out, stop doesn't matter after all
   -- x5 chain while topped out (bonus stop from extra chain links is capped at x5)
-  maxStop = math.max(maxStop, self.engine:calculateStopTime(3, true, true, 5))
+  local maxStop = self.engine:calculateStopTime(3, true, true, 5)
 
   -- while topped out, stop from combos is capped at 10 combo
   maxStop = math.max(maxStop, self.engine:calculateStopTime(10, true, false))
@@ -1516,17 +1118,7 @@ function PlayerStack:calculateMultibarFrameCount()
     end
   end
 
-  local minFrameCount = maxStop + self.engine.levelData.maxHealth
-
-  return math.max(240, minFrameCount)
-end
-
-function PlayerStack:updateDangerMusic()
-  local dangerMusic = self:shouldPlayDangerMusic()
-  if dangerMusic ~= self.danger_music then
-    self.danger_music = dangerMusic
-    self:emitSignal("dangerMusicChanged", self)
-  end
+  return math.max(240, maxStop)
 end
 
 -- determine whether to play danger music

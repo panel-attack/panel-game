@@ -301,18 +301,11 @@ local defaulted_images = {
   fade = true
 } -- those images will be defaulted if missing
 
--- for reloading the graphics if the window was resized
+-- Loads the graphics of every character again after the window was resized, all of them for the characters that are loaded in full
 function characters_reload_graphics()
-  if visibleCharacters then
-    local characterIds = shallowcpy(visibleCharacters)
-    for i = 1, #characterIds do
-      local character = characterIds[i]
-      local fullLoad = false
-      local battleRoom = GAME.battleRoom
-      if character == config.character or battleRoom and battleRoom.match and ((battleRoom.match.stacks[1] and character == battleRoom.match.stacks[1].character) or (battleRoom.match.stacks[2] and character == battleRoom.match.stacks[2].character)) then
-        fullLoad = true
-      end
-      characters[character]:graphics_init(fullLoad, false)
+  if characters then
+    for _, character in pairs(characters) do
+      character:graphics_init(character.fullyLoaded, false)
     end
     require("client.src.mods.CharacterLoader").loadBundleIcons()
   end

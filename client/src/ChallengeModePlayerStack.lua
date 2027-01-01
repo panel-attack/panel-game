@@ -5,7 +5,6 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 
 ---@class ChallengeModePlayerStack : ClientStack
 ---@field engine SimulatedStack
----@field enableSfx boolean
 ---@field multiBarFrameCount integer
 ---@field difficultyQuads love.Quad[]
 ---@field stackHeightQuad love.Quad
@@ -19,15 +18,7 @@ local ChallengeModePlayerStack = class(
 function(self, args)
   self.player = args.player
   assert(self.engine.TYPE == "SimulatedStack")
-  self.engine.attackEngine:connectSignal("attackSent", self, self.queueAttackSoundEffect)
-  self.engine.outgoingGarbage:connectSignal("chainEnded", self, self.onChainEnded)
-  self.engine:connectSignal("gameOver", self, self.onGameOver)
   self.engine:connectSignal("finishedRun", self, self.onRun)
-
-  -- queue limit is set for automated attack settings e.g. combo storm that send garbage every frame
-  -- that can cause an annoying buzzing sound depending on the delay of the SFX which we don't want
-  -- so only play SFX for attack settings from replays or ones that had the queue limit manually disabled
-  self.enableSfx = self.engine.attackEngine.disableQueueLimit
 
   self.multiBarFrameCount = 240
 
@@ -35,60 +26,15 @@ function(self, args)
 end,
 ClientStack)
 
-function ChallengeModePlayerStack:onGameOver()
-  SoundController:playSfx(themes[config.theme].sounds.game_over)
-end
-
-function ChallengeModePlayerStack:onChainEnded(chainGarbage)
-  if self:canPlaySfx() then
-    local sfxFanfare = #chainGarbage.linkTimes + 1
-    if sfxFanfare == 0 then
-    elseif sfxFanfare >= 6 then
-      SoundController:playSfx(themes[config.theme].sounds.fanfare3)
-    elseif sfxFanfare >= 5 then
-      SoundController:playSfx(themes[config.theme].sounds.fanfare2)
-    elseif sfxFanfare >= 4 then
-      SoundController:playSfx(themes[config.theme].sounds.fanfare1)
-    end
-  end
-end
-
 function ChallengeModePlayerStack:onRun()
-  if self:canPlaySfx() then
-    self:playQueuedAttackSound()
-  end
-
-  if self.engine.healthEngine then
-    if self.danger_music then
-      if self.engine.healthEngine.currentLines < self.engine.healthEngine.height then
-        self.danger_music = false
-        self:emitSignal("dangerMusicChanged", self)
-      end
-    else
-      if self.engine.healthEngine.currentLines > self.engine.healthEngine.height then
-        self.danger_music = true
-        self:emitSignal("dangerMusicChanged", self)
-      end
+  local healthEngine = self.engine.healthEngine
+  if healthEngine then
+    if healthEngine.currentLines < healthEngine.height then
+      self.danger_music = false
+    elseif healthEngine.currentLines > healthEngine.height then
+      self.danger_music = true
     end
   end
-end
-
-function ChallengeModePlayerStack:canPlaySfx()
-   -- If we are still catching up from rollback don't play sounds again
-   if self.engine:behindRollback() then
-    return false
-  end
-
-  -- this is catchup mode, don't play sfx during this
-  if self.engine.play_to_end then
-    return false
-  end
-
-  if not self.character or not self.enableSfx then
-    return false
-  end
-
-  return true
 end
 
 ---@param matchEnded boolean?
@@ -123,43 +69,28 @@ function ChallengeModePlayerStack:setGarbageTarget(garbageTarget)
   ClientStack.setGarbageTarget(self, garbageTarget)
 end
 
-function ChallengeModePlayerStack:drawScore()
-  -- no fake score for simulated stacks yet
-  -- could be fun for fake 1p time attack vs later on, lol
-end
-
-function ChallengeModePlayerStack:drawMoveCount()
-end
-
-function ChallengeModePlayerStack:drawAnalyticData()
-end
-
-function ChallengeModePlayerStack:drawSpeed()
-  if self.engine.healthEngine then
-    self:drawLabel(self.assets.speed, themes[config.theme].speedLabel_Pos, themes[config.theme].speedLabel_Scale)
-    self:drawNumber(self.engine.healthEngine.currentRiseSpeed, themes[config.theme].speed_Pos, themes[config.theme].speed_Scale)
-  end
+function ChallengeModePlayerStack:getSpeed()
+  local healthEngine = self.engine.healthEngine
+  return healthEngine and healthEngine.currentRiseSpeed
 end
 
 -- rating is substituted for challenge mode difficulty here
-function ChallengeModePlayerStack:drawRating()
-  if self.player.settings.difficulty then
-    self:drawLabel(self.assets.rating, themes[config.theme].ratingLabel_Pos, themes[config.theme].ratingLabel_Scale, true)
-    self:drawNumber(self.player.settings.difficulty, themes[config.theme].rating_Pos, themes[config.theme].rating_Scale)
-  end
+function ChallengeModePlayerStack:getRating()
+  return self.player.settings.difficulty
 end
 
-function ChallengeModePlayerStack:drawLevel()
-  -- no level
-  -- thought about drawing stage number here but it would be
-  -- a) redundant with human player win count
-  -- b) not offset nicely because level is an image, not a number
+-- Returns how much health the stack starts with, the seconds it can stay topped out, or 1 if all it does is attack
+---@return integer
+function ChallengeModePlayerStack:getMaxHealth()
+  local healthEngine = self.engine.healthEngine
+  if not healthEngine then
+    return 1
+  end
+  return healthEngine.maxSecondsToppedOutToLose
 end
 
-function ChallengeModePlayerStack:drawMultibar()
-  if self.engine.healthEngine then
-    self:drawAbsoluteMultibar(0, 0, 0)
-  end
+function ChallengeModePlayerStack:hasMultibar()
+  return self.engine.healthEngine ~= nil
 end
 
 function ChallengeModePlayerStack:drawDebug()

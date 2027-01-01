@@ -12,10 +12,11 @@ local Signal = require("common.lib.signal")
 local CharacterLoader = require("client.src.mods.CharacterLoader")
 local ReplayV3 = require("common.data.ReplayV3")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
-local Telegraph = require("client.src.graphics.Telegraph")
+local MatchView = require("client.src.graphics.MatchView")
 local MatchParticipant = require("client.src.MatchParticipant")
 local ChallengeModePlayerStack = require("client.src.ChallengeModePlayerStack")
 local MatchServerConnection = require("client.src.network.MatchServerConnection")
+local MatchSoundCoordinator = require("client.src.music.MatchSoundCoordinator")
 local DebugSettings = require("client.src.debug.DebugSettings")
 ---@module "client.src.ChallengeModePlayerStack"
 
@@ -30,7 +31,7 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 ---@field supportsPause boolean if the game can be paused
 ---@field isPaused boolean if the game is currently paused
 ---@field renderDuringPause boolean if the game should be rendered while paused
----@field currentMusicIsDanger boolean
+---@field soundCoordinator MatchSoundCoordinator plays what is heard of the match, made as it starts
 ---@field ranked boolean? if the match counts towards an online ranking
 ---@field online boolean? if the players in the match are remote
 ---@field spectators string[] list of spectators in an online game
@@ -38,6 +39,7 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 ---@field winners (Player|ChallengeModePlayer)[]? nil until the match has ended
 ---@field panelSource PanelSource
 ---@field gameMode GameMode
+---@field view MatchView draws the match, set once it started
 ---@field serverConnection MatchServerConnection? nil for an offline match
 ---@field stackSettings table<MatchParticipant, StackSettings> what each player's stack is created with, unless made from a replay
 
@@ -68,19 +70,16 @@ function(self, players, ranked)
   self.supportsPause = false
   self.isPaused = false
   self.renderDuringPause = false
-  self.currentMusicIsDanger = false
 
   self.spectators = {}
   self.spectatorString = ""
 
   Signal.turnIntoEmitter(self)
-  self:createSignal("countdownEnded")
-  self:createSignal("dangerMusicChanged")
   self:createSignal("pauseChanged")
   self:createSignal("matchEnded")
 end)
 
-local countdownEnd = consts.COUNTDOWN_START + consts.COUNTDOWN_LENGTH
+local MAX_NAMED_WINNERS = 4
 
 ---@param players MatchParticipant[]
 ---@param stackSettings table<MatchParticipant, StackSettings>
@@ -220,32 +219,36 @@ function ClientMatch:sharedSetup()
 end
 
 function ClientMatch:run()
-  if self.isPaused or self.ended then
+  if self.isPaused then
+    self:runGameOver()
+  else
+    self:advance()
+  end
+end
+
+-- Runs the match on by a frame, also while it is paused
+function ClientMatch:advance()
+  if self.ended then
     self:runGameOver()
     return
   end
 
   self:recordInputs()
 
-  local runs = math.max(unpack(self.engine:run()))
+  local previousClock = self.engine.clock
+  self.engine:run()
+  for _, stack in ipairs(self.stacks) do
+    if stack:game_ended() then
+      stack:runGameOver()
+    end
+  end
 
   local serverConnection = self.serverConnection
   if serverConnection then
     serverConnection:update()
   end
 
-  if self.panicTickStartTime and self.panicTickStartTime == self.engine.clock then
-    self:updateDangerMusic()
-  end
-
-  if self.engine.doCountdown and self.engine.clock - runs < countdownEnd and self.engine.clock >= countdownEnd then
-    self:emitSignal("countdownEnded")
-  elseif not self.engine.doCountdown and self.engine.clock - runs < consts.COUNTDOWN_START and self.engine.clock >= consts.COUNTDOWN_START then
-    self:emitSignal("countdownEnded")
-  end
-
-  self:playCountdownSfx()
-  self:playTimeLimitDepletingSfx()
+  self.soundCoordinator:update(previousClock)
 
   if self.engine:hasEnded() then
     self.engine:handleMatchEnd()
@@ -347,29 +350,8 @@ function ClientMatch:start()
 
   self.engine:start()
 
-  -- outgoing garbage is already correctly directed by Match
-  -- but the relationship is indirect between engine stacks to reduce coupling
-  -- for rendering telegraph, it helps to explicitly know where garbage is being sent
-  -- match already tracks garbage directions as n to n to theoretically support more than 2 players
-  -- (there are some other pieces missing still to actually support that)
-  -- here on client side we can simply acknowledge that only up to 2 players per match are supported
-
-  self:moveStacks()
-  for _, stack in ipairs(self.stacks) do
-    stack:connectSignal("dangerMusicChanged", self, self.updateDangerMusic)
-  end
-
-  if self.engine.timeLimit then
-    self.panicTicksPlayed = {}
-    for i = 1, 15 do
-      self.panicTicksPlayed[i] = false
-    end
-
-    self.panicTickStartTime = self.engine.timeLimit - 15 * 60
-    if self.engine.doCountdown then
-      self.panicTickStartTime = self.panicTickStartTime + consts.COUNTDOWN_START + consts.COUNTDOWN_LENGTH
-    end
-  end
+  self.view = MatchView(self)
+  self.soundCoordinator = MatchSoundCoordinator(self)
 end
 
 -- if there is no local player that means the client is either spectating (or watching a replay)
@@ -390,33 +372,6 @@ end
 function ClientMatch:deinit()
   for i = 1, #self.stacks do
     self.stacks[i]:deinit()
-  end
-end
-
-function ClientMatch:moveStacks()
-  if self.replay and self.replay.metadata.completed then
-    if tableUtils.trueForAll(self.replay.metadata.stacks, function(s) return s.renderIndex end) then
-      for _, stackMetadata in ipairs(self.replay.metadata.stacks) do
-        self.stacks[stackMetadata.stackIndex]:moveForRenderIndex(stackMetadata.renderIndex)
-      end
-      return
-    end
-  end
-
-  -- we want to render the stacks in a particular order so that the local player ends up as P1 (left side)
-  -- BUT: we want to keep player indexing consistent over boundaries (client <-> replay <- server) to not mess with replay saving
-  -- so we solve the rendering requirement via a shallowcpy and assigning positions directly to the stacks rather than starting reordering shenanigans all across the code base
-  local stacks = shallowcpy(self.stacks)
-  table.sort(stacks, function(a, b)
-    if a.is_local == b.is_local then
-      return a.player_number < b.player_number
-    else
-      return a.is_local
-    end
-  end)
-
-  for i, stack in ipairs(stacks) do
-    stack:moveForRenderIndex(i)
   end
 end
 
@@ -466,6 +421,7 @@ end
 -- A match rewound from its end runs again, and is decided anew when it reaches an end
 function ClientMatch:rewindToFrame(frame)
   self.engine:rewindToFrame(frame)
+  self.soundCoordinator:updateStacksOut()
   if self.ended and not self.engine:hasEnded() then
     self.ended = false
     self.winners = nil
@@ -506,55 +462,8 @@ function ClientMatch:initializeTelegraphRelationships()
     local recipientIndex = tableUtils.indexOf(self.engine.stacks, recipientStack)
     for _, engineStack in ipairs(garbageSources) do
       local index = tableUtils.indexOf(self.engine.stacks, engineStack)
-      self.stacks[recipientIndex]:setGarbageSource(self.stacks[index])
+      self.stacks[recipientIndex]:addGarbageSource(self.stacks[index])
     end
-  end
-end
-
-function ClientMatch:playCountdownSfx()
-  if self.engine.doCountdown then
-    if self.engine.clock < 200 then
-      if (self.engine.clock - consts.COUNTDOWN_START) % 60 == 0 then
-        if self.engine.clock == countdownEnd then
-          SoundController:playSfx(themes[config.theme].sounds.go)
-        else
-          SoundController:playSfx(themes[config.theme].sounds.countdown)
-        end
-      end
-    end
-  end
-end
-
-function ClientMatch:playTimeLimitDepletingSfx()
-  if self.engine.timeLimit then
-    if self.engine.clock >= self.panicTickStartTime then
-      local tickIndex = math.ceil((self.engine.clock - self.panicTickStartTime) / 60)
-      if self.panicTicksPlayed[tickIndex] == false then
-        SoundController:playSfx(themes[config.theme].sounds.countdown)
-        self.panicTicksPlayed[tickIndex] = true
-      end
-    end
-  end
-end
-
-local function inDanger(stack)
-  return stack.danger_music
-end
-function ClientMatch:updateDangerMusic()
-  local dangerMusic
-  if self.panicTickStartTime == nil then
-    dangerMusic = tableUtils.trueForAny(self.stacks, inDanger)
-  else
-    if self.engine.clock < self.panicTickStartTime then
-      dangerMusic = false
-    else
-      dangerMusic = true
-    end
-  end
-
-  if dangerMusic ~= self.currentMusicIsDanger then
-    self:emitSignal("dangerMusicChanged", dangerMusic)
-    self.currentMusicIsDanger = dangerMusic
   end
 end
 
@@ -578,28 +487,28 @@ function ClientMatch:matchelementOriginY()
   return y
 end
 
-function ClientMatch:drawMatchLabel(drawable, themePositionOffset, scale)
+-- Returns where a theme's label for the whole match is drawn
+---@param image love.Texture
+---@param themePositionOffset number[]
+---@param scale number
+---@return number x
+---@return number y
+function ClientMatch:getMatchLabelPosition(image, themePositionOffset, scale)
   local x = self:matchelementOriginX() + themePositionOffset[1]
   local y = self:matchelementOriginY() + themePositionOffset[2]
 
   if themes[config.theme]:offsetsAreFixed() then
-    x = x - math.floor(drawable:getWidth() * 0.5 * scale)
-  else 
+    x = x - math.floor(image:getWidth() * 0.5 * scale)
   end
-  GraphicsUtil.draw(drawable, x, y, 0, scale, scale)
+  return x, y
 end
 
-function ClientMatch:drawMatchTime(timeString, themePositionOffset, scale)
-  local x = self:matchelementOriginX() + themePositionOffset[1]
-  local y = self:matchelementOriginY() + themePositionOffset[2]
-  GraphicsUtil.draw_time(timeString, x, y, scale)
-end
-
-function ClientMatch:drawTimer()
+-- Returns the time as the match shows it, that of whoever played longest, since a stack's time stops when it is out
+---@return string text of the time played, or left in a match with a time limit
+function ClientMatch:getTimeText()
   local frames = 0
-  local stack = self.stacks[1]
-  if stack ~= nil and stack.engine.stopWatch ~= nil and tonumber(stack.engine.stopWatch) ~= nil then
-    frames = stack.engine.stopWatch
+  for _, stack in ipairs(self.stacks) do
+    frames = math.max(frames, stack.engine.stopWatch)
   end
 
   if self.engine.timeLimit then
@@ -609,50 +518,25 @@ function ClientMatch:drawTimer()
     end
   end
 
-  local timeString = frames_to_time_string(frames, self.engine.ended)
-
-  self:drawMatchLabel(themes[config.theme].images.IMG_time, themes[config.theme].timeLabel_Pos, themes[config.theme].timeLabel_Scale)
-  self:drawMatchTime(timeString, themes[config.theme].time_Pos, themes[config.theme].time_Scale)
+  return frames_to_time_string(frames, self.engine.ended)
 end
 
-function ClientMatch:drawMatchType()
-  local matchImage = nil
-  if self.ranked then
-    matchImage = themes[config.theme].images.IMG_ranked
-  else
-    matchImage = themes[config.theme].images.IMG_casual
+-- Returns if the match is one of a room, which is ranked or casual
+---@return boolean
+function ClientMatch:isRankedOrCasual()
+  local isVersus = self.stackInteraction == GameModes.StackInteractions.VERSUS or self.replay.metadata.gameModeName == "VS"
+  if not isVersus then
+    return false
   end
-
-  self:drawMatchLabel(matchImage, themes[config.theme].matchtypeLabel_Pos, themes[config.theme].matchtypeLabel_Scale)
-end
-
-function ClientMatch:drawCommunityMessage()
-  if not DebugSettings.showStackDebugInfo() then
-    GraphicsUtil.printf(join_community_msg or "", 0, 668, consts.CANVAS_WIDTH, "center")
-  end
+  return self.ranked or tableUtils.trueForAll(self.players, MatchParticipant.isHuman)
 end
 
 local function isRollbackActive(stack)
   return stack.engine.framesBehind > GARBAGE_DELAY_LAND_TIME
 end
 
--- Draws what goes over the stacks once every stack is on screen: first every telegraph, because attack sprites fly over
--- the receiving stack, then every stack's cards and pop effects, which stay readable over the sprites.
--- Scenes that draw the stacks themselves call this after them.
-function ClientMatch:renderAttacksAndEffects()
-  for _, stack in ipairs(self.stacks) do
-    if stack.garbageTarget then
-      Telegraph:render(stack, stack.garbageTarget)
-    end
-  end
-
-  for _, stack in ipairs(self.stacks) do
-    stack:renderEffects()
-  end
-end
-
 function ClientMatch:render()
-  if config.show_fps and #self.stacks > 1 then
+  if config.show_fps and #self.stacks == 2 then
     local drawY = 23
     for i = 1, #self.stacks do
       local stack = self.stacks[i]
@@ -699,24 +583,11 @@ function ClientMatch:render()
     end
   end
 
-  if not self.isPaused or self.renderDuringPause then
-    for _, stack in ipairs(self.stacks) do
-      -- don't render stacks that only have an attack engine
-      if stack.player or stack.engine.healthEngine then
-        stack:render(self.engine.ended)
-      end
-    end
-
-    self:renderAttacksAndEffects()
-
-    if self.stackInteraction == GameModes.StackInteractions.VERSUS or self.replay.metadata.gameModeName == "VS" then
-      if tableUtils.trueForAll(self.players, MatchParticipant.isHuman) or self.ranked then
-        self:drawMatchType()
-      end
-    end
-
-    self:drawTimer()
+  if self.isPaused and not self.renderDuringPause then
+    return
   end
+
+  self.view:render()
 end
 
 -- Returns the stack the player plays on in this match, once it has started
@@ -766,12 +637,39 @@ function ClientMatch:getWinningTeam()
   end
 end
 
--- Plays the win sound of a random player of the winning team, or nothing if no team won
-function ClientMatch:playWinSfx()
-  local winningTeam = self:getWinningTeam()
-  if winningTeam then
-    self:getStackOfPlayer(tableUtils.getRandomElement(winningTeam)).character:playWinSfx()
+-- Shows friends of the local player which match of several players they play or watch
+---@param modeLabel string
+function ClientMatch:showRichPresence(modeLabel)
+  local activity = "Spectating"
+  if self:hasLocalPlayer() then
+    activity = "Playing"
   end
+  local playersText = #self.players .. " players"
+  if #self.players == 2 then
+    playersText = self.players[1].name .. " vs " .. self.players[2].name
+  end
+  GAME.rich_presence:setPresence(activity .. " a " .. modeLabel .. " match", playersText, true)
+end
+
+-- Returns who won as the text shown after a match of several players, naming at most MAX_NAMED_WINNERS of a team.
+---@return string
+function ClientMatch:getResultText()
+  local winningTeam = self:getWinningTeam()
+  if not winningTeam then
+    return loc("ss_draw")
+  elseif #winningTeam == 1 then
+    return loc("ss_p_wins", winningTeam[1].name)
+  end
+
+  local names = {}
+  for i = 1, math.min(#winningTeam, MAX_NAMED_WINNERS) do
+    names[i] = winningTeam[i].name
+  end
+  local text = table.concat(names, " & ")
+  if #winningTeam > MAX_NAMED_WINNERS then
+    text = text .. " +" .. #winningTeam - MAX_NAMED_WINNERS
+  end
+  return loc("ss_team_wins", text)
 end
 
 return ClientMatch

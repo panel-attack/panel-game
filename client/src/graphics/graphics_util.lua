@@ -438,6 +438,14 @@ function GraphicsUtil.getGlyphInk(font, character)
   return ink[1], ink[2], ink[3], ink[4]
 end
 
+-- Returns the position on the canvas's pixel grid nearest to one
+---@param position number in points
+---@return number # in points
+function GraphicsUtil.snapToPixel(position)
+  local scale = GAME.globalCanvas:getDPIScale()
+  return math.round(position * scale) / scale
+end
+
 -- Returns the middle of the ink of a line of text from where the font starts drawing it, in the font's units: the middle of
 -- the letters' shapes rather than of the room the font gives them
 ---@param font love.Font made by getFontWithFallbacks

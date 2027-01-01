@@ -2,7 +2,7 @@
   "drawables": [
     {"id": "PickerWell", "templateOnly": true, "ref": "UIStyles/MenuButtonGroup.json#Well"},
     {"id": "PickerRim", "templateOnly": true, "ref": "UIStyles/MenuButtonGroup.json#Rim"},
-    {"id": "PressedFill", "templateOnly": true, "type": "Rectangle", "inset": 2, "cornerRadius": 6, "color": [1, 1, 1],
+    {"id": "PressedFill", "templateOnly": true, "type": "SlicedImage", "filePath": "menu/Tile", "slice": [6, 6, 6, 6], "inset": 2,
      "alpha": 0.15},
     {
       "states": {

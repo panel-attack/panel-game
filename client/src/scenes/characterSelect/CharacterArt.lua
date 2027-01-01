@@ -1,5 +1,6 @@
 local class = require("common.lib.class")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
+local Layout = require("client.src.ui.Layout")
 local CharacterIcon = require("client.src.scenes.characterSelect.CharacterIcon")
 
 local FADE_START_SHARE = 0.5
@@ -9,7 +10,7 @@ local PORTRAIT_LEFT_SHARE = -0.14
 local PORTRAIT_TOP = 6
 local ICON_WIDTH_SHARE = 0.5
 local EDGE_WIDTH = 2
-local CORNER_RADIUS = 20
+local CORNER_RADIUS = Layout.CORNER_RADIUS - EDGE_WIDTH
 
 local FADE_SHADER = love.graphics.newShader([[
   uniform float fadeStart;

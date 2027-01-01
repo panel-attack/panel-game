@@ -13,6 +13,7 @@ local ButtonGroup = require("client.src.ui.ButtonGroup")
 local ImageButton = require("client.src.ui.ImageButton")
 local ui = require("client.src.ui")
 local tableUtils = require("common.lib.tableUtils")
+local fileUtils = require("client.src.FileUtils")
 local Layout = require("client.src.ui.Layout")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local Theme = require("client.src.mods.Theme")
@@ -684,6 +685,52 @@ local function testEveryDefaultThemeFileDrawsInEachOfItsStates()
   end
 end
 
+local FILES_WITH_FULLY_ROUND_SHAPES = {"ChallengeStagePip.json", "ModMenuItemGrip.json", "ReadyCheck.json"}
+local FILES_OF_BUTTONS = {"ButtonMenuItem.json", "HintButton.json", "LeaderboardMenuItem.json", "ModTile.json", "PillMenuItem.json",
+                          "ReadyMenuItem.json", "RoundIconButton.json"}
+local ROUNDER_ART = {"menu/Row", "UIStyles/ButtonMenuItem.json#Plate"}
+
+-- Asserts that no box of the drawable data or of any inside it has other corners than Layout.CORNER_RADIUS less its inset. A filled
+-- one has to be a picture, as a drawn one's corners aren't smooth.
+---@param data table
+---@param fileName string
+local function assertBoxCorners(data, fileName)
+  if data.cornerRadius then
+    assertEqual(data.cornerRadius, Layout.CORNER_RADIUS - (data.inset or 0), "The corner radius of a drawable of " .. fileName)
+    assert(data.lineWidth, "a filled box of " .. fileName .. " is drawn instead of a picture, so its corners aren't smooth")
+  end
+  assert(not tableUtils.contains(ROUNDER_ART, data.filePath or data.ref), fileName .. " puts a button's art under something else")
+  for _, value in pairs(data) do
+    if type(value) == "table" then
+      assertBoxCorners(value, fileName)
+    end
+  end
+end
+
+-- Every box of the default theme has the same smooth corners, except the rounder buttons. One drawn inside another's edge
+-- has corners parallel to them.
+local function testEveryBoxOfTheDefaultThemeHasTheSameCorners()
+  local folder = Theme.defaultThemeDirectoryPath .. "/" .. UIStyle.FOLDER
+  for _, fileName in ipairs(love.filesystem.getDirectoryItems(folder)) do
+    local hasOtherCorners = tableUtils.trueForAny({FILES_WITH_FULLY_ROUND_SHAPES, FILES_OF_BUTTONS}, function(files)
+      return tableUtils.contains(files, fileName)
+    end)
+    if not hasOtherCorners then
+      assertBoxCorners(assert(fileUtils.readJsonFile(folder .. "/" .. fileName)), fileName)
+    end
+  end
+end
+
+-- The radius of the box's picture is measured where its top edge begins, at half its strength
+local function testTheBoxPictureHasTheCornerRadiusOfTheLayout()
+  local pixels = love.image.newImageData(Theme.defaultThemeDirectoryPath .. "/menu/Box@2x.png")
+  local column = 0
+  while select(4, pixels:getPixel(column, 0)) < 0.9 do
+    column = column + 1
+  end
+  assert(math.abs(column / 2 - Layout.CORNER_RADIUS) <= 2.5, "the box's top edge begins " .. column / 2 .. " from its side")
+end
+
 -- Returns what the default theme's ready row draws over a rect of the given width in the state, with room around it, the given
 -- seconds after it got into the state
 ---@param width number
@@ -987,6 +1034,8 @@ local function runTestsThatDrawNothing()
   testMenuItemIsPressedWhileATouchHoldsIt()
   testMenuItemThatWarnsIsInTheWarningStates()
   testPickedButtonHasItsOwnStatesHeldOrNot()
+  testEveryBoxOfTheDefaultThemeHasTheSameCorners()
+  testTheBoxPictureHasTheCornerRadiusOfTheLayout()
 end
 
 local function runAllTests()

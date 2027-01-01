@@ -210,6 +210,7 @@ end
 -- replays is left out of their rows
 local function testDayFoldersAreNamedByWhatTheGameNamedThemFor()
   assertEqual(ReplayTextFormatter.getDayFolderTitle("Vs Self"), loc("menu_vs_yourself"))
+  assertEqual(ReplayTextFormatter.getDayFolderTitle("Teams"), loc("rp_teams"))
   assertEqual(ReplayTextFormatter.getDayFolderTitle("Puzzle"), loc("menu_missions"))
   assertEqual(ReplayTextFormatter.getDayFolderTitle("Ann-vs-Bo-Bo"), "Ann vs Bo-Bo")
   local inMode = ReplayTextFormatter.getDayFolderFacts("Endless")

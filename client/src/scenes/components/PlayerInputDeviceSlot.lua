@@ -9,7 +9,6 @@ local InputPromptRenderer = require("client.src.graphics.InputPromptRenderer")
 local WIDTH_SIZING = Layout.grow(100, 150)
 local HEIGHT = 150
 local DEVICE_ICON_SIZE = 64
-local CORNER_RADIUS = 16
 local BORDER_WIDTH = 2
 
 -- Visual UI element representing one player's input device assignment status
@@ -71,6 +70,16 @@ function PlayerInputDeviceSlot:drawSelf()
   love.graphics.pop()
 end
 
+-- Draws the slot's shape along the middle of its border, which covers the edge of the fill as only lines are drawn smoothly
+---@param slot PlayerInputDeviceSlot
+---@param mode "fill"|"line"
+local function drawSlotShape(slot, mode)
+  local inset = BORDER_WIDTH / 2
+  local cornerRadius = Layout.CORNER_RADIUS - inset
+  love.graphics.rectangle(mode, inset, inset, slot.layoutRect.width - BORDER_WIDTH, slot.layoutRect.height - BORDER_WIDTH, cornerRadius,
+                          cornerRadius)
+end
+
 -- Draws slot background with progress-based color transitions
 ---@param slot PlayerInputDeviceSlot
 function PlayerInputDeviceSlot:drawSlotBackground(slot)
@@ -81,7 +90,7 @@ function PlayerInputDeviceSlot:drawSlotBackground(slot)
   else
     setColorBetween(colors.inputSlotDefaultBackgroundColor, colors.inputSlotSelectedBackgroundColor, self.holdProgress or 0)
   end
-  love.graphics.rectangle("fill", 0, 0, slot.layoutRect.width, slot.layoutRect.height, CORNER_RADIUS, CORNER_RADIUS)
+  drawSlotShape(slot, "fill")
   GraphicsUtil.setColor(1, 1, 1, 1)
 end
 
@@ -95,7 +104,7 @@ function PlayerInputDeviceSlot:drawSlotBorder(slot)
   end
   setColorBetween(colors.inputSlotDefaultBorderColor, colors.inputSlotSelectedBorderColor, progress)
   love.graphics.setLineWidth(BORDER_WIDTH)
-  love.graphics.rectangle("line", 1, 1, slot.layoutRect.width - 2, slot.layoutRect.height - 2, CORNER_RADIUS, CORNER_RADIUS)
+  drawSlotShape(slot, "line")
   love.graphics.setLineWidth(1)
   GraphicsUtil.setColor(1, 1, 1, 1)
 end

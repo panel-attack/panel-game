@@ -112,21 +112,13 @@ function Stage.unload(self)
   logger.debug("unloaded stage " .. self.id)
 end
 
--- for reloading the graphics if the window was resized
+-- Loads the graphics of every stage again after the window was resized, all of them for the stages that are loaded in full
 function stages_reload_graphics()
   if stages then
     for _, stage in pairs(stages) do
-      stage:graphics_init(false, false)
+      stage:graphics_init(stage.fullyLoaded, false)
     end
     require("client.src.mods.StageLoader").loadBundleThumbnails()
-
-    local battleRoom = GAME.battleRoom
-  local match = battleRoom and battleRoom.match
-    if match and match.stageId then
-      if stages[match.stageId] then
-        stages[match.stageId]:graphics_init(true, false)
-      end
-    end
   end
 end
 

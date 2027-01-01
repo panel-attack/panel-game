@@ -11,7 +11,6 @@ local PuzzleHelpDisplay = require("client.src.ui.PuzzleHelpDisplay")
 local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
 local PuzzleSet = require("client.src.PuzzleSet")
 local Puzzle = require("common.engine.Puzzle")
-local MultibarElement = require("client.src.ui.MultibarElement")
 local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
 local UIKeyPress = require("client.src.input.UIKeyPress")
@@ -39,7 +38,6 @@ local GOAL_HELP_GAP = 8
 ---@field queuedInputs string[] Queue of inputs to be fed one per frame
 ---@field inputQueueIndex integer Current position in the input queue
 ---@field hintUsed boolean Whether a hint has been used for this puzzle
----@field multibarElement MultibarElement? Relative multibar component
 ---@field playerStack PlayerStack? Player stack associated with the current puzzle run
 local PuzzleGameScene = class(
   function (self, sceneParams)
@@ -77,6 +75,7 @@ local PuzzleGameScene = class(
 )
 
 PuzzleGameScene.name = "PuzzleGameScene"
+PuzzleGameScene.matchParts = {hasLevel = true, alwaysHasMultibars = true}
 
 -- Returns the stage track the puzzle before it left playing, so a retry or the next puzzle plays on in it, or else the game's own
 ---@return StageTrack? stageTrack
@@ -125,56 +124,12 @@ function PuzzleGameScene:customLoad()
   local playerStack = self.match:getStackOfPlayer(self.player)
   self.playerStack = playerStack
 
-  -- Override drawTimer to prevent elapsed time display in puzzles
-  ---@diagnostic disable-next-line: duplicate-set-field
-  self.match.drawTimer = function() end
-  
   local stack = playerStack
 
   stack:moveToCenterPosition()
-  
-  local framePos = themes[config.theme].healthbar_frame_Pos
-  local frameScale = themes[config.theme].healthbar_frame_Scale * (stack.gfxScale / 3)
-  
-  local percentWidthShift = 0
-  if stack.multiplication > 0 then
-    percentWidthShift = 1
-  end
-  
-  local baseX = stack:labelOriginXWithOffset(framePos, frameScale, false, stack.assets.multibar.frameAbsolute:getWidth(), percentWidthShift, false)
-  local baseY = stack:elementOriginYWithOffset(framePos, false)
-  local barPos = themes[config.theme].multibar_Pos
-  local overtimePos = themes[config.theme].multibar_LeftoverTime_Pos
-  local barAbsoluteX = stack:elementOriginXWithOffset(barPos, false)
-  local barAbsoluteY = stack:elementOriginYWithOffset(barPos, false)
-  local overtimeAbsoluteX = stack:elementOriginXWithOffset(overtimePos, false)
-  local overtimeAbsoluteY = stack:elementOriginYWithOffset(overtimePos, false)
-  
-  -- layout places elements on even points, so the element sits on the even point at or before the frame and the
-  -- frame is drawn the remainder in, keeping it on the stack's own pixels
-  local elementX = 2 * math.floor(baseX / 2)
-  local elementY = 2 * math.floor(baseY / 2)
-  local relativeBarPos = {barAbsoluteX - elementX, barAbsoluteY - elementY}
-  local relativeOvertimePos = {overtimeAbsoluteX - elementX, overtimeAbsoluteY - elementY}
-  
-  local multibarElement = MultibarElement({
-    layoutRules = {floating = Layout.floatAt("leftTop", elementX, elementY)},
-    stack = stack,
-    framePos = {baseX - elementX, baseY - elementY},
-    barPos = relativeBarPos,
-    overtimePos = relativeOvertimePos,
-    frameScale = themes[config.theme].healthbar_frame_Scale,
-    barScale = themes[config.theme].multibar_Scale,
-    overtimeDecimals = themes[config.theme].multibar_LeftoverTime_Decimals
-  })
-  
-  
-  self.multibarElement = multibarElement
-  self.uiRoot:addChild(multibarElement)
-  
+
   -- the pause screen covers the match, so what is drawn over the match hides with it
   self.match:connectSignal("pauseChanged", self, function(subscriber, match)
-    multibarElement:setVisibility(not match.isPaused)
     local puzzleDisplays = self.puzzleDisplays
     if puzzleDisplays then
       puzzleDisplays:setVisibility(not match.isPaused)
@@ -401,12 +356,12 @@ function PuzzleGameScene:recordPuzzleSolution()
   end
 end
 
-function PuzzleGameScene:drawEndGameText()
+function PuzzleGameScene:showResult()
   if self.isResetting or self.hintUsed then
     return
   end
 
-  GameBaseScene.drawEndGameText(self)
+  GameBaseScene.showResult(self)
 end
 
 function PuzzleGameScene:customGameOverSetup()
@@ -432,19 +387,6 @@ function PuzzleGameScene:customGameOverSetup()
       self:savePuzzleRecordResult(false)
     end
   end
-end
-
-function PuzzleGameScene:drawHUD()
-  -- HUD elements are drawn via normal element hierarchy in puzzle game
-  -- Draw level display
-  if not self.match.isPaused and self.match.stacks[1] then
-    self.match.stacks[1]:drawLevel()
-  end
-end
-
-function PuzzleGameScene:drawBackground()
-  self:drawStageBackground()
-  -- Skip drawing bg_overlay for puzzles
 end
 
 -- Disable taunt sounds in puzzle mode

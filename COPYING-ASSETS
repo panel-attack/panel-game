@@ -201,7 +201,6 @@ themes/Panel Attack Modern/score_#P
 themes/Panel Attack Modern/speed_#P
 themes/Panel Attack Modern/super
 themes/Panel Attack Modern/swap
-themes/Panel Attack Modern/time
 themes/Panel Attack Modern/time_numbers
 themes/Panel Attack Modern/wins
   Copyright (C) 2022-26 JamBox
@@ -220,9 +219,12 @@ themes/Panel Attack Modern/fonts/Sora-Bold.ttf
 
 themes/Panel Attack Modern/menu/icons/
 themes/Panel Attack Modern/menu/ArrowRight@2x.png
+themes/Panel Attack Modern/menu/Box@2x.png
+themes/Panel Attack Modern/menu/BoxOutline@2x.png
 themes/Panel Attack Modern/menu/Knob@2x.png
 themes/Panel Attack Modern/menu/Pill@2x.png
 themes/Panel Attack Modern/menu/PillOutline@2x.png
+themes/Panel Attack Modern/menu/Round@2x.png
 themes/Panel Attack Modern/menu/Row@2x.png
 themes/Panel Attack Modern/menu/SelectionFrame@2x.png
 themes/Panel Attack Modern/menu/SelectionFrameRim@2x.png
@@ -232,6 +234,7 @@ themes/Panel Attack Modern/menu/TileBevel@2x.png
 themes/Panel Attack Modern/scenes/Disc@2x.png
 themes/Panel Attack Modern/scenes/Sparkle@2x.png
 themes/Panel Attack Modern/connectionWarning
+themes/Panel Attack Modern/heart@2x.png
   Copyright (C) 2026 JamBox
   License: CC BY-SA 4.0
 
