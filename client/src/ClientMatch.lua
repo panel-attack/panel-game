@@ -16,6 +16,7 @@ local Telegraph = require("client.src.graphics.Telegraph")
 local MatchParticipant = require("client.src.MatchParticipant")
 local ChallengeModePlayerStack = require("client.src.ChallengeModePlayerStack")
 local MatchServerConnection = require("client.src.network.MatchServerConnection")
+local MatchSoundCoordinator = require("client.src.music.MatchSoundCoordinator")
 local DebugSettings = require("client.src.debug.DebugSettings")
 ---@module "client.src.ChallengeModePlayerStack"
 
@@ -30,7 +31,7 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 ---@field supportsPause boolean if the game can be paused
 ---@field isPaused boolean if the game is currently paused
 ---@field renderDuringPause boolean if the game should be rendered while paused
----@field currentMusicIsDanger boolean
+---@field soundCoordinator MatchSoundCoordinator plays what is heard of the match, made as it starts
 ---@field ranked boolean? if the match counts towards an online ranking
 ---@field online boolean? if the players in the match are remote
 ---@field spectators string[] list of spectators in an online game
@@ -68,19 +69,14 @@ function(self, players, ranked)
   self.supportsPause = false
   self.isPaused = false
   self.renderDuringPause = false
-  self.currentMusicIsDanger = false
 
   self.spectators = {}
   self.spectatorString = ""
 
   Signal.turnIntoEmitter(self)
-  self:createSignal("countdownEnded")
-  self:createSignal("dangerMusicChanged")
   self:createSignal("pauseChanged")
   self:createSignal("matchEnded")
 end)
-
-local countdownEnd = consts.COUNTDOWN_START + consts.COUNTDOWN_LENGTH
 
 ---@param players MatchParticipant[]
 ---@param stackSettings table<MatchParticipant, StackSettings>
@@ -220,32 +216,31 @@ function ClientMatch:sharedSetup()
 end
 
 function ClientMatch:run()
-  if self.isPaused or self.ended then
+  if self.isPaused then
+    self:runGameOver()
+  else
+    self:advance()
+  end
+end
+
+-- Runs the match on by a frame, also while it is paused
+function ClientMatch:advance()
+  if self.ended then
     self:runGameOver()
     return
   end
 
   self:recordInputs()
 
-  local runs = math.max(unpack(self.engine:run()))
+  local previousClock = self.engine.clock
+  self.engine:run()
 
   local serverConnection = self.serverConnection
   if serverConnection then
     serverConnection:update()
   end
 
-  if self.panicTickStartTime and self.panicTickStartTime == self.engine.clock then
-    self:updateDangerMusic()
-  end
-
-  if self.engine.doCountdown and self.engine.clock - runs < countdownEnd and self.engine.clock >= countdownEnd then
-    self:emitSignal("countdownEnded")
-  elseif not self.engine.doCountdown and self.engine.clock - runs < consts.COUNTDOWN_START and self.engine.clock >= consts.COUNTDOWN_START then
-    self:emitSignal("countdownEnded")
-  end
-
-  self:playCountdownSfx()
-  self:playTimeLimitDepletingSfx()
+  self.soundCoordinator:update(previousClock)
 
   if self.engine:hasEnded() then
     self.engine:handleMatchEnd()
@@ -355,21 +350,7 @@ function ClientMatch:start()
   -- here on client side we can simply acknowledge that only up to 2 players per match are supported
 
   self:moveStacks()
-  for _, stack in ipairs(self.stacks) do
-    stack:connectSignal("dangerMusicChanged", self, self.updateDangerMusic)
-  end
-
-  if self.engine.timeLimit then
-    self.panicTicksPlayed = {}
-    for i = 1, 15 do
-      self.panicTicksPlayed[i] = false
-    end
-
-    self.panicTickStartTime = self.engine.timeLimit - 15 * 60
-    if self.engine.doCountdown then
-      self.panicTickStartTime = self.panicTickStartTime + consts.COUNTDOWN_START + consts.COUNTDOWN_LENGTH
-    end
-  end
+  self.soundCoordinator = MatchSoundCoordinator(self)
 end
 
 -- if there is no local player that means the client is either spectating (or watching a replay)
@@ -466,6 +447,7 @@ end
 -- A match rewound from its end runs again, and is decided anew when it reaches an end
 function ClientMatch:rewindToFrame(frame)
   self.engine:rewindToFrame(frame)
+  self.soundCoordinator:updateStacksOut()
   if self.ended and not self.engine:hasEnded() then
     self.ended = false
     self.winners = nil
@@ -508,53 +490,6 @@ function ClientMatch:initializeTelegraphRelationships()
       local index = tableUtils.indexOf(self.engine.stacks, engineStack)
       self.stacks[recipientIndex]:setGarbageSource(self.stacks[index])
     end
-  end
-end
-
-function ClientMatch:playCountdownSfx()
-  if self.engine.doCountdown then
-    if self.engine.clock < 200 then
-      if (self.engine.clock - consts.COUNTDOWN_START) % 60 == 0 then
-        if self.engine.clock == countdownEnd then
-          SoundController:playSfx(themes[config.theme].sounds.go)
-        else
-          SoundController:playSfx(themes[config.theme].sounds.countdown)
-        end
-      end
-    end
-  end
-end
-
-function ClientMatch:playTimeLimitDepletingSfx()
-  if self.engine.timeLimit then
-    if self.engine.clock >= self.panicTickStartTime then
-      local tickIndex = math.ceil((self.engine.clock - self.panicTickStartTime) / 60)
-      if self.panicTicksPlayed[tickIndex] == false then
-        SoundController:playSfx(themes[config.theme].sounds.countdown)
-        self.panicTicksPlayed[tickIndex] = true
-      end
-    end
-  end
-end
-
-local function inDanger(stack)
-  return stack.danger_music
-end
-function ClientMatch:updateDangerMusic()
-  local dangerMusic
-  if self.panicTickStartTime == nil then
-    dangerMusic = tableUtils.trueForAny(self.stacks, inDanger)
-  else
-    if self.engine.clock < self.panicTickStartTime then
-      dangerMusic = false
-    else
-      dangerMusic = true
-    end
-  end
-
-  if dangerMusic ~= self.currentMusicIsDanger then
-    self:emitSignal("dangerMusicChanged", dangerMusic)
-    self.currentMusicIsDanger = dangerMusic
   end
 end
 
@@ -746,14 +681,6 @@ function ClientMatch:getWinningTeam()
   local winners = self:getWinners()
   if #winners > 0 then
     return winners
-  end
-end
-
--- Plays the win sound of a random player of the winning team, or nothing if no team won
-function ClientMatch:playWinSfx()
-  local winningTeam = self:getWinningTeam()
-  if winningTeam then
-    self:getStackOfPlayer(tableUtils.getRandomElement(winningTeam)).character:playWinSfx()
   end
 end
 

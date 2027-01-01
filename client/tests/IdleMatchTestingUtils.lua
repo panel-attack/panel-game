@@ -11,8 +11,9 @@ local IdleMatchTestingUtils = {}
 
 -- Creates and starts a match in which nobody presses anything and the stacks never rise
 ---@param playerCount integer
+---@param hasCountdown boolean?
 ---@return ClientMatch
-function IdleMatchTestingUtils.createIdleMatch(playerCount)
+function IdleMatchTestingUtils.createIdleMatch(playerCount, hasCountdown)
   local players = {}
   for i = 1, playerCount do
     local player = Player.createLocalPlayerFromConfig()
@@ -27,6 +28,7 @@ function IdleMatchTestingUtils.createIdleMatch(playerCount)
   local mode = GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS)
   mode.playerCount = playerCount
   mode.matchRules = TeamMatchTestingUtils.createTeamRules(TeamMatchTestingUtils.createTeamsOfOne(playerCount))
+  mode.matchRules.doCountdown = hasCountdown == true
   local match = ClientMatch.createFromGameMode(players, mode, GeneratorSource(1, true), false)
   match:start()
   match.engine:setAlwaysSaveRollbacks(true)

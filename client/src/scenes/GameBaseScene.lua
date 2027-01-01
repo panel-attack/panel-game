@@ -9,14 +9,12 @@ local consts = require("common.engine.consts")
 local StageLoader = require("client.src.mods.StageLoader")
 local Stage = require("client.src.mods.Stage")
 local ModController = require("client.src.mods.ModController")
-local SoundController = require("client.src.music.SoundController")
 local SceneAnimation = require("client.src.graphics.SceneAnimation")
 local UpdatingImage = require("client.src.graphics.UpdatingImage")
 local prof = require("common.lib.zoneProfiler")
 local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
 local FileUtils = require("client.src.FileUtils")
-local ClientStack = require("client.src.ClientStack")
 local DebugSettings = require("client.src.debug.DebugSettings")
 local InputSource = require("client.src.input.InputSource")
 local UIKeyPress = require("client.src.input.UIKeyPress")
@@ -32,7 +30,6 @@ local SECONDS_BEFORE_BACK_LEAVES = 2
 ---@class GameBaseScene : Scene
 ---@field saveReplay boolean
 ---@field text string?
----@field pauseState table
 ---@field minDisplayTime number
 ---@field maxDisplayTime number
 ---@field gameOverStartTime number?
@@ -46,7 +43,6 @@ local SECONDS_BEFORE_BACK_LEAVES = 2
 ---@field customDraw (fun(self: GameBaseScene))?
 ---@field stage Stage
 ---@field stageBackground SceneAnimation the stage's animation, drawing its background image when it has none
----@field stageTrack StageTrack?
 ---@field leaveWarning string? localization key of a warning the pause menu shows before leaving the game
 ---@field pauseScreen PauseScreen covers the scene while the match is paused
 ---@field pauseMenu Menu
@@ -57,9 +53,6 @@ local GameBaseScene = class(
 ---@param self GameBaseScene
   function (self, sceneParams)
     self.saveReplay = true
-    self.pauseState = {
-      musicWasPlaying = false
-    }
 
     self.minDisplayTime = 1 -- the minimum amount of seconds the game over screen will be displayed for
     self.maxDisplayTime = -1 -- the maximum amount of seconds the game over screen will be displayed for, -1 means no max time
@@ -173,8 +166,7 @@ end
 -- Returns whether the game's stage track plays, which goes on whatever the game's music names
 ---@return boolean
 function GameBaseScene:isPlayingOwnTrack()
-  local stageTrack = self.stageTrack
-  return stageTrack ~= nil and stageTrack:isPlaying()
+  return self.match.soundCoordinator:isMusicPlaying()
 end
 
 -- unlike regular asset load, this function connects the used assets to the match so they cannot be unloaded
@@ -208,12 +200,10 @@ end
 function GameBaseScene:load()
   self:loadAssets(self.match)
   self.match:connectSignal("matchEnded", self, self.genericOnMatchEnded)
-  self.match:connectSignal("dangerMusicChanged", self, self.changeMusic)
-  self.match:connectSignal("countdownEnded", self, self.onGameStart)
 
   self.stage = stages[self.match.stageId]
   self:loadStageBackground()
-  self.stageTrack = self:getStageTrack()
+  self.match.soundCoordinator:setMusic(self:getStageTrack(), self.fadeOutMusicOnGameOver)
 
   leftover_time = 1 / 120
 
@@ -329,23 +319,14 @@ function GameBaseScene:pause()
   self.match:togglePause()
   self:showPauseMenu(1)
   self.uiRoot:focusChild(self.pauseMenu, InputSource.anyPlayer)
-
-  local stageTrack = self.stageTrack
-  if stageTrack then
-    self.pauseState.musicWasPlaying = stageTrack:isPlaying()
-    SoundController:pauseMusic()
-  end
   self:playValidationSfx()
 end
 
--- Resumes the paused match and its music
+-- Resumes the paused match
 function GameBaseScene:resume()
   self:playValidationSfx()
   self.pauseMenu:resignFocus(InputSource.anyPlayer)
   self.match:togglePause()
-  if self.stageTrack and self.pauseState.musicWasPlaying then
-    SoundController:playMusic(self.stageTrack)
-  end
   self:initializeFrameInfo()
 end
 
@@ -475,10 +456,6 @@ function GameBaseScene:setupGameOver()
   -- with multiple local players, one player mashing buttons could skip the screen before the other saw their stats
   self.holdToContinue = tableUtils.count(self.match.players, function(p) return p.isLocal and p.human end) >= 2
 
-  if self.fadeOutMusicOnGameOver then
-    SoundController:fadeOutActiveTrack(3)
-  end
-
   local winners = self.match:getWinners()
   if self.text == nil then
     if #self.match.players == 1 then
@@ -566,45 +543,6 @@ function GameBaseScene:runGame(dt)
   self.droppedFrameCount = self.droppedFrameCount + (framesRun - 1)
 
   self:customRun()
-end
-
-function GameBaseScene:musicCanChange()
-  -- technically this condition shouldn't keep music from changing, just from actually playing above 0% volume
-  -- this may become a use case when users can change volume from any scene in the game
-  if GAME.muteSound then
-    return false
-  end
-
-  if self.match.isPaused then
-    return false
-  end
-
-  if tableUtils.trueForAny(self.match.stacks, ClientStack.isCatchingUp) then
-    return false
-  end
-
-  if self.match.engine.doCountdown and self.match.engine.clock < (consts.COUNTDOWN_START + consts.COUNTDOWN_LENGTH) then
-    return false
-  end
-
-  if self.match.ended then
-    return false
-  end
-
-  return true
-end
-
-function GameBaseScene:onGameStart()
-  if self.stageTrack then
-    SoundController:playMusic(self.stageTrack)
-  end
-end
-
-function GameBaseScene:changeMusic(useDangerMusic)
-  local stageTrack = self.stageTrack
-  if stageTrack and self:musicCanChange() then
-    stageTrack:changeMusic(useDangerMusic)
-  end
 end
 
 -- Loads the stage's animation, or its background image when it has none

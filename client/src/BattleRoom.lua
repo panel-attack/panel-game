@@ -631,7 +631,6 @@ end
 ---@param match ClientMatch
 function BattleRoom:onMatchEnded(match)
   if not match.engine.aborted then
-    match:playWinSfx()
     -- in online play the win counts get updated by the server sending out the game result instead
     if not self.online then
       for _, winner in ipairs(match:getWinningTeam() or {}) do

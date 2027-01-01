@@ -6,8 +6,6 @@ local TouchDataEncoding = require("common.data.TouchDataEncoding")
 local consts = require("common.engine.consts")
 local prof = require("common.lib.zoneProfiler")
 require("common.engine.checkMatches")
-local tableUtils = require("common.lib.tableUtils")
-local GameModes = require("common.data.GameModes")
 local ReplayV3 = require("common.data.ReplayV3")
 local TouchInputController = require("client.src.TouchInputController")
 local TouchInputDetector = require("client.src.TouchInputDetector")
@@ -18,13 +16,12 @@ local MatchRules      = require("common.data.MatchRules")
 local DebugSettings = require("client.src.debug.DebugSettings")
 ---@module "common.data.LevelData"
 
-local floor, min, max = math.floor, math.min, math.max
+local floor = math.floor
 
 ---@class PlayerStack : ClientStack, Signal
 ---@field engine Stack
 ---@field garbageTarget PlayerStack
 ---@field panels_dir string the id of the panel set id used for its shock garbage images
----@field poppedPanelIndex integer
 ---@field danger boolean if there is any panel in the two top-most visible rows
 ---@field danger_timer integer Decides the bounce frame while the column is in danger, increments and stops according to certain rules
 ---@field danger_col boolean[] Tracks for each column if it is considered in danger for the danger animation. Danger means high rows being filled in that column.
@@ -45,11 +42,9 @@ function(self, args)
   self = self
   assert(args.player)
   self.player = args.player
-  self.stackInteraction = args.stackInteraction
 
   assert(self.engine.TYPE == "Stack")
   self.engine.is_local = self.player.isLocal
-  self.engine:connectSignal("panelLanded", self, self.onPanelLand)
   self.engine:connectSignal("panelPop", self, self.onPanelPop)
   self.engine:connectSignal("matched", self, self.onEngineMatched)
   self.engine:connectSignal("cursorMoved", self, self.onCursorMoved)
@@ -82,22 +77,6 @@ function(self, args)
 
   self.multiBarFrameCount = self:calculateMultibarFrameCount()
 
-  -- sfx
-  -- index used for picking a pop sound
-  self.poppedPanelIndex = 1
-  self.lastPopLevelPlayed = 1
-  self.lastPopIndexPlayed = 1
-  self.sfx_land = false
-  self.sfx_garbage_thud = 0
-  self.sfxSwap = false
-  self.sfxCursorMove = false
-  self.sfxGarbageMatch = false
-  self.sfxFanfare = 0
-  self.sfxPop = false
-  self.sfxGarbagePop = 0
-
-  self.taunt_up = nil -- will hold an index
-  self.taunt_down = nil -- will hold an index
   self.taunt_queue = Queue()
 end,
 ClientStack)
@@ -106,26 +85,17 @@ ClientStack)
 --- Callbacks from engine subscriptions ---
 -------------------------------------------
 
-function PlayerStack:onEngineMatched(engine, attackGfxOrigin, isChainLink, comboSize, metalCount, garbagePanelCount)
+function PlayerStack:onEngineMatched(engine, attackGfxOrigin, isChainLink, comboSize, metalCount)
   self:enqueueCards(attackGfxOrigin, isChainLink, comboSize)
-  if isChainLink or comboSize > 3 or metalCount > 0 then
-    self:queueAttackSoundEffect(isChainLink, engine.chain_counter, comboSize, metalCount)
-  end
 
   self.analytic:register_destroyed_panels(comboSize)
 
   for _ = 1, engine.getMetalBlockCount(metalCount, engine.levelData.garbageSent) do
     self.analytic:registerShock()
   end
-
-  if garbagePanelCount > 0 then
-    self:onGarbageMatched(garbagePanelCount)
-  end
 end
 
 function PlayerStack:onGameOver(engine)
-  SoundController:playSfx(themes[config.theme].sounds.game_over)
-
   if self.canvas then
     local popsize = "small"
     local panels = engine.panels
@@ -147,9 +117,6 @@ function PlayerStack:onPanelPop(panel)
     if config.popfx == true then
       self:enqueue_popfx(panel.column, panel.row, self.popSizeThisFrame)
     end
-    if self:canPlaySfx() then
-      self.sfxGarbagePop = panel.pop_index
-    end
   else
     if config.popfx == true then
       if (panel.combo_size > 6) or self.engine.chain_counter > 1 then
@@ -163,75 +130,29 @@ function PlayerStack:onPanelPop(panel)
       end
       self:enqueue_popfx(panel.column, panel.row, self.popSizeThisFrame)
     end
-
-    if self:canPlaySfx() then
-      self.sfxPop = true
-    end
-    self.poppedPanelIndex = panel.combo_index
-  end
-end
-
----@param panel Panel
-function PlayerStack:onPanelLand(panel)
-  if panel.isGarbage then
-    if panel.shake_time
-    -- only parts of the garbage that are on the visible board can be considered for shake
-    and panel.row <= self.engine.height then
-    --runtime optimization to not repeatedly update shaketime for the same piece of garbage
-    if not tableUtils.contains(self.engine.garbageLandedThisFrame, panel.garbageId) then
-      if self:canPlaySfx() then
-        if panel.height > 3 then
-          self.sfx_garbage_thud = 3
-        else
-          self.sfx_garbage_thud = panel.height
-        end
-      end
-    end
-  end
-  else
-    if panel.state == "falling" and self:canPlaySfx() then
-      self.sfx_land = true
-    end
   end
 end
 
 function PlayerStack:onCursorMoved(previousRow, previousCol)
-  local playMoveSounds = true -- set this to false to disable move sounds for debugging
   local engine = self.engine
-  if (playMoveSounds and (engine.cur_timer == 0 or engine.cur_timer == engine.cur_wait_time) and (engine.cur_row ~= previousRow or engine.cur_col ~= previousCol)) then
-    if self:canPlaySfx() then
-      self.sfxCursorMove = true
-    end
-    if engine.cur_timer ~= engine.cur_wait_time then
-      self.analytic:register_move()
-    end
+  local hasMoved = engine.cur_row ~= previousRow or engine.cur_col ~= previousCol
+  if hasMoved and engine.cur_timer == 0 and engine.cur_wait_time ~= 0 then
+    self.analytic:register_move()
   end
 end
 
--- Plays the fanfare for the chain and counts it in the analytics
+-- Counts the chain in the analytics
 ---@param chainSize integer
 ---@param rowsSent integer
 function PlayerStack:onChainEnded(chainSize, rowsSent)
-  if self:canPlaySfx() then
-    self.sfxFanfare = chainSize
-  end
   self.analytic:register_chain(chainSize, rowsSent)
 end
 
 function PlayerStack:onPanelsSwapped()
-  if self:canPlaySfx() then
-    self.sfxSwap = true
-  end
   self.analytic:register_swap()
 end
 
 function PlayerStack:onSwapDenied()
-end
-
-function PlayerStack:onGarbageMatched(garbagePanelCount)
-  if self:canPlaySfx() then
-    self.sfxGarbageMatch = true
-  end
 end
 
 function PlayerStack:onNewRow(engine)
@@ -256,16 +177,12 @@ end
 
 --- callback for operations to run after each single run of the engine Stack
 function PlayerStack:onRun()
-  self:processTaunts()
-
-  self:playSfx()
-
   self:update_popfxs()
   self:update_cards()
 
   self.popSizeThisFrame = "small"
   self:updateDangerBounce()
-  self:updateDangerMusic()
+  self.danger_music = self:shouldPlayDangerMusic()
 
   -- we don't want to refresh analytics display every frame to prevent rapid flickering, only once per second
   if self.engine.clock > 0 and self.engine.clock > self.engine.lastRollbackFrame and self.engine.clock % 60 == 0 then
@@ -776,7 +693,7 @@ function PlayerStack:drawDebug()
 
     local input = engine.input_state
 
-    if input or self.taunt_up or self.taunt_down then
+    if input then
       local iraise, iswap, iup, idown, ileft, iright
       if engine.inputMethod == "touch" then
         iraise, _, _ = TouchDataEncoding.latinStringToTouchData(input, engine.width)
@@ -801,12 +718,6 @@ function PlayerStack:drawDebug()
       end
       if iright then
         inputs_to_print = inputs_to_print .. "\nright"
-      end
-      if self.taunt_down then
-        inputs_to_print = inputs_to_print .. "\ntaunt_down"
-      end
-      if self.taunt_up then
-        inputs_to_print = inputs_to_print .. "\ntaunt_up"
       end
       if engine.inputMethod == "touch" then
         inputs_to_print = inputs_to_print .. self.touchInputDetector:debugString()
@@ -1145,79 +1056,6 @@ end
 ----------------------------------------------------------------
 
 
-function PlayerStack:playSfx()
-  if self:canPlaySfx() then
-    if self.sfxSwap then
-      SoundController:playSfx(themes[config.theme].sounds.swap)
-      self.sfxSwap = false
-    end
-    if self.sfxCursorMove then
-      -- in versus, as in TA, a cursor move makes no sound while the swap sound plays
-      if not (self.stackInteraction ~= GameModes.StackInteractions.NONE and themes[config.theme].sounds.swap:isPlaying()) and not self.engine.do_countdown then
-        SoundController:playSfx(themes[config.theme].sounds.cur_move)
-      end
-      self.sfxCursorMove = false
-    end
-    if self.sfx_land then
-      SoundController:playSfx(themes[config.theme].sounds.land)
-      self.sfx_land = false
-    end
-    if self.combo_chain_play then
-      SoundController:stopSfx(themes[config.theme].sounds.land)
-      -- and cancel it because an attack is performed on the exact same frame (takes priority)
-      self.sfx_land = false
-      SoundController:stopSfx(themes[config.theme].sounds.pops[self.lastPopLevelPlayed][self.lastPopIndexPlayed])
-      self:playQueuedAttackSound()
-    end
-    if self.sfxGarbageMatch then
-      self.character:playGarbageMatchSfx()
-      self.sfxGarbageMatch = false
-    end
-    if self.sfxFanfare == 0 then
-    elseif self.sfxFanfare >= 6 then
-      SoundController:playSfx(themes[config.theme].sounds.fanfare3)
-    elseif self.sfxFanfare >= 5 then
-      SoundController:playSfx(themes[config.theme].sounds.fanfare2)
-    elseif self.sfxFanfare >= 4 then
-      SoundController:playSfx(themes[config.theme].sounds.fanfare1)
-    end
-    self.sfxFanfare = 0
-    if self.sfx_garbage_thud >= 1 and self.sfx_garbage_thud <= 3 then
-      local interrupted_thud = nil
-      for i = 1, 3 do
-        if themes[config.theme].sounds.garbage_thud[i]:isPlaying() and self.engine.shake_time > self.engine.prev_shake_time then
-          SoundController:stopSfx(themes[config.theme].sounds.garbage_thud[i])
-          interrupted_thud = i
-        end
-      end
-      if interrupted_thud and interrupted_thud > self.sfx_garbage_thud then
-        SoundController:playSfx(themes[config.theme].sounds.garbage_thud[interrupted_thud])
-      else
-        SoundController:playSfx(themes[config.theme].sounds.garbage_thud[self.sfx_garbage_thud])
-      end
-      if interrupted_thud == nil then
-        self.character:playGarbageLandSfx()
-      end
-      self.sfx_garbage_thud = 0
-    end
-    if self.sfxPop or self.sfxGarbagePop > 0 then
-      local popLevel = min(max(self.engine.chain_counter, 1), 4)
-      local popIndex = 1
-      if self.sfxGarbagePop > 0 then
-        popIndex = min(self.sfxGarbagePop + self.poppedPanelIndex, 10)
-      else
-        popIndex = min(self.poppedPanelIndex, 10)
-      end
-      SoundController:stopSfx(themes[config.theme].sounds.pops[self.lastPopLevelPlayed][self.lastPopIndexPlayed])
-      SoundController:playSfx(themes[config.theme].sounds.pops[popLevel][popIndex])
-      self.lastPopLevelPlayed = popLevel
-      self.lastPopIndexPlayed = popIndex
-      self.sfxPop = false
-      self.sfxGarbagePop = 0
-    end
-  end
-end
-
 local MAX_TAUNT_PER_10_SEC = 4
 
 function PlayerStack:can_taunt()
@@ -1228,40 +1066,18 @@ function PlayerStack:can_taunt()
   return self.taunt_queue:len() < MAX_TAUNT_PER_10_SEC or self.taunt_queue:peek() + 10 < love.timer.getTime()
 end
 
-function PlayerStack:taunt(taunt_type)
+-- Plays a random one of the character's taunts here and for the other players
+---@param direction "up"|"down"
+---@param taunts SfxGroup
+function PlayerStack:taunt(direction, taunts)
   while self.taunt_queue:len() >= MAX_TAUNT_PER_10_SEC do
     self.taunt_queue:pop()
   end
   self.taunt_queue:push(love.timer.getTime())
-end
 
-function PlayerStack:processTaunts()
-  if self:canPlaySfx() then
-    if self.taunt_up ~= nil then
-      self.character:playTauntUpSfx(self.taunt_up)
-      self:taunt("taunt_up")
-      self.taunt_up = nil
-    elseif self.taunt_down ~= nil then
-      self.character:playTauntDownSfx(self.taunt_down)
-      self:taunt("taunt_down")
-      self.taunt_down = nil
-    end
-  end
-end
-
-function PlayerStack:canPlaySfx()
-
-  -- If we are still catching up from rollback don't play sounds again
-  if self.engine:behindRollback() then
-    return false
-  end
-
-  -- this is catchup mode, don't play sfx during this
-  if self.engine.play_to_end then
-    return false
-  end
-
-  return true
+  local index = math.random(#taunts.sources)
+  self:emitSignal("taunted", self, direction, index)
+  GAME.netClient:sendTaunt(direction, index)
 end
 
 -- calculates at how many frames the stack's multibar tops out
@@ -1284,14 +1100,6 @@ function PlayerStack:calculateMultibarFrameCount()
   end
 
   return math.max(240, maxStop)
-end
-
-function PlayerStack:updateDangerMusic()
-  local dangerMusic = self:shouldPlayDangerMusic()
-  if dangerMusic ~= self.danger_music then
-    self.danger_music = dangerMusic
-    self:emitSignal("dangerMusicChanged", self)
-  end
 end
 
 -- determine whether to play danger music

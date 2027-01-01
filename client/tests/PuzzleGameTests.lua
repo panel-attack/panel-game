@@ -382,11 +382,10 @@ local function testRetryingPlaysOnInTheStageTrack()
   TrackRecorder.run({"main", "select_screen"}, function(tracks)
     withPuzzleGame(clearPuzzleWithSolution(), 3, function(game, player, battleRoom)
       local stageTrack = TrackRecorder.createTrack(tracks, "stage")
-      game.stageTrack = stageTrack
       SoundController:playMusic(stageTrack)
       game:resetPuzzle()
       game = runUntilMatchStarts(battleRoom)
-      assert(game.stageTrack == stageTrack, "the retry plays the stage track the retried game played")
+      assert(game.match.soundCoordinator.stageTrack == stageTrack, "the retry plays the stage track the retried game played")
       TestUtils.assertEqual(table.concat(tracks.events, ", "), "start select_screen, stop select_screen, start stage",
                             "What the tracks did")
     end)

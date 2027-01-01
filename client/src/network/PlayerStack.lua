@@ -5,12 +5,11 @@ local KeyDataEncoding = require("common.data.KeyDataEncoding")
 function PlayerStack.handle_input_taunt(self)
   if self.inputMethod ~= "touch" then
     local input = self.player.inputSource:getDevice()
-    if input.isDown["TauntUp"] and self:can_taunt() and self.character.sounds.taunt_up then
-      self.taunt_up = math.random(#self.character.sounds.taunt_up.sources)
-      GAME.netClient:sendTauntUp(self.taunt_up)
-    elseif input.isDown["TauntDown"] and self:can_taunt() and self.character.sounds.taunt_down then
-      self.taunt_down = math.random(#self.character.sounds.taunt_down.sources)
-      GAME.netClient:sendTauntDown(self.taunt_down)
+    local sounds = self.character.sounds
+    if input.isDown["TauntUp"] and self:can_taunt() and sounds.taunt_up then
+      self:taunt("up", sounds.taunt_up)
+    elseif input.isDown["TauntDown"] and self:can_taunt() and sounds.taunt_down then
+      self:taunt("down", sounds.taunt_down)
     end
   end
 end

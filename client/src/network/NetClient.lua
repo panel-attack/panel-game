@@ -193,7 +193,12 @@ local function processTauntMessage(self, message)
   local tauntingPlayer = assert(tableUtils.first(room.players, function(player)
     return player.playerNumber == message.player_number
   end), "the server sent a taunt of a player who isn't in the room")
-  characters[tauntingPlayer.settings.characterId]:playTaunt(message.type, message.index)
+  local match = room.match
+  if match and tableUtils.contains(match.players, tauntingPlayer) then
+    match.soundCoordinator:playTaunt(match:getStackOfPlayer(tauntingPlayer), message.type, message.index)
+  else
+    characters[tauntingPlayer.settings.characterId]:playTaunt(message.type, message.index)
+  end
 end
 
 ---@param self NetClient
@@ -529,15 +534,11 @@ function NetClient:leaveRoom()
   end
 end
 
-function NetClient:sendTauntUp(index)
+---@param direction "up"|"down"
+---@param index integer
+function NetClient:sendTaunt(direction, index)
   if self:isConnected() then
-    self.tcpClient:sendRequest(ClientMessages.sendTaunt("up", index))
-  end
-end
-
-function NetClient:sendTauntDown(index)
-  if self:isConnected() then
-    self.tcpClient:sendRequest(ClientMessages.sendTaunt("down", index))
+    self.tcpClient:sendRequest(ClientMessages.sendTaunt(direction, index))
   end
 end
 

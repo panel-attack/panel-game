@@ -211,8 +211,12 @@ There are still some interactions inside of `Stack` that I would rather see on `
 The match will continue running stacks until one of its match end conditions is met (see section below about GameModes).
 
 ### client/src/ClientMatch.lua
-The client-side wrapper for the engine `Match`, providing graphics and sfx related functions on top of the raw physics work done by match.
+The client-side wrapper for the engine `Match`, providing graphics on top of the raw physics work done by match.
 Some parts of rendering are instead taken care of by the scene running the Match and in the future it should ideally be most or all of it.
+
+### client/src/music/MatchSoundCoordinator.lua
+Every `ClientMatch` has one from its start. It decides everything that is heard of the match, sounds and music, and plays it on the `SoundController`.  
+It gives every stack a `StackSoundRecorder`, which listens to the engine and notes what happened on the stack each frame. Once all stacks have run, the coordinator goes through those notes and plays what should be heard.
 
 ### GameModes.lua
 

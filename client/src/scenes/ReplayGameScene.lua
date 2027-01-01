@@ -13,7 +13,6 @@ local PauseScreen = require("client.src.scenes.components.PauseScreen")
 ---@field frameAdvance boolean whether the paused replay moves by a frame on the next update
 ---@field playbackSpeeds number[] the speeds to pick from, in frames per update; negative ones rewind
 ---@field playbackSpeedIndex integer the index of the current speed in playbackSpeeds
----@field musicSource {stageTrack: StageTrack}? TODO: nothing sets it, so pausing doesn't pause the music, see https://github.com/panel-attack/panel-game/issues/919
 local ReplayGameScene = class(
   function (self, sceneParams)
     self.frameAdvance = false
@@ -46,14 +45,6 @@ end
 function ReplayGameScene:togglePause()
   self.match:togglePause()
   self:playValidationSfx()
-  local musicSource = self.musicSource
-  if musicSource then
-    if self.match.isPaused then
-      SoundController:pauseMusic()
-    else
-      SoundController:playMusic(musicSource.stageTrack)
-    end
-  end
 end
 
 function ReplayGameScene:update(dt)
@@ -84,14 +75,12 @@ function ReplayGameScene:runGame()
     end
   else
     if self.frameAdvance then
-      self.match:togglePause()
       if playbackSpeed > 0 then
-        self.match:run()
+        self.match:advance()
       elseif playbackSpeed < 0 then
         self:rewindToFrame(self.match.engine.clock - 1)
       end
       self.frameAdvance = false
-      self.match:togglePause()
     end
   end
 
@@ -161,7 +150,6 @@ end
 function ReplayGameScene:genericOnMatchEnded(match)
   GameBaseScene.genericOnMatchEnded(self, match)
 
-  match:playWinSfx()
   for _, winner in ipairs(match:getWinningTeam() or {}) do
     winner:incrementWinCount()
   end

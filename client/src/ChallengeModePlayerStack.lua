@@ -5,7 +5,6 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 
 ---@class ChallengeModePlayerStack : ClientStack
 ---@field engine SimulatedStack
----@field enableSfx boolean
 ---@field multiBarFrameCount integer
 ---@field difficultyQuads love.Quad[]
 ---@field stackHeightQuad love.Quad
@@ -19,15 +18,7 @@ local ChallengeModePlayerStack = class(
 function(self, args)
   self.player = args.player
   assert(self.engine.TYPE == "SimulatedStack")
-  self.engine.attackEngine:connectSignal("attackSent", self, self.queueAttackSoundEffect)
-  self.engine.outgoingGarbage:connectSignal("chainEnded", self, self.onChainEnded)
-  self.engine:connectSignal("gameOver", self, self.onGameOver)
   self.engine:connectSignal("finishedRun", self, self.onRun)
-
-  -- queue limit is set for automated attack settings e.g. combo storm that send garbage every frame
-  -- that can cause an annoying buzzing sound depending on the delay of the SFX which we don't want
-  -- so only play SFX for attack settings from replays or ones that had the queue limit manually disabled
-  self.enableSfx = self.engine.attackEngine.disableQueueLimit
 
   self.multiBarFrameCount = 240
 
@@ -35,60 +26,15 @@ function(self, args)
 end,
 ClientStack)
 
-function ChallengeModePlayerStack:onGameOver()
-  SoundController:playSfx(themes[config.theme].sounds.game_over)
-end
-
-function ChallengeModePlayerStack:onChainEnded(chainGarbage)
-  if self:canPlaySfx() then
-    local sfxFanfare = #chainGarbage.linkTimes + 1
-    if sfxFanfare == 0 then
-    elseif sfxFanfare >= 6 then
-      SoundController:playSfx(themes[config.theme].sounds.fanfare3)
-    elseif sfxFanfare >= 5 then
-      SoundController:playSfx(themes[config.theme].sounds.fanfare2)
-    elseif sfxFanfare >= 4 then
-      SoundController:playSfx(themes[config.theme].sounds.fanfare1)
-    end
-  end
-end
-
 function ChallengeModePlayerStack:onRun()
-  if self:canPlaySfx() then
-    self:playQueuedAttackSound()
-  end
-
-  if self.engine.healthEngine then
-    if self.danger_music then
-      if self.engine.healthEngine.currentLines < self.engine.healthEngine.height then
-        self.danger_music = false
-        self:emitSignal("dangerMusicChanged", self)
-      end
-    else
-      if self.engine.healthEngine.currentLines > self.engine.healthEngine.height then
-        self.danger_music = true
-        self:emitSignal("dangerMusicChanged", self)
-      end
+  local healthEngine = self.engine.healthEngine
+  if healthEngine then
+    if healthEngine.currentLines < healthEngine.height then
+      self.danger_music = false
+    elseif healthEngine.currentLines > healthEngine.height then
+      self.danger_music = true
     end
   end
-end
-
-function ChallengeModePlayerStack:canPlaySfx()
-   -- If we are still catching up from rollback don't play sounds again
-   if self.engine:behindRollback() then
-    return false
-  end
-
-  -- this is catchup mode, don't play sfx during this
-  if self.engine.play_to_end then
-    return false
-  end
-
-  if not self.character or not self.enableSfx then
-    return false
-  end
-
-  return true
 end
 
 ---@param matchEnded boolean?
