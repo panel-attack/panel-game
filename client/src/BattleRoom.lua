@@ -225,20 +225,6 @@ function BattleRoom:createPanelSource()
   end
 end
 
--- creates a match with the players in the BattleRoom
----@return ClientMatch
-function BattleRoom:createMatch()
-  self.match = ClientMatch.createFromBattleRoom(self)
-
-  self.match:connectSignal("matchEnded", self, self.onMatchEnded)
-
-  for _, player in ipairs(self.players) do
-    self.match:connectSignal("matchEnded", player, player.onMatchEnded)
-  end
-
-  return self.match
-end
-
 ---@param gameMode GameMode
 function BattleRoom:setGameMode(gameMode)
   self.mode = gameMode
