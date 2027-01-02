@@ -224,6 +224,31 @@ local function testAnAttackIsNotHeardAgainAfterARollback()
   logger.trace("passed test testAnAttackIsNotHeardAgainAfterARollback")
 end
 
+-- The first player runs ahead of the other, whose combo arrives after the frame it should have landed on
+local function testGarbageThatARollbackLandsIsHeardOnce()
+  withRecordedCharacters(2, {1}, function(match, sounds)
+    local stack, attacker = match.stacks[1], match.stacks[2]
+    stack.character = setmetatable({
+      playGarbageLandSfx = function() sounds[#sounds + 1] = "landed" end,
+    }, {__index = stack.character})
+    TeamMatchTestingUtils.sendCombo(attacker.engine, 3)
+    for _ = 1, 200 do
+      stack.engine:receiveConfirmedInput(KeyDataEncoding.idle)
+      match:run()
+    end
+    assertEqual(#sounds, 0, "The landings heard before the combo arrived")
+    while #sounds == 0 and attacker.engine.clock < 200 do
+      runFrames(match, 1)
+    end
+    assert(stack.engine.rollbackCount > 0, "the combo didn't roll the first player back")
+    assertEqual(table.concat(sounds, " "), "landed", "The landings heard")
+    assert(match.engine:rollbackToFrame(stack.engine, attacker.engine.clock))
+    runFrames(match, 5)
+    assertEqual(table.concat(sounds, " "), "landed", "The landings heard after another rollback")
+  end)
+  logger.trace("passed test testGarbageThatARollbackLandsIsHeardOnce")
+end
+
 local function testAmongManyOnlyTheLocalStacksOrTheFirstAreHeardInFull()
   for _, case in ipairs({
     {playerCount = 2, heard = "1 2"},
@@ -262,4 +287,5 @@ testAmongManyOnlyAttacksOfOrOnALocalStackAreHeard()
 testAnAttackIsHeardOnceItIsAimedAtALocalStack()
 testAnAttackHeardAlreadyIsSilentWhenItIsAimedAnew()
 testAnAttackIsNotHeardAgainAfterARollback()
+testGarbageThatARollbackLandsIsHeardOnce()
 testAmongManyOnlyTheLocalStacksOrTheFirstAreHeardInFull()

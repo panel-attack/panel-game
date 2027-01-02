@@ -30,10 +30,12 @@ local LARGEST_GARBAGE_THUD = 3
 ---@class StackSoundRecorder
 ---@field stack ClientStack
 ---@field engine Stack|SimulatedStack
----@field frames StackSoundFrame[] the list each frame with something to hear is added to, except those a rollback runs again
+---@field frames StackSoundFrame[] the list each frame with something to hear is added to
 ---@field frame StackSoundFrame? the frame that is running, nil while nothing happened in it
 ---@field poppedPanelIndex integer how many panels of the last match had popped
 ---@field hasPopped boolean
+---@field landingClocksByGarbageId table<integer, integer> when the last recorded landing of each garbage was
+---@field rollbackFrame integer the frame the last rollback took the stack back to
 ---@field poppedGarbageIndex integer? how many garbage panels had popped in this frame
 ---@overload fun(stack: PlayerStack|ChallengeModePlayerStack, frames: StackSoundFrame[]): StackSoundRecorder
 local StackSoundRecorder = class(
@@ -46,6 +48,8 @@ function(self, stack, frames)
   self.frames = frames
   self.poppedPanelIndex = 1
   self.hasPopped = false
+  self.landingClocksByGarbageId = {}
+  self.rollbackFrame = 0
 
   local engine = self.engine
   if engine.TYPE == "SimulatedStack" then
@@ -57,6 +61,7 @@ function(self, stack, frames)
     engine:connectSignal("panelLanded", self, self.onPanelLanded)
     engine:connectSignal("cursorMoved", self, self.onCursorMoved)
     engine:connectSignal("panelsSwapped", self, self.onPanelsSwapped)
+    engine:connectSignal("rollbackPerformed", self, self.onRollbackPerformed)
   end
   engine:connectSignal("finishedRun", self, self.onFinishedRun)
 end)
@@ -131,10 +136,30 @@ function StackSoundRecorder:onPanelLanded(panel)
   if panel.isGarbage then
     local isVisible = panel.row <= engine.height
     if panel.shake_time and isVisible and not tableUtils.contains(engine.garbageLandedThisFrame, panel.garbageId) then
-      self:getRunningFrame().garbageThud = math.min(panel.height, LARGEST_GARBAGE_THUD)
+      self:recordGarbageLanding(panel)
     end
   elseif panel.state == "falling" then
     self:getRunningFrame().hasPanelLanded = true
+  end
+end
+
+function StackSoundRecorder:onRollbackPerformed()
+  self.rollbackFrame = self.engine.clock
+end
+
+-- A late attack rolls the stack back and may land on a frame it had already run, where its landing wasn't heard yet. Garbage
+-- whose landing the rollback took back only lands again.
+---@param panel Panel
+function StackSoundRecorder:recordGarbageLanding(panel)
+  local engine = self.engine
+  local lastLandingClock = self.landingClocksByGarbageId[panel.garbageId]
+  self.landingClocksByGarbageId[panel.garbageId] = engine.clock
+
+  local isRunAgain = engine.clock < engine.lastRollbackFrame
+  local wasLandingTakenBack = lastLandingClock ~= nil and lastLandingClock >= self.rollbackFrame
+  if not isRunAgain or not wasLandingTakenBack then
+    local frame = self:getRunningFrame()
+    frame.garbageThud = math.max(frame.garbageThud or 0, math.min(panel.height, LARGEST_GARBAGE_THUD))
   end
 end
 
@@ -154,18 +179,21 @@ function StackSoundRecorder:onPanelsSwapped()
   self:getRunningFrame().hasSwapped = true
 end
 
--- Hands over what happened in the frame, unless a rollback ran it again or the stack is catching up with its player
+-- Hands over what happened in the frame, unless the stack is catching up with its player. Of a frame that a rollback runs again
+-- that is only garbage that hadn't landed before.
 function StackSoundRecorder:onFinishedRun()
   local engine = self.engine
-  if engine.clock > engine.lastRollbackFrame and not engine.play_to_end then
-    if self.hasPopped then
-      self:recordPop()
-    end
-    local frame = self.frame
-    if frame then
-      frame.isShakeGrowing = frame.garbageThud and engine.shake_time > engine.prev_shake_time
-      self.frames[#self.frames + 1] = frame
-    end
+  local isRunAgain = engine.clock <= engine.lastRollbackFrame
+  if self.hasPopped and not isRunAgain then
+    self:recordPop()
+  end
+  local frame = self.frame
+  if frame and isRunAgain then
+    frame = frame.garbageThud and {stack = self.stack, garbageThud = frame.garbageThud}
+  end
+  if frame and not engine.play_to_end then
+    frame.isShakeGrowing = frame.garbageThud and engine.shake_time > engine.prev_shake_time
+    self.frames[#self.frames + 1] = frame
   end
   self.frame = nil
   self.hasPopped = false
