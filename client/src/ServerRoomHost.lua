@@ -2,6 +2,7 @@ local class = require("common.lib.class")
 local LevelData = require("common.data.LevelData")
 local logger = require("common.lib.logger")
 local tableUtils = require("common.lib.tableUtils")
+local MatchResults = require("client.src.MatchResults")
 local Player = require("client.src.Player")
 
 -- A player as a room update tells about them
@@ -135,10 +136,15 @@ function ServerRoomHost:isWaitingForPlayers()
   return not self.nextMatchTime and not self.isMatchRunning
 end
 
--- Tells the server if a player here aborted the match, which would wait for them otherwise. An abort by the server never gets here.
+-- Keeps the results an open room shows until its next match. If a player here aborted the match the server is told, which would
+-- wait for them otherwise. An abort by the server never gets here.
 ---@param match ClientMatch
 function ServerRoomHost:onMatchEnded(match)
-  if match.engine.aborted and match:hasLocalPlayer() then
+  if not match.engine.aborted then
+    if self.room.isOpen then
+      self.room:setLastResults(MatchResults.create(match))
+    end
+  elseif match:hasLocalPlayer() then
     GAME.netClient:sendMatchAbort()
   end
 end

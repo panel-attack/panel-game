@@ -4,6 +4,7 @@ local Menu = require(PATH .. ".Menu")
 local MenuItem = require(PATH .. ".MenuItem")
 local ButtonMenuItem = require(PATH .. ".ButtonMenuItem")
 local MenuPage = require(PATH .. ".MenuPage")
+local MenuRowsArea = require(PATH .. ".MenuRowsArea")
 local MenuTabs = require(PATH .. ".MenuTabs")
 local MenuSectionHeading = require(PATH .. ".MenuSectionHeading")
 local Layout = require(PATH .. ".Layout")
@@ -28,31 +29,6 @@ local ROWS_FROM_TOP = {y = "top"}
 local ROWS_FROM_BOTTOM = {y = "bottom"}
 local HEADING_ROOM_ABOVE = 4
 local NO_ROWS = {}
-local ROWS_AREA_DRAW_STATES = {"default", "table"}
-
--- The room holding a card over the rows it is about, drawing the plate of a table from its theme's UI style file when the
--- card heads a table whose lines are the rows.
----@class MenuRowsArea : UiElement
----@field isTable boolean whether the card heads a table whose lines are the rows
----@overload fun(options: UiElementOptions): MenuRowsArea
-local MenuRowsArea = class(
----@param self MenuRowsArea
-function(self)
-  self.isTable = false
-end, UIElement)
-
-MenuRowsArea.TYPE = "MenuRowsArea"
-MenuRowsArea.uiStyle = "MenuPageRowsArea"
-
----@return string[]
-function MenuRowsArea:getAllDrawStates()
-  return ROWS_AREA_DRAW_STATES
-end
-
----@return string # the table state while the card heads a table, else the default one
-function MenuRowsArea:getCurrentDrawState()
-  return self.isTable and "table" or "default"
-end
 
 -- Returns the value, or what it works out to when it is a function, as a row's badge or check may be
 ---@generic T

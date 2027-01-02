@@ -82,14 +82,15 @@ The elements drawn from a UI style file, and the states each can be in:
 | `ConnectionWarning.json` | The box with everyone's ping when players are challenged | none |
 | `MenuPageRowsArea.json` | The room holding a menu screen's card over its rows | `default`, `table` (the card heads a table whose lines are the rows, such as the online leaderboard's: the plate under the card and the rows) |
 | `LeaderboardHeader.json` | The bar naming the columns of the online leaderboard's table, pinned over its lines on the table's plate | none |
-| `LeaderboardMenuItem.json` | A line of the online leaderboard's table, on the table's plate | `default`, `shaded` (every other line), `own` (the player's own line), `selected`, `pressed` |
+| `LeaderboardMenuItem.json` | A line of the online leaderboard's table or of the results of a free for all match, on the table's plate | `default`, `shaded` (every other line), `own` (the player's own line), `selected`, `pressed` |
 | `TabsMenuItemFrame.json` | The selection's frame over a row of tabs, such as the online screen's, drawn over the picked tab too while the selection is on the row | none |
 | `MenuButtonGroup.json` | The well a menu row's group of choices sits on | none |
 | `MenuButtonGroupChoice.json` | One choice of a menu row's group | `default`, `pressed`, `picked` (it is the group's chosen one), `pickedPressed`, as a button's |
 | `MenuButtonGroupDivider.json` | The line between two choices of a menu row's group, drawn only while neither choice beside it is picked; it has no width, so a drawable at its left edge reaches into the choice after it | none |
 | `MenuSwitch.json` | The switch of a menu row that switches something on or off | `default` (off), `on`, `pressed` (off, and a touch or click is holding it down), `onPressed` (on, and a touch or click is holding it down) |
 | `MenuSliderBar.json` | The track of a menu row's slider and of how far a hold is | none |
-| `BarPart.json` | A part of a bar, drawn over only that part of it | `held` (how far a button is held) |
+| `BarPart.json` | A part of a bar, drawn over only that part of it | `held` (how far a button is held), `timeSurvived`, `garbageSent`, `boost` (what a boost added), `average` (a line at the average), `unchanged` (the area around it in which no boost changes) |
+| `PlaceBadge.json` | The place a player finished a match in | `default` (from the fourth place on), `first`, `second`, `third` |
 | `MenuSliderFill.json` | The part of a menu slider's track filled up to its value, with the knob at its end | none |
 | `KeyBindingKey.json` | The pill of a key row that shows its key | `default`, `waiting` (the row waits for its new key) |
 | `FieldMenuItem.json` | A row of a menu holding a field the player types into, such as the online ID | as `ButtonMenuItem.json`'s |

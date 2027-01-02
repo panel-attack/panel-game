@@ -224,7 +224,7 @@ function MatchSetupScene:buildPortraitLane(mostWidth, height)
       local leastPickerHeight, leastListHeight = LEAST_PICKER_HEIGHT, OpponentList.LEAST_HEIGHT
       if self.battleRoom.isOpen then
         leastPickerHeight = math.floor(bodyHeight * COLUMN_LEAST_SHARE_OVER_PANEL)
-        leastListHeight = NextMatchPanel.LEAST_HEIGHT
+        leastListHeight = ui.MatchResultsTable.LEAST_HEIGHT
       end
       local mostRowsHeight = bodyHeight - PORTRAIT_GAP - leastListHeight
       local rowsHeight = math.min(mostRowsHeight, math.max(leastPickerHeight, PlayerColumn.getRowsHeight(rowCount)))
@@ -414,8 +414,12 @@ function MatchSetupScene:rebuildIfCanvasChanged()
   if width == self.canvasWidth and height == self.canvasHeight then
     return
   end
-  local previousColumns = self.columns
+  local previousColumns, previousPanel = self.columns, self.nextMatchPanel
   self:buildColumns()
+  local nextMatchPanel = self.nextMatchPanel
+  if nextMatchPanel and previousPanel then
+    nextMatchPanel:showSameAs(previousPanel)
+  end
   for i, column in ipairs(self.columns) do
     column:showSameAs(previousColumns[i])
   end

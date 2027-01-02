@@ -76,6 +76,8 @@ local ui = {
   LevelSlider = import("./LevelSlider"),
   ---@source MatchResultBox.lua
   MatchResultBox = import("./MatchResultBox"),
+  ---@source MatchResultsTable.lua
+  MatchResultsTable = import("./MatchResultsTable"),
   ---@source Menu.lua
   Menu = import("./Menu"),
   ---@source MenuButtonGroup.lua
@@ -98,6 +100,8 @@ local ui = {
   MenuPage = import("./MenuPage"),
   ---@source MenuRows.lua
   MenuRows = import("./MenuRows"),
+  ---@source MenuRowsArea.lua
+  MenuRowsArea = import("./MenuRowsArea"),
   ---@source MenuSectionHeading.lua
   MenuSectionHeading = import("./MenuSectionHeading"),
   ---@source MenuSlider.lua

@@ -263,6 +263,7 @@ local allTests = {
   "client.tests.LocalRoomHostTests",
   "client.tests.NetClientTests",
   "client.tests.MatchServerConnectionTests",
+  "client.tests.MatchResultsTests",
   "client.tests.FreeForAllRoomClientTests",
   "client.tests.LoginRoutineTests",
   "client.tests.NotificationCenterTests",

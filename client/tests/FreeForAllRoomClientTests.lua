@@ -262,7 +262,7 @@ local function testTheMatchKnowsEveryonesBoost()
   logger.trace("passed test testTheMatchKnowsEveryonesBoost")
 end
 
--- Alice gives up and joins again, so another match follows 15 seconds later.
+-- Alice gives up and joins again, so another match follows 15 seconds later. Until then the room shows the results.
 ---@param test RoomTest
 local function endMatchByAliceGivingUp(test)
   local match = assert(test.room.match)
@@ -273,6 +273,44 @@ local function endMatchByAliceGivingUp(test)
     advance(test, 1 / 60)
   end
   assert(match.ended, "the match isn't over although Alice gave up")
+end
+
+local function testTheResultsAreShownBetweenMatches()
+  runInRoom(function(test)
+    join(test, test.bob)
+    join(test, test.alice)
+    advance(test, 15.1)
+    sendAlicesLoaded(test)
+    local panel = assert(assert(test.scene).nextMatchPanel)
+    assertEqual(panel.resultsTable, nil, "The results before any match ended")
+    endMatchByAliceGivingUp(test)
+    advance(test, 0.1)
+
+    assertEqual(panel.opponentList, nil, "The list of the others between the matches")
+    local resultsTable = assert(panel.resultsTable, "no results are shown between the matches")
+    assertEqual(resultsTable.titleLabel.shownText, assert(test.room.serverHost):getStatus(), "The title of the results")
+    local results = resultsTable.results.players
+    assertEqual(#results, 2, "Players in the results")
+    assertEqual(results[1].name, "Bob", "The first")
+    assertEqual(results[1].isOwn, true, "Bob's result is this client's")
+    assertEqual(results[1].place, 1, "Bob's place")
+    assertEqual(results[2].place, 2, "Alice's place")
+    local change = assert(resultsTable.rows[1].nextHealth)
+    assertEqual(change.percent, 0, "Change of Bob's health, as he pressed nothing")
+
+    local boost = test.boosts:getBoost(test.bob.publicPlayerID)
+    boost.healthMultiplier = 1.1
+    test.serverRoom:broadcastUpdate()
+    deliverToClient(test)
+    boost.healthMultiplier = 1
+    assertEqual(change.percent, 10, "Change of Bob's health once the server told it")
+
+    advance(test, 14)
+    assertEqual(test.room.match, nil, "The match after 14 seconds")
+    advance(test, 1.1)
+    assert(test.room.match, "the next match didn't load after 15 seconds")
+  end)
+  logger.trace("passed test testTheResultsAreShownBetweenMatches")
 end
 
 -- Bob presses nothing, so the end of the match stays on his screen until the next one loads
@@ -589,6 +627,7 @@ end
 testTheRoomShowsWhoIsInItAndWhatItWaitsFor()
 testMatchesFollowEachOther()
 testTheMatchKnowsEveryonesBoost()
+testTheResultsAreShownBetweenMatches()
 testTheEndOfAMatchIsShownUntilTheNextOne()
 testTheServerSaysIfPlayersCanTaunt()
 testAMatchDecidedByTheLastBundleIsReported()

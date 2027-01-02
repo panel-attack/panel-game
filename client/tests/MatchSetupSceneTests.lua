@@ -216,6 +216,19 @@ local function createFreeForAllRoom(otherCount)
   })
 end
 
+---@param playerCount integer
+---@return MatchResults
+local function createResults(playerCount)
+  local results = {players = {}, hasBoosts = true, averageFramesSurvived = 3600, averageLinesPerMinute = 50}
+  for i = 1, playerCount do
+    results.players[i] = {
+      name = "Player" .. i, publicId = 1000 + i, place = i, framesSurvived = 7200 - 100 * i, garbageLinesPerMinute = 100 - i,
+      boostLinesPerMinute = 3, isOwn = i == playerCount, boost = {healthMultiplier = 1, attackMultiplier = 1},
+    }
+  end
+  return results
+end
+
 local function testTheFreeForAllRoomFitsTheCanvas()
   local name = GAME.localPlayer.name
   GAME.localPlayer.name = "Me"
@@ -225,9 +238,14 @@ local function testTheFreeForAllRoomFitsTheCanvas()
       local room = createFreeForAllRoom(otherCount)
       local scene = openScene(room)
       local roomName = "the free for all with " .. otherCount .. " others at " .. size[1]
-      assertIsOnCanvas(scene.lane, "everything of " .. roomName)
-      assertIsOnCanvas(scene.nextMatchPanel, "the panel of " .. roomName)
-      assertNothingScrollsSideways(scene.lane, roomName)
+      for _ = 1, 2 do
+        assertIsOnCanvas(scene.lane, "everything of " .. roomName)
+        assertIsOnCanvas(scene.nextMatchPanel, "the panel of " .. roomName)
+        assertNothingScrollsSideways(scene.lane, roomName)
+        room:setLastResults(createResults(otherCount + 1))
+        scene:layOut()
+      end
+      assert(assert(scene.nextMatchPanel).resultsTable, "the results of " .. roomName .. " aren't shown")
       for _, kind in ipairs({PickableMods.character, PickableMods.stage, PickableMods.panels}) do
         scene.columns[1]:openPicker(kind)
         scene:layOut()

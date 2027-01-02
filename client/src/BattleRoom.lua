@@ -45,6 +45,7 @@ local ServerRoomHost = require("client.src.ServerRoomHost")
 ---@field serverHost ServerRoomHost? the host of an online room, nil in a local one
 ---@field isOpen boolean if players join and leave as they like, staying ready from match to match
 ---@field hasTaunts boolean if the players can taunt during the matches
+---@field lastResults MatchResults? of the last match, nil before one ended and in a room that isn't open
 ---@field spectators string[]
 ---@field spectating boolean
 ---@field allAssetsLoaded boolean
@@ -98,6 +99,7 @@ function(self, mode, gameScene, online)
   self:createSignal("rankedStatusChanged")
   self:createSignal("allAssetsLoadedChanged")
   self:createSignal("playersChanged")
+  self:createSignal("lastResultsChanged")
   self:createSignal("boostsChanged")
 end)
 
@@ -227,6 +229,13 @@ function BattleRoom:setPlayers(players)
     end
   end
   self:emitSignal("playersChanged")
+end
+
+-- Keeps the results of the match that ended for the players to see before the next one
+---@param results MatchResults
+function BattleRoom:setLastResults(results)
+  self.lastResults = results
+  self:emitSignal("lastResultsChanged")
 end
 
 -- adds an existing Player to the BattleRoom
