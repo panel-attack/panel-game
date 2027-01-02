@@ -28,6 +28,7 @@ function(self, options)
   for _, participant in ipairs(options.room.players) do
     participant:connectSignal("winsChanged", self, self.showWins)
   end
+  options.room:connectSignal("playersChanged", self, self.showWins)
 end, ui.MenuItemBadge)
 WinsBadge.TYPE = "WinsBadge"
 

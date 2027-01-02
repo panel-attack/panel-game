@@ -14,20 +14,46 @@ local CLASSIC, MODERN = GameModes.Styles.CLASSIC, GameModes.Styles.MODERN
 ---@param isOnline boolean
 ---@param style Styles
 ---@param expected string the names separated by spaces
-local function assertSettings(modeId, isOnline, style, expected)
-  local room = BattleRoom(GameModes.getPreset(modeId), nil, isOnline)
+---@param playerCount integer? 1 if nil
+local function assertSettings(modeId, isOnline, style, expected, playerCount)
+  local mode = GameModes.getPreset(modeId)
+  if playerCount then
+    mode = GameModes.createFreeForAll(playerCount)
+  end
+  local room = BattleRoom(mode, nil, isOnline)
   local player = Player("Player1", -1, true)
   room:addPlayer(player)
+  for i = 2, playerCount or 1 do
+    room:addPlayer(Player("Player" .. i, -i, true))
+  end
   player:setStyle(style)
   local names = table.concat(MatchSetup.getForMode(room.mode):listSettings(room, player), " ")
   room:shutdown()
   assert(names == expected, modeId .. " offers " .. names .. " instead of " .. expected)
 end
 
+-- An open room has one level for everyone
+local function testAnOpenRoomOffersNoLevel()
+  local settings = {level = 5, levelData = LevelPresets.getModern(5), characterId = visibleCharacters[1]}
+  local room = BattleRoom.createFromServerMessage({
+    roomNumber = 1, gameMode = GameModes.getJSONData(GameModes.createFreeForAll(2)), ranked = false, isOpen = true,
+    hasTaunts = false, isLevelChosen = false, isSpectating = false, isMatchRunning = false,
+    players = {{name = GAME.localPlayer.name, publicId = GAME.localPlayer.publicId, playerNumber = 1, winCount = 0, settings = settings}},
+  })
+  local setup = MatchSetup.getForMode(room.mode)
+  local names = table.concat(setup:listSettings(room, room.players[1]), " ")
+  local title = setup:getTitle(room)
+  room:shutdown()
+  assert(names == "character stage panels input ready", "the free for all room offers " .. names)
+  assert(title == loc("rp_mode_free_for_all"), "the room is called " .. title)
+  logger.trace("passed test testAnOpenRoomOffersNoLevel")
+end
+
 local function testEachModeOffersItsSettings()
   local ids = GameModes.IDs
   local level = "character stage panels level input ready"
   assertSettings(ids.TWO_PLAYER_VS, false, MODERN, level)
+  assertSettings(ids.FREE_FOR_ALL, false, MODERN, "character stage panels level team healthBoost attackBoost input ready", 3)
   assertSettings(ids.TWO_PLAYER_VS, true, MODERN, "character stage panels level ranked input ready")
   assertSettings(ids.TWO_PLAYER_TIME_ATTACK, true, MODERN, "character stage panels level ranked input ready")
   assertSettings(ids.ONE_PLAYER_VS_SELF, false, MODERN, level)
@@ -135,6 +161,7 @@ end
 
 testEachModeOffersItsSettings()
 testEveryModeButPuzzlesHasASetup()
+testAnOpenRoomOffersNoLevel()
 testARoomThatSetsTheLevelOffersNone()
 testAClassicPlayerStartsOnTheModesOwnPreset()
 testChangingTheStyleGoesBackToTheLevelAndDifficultyPicked()

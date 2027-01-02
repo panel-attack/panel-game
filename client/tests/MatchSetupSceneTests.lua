@@ -42,7 +42,11 @@ end
 ---@return BattleRoom
 local function createRoom(modeId, localCount, otherCount)
   otherCount = otherCount or 0
-  local room = BattleRoom(GameModes.getPreset(modeId), nil, otherCount > 0)
+  local mode = GameModes.getPreset(modeId)
+  if modeId == GameModes.IDs.FREE_FOR_ALL then
+    mode = GameModes.createFreeForAll(localCount + otherCount)
+  end
+  local room = BattleRoom(mode, nil, otherCount > 0)
   for i = 1, localCount + otherCount do
     local player = Player("Player" .. i, i, i <= localCount)
     player:setCharacter(visibleCharacters[1])
@@ -197,6 +201,64 @@ local function testEveryModeFitsTheCanvas()
   logger.trace("passed test testEveryModeFitsTheCanvas")
 end
 
+-- Returns the server's free for all room with this client's player and so many others
+---@param otherCount integer
+---@return BattleRoom
+local function createFreeForAllRoom(otherCount)
+  local settings = {level = 5, levelData = LevelPresets.getModern(5), characterId = visibleCharacters[1]}
+  local players = {{name = "Me", publicId = GAME.localPlayer.publicId, playerNumber = 1, winCount = 3, settings = settings}}
+  for i = 1, otherCount do
+    players[i + 1] = {name = "Player" .. i, publicId = 1000 + i, playerNumber = i + 1, winCount = i, settings = settings}
+  end
+  return BattleRoom.createFromServerMessage({
+    roomNumber = 1, gameMode = GameModes.getJSONData(GameModes.createFreeForAll(20)), ranked = false, isOpen = true,
+    hasTaunts = false, isLevelChosen = false, isSpectating = false, isMatchRunning = false, secondsUntilMatch = 12, players = players,
+  })
+end
+
+---@param playerCount integer
+---@return MatchResults
+local function createResults(playerCount)
+  local results = {players = {}, hasBoosts = true, averageFramesSurvived = 3600, averageLinesPerMinute = 50}
+  for i = 1, playerCount do
+    results.players[i] = {
+      name = "Player" .. i, publicId = 1000 + i, place = i, framesSurvived = 7200 - 100 * i, garbageLinesPerMinute = 100 - i,
+      boostLinesPerMinute = 3, isOwn = i == playerCount, boost = {healthMultiplier = 1, attackMultiplier = 1},
+    }
+  end
+  return results
+end
+
+local function testTheFreeForAllRoomFitsTheCanvas()
+  local name = GAME.localPlayer.name
+  GAME.localPlayer.name = "Me"
+  for _, size in ipairs(CANVAS_SIZES) do
+    setCanvasSize(size[1], size[2])
+    for _, otherCount in ipairs({0, 1, 19}) do
+      local room = createFreeForAllRoom(otherCount)
+      local scene = openScene(room)
+      local roomName = "the free for all with " .. otherCount .. " others at " .. size[1]
+      for _ = 1, 2 do
+        assertIsOnCanvas(scene.lane, "everything of " .. roomName)
+        assertIsOnCanvas(scene.nextMatchPanel, "the panel of " .. roomName)
+        assertNothingScrollsSideways(scene.lane, roomName)
+        room:setLastResults(createResults(otherCount + 1))
+        scene:layOut()
+      end
+      assert(assert(scene.nextMatchPanel).resultsTable, "the results of " .. roomName .. " aren't shown")
+      for _, kind in ipairs({PickableMods.character, PickableMods.stage, PickableMods.panels}) do
+        scene.columns[1]:openPicker(kind)
+        scene:layOut()
+      end
+      assertIsOnCanvas(scene.columns[1], "the picker of " .. roomName)
+      room:shutdown()
+    end
+  end
+  GAME.localPlayer.name = name
+  setCanvasSize(consts.CANVAS_WIDTH, consts.CANVAS_HEIGHT)
+  logger.trace("passed test testTheFreeForAllRoomFitsTheCanvas")
+end
+
 -- An element that doesn't fit its parent stops a debug build, so laying the overlay out is the check
 local function testTheInputDevicesOfTwoPlayersFitAPhone()
   for _, size in ipairs(CANVAS_SIZES) do
@@ -349,7 +411,7 @@ local function testNothingMovesWhenAnOpponentGetsReady()
       GAME:setLanguage(code)
       withLongStats(function(scene)
         local card = getOpponentList(scene).cards[1]
-        local status = card.readyMark
+        local status = assert(card.readyMark)
         local name = " in " .. code .. " at " .. size[1]
         assert(status.label.text == loc("ready") and status.check.isReady, "the card says they are ready" .. name)
         assertIsReadable(status.label, "ready" .. name)
@@ -816,9 +878,10 @@ local function testAnOpponentsCardFollowsThem()
     assert(card.characterPicture:getImage() == picture, "the character is shown")
     opponent:setRating(1500)
     assert(assert(assert(card.leagueRating).caption).label.text == "1500", "the rating is shown")
-    assert(not card.readyMark.check.isVisible, "they aren't ready")
+    local readyMark = assert(card.readyMark)
+    assert(not readyMark.check.isVisible, "they aren't ready")
     opponent:setWantsReady(true)
-    assert(card.readyMark.check.isVisible and card.readyMark.label.text == loc("ready"), "they are ready")
+    assert(readyMark.check.isVisible and readyMark.label.text == loc("ready"), "they are ready")
     scene:layOut()
     closeRoom(room)
   end
@@ -895,7 +958,7 @@ local function testAPhoneShowsALongNameOnAWholeCard()
       local card = getOpponentList(openScene(room)).cards[1]
       local name = " in " .. code .. " at " .. width
       assert(not card.isRow, "the opponent has a whole card" .. name)
-      local nameLabel, readyMark = card.nameplate.nameLabel, card.readyMark
+      local nameLabel, readyMark = card.nameplate.nameLabel, assert(card.readyMark)
       assert(nameLabel.shownFontSize >= nameLabel.fontSize - 2, "the name is shrunk to " .. nameLabel.shownFontSize .. name)
       local badge = assert(card.winsBadge)
       local badgeX, readyX = badge:getScreenPos(), readyMark:getScreenPos()
@@ -1152,6 +1215,7 @@ local function testTheStylePickedForEndlessIsKept()
 end
 
 testEveryModeFitsTheCanvas()
+testTheFreeForAllRoomFitsTheCanvas()
 testTheInputDevicesOfTwoPlayersFitAPhone()
 testLongStatsCanBeRead()
 testAPlayerInPlacementShowsTheirProgress()

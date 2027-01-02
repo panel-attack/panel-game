@@ -190,8 +190,8 @@ function Localization.localize(languageCode, textKey, ...)
 
   if ret then
     for i = 1, select("#", ...) do
-      local tmp = select(i, ...)
-      ret = ret:gsub("%%" .. i, tmp)
+      local value = tostring(select(i, ...)):gsub("%%", "%%%%")
+      ret = ret:gsub("%%" .. i, value)
     end
   else
     love.filesystem.append("warnings.txt", textKey .. ",,,,,,,,," .. "\n")

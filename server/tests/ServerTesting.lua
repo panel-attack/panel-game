@@ -217,9 +217,23 @@ end
 ---@param room Room
 ---@param player ServerPlayer
 ---@param places integer[]
-function ServerTesting.receiveResult(room, player, places)
+---@param performances StackPerformance[]? by player number, everyone the same if nil
+function ServerTesting.receiveResult(room, player, places, performances)
   local gameOverClock = 500
-  ServerTesting.receiveMessage(player, ClientProtocol.sendMatchResult(room.roomNumber, room.matchCount, places, gameOverClock).messageText)
+  performances = performances or ServerTesting.createEqualPerformances(#places, gameOverClock)
+  ServerTesting.receiveMessage(player, ClientProtocol.sendMatchResult(room.roomNumber, room.matchCount, places, performances, gameOverClock).messageText)
+end
+
+-- Creates what a client reports when every player did the same
+---@param playerCount integer
+---@param framesSurvived integer
+---@return StackPerformance[]
+function ServerTesting.createEqualPerformances(playerCount, framesSurvived)
+  local performances = {}
+  for i = 1, playerCount do
+    performances[i] = {framesSurvived = framesSurvived, healthLeft = 0, garbageLinesSent = 60}
+  end
+  return performances
 end
 
 -- Takes the bundles the server sent player out of their connection
@@ -254,18 +268,18 @@ function ServerTesting.addSpectator(server, room, spectator)
   ServerTesting.clearOutgoingMessages({spectator})
 end
 
--- Runs fn while collecting every warn and error message logged
+-- Runs fn while collecting every message logged, of any level but trace
 ---@param fn function
 ---@return string[]
 function ServerTesting.collectLogs(fn)
   local logged = {}
-  local originalWarn, originalError = logger.warn, logger.error
+  local originalDebug, originalInfo, originalWarn, originalError = logger.debug, logger.info, logger.warn, logger.error
   logger.warn = function(message)
     logged[#logged + 1] = message
   end
-  logger.error = logger.warn
+  logger.debug, logger.info, logger.error = logger.warn, logger.warn, logger.warn
   local status, err = pcall(fn)
-  logger.warn, logger.error = originalWarn, originalError
+  logger.debug, logger.info, logger.warn, logger.error = originalDebug, originalInfo, originalWarn, originalError
   assert(status, err)
   return logged
 end

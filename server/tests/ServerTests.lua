@@ -58,11 +58,11 @@ local function testRoomSetup()
   assert(room == server.playerToRoom[ben])
   assert(room.gameMode.name == GameModes.gameModeIdToName[GameModes.IDs.TWO_PLAYER_VS])
   message = alice.connection.outgoingMessageQueue:pop().messageText
-  assert(message.type == "createRoom" and tableUtils.length(message.content.players) == 2)
+  assert(message.type == "roomUpdate" and tableUtils.length(message.content.players) == 2)
   -- a client loads the scene the room names, and a client of another version names its scenes differently
   assert(message.content.gameMode.gameScene == nil, "the server sent the game scene " .. tostring(message.content.gameMode.gameScene))
   message = ben.connection.outgoingMessageQueue:pop().messageText
-  assert(message.type == "createRoom" and tableUtils.length(message.content.players) == 2)
+  assert(message.type == "roomUpdate" and tableUtils.length(message.content.players) == 2)
 
   message = bob.connection.outgoingMessageQueue:pop().messageText.content
   assert(message.players and tableUtils.length(message.players) == 3)
@@ -95,9 +95,9 @@ local function testRoomSetup2()
   assert(room == server.playerToRoom[ben])
   assert(room.gameMode.name == GameModes.gameModeIdToName[GameModes.IDs.TWO_PLAYER_TIME_ATTACK])
   message = alice.connection.outgoingMessageQueue:pop().messageText
-  assert(message.type == "createRoom" and tableUtils.length(message.content.players) == 2)
+  assert(message.type == "roomUpdate" and tableUtils.length(message.content.players) == 2)
   message = ben.connection.outgoingMessageQueue:pop().messageText
-  assert(message.type == "createRoom" and tableUtils.length(message.content.players) == 2)
+  assert(message.type == "roomUpdate" and tableUtils.length(message.content.players) == 2)
 
   message = bob.connection.outgoingMessageQueue:pop().messageText.content
   assert(message.players and tableUtils.length(message.players) == 3)
@@ -153,7 +153,7 @@ local function testGameplay()
   server:update()
 
   message = bob.connection.outgoingMessageQueue:pop().messageText
-  assert(message.type == "spectateRequestGranted")
+  assert(message.type == "roomUpdate" and message.content.isSpectating)
   message = bob.connection.outgoingMessageQueue:pop().messageText
   assert(message.type == "matchLoad" and message.content.hasBegun)
   ---@type ReplayV3
@@ -308,7 +308,7 @@ local function testSinglePlayer()
   server:update()
   assert(server.playerToRoom[bob])
   local message = bob.connection.outgoingMessageQueue:pop().messageText
-  assert(message.type == "createRoom")
+  assert(message.type == "roomUpdate")
 
   message = alice.connection.outgoingMessageQueue:pop().messageText
   assert(message.type == "lobbyStateV2")
@@ -321,7 +321,7 @@ local function testSinglePlayer()
   message = bob.connection.outgoingMessageQueue:pop().messageText
   assert(message.type == "spectatorUpdate")
   message = alice.connection.outgoingMessageQueue:pop().messageText
-  assert(message.type == "spectateRequestGranted")
+  assert(message.type == "roomUpdate" and message.content.isSpectating)
   assert(tableUtils.deep_content_equal(message.content.gameMode, GameModes.getJSONData(GameModes.getPreset(GameModes.IDs.ONE_PLAYER_VS_SELF))))
   message = alice.connection.outgoingMessageQueue:pop().messageText
   assert(message.type == "spectatorUpdate")
@@ -351,7 +351,7 @@ local function testSinglePlayer()
   message = bob.connection.outgoingMessageQueue:pop().messageText
   assert(message.type == "spectatorUpdate")
   message = alice.connection.outgoingMessageQueue:pop().messageText
-  assert(message.type == "spectateRequestGranted")
+  assert(message.type == "roomUpdate" and message.content.isSpectating)
   message = alice.connection.outgoingMessageQueue:pop().messageText
   assert(message.type == "matchLoad" and message.content.replay)
   message = alice.connection.outgoingMessageQueue:pop().messageText

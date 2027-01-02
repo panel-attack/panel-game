@@ -3,9 +3,11 @@ local UiElement = require(PATH .. ".UIElement")
 local Layout = require(PATH .. ".Layout")
 local class = require("common.lib.class")
 
----@alias BarPartKind "held"
+---@alias BarPartKind "held"|"timeSurvived"|"garbageSent"|"boost"|"unchanged"|"average"
 
-local KINDS = {"held"}
+local KINDS = {"held", "timeSurvived", "garbageSent", "boost", "unchanged", "average"}
+local AVERAGE_LINE_WIDTH = 2
+local BOOST_GAP = 2
 
 ---@class BarPartOptions : UiElementOptions
 ---@field kind BarPartKind
@@ -46,14 +48,25 @@ function BarPart:getCurrentDrawState()
   return self.kind
 end
 
+-- Returns the part of the bar it covers. The average is a line, and what a boost added stands apart from the rest of its bar.
+---@return number x
+---@return number y
+---@return number width
+---@return number height
 function BarPart:getUIStyleArea()
-  local width, height = self.layoutRect.width, self.layoutRect.height
-  return self.startFraction * width, 0, (self.endFraction - self.startFraction) * width, height
+  local barWidth, height = self.layoutRect.width, self.layoutRect.height
+  local x, width = self.startFraction * barWidth, (self.endFraction - self.startFraction) * barWidth
+  if self.kind == "average" then
+    return x - AVERAGE_LINE_WIDTH / 2, 0, AVERAGE_LINE_WIDTH, height
+  elseif self.kind == "boost" then
+    return x + BOOST_GAP, 0, math.max(0, width - BOOST_GAP), height
+  end
+  return x, 0, width, height
 end
 
 -- Draws nothing for an amount of 0
 function BarPart:drawSelf()
-  if self.endFraction > self.startFraction then
+  if self.kind == "average" or self.endFraction > self.startFraction then
     self:drawUIStyle()
   end
 end

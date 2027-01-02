@@ -43,6 +43,7 @@ local REPLAY_VERSION = 3
 ---@field name string? nil for a simulated stack
 ---@field level integer? nil for a simulated stack or one played on a classic difficulty
 ---@field difficulty integer? the classic difficulty, nil for a simulated stack or one played on a level
+---@field boost Boost? already part of the stack's level data, nil in modes without boosts
 ---@field analytics AnalyticsData? nil for a simulated stack
 ---@field challengeModeDifficulty integer? nil unless the stack is a challenge mode stage's
 ---@field stageIndex integer? nil unless the stack is a challenge mode stage's
@@ -58,7 +59,7 @@ local REPLAY_VERSION = 3
 ---@field completed boolean? If the match that is represented by the replay has already finished
 ---@field gameId integer? The identifier for the game on the server it was played on
 ---@field duration integer? How long the game took in frames
----@field gameModeName ("timeattack" | "endless" | "vsSelf" | "training" | "challenge" | "VS" | "puzzle")?
+---@field gameModeName ("timeattack" | "endless" | "vsSelf" | "training" | "challenge" | "VS" | "puzzle" | "freeForAll")?
 
 ---@class ReplayV3
 ---@field engineVersion string The engine version the replay was generated with
@@ -129,7 +130,8 @@ end
 ---@param publicId integer?
 ---@param levelData LevelData
 ---@param shownLevel integer? the number of the level or difficulty, nil if the level data is no preset
-function ReplayV3.addPlayerToMetadata(metadata, name, publicId, levelData, shownLevel)
+---@param boost Boost? the one the level data was made with
+function ReplayV3.addPlayerToMetadata(metadata, name, publicId, levelData, shownLevel, boost)
   metadata.name = name
   metadata.publicId = publicId
   if levelData.frameConstants.GARBAGE_HOVER then
@@ -138,6 +140,7 @@ function ReplayV3.addPlayerToMetadata(metadata, name, publicId, levelData, shown
     -- TODO: https://github.com/panel-attack/panel-game/issues/602
     metadata.difficulty = shownLevel
   end
+  metadata.boost = boost
 end
 
 -- Returns who sends garbage to whom among the players. Attack engines aren't players, so theirs isn't included.
@@ -194,7 +197,13 @@ function ReplayV3:generateFileName()
   local filename = "v" .. self.engineVersion .. "-"
   filename = filename .. string.format("%04d-%02d-%02d-%02d-%02d-%02d", time.year, time.month, time.day, time.hour, time.min, time.sec)
 
-  for i, player in ipairs(self.metadata.stacks) do
+  local namedPlayers = self.metadata.stacks
+  if self.metadata.gameModeName == "freeForAll" then
+    filename = filename .. "-" .. #self.stacks .. "-players"
+    namedPlayers = {}
+  end
+
+  for i, player in ipairs(namedPlayers) do
     local stack = self.stacks[player.stackIndex]
     if stack.stackType == ReplayV3.stackTypes.Stack then
       ---@cast stack ReplayStack
@@ -275,7 +284,7 @@ function ReplayV3.isStackWinner(replay, stackIndex)
   return winningTeam ~= nil and tableUtils.indexOf(winningTeam, stackIndex) ~= nil
 end
 
--- Returns whether any players of the match play together, on a team of more than one
+-- Returns whether any players of the match play together, which nobody does in a free for all
 ---@return boolean
 function ReplayV3:hasTeammates()
   local teams = self.rules.teams
@@ -302,6 +311,8 @@ function ReplayV3:generatePath(pathSeparator)
     path = path .. sep .. "Training"
   elseif self.metadata.gameModeName == "challenge" then
     path = path .. sep .. "Challenge Mode"
+  elseif self.metadata.gameModeName == "freeForAll" then
+    path = path .. sep .. "Free For All"
   elseif self.metadata.gameModeName == "VS" then
     local names = {}
     for i, player in ipairs(self.metadata.stacks) do

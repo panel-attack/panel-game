@@ -28,3 +28,11 @@ local function testEveryRowHasOneCellPerLanguage()
 end
 
 testEveryRowHasOneCellPerLanguage()
+
+local function testValuesKeepTheirPercentSigns()
+  local text = Localization.localize("EN", "ss_waiting_for", "100% %1")
+  assert(text == "Waiting for 100% %1", "The name was changed: " .. text)
+  logger.trace("passed test testValuesKeepTheirPercentSigns")
+end
+
+testValuesKeepTheirPercentSigns()

@@ -205,9 +205,9 @@ function Leaderboard:update_timestamp(user_id)
     local timestamp = os.time()
     self.players[user_id].last_login_time = timestamp
     self.persistence.persistLeaderboard(self)
-    logger.debug(user_id .. "'s login timestamp has been updated to " .. timestamp)
+    logger.debug(self.players[user_id].user_name .. "'s login timestamp has been updated to " .. timestamp)
   else
-    logger.debug(user_id .. " is not on the leaderboard, so no timestamp will be assigned at this time.")
+    logger.debug("A player who logged in is not on the leaderboard, so no timestamp will be assigned at this time.")
   end
 end
 
@@ -229,11 +229,8 @@ end
 
 ---@param userId privateUserId
 function Leaderboard:loadPlacementMatches(userId)
-  logger.debug("Requested loading placement matches for user_id:  " .. (userId or "nil"))
   if not self.loadedPlacementMatches.incomplete[userId] then
     self.loadedPlacementMatches.incomplete[userId] = self.persistence.getPlacementData(userId)
-    logger.debug(tostring(self.loadedPlacementMatches.incomplete[userId]))
-    logger.debug(json.encode(self.loadedPlacementMatches.incomplete[userId]))
   else
     logger.debug("Didn't load placement matches from file. It is already loaded")
   end
@@ -337,8 +334,6 @@ function Leaderboard:addPlacementResult(player, opponent, result)
     outcome = result
   }
 
-  logger.debug("PRINTING PLACEMENT MATCHES FOR USER")
-  logger.debug(json.encode(self.loadedPlacementMatches.incomplete[player.userId]))
   self.persistence.persistPlacementGames(player.userId, self.loadedPlacementMatches.incomplete[player.userId])
 
   local leaderboardPlayer = self.players[player.userId]

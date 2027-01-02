@@ -1,8 +1,22 @@
 local class = require("common.lib.class")
+local tableUtils = require("common.lib.tableUtils")
 local GameModes = require("common.data.GameModes")
 local LevelPresets = require("common.data.LevelPresets")
 
----@alias PlayerSettingName ("character" | "stage" | "panels" | "style" | "speed" | "difficulty" | "level" | "ranked" | "input" | "ready")
+---@alias PlayerSettingName
+---| "character"
+---| "stage"
+---| "panels"
+---| "style"
+---| "speed"
+---| "difficulty"
+---| "level"
+---| "ranked"
+---| "team"
+---| "healthBoost"
+---| "attackBoost"
+---| "input"
+---| "ready"
 
 ---@class MatchRecords
 ---@field last integer the result of the player's last match
@@ -10,6 +24,7 @@ local LevelPresets = require("common.data.LevelPresets")
 
 ---@class MatchSetupOptions
 ---@field title string localization key of the mode's name
+---@field onlineTitle string? localization key of its name in an online room, title when nil
 ---@field getClassicLevelData (fun(difficulty: integer): LevelData)? the level data of a classic difficulty, nil for a mode that is
 --- always played with modern levels
 ---@field canBeRanked boolean? whether its online matches can be ranked
@@ -20,6 +35,7 @@ local LevelPresets = require("common.data.LevelPresets")
 -- rather than the mode, so a new mode only describes itself here.
 ---@class MatchSetup
 ---@field title string localization key of the mode's name
+---@field onlineTitle string localization key of its name in an online room
 ---@field getClassicLevelData (fun(difficulty: integer): LevelData)? the level data of a classic difficulty, nil for a mode that is
 --- always played with modern levels
 ---@field canBeRanked boolean whether its online matches can be ranked
@@ -31,6 +47,7 @@ local MatchSetup = class(
 ---@param options MatchSetupOptions
 function(self, options)
   self.title = options.title
+  self.onlineTitle = options.onlineTitle or options.title
   self.getClassicLevelData = options.getClassicLevelData
   self.canBeRanked = options.canBeRanked == true
   self.countsWins = options.countsWins == true
@@ -51,6 +68,7 @@ end
 ---@type table<string, MatchSetup>
 local SETUPS_BY_MODE_NAME = {
   VS = MatchSetup({title = "menu_versus", canBeRanked = true, countsWins = true}),
+  freeForAll = MatchSetup({title = "menu_versus", onlineTitle = "rp_mode_free_for_all", countsWins = true}),
   ["2p_timeattack"] = MatchSetup({title = "menu_time_attack", canBeRanked = true, countsWins = true}),
   training = MatchSetup({title = "menu_training"}),
   vsSelf = MatchSetup({title = "menu_vs_yourself", getRecords = function(settings)
@@ -90,12 +108,30 @@ function MatchSetup:listSettings(room, player)
   elseif room:isLevelPickedBy(player) then
     names[#names + 1] = "level"
   end
-  if self.canBeRanked and room.online then
+  if self:canRoomBeRanked(room) then
     names[#names + 1] = "ranked"
   end
+  tableUtils.appendToList(names, room.host:listHostSettings())
   names[#names + 1] = "input"
   names[#names + 1] = "ready"
   return names
+end
+
+-- Returns the name of the mode in the room
+---@param room BattleRoom
+---@return string # already translated
+function MatchSetup:getTitle(room)
+  if room.online then
+    return loc(self.onlineTitle)
+  end
+  return loc(self.title)
+end
+
+-- Returns whether the matches of the room can be ranked, so its players' ratings count
+---@param room BattleRoom
+---@return boolean
+function MatchSetup:canRoomBeRanked(room)
+  return room.online and self.canBeRanked
 end
 
 -- Gives the local player the level data of the level or difficulty they last played at, in a style the mode has

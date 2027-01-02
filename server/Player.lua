@@ -6,7 +6,7 @@ local tableUtils = require("common.lib.tableUtils")
 local Signal = require("common.lib.signal")
 local logger = require("common.lib.logger")
 
----@alias PlayerState ("lobby" | "character select" | "playing" | "spectating" | "paused")
+---@alias PlayerState ("lobby" | "character select" | "playing" | "spectating" | "paused" | "waiting")
 ---@alias PublicPlayerID integer
 
 ---@class ServerPlayer : Signal
@@ -25,7 +25,6 @@ local logger = require("common.lib.logger")
 ---@field wantsReady boolean
 ---@field loaded boolean
 ---@field ready boolean
----@field cursor string?
 ---@field save_replays_publicly ("not at all" | "anonymously" | "with my name")
 ---@field name string
 ---@field player_number integer?
@@ -50,7 +49,6 @@ function(self, privatePlayerID, connection, name, publicId)
 
   self.character = nil
   self.character_is_random = nil
-  self.cursor = nil
   self.inputMethod = "controller"
   self.level = nil
   self.panels_dir = nil
@@ -186,12 +184,6 @@ end
 ---@return boolean
 function Player:isReady()
   return self.wantsReady and self.loaded and self.ready
-end
-
-function Player:setup_game()
-  if self.state ~= "spectating" then
-    self.state = "playing"
-  end
 end
 
 ---@return boolean

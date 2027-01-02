@@ -7,12 +7,13 @@ local MatchPlates = require("client.src.graphics.MatchPlates")
 local StackLayout = require("client.src.graphics.StackLayout")
 
 local NAME_FONT_SIZE = 26
+local BOOST_FONT_SIZE = 14
 
 ---@class NameAndHealthPlateOptions : StackPlateOptions
 ---@field stack PlayerStack|ChallengeModePlayerStack
 
--- One plate below a large stack and its multibar, with its name and, if it has more than 1, its health at the
--- outer end. It floats there in a parent that covers the canvas, so it is created once the stack has its place.
+-- One plate below a large stack and its multibar, with its name over its boost and, if it has more than 1, its health
+-- at the outer end. It floats there in a parent that covers the canvas, so it is created once the stack has its place.
 ---@class NameAndHealthPlate : StackPlate
 ---@field stack PlayerStack|ChallengeModePlayerStack
 ---@overload fun(options: NameAndHealthPlateOptions): NameAndHealthPlate
@@ -21,7 +22,7 @@ local NameAndHealthPlate = class(
 ---@param options NameAndHealthPlateOptions
 function(self, options)
   local shareOfUsualSize = options.stack.gfxScale / StackLayout.USUAL_SCALE
-  self:addChild(self:createNameRoom(math.floor(NAME_FONT_SIZE * shareOfUsualSize)))
+  self:addChild(self:createNameRoom(math.floor(NAME_FONT_SIZE * shareOfUsualSize), math.floor(BOOST_FONT_SIZE * shareOfUsualSize)))
   self:setLayoutRule("childAlignment", Layout.CENTER_VERTICALLY)
   self:placeBelowStack()
 end, StackPlate)

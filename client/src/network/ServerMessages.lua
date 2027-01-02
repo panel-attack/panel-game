@@ -14,7 +14,6 @@ function ServerMessages.toServerMenuState(player)
       "character_is_random": "__RandomCharacter", -- somewhat optional (bundles only)
       "stage_is_random": "__RandomStage",         -- somewhat optional (bundles only)
       "character_display_name": "Dragon",         -- I think not even stable is processing this one
-      "cursor": "__Ready",                        -- this one uses a different grid system so I don't think it's worth the effort
       "ready": true,
       "level": 5,
       "wants_ready": true,
@@ -41,7 +40,6 @@ function ServerMessages.toServerMenuState(player)
   menuState.loaded = player.hasLoaded
   menuState.ready = menuState.loaded and menuState.wants_ready
   menuState.inputMethod = player.settings.inputMethod
-  menuState.cursor = "__Ready" -- play pretend
   menuState.levelData = player.settings.levelData
 
   return menuState
@@ -50,7 +48,6 @@ end
 
 local function sanitizePlayerSettings1(settings, publicId)
   return {
-    cursor = "__Ready",
     stageId = settings.stage,
     selectedStageId = settings.selectedStage,
     characterId = settings.character,
@@ -66,6 +63,17 @@ local function sanitizePlayerSettings1(settings, publicId)
     publicId = publicId,
     playerNumber = settings.playerNumber
   }
+end
+
+---@param content table
+---@return RoomUpdate
+local function sanitizeRoomUpdate(content)
+  for _, player in ipairs(content.players) do
+    player.ratingInfo = player.rating
+    player.rating = nil
+    player.settings = sanitizePlayerSettings1(player.settings, player.publicId)
+  end
+  return content
 end
 
 local function sanitizePlayerSettings(message)
@@ -100,6 +108,8 @@ function ServerMessages.sanitizeRoomMessage(message)
     }
   elseif message.type == "gameAbort" then
     return { gameAbort = true, source = message.content.source, reason = message.content.reason }
+  elseif message.type == "roomUpdate" then
+    return { roomUpdate = sanitizeRoomUpdate(message.content) }
   elseif message.type == "matchLoad" then
     message.content.replay = ReplayV3.createFromTable(message.content.replay, false)
     return { matchLoad = message.content }
@@ -176,51 +186,6 @@ function ServerMessages.sanitizeServerMessage(message)
       players[i] = OnlinePlayer.fromMessage(player)
     end
     return { leaderboardReport = players }
-  elseif message.type == "spectateRequestGranted" then
-    local winCounts = {}
-    local players = {}
-    for index, player in pairs(message.content.players) do
-      winCounts[player.playerNumber] = player.winCount
-      players[player.playerNumber] = {
-        playerNumber = player.playerNumber,
-        ratingInfo = player.rating,
-        name = player.name,
-        publicId = player.publicId or -index,
-        settings = sanitizePlayerSettings1(player.settings),
-      }
-    end
-
-    return
-    {
-      spectate_request_granted = true,
-      roomNumber = message.content.roomNumber,
-      ranked = message.content.ranked,
-      reasons = message.content.reasons,
-      winCounts = winCounts,
-      players = players,
-      gameMode = message.content.gameMode,
-    }
-  elseif message.type == "createRoom" then
-    local players = {}
-    for i, player in ipairs(message.content.players) do
-      players[player.playerNumber] = {
-        playerNumber = player.playerNumber,
-        ratingInfo = player.rating,
-        name = player.name,
-        publicId = player.publicId,
-        settings = sanitizePlayerSettings1(player.settings),
-      }
-      players[player.playerNumber].settings.playerNumber = player.playerNumber
-    end
-
-    return {
-      create_room = true,
-      ranked = message.content.ranked,
-      reasons = message.content.reasons,
-      players = players,
-      roomNumber = message.content.roomNumber,
-      gameMode = message.content.gameMode
-    }
   else
     return message
   end

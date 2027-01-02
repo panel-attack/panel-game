@@ -16,6 +16,12 @@ local ReplayV3 = require("common.data.ReplayV3")
 local MatchRules = require("common.data.MatchRules")
 local GarbageRouter = require("common.engine.GarbageRouter")
 
+-- What the player of a stack did in a match that ended
+---@class StackPerformance
+---@field framesSurvived integer until the match was decided if they were still in
+---@field healthLeft integer
+---@field garbageLinesSent number a multiple of 0.5
+
 ---@class Match
 ---@field stacks (Stack | SimulatedStack)[] The stacks to run as part of the match
 ---@field garbageTargets BaseStack[][] assignments by index where each stack's garbage is directed
@@ -599,6 +605,22 @@ function Match:getPlaceOfStack(stackIndex)
     return nil
   end
   return 1 + tableUtils.count(teams, function(stacks) return self:isTeamBetterThanOther(stacks, ownTeam) end)
+end
+
+-- Returns what the player of a stack did in a match that ended
+---@param stackIndex integer
+---@return StackPerformance
+function Match:getPerformance(stackIndex)
+  local stack = self.stacks[stackIndex]
+  local lastFrame = self.gameOverClock or stack.clock
+  if stack.game_over_clock > 0 then
+    lastFrame = math.min(stack.game_over_clock, lastFrame)
+  end
+  return {
+    framesSurvived = lastFrame,
+    healthLeft = stack.health,
+    garbageLinesSent = stack.outgoingGarbage:countLinesPushed(),
+  }
 end
 
 -- Returns the frame that got the match down to at most teamsActive teams, nil while more are left

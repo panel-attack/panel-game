@@ -1,7 +1,7 @@
 local class = require("common.lib.class")
 
 local FRAMES_PER_SECOND = 60
-local MODES_PLAYED_AGAINST_OPPONENTS = {VS = true, ["2p_timeattack"] = true}
+local MODES_PLAYED_AGAINST_OPPONENTS = {VS = true, ["2p_timeattack"] = true, freeForAll = true}
 local MODES_PLAYED_AT_A_LEVEL = {endless = true, timeattack = true, vsSelf = true}
 
 -- A player a filter finds: by their public id, or by name, in any case, when they have none

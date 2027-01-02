@@ -53,6 +53,12 @@ function Persistence.persistGame(game)
   FileIO.saveReplay(game)
 end
 
+-- Saves only the replay of a game that no database entry or leaderboard needs
+---@param game ServerGame
+function Persistence.persistReplay(game)
+  FileIO.saveReplay(game)
+end
+
 ---@param leaderboard Leaderboard
 function Persistence.persistLeaderboard(leaderboard)
   FileIO.write_leaderboard_file(leaderboard, VsLeaderboardPath)
@@ -122,6 +128,18 @@ end
 ---@param privateUserId privateUserId
 function Persistence.getPlayerInfo(privateUserId)
   return PADatabase:getPlayerFromPrivateID(privateUserId)
+end
+
+---@param publicPlayerID PublicPlayerID
+---@return Boost? # nil if none was saved yet
+function Persistence.getBoost(publicPlayerID)
+  return PADatabase:getBoost(publicPlayerID)
+end
+
+---@param publicPlayerID PublicPlayerID
+---@param boost Boost
+function Persistence.persistBoost(publicPlayerID, boost)
+  PADatabase:saveBoost(publicPlayerID, boost)
 end
 
 ---@return number seed

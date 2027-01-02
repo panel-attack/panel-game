@@ -250,9 +250,6 @@ function FileIO.read_user_placement_match_file(user_id)
       if not csv_table or #csv_table < 2 then
         logger.debug("csv_table from read_user_placement_match_file was nil or <2 length")
         return nil
-      else
-        logger.debug("csv_table from read_user_placement_match_file :")
-        logger.debug(json.encode(csv_table))
       end
       local ret = {}
       for row = 2, #csv_table do
@@ -277,9 +274,6 @@ function FileIO.read_user_placement_match_file(user_id)
           end
         end
       end
-      logger.debug("read_user_placement_match_file ret: ")
-      logger.debug(tostring(ret))
-      logger.debug(json.encode(ret))
       return ret
     end
   )
@@ -313,7 +307,8 @@ function FileIO.write_user_placement_match_file(user_id, placement_matches)
     end
   )
   if not status then
-    logger.error("Failed to write user placement match file: " .. fullFileName .. " with error: " .. error)
+    local errorWithoutPrivateId = tostring(error):gsub(user_id, "hidden")
+    logger.error("Failed to write user placement match file: " .. errorWithoutPrivateId)
   end
 end
 

@@ -1,4 +1,6 @@
+local JsonSafePrecision = require("common.data.JsonSafePrecision")
 local NetworkProtocol = require("common.network.NetworkProtocol")
+local tableUtils = require("common.lib.tableUtils")
 local msgTypes = NetworkProtocol.serverMessageTypes
 
 local ServerProtocol = {}
@@ -28,7 +30,6 @@ local ServerProtocol = {}
 
 function ServerProtocol.toSettings(ready, level, inputMethod, stage, selectedStage, character, selectedCharacter, panels, wantsRanked, wantsReady, loaded, levelData)
   local settings = {
-    cursor = "__Ready",
     stage = stage,
     selectedStage = selectedStage,
     ready = ready,
@@ -81,7 +82,6 @@ local settingsUpdateTemplate = {
     selectedCharacter = nil,
     panels = nil,
     wantsRanked = nil,
-    cursor = "__Ready",
   }
 }
 
@@ -149,87 +149,52 @@ function ServerProtocol.sendLeaderboard(report, players)
   }
 end
 
-local spectateRequestGrantedTemplate = {
-  sender = "server",
-  type = "spectateRequestGranted",
-  content = {
-    roomNumber = 0,
-    ranked = nil,
-    reasons = nil,
-    players = nil
-  },
-}
-
--- Has the same content as createRoom, but tells the client that it only watches. A running match follows in a loadMatch.
+-- Tells a client everything about the room it is in, which it opens if it is in none yet. A running match follows in a matchLoad
+-- for who follows the room's matches.
 ---@param room Room
+---@param isSpectating boolean if the client only watches
 ---@return {messageType: table, messageText: ServerMessage}
-function ServerProtocol.spectateRequestGranted(room)
-  local spectateRequestGrantedMessage = spectateRequestGrantedTemplate
-  local content = spectateRequestGrantedMessage.content
-  content.roomNumber = room.roomNumber
-  content.gameMode = room.gameMode
-  content.ranked = room.ranked
-  content.reasons = room.rankedReasons
+function ServerProtocol.sendRoomUpdate(room, isSpectating)
   local players = {}
-  content.players = players
-
   for i, player in ipairs(room.players) do
-    players[player.player_number] = {
-      settings = player:getSettings(),
+    players[i] = {
+      settings = room:getPlayerSettings(player),
       rating = room.ratings[i],
       winCount = room.win_counts[i],
       name = player.name,
       publicId = player.publicPlayerID,
-      playerNumber = player.player_number
+      playerNumber = player.player_number,
+      boost = room.levelRule:getBoost(player),
     }
+  end
+
+  local secondsUntilMatch = room:getSecondsUntilMatch()
+  if secondsUntilMatch then
+    secondsUntilMatch = JsonSafePrecision.toSafePrecision(secondsUntilMatch)
   end
 
   return {
     messageType = msgTypes.jsonMessage,
-    messageText = spectateRequestGrantedMessage,
+    messageText = {
+      sender = "room",
+      senderId = room.roomNumber,
+      type = "roomUpdate",
+      content = {
+        roomNumber = room.roomNumber,
+        gameMode = room.gameMode,
+        ranked = room.ranked,
+        reasons = room.rankedReasons,
+        isOpen = room.isOpen,
+        hasTaunts = room.hasTaunts,
+        isLevelChosen = room.levelRule.isLevelChosen,
+        isSpectating = isSpectating,
+        isMatchRunning = room.game ~= nil,
+        secondsUntilMatch = secondsUntilMatch,
+        players = players,
+      },
+    },
   }
 end
-
-local createRoomTemplate = {
-  sender = "server",
-  type = "createRoom",
-  content = {
-    roomNumber = 0,
-    ranked = nil,
-    reasons = nil,
-    players = nil
-  },
-}
-
----@param room Room
----@return {messageType: table, messageText: ServerMessage}
-function ServerProtocol.createRoom(room)
-  local createRoomMessage = createRoomTemplate
-  local content = createRoomMessage.content
-  content.roomNumber = room.roomNumber
-  content.ranked = room.ranked
-  content.reasons = room.rankedReasons
-  content.gameMode = room.gameMode
-  local players = {}
-  content.players = players
-
-  for i, player in ipairs(room.players) do
-    players[player.player_number] = {
-      settings = player:getSettings(),
-      rating = room.ratings[i],
-      winCount = room.win_counts[i],
-      name = player.name,
-      publicId = player.publicPlayerID,
-      playerNumber = player.player_number
-    }
-  end
-
-  return {
-    messageType = msgTypes.jsonMessage,
-    messageText = createRoomMessage,
-  }
-end
-
 
 -- Tells a player or spectator to load a match, with every input until now in its replay.
 -- The clock starts with beginMatch, once every player answered with sendMatchLoaded or time is up.
@@ -375,17 +340,23 @@ local gameResultTemplate = {
   content = nil
 }
 
+-- Tells how the match of the room ended, with no placement for a player who wasn't in it
 ---@param game ServerGame
 ---@param room Room
+---@return {messageType: table, messageText: ServerMessage}
 function ServerProtocol.gameResult(game, room)
   local gameResultMessage = gameResultTemplate
   local content = {}
-  for _, player in ipairs(game.players) do
+  for i, player in ipairs(room.players) do
+    local placement
+    if tableUtils.contains(game.players, player) then
+      placement = game:getPlacement(player)
+    end
     -- publicId can't be the key as it would disallow developers playing against themselves for testing
-    content[player.player_number] = {
-      rating = room.ratings[player.player_number],
-      winCount = room.win_counts[player.player_number],
-      placement = game:getPlacement(player),
+    content[i] = {
+      rating = room.ratings[i],
+      winCount = room.win_counts[i],
+      placement = placement,
       publicId = player.publicPlayerID
     }
   end

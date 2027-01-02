@@ -1,0 +1,17 @@
+{
+  "drawables": [
+    {
+      "states": {
+        "first": [
+          {"ref": "UIStyles/BackingPanel.json#Round", "overrides": {"tint": [0.965, 0.78, 0.369]}}
+        ],
+        "second": [
+          {"ref": "UIStyles/BackingPanel.json#Round", "overrides": {"tint": [0.812, 0.839, 0.918]}}
+        ],
+        "third": [
+          {"ref": "UIStyles/BackingPanel.json#Round", "overrides": {"tint": [0.878, 0.627, 0.439]}}
+        ]
+      }
+    }
+  ]
+}

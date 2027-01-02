@@ -627,19 +627,17 @@ local function testSelectingAPuzzleWhileThePlayersCharacterLoadsShowsItsPortrait
   logger.trace("passed test testSelectingAPuzzleWhileThePlayersCharacterLoadsShowsItsPortrait")
 end
 
--- a room that can't restore its players' input configurations is not created, and the editor stays closed
-local function testOpeningTheEditorWithoutARoomLeavesTheMenuOpen()
-  withMenuOnSet(1, function(menu)
-    local createLocalFromGameMode = BattleRoom.createLocalFromGameMode
-    BattleRoom.createLocalFromGameMode = function()
-      return nil
-    end
-    local ok, err = pcall(menu.openPuzzleEditor, menu, menu.rootPuzzleSet.puzzleSets[1], 1, {1})
-    BattleRoom.createLocalFromGameMode = createLocalFromGameMode
+local function testTheEditorShowsThePuzzleForTheMenusPlayer()
+  withMenuOnSet(2, function(menu, player)
+    menu:openPuzzleEditor(menu.rootPuzzleSet.puzzleSets[1], 2, {1})
+    settle()
 
-    assert(ok, err)
+    local editor = GAME.navigationStack:getActiveScene()
+    assertEqual(editor.name, "PuzzleEditorScene", "The scene shown")
+    local match = assert(editor.match)
+    assert(match.players[1] == player, "the editor's board is another player's")
   end)
-  logger.trace("passed test testOpeningTheEditorWithoutARoomLeavesTheMenuOpen")
+  logger.trace("passed test testTheEditorShowsThePuzzleForTheMenusPlayer")
 end
 
 testTheTopListsTheTopSetsUnderTheRootSetsName()
@@ -664,5 +662,5 @@ testPressingAPuzzleTwiceBeforeTheMatchLoadsStartsThatPuzzle()
 testPressingTheLastPuzzleAgainAfterItsMatchEndedStartsItAgain()
 testPressingTrainingTwiceBeforeTheMatchLoadsStartsItOnce()
 testPressingTrainingAgainAfterItsMatchEndedStartsItAgain()
-testOpeningTheEditorWithoutARoomLeavesTheMenuOpen()
+testTheEditorShowsThePuzzleForTheMenusPlayer()
 testSelectingAPuzzleWhileThePlayersCharacterLoadsShowsItsPortrait()

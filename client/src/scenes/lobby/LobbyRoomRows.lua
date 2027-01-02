@@ -1,6 +1,12 @@
 local class = require("common.lib.class")
+local GameModes = require("common.data.GameModes")
 
-local ROOM_STATE_NAMES = {["character select"] = "lb_room_character_select", playing = "lb_room_playing", paused = "lb_room_paused"}
+local ROOM_STATE_NAMES = {
+  waiting = "lb_room_waiting",
+  ["character select"] = "lb_room_character_select",
+  playing = "lb_room_playing",
+  paused = "lb_room_paused",
+}
 local ROOM_LINE_SEPARATOR = " · "
 local COUNTDOWN_SECONDS = 3
 
@@ -20,6 +26,13 @@ local function getPlayerName(players, publicId, gameModeId)
   return player.name
 end
 
+-- Returns if opening the room's row joins it to play, instead of watching the players in it
+---@param room LobbyRoomV2
+---@return boolean
+local function isRoomToJoin(room)
+  return room.gameModeId == GameModes.IDs.FREE_FOR_ALL
+end
+
 -- Returns a room's line: its players with their ratings in its mode and the games each has won between them, what they are
 -- doing, and how long their game has run
 ---@param room LobbyRoomV2
@@ -32,7 +45,9 @@ local function createRoomLine(room, players, serverTimeDelta)
     names[i] = getPlayerName(players, publicId, room.gameModeId)
   end
   local players = table.concat(names, " " .. loc("vs") .. " ")
-  if #names == 2 and room.wins and room.wins[1] and room.wins[2] then
+  if room.gameModeId == GameModes.IDs.FREE_FOR_ALL then
+    players = loc("lb_free_for_all", #names)
+  elseif #names == 2 and room.wins and room.wins[1] and room.wins[2] then
     players = names[1] .. " " .. room.wins[1] .. " – " .. room.wins[2] .. " " .. names[2]
   end
   local stateName = ROOM_STATE_NAMES[room.state]
@@ -49,7 +64,8 @@ local function createRoomLine(room, players, serverTimeDelta)
   return table.concat(parts, ROOM_LINE_SEPARATOR)
 end
 
--- The lobby's rooms as rows under a heading, each spectating its room, whose playing games' times go on while they show
+-- The lobby's rooms as rows, each joining its room to play or spectating it, under a heading for each of the two.
+-- The times of the rooms' games go on while the rows show.
 ---@class LobbyRoomRows
 ---@field netClient NetClient
 ---@field rows table<integer, MenuRow> the rows of the rooms, by room number
@@ -67,7 +83,7 @@ function(self, netClient)
   self.players = {}
 end)
 
--- Returns the rows of the lobby's rooms by their numbers, the first under a heading
+-- Returns the rows of the lobby's rooms by their numbers: the ones to join under a heading, then the ones to watch under another
 ---@param lobbyData PersonalizedLobbyDataV2
 ---@return MenuRow[]
 function LobbyRoomRows:createRows(lobbyData)
@@ -79,16 +95,28 @@ function LobbyRoomRows:createRows(lobbyData)
     roomNumbers[#roomNumbers + 1] = room.roomNumber
     self.rooms[room.roomNumber] = room
   end
-  table.sort(roomNumbers)
+  table.sort(roomNumbers, function(a, b)
+    local isFirstToJoin = isRoomToJoin(self.rooms[a])
+    if isFirstToJoin ~= isRoomToJoin(self.rooms[b]) then
+      return isFirstToJoin
+    end
+    return a < b
+  end)
   local rows = {}
+  local lastHeading
   for i, roomNumber in ipairs(roomNumbers) do
     local room = self.rooms[roomNumber]
+    local heading = loc("lb_spectate")
+    if isRoomToJoin(room) then
+      heading = loc("lb_join")
+    end
     rows[i] = {title = createRoomLine(room, self.players, self.netClient.serverTimeDelta), translate = false,
                key = "room" .. roomNumber, open = function()
       self.netClient:requestSpectate(roomNumber)
     end}
-    if i == 1 then
-      rows[i].heading = loc("lb_spectate")
+    if heading ~= lastHeading then
+      rows[i].heading = heading
+      lastHeading = heading
     end
     self.rows[roomNumber] = rows[i]
   end

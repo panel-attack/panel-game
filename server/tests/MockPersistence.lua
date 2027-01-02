@@ -22,6 +22,10 @@ end
 function MockPersistence.persistGame(game)
 end
 
+---@param game ServerGame
+function MockPersistence.persistReplay(game)
+end
+
 ---@param leaderboard Leaderboard
 function MockPersistence.persistLeaderboard(leaderboard)
 end
@@ -70,6 +74,16 @@ function MockPersistence.getPlayerInfo(privateUserId)
     --publicPlayerID: integer, privatePlayerID: integer, username: string, lastLoginTime: integer
     return {publicPlayerID = testData[tonumber(privateUserId)].publicPlayerID, privatePlayerID = privateUserId, username = testData[tonumber(privateUserId)].name, lastLoginTime = 0}
   end
+end
+
+---@param publicPlayerID PublicPlayerID
+---@return Boost?
+function MockPersistence.getBoost(publicPlayerID)
+end
+
+---@param publicPlayerID PublicPlayerID
+---@param boost Boost
+function MockPersistence.persistBoost(publicPlayerID, boost)
 end
 
 ---@return number seed

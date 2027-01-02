@@ -41,7 +41,6 @@ local GOAL_HELP_GAP = 8
 ---@field playerStack PlayerStack? Player stack associated with the current puzzle run
 local PuzzleGameScene = class(
   function (self, sceneParams)
-    self.battleRoom = sceneParams.battleRoom
     self.music = "inherit"
     self.fadeOutMusicOnGameOver = false
     self.saveReplay = false
@@ -127,6 +126,7 @@ function PuzzleGameScene:customLoad()
   local stack = playerStack
 
   stack:moveToCenterPosition()
+  stack.hasTaunts = false
 
   -- the pause screen covers the match, so what is drawn over the match hides with it
   self.match:connectSignal("pauseChanged", self, function(subscriber, match)
@@ -387,11 +387,6 @@ function PuzzleGameScene:customGameOverSetup()
       self:savePuzzleRecordResult(false)
     end
   end
-end
-
--- Disable taunt sounds in puzzle mode
-function PuzzleGameScene:shouldDisableTauntSounds()
-  return true
 end
 
 function PuzzleGameScene:feedQueuedInput()

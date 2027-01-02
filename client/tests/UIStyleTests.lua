@@ -686,6 +686,7 @@ local function testEveryDefaultThemeFileDrawsInEachOfItsStates()
 end
 
 local FILES_WITH_FULLY_ROUND_SHAPES = {"ChallengeStagePip.json", "ModMenuItemGrip.json", "ReadyCheck.json"}
+local FILES_OF_THIN_BARS = {"BarPart.json"}
 local FILES_OF_BUTTONS = {"ButtonMenuItem.json", "HintButton.json", "LeaderboardMenuItem.json", "ModTile.json", "PillMenuItem.json",
                           "ReadyMenuItem.json", "RoundIconButton.json"}
 local ROUNDER_ART = {"menu/Row", "UIStyles/ButtonMenuItem.json#Plate"}
@@ -707,12 +708,12 @@ local function assertBoxCorners(data, fileName)
   end
 end
 
--- Every box of the default theme has the same smooth corners, except the rounder buttons. One drawn inside another's edge
--- has corners parallel to them.
+-- Every box of the default theme has the same smooth corners, except the rounder buttons and the parts of thin bars. One drawn
+-- inside another's edge has corners parallel to them.
 local function testEveryBoxOfTheDefaultThemeHasTheSameCorners()
   local folder = Theme.defaultThemeDirectoryPath .. "/" .. UIStyle.FOLDER
   for _, fileName in ipairs(love.filesystem.getDirectoryItems(folder)) do
-    local hasOtherCorners = tableUtils.trueForAny({FILES_WITH_FULLY_ROUND_SHAPES, FILES_OF_BUTTONS}, function(files)
+    local hasOtherCorners = tableUtils.trueForAny({FILES_WITH_FULLY_ROUND_SHAPES, FILES_OF_THIN_BARS, FILES_OF_BUTTONS}, function(files)
       return tableUtils.contains(files, fileName)
     end)
     if not hasOtherCorners then

@@ -1,8 +1,10 @@
 local GameModes = require("common.data.GameModes")
+local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local LevelData = require("common.data.LevelData")
 local LevelPresets = require("common.data.LevelPresets")
 local Match = require("common.engine.Match")
 local GeneratorSource = require("common.engine.GeneratorSource")
+local StackReplayTestingUtils = require("common.tests.engine.StackReplayTestingUtils")
 local TeamMatchTestingUtils = require("common.tests.engine.TeamMatchTestingUtils")
 
 local runFrames = TeamMatchTestingUtils.runFrames
@@ -148,6 +150,29 @@ local function testTheStackIsOutOnTheFrameGarbageTakesItsLastHealth()
 end
 
 testTheStackIsOutOnTheFrameGarbageTakesItsLastHealth()
+
+---@param input string of the topped out stack
+local function assertToppedOutStackGoesOutWithoutHealth(input)
+  local match, stack = StackReplayTestingUtils.createEndlessMatch(nil, nil, 5)
+  stack.levelData.garbageDamage = ONE_HEALTH_PER_BLOCK
+  while not stack:isToppedOut() do
+    stack:receiveConfirmedInput(KeyDataEncoding.raise)
+    match:run()
+  end
+  stack:receiveConfirmedInput(input)
+  stack.health = 1
+  stack:receiveGarbage({{width = 3, height = 1, isMetal = false, isChain = false, frameEarned = stack.stopWatch}})
+  match:run()
+  assert(stack:game_ended() and stack.health == 0, "the stack went out with " .. stack.health .. " health")
+end
+
+-- Garbage takes the last health on a frame that being topped out takes one too
+local function testHealthStaysAtZero()
+  assertToppedOutStackGoesOutWithoutHealth(KeyDataEncoding.raise)
+  assertToppedOutStackGoesOutWithoutHealth(KeyDataEncoding.idle)
+end
+
+testHealthStaysAtZero()
 
 ---@param levelData LevelData
 ---@return boolean

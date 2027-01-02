@@ -757,10 +757,11 @@ end
 -- battle room for and that room's game scene if it started one, each room shut down again
 ---@param menuTitle string? the Home row whose menu holds the row, Home itself if nil
 ---@param title string
+---@param submenuTitle string? the row of that menu whose own menu holds the row instead
 ---@return MatchSetupScene|PuzzleMenuScene|Scene? scene
 ---@return string? gameModeId
 ---@return string? gameSceneName
-local function openRowIn(menuTitle, title)
+local function openRowIn(menuTitle, title, submenuTitle)
   local getPreset = GameModes.getPreset
   local battleRoom = GAME.battleRoom
   local gameModeId
@@ -773,6 +774,9 @@ local function openRowIn(menuTitle, title)
     local rows = MainMenuScene().menuRows.shownRows
     if menuTitle then
       rows = menuRowsOf(rows, menuTitle)
+    end
+    if submenuTitle then
+      rows = menuRowsOf(rows, submenuTitle)
     end
     local opens = assert(rowIn(rows, title).opens, title .. " opens a scene")
     scene = opens()
@@ -797,14 +801,17 @@ end
 ---@param sceneName string
 ---@param gameModeId string?
 ---@param gameSceneName string?
-local function assertRowOpens(menuTitle, title, sceneName, gameModeId, gameSceneName)
-  local scene, openedModeId, openedGameSceneName = openRowIn(menuTitle, title)
+---@param submenuTitle string?
+---@return BattleRoom? # of the scene, if it has one
+local function assertRowOpens(menuTitle, title, sceneName, gameModeId, gameSceneName, submenuTitle)
+  local scene, openedModeId, openedGameSceneName = openRowIn(menuTitle, title, submenuTitle)
   assertEqual(scene and scene.name, sceneName, "The scene " .. title .. " opened")
   assertEqual(openedModeId, gameModeId, "The game mode " .. title .. " started")
   assertEqual(openedGameSceneName, gameSceneName, "The scene " .. title .. "'s games are played in")
   if gameModeId then
     assert(scene and scene.battleRoom and scene.battleRoom.mode, title .. " hands its menu the battle room")
   end
+  return scene and scene.battleRoom
 end
 
 local function testEachSinglePlayerRowOpensItsMode()
@@ -820,13 +827,20 @@ local function testEachSinglePlayerRowOpensItsMode()
   logger.trace("passed test testEachSinglePlayerRowOpensItsMode")
 end
 
--- Each local mode goes straight to its character select
 local function testEachMultiplayerRowOpensCharacterSelectForItsMode()
+  local getAssignableDevices = GAME.input.getAssignableDevices
+  local devices = {TestInput.device(), TestInput.device(), TestInput.device(), TestInput.device()}
+  GAME.input.getAssignableDevices = function() return devices end
   withDebugRows(false, function()
     local ids = GameModes.IDs
-    assertRowOpens("menu_multiplayer", "menu_versus", "MatchSetupScene", ids.TWO_PLAYER_VS, "GameBaseScene")
+    for playerCount, gameModeId in pairs({[2] = ids.TWO_PLAYER_VS, [3] = ids.FREE_FOR_ALL, [4] = ids.FREE_FOR_ALL}) do
+      local title = loc("menu_player_count", playerCount)
+      local battleRoom = assertRowOpens("menu_multiplayer", title, "MatchSetupScene", gameModeId, "GameBaseScene", "menu_versus")
+      assertEqual(battleRoom and #battleRoom.players, playerCount, "The players of " .. title)
+    end
     assertRowOpens("menu_multiplayer", "menu_time_attack", "MatchSetupScene", ids.TWO_PLAYER_TIME_ATTACK, "TimeAttackGameScene")
   end)
+  GAME.input.getAssignableDevices = getAssignableDevices
   logger.trace("passed test testEachMultiplayerRowOpensCharacterSelectForItsMode")
 end
 

@@ -15,7 +15,6 @@ local OnlineLeaderboard = require("client.src.network.OnlineLeaderboard")
 local MessageTransition = require("client.src.scenes.Transitions.MessageTransition")
 local GameModes = require("common.data.GameModes")
 local LobbyScene = require("client.src.scenes.LobbyScene")
-local system = require("client.src.system")
 
 ---@enum NetClientStates
 local states = { OFFLINE = 1, LOGIN = 2, ONLINE = 3, ROOM = 4, INGAME = 5, LEAVING_ROOM = 6 }
@@ -107,19 +106,41 @@ local function processLogoutRequest(self)
   self:emitSignal("loggedOutByServer")
 end
 
--- Opens the room the server made: a match with another player, which calls for the player's attention with the window and the
--- notification sound, or a single player mode the player asked for, which opens quietly
-local function openCreatedRoom(self, createRoomMessage)
+-- Opens the room the server put the client in. A match with another player in a room that isn't always open calls for the
+-- player's attention with the window and the notification sound.
+---@param self NetClient
+---@param update RoomUpdate
+---@return BattleRoom
+local function openRoom(self, update)
+  -- an answer that arrives after the request to watch timed out still made the server count the client in, so it is taken too
+  self.pendingResponses.spectateResponse = nil
   resetLobbyData(self)
-  local room = BattleRoom.createFromServerMessage(createRoomMessage, self.leagueLadder)
+  local room = BattleRoom.createFromServerMessage(update, self.leagueLadder)
   GAME.battleRoom = room
   self.room = room
-  if #room.players > 1 then
+  if #room.players > 1 and not room.spectating and not room.isOpen then
     love.window.requestAttention()
     SoundController:playSfx(themes[config.theme].sounds.notification)
   end
   GAME.navigationStack:push(MatchSetupScene({battleRoom = room}))
-  self.state = states.ROOM
+  self:setState(states.ROOM)
+  return room
+end
+
+-- Takes over what the server says about the client's room, opening it if the client is in none yet. The load of a running match
+-- follows.
+---@param self NetClient
+---@param message { roomUpdate: RoomUpdate }
+local function processRoomUpdate(self, message)
+  local room = self.room
+  if not room then
+    openRoom(self, message.roomUpdate)
+    return
+  end
+  assert(room.serverHost):receiveUpdate(message.roomUpdate, self.leagueLadder)
+  if not message.roomUpdate.isMatchRunning then
+    self:setState(states.ROOM)
+  end
 end
 
 local function processSpectatorListMessage(self, message)
@@ -137,10 +158,11 @@ local function processGameResultMessage(self, message)
 
   for _, roomPlayer in ipairs(room.players) do
     local messagePlayer = message.gameResult[roomPlayer.playerNumber]
-    roomPlayer:setWinCount(messagePlayer.winCount)
-
-    if messagePlayer.ratingInfo then
-      roomPlayer:setRatingInfo(messagePlayer.ratingInfo, self.leagueLadder)
+    if messagePlayer then
+      roomPlayer:setWinCount(messagePlayer.winCount)
+      if messagePlayer.ratingInfo then
+        roomPlayer:setRatingInfo(messagePlayer.ratingInfo, self.leagueLadder)
+      end
     end
   end
 
@@ -223,14 +245,16 @@ local function processRankedStatusMessage(self, message)
   room:updateRankedStatus(rankedStatus, comments)
 end
 
-local function processMenuStateMessage(player, message)
+-- Takes over what another player in the room set
+---@param self NetClient
+local function processMenuStateMessage(self, message)
+  local room = self.room
+  if not room then
+    return
+  end
   local menuState = message.menu_state
-  if menuState.playerNumber then
-    if menuState.playerNumber == player.playerNumber then
-      player:updateSettings(menuState)
-    else
-    end
-  else
+  local player = tableUtils.first(room.players, function(player) return player.playerNumber == menuState.playerNumber end)
+  if player and not player.isLocal then
     player:updateSettings(menuState)
   end
 end
@@ -248,20 +272,6 @@ local function processChallengeUpdate(self, challengeUpdateMessage)
     end
     self:emitSignal("lobbyStateV2Update", self.lobbyDataV2)
   end
-end
-
--- Opens the room the client asked to spectate; if a match runs in it, its load follows
----@param self NetClient
----@param spectateRequestGrantedMessage ServerMessage
-local function openSpectatedRoom(self, spectateRequestGrantedMessage)
-  -- a grant that arrives after the request timed out still made the server count the client as a spectator, so it is taken too
-  self.pendingResponses.spectateResponse = nil
-  resetLobbyData(self)
-  local room = BattleRoom.createFromServerMessage(spectateRequestGrantedMessage, self.leagueLadder)
-  GAME.battleRoom = room
-  self.room = room
-  self.state = states.ROOM
-  GAME.navigationStack:push(MatchSetupScene({battleRoom = room}))
 end
 
 ---@param self NetClient
@@ -351,7 +361,7 @@ end
 -- The key that marks each message the net client takes out of the queue, in the order a message's keys are checked.
 -- Responses to requests are none of these and stay in the queue for the request waiting on them.
 local MESSAGE_KEYS = {
-  "create_room", "lobbyStateV2", "challengeUpdate", "spectate_request_granted", "menu_state",
+  "roomUpdate", "lobbyStateV2", "challengeUpdate", "menu_state",
   "ranked_match_approved", "leave_room", "taunt", "gameResult", "spectators", "gameAbort", "pingUpdate",
   "logoutRequest", INPUT_BUNDLE, "matchLoad", "matchBegin",
 }
@@ -364,10 +374,10 @@ end
 
 local function createListeners(self)
   local messageListeners = {}
-  messageListeners.create_room = createListener(self, "create_room", openCreatedRoom)
+  messageListeners.roomUpdate = createListener(self, "roomUpdate", processRoomUpdate)
   messageListeners.lobbyStateV2 = createListener(self, "lobbyStateV2", updateLobbyStateV2)
   messageListeners.challengeUpdate = createListener(self, "challengeUpdate", processChallengeUpdate)
-  messageListeners.spectate_request_granted = createListener(self, "spectate_request_granted", openSpectatedRoom)
+  messageListeners.menu_state = createListener(self, "menu_state", processMenuStateMessage)
   messageListeners.ranked_match_approved = createListener(self, "ranked_match_approved", processRankedStatusMessage)
   messageListeners.leave_room = createListener(self, "leave_room", processLeaveRoomMessage)
   messageListeners.leaveConfirmation = createListener(self, "leave_room", processLeaveConfirmation)
@@ -384,7 +394,7 @@ local function createListeners(self)
   return messageListeners
 end
 
-local LOBBY_MESSAGES = { create_room = true, lobbyStateV2 = true, challengeUpdate = true }
+local LOBBY_MESSAGES = { lobbyStateV2 = true, challengeUpdate = true }
 -- a match also keeps the character select messages for the room's return to it
 local MATCH_KEPT_MESSAGES = shallowcpy(LOBBY_MESSAGES)
 MATCH_KEPT_MESSAGES.menu_state = true
@@ -466,17 +476,18 @@ local NetClient = class(function(self)
 
   self.lobbyListeners = {
     lobbyStateV2 = messageListeners.lobbyStateV2,
-    create_room = messageListeners.create_room,
+    roomUpdate = messageListeners.roomUpdate,
     challengeUpdate = messageListeners.challengeUpdate,
-    spectate_request_granted = messageListeners.spectate_request_granted,
     pingUpdate = messageListeners.pingUpdate,
     logoutRequest = messageListeners.logoutRequest,
   }
 
   self.roomListeners = {
+    menu_state = messageListeners.menu_state,
     ranked_match_approved = messageListeners.ranked_match_approved,
     leave_room = messageListeners.leave_room,
     matchLoad = messageListeners.matchLoad,
+    roomUpdate = messageListeners.roomUpdate,
     spectators = messageListeners.spectators,
     gameResult = messageListeners.gameResult,
     pingUpdate = messageListeners.pingUpdate,
@@ -489,6 +500,7 @@ local NetClient = class(function(self)
     leave_room = messageListeners.leave_room,
     taunt = messageListeners.taunt,
     matchLoad = messageListeners.matchLoad,
+    roomUpdate = messageListeners.roomUpdate,
     spectators = messageListeners.spectators,
     gameResult = messageListeners.gameResult,
     gameAbort = messageListeners.gameAbort,
@@ -599,11 +611,12 @@ end
 -- Tells the server how the match ended on this client
 ---@param matchNumber integer
 ---@param places integer[] by player number
+---@param performances StackPerformance[] by player number
 ---@param gameOverClock integer? nil when the match ran out of time
-function NetClient:sendMatchResult(matchNumber, places, gameOverClock)
+function NetClient:sendMatchResult(matchNumber, places, performances, gameOverClock)
   local room = self.room
   if self:isConnected() and room then
-    self.tcpClient:sendRequest(ClientMessages.sendMatchResult(room.roomNumber, matchNumber, places, gameOverClock))
+    self.tcpClient:sendRequest(ClientMessages.sendMatchResult(room.roomNumber, matchNumber, places, performances, gameOverClock))
   end
 end
 
@@ -631,12 +644,18 @@ function NetClient:sendMatchAbort()
   end
 end
 
-local function sendPlayerSettings(player)
-  GAME.netClient.tcpClient:sendRequest(ClientMessages.sendPlayerSettings(ServerMessages.toServerMenuState(player)))
-end
-
+---@param player Player
 function NetClient:sendPlayerSettings(player)
   self.tcpClient:sendRequest(ClientMessages.sendPlayerSettings(ServerMessages.toServerMenuState(player)))
+end
+
+-- Tells the server the settings of the local player in the client's room, if it is in one
+function NetClient:sendLocalPlayerSettings()
+  local room = self.room
+  local player = room and tableUtils.first(room.players, function(player) return player.isLocal end)
+  if player then
+    self:sendPlayerSettings(player)
+  end
 end
 
 ---@param rating number? a player's rating, nil for a player without one
@@ -665,19 +684,16 @@ local PLAYER_SETTINGS_SIGNALS = {
   "levelDataChanged", "inputMethodChanged", "hasLoadedChanged",
 }
 
+-- Has every change of the local player's settings sent to the server while they are in the room
+---@param room BattleRoom
 function NetClient:registerPlayerUpdates(room)
-  local listener = MessageListener("menu_state")
   for _, player in ipairs(room.players) do
     if player.isLocal then
-      -- seems a bit silly to subscribe a player to itself but it works and the player doesn't have to become part of the closure
       for _, signalName in ipairs(PLAYER_SETTINGS_SIGNALS) do
-        player:connectSignal(signalName, player, sendPlayerSettings)
+        player:connectSignal(signalName, self, self.sendLocalPlayerSettings)
       end
-    else
-      listener:subscribe(player, processMenuStateMessage)
     end
   end
-  self.roomListeners.menu_state = listener
 end
 
 -- Undoes registerPlayerUpdates once the room is over, so the local player sends nothing for a room it left and
@@ -686,7 +702,7 @@ function NetClient:unregisterPlayerUpdates(room)
   for _, player in ipairs(room.players) do
     if player.isLocal then
       for _, signalName in ipairs(PLAYER_SETTINGS_SIGNALS) do
-        player:disconnectSignal(signalName, player, sendPlayerSettings)
+        player:disconnectSignal(signalName, self)
       end
     end
   end

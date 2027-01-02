@@ -1,4 +1,5 @@
 local class = require("common.lib.class")
+local ClientMessages = require("server.ClientMessages")
 local logger = require("common.lib.logger")
 local NetworkProtocol = require("common.network.NetworkProtocol")
 local time = os.time
@@ -64,7 +65,7 @@ function Connection:sendJson(messageInfo)
   end
 
   local json = json.encode(messageInfo.messageText)
-  logger.debug("Connection " .. self.index .. " Sending JSON: " .. json)
+  logger.debug("Connection " .. self.index .. " Sending JSON: " .. ClientMessages.hidePrivateIds(json))
   local message = NetworkProtocol.markedMessageForTypeAndBody(messageInfo.messageType.prefix, json)
 
   self.outgoingMessageQueue:push(message)

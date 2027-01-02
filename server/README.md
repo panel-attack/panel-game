@@ -189,7 +189,7 @@ luajit serverLauncher.lua
 
 ### Restarting without interrupting matches
 
-Create an empty file named `restartWhenIdle` in the folder the server runs in. From then on no new rooms open, and the lobby says why. Rooms that are still open after 30 minutes are closed. Once no room is open, the server removes the file, tells everyone that it is restarting, and exits a few seconds later. pm2, or whatever else keeps it running, starts it again. Clients wait for that and log in again by themselves. Deleting the file while rooms are still open calls the restart off.
+Create an empty file named `restartWhenIdle` in the folder the server runs in. From then on no new rooms open, and the lobby says why. Rooms that are still open after 30 minutes are closed. Once no room is open, the server removes the file, tells everyone that it is restarting, and exits a few seconds later. pm2, or whatever else keeps it running, starts it again. Clients wait for that and log in again by themselves. Deleting the file while rooms are still open calls the restart off. The free for all room, which is always open, takes nobody new and only counts as open while somebody is in it.
 
 A file named `restartNow` skips the wait: it closes every room with the same message, which ends the matches in progress.
 

@@ -4,6 +4,21 @@
       "states": {
         "held": [
           {"ref": "UIStyles/BackingPanel.json#Round", "overrides": {"tint": [0.91, 0.925, 0.973]}}
+        ],
+        "timeSurvived": [
+          {"type": "Rectangle", "cornerRadius": 3, "color": [0.941, 0.443, 0.541]}
+        ],
+        "garbageSent": [
+          {"type": "Rectangle", "cornerRadius": 3, "color": [0.49, 0.608, 1]}
+        ],
+        "boost": [
+          {"type": "Rectangle", "cornerRadius": 3, "color": [0.29, 0.373, 0.659]}
+        ],
+        "unchanged": [
+          {"type": "Rectangle", "color": [1, 1, 1], "alpha": 0.09}
+        ],
+        "average": [
+          {"type": "Rectangle", "color": [1, 1, 1], "alpha": 0.6}
         ]
       }
     }

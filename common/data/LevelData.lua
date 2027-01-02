@@ -61,6 +61,7 @@ local MOST_PANELS_IN_STACK = consts.STACK_WIDTH * consts.STACK_HEIGHT
 ---@field healthLastsWholeMatch true? Lost health never comes back
 ---@field garbageDamage GarbageDamage? The health garbage sent to the stack takes, nil if it takes none. With it the stack is out as soon as it has no health left, even during shake time. An idea of Blinzer's
 ---@field garbageSent GarbageSent? What the stack's attacks send, nil sends what createDefaultGarbageSent says
+---@field extraGarbagePercent integer? How much more garbage the stack's attacks add up to, sent as whole rows once there is enough for one, nil for none
 ---@field stop StopData Dictionary of number values used to award stop time
 ---@field frameConstants FrameData Dictionary of number values used to determine panel physics 
 
@@ -154,6 +155,7 @@ function LevelData.__eq(a, b)
          a.healthLastsWholeMatch == b.healthLastsWholeMatch and
          tableUtils.deep_content_equal(a.garbageDamage, b.garbageDamage) and
          tableUtils.deep_content_equal(a.garbageSent, b.garbageSent) and
+         a.extraGarbagePercent == b.extraGarbagePercent and
          a.startingSpeed == b.startingSpeed and
          a.speedIncreaseMode == b.speedIncreaseMode and
          a.shockFrequency == b.shockFrequency and
@@ -226,6 +228,17 @@ function LevelData:setMaxHealth(maxHealth)
     logger.warn("Tried to set invalid max health " .. tostring(maxHealth))
   else
     self.maxHealth = maxHealth
+  end
+  return self
+end
+
+-- Makes the attacks add up to some times the garbage they send otherwise, to the nearest percent
+---@param multiplier number at least 1
+---@return LevelData
+function LevelData:setAttackMultiplier(multiplier)
+  local extraGarbagePercent = math.round((multiplier - 1) * 100)
+  if extraGarbagePercent > 0 then
+    self.extraGarbagePercent = extraGarbagePercent
   end
   return self
 end
@@ -417,6 +430,8 @@ function LevelData.validate(data)
   elseif data.garbageDamage ~= nil and not isValidGarbageDamage(data.garbageDamage) then
     return false
   elseif data.garbageSent ~= nil and not isValidGarbageSent(data.garbageSent) then
+    return false
+  elseif data.extraGarbagePercent ~= nil and not math.isWholeNumber(data.extraGarbagePercent) then
     return false
   elseif not data.stop or type(data.stop) ~= "table" then
     return false

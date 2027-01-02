@@ -1,6 +1,7 @@
 local class = require("common.lib.class")
 local GameModes = require("common.data.GameModes")
 local consts = require("common.engine.consts")
+local BoostRule = require("common.data.BoostRule")
 local logger = require("common.lib.logger")
 local MatchRules = require("common.data.MatchRules")
 local StackBehaviours = require("common.data.StackBehaviours")
@@ -13,6 +14,7 @@ local ServerMatchInputBroadcaster = require("server.ServerMatchInputBroadcaster"
 
 ---@class MatchResult
 ---@field places integer[] by player number
+---@field performances StackPerformance[] by player number
 ---@field gameOverClock integer? the frame the match was decided on, nil if it ran out of time
 
 -- What a client reports about a match, one of the optional fields each time
@@ -103,12 +105,13 @@ end
 ---@param levelData LevelData
 ---@param level integer display property for the level data
 ---@param winCount integer how many matches the player won in the room so far
-function Game:addStackToReplay(playerNumber, levelData, level, winCount)
+---@param boost Boost? the one the level data was made with
+function Game:addStackToReplay(playerNumber, levelData, level, winCount, boost)
   local player = self.players[playerNumber]
 
   self.replay.stacks[playerNumber] = ReplayV3.createStack(levelData, StackBehaviours.getDefault(), player.inputMethod, "")
   local metadata = ReplayV3.createStackMetadata(playerNumber, player.character, player.panels_dir, winCount)
-  ReplayV3.addPlayerToMetadata(metadata, player.name, player.publicPlayerID, levelData, level)
+  ReplayV3.addPlayerToMetadata(metadata, player.name, player.publicPlayerID, levelData, level, boost)
   self.replay.metadata.stacks[playerNumber] = metadata
 end
 
@@ -224,16 +227,22 @@ function Game:findPlayersOutOfStep()
   end)
 end
 
--- Sends the room what came in since the last time: that the match has begun and the inputs that are due
+-- Sends everyone who follows the room's matches what came in since the last time: that the match has begun and the due inputs
 ---@param room Room
 function Game:sendDueMessagesToRoom(room)
+  local followers = room:getMatchFollowers()
   if self:hasBegun() and not self.wasBeginSent then
     self.wasBeginSent = true
-    room:broadcastJson(ServerProtocol.beginMatch(room.roomNumber, self.matchNumber))
+    for _, follower in ipairs(followers) do
+      follower:sendJson(ServerProtocol.beginMatch(room.roomNumber, self.matchNumber))
+    end
   end
   local body = self.inputBroadcaster:takeBundle()
   if body then
-    room:broadcastMessage(NetworkProtocol.markedMessageForTypeAndBody(NetworkProtocol.serverMessageTypes.inputBundle.prefix, body))
+    local message = NetworkProtocol.markedMessageForTypeAndBody(NetworkProtocol.serverMessageTypes.inputBundle.prefix, body)
+    for _, follower in ipairs(followers) do
+      follower:send(message)
+    end
   end
 end
 
@@ -335,6 +344,43 @@ function Game:findMostReportedPlaces()
     end
   end
   return mostReported
+end
+
+-- Returns the value in the middle of what all clients but the player's own reported about the player. Their own can have run
+-- their stack past the end of the match.
+---@param playerNumber integer
+---@param key "framesSurvived" | "healthLeft" | "garbageLinesSent"
+---@return integer? # nil if no other client reported
+function Game:findMedianReport(playerNumber, key)
+  local values = {}
+  for i, player in ipairs(self.players) do
+    local result = self.results[player]
+    if result and i ~= playerNumber then
+      values[#values + 1] = result.performances[playerNumber][key]
+    end
+  end
+  table.sort(values)
+  return values[math.ceil(#values / 2)]
+end
+
+-- Returns what every player did who played until their health ran out or the match was decided, nothing if the clients disagree
+-- on the places
+---@return table<PublicPlayerID, NamedPlayerPerformance> # leaves out who gave up or pressed nothing
+function Game:getPerformances()
+  local performances = {}
+  local places = self:findMostReportedPlaces() or {}
+  for i, player in ipairs(self.players) do
+    local healthLeft = self:findMedianReport(i, "healthLeft")
+    if healthLeft and places[i] and BoostRule.hasPlayedToTheEnd(places[i], healthLeft) and self.inputBroadcaster:hasPlayerPressedAnything(i) then
+      performances[player.publicPlayerID] = {
+        name = player.name,
+        framesSurvived = self:findMedianReport(i, "framesSurvived"),
+        shareOfHealthLeft = healthLeft / self.replay.stacks[i].levelData.maxHealth,
+        garbageLinesSent = self:findMedianReport(i, "garbageLinesSent"),
+      }
+    end
+  end
+  return performances
 end
 
 -- Returns the team that finished first alone

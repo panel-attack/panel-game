@@ -42,7 +42,8 @@ function(self, options)
       match = options.match,
       width = plateWidth,
       healthHeight = sizes.healthHeight,
-      nameHeight = sizes.nameHeight
+      nameHeight = sizes.nameHeight,
+      boostHeight = sizes.boostHeight
     }))
   end
 end, UiElement)

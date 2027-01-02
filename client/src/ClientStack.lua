@@ -34,6 +34,7 @@ end
 ---@field player MatchParticipant
 ---@field danger_music boolean
 ---@field garbageSourcesByIndex ClientStack[] every stack that sends this one garbage, by the index of its engine stack
+---@field hasTaunts boolean if the player of the stack can taunt
 ---@field labelOriginY number what the theme's positions beside the stack count from
 ---@field assets IngameAssetPack
 ---@field renderIndex integer determines the position of the stack and how some elements are rendered
@@ -75,6 +76,7 @@ function(self, args)
   self.portraitFade = 0
 
   self.garbageSourcesByIndex = {}
+  self.hasTaunts = true
   self.danger_music = false
 
   Signal.turnIntoEmitter(self)

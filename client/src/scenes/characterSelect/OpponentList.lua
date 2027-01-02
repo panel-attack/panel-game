@@ -12,6 +12,7 @@ local CARD_GAP = 8
 ---@field setup MatchSetup
 ---@field width number
 ---@field mostHeight number
+---@field hasOnlyRows boolean? whether it shows a row each even where whole cards fit
 
 -- Everyone in the room who sets up their match elsewhere: a card each, or a row each where the cards don't all fit with the note
 -- under them, scrolling only where the rows don't fit either.
@@ -35,13 +36,13 @@ function(self, options)
     sizing = {horizontal = Layout.GROW, vertical = Layout.FIT}, layoutDirection = "topToBottom", childGap = CARD_GAP
   }})
   self:addChild(self.cardArea)
-  if options.room.online and options.setup.canBeRanked then
+  if options.setup:canRoomBeRanked(options.room) then
     local note = RankedNote({room = options.room})
     self.rankedNote = note
     self:addChild(note)
     options.room:connectSignal("rankedStatusChanged", self, self.refreshNote)
   end
-  self:showCards(self:canShowWholeCards())
+  self:showCards(not options.hasOnlyRows and self:canShowWholeCards())
 end, ui.UiElement)
 OpponentList.TYPE = "OpponentList"
 OpponentList.LEAST_HEIGHT = OpponentCard.ROW_HEIGHT
@@ -64,7 +65,7 @@ function OpponentList:showCards(areWhole)
     if self.cards[i] then
       self.cards[i]:detach()
     end
-    self.cards[i] = OpponentCard({player = player, room = options.room, isRow = not areWhole, countsWins = options.setup.countsWins,
+    self.cards[i] = OpponentCard({player = player, room = options.room, isRow = not areWhole, setup = options.setup,
                                   width = options.width})
     self.cardArea:addChild(self.cards[i])
   end

@@ -6,7 +6,7 @@ local InputBundle = require("common.network.InputBundle")
 -- Sends the server the inputs and the result of a match played on this client
 ---@class MatchMessageSender
 ---@field sendInput fun(self: MatchMessageSender, input: string, playerNumber: integer) an account has one player, so NetClient ignores the number
----@field sendMatchResult fun(self: MatchMessageSender, matchNumber: integer, places: integer[], gameOverClock: integer?)
+---@field sendMatchResult fun(self: MatchMessageSender, matchNumber: integer, places: integer[], performances: StackPerformance[], gameOverClock: integer?)
 
 -- Connects an online match on this client to the server, which passes on every player's inputs in bundles.
 -- The inputs of players on this client are played at once and are final when they come back in a bundle.
@@ -97,11 +97,12 @@ end
 -- Reports how the match ended on this client, if anyone on it played
 function MatchServerConnection:reportResult()
   if next(self.isLocalStackStillIn) and not self.match.aborted then
-    local places = {}
-    for i in ipairs(self.match.stacks) do
+    local places, performances = {}, {}
+    for i = 1, #self.match.stacks do
       places[i] = self.match:getPlaceOfStack(i)
+      performances[i] = self.match:getPerformance(i)
     end
-    self.messageSender:sendMatchResult(self.matchNumber, places, self.match.gameOverClock)
+    self.messageSender:sendMatchResult(self.matchNumber, places, performances, self.match.gameOverClock)
   end
 end
 

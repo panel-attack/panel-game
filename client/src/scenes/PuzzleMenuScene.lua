@@ -1,7 +1,6 @@
 local Scene = require("client.src.scenes.Scene")
 local consts = require("common.engine.consts")
-local logger = require("common.lib.logger")
-local BattleRoom = require("client.src.BattleRoom")
+local ClientMatch = require("client.src.ClientMatch")
 local ui = require("client.src.ui")
 local PuzzleLibrary = require("client.src.PuzzleLibrary")
 local PuzzleSetIterator = require("client.src.PuzzleSetIterator")
@@ -365,24 +364,7 @@ end
 ---@param puzzleSetIndices integer[] the path to the set from the root set
 function PuzzleMenuScene:openPuzzleEditor(puzzleSet, index, puzzleSetIndices)
   local puzzle = puzzleSet.puzzles[index]
-  local gameMode = puzzle:toGameMode()
-  local tempBattleRoom = BattleRoom.createLocalFromGameMode(gameMode)
-  if not tempBattleRoom then
-    logger.warn("Failed to create BattleRoom for puzzle editor")
-    return
-  end
-  tempBattleRoom.panelSource = puzzle:toPanelSource(false)
-
-  if not tempBattleRoom.players[1].inputConfiguration then
-    local player = tempBattleRoom.players[1]
-    assert(player)
-    player:setInputMethod("controller")
-    player:restrictInputs(GAME.input.inputConfigurations[1])
-  end
-
-  local match = tempBattleRoom:createMatch()
-
-  -- Start the match to position stacks properly
+  local match = ClientMatch.createFromGameMode(self.battleRoom.players, puzzle:toGameMode(), puzzle:toPanelSource(false), false)
   match:start()
 
   local sourceRootPuzzleSet = self.rootPuzzleSet

@@ -18,6 +18,8 @@ local VersionLabels = require("client.src.scenes.components.VersionLabels")
 local playerName = require("common.lib.playerName")
 local InputSource = require("client.src.input.InputSource")
 
+local MAX_LOCAL_PLAYERS = 4
+
 -- Scene for the main menu: Home, whose rows open the menus below it, each a menu scene it owns, over the menu background, with
 -- the version in the bottom right corner of each
 ---@class MainMenuScene : Scene
@@ -49,14 +51,20 @@ function MainMenuScene:openDroppedReplay(replay, fileName)
   GAME.navigationStack:push(ReplayBrowserScene({replay = replay, filename = fileName}))
 end
 
--- Makes a local battle room of the mode's preset and returns the scene that sets up its matches
----@param gameModeId GameModeID
+-- Makes a local battle room of the mode and returns the scene that sets up its matches
+---@param gameMode GameMode
 ---@return Scene? # nil when the battle room couldn't be made
-local function startLocalMode(gameModeId)
-  GAME.battleRoom = BattleRoom.createLocalFromGameMode(GameModes.getPreset(gameModeId))
+local function startLocalGameMode(gameMode)
+  GAME.battleRoom = BattleRoom.createLocalFromGameMode(gameMode)
   if GAME.battleRoom then
     return MatchSetupScene({battleRoom = GAME.battleRoom})
   end
+end
+
+---@param gameModeId GameModeID
+---@return Scene? # nil when the battle room couldn't be made
+local function startLocalMode(gameModeId)
+  return startLocalGameMode(GameModes.getPreset(gameModeId))
 end
 
 -- Makes a local battle room for puzzles and returns the menu they are picked in
@@ -137,12 +145,26 @@ end
 function MainMenuScene:createMultiplayerScene()
   return MenuScene(self, {title = "menu_multiplayer", rows = {
     {icon = "versus", title = "menu_versus", subtitle = "menu_versus_sub", opens = function()
-      return startLocalMode(GameModes.IDs.TWO_PLAYER_VS)
+      return self:createVersusScene()
     end},
     {icon = "timeAttack", title = "menu_time_attack", subtitle = "menu_time_attack_2p_sub", opens = function()
       return startLocalMode(GameModes.IDs.TWO_PLAYER_TIME_ATTACK)
     end},
   }})
+end
+
+-- Returns the menu that asks how many players share this device
+---@return MenuScene
+function MainMenuScene:createVersusScene()
+  local rows = {{icon = "versus", title = loc("menu_player_count", 2), translate = false, opens = function()
+    return startLocalMode(GameModes.IDs.TWO_PLAYER_VS)
+  end}}
+  for playerCount = 3, MAX_LOCAL_PLAYERS do
+    rows[#rows + 1] = {icon = "versus", title = loc("menu_player_count", playerCount), translate = false, opens = function()
+      return startLocalGameMode(GameModes.createFreeForAll(playerCount))
+    end}
+  end
+  return MenuScene(self, {title = "menu_versus", rows = rows})
 end
 
 -- Returns Settings: rows opening the pages General, Graphics, Audio, Language, Profile, Mods, About and Developer, and a row

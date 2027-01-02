@@ -6,6 +6,7 @@ local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local MatchServerConnection = require("client.src.network.MatchServerConnection")
 local ServerMatchInputBroadcaster = require("server.ServerMatchInputBroadcaster")
 local TeamMatchTestingUtils = require("common.tests.engine.TeamMatchTestingUtils")
+local tableUtils = require("common.lib.tableUtils")
 
 local FRAMES_PER_SECOND = 60
 
@@ -88,6 +89,7 @@ end
 ---@field framesPlayed integer
 ---@field hashes table<integer, integer>[] by stack and frame
 ---@field result string? the places it reported, nil until its match ended or if nobody plays on it
+---@field performances StackPerformance[]? what it reported every player did, nil as long as there is no result
 ---@overload fun(playerNumbers: integer[], getDelay: (fun(frame: integer, playerNumber: integer): integer), createMatch: fun(): Match, string[], Stack[]): TestClient
 local TestClient = class(
 ---@param self TestClient
@@ -121,7 +123,8 @@ function TestClient:sendInput(input, playerNumber)
   self.upstreams[playerNumber]:send(input, self.frame + self.getDelay(self.frame, playerNumber))
 end
 
-function TestClient:sendMatchResult(_, places, gameOverClock)
+function TestClient:sendMatchResult(_, places, performances, gameOverClock)
+  self.performances = performances
   self.result = table.concat(places, " ") .. " on frame " .. tostring(gameOverClock)
 end
 
@@ -169,6 +172,19 @@ local function describeMatch(match)
     parts[i] = parts[i] .. " in place " .. match:getPlaceOfStack(i)
   end
   return table.concat(parts, "\n")
+end
+
+-- Asserts that the client reported what the players of other clients did in the expected match
+---@param client TestClient
+---@param expectedMatch Match
+local function assertSamePerformances(client, expectedMatch)
+  for i, performance in ipairs(client.performances or {}) do
+    if not tableUtils.contains(client.playerNumbers, i) then
+      local expected = json.encode(expectedMatch:getPerformance(i))
+      local actual = json.encode(performance)
+      assert(actual == expected, "player " .. i .. " did " .. expected .. ", reported " .. actual)
+    end
+  end
 end
 
 ---@param inputs string[][]
@@ -274,6 +290,7 @@ local function playOnline(getDelay, isFrozen, leaveFrames, createMatch, playersO
       assert(actual == expected, "client " .. i .. " expected\n" .. expected .. "\ngot\n" .. actual)
       local isPlaying = #client.playerNumbers > 0
       assert(client.result == (isPlaying and clients[#clients].result or nil), "client " .. i .. " reported " .. tostring(client.result))
+      assertSamePerformances(client, expectedMatch)
       assertSameHashes(client, expectedHashes, expectedMatch.gameOverClock or math.huge)
     end
   end

@@ -1,10 +1,8 @@
 local class = require("common.lib.class")
 local consts = require("common.engine.consts")
 local InputBundle = require("common.network.InputBundle")
+local InputEncoding = require("common.data.InputEncoding")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
-local TouchDataEncoding = require("common.data.TouchDataEncoding")
-
-local ENCODINGS_BY_INPUT_METHOD = {controller = KeyDataEncoding, touch = TouchDataEncoding}
 
 -- Times in seconds since 1970 are only this precise when counted in frames
 local FRAME_PRECISION = 0.001
@@ -47,7 +45,7 @@ end)
 ---@return boolean isValid false if the input isn't one of the player's input method, which gives up
 function ServerMatchInputBroadcaster:receiveInput(playerNumber, input)
   local isGivingUp = input == KeyDataEncoding.giveUp
-  local isValid = isGivingUp or ENCODINGS_BY_INPUT_METHOD[self.inputMethods[playerNumber]].isValidInput(input)
+  local isValid = isGivingUp or InputEncoding.BY_INPUT_METHOD[self.inputMethods[playerNumber]].isValidInput(input)
   if isGivingUp or not isValid then
     self:giveUpForPlayer(playerNumber)
   elseif self.isStillIn[playerNumber] then
@@ -175,6 +173,13 @@ end
 ---@return boolean # false once the player gave up
 function ServerMatchInputBroadcaster:isPlayerStillIn(playerNumber)
   return self.isStillIn[playerNumber]
+end
+
+-- Returns if the player pressed anything during the match
+---@param playerNumber integer
+---@return boolean
+function ServerMatchInputBroadcaster:hasPlayerPressedAnything(playerNumber)
+  return InputEncoding.hasPressedAnything(self.sentInputs[playerNumber], self.inputMethods[playerNumber])
 end
 
 -- Returns how many players are still in

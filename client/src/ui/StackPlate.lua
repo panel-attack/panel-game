@@ -1,5 +1,6 @@
 local PATH = (...):gsub('%.[^%.]+$', '')
 local UiElement = require(PATH .. ".UIElement")
+local BoostSummary = require(PATH .. ".BoostSummary")
 local Label = require(PATH .. ".Label")
 local Layout = require(PATH .. ".Layout")
 local class = require("common.lib.class")
@@ -10,7 +11,7 @@ local Theme = require("client.src.mods.Theme")
 ---@field stack ClientStack
 ---@field match ClientMatch? to show the place of the stack once it has one
 
--- What the plates with the name and the health of a stack share. The place of a stack that is out replaces its health.
+-- What the plates with the name, the boost and the health of a stack share. The place of a stack that is out replaces its health.
 -- That of a winner, or of any stack without room for health, is before the name.
 ---@class StackPlate : UiElement
 ---@field stack ClientStack
@@ -28,10 +29,11 @@ end, UiElement)
 
 StackPlate.TYPE = "StackPlate"
 
--- Creates the room for the name, which takes all the room that the health leaves, with the name in its middle
+-- Creates the room for the name, which takes all the room that the health leaves, with the name over its boost in its middle
 ---@param fontSize integer
+---@param boostFontSize integer 0 for no boost
 ---@return UiElement
-function StackPlate:createNameRoom(fontSize)
+function StackPlate:createNameRoom(fontSize, boostFontSize)
   self.nameLabel = Label({
     text = self.stack.player.name,
     translate = false,
@@ -48,6 +50,10 @@ function StackPlate:createNameRoom(fontSize)
     }
   })
   nameRoom:addChild(self.nameLabel)
+  local boost = self.stack.player.boost
+  if boost and boostFontSize > 0 then
+    nameRoom:addChild(BoostSummary({boost = boost, fontSize = boostFontSize}))
+  end
   return nameRoom
 end
 

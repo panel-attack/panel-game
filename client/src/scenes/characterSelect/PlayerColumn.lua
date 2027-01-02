@@ -48,7 +48,7 @@ local FILLS = {horizontal = Layout.GROW, vertical = Layout.GROW}
 ---@field player Player
 ---@field options PlayerColumnOptions
 ---@field nameplate PlayerNameplate
----@field leagueRating PlayerLeagueRating? nil in an offline room
+---@field leagueRating PlayerLeagueRating? nil in a room whose matches can't be ranked
 ---@field winsBadge WinsBadge? nil in a mode that doesn't count wins
 ---@field roomLevelArea UiElement holds the picture of the level the room sets, hidden where the player picks theirs
 ---@field records UiElement holds the last and best result at the picked settings
@@ -105,6 +105,9 @@ function PlayerColumn:connectToPlayers()
   for _, participant in ipairs(self.options.room.players) do
     participant:connectSignal("wantsReadyChanged", self, PlayerColumn.refreshNote)
     participant:connectSignal("hasLoadedChanged", self, PlayerColumn.refreshNote)
+    if participant:isHuman() then
+      participant:connectSignal("teamChanged", self, PlayerColumn.refreshNote)
+    end
   end
 end
 
@@ -128,7 +131,7 @@ function PlayerColumn:createHeader()
   header:addChild(LoadingPicture.create(player, self.isCompact and COMPACT_LOADING_HEIGHT or LOADING_HEIGHT))
   self.roomLevelArea = ui.UiElement({})
   header:addChild(self.roomLevelArea)
-  if options.room.online then
+  if options.setup:canRoomBeRanked(options.room) then
     self.leagueRating = PlayerLeagueRating.create(player)
     header:addChild(self.leagueRating)
   end
@@ -142,10 +145,11 @@ function PlayerColumn:createHeader()
   return header
 end
 
--- Shows how the last match changed the player's rating, and their win rate where the column has room for it
+-- Shows how the last match changed the player's rating, and their win rate where the column has room for it. The server of an
+-- open room tells neither.
 function PlayerColumn:refreshStats()
   local options = self.options
-  if not options.setup.countsWins then
+  if options.room.isOpen or not options.setup.countsWins then
     return
   end
   local stats = {}
@@ -172,10 +176,11 @@ function PlayerColumn:refreshRecords()
   self.records:setHiddenAndFloating(records == nil)
 end
 
--- Shows the level the room sets for the player, such as a challenge's stage
+-- Shows the level the room sets for the player, such as a challenge's stage. In an open room everyone has the same one, so it
+-- says nothing.
 function PlayerColumn:refreshRoomLevel()
   local room = self.options.room
-  local isSetByRoom = not room:isLevelPickedBy(self.player)
+  local isSetByRoom = not room.isOpen and not room:isLevelPickedBy(self.player)
   self.roomLevelArea:setHiddenAndFloating(not isSetByRoom)
   if isSetByRoom then
     while #self.roomLevelArea.children > 0 do
@@ -225,6 +230,7 @@ function PlayerColumn:getSelectedSetting()
   return self.settingNames[self.menu.selectedIndex]
 end
 
+-- Selects the row of the setting, or the first row where there is none of it
 ---@param name PlayerSettingName
 function PlayerColumn:selectSetting(name)
   self.menu:setSelectedIndex(tableUtils.indexOf(self.settingNames, name) or 1)
@@ -234,9 +240,9 @@ end
 function PlayerColumn:createSettingsPage()
   self.menu = ui.Menu({menuItems = self:listRows(), supportsBackButton = false, layoutRules = {sizing = FILLS, childGap = ROW_GAP}})
   self:clipRowsIfNeeded()
-  self.menu:setSelectedIndex(#self.settingNames)
+  self:selectSetting("ready")
   self.menu.onScroll = function(menu, dx, dy)
-    if not self.player.settings.wantsReady then
+    if not self:isLocked() then
       ui.Menu.onScroll(menu, dx, dy)
     end
   end
@@ -270,10 +276,17 @@ function PlayerColumn:refreshRows()
   self:clipRowsIfNeeded()
 end
 
--- Gives the presses to the ready row alone while the player is ready, as nothing else can be changed then, else to the rows
+-- Returns if the player can change nothing but Ready, which back takes back. In an open room a ready player plays the next match
+-- with what they have by then.
+---@return boolean
+function PlayerColumn:isLocked()
+  return self.player.settings.wantsReady and not self.options.room.isOpen
+end
+
+-- Gives the presses to the ready row alone while nothing else can be changed, else to the rows
 ---@param inputSource InputSource
 function PlayerColumn:focusSettings(inputSource)
-  if self.player.settings.wantsReady then
+  if self:isLocked() then
     self.settingsPage:focusChild(self.rows.ready, inputSource)
   else
     self.settingsPage:focusChild(self.menu, inputSource)
@@ -281,7 +294,7 @@ function PlayerColumn:focusSettings(inputSource)
 end
 
 function PlayerColumn:goBackFromSettings()
-  if self.player.settings.wantsReady then
+  if self:isLocked() then
     self:playCancelSfx()
     self.player:setWantsReady(false)
   else
@@ -301,7 +314,7 @@ end
 
 function PlayerColumn:onReadyChanged()
   self:showReady()
-  if self.picker then
+  if self.picker and self:isLocked() then
     self:showPicker(nil)
   else
     self:focusPage()
@@ -309,24 +322,29 @@ function PlayerColumn:onReadyChanged()
   self.options.onHintsChanged()
 end
 
--- Disables every row but Ready while the player is ready
+-- Shows if the player is ready, and disables every row they can't change
 function PlayerColumn:showReady()
-  local isReady = self.player.settings.wantsReady
+  if not self.rows.ready then
+    return
+  end
+  local isLocked = self:isLocked()
   for name, row in pairs(self.rows) do
     if name ~= "ready" then
-      row:setEnabled(not isReady)
+      row:setEnabled(not isLocked)
     end
   end
-  self.rows.ready:showReady(isReady)
-  if isReady then
+  self.rows.ready:showReady(self.player.settings.wantsReady)
+  if isLocked then
     self.menu:setSelectedIndex(tableUtils.indexOf(self.settingNames, "ready"))
   end
   self:refreshNote()
 end
 
--- Says on the ready row what a ready player's match is waiting for
+-- Says on the ready row, if there is one, what a ready player's match is waiting for
 function PlayerColumn:refreshNote()
-  self.rows.ready:showNote(self:getWaitingText())
+  if self.rows.ready then
+    self.rows.ready:showNote(self:getWaitingText())
+  end
 end
 
 ---@return string # already translated, empty while the match waits for nothing or the player isn't ready
@@ -334,10 +352,16 @@ function PlayerColumn:getWaitingText()
   if not self.player.settings.wantsReady then
     return ""
   end
-  local missing = tableUtils.filter(self.options.room.players, function(participant)
-    return not participant.settings.wantsReady
-  end)
-  if #missing == 1 then
+  local room = self.options.room
+  local missing = {}
+  if not room.isOpen then
+    missing = tableUtils.filter(room.players, function(participant)
+      return not participant.settings.wantsReady
+    end)
+  end
+  if not room.host:areTeamsReady() then
+    return loc("ss_all_on_one_team")
+  elseif #missing == 1 then
     return loc("ss_waiting_for", PlayerTexts.getName(missing[1]))
   elseif #missing > 1 then
     return loc("ss_waiting_for_count", #missing)
@@ -345,14 +369,9 @@ function PlayerColumn:getWaitingText()
   return self.player.hasLoaded and "" or loc("ss_loading")
 end
 
----@return boolean # whether the player is ready, which back takes back
-function PlayerColumn:isReady()
-  return self.player.settings.wantsReady == true
-end
-
 ---@return boolean # whether back leaves the room rather than going back within the column
 function PlayerColumn:isBackLeaving()
-  return not self.picker and not self.player.settings.wantsReady
+  return not self.picker and not self:isLocked()
 end
 
 -- Shows a picker's page, or the rows for nil, in place of the page shown, with a quick pop

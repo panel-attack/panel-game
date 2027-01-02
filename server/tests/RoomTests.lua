@@ -78,7 +78,8 @@ end
 ---@param places integer[]
 ---@param gameOverClock integer?
 local function sendResult(room, player, places, gameOverClock)
-  receive(room, player, ClientProtocol.sendMatchResult(room.roomNumber, room.matchCount, places, gameOverClock))
+  local performances = ServerTesting.createEqualPerformances(#places, gameOverClock or 7200)
+  receive(room, player, ClientProtocol.sendMatchResult(room.roomNumber, room.matchCount, places, performances, gameOverClock))
 end
 
 -- Starts a match and has both players send the inputs of its first 2 seconds
@@ -97,7 +98,7 @@ local function basicTest()
   for i, player in ipairs(room.players) do
     assert(player.state == "character select")
     local firstMsg = player.connection.outgoingMessageQueue:pop()
-    assert(firstMsg.messageText.type == "createRoom", "Expected create_room message")
+    assert(firstMsg.messageText.type == "roomUpdate", "Expected roomUpdate message")
   end
   p1:updateSettings({wants_ready = true, loaded = false, ready = false})
   p2:updateSettings({wants_ready = false, loaded = true, ready = false})
@@ -487,8 +488,8 @@ end
 
 -- Plays a short match in which each player reports a result as their client sends it.
 -- Returns what the server logged on hearing the reports.
----@param p1Result MatchResult
----@param p2Result MatchResult
+---@param p1Result {places: integer[], gameOverClock: integer?}
+---@param p2Result {places: integer[], gameOverClock: integer?}
 ---@return string[] logged
 ---@return ServerGame game
 local function serverLogsOfResults(p1Result, p2Result)
@@ -531,7 +532,8 @@ end
 local function testAGameOverClockThatIsNotAWholeNumberIsRefused()
   for _, gameOverClock in ipairs({"1234", 12.5, -1}) do
     ServerTesting.collectLogs(function()
-      local result = {matchNumber = 1, places = {1, 2}, gameOverClock = gameOverClock}
+      local performances = ServerTesting.createEqualPerformances(2, 500)
+      local result = {matchNumber = 1, places = {1, 2}, performances = performances, gameOverClock = gameOverClock}
       local message = ClientMessages.sanitizeMessage({type = "matchResult", content = result})
       assert(message.unknown, "expected " .. tostring(gameOverClock) .. " to be refused")
     end)
@@ -540,8 +542,30 @@ end
 
 local function testPlacesWithAMissingOneAreRefused()
   ServerTesting.collectLogs(function()
-    local message = ClientMessages.sanitizeMessage({type = "matchResult", content = {matchNumber = 1, places = {nil, 1}}})
+    local performances = ServerTesting.createEqualPerformances(2, 500)
+    local message = ClientMessages.sanitizeMessage({type = "matchResult", content = {matchNumber = 1, places = {nil, 1}, performances = performances}})
     assert(message.unknown)
+  end)
+end
+
+local function testInvalidPerformancesAreRefused()
+  local valid = {framesSurvived = 500, healthLeft = 0, garbageLinesSent = 60}
+  local invalid = {
+    {framesSurvived = 0.5, healthLeft = 0, garbageLinesSent = 60},
+    {framesSurvived = 500, healthLeft = -1, garbageLinesSent = 60},
+    {framesSurvived = 500, healthLeft = 0},
+    {framesSurvived = 500, healthLeft = 0, garbageLinesSent = 0.25},
+    500,
+  }
+  local function sanitize(performances)
+    return ClientMessages.sanitizeMessage({type = "matchResult", content = {matchNumber = 1, places = {1, 2}, performances = performances}})
+  end
+  ServerTesting.collectLogs(function()
+    for i, performance in ipairs(invalid) do
+      assert(sanitize({valid, performance}).unknown, "invalid performance " .. i .. " was accepted")
+    end
+    assert(sanitize(nil).unknown and sanitize({valid}).unknown)
+    assert(not sanitize({valid, valid}).unknown)
   end)
 end
 
@@ -605,10 +629,8 @@ end
 local function testJoiningARoomTellsWhyItIsCasual()
   local room, p1, p2 = getRoom()
   room.rankedReasons = {"Levels don't match"}
-  for _, message in ipairs({ServerProtocol.createRoom(room), ServerProtocol.spectateRequestGranted(room)}) do
-    local content = message.messageText.content
-    assert(content.reasons and content.reasons[1] == "Levels don't match", message.messageText.type .. " leaves the reason out")
-  end
+  local content = ServerProtocol.sendRoomUpdate(room, false).messageText.content
+  assert(content.reasons and content.reasons[1] == "Levels don't match", "the update leaves the reason out")
   room:close()
   p1.connection.outgoingMessageQueue:clear()
   p2.connection.outgoingMessageQueue:clear()
@@ -639,3 +661,4 @@ testAPlayersChoiceIsToldInARoomThatIsCasualAnyway()
 testJoiningARoomTellsWhyItIsCasual()
 testAGameOverClockThatIsNotAWholeNumberIsRefused()
 testPlacesWithAMissingOneAreRefused()
+testInvalidPerformancesAreRefused()

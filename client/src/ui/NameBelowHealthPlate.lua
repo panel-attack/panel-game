@@ -6,6 +6,7 @@ local class = require("common.lib.class")
 local MatchPlates = require("client.src.graphics.MatchPlates")
 
 local FONT_HEIGHT_SHARE = 0.8
+local BOOST_FONT_HEIGHT_SHARE = 0.7
 local NAME_PADDING = 3
 
 ---@class NameBelowHealthPlateOptions : StackPlateOptions
@@ -13,9 +14,10 @@ local NAME_PADDING = 3
 ---@field width number
 ---@field healthHeight number 0 for no health
 ---@field nameHeight number 0 for no name
+---@field boostHeight number 0 for no boost
 
--- The health below a small stack, large, and its name on a plate reaching out from under that, or only the name if the stack
--- has only 1 health.
+-- The health below a small stack, large, and its name over its boost on a plate reaching out from under that, or only those
+-- if the stack has only 1 health.
 ---@class NameBelowHealthPlate : StackPlate
 ---@field healthHeight number 0 for no health
 ---@overload fun(options: NameBelowHealthPlateOptions): NameBelowHealthPlate
@@ -24,14 +26,15 @@ local NameBelowHealthPlate = class(
 ---@param options NameBelowHealthPlateOptions
 function(self, options)
   self.healthHeight = options.healthHeight
-  self:setLayoutRule("sizing", Layout.fixedSize(options.width, options.healthHeight + options.nameHeight))
+  self:setLayoutRule("sizing", Layout.fixedSize(options.width, options.healthHeight + options.nameHeight + options.boostHeight))
   self:setLayoutRule("layoutDirection", "topToBottom")
   if options.healthHeight > 0 then
     self.healthNumber = self:createHealthNumber(options.width)
     self:addChild(self.healthNumber)
   end
   if options.nameHeight > 0 then
-    local nameRoom = self:createNameRoom(math.floor(options.nameHeight * FONT_HEIGHT_SHARE))
+    local nameRoom = self:createNameRoom(math.floor(options.nameHeight * FONT_HEIGHT_SHARE),
+                                         math.floor(options.boostHeight * BOOST_FONT_HEIGHT_SHARE))
     local padding = NAME_PADDING * self.stack.gfxScale
     nameRoom:setLayoutRule("padding", {left = padding, right = padding})
     self:addChild(nameRoom)
