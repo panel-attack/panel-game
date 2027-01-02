@@ -88,6 +88,7 @@ end
 local allTests = {
   "common.tests.lib.JsonPrecisionTests",
   "common.tests.lib.JitSetupTests",
+  "client.tests.CustomRunTests",
   "client.tests.AnimatorTests",
   "client.tests.AnimationLoaderTests",
   "client.tests.UpdatingImageTests",
