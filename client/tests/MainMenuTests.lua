@@ -828,6 +828,9 @@ local function testEachSinglePlayerRowOpensItsMode()
 end
 
 local function testEachMultiplayerRowOpensCharacterSelectForItsMode()
+  local getAssignableDevices = GAME.input.getAssignableDevices
+  local devices = {TestInput.device(), TestInput.device(), TestInput.device(), TestInput.device()}
+  GAME.input.getAssignableDevices = function() return devices end
   withDebugRows(false, function()
     local ids = GameModes.IDs
     for playerCount, gameModeId in pairs({[2] = ids.TWO_PLAYER_VS, [3] = ids.FREE_FOR_ALL, [4] = ids.FREE_FOR_ALL}) do
@@ -837,6 +840,7 @@ local function testEachMultiplayerRowOpensCharacterSelectForItsMode()
     end
     assertRowOpens("menu_multiplayer", "menu_time_attack", "MatchSetupScene", ids.TWO_PLAYER_TIME_ATTACK, "TimeAttackGameScene")
   end)
+  GAME.input.getAssignableDevices = getAssignableDevices
   logger.trace("passed test testEachMultiplayerRowOpensCharacterSelectForItsMode")
 end
 
