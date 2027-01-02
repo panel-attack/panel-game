@@ -26,6 +26,7 @@ require("server.tests.ServerTests")
 require("server.tests.LeaderboardTests")
 require("server.tests.RoomTests")
 require("server.tests.ServerMatchInputBroadcasterTests")
+require("server.tests.BoostsTests")
 require("server.tests.FreeForAllRoomTests")
 
 local database = require("server.PADatabase")

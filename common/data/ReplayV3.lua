@@ -43,6 +43,7 @@ local REPLAY_VERSION = 3
 ---@field name string? nil for a simulated stack
 ---@field level integer? nil for a simulated stack or one played on a classic difficulty
 ---@field difficulty integer? the classic difficulty, nil for a simulated stack or one played on a level
+---@field boost Boost? already part of the stack's level data, nil in modes without boosts
 ---@field analytics AnalyticsData? nil for a simulated stack
 ---@field challengeModeDifficulty integer? nil unless the stack is a challenge mode stage's
 ---@field stageIndex integer? nil unless the stack is a challenge mode stage's
@@ -129,7 +130,8 @@ end
 ---@param publicId integer?
 ---@param levelData LevelData
 ---@param shownLevel integer? the number of the level or difficulty, nil if the level data is no preset
-function ReplayV3.addPlayerToMetadata(metadata, name, publicId, levelData, shownLevel)
+---@param boost Boost? the one the level data was made with
+function ReplayV3.addPlayerToMetadata(metadata, name, publicId, levelData, shownLevel, boost)
   metadata.name = name
   metadata.publicId = publicId
   if levelData.frameConstants.GARBAGE_HOVER then
@@ -138,6 +140,7 @@ function ReplayV3.addPlayerToMetadata(metadata, name, publicId, levelData, shown
     -- TODO: https://github.com/panel-attack/panel-game/issues/602
     metadata.difficulty = shownLevel
   end
+  metadata.boost = boost
 end
 
 -- Returns who sends garbage to whom among the players. Attack engines aren't players, so theirs isn't included.

@@ -11,6 +11,7 @@ local Player = require("client.src.Player")
 ---@field playerNumber integer
 ---@field winCount integer
 ---@field ratingInfo table? nil in a room without ratings
+---@field boost Boost? nil in a room without boosts
 ---@field settings table
 
 -- Everything the server tells about a room
@@ -27,7 +28,7 @@ local Player = require("client.src.Player")
 ---@field secondsUntilMatch number?
 ---@field players RoomUpdatePlayer[]
 
--- Has the server run a room: it says who is in it, starts the matches and scores them.
+-- Has the server run a room: it says who is in it, starts the matches, scores them and sets any boosts.
 ---@class ServerRoomHost : RoomHost
 ---@field isMatchRunning boolean if the server runs a match
 ---@field nextMatchTime number? the love.timer time the next match starts at, nil while none is set
@@ -45,7 +46,7 @@ end)
 function ServerRoomHost:update()
 end
 
--- Returns no settings, as the server sets the teams
+-- Returns no settings, as the server sets the teams and boosts
 ---@return PlayerSettingName[]
 function ServerRoomHost:listHostSettings()
   return {}
@@ -54,6 +55,12 @@ end
 ---@return boolean # always true, as the server makes the teams
 function ServerRoomHost:areTeamsReady()
   return true
+end
+
+---@param player Player
+---@return Boost? # the one the server last told
+function ServerRoomHost:getNextBoost(player)
+  return player.boost
 end
 
 -- Takes over what the server says about the room
@@ -66,6 +73,7 @@ function ServerRoomHost:receiveUpdate(update, leagueLadder)
   for i, playerInfo in ipairs(update.players) do
     local player = self:findPlayer(playerInfo) or self:createPlayer(playerInfo, leagueLadder)
     player.playerNumber = playerInfo.playerNumber
+    player.boost = playerInfo.boost
     if not player.isLocal then
       player:updateSettings(playerInfo.settings)
     end

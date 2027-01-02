@@ -28,6 +28,7 @@ local ServerRoomHost = require("client.src.ServerRoomHost")
 ---@field onMatchEnded fun(self, match: ClientMatch)
 ---@field listHostSettings fun(self): PlayerSettingName[] the settings players only have with this host
 ---@field areTeamsReady fun(self): boolean whether the teams the players are in can play each other
+---@field getNextBoost fun(self, player: Player): Boost? what the player plays the next match with, nil without boosts
 
 -- What one start of a match changes from the room's usual matches
 ---@class MatchStartOptions
@@ -97,6 +98,7 @@ function(self, mode, gameScene, online)
   self:createSignal("rankedStatusChanged")
   self:createSignal("allAssetsLoadedChanged")
   self:createSignal("playersChanged")
+  self:createSignal("boostsChanged")
 end)
 
 ---@enum BattleRoomState

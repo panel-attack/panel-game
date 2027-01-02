@@ -13,6 +13,8 @@ local LevelPresets = require("common.data.LevelPresets")
 ---| "level"
 ---| "ranked"
 ---| "team"
+---| "healthBoost"
+---| "attackBoost"
 ---| "input"
 ---| "ready"
 

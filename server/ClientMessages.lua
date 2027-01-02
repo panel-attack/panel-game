@@ -16,17 +16,40 @@ ClientMessages.RELEASE_VERSION_LENGTH_LIMIT = 100
 ---@type table<InputMethod, boolean>
 local INPUT_METHODS = {controller = true, touch = true}
 
+-- Returns if a client's report of what a player did has everything it needs
+---@param performance any
+---@return boolean
+local function isValidPerformance(performance)
+  return type(performance) == "table"
+    and math.isWholeNumber(performance.framesSurvived)
+    and math.isWholeNumber(performance.healthLeft)
+    and type(performance.garbageLinesSent) == "number"
+    and math.isWholeNumber(performance.garbageLinesSent * 2)
+end
+
+-- Returns if a value is a list with one valid value for each of the players
+---@param values any
+---@param playerCount integer
+---@param isValid fun(value: any): boolean
+---@return boolean
+local function hasValidValueForEveryPlayer(values, playerCount, isValid)
+  if type(values) ~= "table" or #values ~= playerCount then
+    return false
+  end
+  return tableUtils.count(values, isValid) == playerCount
+end
+
 ---@type table<string, fun(content: table): MatchMessage?>
 local MATCH_SANITIZERS = {
   matchLoaded = function(content)
     return {matchNumber = content.matchNumber, hasLoaded = true}
   end,
   matchResult = function(content)
-    local places, gameOverClock = content.places, content.gameOverClock
-    local arePlacesValid = type(places) == "table" and tableUtils.count(places, math.isWholeNumber) == #places
+    local places, performances, gameOverClock = content.places, content.performances, content.gameOverClock
+    local arePlacesValid = type(places) == "table" and hasValidValueForEveryPlayer(places, #places, math.isWholeNumber)
     local isGameOverClockValid = gameOverClock == nil or math.isWholeNumber(gameOverClock)
-    if arePlacesValid and isGameOverClockValid then
-      return {matchNumber = content.matchNumber, result = {places = places, gameOverClock = gameOverClock}}
+    if arePlacesValid and isGameOverClockValid and hasValidValueForEveryPlayer(performances, #places, isValidPerformance) then
+      return {matchNumber = content.matchNumber, result = {places = places, performances = performances, gameOverClock = gameOverClock}}
     end
   end,
 }

@@ -1,6 +1,7 @@
 ---@diagnostic disable: invisible, inject-field
 local ClientProtocol = require("common.network.ClientProtocol")
 local GameModes = require("common.data.GameModes")
+local Boosts = require("server.Boosts")
 local JsonSafePrecision = require("common.data.JsonSafePrecision")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
 local Leaderboard = require("server.Leaderboard")
@@ -20,11 +21,12 @@ local sendLoaded = ServerTesting.receiveLoaded
 local sendResult = ServerTesting.receiveResult
 local takeInputsOf = ServerTesting.takeInputsOf
 
+---@param hasBoosts boolean? true if nil
 ---@return Server server
 ---@return Room room
-local function createServer()
+local function createServer(hasBoosts)
   local server = ServerTesting.getTestServer()
-  return server, server:openFreeForAllRoom(3)
+  return server, server:openFreeForAllRoom(3, hasBoosts)
 end
 
 ---@param server Server
@@ -113,7 +115,7 @@ local function testStartingHealthFallsEvenlyFromTheLowestToTheHighestLeague()
   local server, room = createServer()
   local players = joinPlayers(server, room, 1)
   local leaderboard = Leaderboard(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), MockPersistence)
-  local levelRule = LeagueHealthLevelRule(leaderboard)
+  local levelRule = LeagueHealthLevelRule(leaderboard, Boosts(MockPersistence))
   local healthByRating = {[900] = 100, [1125] = 93, [1275] = 86, [1425] = 79, [1575] = 71, [1725] = 64, [1875] = 57, [2025] = 50}
   for rating, health in pairs(healthByRating) do
     leaderboard.players[players[1].userId] = {user_name = players[1].name, rating = rating, placement_done = true}
@@ -321,13 +323,89 @@ local function testAResultWithAMissingPlaceIsRefused()
   local server, room = createServer()
   local players = joinPlayers(server, room, 2)
   startMatch(server, room, players)
-  local message = json.encode(ClientProtocol.sendMatchResult(room.roomNumber, 1, {7, 1}, 5).messageText)
+  local message = json.encode(ClientProtocol.sendMatchResult(room.roomNumber, 1, {7, 1}, ServerTesting.createEqualPerformances(2, 5), 5).messageText)
   local messageWithoutFirstPlace = message:gsub("%[7,1%]", "[null,1]")
   ServerTesting.receiveEncodedMessage(players[1], messageWithoutFirstPlace)
   sendResult(room, players[2], {2, 1})
   advance(server, 0.1)
   assert(#room.players == 1, "the server closes the connection of who sends it")
   assert(room.game == nil and room.win_counts[1] == 1)
+end
+
+-- Plays a match of three in which the first player goes out early without attacking, the second in the middle and the third wins
+---@param server Server
+---@param room Room
+---@param players ServerPlayer[]
+---@param firstPlayersHealthLeft integer
+---@param firstPlayersInput string
+local function playUnevenMatch(server, room, players, firstPlayersHealthLeft, firstPlayersInput)
+  startMatch(server, room, players)
+  ServerTesting.receiveInput(players[1], firstPlayersInput)
+  ServerTesting.receiveInput(players[2], LEFT)
+  ServerTesting.receiveInput(players[3], LEFT)
+  advance(server, 0.1)
+  for i, player in ipairs(players) do
+    local performances = {
+      {framesSurvived = 1000, healthLeft = firstPlayersHealthLeft, garbageLinesSent = 10},
+      {framesSurvived = 3000, healthLeft = 0, garbageLinesSent = 300},
+      {framesSurvived = 3000, healthLeft = 37, garbageLinesSent = 300},
+    }
+    performances[i] = {framesSurvived = 9000, healthLeft = 75, garbageLinesSent = 9000}
+    sendResult(room, player, {3, 2, 1}, performances)
+  end
+  advance(server, 0.1)
+  assert(room.game == nil)
+end
+
+local function testAMatchChangesTheBoostsOfTheNextOne()
+  local server, room = createServer()
+  local players = joinPlayers(server, room, 3)
+  playUnevenMatch(server, room, players, 0, LEFT)
+  ServerTesting.receiveMessage(players[1], ClientProtocol.leaveRoom().messageText)
+  server:update()
+  join(server, room, players[1])
+
+  startMatch(server, room, players)
+  local levelDataByName = {}
+  local game = assert(room.game)
+  for i, stack in ipairs(game.replay.stacks) do
+    levelDataByName[game.players[i].name] = stack.levelData
+  end
+  local first, second, third = levelDataByName[players[1].name], levelDataByName[players[2].name], levelDataByName[players[3].name]
+  assert(first.maxHealth == 105 and first.extraGarbagePercent, "who went out early without attacking has " .. first.maxHealth .. " health")
+  assert(second.maxHealth == 75 and not second.extraGarbagePercent, "who did as well as the average has " .. second.maxHealth .. " health")
+  assert(third.maxHealth == 75 and not third.extraGarbagePercent, "who won by far has " .. third.maxHealth .. " health")
+end
+
+local function testARoomCanBeWithoutBoosts()
+  local server, room = createServer(false)
+  local players = joinPlayers(server, room, 3)
+  playUnevenMatch(server, room, players, 0, LEFT)
+  local update = assert(findContent(ServerTesting.takeSentMessages(players[1]), "roomUpdate"))
+  assert(update.players[1].boost == nil, "the clients are told a boost")
+
+  startMatch(server, room, players)
+  local replay = assert(room.game).replay
+  for i, stack in ipairs(replay.stacks) do
+    assert(stack.levelData.maxHealth == 75 and not stack.levelData.extraGarbagePercent, "the match changed the health or the attacks")
+    assert(replay.metadata.stacks[i].boost == nil, "the replay tells a boost")
+  end
+end
+
+local function testGivingUpGivesNoBoost()
+  local server, room = createServer()
+  local players = joinPlayers(server, room, 3)
+  playUnevenMatch(server, room, players, 50, LEFT)
+  local levelData = room.levelRule:createLevelData(players[1])
+  assert(levelData.maxHealth == 75 and not levelData.extraGarbagePercent)
+end
+
+local function testPressingNothingGivesNoBoost()
+  local server, room = createServer()
+  local players = joinPlayers(server, room, 3)
+  playUnevenMatch(server, room, players, 0, KeyDataEncoding.idle)
+  local levelData = room.levelRule:createLevelData(players[1])
+  assert(levelData.maxHealth == 75 and not levelData.extraGarbagePercent)
 end
 
 local function testAnErrorDropsOnlyTheMatch()
@@ -506,6 +584,10 @@ testMatchEndsWithoutTheResultOfAClientThatHangs()
 testMatchEndsWhenEveryoneLeft()
 testAnUnknownInputMethodIsPlayedAsAController()
 testAResultWithAMissingPlaceIsRefused()
+testAMatchChangesTheBoostsOfTheNextOne()
+testARoomCanBeWithoutBoosts()
+testGivingUpGivesNoBoost()
+testPressingNothingGivesNoBoost()
 testAnErrorDropsOnlyTheMatch()
 testAPlayerWhoLeftAndCameBackIsNotWaitedFor()
 testEveryoneTakesTurnsAtWatchingWhenThereAreTooMany()

@@ -24,6 +24,8 @@ local StackBehaviours = require("common.data.StackBehaviours")
 ---@field endlessStyle Styles the style the player picked for Endless and Time Attack
 ---@field wantsRanked boolean
 ---@field team integer the one the player picked in a local match
+---@field hasHealthBoost boolean if a local match gives them health when they go out early in others
+---@field hasAttackBoost boolean if a local match multiplies their attacks when they send little in others
 ---@field inputMethod InputMethod
 
 
@@ -67,6 +69,8 @@ function(self, name, publicId, isLocal)
   settings.wantsReady = false
   settings.wantsRanked = true
   settings.team = 1
+  settings.hasHealthBoost = false
+  settings.hasAttackBoost = false
   settings.inputMethod = "controller"
   settings.attackEngineSettings = nil
 
@@ -97,6 +101,8 @@ function(self, name, publicId, isLocal)
   self:createSignal("leagueChanged")
   self:createSignal("wantsRankedChanged")
   self:createSignal("teamChanged")
+  self:createSignal("healthBoostChanged")
+  self:createSignal("attackBoostChanged")
 end,
 MatchParticipant)
 
@@ -136,7 +142,7 @@ function Player:createClientStack(engineStack, stackSettings)
     player = self,
   }
 
-  local presetInfo = LevelPresets.getStyleAndPreset(stackSettings.levelData)
+  local presetInfo = LevelPresets.getStyleAndPreset(stackSettings.unadjustedLevelData or stackSettings.levelData)
   if presetInfo then
     if presetInfo.style == GameModes.Styles.MODERN then
       if presetInfo.level then
@@ -172,6 +178,22 @@ function Player:setTeam(team)
   if team ~= self.settings.team then
     self.settings.team = team
     self:emitSignal("teamChanged", team)
+  end
+end
+
+---@param hasHealthBoost boolean
+function Player:setHasHealthBoost(hasHealthBoost)
+  if hasHealthBoost ~= self.settings.hasHealthBoost then
+    self.settings.hasHealthBoost = hasHealthBoost
+    self:emitSignal("healthBoostChanged", hasHealthBoost)
+  end
+end
+
+---@param hasAttackBoost boolean
+function Player:setHasAttackBoost(hasAttackBoost)
+  if hasAttackBoost ~= self.settings.hasAttackBoost then
+    self.settings.hasAttackBoost = hasAttackBoost
+    self:emitSignal("attackBoostChanged", hasAttackBoost)
   end
 end
 
@@ -339,6 +361,7 @@ function Player.createFromReplayMetadata(stackMetadata)
   player:setWinCount(stackMetadata.wins)
   player:setPanels(stackMetadata.panelId)
   player:setCharacter(stackMetadata.characterId)
+  player.boost = stackMetadata.boost
   if stackMetadata.level then
     player:setStyle(GameModes.Styles.MODERN)
     player:setLevel(stackMetadata.level)

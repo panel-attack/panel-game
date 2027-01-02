@@ -53,7 +53,7 @@ local function testEachModeOffersItsSettings()
   local ids = GameModes.IDs
   local level = "character stage panels level input ready"
   assertSettings(ids.TWO_PLAYER_VS, false, MODERN, level)
-  assertSettings(ids.FREE_FOR_ALL, false, MODERN, "character stage panels level team input ready", 3)
+  assertSettings(ids.FREE_FOR_ALL, false, MODERN, "character stage panels level team healthBoost attackBoost input ready", 3)
   assertSettings(ids.TWO_PLAYER_VS, true, MODERN, "character stage panels level ranked input ready")
   assertSettings(ids.TWO_PLAYER_TIME_ATTACK, true, MODERN, "character stage panels level ranked input ready")
   assertSettings(ids.ONE_PLAYER_VS_SELF, false, MODERN, level)

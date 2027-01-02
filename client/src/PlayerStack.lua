@@ -232,7 +232,9 @@ end
 ---@return StackMetadata
 function PlayerStack:toReplayMetadata(stackIndex)
   local metadata = ClientStack.toReplayMetadata(self, stackIndex)
-  ReplayV3.addPlayerToMetadata(metadata, self.player.name, self.player.publicId, self.engine.levelData, self.level or self.difficulty)
+  local player = self.player
+  local shownLevel = self.level or self.difficulty
+  ReplayV3.addPlayerToMetadata(metadata, player.name, player.publicId, self.engine.levelData, shownLevel, player.boost)
   local analytics = self.analytic.data
   analytics.score = self.engine.score
   analytics.rating = self.player.rating

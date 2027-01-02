@@ -48,6 +48,7 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 ---@field style Styles
 ---@field level integer the modern level the stack shows, matching levelData in the modern style
 ---@field levelData LevelData
+---@field unadjustedLevelData LevelData? what the level data was before a boost, by which the stack shows its level, nil without one
 ---@field inputMethod InputMethod
 
 -- The stack settings a room or a match sets for a player, the others staying the player's own
@@ -55,6 +56,7 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 ---@field style Styles?
 ---@field level integer?
 ---@field levelData LevelData?
+---@field unadjustedLevelData LevelData?
 ---@field inputMethod InputMethod?
 
 --- The ClientMatch is a way to create a match that will run with graphics and sounds on a client.

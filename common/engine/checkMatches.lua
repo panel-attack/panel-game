@@ -3,6 +3,7 @@ local tableUtils = require("common.lib.tableUtils")
 local consts = require("common.engine.consts")
 local LevelData = require("common.data.LevelData")
 local prof = require("common.lib.zoneProfiler")
+local GarbageQueue = require("common.engine.GarbageQueue")
 ---@class Stack
 local Stack = require("common.engine.Stack")
 table.clear = require("table.clear")
@@ -34,18 +35,14 @@ local function getComboGarbageWidths(garbageSent, comboSize)
   return LevelData.getValueForSize((garbageSent or DEFAULT_GARBAGE_SENT).combo, comboSize - 3)
 end
 
----Returns the garbage lines a combo sends, counting a piece up to 3 wide as half a line and wider pieces as a full line
+---Returns the garbage lines a combo sends
 ---@param comboSize integer
 ---@param garbageSent GarbageSent? what the stack's attacks send, nil for the usual garbage
 ---@return number
 function Stack.getEstimatedGarbageLinesForCombo(comboSize, garbageSent)
   local lines = 0
   for _, width in ipairs(getComboGarbageWidths(garbageSent, comboSize)) do
-    if width <= 3 then
-      lines = lines + 0.5
-    else
-      lines = lines + 1
-    end
+    lines = lines + GarbageQueue.getLinesPerRow(width)
   end
   return lines
 end
@@ -781,43 +778,66 @@ function Stack:convertGarbagePanels(isChain)
   end
 end
 
+---Counts the garbage lines of an attack and returns how many extra rows go with it: one for every full line the extra garbage
+---of all attacks so far has reached with this one
+---@param lineCount number without extra garbage
+---@return integer
+function Stack:addUsualGarbageLines(lineCount)
+  local extraGarbagePercent = self.levelData.extraGarbagePercent or 0
+  local extraRowsBefore = math.floor(self.usualGarbageLinesSent * extraGarbagePercent / 100)
+  self.usualGarbageLinesSent = self.usualGarbageLinesSent + lineCount
+  return math.floor(self.usualGarbageLinesSent * extraGarbagePercent / 100) - extraRowsBefore
+end
+
+---Sends a block that is one row high and not part of a chain
+---@param coordinate {row: integer, column: integer} where it was earned
+---@param width integer
+---@param isMetal boolean
+function Stack:pushGarbageRow(coordinate, width, isMetal)
+  self.outgoingGarbage:push({
+    width = width,
+    height = 1,
+    isMetal = isMetal,
+    isChain = false,
+    frameEarned = self.stopWatch,
+    rowEarned = coordinate.row,
+    colEarned = coordinate.column
+  })
+end
+
+---Sends what a match earns. Extra rows make the chain higher if the match is part of one, and are blocks of their own otherwise.
+---@param coordinate {row: integer, column: integer} where it was earned
+---@param isChain boolean
+---@param comboSize integer
+---@param metalCount integer
 function Stack:pushGarbage(coordinate, isChain, comboSize, metalCount)
   logger.debug("P" .. self.which .. "@" .. self.stopWatch .. ": Pushing garbage for " .. (isChain and "chain" or "combo") .. " with " .. comboSize .. " panels")
   local garbageSent = self.levelData.garbageSent
-  for _ = 1, Stack.getMetalBlockCount(metalCount, garbageSent) do
-    self.outgoingGarbage:push({
-      width = consts.STACK_WIDTH,
-      height = 1,
-      isMetal = true,
-      isChain = false,
-      frameEarned = self.stopWatch,
-      rowEarned = coordinate.row,
-      colEarned = coordinate.column
-    })
+  local metalBlockCount = Stack.getMetalBlockCount(metalCount, garbageSent)
+  for _ = 1, metalBlockCount do
+    self:pushGarbageRow(coordinate, consts.STACK_WIDTH, true)
   end
 
   local combo_pieces = getComboGarbageWidths(garbageSent, comboSize)
   for i = 1, #combo_pieces do
     -- Give out combo garbage based on the lookup table, even if we already made shock garbage,
-    self.outgoingGarbage:push({
-      width = combo_pieces[i],
-      height = 1,
-      isMetal = false,
-      isChain = false,
-      frameEarned = self.stopWatch,
-      rowEarned = coordinate.row,
-      colEarned = coordinate.column
-    })
+    self:pushGarbageRow(coordinate, combo_pieces[i], false)
   end
 
+  local usualLineCount = metalBlockCount + Stack.getEstimatedGarbageLinesForCombo(comboSize, garbageSent)
   if isChain then
     local rowOffset = 0
     if #combo_pieces > 0 then
       -- If we did a combo also, we need to enqueue the attack graphic one row higher cause thats where the chain card will be.
       rowOffset = 1
     end
-    for _ = 1, self:getChainLinkRowCount() do
+    local linkRowCount = self:getChainLinkRowCount()
+    for _ = 1, linkRowCount + self:addUsualGarbageLines(usualLineCount + linkRowCount) do
       self.outgoingGarbage:addChainLink(self.stopWatch, coordinate.row + rowOffset, coordinate.column)
+    end
+  else
+    for _ = 1, self:addUsualGarbageLines(usualLineCount) do
+      self:pushGarbageRow(coordinate, consts.STACK_WIDTH, false)
     end
   end
 end

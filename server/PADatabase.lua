@@ -80,6 +80,13 @@ CREATE TABLE IF NOT EXISTS PlayerBanList(
   banSeen TIME TIMESTAMP,
   FOREIGN KEY(publicPlayerID) REFERENCES Player(publicPlayerID)
 );
+
+CREATE TABLE IF NOT EXISTS PlayerBoost(
+  publicPlayerID INTEGER PRIMARY KEY NOT NULL,
+  healthMultiplier REAL NOT NULL,
+  attackMultiplier REAL NOT NULL,
+  FOREIGN KEY(publicPlayerID) REFERENCES Player(publicPlayerID)
+);
 ]]
 
 local insertPlayerStatement = assert(db:prepare("INSERT OR IGNORE INTO Player(privatePlayerID, username) VALUES (?, ?)"))
@@ -141,6 +148,39 @@ function PADatabase:insertPlayerELOChange(privatePlayerID, rating, gameID)
   insertPlayerELOChangeStatement:bind_values(privatePlayerID, rating or 1500, gameID)
   insertPlayerELOChangeStatement:step()
   if insertPlayerELOChangeStatement:reset() ~= sqlite3.OK then
+    logger.error(self.db:errmsg())
+    return false
+  end
+  return true
+end
+
+local selectBoostStatement = assert(db:prepare("SELECT healthMultiplier, attackMultiplier FROM PlayerBoost WHERE publicPlayerID = ?"))
+-- Retrieves the player's boost
+---@param publicPlayerID PublicPlayerID
+---@return Boost? # nil if none was saved yet
+function PADatabase:getBoost(publicPlayerID)
+  selectBoostStatement:bind_values(publicPlayerID)
+  local boost = nil
+  for row in selectBoostStatement:nrows() do
+    boost = row
+    break
+  end
+  if selectBoostStatement:reset() ~= sqlite3.OK then
+    logger.error(self.db:errmsg())
+    return nil
+  end
+  return boost
+end
+
+local saveBoostStatement = assert(db:prepare("INSERT OR REPLACE INTO PlayerBoost(publicPlayerID, healthMultiplier, attackMultiplier) VALUES (?, ?, ?)"))
+-- Saves the player's boost in place of the one they had
+---@param publicPlayerID PublicPlayerID
+---@param boost Boost
+---@return boolean success if the boost was saved
+function PADatabase:saveBoost(publicPlayerID, boost)
+  saveBoostStatement:bind_values(publicPlayerID, boost.healthMultiplier, boost.attackMultiplier)
+  saveBoostStatement:step()
+  if saveBoostStatement:reset() ~= sqlite3.OK then
     logger.error(self.db:errmsg())
     return false
   end

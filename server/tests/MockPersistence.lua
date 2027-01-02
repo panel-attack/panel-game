@@ -76,6 +76,16 @@ function MockPersistence.getPlayerInfo(privateUserId)
   end
 end
 
+---@param publicPlayerID PublicPlayerID
+---@return Boost?
+function MockPersistence.getBoost(publicPlayerID)
+end
+
+---@param publicPlayerID PublicPlayerID
+---@param boost Boost
+function MockPersistence.persistBoost(publicPlayerID, boost)
+end
+
 ---@return number seed
 function MockPersistence.getCsprngSeed()
   return 12345

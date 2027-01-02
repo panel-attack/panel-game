@@ -2,10 +2,13 @@
 local BattleRoom = require("client.src.BattleRoom")
 local ClientProtocol = require("common.network.ClientProtocol")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
+local Boosts = require("server.Boosts")
+local LeagueHealthLevelRule = require("server.LeagueHealthLevelRule")
 local logger = require("common.lib.logger")
 local MainMenuScene = require("client.src.scenes.MainMenuScene")
 local MatchDrawingTestingUtils = require("client.tests.MatchDrawingTestingUtils")
 local MatchSetupScene = require("client.src.scenes.MatchSetupScene")
+local MockPersistence = require("server.tests.MockPersistence")
 local NetworkProtocol = require("common.network.NetworkProtocol")
 local SceneRecorder = require("client.tests.SceneRecorder")
 local ServerMessages = require("client.src.network.ServerMessages")
@@ -24,6 +27,7 @@ local assertEqual = TestUtils.assertEqual
 ---@class RoomTest
 ---@field server Server
 ---@field serverRoom Room
+---@field boosts Boosts the server room's
 ---@field alice ServerPlayer
 ---@field bob ServerPlayer the player on this client
 ---@field room BattleRoom nil until Bob joined
@@ -46,8 +50,8 @@ local function createNetClient(test)
   function netClient:sendInput(input)
     assert(test.serverRoom.game):receiveInput(test.bob, input)
   end
-  function netClient:sendMatchResult(matchNumber, places, gameOverClock)
-    deliverToServer(test, ClientProtocol.sendMatchResult(test.room.roomNumber, matchNumber, places, gameOverClock))
+  function netClient:sendMatchResult(matchNumber, places, performances, gameOverClock)
+    deliverToServer(test, ClientProtocol.sendMatchResult(test.room.roomNumber, matchNumber, places, performances, gameOverClock))
   end
   function netClient:leaveRoom()
     test.leaveCount = test.leaveCount + 1
@@ -121,6 +125,8 @@ local function runInRoom(testFunction)
     local serverRoom = server:openFreeForAllRoom()
     test.server = server
     test.serverRoom = serverRoom
+    test.boosts = Boosts(MockPersistence)
+    serverRoom.levelRule = LeagueHealthLevelRule(nil, test.boosts)
     test.bob = ServerTesting.login(server, ServerTesting.players[1])
     test.alice = ServerTesting.login(server, ServerTesting.players[2])
     ServerTesting.clearOutgoingMessages({test.bob, test.alice})
@@ -235,6 +241,25 @@ local function testMatchesFollowEachOther()
     assertEqual(#test.navigationStack.scenes, 3, "Scenes on the stack with the second match shown")
   end)
   logger.trace("passed test testMatchesFollowEachOther")
+end
+
+local function testTheMatchKnowsEveryonesBoost()
+  runInRoom(function(test)
+    join(test, test.bob)
+    join(test, test.alice)
+    local boost = test.boosts:getBoost(test.alice.publicPlayerID)
+    boost.healthMultiplier, boost.attackMultiplier = 1.5, 1.21
+    advance(test, 15.1)
+    boost.healthMultiplier, boost.attackMultiplier = 1, 1
+    local match = assert(test.room.match)
+    local bobs, alices = assert(match.players[1].boost), assert(match.players[2].boost)
+    assertEqual(bobs.healthMultiplier, 1, "Bob's health")
+    assertEqual(alices.healthMultiplier, 1.5, "Alice's health")
+    assertEqual(alices.attackMultiplier, 1.21, "Alice's attacks")
+    local boostInReplay = assert(match.stacks[2]:toReplayMetadata(2).boost)
+    assertEqual(boostInReplay.healthMultiplier, 1.5, "Alice's health in the client's replay")
+  end)
+  logger.trace("passed test testTheMatchKnowsEveryonesBoost")
 end
 
 -- Alice gives up and joins again, so another match follows 15 seconds later.
@@ -563,6 +588,7 @@ end
 
 testTheRoomShowsWhoIsInItAndWhatItWaitsFor()
 testMatchesFollowEachOther()
+testTheMatchKnowsEveryonesBoost()
 testTheEndOfAMatchIsShownUntilTheNextOne()
 testTheServerSaysIfPlayersCanTaunt()
 testAMatchDecidedByTheLastBundleIsReported()

@@ -237,6 +237,26 @@ function GarbageQueue:push(garbage)
   orderGarbage(self.stagedGarbage, self.treatMetalAsCombo)
 end
 
+-- Returns how many garbage lines each row of a block counts as: half a line up to 3 wide and a full line for wider ones
+---@param width integer
+---@return number
+function GarbageQueue.getLinesPerRow(width)
+  if width <= 3 then
+    return 0.5
+  end
+  return 1
+end
+
+-- Returns how many garbage lines all garbage that was ever pushed to the queue has
+---@return number # a multiple of 0.5
+function GarbageQueue:countLinesPushed()
+  local lineCount = 0
+  for _, garbage in ipairs(self.history) do
+    lineCount = lineCount + garbage.height * GarbageQueue.getLinesPerRow(garbage.width)
+  end
+  return lineCount
+end
+
 -- accepts multiple pieces of garbage in an array <br>
 --   for regular chaining you're NOT supposed to use this function,
 --   use GarbageQueue:addChainLink and GarbageQueue:finalizeCurrentChain instead

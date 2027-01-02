@@ -154,6 +154,7 @@ local allTests = {
   "server.tests.LeaderboardTests",
   "server.tests.RoomTests",
   "server.tests.ServerMatchInputBroadcasterTests",
+  "server.tests.BoostsTests",
   "server.tests.FreeForAllRoomTests",
   "server.tests.ServerTests",
   "server.tests.RealSocketPartialSendTest",

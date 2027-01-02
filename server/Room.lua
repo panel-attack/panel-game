@@ -27,6 +27,8 @@ local ChosenLevelRule = require("server.ChosenLevelRule")
 ---@field isLevelChosen boolean if players play the level they chose
 ---@field createLevelData fun(self: LevelRule, player: ServerPlayer): LevelData
 ---@field getShownLevel fun(self: LevelRule, player: ServerPlayer): integer
+---@field getBoost fun(self: LevelRule, player: ServerPlayer): Boost? the one in their level data, nil without boosts
+---@field onMatchEnded fun(self: LevelRule, game: ServerGame)
 
 ---@class RoomSetup
 ---@field name string
@@ -269,7 +271,7 @@ function Room:start_match()
   for i, player in ipairs(matchPlayers) do
     local winCount = self.win_counts[tableUtils.indexOf(self.players, player)]
     local levelRule = self.levelRule
-    game:addStackToReplay(i, levelRule:createLevelData(player), levelRule:getShownLevel(player), winCount)
+    game:addStackToReplay(i, levelRule:createLevelData(player), levelRule:getShownLevel(player), winCount, levelRule:getBoost(player))
   end
   self.game = game
   local loadMessage = game:createLoadMessage(self.roomNumber)
@@ -464,6 +466,7 @@ function Room:endMatch(game)
   end
   logger.debug("*******************************\n")
 
+  self.levelRule:onMatchEnded(game)
   self:broadcastJson(ServerProtocol.gameResult(game, self))
   self:returnFromMatch()
 end

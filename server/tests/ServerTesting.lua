@@ -217,9 +217,23 @@ end
 ---@param room Room
 ---@param player ServerPlayer
 ---@param places integer[]
-function ServerTesting.receiveResult(room, player, places)
+---@param performances StackPerformance[]? by player number, everyone the same if nil
+function ServerTesting.receiveResult(room, player, places, performances)
   local gameOverClock = 500
-  ServerTesting.receiveMessage(player, ClientProtocol.sendMatchResult(room.roomNumber, room.matchCount, places, gameOverClock).messageText)
+  performances = performances or ServerTesting.createEqualPerformances(#places, gameOverClock)
+  ServerTesting.receiveMessage(player, ClientProtocol.sendMatchResult(room.roomNumber, room.matchCount, places, performances, gameOverClock).messageText)
+end
+
+-- Creates what a client reports when every player did the same
+---@param playerCount integer
+---@param framesSurvived integer
+---@return StackPerformance[]
+function ServerTesting.createEqualPerformances(playerCount, framesSurvived)
+  local performances = {}
+  for i = 1, playerCount do
+    performances[i] = {framesSurvived = framesSurvived, healthLeft = 0, garbageLinesSent = 60}
+  end
+  return performances
 end
 
 -- Takes the bundles the server sent player out of their connection

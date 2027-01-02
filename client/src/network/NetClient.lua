@@ -611,11 +611,12 @@ end
 -- Tells the server how the match ended on this client
 ---@param matchNumber integer
 ---@param places integer[] by player number
+---@param performances StackPerformance[] by player number
 ---@param gameOverClock integer? nil when the match ran out of time
-function NetClient:sendMatchResult(matchNumber, places, gameOverClock)
+function NetClient:sendMatchResult(matchNumber, places, performances, gameOverClock)
   local room = self.room
   if self:isConnected() and room then
-    self.tcpClient:sendRequest(ClientMessages.sendMatchResult(room.roomNumber, matchNumber, places, gameOverClock))
+    self.tcpClient:sendRequest(ClientMessages.sendMatchResult(room.roomNumber, matchNumber, places, performances, gameOverClock))
   end
 end
 

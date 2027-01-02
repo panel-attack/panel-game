@@ -128,6 +128,7 @@ local DIRECTION_ROW = {up = 1, down = -1, left = 0, right = 0}
 ---@field score integer points incrementing on chain, combo, match, pop and manual raise according to certain rules
 ---@field chain_counter integer Number of the current chain links starting from 2; relevant for scoring and stop_time \n
 --- resets to 0 on chain end and sends garbage according to length
+---@field usualGarbageLinesSent number what the attacks so far sent without the level data's extra garbage, a multiple of 0.5
 ---@field tally ChainComboTally combos and finished chains counted by size
 ---@field n_active_panels integer How many panels are "active" on this frame; active panels prevent the stack from rising
 ---@field n_prev_active_panels integer How many panels were "active" on the previous frame; previous active panels prevent the stack from rising
@@ -242,6 +243,7 @@ local Stack = class(
 
     s.score = 0
     s.chain_counter = 0
+    s.usualGarbageLinesSent = 0
     s.tally = ChainComboTally()
 
     s.n_active_panels = 0
@@ -487,6 +489,7 @@ function Stack.transferStateVariables(destination, source)
   destination.pre_stop_time = source.pre_stop_time
   destination.score = source.score
   destination.chain_counter = source.chain_counter
+  destination.usualGarbageLinesSent = source.usualGarbageLinesSent
   destination.n_active_panels = source.n_active_panels
   destination.n_prev_active_panels = source.n_prev_active_panels
   destination.swappingPanelCount = source.swappingPanelCount
@@ -573,6 +576,12 @@ local function getDamageOfGarbage(garbage, garbageDamage)
   return LevelData.getValueForSize(garbageDamage.combo, garbage.width)
 end
 
+-- Takes health from the stack, which never goes below 0
+---@param amount number
+function Stack:reduceHealth(amount)
+  self.health = max(0, self.health - amount)
+end
+
 -- Takes the garbage that arrives, which costs health if the level says so
 ---@param garbageDelivery Garbage[]
 function Stack:receiveGarbage(garbageDelivery)
@@ -580,7 +589,7 @@ function Stack:receiveGarbage(garbageDelivery)
   local garbageDamage = self.levelData.garbageDamage
   if garbageDamage then
     for _, garbage in ipairs(garbageDelivery) do
-      self.health = max(0, self.health - getDamageOfGarbage(garbage, garbageDamage))
+      self:reduceHealth(getDamageOfGarbage(garbage, garbageDamage))
     end
   end
 end
@@ -1014,7 +1023,7 @@ function Stack:handleManualRaise()
       if self.wasToppedOut and not self:isRaiseDeadlyWhenToppedOut() then
         self.manual_raise = false
         if self.stop_time == 0 then
-          self.health = self.health - 1
+          self:reduceHealth(1)
         end
         if self:checkGameOver() then
           self:setGameOver()
@@ -1109,7 +1118,7 @@ function Stack:advancePassiveRaise()
   else
     if not self.rise_lock and self.stop_time == 0 then
       if self:isToppedOut() then
-        self.health = self.health - 1
+        self:reduceHealth(1)
       else
         self.rise_timer = self.rise_timer - 1
         if self.rise_timer <= 0 then

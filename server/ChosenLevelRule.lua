@@ -22,4 +22,14 @@ function ChosenLevelRule:getShownLevel(player)
   return player.level
 end
 
+-- Returns nil, as nobody has a boost
+---@return nil
+function ChosenLevelRule:getBoost()
+  return nil
+end
+
+-- Does nothing, as a match changes no player's choice
+function ChosenLevelRule:onMatchEnded()
+end
+
 return ChosenLevelRule

@@ -2,6 +2,7 @@ local class = require("common.lib.class")
 local tableUtils = require("common.lib.tableUtils")
 local GameModes = require("common.data.GameModes")
 local LevelPresets = require("common.data.LevelPresets")
+local Player = require("client.src.Player")
 local ui = require("client.src.ui")
 local Layout = require("client.src.ui.Layout")
 local Theme = require("client.src.mods.Theme")
@@ -329,6 +330,53 @@ local function createTeamRow(options)
   return ui.PopupPickerMenuItem({title = "ss_team", leastWidth = 0, textSizes = getTextSizes(options)}, picker)
 end
 
+-- Makes the row of a part of the player's boost, which says under its title what it comes to in the next match
+---@param options PlayerSettingRowOptions
+---@param title string localization key
+---@param settingName "hasHealthBoost" | "hasAttackBoost"
+---@param changedSignal string
+---@param setValue fun(player: Player, value: boolean)
+---@param describe fun(boost: Boost): string already translated
+---@return SwitchMenuItem
+local function createBoostRow(options, title, settingName, changedSignal, setValue, describe)
+  local player, room = options.player, options.room
+  local switch = ui.MenuSwitch({startValue = player.settings[settingName], onValueChange = function(_, value)
+    setValue(player, value)
+  end})
+  player:connectSignal(changedSignal, switch, switch.setValue)
+  local row = ui.SwitchMenuItem({title = title, subtitle = "op_off", leastWidth = 0, textSizes = getTextSizes(options)}, switch)
+  local function refreshSubtitle(boostRow)
+    local boost = room.host:getNextBoost(player)
+    if boost and player.settings[settingName] then
+      boostRow:setSubtitle(describe(boost), false)
+    else
+      boostRow:setSubtitle("op_off", true)
+    end
+  end
+  refreshSubtitle(row)
+  room:connectSignal("boostsChanged", row, refreshSubtitle)
+  player:connectSignal(changedSignal, row, refreshSubtitle)
+  return row
+end
+
+---@param options PlayerSettingRowOptions
+---@return SwitchMenuItem
+local function createHealthBoostRow(options)
+  return createBoostRow(options, "ss_health_boost", "hasHealthBoost", "healthBoostChanged", Player.setHasHealthBoost,
+                        function(boost)
+    return loc("ss_extra_health", boost.extraHealth)
+  end)
+end
+
+---@param options PlayerSettingRowOptions
+---@return SwitchMenuItem
+local function createAttackBoostRow(options)
+  return createBoostRow(options, "ss_attack_boost", "hasAttackBoost", "attackBoostChanged", Player.setHasAttackBoost,
+                        function(boost)
+    return loc("ss_extra_attack", math.round((boost.attackMultiplier - 1) * 100) .. "%")
+  end)
+end
+
 -- The picture of the player's input device with its number.
 ---@class DevicePicture : UiElement
 ---@field player Player
@@ -457,6 +505,8 @@ local ROW_CREATORS = {
   level = createLevelRow,
   ranked = createRankedRow,
   team = createTeamRow,
+  healthBoost = createHealthBoostRow,
+  attackBoost = createAttackBoostRow,
   input = createInputRow,
   ready = createReadyRow,
 }

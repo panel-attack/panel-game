@@ -214,16 +214,17 @@ end
 ---@param roomNumber integer
 ---@param matchNumber integer
 ---@param places integer[] by player number
+---@param performances StackPerformance[] by player number
 ---@param gameOverClock integer? the frame the match was decided on, nil when it ran out of time
 ---@return {messageType: table, messageText: table}
-function ClientProtocol.sendMatchResult(roomNumber, matchNumber, places, gameOverClock)
+function ClientProtocol.sendMatchResult(roomNumber, matchNumber, places, performances, gameOverClock)
   return {
     messageType = msgTypes.jsonMessage,
     messageText = {
       recipient = "room",
       recipientId = roomNumber,
       type = "matchResult",
-      content = {matchNumber = matchNumber, places = places, gameOverClock = gameOverClock},
+      content = {matchNumber = matchNumber, places = places, performances = performances, gameOverClock = gameOverClock},
     },
   }
 end

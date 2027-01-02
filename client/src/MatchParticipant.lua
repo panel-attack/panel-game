@@ -22,6 +22,7 @@ local ModController = require("client.src.mods.ModController")
 ---@class MatchParticipant
 ---@field name string the name of the participant for display
 ---@field wins integer number of wins gained within the room
+---@field boost Boost? the one the participant plays the match with, nil in modes without boosts
 ---@field modifiedWins integer number of wins to be added to wins for display
 ---@field winrate number percentage of wins relative to matches played in the room (without ties I think)
 ---@field settings ParticipantSettings
@@ -62,6 +63,7 @@ function MatchParticipant:reset()
   self.wins = 0
   self.modifiedWins = 0
   self.winrate = 0
+  self.boost = nil
   self.settings.wantsReady = false
   self.hasLoaded = false
 end

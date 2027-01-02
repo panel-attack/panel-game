@@ -164,6 +164,7 @@ function ServerProtocol.sendRoomUpdate(room, isSpectating)
       name = player.name,
       publicId = player.publicPlayerID,
       playerNumber = player.player_number,
+      boost = room.levelRule:getBoost(player),
     }
   end
 

@@ -17,6 +17,7 @@ local Connection = require("server.Connection")
 local Leaderboard = require("server.Leaderboard")
 local Playerbase = require("server.PlayerBase")
 local Room = require("server.Room")
+local Boosts = require("server.Boosts")
 local LeagueHealthLevelRule = require("server.LeagueHealthLevelRule")
 local CountdownMatchStartRule = require("server.CountdownMatchStartRule")
 local ClientMessages = require("server.ClientMessages")
@@ -374,13 +375,18 @@ end
 
 -- Opens a free for all room, which stays open as long as the server runs
 ---@param playersPerMatch integer? how many play at once at most
+---@param hasBoosts boolean? whether boosts make up for how strong players are, true if nil
 ---@return Room
-function Server:openFreeForAllRoom(playersPerMatch)
+function Server:openFreeForAllRoom(playersPerMatch, hasBoosts)
   local maxPlayers = playersPerMatch or self.FREE_FOR_ALL_PLAYERS_PER_MATCH
+  local boosts
+  if hasBoosts ~= false then
+    boosts = Boosts(self.persistence)
+  end
   local room = Room(self.roomNumberIndex, {}, GameModes.createFreeForAll(maxPlayers), nil, self.clock, {
     name = "Free for all",
     matchStartRule = CountdownMatchStartRule(maxPlayers, self.clock),
-    levelRule = LeagueHealthLevelRule(self.leaderboard),
+    levelRule = LeagueHealthLevelRule(self.leaderboard, boosts),
     hasTaunts = false,
   })
   self:addRoom(room)

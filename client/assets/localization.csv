@@ -611,6 +611,10 @@ hint_leave,Hint bar and character select: the button that leaves the room when h
 ss_style,Character select: the row picking classic or modern rules,Style,Style,Estilo,スタイル,Estilo,Stil,Stile,สไตล์
 ss_style_classic,Character select: the classic choice of the Style row beside Modern,Classic,Classique,Clássico,クラシック,Clásico,Klassisch,Classico,คลาสสิก
 ss_team,Character select: the row picking the team a player is on in a local match of 3 or 4 players,Team,Équipe,Equipe,チーム,Equipo,Team,Squadra,ทีม
+ss_health_boost,Character select: the switch giving a player more health after matches they go out early in,Health Boost,Bonus de santé,Reforço de vida,体力ブースト,Bonus de salud,Gesundheitsboost,Bonus salute,บูสต์พลังชีวิต
+ss_attack_boost,Character select: the switch making a player's attacks stronger after matches they send little garbage in,Attack Boost,Bonus d'attaque,Reforço de ataque,攻撃ブースト,Bonus de ataque,Angriffsboost,Bonus attacco,บูสต์การโจมตี
+ss_extra_health,Character select: %1 is how much health a player gets on top of the usual in the next match,+%1 health,+%1 santé,+%1 de vida,体力+%1,+%1 de salud,+%1 Gesundheit,+%1 salute,พลังชีวิต +%1
+ss_extra_attack,Character select: %1 is the percentage of garbage a player's attacks send on top of the usual in the next match,+%1 attack,+%1 d'attaque,+%1 de ataque,攻撃+%1,+%1 de ataque,+%1 Angriff,+%1 attacco,การโจมตี +%1
 ss_all_on_one_team,Character select: no match can start as every player picked the same team,Everyone is on one team,Tout le monde est dans la même équipe,Todos estão na mesma equipe,全員が同じチームです,Todos están en el mismo equipo,Alle sind in einem Team,Tutti nella stessa squadra,ทุกคนอยู่ทีมเดียวกัน
 ss_input,Character select: the row showing the player's input device and changing it,Input,Contrôles,Entrada,入力,Entrada,Eingabe,Comandi,อุปกรณ์
 ss_no_input,Character select: on the Input row of a player without an input device,None,Aucun,Nenhuma,なし,Ninguna,Keine,Nessuno,ไม่มี

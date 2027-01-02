@@ -130,6 +130,18 @@ function Persistence.getPlayerInfo(privateUserId)
   return PADatabase:getPlayerFromPrivateID(privateUserId)
 end
 
+---@param publicPlayerID PublicPlayerID
+---@return Boost? # nil if none was saved yet
+function Persistence.getBoost(publicPlayerID)
+  return PADatabase:getBoost(publicPlayerID)
+end
+
+---@param publicPlayerID PublicPlayerID
+---@param boost Boost
+function Persistence.persistBoost(publicPlayerID, boost)
+  PADatabase:saveBoost(publicPlayerID, boost)
+end
+
 ---@return number seed
 function Persistence.getCsprngSeed()
   return FileIO.read_csprng_seed_file()
