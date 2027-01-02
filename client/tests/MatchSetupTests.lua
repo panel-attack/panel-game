@@ -14,10 +14,18 @@ local CLASSIC, MODERN = GameModes.Styles.CLASSIC, GameModes.Styles.MODERN
 ---@param isOnline boolean
 ---@param style Styles
 ---@param expected string the names separated by spaces
-local function assertSettings(modeId, isOnline, style, expected)
-  local room = BattleRoom(GameModes.getPreset(modeId), nil, isOnline)
+---@param playerCount integer? 1 if nil
+local function assertSettings(modeId, isOnline, style, expected, playerCount)
+  local mode = GameModes.getPreset(modeId)
+  if playerCount then
+    mode = GameModes.createFreeForAll(playerCount)
+  end
+  local room = BattleRoom(mode, nil, isOnline)
   local player = Player("Player1", -1, true)
   room:addPlayer(player)
+  for i = 2, playerCount or 1 do
+    room:addPlayer(Player("Player" .. i, -i, true))
+  end
   player:setStyle(style)
   local names = table.concat(MatchSetup.getForMode(room.mode):listSettings(room, player), " ")
   room:shutdown()
@@ -28,6 +36,7 @@ local function testEachModeOffersItsSettings()
   local ids = GameModes.IDs
   local level = "character stage panels level input ready"
   assertSettings(ids.TWO_PLAYER_VS, false, MODERN, level)
+  assertSettings(ids.FREE_FOR_ALL, false, MODERN, "character stage panels level team input ready", 3)
   assertSettings(ids.TWO_PLAYER_VS, true, MODERN, "character stage panels level ranked input ready")
   assertSettings(ids.TWO_PLAYER_TIME_ATTACK, true, MODERN, "character stage panels level ranked input ready")
   assertSettings(ids.ONE_PLAYER_VS_SELF, false, MODERN, level)

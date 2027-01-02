@@ -17,19 +17,31 @@ local DebugSettings = require("client.src.debug.DebugSettings")
 local PuzzleGameScene = require("client.src.scenes.PuzzleGameScene")
 local PortraitGameScene = require("client.src.scenes.PortraitGameScene")
 local GameCatchUpScene = require("client.src.scenes.GameCatchUpScene")
-local LevelData = require("common.data.LevelData")
 local LobbyScene = require("client.src.scenes.LobbyScene")
+local MatchSetupScene = require("client.src.scenes.MatchSetupScene")
+local LocalRoomHost = require("client.src.LocalRoomHost")
+local ServerRoomHost = require("client.src.ServerRoomHost")
+
+-- Who is in charge of a room: this computer, or the server
+---@class RoomHost
+---@field update fun(self) runs every frame between the matches
+---@field onMatchEnded fun(self, match: ClientMatch)
+---@field listHostSettings fun(self): PlayerSettingName[] the settings players only have with this host
+---@field areTeamsReady fun(self): boolean whether the teams the players are in can play each other
 
 -- What one start of a match changes from the room's usual matches
 ---@class MatchStartOptions
 ---@field sceneParameters table? parameters for this match's scene alone, over the room's sceneParameters
 ---@field stackSettingOverrides table<MatchParticipant, StackSettingOverrides>? settings players' stacks play with in this match alone, over the room's
+---@field players Player[]? who plays the match of a replay, needed with one
 ---@field needsCatchUp boolean? if the match has run without this client, which catches up with it before showing it
 
 -- A Battle Room is a session of matches, keeping track of the room number, player settings, wins / losses etc
 ---@class BattleRoom : Signal
 ---@field mode GameMode The game mode configuration defining rules, player count, and match settings for this battle room
 ---@field players Player[]
+---@field host RoomHost starts the matches and says who won
+---@field serverHost ServerRoomHost? the host of an online room, nil in a local one
 ---@field spectators string[]
 ---@field spectating boolean
 ---@field allAssetsLoaded boolean
@@ -44,6 +56,7 @@ local LobbyScene = require("client.src.scenes.LobbyScene")
 ---@field sceneParameters table?
 ---@field stackSettingOverrides table<MatchParticipant, StackSettingOverrides> settings the mode has players' stacks play with instead of their
 --- own, which stay as the player chose them because the local player's are saved to the config
+---@field shownMatch ClientMatch? the last match, whose scene may still show its end
 ---@field matchScene Scene? the scene the room's last match was shown in
 ---@field preferredStageId string? if set, this stage will be used for all matches in the session
 ---@field openedFromScene Scene? the scene the mode was opened from, which the player goes back to where the mode is left at once:
@@ -69,7 +82,11 @@ function(self, mode, gameScene, online)
   self.openedFromScene = scenes[#scenes]
   self.online = online == true
   if self.online then
+    self.serverHost = ServerRoomHost(self)
+    self.host = self.serverHost
     GAME.netClient:connectSignal("clientDisconnected", self, self.onDisconnect)
+  else
+    self.host = LocalRoomHost(self)
   end
 
   Signal.turnIntoEmitter(self)
@@ -80,63 +97,17 @@ end)
 ---@enum BattleRoomState
 BattleRoom.states = { Setup = 1, MatchInProgress = 2 }
 
+-- Creates the room the server tells about
+---@param update RoomUpdate
 ---@param leagueLadder LeagueLadder? the ladder that names the players' leagues, nil for a server that sent none
-function BattleRoom.createFromServerMessage(message, leagueLadder)
-  local gameMode = GameModes.createFromServerData(message.gameMode)
-  local battleRoom = BattleRoom(gameMode, nil, true)
-  battleRoom.roomNumber = message.roomNumber
-
-  if message.spectate_request_granted then
-    logger.debug("Joining a room as spectator")
-    for i = 1, #message.players do
-      local player = Player(message.players[i].name, message.players[i].publicId or -i, false)
-      battleRoom:addPlayer(player)
-      player:updateSettings(message.players[i].settings)
-    end
-
-    for i = 1, #battleRoom.players do
-      if message.players[i].ratingInfo then
-        battleRoom.players[i]:setRatingInfo(message.players[i].ratingInfo, leagueLadder)
-      end
-    end
-    if message.winCounts then
-      battleRoom:setWinCounts(message.winCounts)
-    end
-    battleRoom.spectating = true
-  else
-    local gameMode = message.gameMode
-    for i, player in ipairs(message.players) do
-      local p
-
-      -- match by name so devs can play against themselves still; eventually we'll want to match by publicId instead
-      if player.name == GAME.localPlayer.name then
-        logger.debug("Local player is player number " .. player.playerNumber)
-        p = GAME.localPlayer
-        if GAME.localPlayer.publicId < 0 and player.publicId > 0 then
-          GAME.localPlayer.publicId = player.publicId
-        end
-      else
-        p = Player(player.name, player.publicId or -i, false)
-      end
-
-      -- updateSettings will set levelData which triggers levelDataChanged signal
-      -- which will automatically update style based on the levelData
-      p:updateSettings(player.settings)
-
-      if player.ratingInfo then
-        p:setRatingInfo(player.ratingInfo, leagueLadder)
-      end
-
-      p.playerNumber = player.playerNumber
-      battleRoom:addPlayer(p)
-    end
-  end
-
-  battleRoom:updateRankedStatus(message.ranked, table.concat(message.reasons or {}, "\n"))
-
+---@return BattleRoom
+function BattleRoom.createFromServerMessage(update, leagueLadder)
+  local battleRoom = BattleRoom(GameModes.createFromServerData(update.gameMode), nil, true)
+  battleRoom.roomNumber = update.roomNumber
+  battleRoom.spectating = update.isSpectating
+  assert(battleRoom.serverHost):receiveUpdate(update, leagueLadder)
   battleRoom:restoreInputConfigurations()
   GAME.netClient:registerPlayerUpdates(battleRoom)
-
   return battleRoom
 end
 
@@ -162,6 +133,7 @@ function BattleRoom.createLocalFromGameMode(gameMode, gameScene, settingChangesU
     for i = 1, gameMode.playerCount do
       local player = Player.createLocalPlayerFromConfig()
       player.name = loc("player_n", i)
+      player:setTeam(i)
       battleRoom:addPlayer(player)
     end
   end
@@ -233,6 +205,20 @@ function BattleRoom:setGameMode(gameMode)
   end
 end
 
+-- Takes over who is in the room now
+---@param players Player[]
+function BattleRoom:setPlayers(players)
+  local previousPlayers = self.players
+  self.players = {}
+  for _, player in ipairs(players) do
+    if tableUtils.indexOf(previousPlayers, player) then
+      self.players[#self.players + 1] = player
+    else
+      self:addPlayer(player)
+    end
+  end
+end
+
 -- adds an existing Player to the BattleRoom
 function BattleRoom:addPlayer(player)
   if not player.playerNumber then
@@ -269,36 +255,6 @@ function BattleRoom:updateLoadingState()
   end
 end
 
-function BattleRoom:refreshReadyStates()
-  local minimumCondition = tableUtils.trueForAll(self.players, function(p)
-    -- everyone remote finished loading and actually wants to start
-    return p.isLocal or (p.hasLoaded and p.settings.wantsReady)
-  end)
-
-  for _, player in ipairs(self.players) do
-    if player.isLocal then
-      -- every local human player has an input configuration assigned; touch substitutes for an inputConfiguration
-      local ready = minimumCondition
-        and self.allAssetsLoaded and player.settings.wantsReady
-        and (not player.human or (player.inputConfiguration or player.settings.inputMethod == "touch"))
-      player:setReady(ready)
-    else
-      -- non local players send us their ready via network
-    end
-  end
-end
-
--- returns true if all players are ready, false otherwise
-function BattleRoom:allReady()
-  for playerNumber = 1, #self.players do
-    if not self.players[playerNumber].ready then
-      return false
-    end
-  end
-
-  return true
-end
-
 function BattleRoom:updateRankedStatus(rankedStatus, comments)
   if self.online then
     self.ranked = rankedStatus
@@ -309,66 +265,15 @@ function BattleRoom:updateRankedStatus(rankedStatus, comments)
   end
 end
 
--- Gives the room's players their settings in the match the server started, which may have changed since this client last heard.
--- Mods aren't matched to the server's: they can only differ when a chosen mod is missing on this client.
----@param replay ReplayV3
-function BattleRoom:applyReplaySettings(replay)
-  for _, player in ipairs(self.players) do
-    if player.human then
-      local stack = replay.stacks[player.playerNumber]
-      local metadata = tableUtils.first(replay.metadata.stacks, function(s) return s.stackIndex == player.playerNumber end)
-      if metadata and metadata.level and metadata.level ~= player.settings.level then
-        player:setLevel(metadata.level)
-      end
-      if LevelData.validate(stack.levelData) and not LevelData.__eq(stack.levelData, player.settings.levelData) then
-        setmetatable(stack.levelData, LevelData)
-        player:setLevelData(stack.levelData)
-      end
-      if stack.inputMethod ~= player.settings.inputMethod then
-        -- Touch is unclaimed on every return to character select, so a player who readies up with it last, or takes that back,
-        -- can have a setting here that differs from what the server started the match with.
-        player:setInputMethod(stack.inputMethod)
-      end
-      if player.isLocal and not player.inputConfiguration then
-        self:restoreInputConfigurationForMatch(player)
-      end
-    end
-  end
-end
-
--- Gives a player who lost their input configuration while the server started the match one that fits their input method
----@param player Player
-function BattleRoom:restoreInputConfigurationForMatch(player)
-  local lastUsedInputConfiguration = player.lastUsedInputConfiguration
-  if player.settings.inputMethod == "touch" then
-    player:restrictInputs(GAME.input.getTouchInputConfiguration())
-  elseif lastUsedInputConfiguration then
-    -- the other clients already play the match with the server's input method, so a touch configuration can't be used
-    assert(lastUsedInputConfiguration.deviceType ~= "touch",
-           "Player's input configuration does not match input method " .. player.settings.inputMethod .. " sent by server.")
-    player:restrictInputs(lastUsedInputConfiguration)
-  end
-end
-
--- Drops a match a spectator is behind on or still catching up with, so that its end doesn't end the next one
-function BattleRoom:dropMatch()
-  if self.match then
-    self.match:disconnectSignal("matchEnded", self)
-    self.match:deinit()
-    self.match = nil
-  end
-end
-
 -- Loads a match the server started and shows it. It waits for the server to begin it, or catches up with it if it already runs.
 ---@param matchNumber integer
 ---@param replay ReplayV3 with the inputs until now
 ---@param hasBegun boolean
 ---@return ClientMatch match
 function BattleRoom:loadMatch(matchNumber, replay, hasBegun)
-  self:applyReplaySettings(replay)
-
-  self:dropMatch()
-  local match = self:startMatch(replay, {needsCatchUp = hasBegun})
+  self:closeMatch()
+  local players = assert(self.serverHost):prepareMatchPlayers(replay)
+  local match = self:startMatch(replay, {needsCatchUp = hasBegun, players = players})
   match:connectToServer(matchNumber, GAME.netClient, hasBegun)
   return match
 end
@@ -381,16 +286,16 @@ function BattleRoom:startMatch(replay, options)
   options = options or {}
   local match
   if replay then
-    match = ClientMatch.createFromReplay(replay, self.players)
+    match = ClientMatch.createFromReplay(replay, options.players)
   else
     match = ClientMatch.createFromBattleRoom(self, options.stackSettingOverrides)
   end
 
   match:connectSignal("matchEnded", self, self.onMatchEnded)
-
   for _, player in ipairs(self.players) do
     match:connectSignal("matchEnded", player, player.onMatchEnded)
   end
+  self.shownMatch = match
 
   if #match.players > 1 or match.stackInteraction == GameModes.StackInteractions.VERSUS then
     match:showRichPresence(self.mode.richPresenceLabel or self.mode.gameScene)
@@ -421,6 +326,24 @@ function BattleRoom:startMatch(replay, options)
   self.matchScene = scene
 
   return match
+end
+
+-- Lets go of the last match before the next one loads or the room closes. It may still run, where this client is behind, and its
+-- scene may still show its end.
+function BattleRoom:closeMatch()
+  local shownMatch, runningMatch = self.shownMatch, self.match
+  self.shownMatch, self.match = nil, nil
+  if not shownMatch then
+    return
+  end
+  local navigationStack = GAME.navigationStack
+  if navigationStack:containsScene(MatchSetupScene) and not navigationStack:isTopScene(MatchSetupScene) then
+    shownMatch:disconnectSignal("matchEnded", self)
+    navigationStack:popToLowest(MatchSetupScene, nil, function() shownMatch:deinit() end)
+  elseif runningMatch then
+    runningMatch:disconnectSignal("matchEnded", self)
+    runningMatch:deinit()
+  end
 end
 
 -- Returns the parameters the scene of the match is created with: the match and the room, the room's own parameters, and over
@@ -574,13 +497,7 @@ function BattleRoom:update(dt)
 
   if self.state == BattleRoom.states.Setup then
     self:updateLoadingState()
-    self:refreshReadyStates()
-    if self:allReady() then
-      -- if online we have to wait for the server message
-      if not self.online then
-        self:startMatch()
-      end
-    end
+    self.host:update()
   end
 end
 
@@ -596,10 +513,7 @@ function BattleRoom:shutdown()
     player:disconnectSubscriber(self)
     player:reset()
   end
-  if self.match then
-    self.match:deinit()
-    self.match = nil
-  end
+  self:closeMatch()
   if self.online then
     GAME.netClient:disconnectSignal("clientDisconnected", self)
     GAME.netClient:unregisterPlayerUpdates(self)
@@ -617,28 +531,7 @@ end
 -- may get unregistered from the match in case of abortion
 ---@param match ClientMatch
 function BattleRoom:onMatchEnded(match)
-  if not match.engine.aborted then
-    -- in online play the win counts get updated by the server sending out the game result instead
-    if not self.online then
-      for _, winner in ipairs(match:getWinningTeam() or {}) do
-        winner:incrementWinCount()
-      end
-      self:countPlayedMatch()
-    end
-  else
-    -- in the case of a network based abort (== opponent left / disconnected in some way),
-    --  the network part of the battleRoom would unregister from the onMatchEnded signal
-    --  and initialise the transition to wherever else before calling abort on the match to finalize it
-    -- that means whenever we land here, it was a CLIENT SIDE abort that leaves the room intact
-
-    if self.online and match:hasLocalPlayer() then
-      -- as the abort is client side we NEED to tell the server we aborted as otherwise the server match stalls
-      GAME.netClient:sendMatchAbort()
-    end
-
-    -- other aborts come via network and are directly handled in response to the network message (or lack thereof)
-  end
-
+  self.host:onMatchEnded(match)
   self:endMatch()
 end
 
@@ -683,6 +576,7 @@ function BattleRoom:setSpectatorList(spectatorList)
   self.spectatorString = str
 end
 
+-- Leaves the room and goes back to the lobby when the connection to the server is lost
 function BattleRoom:onDisconnect()
   self:shutdown()
   GAME.navigationStack:popToLowest(LobbyScene)

@@ -23,6 +23,7 @@ local StackBehaviours = require("common.data.StackBehaviours")
 ---@field style Styles the style of the mode the player is in
 ---@field endlessStyle Styles the style the player picked for Endless and Time Attack
 ---@field wantsRanked boolean
+---@field team integer the one the player picked in a local match
 ---@field inputMethod InputMethod
 
 
@@ -65,6 +66,7 @@ function(self, name, publicId, isLocal)
   settings.panelId = ""
   settings.wantsReady = false
   settings.wantsRanked = true
+  settings.team = 1
   settings.inputMethod = "controller"
   settings.attackEngineSettings = nil
 
@@ -94,6 +96,7 @@ function(self, name, publicId, isLocal)
   self:createSignal("ratingChanged")
   self:createSignal("leagueChanged")
   self:createSignal("wantsRankedChanged")
+  self:createSignal("teamChanged")
 end,
 MatchParticipant)
 
@@ -161,6 +164,14 @@ function Player:setWantsRanked(wantsRanked)
   if wantsRanked ~= self.settings.wantsRanked then
     self.settings.wantsRanked = wantsRanked
     self:emitSignal("wantsRankedChanged", wantsRanked)
+  end
+end
+
+---@param team integer
+function Player:setTeam(team)
+  if team ~= self.settings.team then
+    self.settings.team = team
+    self:emitSignal("teamChanged", team)
   end
 end
 
@@ -398,10 +409,6 @@ function Player:updateSettings(settings)
   end
   if settings.hasLoaded ~= nil then
     self:setLoaded(settings.hasLoaded)
-  end
-
-  if settings.ready ~= nil then
-    self:setReady(settings.ready)
   end
 end
 

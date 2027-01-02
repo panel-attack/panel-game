@@ -604,6 +604,8 @@ rp_teams,Replays: the folder of matches between teams of players,Teams,Équipes,
 hint_leave,Hint bar and character select: the button that leaves the room when held,Hold to leave,Maintenir pour quitter,Segure para sair,長押しでやめる,Mantén para salir,Halten zum Verlassen,Tieni premuto per uscire,กดค้างเพื่อออก
 ss_style,Character select: the row picking classic or modern rules,Style,Style,Estilo,スタイル,Estilo,Stil,Stile,สไตล์
 ss_style_classic,Character select: the classic choice of the Style row beside Modern,Classic,Classique,Clássico,クラシック,Clásico,Klassisch,Classico,คลาสสิก
+ss_team,Character select: the row picking the team a player is on in a local match of 3 or 4 players,Team,Équipe,Equipe,チーム,Equipo,Team,Squadra,ทีม
+ss_all_on_one_team,Character select: no match can start as every player picked the same team,Everyone is on one team,Tout le monde est dans la même équipe,Todos estão na mesma equipe,全員が同じチームです,Todos están en el mismo equipo,Alle sind in einem Team,Tutti nella stessa squadra,ทุกคนอยู่ทีมเดียวกัน
 ss_input,Character select: the row showing the player's input device and changing it,Input,Contrôles,Entrada,入力,Entrada,Eingabe,Comandi,อุปกรณ์
 ss_no_input,Character select: on the Input row of a player without an input device,None,Aucun,Nenhuma,なし,Ninguna,Keine,Nessuno,ไม่มี
 ss_last_result,Character select: over the result of the player's last match at the picked settings,Last,Dernier,Último,前回,Último,Letztes,Ultimo,ล่าสุด

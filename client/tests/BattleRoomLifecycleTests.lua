@@ -125,7 +125,7 @@ local function leaveRequests(sent)
   return count
 end
 
--- An online room the net client has joined, the way NetClient sets one up from the server's create_room
+-- An online room the net client has joined, the way NetClient sets one up from the server's room update
 ---@return BattleRoom
 local function joinRoom()
   local room = BattleRoom(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), nil, true)
@@ -254,7 +254,7 @@ testTheServerClosingTheRoomWithoutAReasonShowsNoNotification()
 ---@param player Player
 ---@return integer
 local function settingsCallbacks(player)
-  local callbacks = player.signalSubscriptions.characterIdChanged[player]
+  local callbacks = player.signalSubscriptions.characterIdChanged[GAME.netClient]
   return callbacks and #callbacks or 0
 end
 
@@ -273,6 +273,21 @@ local function testRoomsDoNotPileUpSettingsCallbacks()
 end
 
 testRoomsDoNotPileUpSettingsCallbacks()
+
+local function testChangedSettingsAreSentWhileInTheRoom()
+  whileOnline(function(sent)
+    local room = joinRoom()
+    local player = room.players[1]
+    player:setLevel(3)
+    assert(#sent > 0 and sent[#sent].menu_state.level == 3, "the server isn't told the level the player picked")
+    receiveLeaveRoom()
+    local sentCount = #sent
+    player:setLevel(4)
+    assert(#sent == sentCount, "the settings are still sent after the server closed the room")
+  end)
+end
+
+testChangedSettingsAreSentWhileInTheRoom()
 
 local function testAnOldRoomLeavesTheNewOneAlone()
   whileOnline(function(sent, poppedTo)
@@ -674,6 +689,24 @@ end
 
 testASpectatorsRoomKnowsItsNumber()
 
+-- Two players alike in everything are still two players
+local function testAPlayerLikeTheOneWhoLeftIsNewToTheRoom()
+  local room = BattleRoom(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), nil, true)
+  local left, joined = Player("Twin", 7, false), Player("Twin", 7, false)
+  room:setPlayers({left})
+  local added = {}
+  local addPlayer = room.addPlayer
+  room.addPlayer = function(self, player)
+    added[#added + 1] = player
+    addPlayer(self, player)
+  end
+  room:setPlayers({joined})
+  room:shutdown()
+  assert(#added == 1 and added[1] == joined, "the player who joined isn't new to the room")
+end
+
+testAPlayerLikeTheOneWhoLeftIsNewToTheRoom()
+
 -- Bob stops watching a match, the way the game screen's escape does, as Alice and Ben finish it.
 -- Their result and the start of their next match reach his client in one frame, ahead of the confirmation of his leave.
 local function testASpectatorWhoLeftGetsNoMatchFromTheNextMatchStart()
@@ -891,8 +924,8 @@ local function testASpectatorHearsWhyTheRoomIsCasual()
     local t = aliceInARoomWithBen()
     local room = t.server.playerToRoom[t.alice]
     room.ranked, room.rankedReasons = false, {"Levels don't match", "Players' ratings are too far apart"}
-    local granted = json.decode(json.encode(ServerProtocol.spectateRequestGranted(room).messageText))
-    local watched = BattleRoom.createFromServerMessage(ServerMessages.sanitizeServerMessage(granted))
+    local update = json.decode(json.encode(ServerProtocol.sendRoomUpdate(room, true).messageText))
+    local watched = BattleRoom.createFromServerMessage(ServerMessages.sanitizeMessage(update).roomUpdate)
     releaseAliceInARoomWithBen(t, {})
     assertEqual(watched.rankedComments, "Levels don't match\nPlayers' ratings are too far apart", "the reasons")
   end)

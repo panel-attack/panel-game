@@ -31,7 +31,7 @@ local DRAW_STATES = {"card", "readyCard", "row", "readyRow"}
 ---@field player Player
 ---@field room BattleRoom
 ---@field isRow boolean whether it is one line, to fit many
----@field countsWins boolean
+---@field setup MatchSetup
 ---@field width number
 
 -- A player who sets up their match elsewhere, such as online: who they are, their level, league and wins, the character and stage
@@ -42,8 +42,8 @@ local DRAW_STATES = {"card", "readyCard", "row", "readyRow"}
 ---@field isRow boolean
 ---@field characterPicture CharacterIcon
 ---@field nameplate PlayerNameplate
----@field leagueRating PlayerLeagueRating? nil in an offline room
----@field levelPicture LevelPicture? nil for a computer opponent, who has no level
+---@field leagueRating PlayerLeagueRating? nil in a room whose matches can't be ranked
+---@field levelPicture LevelPicture? nil where they don't pick theirs
 ---@field winsBadge WinsBadge? nil in a mode that doesn't count wins
 ---@field readyMark ReadyMark
 ---@overload fun(options: OpponentCardOptions): OpponentCard
@@ -85,16 +85,16 @@ end
 -- Adds the level, the league with the rating and the wins to the line
 ---@param line UiElement
 function OpponentCard:addStanding(line)
-  local player, room = self.player, self.options.room
-  if player:isHuman() then
+  local player, room, setup = self.player, self.options.room, self.options.setup
+  if room:isLevelPickedBy(player) then
     self.levelPicture = LevelPicture.create(player)
     line:addChild(self.levelPicture)
-    if room.online then
-      self.leagueRating = PlayerLeagueRating.create(player)
-      line:addChild(self.leagueRating)
-    end
   end
-  if self.options.countsWins then
+  if player:isHuman() and setup:canRoomBeRanked(room) then
+    self.leagueRating = PlayerLeagueRating.create(player)
+    line:addChild(self.leagueRating)
+  end
+  if setup.countsWins then
     self.winsBadge = WinsBadge.create(player, room)
     line:addChild(self.winsBadge)
   end

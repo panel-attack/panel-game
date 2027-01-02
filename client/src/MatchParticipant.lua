@@ -26,7 +26,6 @@ local ModController = require("client.src.mods.ModController")
 ---@field winrate number percentage of wins relative to matches played in the room (without ties I think)
 ---@field settings ParticipantSettings
 ---@field hasLoaded boolean if all assets needed for this participant have been loaded
----@field ready boolean if the participant is ready to start the game (wants to and actually is)
 ---@field human boolean if the participant is a human
 ---@field isLocal boolean if the participant is controlled by a local player
 ---@field playerNumber integer the (external) id for the player within the room; used to assign server messages to the correct player when spectating
@@ -55,7 +54,6 @@ function(self)
   self:createSignal("characterIdChanged")
   self:createSignal("selectedCharacterIdChanged")
   self:createSignal("wantsReadyChanged")
-  self:createSignal("readyChanged")
   self:createSignal("hasLoadedChanged")
   self:createSignal("attackEngineSettingsChanged")
 end)
@@ -65,7 +63,6 @@ function MatchParticipant:reset()
   self.modifiedWins = 0
   self.winrate = 0
   self.settings.wantsReady = false
-  self.ready = false
   self.hasLoaded = false
 end
 
@@ -213,13 +210,6 @@ function MatchParticipant:setWantsReady(wantsReady)
   if wantsReady ~= self.settings.wantsReady then
     self.settings.wantsReady = wantsReady
     self:emitSignal("wantsReadyChanged", wantsReady)
-  end
-end
-
-function MatchParticipant:setReady(ready)
-  if ready ~= self.ready then
-    self.ready = ready
-    self:emitSignal("readyChanged", ready)
   end
 end
 

@@ -312,6 +312,23 @@ local function createRankedRow(options)
   return row
 end
 
+---@param options PlayerSettingRowOptions
+---@return PopupPickerMenuItem
+local function createTeamRow(options)
+  local player = options.player
+  local names, teams = {}, {}
+  for team = 1, #options.room.players do
+    names[team] = {text = tostring(team), translate = false}
+    teams[team] = team
+  end
+  local picker = ui.PopupPicker({choices = names, values = teams, selectedIndex = player.settings.team, onChange = function(picker, team)
+    picker:playMoveSfx()
+    player:setTeam(team)
+  end})
+  player:connectSignal("teamChanged", picker, showPickedValue)
+  return ui.PopupPickerMenuItem({title = "ss_team", leastWidth = 0, textSizes = getTextSizes(options)}, picker)
+end
+
 -- The picture of the player's input device with its number.
 ---@class DevicePicture : UiElement
 ---@field player Player
@@ -439,6 +456,7 @@ local ROW_CREATORS = {
   difficulty = createDifficultyRow,
   level = createLevelRow,
   ranked = createRankedRow,
+  team = createTeamRow,
   input = createInputRow,
   ready = createReadyRow,
 }

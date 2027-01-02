@@ -35,7 +35,7 @@ function(self, options)
     sizing = {horizontal = Layout.GROW, vertical = Layout.FIT}, layoutDirection = "topToBottom", childGap = CARD_GAP
   }})
   self:addChild(self.cardArea)
-  if options.room.online and options.setup.canBeRanked then
+  if options.setup:canRoomBeRanked(options.room) then
     local note = RankedNote({room = options.room})
     self.rankedNote = note
     self:addChild(note)
@@ -64,7 +64,7 @@ function OpponentList:showCards(areWhole)
     if self.cards[i] then
       self.cards[i]:detach()
     end
-    self.cards[i] = OpponentCard({player = player, room = options.room, isRow = not areWhole, countsWins = options.setup.countsWins,
+    self.cards[i] = OpponentCard({player = player, room = options.room, isRow = not areWhole, setup = options.setup,
                                   width = options.width})
     self.cardArea:addChild(self.cards[i])
   end

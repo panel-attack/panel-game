@@ -104,7 +104,6 @@ function ClientMessages.sanitizeMenuState(playerSettings)
 
   sanitized.character = playerSettings.character
   sanitized.character_is_random = playerSettings.character_is_random
-  sanitized.cursor = playerSettings.cursor -- nil when from login
   sanitized.inputMethod = "controller"
   if INPUT_METHODS[playerSettings.inputMethod] then
     sanitized.inputMethod = playerSettings.inputMethod

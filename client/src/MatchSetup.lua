@@ -1,8 +1,20 @@
 local class = require("common.lib.class")
+local tableUtils = require("common.lib.tableUtils")
 local GameModes = require("common.data.GameModes")
 local LevelPresets = require("common.data.LevelPresets")
 
----@alias PlayerSettingName ("character" | "stage" | "panels" | "style" | "speed" | "difficulty" | "level" | "ranked" | "input" | "ready")
+---@alias PlayerSettingName
+---| "character"
+---| "stage"
+---| "panels"
+---| "style"
+---| "speed"
+---| "difficulty"
+---| "level"
+---| "ranked"
+---| "team"
+---| "input"
+---| "ready"
 
 ---@class MatchRecords
 ---@field last integer the result of the player's last match
@@ -91,12 +103,20 @@ function MatchSetup:listSettings(room, player)
   elseif room:isLevelPickedBy(player) then
     names[#names + 1] = "level"
   end
-  if self.canBeRanked and room.online then
+  if self:canRoomBeRanked(room) then
     names[#names + 1] = "ranked"
   end
+  tableUtils.appendToList(names, room.host:listHostSettings())
   names[#names + 1] = "input"
   names[#names + 1] = "ready"
   return names
+end
+
+-- Returns whether the matches of the room can be ranked, so its players' ratings count
+---@param room BattleRoom
+---@return boolean
+function MatchSetup:canRoomBeRanked(room)
+  return room.online and self.canBeRanked
 end
 
 -- Gives the local player the level data of the level or difficulty they last played at, in a style the mode has

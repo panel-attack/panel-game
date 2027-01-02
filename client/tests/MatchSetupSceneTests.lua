@@ -42,7 +42,11 @@ end
 ---@return BattleRoom
 local function createRoom(modeId, localCount, otherCount)
   otherCount = otherCount or 0
-  local room = BattleRoom(GameModes.getPreset(modeId), nil, otherCount > 0)
+  local mode = GameModes.getPreset(modeId)
+  if modeId == GameModes.IDs.FREE_FOR_ALL then
+    mode = GameModes.createFreeForAll(localCount + otherCount)
+  end
+  local room = BattleRoom(mode, nil, otherCount > 0)
   for i = 1, localCount + otherCount do
     local player = Player("Player" .. i, i, i <= localCount)
     player:setCharacter(visibleCharacters[1])

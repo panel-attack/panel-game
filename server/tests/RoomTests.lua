@@ -97,7 +97,7 @@ local function basicTest()
   for i, player in ipairs(room.players) do
     assert(player.state == "character select")
     local firstMsg = player.connection.outgoingMessageQueue:pop()
-    assert(firstMsg.messageText.type == "createRoom", "Expected create_room message")
+    assert(firstMsg.messageText.type == "roomUpdate", "Expected roomUpdate message")
   end
   p1:updateSettings({wants_ready = true, loaded = false, ready = false})
   p2:updateSettings({wants_ready = false, loaded = true, ready = false})
@@ -605,10 +605,8 @@ end
 local function testJoiningARoomTellsWhyItIsCasual()
   local room, p1, p2 = getRoom()
   room.rankedReasons = {"Levels don't match"}
-  for _, message in ipairs({ServerProtocol.createRoom(room), ServerProtocol.spectateRequestGranted(room)}) do
-    local content = message.messageText.content
-    assert(content.reasons and content.reasons[1] == "Levels don't match", message.messageText.type .. " leaves the reason out")
-  end
+  local content = ServerProtocol.sendRoomUpdate(room, false).messageText.content
+  assert(content.reasons and content.reasons[1] == "Levels don't match", "the update leaves the reason out")
   room:close()
   p1.connection.outgoingMessageQueue:clear()
   p2.connection.outgoingMessageQueue:clear()

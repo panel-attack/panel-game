@@ -107,7 +107,7 @@ function ClientProtocol.requestSpectate(spectatorName, roomNumber)
   return {
     messageType = msgTypes.jsonMessage,
     messageText = spectateRequestMessage,
-    responseTypes = {"spectate_request_granted"}
+    responseTypes = {"roomUpdate"}
   }
 end
 

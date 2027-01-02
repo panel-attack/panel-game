@@ -48,7 +48,7 @@ local FILLS = {horizontal = Layout.GROW, vertical = Layout.GROW}
 ---@field player Player
 ---@field options PlayerColumnOptions
 ---@field nameplate PlayerNameplate
----@field leagueRating PlayerLeagueRating? nil in an offline room
+---@field leagueRating PlayerLeagueRating? nil in a room whose matches can't be ranked
 ---@field winsBadge WinsBadge? nil in a mode that doesn't count wins
 ---@field roomLevelArea UiElement holds the picture of the level the room sets, hidden where the player picks theirs
 ---@field records UiElement holds the last and best result at the picked settings
@@ -105,6 +105,9 @@ function PlayerColumn:connectToPlayers()
   for _, participant in ipairs(self.options.room.players) do
     participant:connectSignal("wantsReadyChanged", self, PlayerColumn.refreshNote)
     participant:connectSignal("hasLoadedChanged", self, PlayerColumn.refreshNote)
+    if participant:isHuman() then
+      participant:connectSignal("teamChanged", self, PlayerColumn.refreshNote)
+    end
   end
 end
 
@@ -128,7 +131,7 @@ function PlayerColumn:createHeader()
   header:addChild(LoadingPicture.create(player, self.isCompact and COMPACT_LOADING_HEIGHT or LOADING_HEIGHT))
   self.roomLevelArea = ui.UiElement({})
   header:addChild(self.roomLevelArea)
-  if options.room.online then
+  if options.setup:canRoomBeRanked(options.room) then
     self.leagueRating = PlayerLeagueRating.create(player)
     header:addChild(self.leagueRating)
   end
@@ -334,10 +337,13 @@ function PlayerColumn:getWaitingText()
   if not self.player.settings.wantsReady then
     return ""
   end
-  local missing = tableUtils.filter(self.options.room.players, function(participant)
+  local room = self.options.room
+  local missing = tableUtils.filter(room.players, function(participant)
     return not participant.settings.wantsReady
   end)
-  if #missing == 1 then
+  if not room.host:areTeamsReady() then
+    return loc("ss_all_on_one_team")
+  elseif #missing == 1 then
     return loc("ss_waiting_for", PlayerTexts.getName(missing[1]))
   elseif #missing > 1 then
     return loc("ss_waiting_for_count", #missing)
