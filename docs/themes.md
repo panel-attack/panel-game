@@ -115,7 +115,7 @@ Only these flags are loaded: cn, de, es, fr, gb, in, it, jp, pt and us. A flag y
 #### Player Number
 
 Each local player's settings in character select, and their box for picking an input device, have a marker with the player's number.  
-The image used for this is called p1 or p2 respectively for each player number.  
+The images used for this are called p1, p2, p3 and p4, one for each player number.  
 Recommended size: 36x28px (2x resolution)  
 An image of another size is scaled to fit the same space, keeping its aspect ratio. Leave no transparent border around the number, as it makes the number smaller.
 

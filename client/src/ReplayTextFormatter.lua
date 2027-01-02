@@ -12,9 +12,10 @@ local MODES = {
   training = {name = "menu_training", icon = "training"},
   challenge = {name = "menu_challenge", icon = "challenge"},
   puzzle = {name = "menu_missions", icon = "missions"},
+  freeForAll = {name = "rp_mode_free_for_all", icon = "online"},
 }
 local MODE_BY_FOLDER_NAME = {["Time Attack"] = "timeattack", Endless = "endless", Puzzle = "puzzle", ["Vs Self"] = "vsSelf",
-                      Training = "training", ["Challenge Mode"] = "challenge"}
+                      Training = "training", ["Challenge Mode"] = "challenge", ["Free For All"] = "freeForAll"}
 local TEAMS_FOLDER_NAME = "Teams"
 local SETTINGS_MODES = {endless = true, timeattack = true, vsSelf = true}
 local SCORE_MODES = {endless = true, timeattack = true}
@@ -226,13 +227,13 @@ local function getPointsText(entry)
   return loc("rp_points", score)
 end
 
--- Returns each player's wins once the game ended, the winner's counting it, set apart by a dash, nothing when the replay doesn't
--- keep them, as a game of one player doesn't
+-- Returns both players' wins once the game ended, the winner's counting it, set apart by a dash, nothing when the replay doesn't
+-- keep them or wasn't played by two
 ---@param entry ReplayEntry
 ---@return string?
 local function getWinsAfterText(entry)
   local playerCount = entry:getPlayerCount()
-  if playerCount < 2 then
+  if playerCount ~= 2 then
     return nil
   end
   local wins = {}

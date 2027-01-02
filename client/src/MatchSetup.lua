@@ -51,6 +51,7 @@ end
 ---@type table<string, MatchSetup>
 local SETUPS_BY_MODE_NAME = {
   VS = MatchSetup({title = "menu_versus", canBeRanked = true, countsWins = true}),
+  freeForAll = MatchSetup({title = "menu_versus", countsWins = true}),
   ["2p_timeattack"] = MatchSetup({title = "menu_time_attack", canBeRanked = true, countsWins = true}),
   training = MatchSetup({title = "menu_training"}),
   vsSelf = MatchSetup({title = "menu_vs_yourself", getRecords = function(settings)

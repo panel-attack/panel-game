@@ -111,6 +111,19 @@ local function testAChallengeRowNamesItsDifficultyAndStage()
   logger.trace("passed test testAChallengeRowNamesItsDifficultyAndStage")
 end
 
+-- The names and wins of all its players wouldn't fit
+local function testARowNamesAFreeForAllByItsMode()
+  local replay = versusReplay()
+  replay.metadata.gameModeName = "freeForAll"
+  local thirdStack = {stackType = 1}
+  replay.stacks[3] = thirdStack
+  replay.metadata.stacks[3] = {stackIndex = 3, name = "Third", wins = 0}
+  assertEqual(ReplayTextFormatter.getWhat(entryOf(replay)), loc("rp_mode_free_for_all"))
+  assertEqual(ReplayTextFormatter.getScore(entryOf(replay), true), nil)
+  assertEqual(ReplayTextFormatter.getDayFolderTitle("Free For All"), loc("rp_mode_free_for_all"))
+  logger.trace("passed test testARowNamesAFreeForAllByItsMode")
+end
+
 local function testAReplayOfAModeTheBrowserDoesntKnowIsUnknown()
   assertEqual(ReplayTextFormatter.getWhat(entryOf(soloReplay("someNewMode", {}))), loc("rp_unknown_mode"))
   assertEqual(ReplayTextFormatter.getWhat(entryOf(soloReplay("2p_timeattack", {}))), loc("rp_mode_2p_time_attack"))
@@ -229,6 +242,7 @@ logger.info("running ReplayTextFormatterTests")
 testAVersusRowNamesTheOpponent()
 testASinglePlayerRowNamesItsSettings()
 testAChallengeRowNamesItsDifficultyAndStage()
+testARowNamesAFreeForAllByItsMode()
 testAReplayOfAModeTheBrowserDoesntKnowIsUnknown()
 testDayFoldersAreNamedByWhatTheGameNamedThemFor()
 testARowSaysWhatAndWhenAndTheLengthOnlyWithTheResults()

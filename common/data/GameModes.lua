@@ -175,6 +175,26 @@ local TwoPlayerVersus = GameMode({
   },
 
 })
+
+---@type GameMode
+local FreeForAll = GameMode({
+  gameScene = "GameBaseScene",
+  richPresenceLabel = "free for all",
+  name = "freeForAll",
+
+  playerCount = 2,
+  stackInteraction = StackInteractions.VERSUS,
+  matchRules = {
+    matchEndConditions = { [MatchRules.MatchEndConditions.TEAMS_ACTIVE] = 1 },
+    matchWinRuleset = { { [MatchRules.MatchWinCriterias.GAME_OVER_CLOCK] = MatchRules.orders.HIGHEST} },
+    stackOverConditions = { [MatchRules.StackOverConditions.HEALTH] = 0 },
+    stackWinConditions = {},
+    stackSetupModifications = {},
+    doCountdown = true
+  },
+
+})
+
 ---@type GameMode
 local TwoPlayerTimeAttack = GameMode({
   gameScene = "TimeAttackGameScene",
@@ -207,6 +227,7 @@ GameModes.IDs = {
   ONE_PLAYER_VS_SELF = "ONE_PLAYER_VS_SELF",
   ONE_PLAYER_PUZZLE = "ONE_PLAYER_PUZZLE",
   TWO_PLAYER_TIME_ATTACK = "TWO_PLAYER_TIME_ATTACK",
+  FREE_FOR_ALL = "FREE_FOR_ALL",
 }
 
 ---@type table<GameModeID, GameMode>
@@ -219,6 +240,7 @@ privateGameModes[GameModes.IDs.ONE_PLAYER_PUZZLE] = OnePlayerPuzzle
 privateGameModes[GameModes.IDs.ONE_PLAYER_CHALLENGE] = OnePlayerChallenge
 privateGameModes[GameModes.IDs.TWO_PLAYER_VS] = TwoPlayerVersus
 privateGameModes[GameModes.IDs.TWO_PLAYER_TIME_ATTACK] = TwoPlayerTimeAttack
+privateGameModes[GameModes.IDs.FREE_FOR_ALL] = FreeForAll
 
 -- Returns a copy of game mode data to send over the network, without its functions and without its game scene,
 -- which names a module of the sender's version that a client of another version names differently
@@ -240,6 +262,20 @@ end
 function GameModes.getPreset(mode)
   assert(privateGameModes[mode], "Trying to access non existing mode " .. mode)
   return deepcpy(privateGameModes[mode])
+end
+
+-- Returns the free for all preset for that many players, each on a team of their own.
+---@param playerCount integer
+---@return GameMode
+function GameModes.createFreeForAll(playerCount)
+  local mode = GameModes.getPreset(GameModes.IDs.FREE_FOR_ALL)
+  mode.playerCount = playerCount
+  local teams = {}
+  for i = 1, playerCount do
+    teams[i] = {i}
+  end
+  mode.matchRules.teams = teams
+  return mode
 end
 
 -- Creates a GameMode from server message data by loading the preset and applying overrides.
@@ -278,6 +314,7 @@ GameModes.gameModeIdToName = {
   ONE_PLAYER_VS_SELF = "vsSelf",
   ONE_PLAYER_PUZZLE = "puzzle",
   TWO_PLAYER_TIME_ATTACK = "2p_timeattack",
+  FREE_FOR_ALL = "freeForAll",
 }
 
 ---@type table<string, GameModeID>
@@ -289,7 +326,8 @@ GameModes.nameToGameModeId = {
   challenge = "ONE_PLAYER_CHALLENGE",
   vsSelf = "ONE_PLAYER_VS_SELF",
   puzzle = "ONE_PLAYER_PUZZLE",
-  ["2p_timeattack"] = "TWO_PLAYER_TIME_ATTACK"
+  ["2p_timeattack"] = "TWO_PLAYER_TIME_ATTACK",
+  freeForAll = "FREE_FOR_ALL",
 }
 
 return GameModes

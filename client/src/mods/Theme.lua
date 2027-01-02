@@ -12,6 +12,7 @@ local ModLoader = require("client.src.mods.ModLoader")
 local UIStyle = require("client.src.ui.UIStyle")
 
 local MAX_SUPPORTED_PLAYERS = 2
+local PLAYER_NUMBER_ICON_COUNT = 4
 
 -- from https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2
 local flags = {
@@ -618,7 +619,7 @@ end
 ---@return love.Texture[]
 local function loadPlayerNumberIcons(theme)
   local icons = {}
-  for playerNumber = 1, MAX_SUPPORTED_PLAYERS do
+  for playerNumber = 1, PLAYER_NUMBER_ICON_COUNT do
     icons[playerNumber] = theme:load_theme_img("p" .. playerNumber)
   end
 
