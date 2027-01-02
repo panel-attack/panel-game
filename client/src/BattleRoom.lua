@@ -42,6 +42,8 @@ local ServerRoomHost = require("client.src.ServerRoomHost")
 ---@field players Player[]
 ---@field host RoomHost starts the matches and says who won
 ---@field serverHost ServerRoomHost? the host of an online room, nil in a local one
+---@field isOpen boolean if players join and leave as they like, staying ready from match to match
+---@field hasTaunts boolean if the players can taunt during the matches
 ---@field spectators string[]
 ---@field spectating boolean
 ---@field allAssetsLoaded boolean
@@ -57,7 +59,7 @@ local ServerRoomHost = require("client.src.ServerRoomHost")
 ---@field stackSettingOverrides table<MatchParticipant, StackSettingOverrides> settings the mode has players' stacks play with instead of their
 --- own, which stay as the player chose them because the local player's are saved to the config
 ---@field shownMatch ClientMatch? the last match, whose scene may still show its end
----@field matchScene Scene? the scene the room's last match was shown in
+---@field matchScene GameBaseScene? the scene the room's last match was shown in
 ---@field preferredStageId string? if set, this stage will be used for all matches in the session
 ---@field openedFromScene Scene? the scene the mode was opened from, which the player goes back to where the mode is left at once:
 --- the scene on top of the navigation stack when the room was made, unless the mode says another
@@ -78,6 +80,8 @@ function(self, mode, gameScene, online)
   self.gameScene = gameScene or require("client.src.scenes." .. mode.gameScene)
   self.sceneParameters = nil
   self.stackSettingOverrides = {}
+  self.isOpen = false
+  self.hasTaunts = true
   local scenes = GAME.navigationStack.scenes
   self.openedFromScene = scenes[#scenes]
   self.online = online == true
@@ -92,6 +96,7 @@ function(self, mode, gameScene, online)
   Signal.turnIntoEmitter(self)
   self:createSignal("rankedStatusChanged")
   self:createSignal("allAssetsLoadedChanged")
+  self:createSignal("playersChanged")
 end)
 
 ---@enum BattleRoomState
@@ -105,6 +110,8 @@ function BattleRoom.createFromServerMessage(update, leagueLadder)
   local battleRoom = BattleRoom(GameModes.createFromServerData(update.gameMode), nil, true)
   battleRoom.roomNumber = update.roomNumber
   battleRoom.spectating = update.isSpectating
+  battleRoom.isOpen = update.isOpen
+  battleRoom.hasTaunts = update.hasTaunts
   assert(battleRoom.serverHost):receiveUpdate(update, leagueLadder)
   battleRoom:restoreInputConfigurations()
   GAME.netClient:registerPlayerUpdates(battleRoom)
@@ -217,6 +224,7 @@ function BattleRoom:setPlayers(players)
       self:addPlayer(player)
     end
   end
+  self:emitSignal("playersChanged")
 end
 
 -- adds an existing Player to the BattleRoom
@@ -272,7 +280,10 @@ end
 ---@return ClientMatch match
 function BattleRoom:loadMatch(matchNumber, replay, hasBegun)
   self:closeMatch()
-  local players = assert(self.serverHost):prepareMatchPlayers(replay)
+  if self.isOpen and not hasBegun then
+    love.window.requestAttention()
+  end
+  local players = assert(self.serverHost):prepareMatchPlayers(replay, hasBegun)
   local match = self:startMatch(replay, {needsCatchUp = hasBegun, players = players})
   match:connectToServer(matchNumber, GAME.netClient, hasBegun)
   return match
@@ -292,10 +303,11 @@ function BattleRoom:startMatch(replay, options)
   end
 
   match:connectSignal("matchEnded", self, self.onMatchEnded)
-  for _, player in ipairs(self.players) do
-    match:connectSignal("matchEnded", player, player.onMatchEnded)
-  end
+  self:prepareForMatchEnd(match)
   self.shownMatch = match
+  for _, stack in ipairs(match.stacks) do
+    stack.hasTaunts = self.hasTaunts
+  end
 
   if #match.players > 1 or match.stackInteraction == GameModes.StackInteractions.VERSUS then
     match:showRichPresence(self.mode.richPresenceLabel or self.mode.gameScene)
@@ -326,6 +338,18 @@ function BattleRoom:startMatch(replay, options)
   self.matchScene = scene
 
   return match
+end
+
+-- Has the players set up again once the match ended. In an open room they stay ready, and only the player here gets new random mods.
+---@param match ClientMatch
+function BattleRoom:prepareForMatchEnd(match)
+  if not self.isOpen then
+    for _, player in ipairs(self.players) do
+      match:connectSignal("matchEnded", player, player.onMatchEnded)
+    end
+  elseif match:hasLocalPlayer() then
+    match:connectSignal("matchEnded", GAME.localPlayer, GAME.localPlayer.refreshRandomMods)
+  end
 end
 
 -- Lets go of the last match before the next one loads or the room closes. It may still run, where this client is behind, and its
@@ -398,7 +422,8 @@ end
 function BattleRoom:createScene(sceneParams)
   -- for touch android players load a different scene
   local isOnMobile = system.isMobileOS() or DebugSettings.simulateMobileOS()
-  local fitsInPortrait = self.gameScene ~= PuzzleGameScene and #self.players <= 2
+  local hasOwnLayout = self.gameScene == PuzzleGameScene or self.isOpen
+  local fitsInPortrait = not hasOwnLayout and #self.players <= 2
   --but only if they are the only local player cause for 2p vs local using portrait mode would be bad
   local localHumanCount = tableUtils.count(self.players, function(p) return p.isLocal and p.human end)
   if isOnMobile and fitsInPortrait and localHumanCount == 1 then
@@ -576,10 +601,15 @@ function BattleRoom:setSpectatorList(spectatorList)
   self.spectatorString = str
 end
 
--- Leaves the room and goes back to the lobby when the connection to the server is lost
-function BattleRoom:onDisconnect()
+-- Leaves the room and goes back to the lobby
+function BattleRoom:leave()
   self:shutdown()
   GAME.navigationStack:popToLowest(LobbyScene)
+end
+
+-- Leaves the room when the connection to the server is lost
+function BattleRoom:onDisconnect()
+  self:leave()
 end
 
 function BattleRoom:hasLocalPlayer()

@@ -32,6 +32,23 @@ local function assertSettings(modeId, isOnline, style, expected, playerCount)
   assert(names == expected, modeId .. " offers " .. names .. " instead of " .. expected)
 end
 
+-- An open room has one level for everyone
+local function testAnOpenRoomOffersNoLevel()
+  local settings = {level = 5, levelData = LevelPresets.getModern(5), characterId = visibleCharacters[1]}
+  local room = BattleRoom.createFromServerMessage({
+    roomNumber = 1, gameMode = GameModes.getJSONData(GameModes.createFreeForAll(2)), ranked = false, isOpen = true,
+    hasTaunts = false, isLevelChosen = false, isSpectating = false, isMatchRunning = false,
+    players = {{name = GAME.localPlayer.name, publicId = GAME.localPlayer.publicId, playerNumber = 1, winCount = 0, settings = settings}},
+  })
+  local setup = MatchSetup.getForMode(room.mode)
+  local names = table.concat(setup:listSettings(room, room.players[1]), " ")
+  local title = setup:getTitle(room)
+  room:shutdown()
+  assert(names == "character stage panels input ready", "the free for all room offers " .. names)
+  assert(title == loc("rp_mode_free_for_all"), "the room is called " .. title)
+  logger.trace("passed test testAnOpenRoomOffersNoLevel")
+end
+
 local function testEachModeOffersItsSettings()
   local ids = GameModes.IDs
   local level = "character stage panels level input ready"
@@ -144,6 +161,7 @@ end
 
 testEachModeOffersItsSettings()
 testEveryModeButPuzzlesHasASetup()
+testAnOpenRoomOffersNoLevel()
 testARoomThatSetsTheLevelOffersNone()
 testAClassicPlayerStartsOnTheModesOwnPreset()
 testChangingTheStyleGoesBackToTheLevelAndDifficultyPicked()

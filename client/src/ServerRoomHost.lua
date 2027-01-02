@@ -19,12 +19,18 @@ local Player = require("client.src.Player")
 ---@field gameMode table
 ---@field ranked boolean
 ---@field reasons string[]? why the next match is ranked or not
+---@field isOpen boolean if players join and leave as they like
+---@field hasTaunts boolean if the players can taunt during the matches
+---@field isLevelChosen boolean if the players play the level they chose
 ---@field isSpectating boolean if this client only watches
 ---@field isMatchRunning boolean
+---@field secondsUntilMatch number?
 ---@field players RoomUpdatePlayer[]
 
 -- Has the server run a room: it says who is in it, starts the matches and scores them.
 ---@class ServerRoomHost : RoomHost
+---@field isMatchRunning boolean if the server runs a match
+---@field nextMatchTime number? the love.timer time the next match starts at, nil while none is set
 ---@field package room BattleRoom
 ---@overload fun(room: BattleRoom): ServerRoomHost
 local ServerRoomHost = class(
@@ -32,6 +38,7 @@ local ServerRoomHost = class(
 ---@param room BattleRoom
 function(self, room)
   self.room = room
+  self.isMatchRunning = false
 end)
 
 -- Does nothing, as the server starts the matches
@@ -55,14 +62,23 @@ end
 function ServerRoomHost:receiveUpdate(update, leagueLadder)
   local room = self.room
   local players, winCounts = {}, {}
+  room.stackSettingOverrides = {}
   for i, playerInfo in ipairs(update.players) do
     local player = self:findPlayer(playerInfo) or self:createPlayer(playerInfo, leagueLadder)
     player.playerNumber = playerInfo.playerNumber
     if not player.isLocal then
       player:updateSettings(playerInfo.settings)
     end
+    if not update.isLevelChosen then
+      room.stackSettingOverrides[player] = {level = playerInfo.settings.level, levelData = playerInfo.settings.levelData}
+    end
     players[i] = player
     winCounts[playerInfo.playerNumber] = playerInfo.winCount
+  end
+  self.isMatchRunning = update.isMatchRunning
+  self.nextMatchTime = nil
+  if update.secondsUntilMatch then
+    self.nextMatchTime = love.timer.getTime() + update.secondsUntilMatch
   end
   room:setPlayers(players)
   room:setWinCounts(winCounts)
@@ -95,6 +111,22 @@ function ServerRoomHost:createPlayer(playerInfo, leagueLadder)
   return player
 end
 
+-- Returns what the room waits for: the running match, the start of the next one, or more players
+---@return string # already translated
+function ServerRoomHost:getStatus()
+  if self.isMatchRunning then
+    return loc("ffa_match_running")
+  elseif self.nextMatchTime then
+    return loc("ffa_next_match", math.max(0, math.ceil(self.nextMatchTime - love.timer.getTime())))
+  end
+  return loc("ffa_waiting_for_players")
+end
+
+---@return boolean # whether there are too few players for a match
+function ServerRoomHost:isWaitingForPlayers()
+  return not self.nextMatchTime and not self.isMatchRunning
+end
+
 -- Tells the server if a player here aborted the match, which would wait for them otherwise. An abort by the server never gets here.
 ---@param match ClientMatch
 function ServerRoomHost:onMatchEnded(match)
@@ -103,11 +135,44 @@ function ServerRoomHost:onMatchEnded(match)
   end
 end
 
+-- Returns who plays the match the server started: everyone in a closed room, and some of the players of an open one, who may have
+-- changed their settings or left since
+---@param replay ReplayV3
+---@param hasBegun boolean
+---@return Player[]
+function ServerRoomHost:prepareMatchPlayers(replay, hasBegun)
+  if self.room.isOpen then
+    return self:createMatchPlayers(replay, hasBegun)
+  end
+  self:applyReplaySettings(replay)
+  return self.room.players
+end
+
+-- Returns a player for each stack of the match. The local player has control of theirs, unless the match runs already or they gave
+-- it up.
+---@param replay ReplayV3
+---@param hasBegun boolean
+---@return Player[]
+function ServerRoomHost:createMatchPlayers(replay, hasBegun)
+  local players = {}
+  for i, metadata in ipairs(replay.metadata.stacks) do
+    local player, stack = Player.createFromReplayMetadata(metadata), replay.stacks[i]
+    player:setInputMethod(stack.inputMethod)
+    local canStillPlay = not hasBegun and stack.inputs == ""
+    if canStillPlay and player.publicId == GAME.localPlayer.publicId then
+      self:applyInputMethod(GAME.localPlayer, stack.inputMethod)
+      player.isLocal = true
+      player.inputConfiguration = GAME.localPlayer.inputConfiguration
+    end
+    players[i] = player
+  end
+  return players
+end
+
 -- Gives the room's players their settings in the match the server started, which may have changed since this client last heard.
 -- Mods aren't matched to the server's: they can only differ when a chosen mod is missing on this client.
 ---@param replay ReplayV3
----@return Player[] # who plays the match
-function ServerRoomHost:prepareMatchPlayers(replay)
+function ServerRoomHost:applyReplaySettings(replay)
   for _, player in ipairs(self.room.players) do
     local stack = replay.stacks[player.playerNumber]
     local metadata = tableUtils.first(replay.metadata.stacks, function(s) return s.stackIndex == player.playerNumber end)
@@ -124,7 +189,6 @@ function ServerRoomHost:prepareMatchPlayers(replay)
       player:setInputMethod(stack.inputMethod)
     end
   end
-  return self.room.players
 end
 
 -- Has the local player play with the input method the server started the match with, which they may have changed since. One who

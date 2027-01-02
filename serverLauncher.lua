@@ -26,6 +26,7 @@ require("server.tests.ServerTests")
 require("server.tests.LeaderboardTests")
 require("server.tests.RoomTests")
 require("server.tests.ServerMatchInputBroadcasterTests")
+require("server.tests.FreeForAllRoomTests")
 
 local database = require("server.PADatabase")
 local Server = require("server.server")
@@ -39,6 +40,7 @@ local isPlayerTableEmpty = database:getPlayerRecordCount() == 0
 if isPlayerTableEmpty then
   server:importDatabase()
 end
+server:openFreeForAllRoom()
 server:start()
 
 while not server.restart:shouldExit() do

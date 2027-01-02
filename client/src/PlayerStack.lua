@@ -1077,9 +1077,10 @@ end
 
 local MAX_TAUNT_PER_10_SEC = 4
 
+-- Returns if the local player's taunt is heard now
+---@return boolean
 function PlayerStack:can_taunt()
-  local battleRoom = GAME.battleRoom
-  if battleRoom and battleRoom.gameScene and battleRoom.gameScene.shouldDisableTauntSounds and battleRoom.gameScene:shouldDisableTauntSounds() then
+  if not self.hasTaunts then
     return false
   end
   return self.taunt_queue:len() < MAX_TAUNT_PER_10_SEC or self.taunt_queue:peek() + 10 < love.timer.getTime()

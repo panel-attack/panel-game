@@ -321,6 +321,25 @@ local function testThePlayersTabListsTheOthersByRatingThenTheRoomsUnderAHeading(
   logger.trace("passed test testThePlayersTabListsTheOthersByRatingThenTheRoomsUnderAHeading")
 end
 
+-- The free for all room, which opening joins, is over the rooms to watch, whatever their numbers, under a heading of its own
+local function testTheFreeForAllRoomIsNotUnderTheRoomsToWatch()
+  withLobby(function(lobby)
+    local data = lobbyDataWith({})
+    data.rooms[3] = room(3, {9003, 9004}, GameModes.IDs.TWO_PLAYER_VS)
+    data.rooms[4] = room(4, {}, GameModes.IDs.FREE_FOR_ALL)
+    data.players[9003] = lobbyPlayer(9003, 3)
+    data.players[9004] = lobbyPlayer(9004, 3)
+    updateLobby(lobby, data)
+    settle()
+    local playing = " · " .. loc("lb_room_playing")
+    local freeForAllTitle, versusTitle = loc("lb_free_for_all", 0) .. playing, "Player9003 2 – 1 Player9004" .. playing
+    assertEqual(rowTitles(), freeForAllTitle .. "," .. versusTitle, "The rows")
+    assertEqual(rowTitled(freeForAllTitle).heading, loc("lb_join"), "The heading over the room to join")
+    assertEqual(rowTitled(versusTitle).heading, loc("lb_spectate"), "The heading over the room to watch")
+  end)
+  logger.trace("passed test testTheFreeForAllRoomIsNotUnderTheRoomsToWatch")
+end
+
 -- A room's line gives each player's rating in the room's mode beside their name, and none for a mode without ratings
 local function testARoomsLineShowsItsPlayersRatingsInItsMode()
   withLobby(function(lobby)
@@ -1282,6 +1301,7 @@ end
 testTheLobbyIsTabsOfPlayersSinglePlayerAndTheLeaderboard()
 testTheTabsTakeThePressesUntilDownAndAgainOnUpFromTheFirstRow()
 testThePlayersTabListsTheOthersByRatingThenTheRoomsUnderAHeading()
+testTheFreeForAllRoomIsNotUnderTheRoomsToWatch()
 testAPlayingRoomsLineShowsItsTimeGoingOn()
 testARoomsLineShowsItsPlayersRatingsInItsMode()
 testASelectedRoomStaysSelectedWhenTheLobbyChanges()

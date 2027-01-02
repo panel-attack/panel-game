@@ -1,6 +1,5 @@
 local class = require("common.lib.class")
 local logger = require("common.lib.logger")
-local tableUtils = require("common.lib.tableUtils")
 local FileIO = require("server.FileIO")
 
 local WHEN_IDLE_FILE_NAME = "restartWhenIdle"
@@ -87,9 +86,21 @@ function ServerRestart:shouldExit()
   return self.hasToldPlayers
 end
 
+-- Returns the rooms that hold up a restart, which the free for all room, always open, only does while somebody is in it
+---@return Room[]
+function ServerRestart:getRoomsInUse()
+  local rooms = {}
+  for _, room in pairs(self.server.rooms) do
+    if not room.isOpen or #room.players > 0 then
+      rooms[#rooms + 1] = room
+    end
+  end
+  return rooms
+end
+
 ---@return boolean
-function ServerRestart:isAnyRoomOpen()
-  return next(self.server.rooms) ~= nil
+function ServerRestart:isAnyRoomInUse()
+  return #self:getRoomsInUse() > 0
 end
 
 -- Returns whether the open rooms had all the time to close that they get
@@ -119,7 +130,7 @@ function ServerRestart:updateBlockedRooms(currentTime)
   end
 
   local isReported = FileIO.fileExists(self.noRoomsPath)
-  local shouldReport = isBlockRequested and not self:isAnyRoomOpen()
+  local shouldReport = isBlockRequested and not self:isAnyRoomInUse()
   if shouldReport and not isReported then
     self:createNoRoomsReport()
   elseif isReported and not shouldReport then
@@ -144,7 +155,7 @@ function ServerRestart:claimRequest(currentTime)
   if FileIO.fileExists(self.nowPath) then
     return self:removeFile(self.nowPath)
   end
-  local canRestart = not self:isAnyRoomOpen() or self:isRoomWaitOver(currentTime)
+  local canRestart = not self:isAnyRoomInUse() or self:isRoomWaitOver(currentTime)
   if canRestart and FileIO.fileExists(self.whenIdlePath) then
     return self:removeFile(self.whenIdlePath)
   end
@@ -172,20 +183,20 @@ end
 
 ---@param currentTime integer
 function ServerRestart:beginRestart(currentTime)
-  logger.info("Restarting as requested, with " .. tableUtils.length(self.server.rooms) .. " room(s) open")
+  logger.info("Restarting as requested, with " .. #self:getRoomsInUse() .. " room(s) in use")
   self.startTime = currentTime
   self:closeRooms(self.MESSAGE)
 end
 
--- Closes every room, telling the people in it why
+-- Closes every room, telling the people in it why. The free for all room is emptied instead, to go on if no restart follows.
 ---@param reason string
 function ServerRestart:closeRooms(reason)
-  local rooms = {}
-  for _, room in pairs(self.server.rooms) do
-    rooms[#rooms + 1] = room
-  end
-  for _, room in ipairs(rooms) do
-    self.server:closeRoom(room, reason)
+  for _, room in ipairs(self:getRoomsInUse()) do
+    if room.isOpen then
+      self.server:removeEveryoneFromRoom(room, reason)
+    else
+      self.server:closeRoom(room, reason)
+    end
   end
 end
 

@@ -123,7 +123,9 @@ function OpponentCard:addCardParts()
   }})
   self:addStanding(standing)
   standingLine:addChild(standing)
-  standingLine:addChild(self.readyMark)
+  if self.readyMark then
+    standingLine:addChild(self.readyMark)
+  end
   self:addChild(standingLine)
 end
 
@@ -137,7 +139,9 @@ function OpponentCard:addRowParts()
                            ICON_LOADING_HEIGHT)
   self:addChild(self.nameplate)
   self:addStanding(self)
-  self:addChild(self.readyMark)
+  if self.readyMark then
+    self:addChild(self.readyMark)
+  end
 end
 
 -- Shows under the name what the room says of its opponent, or the speed and difficulty of a player on classic

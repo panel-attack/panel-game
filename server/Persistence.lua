@@ -53,6 +53,12 @@ function Persistence.persistGame(game)
   FileIO.saveReplay(game)
 end
 
+-- Saves only the replay of a game that no database entry or leaderboard needs
+---@param game ServerGame
+function Persistence.persistReplay(game)
+  FileIO.saveReplay(game)
+end
+
 ---@param leaderboard Leaderboard
 function Persistence.persistLeaderboard(leaderboard)
   FileIO.write_leaderboard_file(leaderboard, VsLeaderboardPath)

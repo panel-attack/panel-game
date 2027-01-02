@@ -237,6 +237,11 @@ function MatchParticipant:onMatchEnded(match)
    if self.human then
     self:setWantsReady(false)
    end
+  self:refreshRandomMods()
+end
+
+-- Picks another character and stage if they are random or from a bundle
+function MatchParticipant:refreshRandomMods()
   if not self.settings.lockCharacterAndStage then
     self:refreshCharacter()
     self:refreshStage()

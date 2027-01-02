@@ -30,7 +30,7 @@ local SECONDS_BEFORE_BACK_LEAVES = 2
 ---@field saveReplay boolean
 ---@field text string?
 ---@field minDisplayTime number
----@field maxDisplayTime number
+---@field maxDisplayTime number the most seconds the game over screen is shown for, -1 for no limit
 ---@field gameOverStartTime number?
 ---@field holdToContinue boolean if the game over screen requires holding a button instead of pressing it
 ---@field fadeOutMusicOnGameOver boolean
@@ -38,6 +38,7 @@ local SECONDS_BEFORE_BACK_LEAVES = 2
 ---@field droppedFrameCount integer
 ---@field lastPlayTime number? the love.timer time a local player was last still in the match
 ---@field match ClientMatch
+---@field battleRoom BattleRoom? the room of the match, nil for a replay
 ---@field matchParts MatchParts what this kind of match shows besides its stacks
 ---@field customDraw (fun(self: GameBaseScene))?
 ---@field stage Stage
@@ -54,7 +55,7 @@ local GameBaseScene = class(
     self.saveReplay = true
 
     self.minDisplayTime = 1 -- the minimum amount of seconds the game over screen will be displayed for
-    self.maxDisplayTime = -1 -- the maximum amount of seconds the game over screen will be displayed for, -1 means no max time
+    self.maxDisplayTime = -1
     self.gameOverStartTime = nil -- timestamp for when game over screen was first displayed
     self.holdToContinue = false
     self.fadeOutMusicOnGameOver = true
@@ -68,6 +69,7 @@ local GameBaseScene = class(
     self.droppedFrameCount = 0
 
     self.match = sceneParams.match
+    self.battleRoom = sceneParams.battleRoom
     self.leaveWarning = sceneParams.leaveWarning
     self.hasCompactHints = true
     self.leaveHintSecondsLeft = 0
@@ -436,7 +438,6 @@ end
 function GameBaseScene:setupGameOver()
   self.gameOverStartTime = love.timer.getTime()
   self.minDisplayTime = 1 -- the minimum amount of seconds the game over screen will be displayed for
-  self.maxDisplayTime = -1
   -- with multiple local players, one player mashing buttons could skip the screen before the other saw their stats
   self.holdToContinue = tableUtils.count(self.match.players, function(p) return p.isLocal and p.human end) >= 2
 
@@ -586,10 +587,16 @@ function GameBaseScene:showResult()
   if self.holdToContinue then
     getHoldProgress = function() return self:getHoldToContinueProgress() end
   end
+  local getRoomStatus
+  local room = self.battleRoom
+  if room and room.isOpen then
+    getRoomStatus = function() return assert(room.serverHost):getStatus() end
+  end
   local position = themes[config.theme].gameover_text_Pos
   local view = self.match.view
   view.rootElement:addChild(ui.MatchResultBox({
     result = self.text,
+    getRoomStatus = getRoomStatus,
     getHoldProgress = getHoldProgress,
     layoutRules = {floating = Layout.floatAt("centerTop", position[1], position[2], "leftTop")}
   }))
@@ -608,11 +615,6 @@ function GameBaseScene:genericOnMatchEnded(match)
   if self.saveReplay then
     FileUtils.saveReplay(match.replay)
   end
-end
-
--- Override this method in subclasses to disable taunt sounds
-function GameBaseScene:shouldDisableTauntSounds()
-  return false
 end
 
 return GameBaseScene

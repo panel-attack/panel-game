@@ -9,6 +9,16 @@ local EveryoneReadyMatchStartRule = class(function(self) end)
 
 EveryoneReadyMatchStartRule.roomState = "character select"
 
+-- Returns true, as everyone plays every match
+---@return boolean
+function EveryoneReadyMatchStartRule:hasJoinedMatches()
+  return true
+end
+
+-- Does nothing, as a room with this rule closes when a player leaves
+function EveryoneReadyMatchStartRule:onPlayersChanged()
+end
+
 -- Returns a time that has passed if everyone is ready
 ---@param room Room
 ---@return number # math.huge if the match waits for somebody

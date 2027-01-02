@@ -1,4 +1,6 @@
+local JsonSafePrecision = require("common.data.JsonSafePrecision")
 local NetworkProtocol = require("common.network.NetworkProtocol")
+local tableUtils = require("common.lib.tableUtils")
 local msgTypes = NetworkProtocol.serverMessageTypes
 
 local ServerProtocol = {}
@@ -147,7 +149,8 @@ function ServerProtocol.sendLeaderboard(report, players)
   }
 end
 
--- Tells a client everything about the room it is in, which it opens if it is in none yet. A running match follows in a matchLoad.
+-- Tells a client everything about the room it is in, which it opens if it is in none yet. A running match follows in a matchLoad
+-- for who follows the room's matches.
 ---@param room Room
 ---@param isSpectating boolean if the client only watches
 ---@return {messageType: table, messageText: ServerMessage}
@@ -155,13 +158,18 @@ function ServerProtocol.sendRoomUpdate(room, isSpectating)
   local players = {}
   for i, player in ipairs(room.players) do
     players[i] = {
-      settings = player:getSettings(),
+      settings = room:getPlayerSettings(player),
       rating = room.ratings[i],
       winCount = room.win_counts[i],
       name = player.name,
       publicId = player.publicPlayerID,
       playerNumber = player.player_number,
     }
+  end
+
+  local secondsUntilMatch = room:getSecondsUntilMatch()
+  if secondsUntilMatch then
+    secondsUntilMatch = JsonSafePrecision.toSafePrecision(secondsUntilMatch)
   end
 
   return {
@@ -175,8 +183,12 @@ function ServerProtocol.sendRoomUpdate(room, isSpectating)
         gameMode = room.gameMode,
         ranked = room.ranked,
         reasons = room.rankedReasons,
+        isOpen = room.isOpen,
+        hasTaunts = room.hasTaunts,
+        isLevelChosen = room.levelRule.isLevelChosen,
         isSpectating = isSpectating,
         isMatchRunning = room.game ~= nil,
+        secondsUntilMatch = secondsUntilMatch,
         players = players,
       },
     },
@@ -327,17 +339,23 @@ local gameResultTemplate = {
   content = nil
 }
 
+-- Tells how the match of the room ended, with no placement for a player who wasn't in it
 ---@param game ServerGame
 ---@param room Room
+---@return {messageType: table, messageText: ServerMessage}
 function ServerProtocol.gameResult(game, room)
   local gameResultMessage = gameResultTemplate
   local content = {}
-  for _, player in ipairs(game.players) do
+  for i, player in ipairs(room.players) do
+    local placement
+    if tableUtils.contains(game.players, player) then
+      placement = game:getPlacement(player)
+    end
     -- publicId can't be the key as it would disallow developers playing against themselves for testing
-    content[player.player_number] = {
-      rating = room.ratings[player.player_number],
-      winCount = room.win_counts[player.player_number],
-      placement = game:getPlacement(player),
+    content[i] = {
+      rating = room.ratings[i],
+      winCount = room.win_counts[i],
+      placement = placement,
       publicId = player.publicPlayerID
     }
   end

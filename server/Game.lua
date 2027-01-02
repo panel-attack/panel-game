@@ -224,16 +224,22 @@ function Game:findPlayersOutOfStep()
   end)
 end
 
--- Sends the room what came in since the last time: that the match has begun and the inputs that are due
+-- Sends everyone who follows the room's matches what came in since the last time: that the match has begun and the due inputs
 ---@param room Room
 function Game:sendDueMessagesToRoom(room)
+  local followers = room:getMatchFollowers()
   if self:hasBegun() and not self.wasBeginSent then
     self.wasBeginSent = true
-    room:broadcastJson(ServerProtocol.beginMatch(room.roomNumber, self.matchNumber))
+    for _, follower in ipairs(followers) do
+      follower:sendJson(ServerProtocol.beginMatch(room.roomNumber, self.matchNumber))
+    end
   end
   local body = self.inputBroadcaster:takeBundle()
   if body then
-    room:broadcastMessage(NetworkProtocol.markedMessageForTypeAndBody(NetworkProtocol.serverMessageTypes.inputBundle.prefix, body))
+    local message = NetworkProtocol.markedMessageForTypeAndBody(NetworkProtocol.serverMessageTypes.inputBundle.prefix, body)
+    for _, follower in ipairs(followers) do
+      follower:send(message)
+    end
   end
 end
 

@@ -12,6 +12,7 @@ local CARD_GAP = 8
 ---@field setup MatchSetup
 ---@field width number
 ---@field mostHeight number
+---@field hasOnlyRows boolean? whether it shows a row each even where whole cards fit
 
 -- Everyone in the room who sets up their match elsewhere: a card each, or a row each where the cards don't all fit with the note
 -- under them, scrolling only where the rows don't fit either.
@@ -41,7 +42,7 @@ function(self, options)
     self:addChild(note)
     options.room:connectSignal("rankedStatusChanged", self, self.refreshNote)
   end
-  self:showCards(self:canShowWholeCards())
+  self:showCards(not options.hasOnlyRows and self:canShowWholeCards())
 end, ui.UiElement)
 OpponentList.TYPE = "OpponentList"
 OpponentList.LEAST_HEIGHT = OpponentCard.ROW_HEIGHT

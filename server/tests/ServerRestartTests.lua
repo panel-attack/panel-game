@@ -189,6 +189,59 @@ end
 
 testABlockedServerClosesTheRoomsStillOpenAtTheLimit()
 
+local function testAnEmptyFreeForAllRoomDoesNotHoldUpARestart()
+  local server, folder = newServer()
+  server:openFreeForAllRoom()
+  request(folder, ServerRestart.WHEN_IDLE_FILE_NAME)
+  server.restart:update(START_TIME)
+  assert(server.restart:isUnderWay())
+end
+
+testAnEmptyFreeForAllRoomDoesNotHoldUpARestart()
+
+local function testNobodyGetsIntoTheFreeForAllRoomWhileARestartWaits()
+  local server, folder = newServer()
+  local room = server:openFreeForAllRoom()
+  local bob = ServerTesting.login(server, ServerTesting.players[1])
+  local alice = ServerTesting.login(server, ServerTesting.players[2])
+  server:addPlayerToRoom(bob, room)
+  request(folder, ServerRestart.WHEN_IDLE_FILE_NAME)
+  server.restart:update(START_TIME)
+  assert(not server.restart:isUnderWay(), "Bob is still in the room")
+  ServerTesting.clearOutgoingMessages({bob, alice})
+
+  server:addPlayerToRoom(alice, room)
+
+  assert(#room.players == 1 and room.players[1] == bob and alice.state == "lobby")
+  local reasons = leaveReasonsFor(alice)
+  assert(#reasons == 1 and reasons[1] == ServerRestart.NO_ROOMS_MESSAGE)
+  assert(#leaveReasonsFor(bob) == 0)
+end
+
+testNobodyGetsIntoTheFreeForAllRoomWhileARestartWaits()
+
+local function testTheFreeForAllRoomIsEmptiedAtTheLimitAndOpenAgainAfterTheBlock()
+  local server, folder = newServer()
+  local room = server:openFreeForAllRoom()
+  local bob = ServerTesting.login(server, ServerTesting.players[1])
+  server:addPlayerToRoom(bob, room)
+  request(folder, ServerRestart.BLOCK_ROOMS_FILE_NAME)
+  server.restart:update(START_TIME)
+  ServerTesting.clearOutgoingMessages({bob})
+
+  server.restart:update(START_TIME + ServerRestart.MAX_ROOM_WAIT_SECONDS)
+  assert(isRequested(folder, ServerRestart.NO_ROOMS_FILE_NAME))
+  local reasons = leaveReasonsFor(bob)
+  assert(#reasons == 1 and reasons[1] == ServerRestart.NO_ROOMS_MESSAGE)
+
+  os.remove(folder .. "/" .. ServerRestart.BLOCK_ROOMS_FILE_NAME)
+  server.restart:update(START_TIME + ServerRestart.MAX_ROOM_WAIT_SECONDS + 1)
+  server:addPlayerToRoom(bob, room)
+  assert(server.rooms[room.roomNumber] == room and room.players[1] == bob)
+end
+
+testTheFreeForAllRoomIsEmptiedAtTheLimitAndOpenAgainAfterTheBlock()
+
 local function testRequestsFromBeforeTheServerStartedAreForgotten()
   local server, folder = newServer()
   for _, fileName in ipairs({ServerRestart.WHEN_IDLE_FILE_NAME, ServerRestart.NOW_FILE_NAME, ServerRestart.BLOCK_ROOMS_FILE_NAME}) do

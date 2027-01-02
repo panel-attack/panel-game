@@ -22,6 +22,10 @@ end
 function MockPersistence.persistGame(game)
 end
 
+---@param game ServerGame
+function MockPersistence.persistReplay(game)
+end
+
 ---@param leaderboard Leaderboard
 function MockPersistence.persistLeaderboard(leaderboard)
 end

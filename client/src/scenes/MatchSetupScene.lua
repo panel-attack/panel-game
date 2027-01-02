@@ -11,10 +11,14 @@ local InputDeviceOverlay = require("client.src.scenes.components.InputDeviceOver
 local HoldToLeave = require("client.src.scenes.characterSelect.HoldToLeave")
 local PlayerColumn = require("client.src.scenes.characterSelect.PlayerColumn")
 local OpponentList = require("client.src.scenes.characterSelect.OpponentList")
+local NextMatchPanel = require("client.src.scenes.characterSelect.NextMatchPanel")
 local PlayerTexts = require("client.src.scenes.characterSelect.PlayerTexts")
 
 local COLUMN_MOST_WIDTH = 436
 local LIST_LEAST_WIDTH = 300
+local COLUMN_MOST_WIDTH_BESIDE_PANEL = 360
+local COLUMN_MOST_SHARE_BESIDE_PANEL = 0.4
+local COLUMN_LEAST_SHARE_OVER_PANEL = 0.5
 local COLUMN_GAP = 40
 local NARROW_COLUMN_GAP = 12
 local LEAST_WIDTH_FOR_FULL_GAP = 800
@@ -30,7 +34,8 @@ local LEAST_PICKER_HEIGHT = 400
 ---@class MatchSetupSceneParams
 ---@field battleRoom BattleRoom
 
--- Where the players of a room set up their next match: a column of rows for each local player, and a list of everyone else.
+-- Where the players of a room set up their next match: a column of rows for each local player, and a list of everyone else, or what
+-- the next match waits for in an open room.
 -- What there is to set comes from the mode's MatchSetup.
 ---@class MatchSetupScene : Scene
 ---@field battleRoom BattleRoom
@@ -39,6 +44,7 @@ local LEAST_PICKER_HEIGHT = 400
 ---@field otherPlayers Player[] everyone else, a computer opponent too
 ---@field columns PlayerColumn[]
 ---@field opponentList OpponentList?
+---@field nextMatchPanel NextMatchPanel? in place of the list in an open room
 ---@field topBar TopBar
 ---@field lane UiElement holds the columns and the list
 ---@field holdToLeave HoldToLeave
@@ -118,7 +124,7 @@ function MatchSetupScene:buildColumns()
     element:detach()
   end
   self.columns = {}
-  self.opponentList = nil
+  self.opponentList, self.nextMatchPanel = nil, nil
   local width, height = GAME:getCanvasSize()
   self.canvasWidth, self.canvasHeight = width, height
   local isPortrait = height > width
@@ -161,6 +167,9 @@ end
 ---@param height number
 ---@return number
 function MatchSetupScene:buildLandscapeLane(mostWidth, height)
+  if self.battleRoom.isOpen then
+    return self:buildLandscapeLaneWithPanel(mostWidth, height)
+  end
   local hasList = #self.otherPlayers > 0
   local columnCount = #self.localPlayers
   local count = columnCount
@@ -188,7 +197,19 @@ function MatchSetupScene:buildLandscapeLane(mostWidth, height)
   return laneWidth
 end
 
--- Puts the list of everyone else under the columns, returning the width they take
+-- Puts the panel about the next match beside the column, with all the width the column leaves, returning the width they take
+---@param mostWidth number
+---@param height number
+---@return number
+function MatchSetupScene:buildLandscapeLaneWithPanel(mostWidth, height)
+  local columnWidth = math.min(COLUMN_MOST_WIDTH_BESIDE_PANEL, math.floor(mostWidth * COLUMN_MOST_SHARE_BESIDE_PANEL))
+  self.lane = ui.UiElement({layoutRules = {childGap = NARROW_COLUMN_GAP}})
+  self:addColumns(columnWidth, height - PlayerColumn.HEADER_HEIGHT - PlayerColumn.ROW_GAP, self.lane)
+  self:addNextMatchPanel(mostWidth - columnWidth - NARROW_COLUMN_GAP, height)
+  return mostWidth
+end
+
+-- Puts the list of everyone else, or the panel about the next match, under the columns, returning the width they take
 ---@param mostWidth number
 ---@param height number
 ---@return number
@@ -198,10 +219,15 @@ function MatchSetupScene:buildPortraitLane(mostWidth, height)
   local laneWidth, listHeight = columnWidth, height
   if #self.localPlayers > 0 then
     local bodyHeight = height - PlayerColumn.HEADER_HEIGHT - PlayerColumn.ROW_GAP
-    if #self.otherPlayers > 0 then
+    if self.battleRoom.isOpen or #self.otherPlayers > 0 then
       local rowCount = #self.setup:listSettings(self.battleRoom, self.localPlayers[1])
-      local mostRowsHeight = bodyHeight - PORTRAIT_GAP - OpponentList.LEAST_HEIGHT
-      local rowsHeight = math.min(mostRowsHeight, math.max(LEAST_PICKER_HEIGHT, PlayerColumn.getRowsHeight(rowCount)))
+      local leastPickerHeight, leastListHeight = LEAST_PICKER_HEIGHT, OpponentList.LEAST_HEIGHT
+      if self.battleRoom.isOpen then
+        leastPickerHeight = math.floor(bodyHeight * COLUMN_LEAST_SHARE_OVER_PANEL)
+        leastListHeight = NextMatchPanel.LEAST_HEIGHT
+      end
+      local mostRowsHeight = bodyHeight - PORTRAIT_GAP - leastListHeight
+      local rowsHeight = math.min(mostRowsHeight, math.max(leastPickerHeight, PlayerColumn.getRowsHeight(rowCount)))
       listHeight = bodyHeight - rowsHeight - PORTRAIT_GAP
       bodyHeight = rowsHeight
     end
@@ -210,7 +236,11 @@ function MatchSetupScene:buildPortraitLane(mostWidth, height)
     laneWidth = #self.columns * (columnWidth + NARROW_COLUMN_GAP) - NARROW_COLUMN_GAP
     self.lane:addChild(columnLane)
   end
-  self:addOpponentList(math.min(laneWidth, COLUMN_MOST_WIDTH), listHeight)
+  if self.battleRoom.isOpen then
+    self:addNextMatchPanel(laneWidth, listHeight)
+  else
+    self:addOpponentList(math.min(laneWidth, COLUMN_MOST_WIDTH), listHeight)
+  end
   return laneWidth
 end
 
@@ -256,6 +286,14 @@ function MatchSetupScene:addOpponentList(width, mostHeight)
   self.lane:addChild(self.opponentList)
 end
 
+---@param width number
+---@param mostHeight number
+function MatchSetupScene:addNextMatchPanel(width, mostHeight)
+  self.nextMatchPanel = NextMatchPanel({room = self.battleRoom, host = assert(self.battleRoom.serverHost),
+                                        setup = self.setup, width = width, mostHeight = mostHeight})
+  self.lane:addChild(self.nextMatchPanel)
+end
+
 -- Takes the prompt of the player's hold away once back does something else for them
 ---@param player Player
 function MatchSetupScene:onColumnChanged(player)
@@ -296,7 +334,7 @@ end
 
 ---@return string
 function MatchSetupScene:getTitle()
-  return loc(self.setup.title)
+  return self.setup:getTitle(self.battleRoom)
 end
 
 -- Leaves the scene below out of the crumb where it has the name of this one, such as Training's menu
@@ -351,7 +389,7 @@ function MatchSetupScene:getHintActions()
   end
   if tableUtils.trueForAll(self.columns, PlayerColumn.isBackLeaving) then
     return {"leave", "open"}
-  elseif tableUtils.trueForAll(self.columns, PlayerColumn.isReady) then
+  elseif tableUtils.trueForAll(self.columns, PlayerColumn.isLocked) then
     return {"unready"}
   end
   return {"back", "open"}

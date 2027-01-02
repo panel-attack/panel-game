@@ -106,8 +106,8 @@ local function processLogoutRequest(self)
   self:emitSignal("loggedOutByServer")
 end
 
--- Opens the room the server put the client in. A match with another player calls for the player's attention with the window
--- and the notification sound.
+-- Opens the room the server put the client in. A match with another player in a room that isn't always open calls for the
+-- player's attention with the window and the notification sound.
 ---@param self NetClient
 ---@param update RoomUpdate
 ---@return BattleRoom
@@ -118,7 +118,7 @@ local function openRoom(self, update)
   local room = BattleRoom.createFromServerMessage(update, self.leagueLadder)
   GAME.battleRoom = room
   self.room = room
-  if #room.players > 1 and not room.spectating then
+  if #room.players > 1 and not room.spectating and not room.isOpen then
     love.window.requestAttention()
     SoundController:playSfx(themes[config.theme].sounds.notification)
   end
@@ -158,10 +158,11 @@ local function processGameResultMessage(self, message)
 
   for _, roomPlayer in ipairs(room.players) do
     local messagePlayer = message.gameResult[roomPlayer.playerNumber]
-    roomPlayer:setWinCount(messagePlayer.winCount)
-
-    if messagePlayer.ratingInfo then
-      roomPlayer:setRatingInfo(messagePlayer.ratingInfo, self.leagueLadder)
+    if messagePlayer then
+      roomPlayer:setWinCount(messagePlayer.winCount)
+      if messagePlayer.ratingInfo then
+        roomPlayer:setRatingInfo(messagePlayer.ratingInfo, self.leagueLadder)
+      end
     end
   end
 

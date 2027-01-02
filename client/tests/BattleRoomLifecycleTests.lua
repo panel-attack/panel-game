@@ -707,6 +707,100 @@ end
 
 testAPlayerLikeTheOneWhoLeftIsNewToTheRoom()
 
+---@class FreeForAllJoinTest
+---@field serverRoom Room with Alice and Ben in it
+---@field netClient NetClient Bob's, in the lobby
+---@field poppedTo Scene[]
+---@field join fun() lets Bob's client join the room
+---@field advance fun(seconds: number) lets the time pass on the server and hands Bob's client what it sent
+
+-- Runs the test with a free for all room that Bob's client can join
+---@param test fun(t: FreeForAllJoinTest)
+local function withFreeForAllRoom(test)
+  whileOnline(function(_, poppedTo)
+    local server = ServerTesting.getTestServer()
+    local now = 1000
+    server.clock = function() return now end
+    local serverRoom = server:openFreeForAllRoom()
+    local alice = ServerTesting.login(server, ServerTesting.players[2])
+    local ben = ServerTesting.login(server, ServerTesting.players[3])
+    local bob = ServerTesting.login(server, ServerTesting.players[1])
+    local function join(player)
+      server:addPlayerToRoom(player, serverRoom)
+      ServerTesting.receiveMessage(player, ClientProtocol.sendPlayerSettings({wants_ready = true}).messageText)
+      server:update()
+    end
+    join(alice)
+    join(ben)
+    ServerTesting.clearOutgoingMessages({alice, ben, bob})
+    local pushed = {}
+    GAME.navigationStack.push = function(_, scene)
+      pushed[#pushed + 1] = scene
+    end
+    local netClient = GAME.netClient
+    netClient:setState(NetClient.STATES.ONLINE)
+    local function advance(seconds)
+      now = now + seconds
+      server:update()
+      deliverToClient(netClient.tcpClient.socket, bob)
+      netClient:update()
+    end
+
+    test({
+      serverRoom = serverRoom,
+      netClient = netClient,
+      poppedTo = poppedTo,
+      join = function() join(bob) end,
+      advance = advance,
+    })
+  end)
+end
+
+-- Bob's client joins the free for all room and goes through a match that ends before he does anything, until the server takes
+-- him out of the room
+local function testTheFreeForAllRoomGoesThroughTheStatesOfAnyRoom()
+  withFreeForAllRoom(function(t)
+    local netClient = t.netClient
+    t.join()
+    t.advance(0)
+    local room = assert(netClient.room)
+    assertEqual(netClient.state, NetClient.STATES.ROOM, "State in the room")
+    assertEqual(GAME.battleRoom, room, "The game's room")
+    assertEqual(#room.players, 3, "Players in the room")
+
+    t.advance(15.1)
+    assertEqual(netClient.state, NetClient.STATES.INGAME, "State in the match")
+    assertEqual(#assert(room.match).players, 3, "Players in the match")
+
+    t.serverRoom:dropMatch()
+    t.advance(0)
+    assertEqual(netClient.state, NetClient.STATES.ROOM, "State after the match")
+
+    receiveLeaveRoom("Server update")
+    assertEqual(netClient.state, NetClient.STATES.ONLINE, "State after the room")
+    assert(room.hasShutdown and netClient.room == nil, "the room is still open")
+    assertEqual(t.poppedTo[1], LobbyScene, "The scene after the room")
+    assertEqual(#GAME.notificationCenter.notifications, 1, "Notifications with the reason")
+  end)
+end
+
+testTheFreeForAllRoomGoesThroughTheStatesOfAnyRoom()
+
+-- Bob joins while Alice and Ben play, and watches their match
+local function testJoiningTheFreeForAllRoomDuringAMatchShowsTheMatch()
+  withFreeForAllRoom(function(t)
+    t.advance(15.1)
+    assert(t.serverRoom.game, "no match runs")
+
+    t.join()
+    t.advance(0)
+    assertEqual(t.netClient.state, NetClient.STATES.INGAME, "State after joining")
+    assertEqual(#assert(assert(t.netClient.room).match).players, 2, "Players in the match watched")
+  end)
+end
+
+testJoiningTheFreeForAllRoomDuringAMatchShowsTheMatch()
+
 -- Bob stops watching a match, the way the game screen's escape does, as Alice and Ben finish it.
 -- Their result and the start of their next match reach his client in one frame, ahead of the confirmation of his leave.
 local function testASpectatorWhoLeftGetsNoMatchFromTheNextMatchStart()

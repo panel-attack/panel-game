@@ -17,6 +17,8 @@ local Connection = require("server.Connection")
 local Leaderboard = require("server.Leaderboard")
 local Playerbase = require("server.PlayerBase")
 local Room = require("server.Room")
+local LeagueHealthLevelRule = require("server.LeagueHealthLevelRule")
+local CountdownMatchStartRule = require("server.CountdownMatchStartRule")
 local ClientMessages = require("server.ClientMessages")
 local utf8 = require("common.lib.utf8Additions")
 local tableUtils = require("common.lib.tableUtils")
@@ -41,7 +43,7 @@ local time = os.time
 ---@field database ServerDB the database object
 ---@field connectionNumberIndex integer GLOBAL counter of the next available connection index
 ---@field roomNumberIndex integer the next available room number
----@field rooms Room[] mapping of room number to room
+---@field rooms table<roomNumber, Room>
 ---@field clock fun(): number the current time in seconds, more precise than time()
 ---@field proposals table<PublicPlayerID, table<PublicPlayerID, table<GameModeID, boolean>>> mapping of player name to a mapping of the players they have challenged for each game mode
 ---@field connections Connection[] mapping of connection number to connection
@@ -106,6 +108,7 @@ Server.BUG_REPORT_BYTES_PER_WINDOW = 100 * 1000 * 1000
 Server.BUG_REPORT_BYTES_PER_PLAYER = 200 * 1000 * 1000
 Server.LOGGED_MESSAGE_MAXIMUM_BYTES = 1000
 Server.MAX_SECONDS_TO_WAIT_FOR_MESSAGES = 1
+Server.FREE_FOR_ALL_PLAYERS_PER_MATCH = 20
 
 function Server:start()
   logger.info("Starting up server with port: " .. (SERVER_PORT or 49569))
@@ -348,17 +351,76 @@ function Server:create_room(gameMode, ...)
   end
 
   local newRoom = Room(self.roomNumberIndex, players, gameMode, leaderboard, self.clock)
-  newRoom:connectSignal("matchStart", self, self.setLobbyChanged)
-  newRoom:connectSignal("matchEnd", self, self.processGameEnd)
-  newRoom:connectSignal("pauseToggled", self, self.setLobbyChanged)
-  self.roomNumberIndex = self.roomNumberIndex + 1
-  self.rooms[newRoom.roomNumber] = newRoom
+  self:addRoom(newRoom)
   for _, player in ipairs(players) do
     self:clearProposals(player)
     self.playerToRoom[player] = newRoom
   end
   if self.restart:isBlockingRooms() then
     self:closeRoom(newRoom, ServerRestart.NO_ROOMS_MESSAGE)
+  end
+end
+
+-- Follows the matches of the room, which took the next free room number
+---@param room Room
+function Server:addRoom(room)
+  room:connectSignal("matchStart", self, self.setLobbyChanged)
+  room:connectSignal("matchEnd", self, self.processGameEnd)
+  room:connectSignal("pauseToggled", self, self.setLobbyChanged)
+  self.roomNumberIndex = self.roomNumberIndex + 1
+  self.rooms[room.roomNumber] = room
+  self:setLobbyChanged()
+end
+
+-- Opens a free for all room, which stays open as long as the server runs
+---@param playersPerMatch integer? how many play at once at most
+---@return Room
+function Server:openFreeForAllRoom(playersPerMatch)
+  local maxPlayers = playersPerMatch or self.FREE_FOR_ALL_PLAYERS_PER_MATCH
+  local room = Room(self.roomNumberIndex, {}, GameModes.createFreeForAll(maxPlayers), nil, self.clock, {
+    name = "Free for all",
+    matchStartRule = CountdownMatchStartRule(maxPlayers, self.clock),
+    levelRule = LeagueHealthLevelRule(self.leaderboard),
+    hasTaunts = false,
+  })
+  self:addRoom(room)
+  return room
+end
+
+-- Puts the player in the open room, withdrawing the challenges they sent and got. While a restart keeps new rooms from opening
+-- they are taken out again at once, which tells them why.
+---@param player ServerPlayer
+---@param room Room
+function Server:addPlayerToRoom(player, room)
+  self:clearProposals(player)
+  ---@diagnostic disable-next-line: invisible
+  player.connection:enableNoDelay(true)
+  self.playerToRoom[player] = room
+  room:addPlayer(player)
+  self:setLobbyChanged()
+  if self.restart:isBlockingRooms() then
+    self:removePlayerFromRoom(player, room, ServerRestart.NO_ROOMS_MESSAGE)
+  end
+end
+
+-- Takes the player out of the open room, back to the lobby
+---@param player ServerPlayer
+---@param room Room
+---@param reason string? what the player who leaves is told
+function Server:removePlayerFromRoom(player, room, reason)
+  ---@diagnostic disable-next-line: invisible
+  player.connection:enableNoDelay(false)
+  self.playerToRoom[player] = nil
+  room:removePlayer(player, reason)
+  self:setLobbyChanged()
+end
+
+-- Takes everyone out of the open room, which ends its match
+---@param room Room
+---@param reason string what the players are told
+function Server:removeEveryoneFromRoom(room, reason)
+  for i = #room.players, 1, -1 do
+    self:removePlayerFromRoom(room.players[i], room, reason)
   end
 end
 
@@ -702,13 +764,13 @@ function Server:processMessage(message, connection)
         game:processMessage(message.matchMessage, player)
       end
       return true
-    elseif room and player.state == "playing" and message.taunt then
+    elseif room and room.hasTaunts and player.state == "playing" and message.taunt then
       room:handleTaunt(message, player)
       return true
     elseif room and message.matchAbort then
       room:handleGameAbort(player)
       return true
-    elseif (player.state == "playing" or player.state == "character select" or player.state == "paused") and message.leave_room then
+    elseif room and message.leave_room then
       self:handleLeaveRoom(player, player.name .. " left")
       return true
     elseif (player.state == "playing" or player.state == "paused") and message.type == "pauseToggle" then
@@ -1010,6 +1072,8 @@ function Server:handleSpectateRequest(message, player)
 
   if player.state ~= "lobby" then
     logger.debug("player " .. player.name .. " tried to join room " .. message.spectate_request.roomNumber .. " while " .. player.state)
+  elseif requestedRoom and requestedRoom.isOpen then
+    self:addPlayerToRoom(player, requestedRoom)
   elseif requestedRoom then
     local roomState = requestedRoom:getState()
     if (roomState == "character select" or roomState == "playing" or roomState == "paused") then
@@ -1028,7 +1092,9 @@ end
 
 function Server:handleLeaveRoom(player, reason)
   local room = self.playerToRoom[player]
-  if room then
+  if room and room.isOpen then
+    self:removePlayerFromRoom(player, room, reason)
+  elseif room then
     self:closeRoom(room, reason)
   else
     room = self.spectatorToRoom[player]
@@ -1071,6 +1137,8 @@ function Server:processGameEnd(game)
   -- as the current persistGame somewhat assumes both (explicit player number and that the game was played to determine a winner/placement)
   if game and game.complete and game.replay.metadata.gameModeName == "VS" then
     self.persistence.persistGame(game)
+  elseif game and game.complete and game.replay.metadata.gameModeName == GameModes.gameModeIdToName[GameModes.IDs.FREE_FOR_ALL] then
+    self.persistence.persistReplay(game)
   end
 end
 
