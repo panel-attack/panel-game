@@ -17,12 +17,19 @@ CustomRun.runMetrics.presentMemAlloc = 0
 
 CustomRun.runTimeGraph = nil
 
-local maxLeftOverTime = CustomRun.FRAME_RATE / 2
 local desiredLeftOverTime = CustomRun.FRAME_RATE / 4
+local maxLeftOverTime = desiredLeftOverTime + CustomRun.FRAME_RATE
 leftover_time = desiredLeftOverTime
 
+-- Adds the time of the last frame to the time that hasn't been run yet, which is negative while the game is ahead of real time.
+-- At most one frame of a delay is caught up with, so a long one isn't followed by many short frames.
+---@param frameTime number in seconds
+function CustomRun.updateLeftoverTime(frameTime)
+  leftover_time = math.min(leftover_time - CustomRun.FRAME_RATE + frameTime, maxLeftOverTime)
+end
+
 -- Sleeps just the right amount of time to make our next update step be one frame long.
--- If we have leftover time that hasn't been run yet, it will sleep less to catchup.
+-- If we have leftover time that hasn't been run yet, it will sleep less to catchup, and more if we ran ahead.
 function CustomRun.sleep()
   local targetDelay = CustomRun.FRAME_RATE
   -- We want leftover time to be above 0 but less than a quarter frame.
@@ -30,6 +37,8 @@ function CustomRun.sleep()
   if leftover_time > desiredLeftOverTime then
     targetDelay = targetDelay - (leftover_time - desiredLeftOverTime)
     targetDelay = math.max(targetDelay, 0)
+  elseif leftover_time < 0 then
+    targetDelay = targetDelay - leftover_time
   end
 
   local targetTime = CustomRun.runMetrics.previousSleepEnd + targetDelay
@@ -94,7 +103,7 @@ function CustomRun.innerRun()
     dt = love.timer.step()
     CustomRun.runMetrics.dt = dt
 
-    leftover_time = (leftover_time - CustomRun.FRAME_RATE + dt) % maxLeftOverTime
+    CustomRun.updateLeftoverTime(dt)
   end
 
   if love.update then
