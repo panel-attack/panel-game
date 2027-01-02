@@ -1,4 +1,7 @@
 require("server.server_globals")
+local GameModes = require("common.data.GameModes")
+local NetworkProtocol = require("common.network.NetworkProtocol")
+local Connection = require("server.Connection")
 local Playerbase = require("server.PlayerBase")
 local Server = require("server.server")
 local MockPersistence = require("server.tests.MockPersistence")
@@ -148,3 +151,57 @@ local function testLoginIsRecordedInTheDatabaseWithItsReleaseVersion()
 end
 
 testLoginIsRecordedInTheDatabaseWithItsReleaseVersion()
+
+local PRIVATE_ID = "5550001234"
+
+-- A test server on which Dora has PRIVATE_ID and Carl has another
+---@return Server
+local function createServerWithDora()
+  local server = ServerTesting.getTestServer()
+  server:initializeLeaderboard(GameModes.getPreset(GameModes.IDs.TWO_PLAYER_VS), "")
+  server.playerbase:addPlayer("100", "Carl")
+  server.playerbase:addPlayer(PRIVATE_ID, "Dora")
+  return server
+end
+
+local function testChangedAndRefusedNamesAreLoggedWithoutThePrivateId()
+  local server = createServerWithDora()
+  local logged = ServerTesting.collectLogs(function()
+    ServerTesting.login(server, Player(PRIVATE_ID, MockConnection(), "Doris", 101), true)
+    assert(not server:canLogin(PRIVATE_ID, "Carl", "1.1.1.1", ENGINE_VERSION), "a taken name should be refused")
+  end)
+
+  assert(ServerTesting.countMatching(logged, "Dora changed name to Doris") == 1, "the new name should be logged")
+  assert(ServerTesting.countMatching(logged, "Doris tried to use already taken name: Carl") == 1, "the refused name should be logged")
+  assert(ServerTesting.countMatching(logged, PRIVATE_ID) == 0, "the private ID should not be logged")
+end
+
+testChangedAndRefusedNamesAreLoggedWithoutThePrivateId()
+
+local function testALoginThatFailsWithAnErrorIsLoggedWithoutThePrivateId()
+  local server = createServerWithDora()
+  server.login = function()
+    error("this login fails")
+  end
+  local logged = ServerTesting.collectLogs(function()
+    ServerTesting.login(server, Player(PRIVATE_ID, MockConnection(), "Dora", 101), true)
+  end)
+
+  assert(ServerTesting.countMatching(logged, '"name":"Dora"') == 1, "the message should be logged")
+  assert(ServerTesting.countMatching(logged, PRIVATE_ID) == 0, "the private ID should not be logged")
+end
+
+testALoginThatFailsWithAnErrorIsLoggedWithoutThePrivateId()
+
+local function testTheIdOfANewPlayerIsNotLogged()
+  local connection = Connection({}, 1, os.time)
+  local logged = ServerTesting.collectLogs(function()
+    connection:sendJson({messageType = NetworkProtocol.serverMessageTypes.jsonMessage, messageText = {new_user_id = PRIVATE_ID, name = "Emma"}})
+  end)
+
+  assert(ServerTesting.countMatching(logged, '"name":"Emma"') == 1, "the message should be logged")
+  assert(ServerTesting.countMatching(logged, PRIVATE_ID) == 0, "the private ID should not be logged")
+  assert(connection.outgoingMessageQueue:pop():find(PRIVATE_ID, 1, true), "the player should be sent their ID")
+end
+
+testTheIdOfANewPlayerIsNotLogged()

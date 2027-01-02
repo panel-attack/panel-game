@@ -254,18 +254,18 @@ function ServerTesting.addSpectator(server, room, spectator)
   ServerTesting.clearOutgoingMessages({spectator})
 end
 
--- Runs fn while collecting every warn and error message logged
+-- Runs fn while collecting every message logged, of any level but trace
 ---@param fn function
 ---@return string[]
 function ServerTesting.collectLogs(fn)
   local logged = {}
-  local originalWarn, originalError = logger.warn, logger.error
+  local originalDebug, originalInfo, originalWarn, originalError = logger.debug, logger.info, logger.warn, logger.error
   logger.warn = function(message)
     logged[#logged + 1] = message
   end
-  logger.error = logger.warn
+  logger.debug, logger.info, logger.error = logger.warn, logger.warn, logger.warn
   local status, err = pcall(fn)
-  logger.warn, logger.error = originalWarn, originalError
+  logger.debug, logger.info, logger.warn, logger.error = originalDebug, originalInfo, originalWarn, originalError
   assert(status, err)
   return logged
 end

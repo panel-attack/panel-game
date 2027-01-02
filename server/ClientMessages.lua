@@ -31,6 +31,13 @@ local MATCH_SANITIZERS = {
   end,
 }
 
+-- Returns the message without the private IDs in it, which let whoever reads them log in as the player
+---@param messageJson string
+---@return string
+function ClientMessages.hidePrivateIds(messageJson)
+  return (messageJson:gsub('(user_id"%s*:%s*"?)[^",}]*', "%1hidden"))
+end
+
 -- central sanitization function that picks a sanitization function based on the presence of key fields
 function ClientMessages.sanitizeMessage(clientMessage)
   if clientMessage.login_request then
@@ -67,7 +74,7 @@ function ClientMessages.sanitizeMessage(clientMessage)
     if messageJson and type(messageJson) == "string" and messageJson:len() > 10000 then
       errorMsg = errorMsg .. " with " .. messageJson:len() .. " characters"
     else
-      errorMsg = errorMsg .. ":\n  " .. tostring(messageJson)
+      errorMsg = errorMsg .. ":\n  " .. ClientMessages.hidePrivateIds(tostring(messageJson))
     end
     logger.error(errorMsg)
     return { unknown = true}

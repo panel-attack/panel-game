@@ -141,7 +141,6 @@ function Server:initializePlayerData(filePath, playerData)
     self.persistence.setPlayerDataRef(playerData)
 
     self.playerbase = Playerbase(playerData, self.persistence)
-    logger.debug("playerbase: " .. json.encode(self.playerbase.players))
   else
     logger.warn("Tried to load player data when the server already had player data loaded!\n" .. debug.traceback())
   end
@@ -165,8 +164,6 @@ function Server:initializeLeaderboard(gameMode, filePath, data)
       self.leaderboard:assignPublicIds(self.playerbase.privateIdToPublicId)
     end
 
-    logger.debug("leaderboard json:")
-    logger.debug(json.encode(self.leaderboard.players))
     self.persistence.persistLeaderboard(self.leaderboard)
     logger.debug("leaderboard report: " .. json.encode(self.leaderboard:get_report(self)))
   else
@@ -200,7 +197,7 @@ function Server:importDatabase()
   local gameMatches = FileIO.readCsvFile("GameResults.csv")
   if gameMatches then
     logger.info("Importing GameResults.csv to database")
-    for _, result in ipairs(gameMatches) do
+    for row, result in ipairs(gameMatches) do
       local parsedPlayer1ID = tostring(result[1])
       local parsedPlayer2ID = tostring(result[2])
       local parsedOutcome = tonumber(result[3])
@@ -218,7 +215,7 @@ function Server:importDatabase()
           self.database:insertPlayerGameResult(parsedPlayer1ID, gameID, nil,  2)
         end
       else
-        logger.warn("Skipping malformed GameResults.csv row: " .. json.encode(result))
+        logger.warn("Skipping malformed GameResults.csv row " .. row)
       end
     end
   end
@@ -614,13 +611,13 @@ function Server:processMessages()
           end
         else
           if player then
-            logger.error("Incoming message from " .. (player.name or connection.index) .. " in state " .. (player.state or "unknown") .. " caused an error." .. "\nJ-Message:\n" .. q[i]:sub(1, self.LOGGED_MESSAGE_MAXIMUM_BYTES))
+            logger.error("Incoming message from " .. (player.name or connection.index) .. " in state " .. (player.state or "unknown") .. " caused an error." .. "\nJ-Message:\n" .. ClientMessages.hidePrivateIds(q[i]):sub(1, self.LOGGED_MESSAGE_MAXIMUM_BYTES))
             local room = self.playerToRoom[player]
             if room then
               logger.error("Room state during error:\n" .. room:toString())
             end
           else
-            logger.error("Incoming message from " .. connection.index .. " caused an error." .. "\nJ-Message:\n" .. q[i]:sub(1, self.LOGGED_MESSAGE_MAXIMUM_BYTES))
+            logger.error("Incoming message from " .. connection.index .. " caused an error." .. "\nJ-Message:\n" .. ClientMessages.hidePrivateIds(q[i]):sub(1, self.LOGGED_MESSAGE_MAXIMUM_BYTES))
           end
         end
       end
@@ -914,7 +911,7 @@ function Server:login(connection, userId, name, ipAddress, port, engineVersion, 
       local oldName = self.playerbase.players[userId]
       self:changeUsername(userId, name)
 
-      logger.warn(userId .. " changed name " .. oldName .. " to " .. name)
+      logger.warn(oldName .. " changed name to " .. name)
 
       message.name_changed = true
       message.old_name = oldName
@@ -993,7 +990,7 @@ function Server:canLogin(userID, name, IP_logging_in, engineVersion)
     logger.warn("Login failure: " .. name .. " specified an invalid user ID")
   elseif self.playerbase.players[userID] ~= name and self.playerbase:nameTaken(userID, name) then
     denyReason = "That player name is already taken"
-    logger.warn("Login failure: Player (" .. userID .. ") tried to use already taken name: " .. name)
+    logger.warn("Login failure: " .. self.playerbase.players[userID] .. " tried to use already taken name: " .. name)
   elseif self.publicIdToPlayer[self.playerbase.privateIdToPublicId[userID]] then
     loggedInPlayer = self.publicIdToPlayer[self.playerbase.privateIdToPublicId[userID]]
     denyReason = "This account is already logged in. Close the game where it is open, or try again in 15 seconds if you lost connection."
