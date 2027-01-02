@@ -54,20 +54,19 @@ local function transferAnalyticsData(destination, source)
   -- save_to_overall should never change over the life time of an instance
 end
 
--- The class representing one set of analytics data
+-- The class representing one set of analytics data. The garbage it counts is what the attacks usually send, whatever the stack's level
+-- data makes of them, so that players with a boost can be compared with others.
 ---@class AnalyticsInstance : CanRollback
 ---@field save_to_overall boolean if the data collected by this instance should be added to all time stats
 ---@field data AnalyticsData
 ---@field lastGPM string formatted GPM for display
 ---@field lastAPM string formatted APM for display
 ---@field rollbackBuffer RollbackBuffer
----@field garbageSent GarbageSent? what the stack's attacks send, nil for the usual garbage
 ---@field tally ChainComboTally the stack's own tally; the stack counts into it and rolls it back, this only shows it
 AnalyticsInstance =
   class(
-  function(self, save_to_overall, tally, garbageSent)
+  function(self, save_to_overall, tally)
     self.save_to_overall = save_to_overall -- whether this data should count towards the overall
-    self.garbageSent = garbageSent
     self.tally = tally or ChainComboTally()
     self.data = create_blank_data(self.tally)
 
@@ -337,7 +336,7 @@ function AnalyticsInstance:register_destroyed_panels(amount)
   for _, analytic in pairs(analytics_filters) do
     analytic.destroyed_panels = analytic.destroyed_panels + amount
     if amount > 3 then
-      analytic.sent_garbage_lines = analytic.sent_garbage_lines + Stack.getEstimatedGarbageLinesForCombo(amount, self.garbageSent)
+      analytic.sent_garbage_lines = analytic.sent_garbage_lines + Stack.getEstimatedGarbageLinesForCombo(amount)
     end
   end
   if amount > 3 and self.save_to_overall then
@@ -347,11 +346,10 @@ end
 
 -- the game's own chains are counted by its stack, only the all time count is kept here
 ---@param size integer
----@param rowsSent integer
-function AnalyticsInstance:register_chain(size, rowsSent)
+function AnalyticsInstance:register_chain(size)
   local analytics_filters = self:data_update_list()
   for _, analytic in pairs(analytics_filters) do
-    analytic.sent_garbage_lines = analytic.sent_garbage_lines + rowsSent
+    analytic.sent_garbage_lines = analytic.sent_garbage_lines + size - 1
   end
   if self.save_to_overall then
     overallTally():addChain(size)

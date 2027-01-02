@@ -58,7 +58,7 @@ function(self, args)
   self.engine:connectSignal("rollbackSaved", self, self.onRollbackSaved)
   self.engine:connectSignal("chainEnded", self, self.onChainEnded)
 
-  self.analytic = AnalyticsInstance(self.is_local, self.engine.tally, self.engine.levelData.garbageSent)
+  self.analytic = AnalyticsInstance(self.is_local, self.engine.tally)
 
   -- level and difficulty only for icon display and score saving, all actual data is in levelData
   self.difficulty = args.difficulty
@@ -92,7 +92,7 @@ function PlayerStack:onEngineMatched(engine, attackGfxOrigin, isChainLink, combo
 
   self.analytic:register_destroyed_panels(comboSize)
 
-  for _ = 1, engine.getMetalBlockCount(metalCount, engine.levelData.garbageSent) do
+  for _ = 1, engine.getMetalBlockCount(metalCount) do
     self.analytic:registerShock()
   end
 end
@@ -145,9 +145,8 @@ end
 
 -- Counts the chain in the analytics
 ---@param chainSize integer
----@param rowsSent integer
-function PlayerStack:onChainEnded(chainSize, rowsSent)
-  self.analytic:register_chain(chainSize, rowsSent)
+function PlayerStack:onChainEnded(chainSize)
+  self.analytic:register_chain(chainSize)
 end
 
 function PlayerStack:onPanelsSwapped()

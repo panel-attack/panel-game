@@ -974,13 +974,10 @@ function Stack:runPhysics()
 
     if self.outgoingGarbage then
       logger.debug("Player " .. self.which .. " chain ended at " .. self.stopWatch)
-      local rowsSent = 0
-      local chainGarbage = self.outgoingGarbage.currentChain
-      if chainGarbage then
-        rowsSent = chainGarbage.height
+      if self.outgoingGarbage.currentChain then
         self.outgoingGarbage:finalizeCurrentChain(self.stopWatch)
       end
-      self:emitSignal("chainEnded", chainSize, rowsSent)
+      self:emitSignal("chainEnded", chainSize)
     end
   end
 

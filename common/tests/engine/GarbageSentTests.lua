@@ -90,24 +90,25 @@ end
 
 testAChainLinkCanAddNoRows()
 
-local function testAnEndedChainTellsItsSizeAndRows()
+local function testAnEndedChainKeepsTheRowsItSent()
   for _, case in ipairs({{chain = {1}, rows = 2}, {chain = {1, 4}, rows = 5}, {chain = {0, 1}, rows = 1}, {chain = {0}, rows = 0}}) do
     local stack = createStack({combo = {{3}}, chain = case.chain, metal = {1}})
-    local endedChains = {}
-    stack:connectSignal("chainEnded", stack, function(_, chainSize, rowsSent)
-      endedChains[#endedChains + 1] = {chainSize, rowsSent}
+    local endedChainSizes = {}
+    stack:connectSignal("chainEnded", stack, function(_, chainSize)
+      endedChainSizes[#endedChainSizes + 1] = chainSize
     end)
     sendAttack(stack, 3, 0, 2)
     sendAttack(stack, 3, 0, 3)
     stack:runPhysics()
-    assert(#endedChains == 1 and endedChains[1][1] == 3)
-    assert(endedChains[1][2] == case.rows, "sent " .. endedChains[1][2] .. " rows instead of " .. case.rows)
+    assert(#endedChainSizes == 1 and endedChainSizes[1] == 3)
+    local rowsSent = stack.outgoingGarbage:countLinesPushed()
+    assert(rowsSent == case.rows, "sent " .. rowsSent .. " rows instead of " .. case.rows)
     assert(stack.outgoingGarbage.currentChain == nil and stack.tally.chains[3] == 1)
     assert((#stack.outgoingGarbage.history == 0) == (case.rows == 0))
   end
 end
 
-testAnEndedChainTellsItsSizeAndRows()
+testAnEndedChainKeepsTheRowsItSent()
 
 local function testGarbageLinesFollowTheSetting()
   local garbageSent = {combo = {{}, {2, 6}}, chain = {1}, metal = {0, 2}}
