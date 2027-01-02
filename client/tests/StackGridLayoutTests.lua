@@ -25,6 +25,7 @@ local function getContent(shownParts)
   return {
     showsWinCounts = shownParts.showsWinCounts == true,
     showsHealth = shownParts.showsHealth == true,
+    showsBoosts = shownParts.showsBoosts == true,
     showsMultibars = shownParts.showsMultibars == true,
     hasUsualPlates = shownParts.hasUsualPlates == true
   }
@@ -66,6 +67,16 @@ local function testStacksWithoutHealthToShowAreLarger()
 end
 
 test(testStacksWithoutHealthToShowAreLarger)
+
+local function testBoostsOnlyTakeRoomWhereTheyAreShown()
+  local groups = IdleMatchTestingUtils.createGroupsOfOne(19)
+  local sizes = StackGridLayout.getGrid(726, 662, groups, getContent({showsWinCounts = true, showsHealth = true})).sizes
+  local sizesWithBoosts = StackGridLayout.getGrid(726, 662, groups, getContent({showsWinCounts = true, showsHealth = true, showsBoosts = true})).sizes
+  assert(sizes.boostHeight == 0 and sizesWithBoosts.boostHeight > 0)
+  assert(sizesWithBoosts.scale > sizes.scale * 0.9, "the stacks are much smaller with boosts")
+end
+
+test(testBoostsOnlyTakeRoomWhereTheyAreShown)
 
 local function testNamesAreLeftOutOnlyWhereTheyWouldBeTooSmallToRead()
   assert(StackGridLayout.getGrid(726, 662, IdleMatchTestingUtils.createGroupsOfOne(19), getContent({showsHealth = true})).sizes.nameHeight > 0)
@@ -112,7 +123,7 @@ end
 test(testMultibarsOnlyTakeRoomWhereTheyAreShown)
 
 local function testThreeAndFourLargeStacksFillTheCanvasUpToSmallMargins()
-  local content = getContent({showsHealth = true, showsWinCounts = true, showsMultibars = true, hasUsualPlates = true})
+  local content = getContent({showsHealth = true, showsWinCounts = true, showsBoosts = true, showsMultibars = true, hasUsualPlates = true})
   local margins = StackGridLayout.MARGINS
   local width, height = 1280 - margins.left - margins.right, 720 - margins.top - margins.bottom
   for _, stackCount in ipairs({3, 4}) do

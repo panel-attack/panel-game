@@ -5,6 +5,7 @@ local GameModes = require("common.data.GameModes")
 local GraphicsUtil = require("client.src.graphics.graphics_util")
 local IdleMatchTestingUtils = require("client.tests.IdleMatchTestingUtils")
 local KeyDataEncoding = require("common.data.KeyDataEncoding")
+local Layout = require("client.src.ui.Layout")
 local MatchDrawingTestingUtils = require("client.tests.MatchDrawingTestingUtils")
 local StackGridLayout = require("client.src.graphics.StackGridLayout")
 local tableUtils = require("common.lib.tableUtils")
@@ -702,6 +703,20 @@ end
 
 testTheWinnerStillShowsTheirHealth()
 
+local function testEveryPlayersBoostIsShown()
+  local match = createIdleMatch(3)
+  for i, player in ipairs(match.players) do
+    player.boost = {healthMultiplier = 1 + i / 2, attackMultiplier = 1 + i / 10}
+  end
+  local texts = MatchDrawingTestingUtils.countShownTexts(getUpdatedRoot(match))
+  match:deinit()
+  for _, percent in ipairs({"+50%", "+100%", "+150%", "+10%", "+20%", "+30%"}) do
+    assert(texts[percent] == 1, percent .. " is written " .. (texts[percent] or 0) .. " times")
+  end
+end
+
+testEveryPlayersBoostIsShown()
+
 local function testPlacesAreShownWithoutHealthToo()
   for _, playerCount in ipairs({4, 80}) do
     local match = createIdleMatch(playerCount)
@@ -854,6 +869,9 @@ local function testNoStacksOrPlatesOverlapOrLeaveTheScreen()
   }
   for _, options in ipairs(matches) do
     local match = createIdleMatch(options.playerCount, options.localPlayers, options.teams)
+    for i, stack in ipairs(match.stacks) do
+      stack.player.boost = {healthMultiplier = 1.25, attackMultiplier = i}
+    end
     for _, size in ipairs(screenSizes) do
       match.view.screen:setFixedSize(size[1], size[2])
       match.view.screen:layOut()
@@ -901,3 +919,21 @@ end
 
 testTheWinCountsOfTeamsOverlapNeitherTheTimeNorTheTelegraphs()
 
+local function testTheNameAndBoostFitBelowSmallStacksOfEveryScale()
+  local match = createIdleMatch(5)
+  for _, stack in ipairs(match.stacks) do
+    stack.player.boost = {healthMultiplier = 10, attackMultiplier = 2.85}
+  end
+  for width = 220, 1200, 4 do
+    local grid = StackGridLayout.getGrid(width, 662, IdleMatchTestingUtils.createGroupsOfOne(4), {
+      showsWinCounts = false, showsHealth = true, showsBoosts = true, showsMultibars = false, hasUsualPlates = false
+    })
+    ui.StackGridElement({
+      match = match, grid = grid, stacks = {unpack(match.stacks, 2)}, hiddenStackCount = 0, createWinCountPlate = function() end,
+      layoutRules = {sizing = Layout.fixedSize(width, 662)}
+    }):layOut()
+  end
+  match:deinit()
+end
+
+testTheNameAndBoostFitBelowSmallStacksOfEveryScale()

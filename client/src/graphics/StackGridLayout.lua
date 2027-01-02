@@ -23,6 +23,7 @@ local StackGridLayout = {}
 ---@field telegraphHeight integer of the room above a stack
 ---@field healthHeight integer of the health or place below a stack, 0 if none is shown there
 ---@field nameHeight integer of the name below the health, 0 where names would be too small to read
+---@field boostHeight integer of the boost below the name, 0 if none is shown there
 ---@field rowGap integer below the plates
 ---@field stackGap integer between the stacks of a group
 ---@field groupGap integer added to the gaps between groups, beside and above each other
@@ -38,6 +39,7 @@ local ROW_GAP = 4
 local GROUP_GAP = 30
 local GROUP_GAP_WITH_USUAL_PLATES = 10
 local NAME_HEIGHT = 20
+local BOOST_HEIGHT = 14
 
 StackGridLayout.WIN_COUNT_HEIGHT = 22
 StackGridLayout.MARGINS = {left = 6, right = 6, top = 46, bottom = 6}
@@ -90,6 +92,7 @@ end
 ---@class UnscaledStackGridSizes
 ---@field healthHeight number at a gfxScale of 1
 ---@field nameHeight number at a gfxScale of 1
+---@field boostHeight number at a gfxScale of 1
 ---@field groupGap number at a gfxScale of 1, 0 if no group has several stacks
 ---@field winCountHeight integer in canvas units
 ---@field multibarWidth integer at a gfxScale of 1
@@ -112,6 +115,7 @@ local function getSizesAtScale(unscaledSizes, scaleStep)
     telegraphHeight = toEvenPoints(Telegraph.HEIGHT_ABOVE_STACK * scale),
     healthHeight = toEvenPoints(math.min(unscaledSizes.healthHeight * scale, StackLayout.HEALTH_AREA_HEIGHT * StackLayout.USUAL_SCALE)),
     nameHeight = toEvenPoints(unscaledSizes.nameHeight * scale),
+    boostHeight = toEvenPoints(unscaledSizes.boostHeight * scale),
     stackGap = math.max(MIN_STACK_GAP, toEvenPoints(unscaledSizes.stackGap * scale)),
     rowGap = toEvenPoints(unscaledSizes.rowGap * scale),
     groupGap = toEvenPoints(unscaledSizes.groupGap * scale),
@@ -136,7 +140,7 @@ local function areRowsFitting(rows, sizes, width, height)
       return false
     end
     rowsHeight = rowsHeight + sizes.winCountHeight + sizes.telegraphHeight + sizes.stackHeight + sizes.healthHeight + sizes.nameHeight
-                   + sizes.rowGap
+                   + sizes.boostHeight + sizes.rowGap
     if i > 1 and row.startsGroup then
       rowsHeight = rowsHeight + sizes.groupGap
     end
@@ -170,8 +174,9 @@ end
 ---@class StackGridContent
 ---@field showsWinCounts boolean above the stacks
 ---@field showsHealth boolean below the stacks
+---@field showsBoosts boolean below the names
 ---@field showsMultibars boolean beside the stacks
----@field hasUsualPlates boolean whether the health and name are on one plate below each stack, as in a match of two
+---@field hasUsualPlates boolean whether the health, name and boost are on one plate below each stack, as in a match of two
 
 -- Returns the rows and sizes with which the groups are as large as they fit in the area, with gaps between them if one has several
 -- stacks. The more stacks there are, the more of a stack's room goes to its health. Without room for names there always is room for
@@ -185,6 +190,7 @@ function StackGridLayout.getGrid(width, height, groupSizes, content)
   local unscaledSizes = {
     healthHeight = 0,
     nameHeight = NAME_HEIGHT,
+    boostHeight = 0,
     groupGap = 0,
     winCountHeight = 0,
     multibarWidth = 0,
@@ -192,6 +198,9 @@ function StackGridLayout.getGrid(width, height, groupSizes, content)
     rowGap = ROW_GAP,
     maxScaleStep = MAX_SCALE_STEP
   }
+  if content.showsBoosts then
+    unscaledSizes.boostHeight = BOOST_HEIGHT
+  end
   if content.showsWinCounts then
     unscaledSizes.winCountHeight = StackGridLayout.WIN_COUNT_HEIGHT
   end
@@ -213,6 +222,7 @@ function StackGridLayout.getGrid(width, height, groupSizes, content)
   if content.hasUsualPlates then
     unscaledSizes.healthHeight = StackLayout.HEALTH_AREA_HEIGHT
     unscaledSizes.nameHeight = 0
+    unscaledSizes.boostHeight = 0
     unscaledSizes.stackGap = STACK_GAP_WITH_USUAL_PLATES
     unscaledSizes.rowGap = 0
     unscaledSizes.maxScaleStep = MAX_SCALE_STEP_WITH_USUAL_PLATES
@@ -223,6 +233,7 @@ function StackGridLayout.getGrid(width, height, groupSizes, content)
   local scaleStep, rows = getLargestFittingRows(width, height, groupSizes, stackCount, unscaledSizes)
   if scaleStep < MIN_SCALE_STEP_WITH_NAMES and not content.hasUsualPlates then
     unscaledSizes.nameHeight = 0
+    unscaledSizes.boostHeight = 0
     unscaledSizes.healthHeight = healthHeight
     scaleStep, rows = getLargestFittingRows(width, height, groupSizes, stackCount, unscaledSizes)
   end

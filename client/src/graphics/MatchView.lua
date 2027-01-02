@@ -27,7 +27,7 @@ local TOP_BAR_Y = 4
 local COMMUNITY_MESSAGE_BOTTOM_MARGIN = 2
 local GROWING = {horizontal = Layout.GROW, vertical = Layout.GROW}
 
--- What a kind of match shows besides the stacks with their names and health, as far as the number of stacks leaves room
+-- What a kind of match shows besides the stacks with their names, health and boosts, as far as the number of stacks leaves room
 ---@class MatchParts
 ---@field hasTime boolean?
 ---@field hasProgress boolean? the score and the speed, or the swaps left
@@ -515,6 +515,7 @@ function MatchView:getGrid(stacks, hiddenStacks, showsWinCounts, area)
   return StackGridLayout.getGrid(area.width, area.height, groupSizes, {
     showsWinCounts = showsWinCounts,
     showsHealth = tableUtils.trueForAny(stacks, function(stack) return stack:hasHealthToSpare() end),
+    showsBoosts = tableUtils.trueForAny(stacks, function(stack) return stack.player.boost ~= nil end),
     showsMultibars = area.hasMultibars,
     hasUsualPlates = stacks == self.largeStacks
   })
